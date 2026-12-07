@@ -31,7 +31,10 @@ import {
   readFile,
 } from '@notesapp/core';
 import type { ArchivePlanRow, AttachmentStore } from '@notesapp/storage-server';
-import { ArchiveBackendUnconfirmedError } from '@notesapp/storage-server';
+import {
+  ArchiveBackendUnconfirmedError,
+  taskArchiveRecoveryMs,
+} from '@notesapp/storage-server';
 import {
   manifestPath,
   tasksPath,
@@ -465,11 +468,7 @@ export function createExportHandlers(
 
   function release(lease: ArchiveJobLease, failure?: unknown) {
     return lease
-      .release(
-        failure instanceof ArchiveBackendUnconfirmedError
-          ? failure.reservationMs
-          : undefined,
-      )
+      .release(failure instanceof ArchiveBackendUnconfirmedError)
       .catch(() => undefined);
   }
 
@@ -497,7 +496,16 @@ export function createExportHandlers(
     reply.raw.once('close', disconnect);
     if (reply.raw.destroyed || reply.raw.closed) disconnect();
     try {
-      const lease = await reserveArchiveJob(jobs, reply, actor.accountId, 0);
+      const recoveryMs = readableAreas(request).tasks
+        ? taskArchiveRecoveryMs
+        : 0;
+      const lease = await reserveArchiveJob(
+        jobs,
+        reply,
+        actor.accountId,
+        0,
+        recoveryMs,
+      );
       try {
         const signal = AbortSignal.any([client.signal, lease.signal]);
         const plan = await planRequest(request, actor, lease, signal);

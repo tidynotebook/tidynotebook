@@ -244,13 +244,14 @@ GRANT EXECUTE ON FUNCTION public.notesapp_record_archive_part_activity(uuid, uui
 --> statement-breakpoint
 CREATE FUNCTION public.notesapp_queue_expired_archive_intakes(
   p_intakes jsonb, p_now timestamptz, p_inactive_before timestamptz, p_write_roles text[])
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+RETURNS SETOF text LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   intake record;
   intake_key text;
   session_id text;
   scope_exists boolean;
   can_write boolean;
+  failed_attempts smallint;
   activity public.archive_import_activity_retries%ROWTYPE;
 BEGIN
   -- An intake cannot be retired between the reservation and the start of a job.
@@ -286,7 +287,9 @@ BEGIN
             VALUES (intake_key, 1, p_now)
             ON CONFLICT (object_key) DO UPDATE SET
               attempts = least(3, retry.attempts + 1), attempted_at = excluded.attempted_at
-              WHERE excluded.attempted_at > retry.attempted_at;
+              WHERE excluded.attempted_at > retry.attempted_at
+            RETURNING attempts INTO failed_attempts;
+          IF failed_attempts >= 3 THEN RETURN NEXT intake_key; END IF;
           CONTINUE;
         END IF;
         IF intake."observedAt" > p_inactive_before OR activity.last_part_at > p_inactive_before OR

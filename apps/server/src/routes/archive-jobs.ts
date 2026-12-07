@@ -61,7 +61,7 @@ export type ArchiveJobLease = ArchiveJobFence & {
       finishDelete: (entry: ArchiveDelete) => Promise<void>,
     ) => Promise<void>,
   ) => Promise<void>;
-  readonly release: (keepForMs?: number) => Promise<void>;
+  readonly release: (keepUntilExpiry?: boolean) => Promise<void>;
 };
 
 /**
@@ -79,6 +79,7 @@ export type ArchiveJobs = {
   readonly reserve: (
     accountId: string,
     diskBytes: number,
+    recoveryMs?: number,
   ) => Promise<ArchiveJobLease>;
   /** Orders concurrent starts before they try to reserve the archive job. */
   readonly serializeImportStart: <T>(
@@ -126,13 +127,15 @@ export function coordinatedArchiveJobs(
         throw error;
       }
     },
-    reserve: async (accountId, diskBytes) => {
+    reserve: async (accountId, diskBytes, recoveryMs = 0) => {
       const id = randomUUID();
       const requestedAt = performance.now();
+      // A task cursor can run past the local deadline if cancellation fails.
+      const databaseTtlMs = reservationTtlMs + recoveryMs;
       const reservation = await coordination.reserveArchiveJob(
         id,
         accountId,
-        reservationTtlMs,
+        databaseTtlMs,
         {
           account: archiveJobsPerAccount,
           installation: archiveJobsPerInstallation,
@@ -158,7 +161,7 @@ export function coordinatedArchiveJobs(
       let released = false;
       let retryMs = renewalRetryMs;
       const renewReservation = () =>
-        coordination.renewArchiveJob(id, reservationTtlMs);
+        coordination.renewArchiveJob(id, databaseTtlMs);
       let renewCurrent = renewReservation;
 
       function stopTimers(): void {
@@ -271,7 +274,7 @@ export function coordinatedArchiveJobs(
                   assertHeld();
                 };
                 assertFenced();
-                renewCurrent = () => connection.renew(reservationTtlMs);
+                renewCurrent = () => connection.renew(databaseTtlMs);
                 resumeRenewal();
                 try {
                   await run(assertFenced, connection.finishDelete);
@@ -290,12 +293,11 @@ export function coordinatedArchiveJobs(
             resumeRenewal();
           }
         },
-        release: async (keepForMs) => {
+        release: async (keepUntilExpiry = false) => {
           if (released) return;
           released = true;
           stopTimers();
-          if (keepForMs === undefined) await coordination.releaseArchiveJob(id);
-          else await coordination.renewArchiveJob(id, keepForMs);
+          if (!keepUntilExpiry) await coordination.releaseArchiveJob(id);
         },
       };
     },
@@ -311,9 +313,10 @@ export function reserveArchiveJob(
   reply: FastifyReply,
   accountId: string,
   diskBytes: number,
+  recoveryMs?: number,
 ): Promise<ArchiveJobLease> {
   return withArchiveJobRetryAfter(reply, () =>
-    jobs.reserve(accountId, diskBytes),
+    jobs.reserve(accountId, diskBytes, recoveryMs),
   );
 }
 

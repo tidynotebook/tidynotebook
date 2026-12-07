@@ -43,6 +43,7 @@ function memoryStore(
     writePart: refuse,
     listParts: refuse,
     lastUploadActivity: refuse,
+    lastUploadPartActivity: refuse,
     completeUpload: refuse,
     uploadSession: refuse,
     abortUploadSession: refuse,
@@ -138,6 +139,7 @@ await test('the intake sweep queues entries read before a listing failure', asyn
     {
       queueExpiredArchiveIntakes: async (entries) => {
         queued.push(...entries);
+        return [];
       },
       dueArchiveDeletes: async () => [],
       finishArchiveDelete: async () => undefined,
@@ -191,6 +193,7 @@ await test(
             writing.resolve();
             await written.promise;
           }
+          return [];
         },
         dueArchiveDeletes: async () => [],
         finishArchiveDelete: async () => undefined,
@@ -257,6 +260,7 @@ await test(
         async queueExpiredArchiveIntakes(entries) {
           if (entries.some((entry) => entry.activityReadFailed))
             recorded.resolve();
+          return [];
         },
         dueArchiveDeletes: async () => [],
         finishArchiveDelete: async () => undefined,

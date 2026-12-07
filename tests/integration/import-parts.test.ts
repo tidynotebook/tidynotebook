@@ -841,9 +841,10 @@ await test(
       coordination,
       'queueExpiredArchiveIntakes',
       async (...args: Parameters<typeof queue>) => {
-        await queue(...args);
+        const checks = await queue(...args);
         if (args[0].some((intake) => intake.importId === importId))
           queued.resolve();
+        return checks;
       },
     );
     const cleanup = createObjectCleanup(
@@ -917,6 +918,11 @@ await test(
         return delay(60_000, old, { signal });
       },
     );
+    const parts = t.mock.method(
+      objects,
+      'lastUploadPartActivity',
+      async () => now,
+    );
     for (let hour = 0; hour < 3; hour += 1) {
       const replica = createObjectCleanup(
         objects,
@@ -937,6 +943,7 @@ await test(
         .length,
       3,
     );
+    assert.equal(parts.mock.callCount(), 1);
     activity.mock.restore();
     t.mock.method(objects, 'lastUploadActivity', async () => old);
     const replica = createObjectCleanup(
@@ -946,9 +953,84 @@ await test(
     );
     try {
       await replica(new Date(now.getTime() + 3 * 60 * 60_000));
+      assert.equal((await files.listParts(stalled))?.length, 1);
+      await replica(new Date(now.getTime() + 26 * 60 * 60_000));
       assert.equal(await files.listParts(stalled), null);
     } finally {
       await replica.close();
+    }
+  },
+);
+
+await test(
+  'after three failed activity reads cleanup checks the newest stored part',
+  { timeout: 8_000 },
+  async (t) => {
+    const now = new Date();
+    const hour = 60 * 60_000;
+    const old = new Date(now.getTime() - 28 * hour);
+    const [stale, recent, retry] = Array.from({ length: 3 }, () =>
+      importKey(workspaceId, accountId, randomUUID()),
+    );
+    assert.ok(stale && recent && retry);
+    for (const key of [stale, recent, retry]) {
+      await files.startUpload(key, 2);
+      assert.equal(
+        await files.writePart(key, 1, Readable.from(['a']), 1),
+        true,
+      );
+      assert.equal(
+        await files.writePart(key, 2, Readable.from(['b']), 1),
+        true,
+      );
+      const folder = join(
+        storageRoot,
+        'uploads',
+        createHash('sha256').update(key).digest('hex'),
+      );
+      await fs.utimes(join(folder, 'key'), old, old);
+      await fs.utimes(join(folder, 'part-00001'), old, old);
+      if (key !== recent) await fs.utimes(join(folder, 'part-00002'), old, old);
+    }
+    t.mock.method(
+      objects,
+      'listUploads',
+      async function* (prefix: string, signal?: AbortSignal) {
+        for await (const upload of files.listUploads(prefix, signal))
+          if ([stale, recent, retry].includes(upload.key)) yield upload;
+      },
+    );
+    t.mock.method(objects, 'lastUploadActivity', async () => {
+      throw new Error('Activity read failed.');
+    });
+    let failListing = true;
+    t.mock.method(
+      objects,
+      'lastUploadPartActivity',
+      async (key: string, signal: AbortSignal) => {
+        if (key === retry && failListing)
+          throw new Error('Part listing failed.');
+        return files.lastUploadPartActivity(key, signal);
+      },
+    );
+    const cleanup = createObjectCleanup(
+      objects,
+      join(storageRoot, 'tmp'),
+      coordination,
+    );
+    try {
+      for (let sweep = 0; sweep < 2; sweep += 1)
+        await cleanup(new Date(now.getTime() + sweep * hour));
+      assert.equal((await files.listParts(stale))?.length, 2);
+      await cleanup(new Date(now.getTime() + 2 * hour));
+      assert.equal(await files.listParts(stale), null);
+      assert.equal((await files.listParts(recent))?.length, 2);
+      assert.equal((await files.listParts(retry))?.length, 2);
+      failListing = false;
+      await cleanup(new Date(now.getTime() + 3 * hour));
+      assert.equal(await files.listParts(retry), null);
+    } finally {
+      await cleanup.close();
     }
   },
 );
@@ -2349,6 +2431,12 @@ for (const notes of [0, 1])
     assert.equal(joinUpload.mock.calls[0]?.arguments[3]?.legacy, true);
     assert.equal(responseOf(failed.response).status, 503);
     assert.ok(failed.response?.headers.has('retry-after'));
+    assert.equal(readProperty(failed.error, 'code'), 'storage_unavailable');
+    if (notes > 0)
+      assert.match(
+        String(readProperty(failed.error, 'detail')),
+        /1 of 2 files were saved/,
+      );
     assert.equal(write.mock.callCount(), 1);
     assert.equal(await files.size(intake), archive.length);
     write.mock.restore();

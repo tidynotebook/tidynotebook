@@ -67,6 +67,7 @@ import {
   openAttachmentStore,
   openCoordination,
   openFileObjectStore,
+  taskArchiveRecoveryMs,
   openIdentityStore,
   importKey,
   openWorkspaceStore,
@@ -494,6 +495,48 @@ for (const phase of ['permission check', 'note planning'] as const)
     },
   );
 
+await test(
+  'disconnecting during cursor declaration cancels the lock wait before releasing the slot',
+  { timeout: 8_000 },
+  async (t) => {
+    const admin = new pg.Pool({ connectionString: database.migrationUrl });
+    const observer = new pg.Pool({ connectionString: database.runtimeUrl });
+    const blocking = await admin.connect();
+    const controller = new AbortController();
+    const released = Promise.withResolvers<boolean>();
+    const active = async () => {
+      const result = await observer.query(
+        "select 1 from pg_stat_activity where datname = current_database() and state = 'active' and wait_event_type = 'Lock' and query like 'declare export_tasks%'",
+      );
+      return result.rowCount === 1;
+    };
+    const release = coordination.releaseArchiveJob.bind(coordination);
+    t.mock.method(coordination, 'releaseArchiveJob', async (id: string) => {
+      const stopped = !(await active());
+      await release(id);
+      released.resolve(stopped);
+    });
+    try {
+      await blocking.query('begin');
+      await blocking.query('lock table public.tasks in access exclusive mode');
+      const first = exportWorkspace({
+        headers: browser(cookie),
+        path: { workspaceId },
+        signal: controller.signal,
+      });
+      await until(active, 'the cursor declaration is waiting for a table lock');
+      controller.abort();
+      assert.equal((await first).response, undefined);
+      assert.equal(await released.promise, true);
+    } finally {
+      controller.abort();
+      await blocking.query('rollback');
+      blocking.release();
+      await Promise.all([admin.end(), observer.end()]);
+    }
+  },
+);
+
 for (const confirmed of [true, false])
   await test(
     confirmed
@@ -507,14 +550,27 @@ for (const confirmed of [true, false])
       t.after(() => observer.end());
       const released = Promise.withResolvers<boolean>();
       const retained = Promise.withResolvers<string>();
-      const renew = coordination.renewArchiveJob.bind(coordination);
+      const renewal = t.mock.method(coordination, 'renewArchiveJob', () =>
+        Promise.reject(new Error('The database cannot renew the lease.')),
+      );
+      const reserve = archiveJobs.reserve.bind(archiveJobs);
+      let reservationId: string | undefined;
       t.mock.method(
-        coordination,
-        'renewArchiveJob',
-        async (id: string, ttl: number) => {
-          const result = await renew(id, ttl);
-          if (ttl > 60_000) retained.resolve(id);
-          return result;
+        archiveJobs,
+        'reserve',
+        async (...args: Parameters<typeof reserve>) => {
+          const lease = await reserve(...args);
+          reservationId = lease.id;
+          return {
+            ...lease,
+            release: async (keepUntilExpiry?: boolean) => {
+              try {
+                await lease.release(keepUntilExpiry);
+              } finally {
+                if (keepUntilExpiry) retained.resolve(lease.id);
+              }
+            },
+          };
         },
       );
       const release = coordination.releaseArchiveJob.bind(coordination);
@@ -582,12 +638,25 @@ for (const confirmed of [true, false])
         );
         return activity.rowCount === 1;
       }, 'the task read is active');
+      if (!confirmed) {
+        const admin = new pg.Pool({ connectionString: database.migrationUrl });
+        try {
+          const reservation = await admin.query<{ protected: boolean }>(
+            "select expires_at > clock_timestamp() + interval '60 seconds' as protected from archive_jobs where id = $1",
+            [reservationId],
+          );
+          assert.equal(reservation.rows[0]?.protected, true);
+        } finally {
+          await admin.end();
+        }
+      }
       client.abort();
       assert.equal((await first).response, undefined);
       if (!confirmed) {
         const id = await retained.promise;
         try {
           assert.equal(releaseJob.mock.callCount(), 0);
+          assert.equal(renewal.mock.callCount(), 0);
           const refused = await inspectWorkspaceExport({
             headers: browser(cookie),
             path: { workspaceId },
@@ -610,6 +679,46 @@ for (const confirmed of [true, false])
       assert.equal(responseOf(next.response).status, 200);
     },
   );
+
+await test(
+  'an in-flight renewal preserves the recovery time after an unconfirmed cancellation',
+  { timeout: 5_000 },
+  async (t) => {
+    const allowed = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<number>();
+    const renew = coordination.renewArchiveJob.bind(coordination);
+    const renewal = t.mock.method(
+      coordination,
+      'renewArchiveJob',
+      async (id: string, ttl: number) => {
+        started.resolve(ttl);
+        await allowed.promise;
+        return renew(id, ttl);
+      },
+    );
+    const accountId = account.data?.accountId;
+    assert.ok(accountId);
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const lease = await archiveJobs.reserve(
+      accountId,
+      0,
+      taskArchiveRecoveryMs,
+    );
+    try {
+      t.mock.timers.tick(20_000);
+      assert.equal(await started.promise, 60_000 + taskArchiveRecoveryMs);
+      await lease.release(true);
+      allowed.resolve();
+      assert.equal(await renewal.mock.calls[0]?.result, true);
+      assert.equal(renewal.mock.callCount(), 1);
+    } finally {
+      allowed.resolve();
+      t.mock.timers.reset();
+      await renewal.mock.calls[0]?.result;
+      await coordination.releaseArchiveJob(lease.id);
+    }
+  },
+);
 
 await test(
   'an export retries a failed renewal and cuts off the download when it loses the lease',

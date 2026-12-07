@@ -855,10 +855,21 @@ async function commitArchive(
       done += 1;
     }
   } catch (error) {
-    const refusal = classifyError(error);
-    if (intake.legacy && done > 0 && refusal.status < 500)
+    const refusal = classifyError(
+      error instanceof ArchiveSourceReadError
+        ? importStorageFailure(error.cause)
+        : error,
+    );
+    if (
+      intake.legacy &&
+      done > 0 &&
+      (refusal.status < 500 || refusal.code === 'storage_unavailable')
+    )
       throw new ImportIncompleteError(
         `${String(done)} of ${String(total)} files were saved. ${refusal.detail} Retry this import to continue from the saved files.`,
+        refusal.code === 'storage_unavailable'
+          ? refusal.code
+          : 'import_incomplete',
       );
     throw error;
   }

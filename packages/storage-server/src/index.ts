@@ -9,7 +9,10 @@
 export { createDocumentService } from './document-service.ts';
 export { openPool, poolSizes, processConnectionLimit } from './pool.ts';
 export { ArchiveCommitUnknownError } from './archive-job-fence.ts';
-export { ArchiveBackendUnconfirmedError } from './task-archive.ts';
+export {
+  ArchiveBackendUnconfirmedError,
+  taskArchiveRecoveryMs,
+} from './task-archive.ts';
 export {
   listenerRetryMs,
   listenerTimerSchedule,

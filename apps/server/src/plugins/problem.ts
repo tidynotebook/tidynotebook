@@ -455,9 +455,15 @@ export class StorageFullError extends Error {
  * (record 0170). The detail states how many files came in.
  */
 export class ImportIncompleteError extends Error {
-  constructor(detail: string) {
+  readonly code: 'import_incomplete' | 'storage_unavailable';
+
+  constructor(
+    detail: string,
+    code: ImportIncompleteError['code'] = 'import_incomplete',
+  ) {
     super(detail);
     this.name = 'ImportIncompleteError';
+    this.code = code;
   }
 }
 
@@ -1157,7 +1163,7 @@ export function classifyError(error: unknown): {
   if (error instanceof ImportIncompleteError)
     return {
       status: 503,
-      code: 'import_incomplete',
+      code: error.code,
       detail: error.message,
       issues: [],
     };

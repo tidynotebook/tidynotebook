@@ -24,8 +24,6 @@ export type TaskArchive = {
 
 export type ArchiveBackend = { readonly pid: number; readonly started: string };
 export class ArchiveBackendUnconfirmedError extends OperationalError {
-  readonly reservationMs = databaseWorkloads.exportCursor.statementTimeoutMs;
-
   constructor() {
     super(
       'unavailable',
@@ -34,6 +32,9 @@ export class ArchiveBackendUnconfirmedError extends OperationalError {
   }
 }
 const cleanupTimeoutMs = 1000;
+const cursorStopGraceMs = 100;
+export const taskArchiveRecoveryMs =
+  databaseWorkloads.exportCursor.statementTimeoutMs + cleanupTimeoutMs;
 const targetBackend =
   'from pg_stat_activity where pid = $1 and backend_start = $2::timestamptz';
 
@@ -67,18 +68,16 @@ async function cancelCursor(
   try {
     signal.throwIfAborted();
     await cancelArchiveQuery(connection, backend);
-    // Give the active query time to receive PostgreSQL's cancellation response.
-    if (pending) {
-      const cancelled = Promise.withResolvers<never>();
-      using _cancel = addAbortListener(signal, () =>
-        cancelled.reject(signal.reason),
-      );
-      await Promise.race([pending, cancelled.promise]);
-    }
+    // Leave time in the cleanup budget for termination if cancel has no effect.
+    if (pending)
+      await Promise.race([
+        pending,
+        delay(cursorStopGraceMs, undefined, { signal, ref: false }),
+      ]);
     signal.throwIfAborted();
     await disconnect();
     signal.throwIfAborted();
-    const grace = performance.now() + 100;
+    const grace = performance.now() + cursorStopGraceMs;
     while (await exists()) {
       if (performance.now() >= grace) {
         await terminateCursor(connection, backend);
@@ -93,7 +92,7 @@ async function cancelCursor(
 }
 
 async function terminateCursor(
-  connection: pg.Pool | pg.PoolClient,
+  connection: pg.PoolClient,
   backend: ArchiveBackend,
 ): Promise<void> {
   const { rows } = await connection.query<{ stopped: boolean }>(
@@ -114,18 +113,15 @@ async function stopCursor(
   let closed: Promise<void> | undefined;
   const close = () => (closed ??= disconnect());
   try {
-    const stopped = await Promise.race([
-      cancelCursor(pool, backend, close, abort.signal, pending).then(
-        () => true,
-      ),
-      new Promise<false>((resolve) => {
+    await Promise.race([
+      cancelCursor(pool, backend, close, abort.signal, pending),
+      new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
           abort.abort();
-          resolve(false);
+          reject(abort.signal.reason);
         }, cleanupTimeoutMs).unref();
       }),
     ]);
-    if (!stopped) await terminateCursor(pool, backend);
   } catch {
     throw new ArchiveBackendUnconfirmedError();
   } finally {
@@ -153,8 +149,10 @@ export async function openTaskArchive(
   let pending: Promise<void> | undefined;
   function query<Row extends pg.QueryResultRow = pg.QueryResultRow>(
     sql: string,
+    values?: unknown[],
   ) {
-    const result = client.query<Row>(sql);
+    signal?.throwIfAborted();
+    const result = client.query<Row>(sql, values);
     pending = result.then(
       () => undefined,
       () => undefined,
@@ -193,20 +191,9 @@ export async function openTaskArchive(
     await client.query("select set_config('notesapp.account_id', $1, true)", [
       actor.accountId,
     ]);
-    await client.query(
-      `declare export_tasks scroll cursor with hold for
-      select section, value from (
-        select 1 as section, t.id, (${taskProjection} || jsonb_build_object('fieldRevisions',t.field_revisions))::text as value
-        from public.tasks t where t.workspace_id=$1
-        union all
-        select 2, c.id, (${completionProjection})::text
-        from public.task_completions c where c.workspace_id=$1
-      ) records order by section,id`,
-      [workspaceId],
-    );
-    const cursorReadLimits = await setQueryWorkload(client, 'exportCursor');
-    // PostgreSQL disables statement_timeout before persisting a held cursor at COMMIT.
-    const activity = await client.query<ArchiveBackend>(
+    // DECLARE can wait for relation locks, so register the backend first.
+    // PostgreSQL disables statement_timeout before persisting the cursor at COMMIT.
+    const activity = await query<ArchiveBackend>(
       `select pid, backend_start::text as started,
               case when current_setting('transaction_timeout', true) is not null
                    then set_config('transaction_timeout', $1, true)
@@ -218,6 +205,19 @@ export async function openTaskArchive(
     backend = activity.rows[0];
     if (backend === undefined)
       throw new Error('The export backend has no activity row.');
+    await query(
+      `declare export_tasks scroll cursor with hold for
+      select section, value from (
+        select 1 as section, t.id, (${taskProjection} || jsonb_build_object('fieldRevisions',t.field_revisions))::text as value
+        from public.tasks t where t.workspace_id=$1
+        union all
+        select 2, c.id, (${completionProjection})::text
+        from public.task_completions c where c.workspace_id=$1
+      ) records order by section,id`,
+      [workspaceId],
+    );
+    const cursorReadLimits = await setQueryWorkload(client, 'exportCursor');
+    signal?.throwIfAborted();
     await queryWithDeadlineCleanup(client, 'commit', stop);
     await restoreQueryWorkload(client, cursorReadLimits, false);
     signal?.throwIfAborted();

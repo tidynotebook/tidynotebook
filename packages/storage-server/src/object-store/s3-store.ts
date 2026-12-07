@@ -482,6 +482,25 @@ export function openS3ObjectStore(
     }
   }
 
+  async function lastUploadPartActivity(
+    key: string,
+    signal?: AbortSignal,
+  ): Promise<Date | null> {
+    const uploadId = await uploadIdOf(checkedKey(key), signal);
+    if (uploadId === null) return null;
+    let latest: Date | null = null;
+    try {
+      for await (const { LastModified } of uploadParts(key, uploadId, signal)) {
+        if (LastModified === undefined)
+          throw new Error('An upload part has no modification time.');
+        if (latest === null || LastModified > latest) latest = LastModified;
+      }
+    } catch (error) {
+      if (!isMissing(error)) throw error;
+    }
+    return latest;
+  }
+
   return {
     kind: 's3',
 
@@ -733,22 +752,8 @@ export function openS3ObjectStore(
           };
     },
 
-    async lastUploadActivity(key, signal) {
-      const uploadId = await uploadIdOf(checkedKey(key), signal);
-      if (uploadId === null) return null;
-      let latest: Date | null = null;
-      try {
-        for await (const { LastModified } of uploadParts(key, uploadId, signal))
-          if (
-            LastModified !== undefined &&
-            (latest === null || LastModified > latest)
-          )
-            latest = LastModified;
-      } catch (error) {
-        if (!isMissing(error)) throw error;
-      }
-      return latest;
-    },
+    lastUploadActivity: lastUploadPartActivity,
+    lastUploadPartActivity,
 
     probe,
 

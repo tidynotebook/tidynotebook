@@ -139,25 +139,47 @@ function createArchiveIntakeSweep(
       signal.throwIfAborted();
       return objects.lastUploadActivity(key, signal);
     });
+    let fallback: Promise<Date | null> | undefined;
+    const record = (activity: Date | null | undefined) => {
+      const candidate: ArchiveIntakeCandidate =
+        activity === undefined
+          ? { ...intake, activityReadFailed: true }
+          : {
+              ...intake,
+              observedAt:
+                activity !== null && activity > intake.observedAt
+                  ? activity
+                  : intake.observedAt,
+            };
+      return queue([candidate], now, inactiveBefore);
+    };
     const write = beforeAbort(signal, read)
       .catch(() => undefined)
       .then(async (activity) => {
         if (shutdown.aborted) return;
-        const candidate: ArchiveIntakeCandidate =
-          activity === undefined
-            ? { ...intake, activityReadFailed: true }
-            : {
-                ...intake,
-                observedAt:
-                  activity !== null && activity > intake.observedAt
-                    ? activity
-                    : intake.observedAt,
-              };
-        await queue([candidate], now, inactiveBefore);
+        const checkParts = await record(activity);
+        if (!checkParts.includes(key)) return;
+        // Do not start a fallback while a timed-out adapter read still owns the slot.
+        await beforeAbort(shutdown, Promise.allSettled([read]));
+        if (shutdown.aborted) return;
+        const fallbackSignal = AbortSignal.any([
+          shutdown,
+          AbortSignal.timeout(archiveActivityReadMs),
+        ]);
+        fallback = Promise.resolve().then(() => {
+          fallbackSignal.throwIfAborted();
+          return objects.lastUploadPartActivity(key, fallbackSignal);
+        });
+        const newestPart = await beforeAbort(fallbackSignal, fallback).catch(
+          () => undefined,
+        );
+        if (!shutdown.aborted && newestPart !== undefined)
+          await record(newestPart);
       })
       .catch(() => reportFailure?.());
     // An adapter that has not yet returned still owns its slot after timeout.
-    const settled = Promise.allSettled([read, write]).then(() => {
+    const settled = Promise.allSettled([read, write]).then(async () => {
+      await fallback?.catch(() => undefined);
       checking.delete(key);
     });
     checking.set(key, { write, settled });

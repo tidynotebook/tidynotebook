@@ -132,7 +132,7 @@ export type CoordinationHandle = MonthlyUsageStore & {
     intakes: readonly ArchiveIntakeCandidate[],
     now: Date,
     inactiveBefore: Date,
-  ): Promise<void>;
+  ): Promise<readonly string[]>;
   queueOrphanedArchiveIntake(
     accountId: string,
     workspaceId: string,
@@ -504,11 +504,12 @@ export function openCoordination(
     },
 
     async queueExpiredArchiveIntakes(intakes, now, inactiveBefore) {
-      if (intakes.length === 0) return;
-      await query(
-        'select public.notesapp_queue_expired_archive_intakes($1, $2, $3, $4)',
+      if (intakes.length === 0) return [];
+      const { rows } = await query<{ key: string }>(
+        'select public.notesapp_queue_expired_archive_intakes($1, $2, $3, $4) as key',
         [JSON.stringify(intakes), now, inactiveBefore, archiveWriteRoles],
       );
+      return rows.map(({ key }) => key);
     },
 
     async queueOrphanedArchiveIntake(

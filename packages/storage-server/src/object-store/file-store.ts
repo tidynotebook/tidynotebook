@@ -35,7 +35,7 @@ import { basename, dirname, join, relative, sep } from 'node:path';
 import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { exactLength } from './exact-length.ts';
-import { readActivityInWorker } from './file-activity.ts';
+import { partNumberOf, readActivityInWorker } from './file-activity.ts';
 import { isObjectKey, isObjectPrefix } from './keys.ts';
 import type {
   ObjectStore,
@@ -74,12 +74,6 @@ function existsAlready(error: unknown): boolean {
 /** The file name of one part, which sorts in the order of the numbers. */
 function partName(partNumber: number): string {
   return `part-${String(partNumber).padStart(5, '0')}`;
-}
-
-/** The number of a part file, or `null` for another file. */
-function partNumberOf(name: string): number | null {
-  const match = /^part-([0-9]{5})$/.exec(name);
-  return match === null ? null : Number(match[1]);
 }
 
 /** Opens the object store on the directory `root`. */
@@ -572,6 +566,15 @@ export function openFileObjectStore(
       if (signal) return readActivityInWorker([folder, completed], signal);
       return (
         ((await statOf(folder)) ?? (await statOf(completed)))?.mtime ?? null
+      );
+    },
+
+    lastUploadPartActivity(key, signal) {
+      const folder = uploadFolder(key);
+      return readActivityInWorker(
+        [folder, completedFolder(folder)],
+        signal,
+        true,
       );
     },
 
