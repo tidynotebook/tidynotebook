@@ -121,6 +121,35 @@ await test('part retry exhaustion resumes at the failed part on the same upload'
   ]);
 });
 
+await test('a terminal part refusal deletes the failed upload', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  const workspaceId = '10000000-0000-4000-8000-000000000000';
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const requests: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    requests.push(request.method);
+    if (request.method === 'POST')
+      return Response.json({ importId, partBytes: 1 });
+    if (request.method === 'DELETE') return Response.json({ removed: true });
+    return Response.json(
+      {
+        type: 'about:blank',
+        title: 'Invalid part',
+        status: 400,
+        code: 'invalid_request',
+        requestId: 'part-refused',
+      },
+      { status: 400 },
+    );
+  });
+  await assert.rejects(
+    importAll(workspaceId, new File(['x'], 'archive.zip')),
+    (error: unknown) =>
+      error instanceof Error && !(error instanceof ResumableImportError),
+  );
+  assert.deepEqual(requests, ['POST', 'PUT', 'DELETE']);
+});
+
 for (const retained of [false, true])
   await test(`a path conflict offers a retry only for a retained upload (${String(retained)})`, async (t) => {
     configureClient('https://notes.invalid', undefined);

@@ -2164,73 +2164,109 @@ await test('phone admin draft forms keep one frame and return focus without a sa
   }
 });
 
-await test('Settings keeps the same archive retry after the modal closes', async (t) => {
-  finishSettingsPlaceholderLoad();
-  finishSettingsLoad();
-  configureClient('http://localhost', undefined);
-  const importId = '20000000-0000-4000-8000-000000000000';
-  const entered = Promise.withResolvers<void>();
-  const completion = Promise.withResolvers<Response>();
-  t.after(() => completion.resolve(new Response(null, { status: 500 })));
-  const requests: string[] = [];
-  t.mock.method(globalThis, 'fetch', async (request: Request) => {
-    const path = new URL(request.url).pathname;
-    requests.push(path);
-    if (path.endsWith('/imports'))
-      return Response.json({ importId, partBytes: 1 });
-    if (path.endsWith('/parts/1'))
-      return Response.json({ partNumber: 1, size: 1 });
-    if (!path.endsWith(`/${importId}/complete`)) return refuseNetwork();
-    if (requests.length === 3) {
-      entered.resolve();
-      return completion.promise;
-    }
-    return Response.json({
-      notes: 1,
-      attachments: 0,
-      skipped: { files: 0, kinds: [] },
-    });
-  });
-  const location = '/w/one/notes/start?settings=export-import';
-  await show(location);
-  const file = dialog()?.querySelector<HTMLInputElement>('input[type=file]');
-  assert.ok(file);
-  Object.defineProperty(file, 'files', {
-    value: [new File(['x'], 'notes.zip')],
-  });
-  const select = () =>
-    file.dispatchEvent(new window.Event('change', { bubbles: true }));
-  await act(async () => select());
-  await entered.promise;
-  assert.equal(file.disabled, true);
-  // A second change can already be queued before React disables the field.
-  await act(async () => select());
-  await click(button('Close Settings'));
-  assert.equal(dialog(), null);
-  await act(async () => {
-    completion.resolve(
-      Response.json(
-        {
-          type: 'about:blank',
-          title: 'Import incomplete',
-          status: 503,
-          code: 'import_incomplete',
-          requestId: 'settings-import',
-          detail: 'One file was saved.',
-        },
-        { status: 503 },
-      ),
-    );
-  });
-  await act(async () => go(location));
-  await settle();
-  assert.match(dialog()?.textContent ?? '', /One file was saved/);
-  assert.ok(button('Choose a different ZIP'));
-  await click(button('Retry import'));
-  assert.equal(requests.length, 4);
-  assert.equal(requests[2], requests[3]);
-  assert.ok(button('Import'));
-});
+for (const replace of [false, true])
+  await test(
+    replace
+      ? 'Settings clears the old archive retry after a replacement start fails'
+      : 'Settings keeps the same archive retry after the modal closes',
+    async (t) => {
+      finishSettingsPlaceholderLoad();
+      finishSettingsLoad();
+      configureClient('http://localhost', undefined);
+      const importId = '20000000-0000-4000-8000-000000000000';
+      const entered = Promise.withResolvers<void>();
+      const completion = Promise.withResolvers<Response>();
+      t.after(() => completion.resolve(new Response(null, { status: 500 })));
+      const requests: string[] = [];
+      t.mock.method(globalThis, 'fetch', async (request: Request) => {
+        const path = new URL(request.url).pathname;
+        requests.push(path);
+        if (path.endsWith('/imports')) {
+          if (requests.length > 1)
+            return Response.json(
+              {
+                title: 'The server has insufficient space.',
+                status: 507,
+                code: 'insufficient_storage',
+              },
+              { status: 507 },
+            );
+          return Response.json({ importId, partBytes: 1 });
+        }
+        if (path.endsWith('/parts/1'))
+          return Response.json({ partNumber: 1, size: 1 });
+        if (!path.endsWith(`/${importId}/complete`)) return refuseNetwork();
+        if (requests.length === 3) {
+          entered.resolve();
+          return completion.promise;
+        }
+        return Response.json({
+          notes: 1,
+          attachments: 0,
+          skipped: { files: 0, kinds: [] },
+        });
+      });
+      const location = '/w/one/notes/start?settings=export-import';
+      await show(location);
+      const file =
+        dialog()?.querySelector<HTMLInputElement>('input[type=file]');
+      assert.ok(file);
+      Object.defineProperty(file, 'files', {
+        value: [new File(['x'], 'notes.zip')],
+      });
+      const select = () =>
+        file.dispatchEvent(new window.Event('change', { bubbles: true }));
+      await act(async () => select());
+      await entered.promise;
+      assert.equal(file.disabled, true);
+      // A second change can already be queued before React disables the field.
+      await act(async () => select());
+      await click(button('Close Settings'));
+      assert.equal(dialog(), null);
+      await act(async () => {
+        completion.resolve(
+          Response.json(
+            {
+              type: 'about:blank',
+              title: 'Import incomplete',
+              status: 503,
+              code: 'import_incomplete',
+              requestId: 'settings-import',
+              detail: 'One file was saved.',
+            },
+            { status: 503 },
+          ),
+        );
+      });
+      await act(async () => go(location));
+      await settle();
+      assert.match(dialog()?.textContent ?? '', /One file was saved/);
+      assert.ok(button('Choose a different ZIP'));
+      if (replace) {
+        const replacement =
+          dialog()?.querySelector<HTMLInputElement>('input[type=file]');
+        assert.ok(replacement);
+        Object.defineProperty(replacement, 'files', {
+          value: [new File(['y'], 'replacement.zip')],
+        });
+        await act(async () =>
+          replacement.dispatchEvent(
+            new window.Event('change', { bubbles: true }),
+          ),
+        );
+        await settle();
+        assert.equal(requests[3], requests[0]);
+        assert.equal(requests.length, 4);
+        assert.doesNotMatch(dialog()?.textContent ?? '', /Retry import/);
+        assert.ok(button('Import'));
+        return;
+      }
+      await click(button('Retry import'));
+      assert.equal(requests.length, 4);
+      assert.equal(requests[2], requests[3]);
+      assert.ok(button('Import'));
+    },
+  );
 
 await test('Settings retries a stopped ZIP from the failed part', async (t) => {
   finishSettingsPlaceholderLoad();
@@ -2268,7 +2304,8 @@ await test('Settings retries a stopped ZIP from the failed part', async (t) => {
       skipped: { files: 0, kinds: [] },
     });
   });
-  await show('/w/one/notes/start?settings=export-import');
+  const location = '/w/one/notes/start?settings=export-import';
+  await show(location);
   const file = dialog()?.querySelector<HTMLInputElement>('input[type=file]');
   assert.ok(file);
   Object.defineProperty(file, 'files', {
@@ -2277,6 +2314,11 @@ await test('Settings retries a stopped ZIP from the failed part', async (t) => {
   await act(async () =>
     file.dispatchEvent(new window.Event('change', { bubbles: true })),
   );
+  await settle();
+  assert.ok(button('Retry import'));
+  await click(button('Close Settings'));
+  assert.equal(dialog(), null);
+  await act(async () => go(location));
   await settle();
   await click(button('Retry import'));
   assert.deepEqual(requests, [

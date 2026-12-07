@@ -156,6 +156,7 @@ export function createWorkspaceHandlers(
                 reportFailure,
               }),
             workspaceId,
+            signal,
           )
           .catch(() => false);
         if (!ran) reportFailure();

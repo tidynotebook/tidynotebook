@@ -857,6 +857,7 @@ async function commitArchive(
       done += 1;
     }
   } catch (error) {
+    if (error instanceof ArchiveCommitUnknownError) throw error;
     const refusal = classifyError(
       importStorageFailure(
         error instanceof ArchiveSourceReadError ? error.cause : error,
@@ -865,6 +866,7 @@ async function commitArchive(
     if (
       done > 0 &&
       (refusal.code === 'storage_unavailable' ||
+        refusal.code === 'internal_error' ||
         (intake.legacy && refusal.status < 500))
     )
       throw new ImportIncompleteError(
@@ -934,14 +936,17 @@ async function checkImportStartRoom(
     const budgetMs = 2_000;
     const signal = AbortSignal.timeout(budgetMs);
     await jobs
-      .runObjectCleanup(() =>
-        drainArchiveDeletes(attachments.objects, jobs, {
-          now: new Date(),
-          budgetMs,
-          signal,
-          maxEntries: 16,
-          reportFailure,
-        }),
+      .runObjectCleanup(
+        () =>
+          drainArchiveDeletes(attachments.objects, jobs, {
+            now: new Date(),
+            budgetMs,
+            signal,
+            maxEntries: 16,
+            reportFailure,
+          }),
+        undefined,
+        signal,
       )
       .catch(reportFailure);
     await checkStoreRoom(attachments, bytes);

@@ -75,13 +75,14 @@ export type ArchiveJobLease = ArchiveJobFence & {
  */
 export type ArchiveJobs = {
   readonly dueArchiveDeletes: CoordinationHandle['dueArchiveDeletes'];
-  readonly finishArchiveDelete: (entry: ArchiveDelete) => Promise<void>;
+  readonly finishArchiveDelete: CoordinationHandle['finishArchiveDelete'];
   readonly retryArchiveDelete: CoordinationHandle['retryArchiveDelete'];
   readonly claimArchiveRetirementDelete: CoordinationHandle['claimArchiveRetirementDelete'];
   readonly preserveArchiveIntake: CoordinationHandle['preserveArchiveIntake'];
   readonly runObjectCleanup: (
     run: () => Promise<void>,
     workspaceId?: string,
+    signal?: AbortSignal,
   ) => Promise<boolean>;
   readonly queueOrphanedArchiveIntake: CoordinationHandle['queueOrphanedArchiveIntake'];
   readonly reserve: (
@@ -115,19 +116,18 @@ export function coordinatedArchiveJobs(
   >,
 ): ArchiveJobs {
   return {
-    dueArchiveDeletes: (now, workspaceId) =>
-      coordination.dueArchiveDeletes(now, workspaceId),
-    finishArchiveDelete: (entry) => coordination.finishArchiveDelete(entry),
-    retryArchiveDelete: (entry, now) =>
-      coordination.retryArchiveDelete(entry, now),
-    claimArchiveRetirementDelete: (entry, now) =>
-      coordination.claimArchiveRetirementDelete(entry, now),
-    preserveArchiveIntake: (entry, latestPart) =>
-      coordination.preserveArchiveIntake(entry, latestPart),
-    runObjectCleanup: (run, workspaceId) =>
+    dueArchiveDeletes: (...args) => coordination.dueArchiveDeletes(...args),
+    finishArchiveDelete: (...args) => coordination.finishArchiveDelete(...args),
+    retryArchiveDelete: (...args) => coordination.retryArchiveDelete(...args),
+    claimArchiveRetirementDelete: (...args) =>
+      coordination.claimArchiveRetirementDelete(...args),
+    preserveArchiveIntake: (...args) =>
+      coordination.preserveArchiveIntake(...args),
+    runObjectCleanup: (run, workspaceId, signal) =>
       coordination.runExclusive(
         workspaceId === undefined ? 'objects' : `objects:${workspaceId}`,
         run,
+        signal,
       ),
     queueOrphanedArchiveIntake: (...args) =>
       coordination.queueOrphanedArchiveIntake(...args),

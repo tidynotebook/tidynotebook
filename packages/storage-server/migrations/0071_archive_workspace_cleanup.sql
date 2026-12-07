@@ -121,7 +121,7 @@ RETURNS void LANGUAGE sql SET search_path = pg_catalog, pg_temp AS $$
   ON CONFLICT (object_key, action) DO UPDATE SET
     session_id = coalesce(excluded.session_id, queued.session_id),
     generation = coalesce(excluded.generation, queued.generation),
-    due_at = CASE WHEN queued.retirement_delete_started THEN queued.due_at
+    due_at = CASE WHEN queued.retirement_delete_started AND excluded.retirement_observed_at IS NOT NULL THEN queued.due_at
       ELSE least(excluded.due_at, queued.due_at) END,
     retirement_observed_at = excluded.retirement_observed_at,
     retirement_had_upload = excluded.retirement_had_upload
@@ -494,7 +494,11 @@ RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_t
       SET retirement_delete_started = true, due_at = greatest(p_now, clock_timestamp()) + interval '1 hour'
       WHERE d.object_key = p_key AND d.action = 'session' AND d.retirement_observed_at = p_observed_at
         AND d.due_at <= p_now
-      RETURNING 1
+      RETURNING d.object_key
+  ), sealed AS (
+    UPDATE public.archive_import_deletes d SET retirement_delete_started = true
+      FROM claimed c WHERE d.object_key = c.object_key AND d.action <> 'session'
+        AND d.retirement_observed_at = p_observed_at
   )
   SELECT EXISTS (SELECT 1 FROM claimed)
 $$;
@@ -548,10 +552,10 @@ BEGIN
       LEFT JOIN public.accounts a ON a.id = d.account_id AND a.removed_at IS NULL
       WHERE d.due_at <= CASE WHEN p_workspace IS NULL THEN p_now ELSE greatest(p_now, statement_timestamp()) END
         AND (p_workspace IS NULL OR d.workspace_id = p_workspace)
-        AND (p_verify_activity OR d.retirement_observed_at IS NULL)
+        AND (p_verify_activity OR d.retirement_observed_at IS NULL OR d.retirement_delete_started)
         AND NOT EXISTS (
           SELECT 1 FROM public.archive_jobs j
-          WHERE j.id = d.generation OR (intake.id IS NOT NULL AND j.account_id = d.account_id)
+          WHERE j.id = d.generation OR (intake.id IS NOT NULL AND w.id IS NOT NULL AND j.account_id = d.account_id)
         )
         AND (NOT d.intake_confirmed OR u.closed OR w.id IS NULL OR a.id IS NULL)
         AND (d.action <> 'object' OR NOT EXISTS (

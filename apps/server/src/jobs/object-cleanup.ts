@@ -80,13 +80,18 @@ export async function drainArchiveDeletes(
     ? AbortSignal.any([signal, shutdown])
     : signal;
   const deadline = options.deadline ?? performance.now() + budgetMs;
+  const databaseDeadline = { signal: deletionSignal, expiresAt: deadline };
   let remaining = maxEntries;
   const withinBudget = () =>
     !deletionSignal.aborted && performance.now() < deadline;
   const canRun = () => remaining > 0 && withinBudget();
   while (canRun()) {
     const due = (
-      await pending.dueArchiveDeletes(now, options.workspaceId)
+      await pending.dueArchiveDeletes(
+        now,
+        options.workspaceId,
+        databaseDeadline,
+      )
     ).filter((entry) => !archiveDeletesInFlight.has(entry.key));
     if (due.length === 0) return;
     for (const entry of due) {
@@ -109,7 +114,13 @@ export async function drainArchiveDeletes(
           if (latestPart === undefined)
             throw new Error('The archive part activity check did not finish.');
           if (latestPart !== null && latestPart > entry.retirementObservedAt) {
-            if (await pending.preserveArchiveIntake?.(entry, latestPart))
+            if (
+              await pending.preserveArchiveIntake?.(
+                entry,
+                latestPart,
+                databaseDeadline,
+              )
+            )
               continue;
             throw new Error(
               'The archive intake received another part before cleanup.',
@@ -121,7 +132,11 @@ export async function drainArchiveDeletes(
         const deletion = (async () => {
           if (
             entry.retirementObservedAt !== undefined &&
-            !(await pending.claimArchiveRetirementDelete?.(entry, now))
+            !(await pending.claimArchiveRetirementDelete?.(
+              entry,
+              now,
+              databaseDeadline,
+            ))
           )
             return false;
           if (!withinBudget()) return false;
@@ -132,11 +147,12 @@ export async function drainArchiveDeletes(
         });
         const removed = await beforeAbort(deletionSignal, deletion);
         if (deletionSignal.aborted) return;
-        if (removed) await pending.finishArchiveDelete(entry);
+        if (removed && withinBudget())
+          await pending.finishArchiveDelete(entry, databaseDeadline);
       } catch {
-        if (deletionSignal.aborted) return;
+        if (!withinBudget()) return;
         reportFailure?.();
-        await pending.retryArchiveDelete(entry, now);
+        await pending.retryArchiveDelete(entry, now, databaseDeadline);
       }
     }
   }

@@ -11,6 +11,7 @@
  * job runs under a session advisory lock that one process takes and the other
  * cannot, so one run happens once.
  */
+import { addAbortListener } from 'node:events';
 import {
   actionsForRole,
   monthFirstDay,
@@ -44,6 +45,11 @@ const archiveWriteRoles = workspaceRoles.filter((role) =>
   actionsForRole(role).includes('write'),
 );
 
+export type ArchiveCleanupDeadline = {
+  readonly signal: AbortSignal;
+  readonly expiresAt: number;
+};
+
 /** The count of one key and the milliseconds left in its window. */
 export type AttemptCount = {
   readonly current: number;
@@ -68,7 +74,11 @@ export type CoordinationHandle = MonthlyUsageStore & {
    * Runs `run` when no other process runs the job of this name, and answers
    * whether it ran. A process that finds the job running skips this run.
    */
-  runExclusive(job: string, run: () => Promise<void>): Promise<boolean>;
+  runExclusive(
+    job: string,
+    run: () => Promise<void>,
+    signal?: AbortSignal,
+  ): Promise<boolean>;
   /**
    * Runs `run` while no other process runs work of the same `key`, and
    * waits for such work to end first. It answers what `run` answers, and
@@ -131,6 +141,7 @@ export type CoordinationHandle = MonthlyUsageStore & {
   dueArchiveDeletes(
     now: Date,
     workspaceId?: string,
+    deadline?: ArchiveCleanupDeadline,
   ): Promise<readonly ArchiveDelete[]>;
   queueExpiredArchiveIntakes(
     intakes: readonly ArchiveIntakeCandidate[],
@@ -144,15 +155,24 @@ export type CoordinationHandle = MonthlyUsageStore & {
     generation: string,
     sessionId: string | null,
   ): Promise<boolean>;
-  finishArchiveDelete(entry: ArchiveDelete): Promise<void>;
-  retryArchiveDelete(entry: ArchiveDelete, now: Date): Promise<void>;
+  finishArchiveDelete(
+    entry: ArchiveDelete,
+    deadline?: ArchiveCleanupDeadline,
+  ): Promise<void>;
+  retryArchiveDelete(
+    entry: ArchiveDelete,
+    now: Date,
+    deadline?: ArchiveCleanupDeadline,
+  ): Promise<void>;
   claimArchiveRetirementDelete(
     entry: ArchiveDelete,
     now: Date,
+    deadline?: ArchiveCleanupDeadline,
   ): Promise<boolean>;
   preserveArchiveIntake(
     entry: ArchiveDelete,
     latestPart: Date,
+    deadline?: ArchiveCleanupDeadline,
   ): Promise<boolean>;
   /** Closes every pooled connection. */
   close(): Promise<void>;
@@ -224,6 +244,40 @@ async function finishArchiveDeleteOn(
   ]);
 }
 
+async function withCoordinationClient<T>(
+  pool: pg.Pool,
+  run: (client: pg.PoolClient) => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  signal?.throwIfAborted();
+  let client: pg.PoolClient | undefined;
+  let discard = false;
+  const aborted = Promise.withResolvers<never>();
+  using _cancel =
+    signal &&
+    addAbortListener(signal, () => {
+      client?.release(true);
+      client = undefined;
+      aborted.reject(signal.reason);
+    });
+  const work = pool.connect().then((checkedOut) => {
+    if (signal?.aborted) {
+      checkedOut.release(true);
+      signal.throwIfAborted();
+    }
+    client = checkedOut;
+    return run(checkedOut);
+  });
+  try {
+    return await (signal ? Promise.race([work, aborted.promise]) : work);
+  } catch (error) {
+    discard = true;
+    throw error;
+  } finally {
+    client?.release(discard);
+  }
+}
+
 /** How long a serialized work waits for the work before it. */
 export const serialWaitTimeoutMs = databaseWorkloads.importStart.lockTimeoutMs;
 
@@ -271,9 +325,28 @@ export function openCoordination(
   async function query<Row extends pg.QueryResultRow>(
     text: string,
     values?: unknown[],
+    deadline?: ArchiveCleanupDeadline,
   ): Promise<pg.QueryResult<Row>> {
     try {
-      return await pool.query<Row>(text, values);
+      if (!deadline) return await pool.query<Row>(text, values);
+      return await withCoordinationClient(
+        pool,
+        async (client) => {
+          await client.query('begin');
+          const remaining = Math.ceil(deadline.expiresAt - performance.now());
+          if (remaining <= 0)
+            throw new Error('The archive cleanup deadline passed.');
+          await client.query(
+            "select set_config('statement_timeout', $1, true), set_config('lock_timeout', $1, true)",
+            [`${String(remaining)}ms`],
+          );
+          deadline.signal.throwIfAborted();
+          const result = await client.query<Row>(text, values);
+          await client.query('commit');
+          return result;
+        },
+        deadline.signal,
+      );
     } catch (error) {
       throw operational(error);
     }
@@ -323,34 +396,31 @@ export function openCoordination(
       return result.rows[0]?.claimed ?? false;
     },
 
-    async runExclusive(job, run) {
-      let client: pg.PoolClient;
-      try {
-        client = await pool.connect();
-      } catch (error) {
-        throw operational(error);
-      }
-      try {
-        // A session lock, because a job runs many transactions of its own on
-        // other pools. It lasts until the unlock below or the end of this
-        // connection, so a process that dies mid-run frees the job.
-        const taken = await client.query<{ taken: boolean }>(
-          'select pg_try_advisory_lock(hashtext($1)::bigint) as taken',
-          [jobLockName(job)],
-        );
-        if (taken.rows[0]?.taken !== true) return false;
-        try {
-          await run();
-          return true;
-        } finally {
-          await client.query(
-            'select pg_advisory_unlock(hashtext($1)::bigint)',
+    runExclusive(job, run, signal) {
+      return withCoordinationClient(
+        pool,
+        async (client) => {
+          // A session lock, because a job runs many transactions of its own on
+          // other pools. It lasts until the unlock below or the end of this
+          // connection, so a process that dies mid-run frees the job.
+          const taken = await client.query<{ taken: boolean }>(
+            'select pg_try_advisory_lock(hashtext($1)::bigint) as taken',
             [jobLockName(job)],
           );
-        }
-      } finally {
-        client.release();
-      }
+          if (taken.rows[0]?.taken !== true) return false;
+          try {
+            await run();
+            return true;
+          } finally {
+            if (!signal?.aborted)
+              await client.query(
+                'select pg_advisory_unlock(hashtext($1)::bigint)',
+                [jobLockName(job)],
+              );
+          }
+        },
+        signal,
+      );
     },
 
     async runSerialized(key, run) {
@@ -509,7 +579,7 @@ export function openCoordination(
       }
     },
 
-    async dueArchiveDeletes(now, workspaceId) {
+    async dueArchiveDeletes(now, workspaceId, deadline) {
       const result = await query<
         Omit<
           ArchiveDelete,
@@ -521,6 +591,7 @@ export function openCoordination(
       >(
         'select object_key as key, action, session_id as "sessionId", retirement_observed_at as "observedAt", retirement_delete_started as "deleteStarted" from notesapp_due_archive_import_deletes($1, $2, $3)',
         [now, workspaceId ?? null, archiveInactivityCleanup],
+        deadline,
       );
       return result.rows.map(({ observedAt, deleteStarted, ...entry }) =>
         observedAt === null
@@ -571,30 +642,41 @@ export function openCoordination(
       return result.rows[0]?.queued === true;
     },
 
-    finishArchiveDelete(entry) {
-      return finishArchiveDeleteOn(pool, entry).catch((error: unknown) => {
-        throw operational(error);
-      });
+    async finishArchiveDelete({ key, action }, deadline) {
+      await query(
+        'select notesapp_finish_archive_import_delete($1, $2)',
+        [key, action],
+        deadline,
+      );
     },
 
-    async retryArchiveDelete({ key, action }, now) {
-      await query('select notesapp_retry_archive_import_delete($1, $2, $3)', [
-        key,
-        action,
-        now,
-      ]);
+    async retryArchiveDelete({ key, action }, now, deadline) {
+      await query(
+        'select notesapp_retry_archive_import_delete($1, $2, $3)',
+        [key, action, now],
+        deadline,
+      );
     },
 
-    async claimArchiveRetirementDelete({ key, retirementObservedAt }, now) {
+    async claimArchiveRetirementDelete(
+      { key, retirementObservedAt },
+      now,
+      deadline,
+    ) {
       if (retirementObservedAt === undefined) return false;
       const { rows } = await query<{ claimed: boolean }>(
         'select public.notesapp_claim_archive_retirement_delete($1, $2, $3) as claimed',
         [key, retirementObservedAt, now],
+        deadline,
       );
       return rows[0]?.claimed === true;
     },
 
-    async preserveArchiveIntake({ key, retirementObservedAt }, latestPart) {
+    async preserveArchiveIntake(
+      { key, retirementObservedAt },
+      latestPart,
+      deadline,
+    ) {
       const intake = importIntakeFromKey(key);
       if (intake === null || retirementObservedAt === undefined) return false;
       const { rows } = await query<{ kept: boolean }>(
@@ -607,6 +689,7 @@ export function openCoordination(
           latestPart,
           archiveWriteRoles,
         ],
+        deadline,
       );
       return rows[0]?.kept === true;
     },

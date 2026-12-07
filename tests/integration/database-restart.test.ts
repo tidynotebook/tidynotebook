@@ -289,7 +289,7 @@ await test(
     }
 
     await t.test(
-      'a partitioned cursor keeps its reservation until a separate connection confirms termination',
+      'a partitioned cursor keeps its reservation across recovery restart until PostgreSQL stops it',
       async (subtest) => {
         const db = new URL(url);
         db.pathname = '/notesapp_test_archive_fence';
@@ -320,16 +320,22 @@ await test(
           connectionTimeoutMillis: 700,
         });
         const recovery = createTaskArchiveRecovery(control);
+        const restartRoot = await mkdtemp(
+          resolve(tmpdir(), 'notesapp-cursor-restart-'),
+        );
+        let replacement: Awaited<ReturnType<typeof createApp>> | undefined;
         const controller = new AbortController();
         subtest.after(async () => {
           controller.abort();
           await recovery.close();
+          await replacement?.close();
           await Promise.all([proxy.close(), controlProxy.close()]);
           await Promise.all([
             pool.end(),
             control.end(),
             coordination.close(),
             admin.close(),
+            rm(restartRoot, { recursive: true, force: true }),
           ]);
         });
 
@@ -337,6 +343,11 @@ await test(
         const limits = { account: 1, installation: 1 };
         const reserve = (id: string, account: string) =>
           coordination.reserveArchiveJob(id, account, 60_000, limits, 0);
+        const expire = () =>
+          admin.query(
+            "update archive_jobs set expires_at = clock_timestamp() - interval '1 second' where id = $1",
+            [job],
+          );
         assert.equal((await reserve(job, accountId)).state, 'reserved');
         await admin.query('select pg_advisory_lock(927241)');
         const query: unknown = Reflect.get(pg.Client.prototype, 'query');
@@ -402,10 +413,7 @@ await test(
           controlProxy.stall();
           controller.abort();
           const refused = await failure;
-          await admin.query(
-            "update archive_jobs set expires_at = clock_timestamp() - interval '1 second' where id = $1",
-            [job],
-          );
+          await expire();
           await coordination.releaseArchiveJob(job);
           await coordination.dueArchiveDeletes(new Date());
           assert.equal(await activeCommit(), true);
@@ -418,7 +426,7 @@ await test(
             'installation',
           );
           const renewed = Promise.withResolvers<boolean>();
-          const released = Promise.withResolvers<boolean>();
+          let originalReleased = false;
           assert.ok(refused.recover);
           refused.recover({
             renew: async () => {
@@ -427,12 +435,8 @@ await test(
               return result;
             },
             release: async () => {
-              const alive = await admin.query(
-                'select pid from pg_stat_activity where pid = $1 and backend_start = $2::timestamptz',
-                [backend.pid, backend.started],
-              );
+              originalReleased = true;
               await coordination.releaseArchiveJob(job);
-              released.resolve(alive.length === 0);
             },
           });
           assert.equal(await renewed.promise, true);
@@ -441,9 +445,52 @@ await test(
             () => controlProxy.stalled() >= 2,
           );
           assert.equal(await activeCommit(), true);
+          await recovery.close();
+          assert.equal(originalReleased, false);
+          // Simulate the lease reaching its expiry while the control path is still cut.
+          await expire();
+          const stalledBeforeRestart = controlProxy.stalled();
+          replacement = await createApp(
+            loadServerConfig({
+              ...testEnvironment(restartRoot),
+              NOTESAPP_DATABASE_URL: atPort(direct, controlProxy.port),
+              NOTESAPP_AUTH_DATABASE_URL: withCredentials(
+                db.href,
+                authRole,
+                testAuthPassword,
+              ),
+            }),
+          );
+          await until(
+            'the replacement recovery owner to reach the partition',
+            () => controlProxy.stalled() > stalledBeforeRestart,
+          );
+          assert.equal(await activeCommit(), true);
+          assert.equal(
+            (await reserve(randomUUID(), accountId)).state,
+            'account',
+          );
+          assert.equal(
+            (await reserve(randomUUID(), otherAccount)).state,
+            'installation',
+          );
           controlProxy.restore();
-          assert.equal(await released.promise, true);
-          assert.equal(await activeCommit(), false);
+          await until(
+            'the replacement to release the original reservation',
+            async () =>
+              (
+                await admin.query('select id from archive_jobs where id = $1', [
+                  job,
+                ])
+              ).length === 0,
+          );
+          assert.deepEqual(
+            await admin.query(
+              'select pid from pg_stat_activity where pid = $1 and backend_start = $2::timestamptz',
+              [backend.pid, backend.started],
+            ),
+            [],
+          );
         } finally {
           await admin.query('select pg_advisory_unlock(927241)');
         }

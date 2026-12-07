@@ -780,10 +780,7 @@ export function SettingsModal({
   );
   const importInput = useRef<HTMLInputElement | null>(null);
   const requestSync = useRequestSync();
-  function runImport(
-    run: () => ReturnType<typeof importAll>,
-    previousRetry: SettingsImportOutcome['retry'] = null,
-  ): void {
+  function runImport(run: () => ReturnType<typeof importAll>): void {
     onImport(async () => {
       try {
         const result = await run();
@@ -799,7 +796,7 @@ export function SettingsModal({
             failure instanceof ResumableImportError
               ? (failure.retry ??
                 (() => resumeImport(workspaceId, failure.importId)))
-              : previousRetry,
+              : null,
           notice: '',
           error: transferFailureMessage(failure),
         };
@@ -1075,7 +1072,7 @@ export function SettingsModal({
             const file = event.target.files?.[0];
             if (file === undefined) return;
             event.target.value = '';
-            runImport(() => importAll(workspaceId, file), retry);
+            runImport(() => importAll(workspaceId, file));
           }}
         />
         {retry ? (
