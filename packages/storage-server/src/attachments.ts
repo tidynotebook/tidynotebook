@@ -613,7 +613,12 @@ export function openAttachmentStore(
           });
         },
         { archiveFence },
-      );
+      ).catch(async (error: unknown) => {
+        // A deleted workspace never gets the row, so its staged bytes go now.
+        if (error instanceof WorkspaceUnavailableError)
+          await objects.remove(stagingKey(object.id)).catch(() => undefined);
+        throw error;
+      });
     },
 
     async getAttachmentObject(
@@ -977,15 +982,24 @@ export function openAttachmentStore(
         client.release();
       }
       const bytes = await openRevisionBytes(workspaceId, revision);
-      if (bytes !== null)
-        endOnLostAccess(bytes.stream, workspaceId, async () => {
-          const link = await pool.query<{ workspace_id: string }>(
-            `select workspace_id from public.notesapp_publication_by_token($1)
-              where revoked_at is null and (expires_at is null or expires_at > now())`,
-            [tokenDigest],
-          );
-          return link.rows[0]?.workspace_id === workspaceId;
-        });
+      if (bytes === null) return null;
+      const linkOpen = async () => {
+        const link = await pool.query<{ workspace_id: string }>(
+          `select workspace_id from public.notesapp_publication_by_token($1)
+            where revoked_at is null and (expires_at is null or expires_at > now())`,
+          [tokenDigest],
+        );
+        return link.rows[0]?.workspace_id === workspaceId;
+      };
+      // The link can end while the object store opens the stream.
+      let open = false;
+      try {
+        open = await linkOpen();
+      } finally {
+        if (!open) bytes.stream.destroy();
+      }
+      if (!open) return null;
+      endOnLostAccess(bytes.stream, workspaceId, linkOpen);
       return bytes;
     },
 

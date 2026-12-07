@@ -1660,6 +1660,42 @@ async function startedImport(targetId: string, size: number): Promise<string> {
   return started.data?.importId ?? '';
 }
 
+await test('a part that streams while its workspace is deleted stops', async () => {
+  const space = await createWorkspace({
+    headers: browser(cookie),
+    body: { name: 'Deleted during an import' },
+  });
+  const doomed = space.data?.workspaceId;
+  assert.ok(doomed);
+  const importId = await startedImport(doomed, 1000);
+  const body = new PassThrough();
+  // The body keeps arriving, so only the access check can stop it.
+  const trickle = setInterval(() => body.write('P'), bodyIdleTimeoutMs / 3);
+  const answer = server.app.inject({
+    method: 'PUT',
+    url: `/api/workspaces/${doomed}/imports/${importId}/parts/1`,
+    headers: {
+      ...browser(cookie),
+      'content-type': 'application/octet-stream',
+      'content-length': '1000',
+    },
+    payload: body,
+  });
+  try {
+    await delay(bodyIdleTimeoutMs);
+    const deleted = await deleteWorkspace({
+      headers: browser(cookie),
+      path: { workspaceId: doomed },
+    });
+    assert.equal(responseOf(deleted.response).status, 200);
+    const stopped = await answer;
+    assert.equal(stopped.statusCode, 404, stopped.body);
+  } finally {
+    clearInterval(trickle);
+    body.destroy();
+  }
+});
+
 await test('a part that stops arriving answers with the declared timeout', async () => {
   // The defect this covers: the import route read its body with no idle
   // bound. A sender that stopped in the middle therefore held its slot until

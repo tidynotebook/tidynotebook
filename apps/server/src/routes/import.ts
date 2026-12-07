@@ -1564,7 +1564,13 @@ export function createImportHandlers(
         checking = true;
         assertOpen()
           .catch((error: unknown) => {
-            if (error instanceof WorkspaceUnavailableError) lost.abort(error);
+            // A failed check for another reason leaves the part running.
+            if (
+              error instanceof WorkspaceUnavailableError ||
+              error instanceof ForbiddenError ||
+              error instanceof NotFoundError
+            )
+              lost.abort(error);
           })
           .finally(() => {
             checking = false;
@@ -1596,7 +1602,11 @@ export function createImportHandlers(
       try {
         await assertOpen(true);
       } catch (error) {
-        if (error instanceof WorkspaceUnavailableError) await discardPart();
+        if (
+          error instanceof WorkspaceUnavailableError ||
+          error instanceof ForbiddenError
+        )
+          await discardPart();
         throw error;
       }
       return {

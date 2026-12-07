@@ -892,6 +892,36 @@ await test('five slow S3 image reads leave a connection for an upload metadata s
   );
 });
 
+await test('a picture whose link is revoked while its bytes open is refused', async (t) => {
+  const link = await publish({ kind: 'note', fileId: dayOneId });
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const read = attachments.objects.read.bind(attachments.objects);
+  t.mock.method(
+    attachments.objects,
+    'read',
+    async (name: string, signal?: AbortSignal) => {
+      const stream = await read(name, signal);
+      entered.resolve();
+      await release.promise;
+      return stream;
+    },
+  );
+  const request = getPublishedAttachment({
+    path: { token: link.token, fileId: dayOneId, revisionId: pictureRevision },
+    signal: AbortSignal.timeout(10_000),
+  });
+  await entered.promise;
+  const removed = await revokePublishedLink({
+    headers: owner(),
+    path: { workspaceId, publicationId: link.publicationId },
+  });
+  assert.equal(removed.data?.removed, true);
+  release.resolve();
+  const answer = await request;
+  assert.equal(responseOf(answer.response).status, 404);
+});
+
 await test('a picture named through a note outside the scope is refused', async () => {
   const refused = await getPublishedAttachment({
     path: {
