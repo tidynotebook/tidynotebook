@@ -43,7 +43,9 @@ await test('a record in a request gets the request context without a bind', asyn
   const memory = createMemorySink();
   const logger = createLogger(memory.sink, { ambient: currentLogContext });
   setProcessLogContext({ release: 'abc123', environment: 'staging' });
-  const app = Fastify({ genReqId: () => '7d0c4d4e-9b1a-4f7e-8c2d-2b4a6f0e1c37' });
+  const app = Fastify({
+    genReqId: () => '7d0c4d4e-9b1a-4f7e-8c2d-2b4a6f0e1c37',
+  });
   attachLogContext(app);
   app.addHook('preHandler', async (request) => {
     addRequestLogContext(request, {

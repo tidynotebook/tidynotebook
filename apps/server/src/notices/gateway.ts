@@ -383,11 +383,13 @@ export function createNoticeGateway(options: {
     }
     stream.closed = true;
     clearTimeout(stream.expiryTimer);
-    release(stream.reservationId);
     options.live?.remove(stream.live);
     for (const id of stream.subscription.workspaceIds)
       byWorkspace.get(id)?.delete(stream);
+    // A replacing request can call this, so the release of the reservation
+    // and the close record both run in the context of the old stream.
     stream.inScope(() => {
+      release(stream.reservationId);
       log.closed(reason);
     });
   };
