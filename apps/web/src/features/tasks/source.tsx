@@ -119,26 +119,31 @@ export function TaskSource({
   return (
     <TaskFieldRow label="Source">
       <Inline gap={0} justify="between">
-        <a
-          href={address.href}
-          target="_blank"
-          rel="noreferrer"
-          aria-label={'Open source, ' + host + ', opens in a new tab'}
-          data-tooltip={address.href}
-          data-button-role="field"
-          className={`${buttonClassName({ variant: 'ghost', size: 'field' })} min-w-0`}
-        >
-          <FieldValue icon={<LinkIcon />}>
-            <span className="text-accent">{host}</span>
-          </FieldValue>
-          <span aria-hidden="true" className="inline-flex shrink-0 text-muted">
-            <IconSlot className="glyph:size-icon-property">
-              <ExternalLinkIcon />
-            </IconSlot>
-          </span>
-        </a>
+        <div className="min-w-0 flex-1">
+          <a
+            href={address.href}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={'Open source, ' + host + ', opens in a new tab'}
+            data-tooltip={address.href}
+            data-button-role="field"
+            className={`${buttonClassName({ variant: 'ghost', size: 'field' })} max-w-full`}
+          >
+            <FieldValue icon={<LinkIcon />}>
+              <span className="block truncate text-accent">{host}</span>
+            </FieldValue>
+            <span
+              aria-hidden="true"
+              className="inline-flex shrink-0 text-muted"
+            >
+              <IconSlot className="glyph:size-icon-property">
+                <ExternalLinkIcon />
+              </IconSlot>
+            </span>
+          </a>
+        </div>
         {!readOnly && (
-          <Inline gap={0}>
+          <Inline gap={0} className="shrink-0">
             <Button
               buttonRef={editButton}
               variant="ghost"
