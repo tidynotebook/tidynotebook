@@ -7,6 +7,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Changed
+
+- Show one heading for each section in Settings > **API keys and apps**. **Create API key** is on the **API keys** heading. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
+- Remove the **From template** button from **All notes**, so **New note** is the one primary action. Use **New note from template** in the sidebar, or **Insert from template** in the command palette. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
+- Add a search field to **Keyboard shortcuts**. It finds a shortcut by its action or its keys. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
+- Use one smaller gap between the title, text and buttons of a dialog. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
+
 ## 0.35.11 - 2026-12-07
 
 ### Fixed
