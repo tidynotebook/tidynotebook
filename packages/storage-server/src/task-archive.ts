@@ -1,7 +1,11 @@
 import { addAbortListener } from 'node:events';
 import type pg from 'pg';
 import { setTimeout as delay } from 'node:timers/promises';
-import { OperationalError, type Actor } from '@notesapp/core';
+import {
+  OperationalError,
+  type Actor,
+  type ArchiveJobFence,
+} from '@notesapp/core';
 import {
   databaseWorkloads,
   type ServerQueryLimits,
@@ -23,12 +27,24 @@ export type TaskArchive = {
 };
 
 export type ArchiveBackend = { readonly pid: number; readonly started: string };
+export type TaskArchiveReservation = {
+  readonly renew: () => Promise<boolean>;
+  readonly release: () => Promise<void>;
+};
+type StartRecovery = (
+  backend: ArchiveBackend,
+  reservation: TaskArchiveReservation,
+) => void;
+
 export class ArchiveBackendUnconfirmedError extends OperationalError {
-  constructor() {
+  readonly recover: ((reservation: TaskArchiveReservation) => void) | undefined;
+
+  constructor(recover?: (reservation: TaskArchiveReservation) => void) {
     super(
       'unavailable',
       'The server could not confirm that the archive query stopped.',
     );
+    this.recover = recover;
   }
 }
 const cleanupTimeoutMs = 1000;
@@ -92,14 +108,75 @@ async function cancelCursor(
 }
 
 async function terminateCursor(
-  connection: pg.PoolClient,
+  connection: pg.Pool | pg.PoolClient,
   backend: ArchiveBackend,
 ): Promise<void> {
-  const { rows } = await connection.query<{ stopped: boolean }>(
+  const values = [backend.pid, backend.started];
+  await connection.query(
     `select pg_terminate_backend(pid, 500) as stopped ${targetBackend}`,
-    [backend.pid, backend.started],
+    values,
   );
-  if (rows[0]?.stopped === false) throw new ArchiveBackendUnconfirmedError();
+  const { rows } = await connection.query(
+    `select pid ${targetBackend}`,
+    values,
+  );
+  if (rows.length > 0) throw new ArchiveBackendUnconfirmedError();
+}
+
+export function createTaskArchiveRecovery(
+  pool: pg.Pool,
+  reportPending?: (pending: number) => void,
+): { readonly start: StartRecovery; readonly close: () => Promise<void> } {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const pending = new Set<Promise<void>>();
+
+  async function recover(
+    backend: ArchiveBackend,
+    reservation: TaskArchiveReservation,
+  ): Promise<void> {
+    let retryMs = 1_000;
+    let stopped = false;
+    while (!signal.aborted) {
+      if (!stopped) {
+        await reservation.renew().catch(() => undefined);
+        if (signal.aborted) return;
+        stopped = await terminateCursor(pool, backend).then(
+          () => true,
+          () => false,
+        );
+      }
+      if (signal.aborted) return;
+      if (
+        stopped &&
+        (await reservation.release().then(
+          () => true,
+          () => false,
+        ))
+      )
+        return;
+      await delay(retryMs, undefined, { signal, ref: false }).catch(
+        () => undefined,
+      );
+      retryMs = Math.min(retryMs * 2, 10_000);
+    }
+  }
+
+  return {
+    start(backend, reservation) {
+      if (signal.aborted) return;
+      const work = recover(backend, reservation).finally(() => {
+        pending.delete(work);
+        reportPending?.(pending.size);
+      });
+      pending.add(work);
+      reportPending?.(pending.size);
+    },
+    async close() {
+      controller.abort();
+      await Promise.allSettled(pending);
+    },
+  };
 }
 
 async function stopCursor(
@@ -137,6 +214,8 @@ export async function openTaskArchive(
   actor: Actor,
   workspaceId: string,
   signal?: AbortSignal,
+  fence?: ArchiveJobFence,
+  recover?: StartRecovery,
 ): Promise<TaskArchive> {
   signal?.throwIfAborted();
   const client = await pool.connect().catch((error: unknown) => {
@@ -144,6 +223,7 @@ export async function openTaskArchive(
   });
   let originalTimeout: ServerQueryLimits | undefined;
   let rolledBack = false;
+  let fenced = false;
   let backend: ArchiveBackend | undefined;
   let stopping: Promise<void> | undefined;
   let pending: Promise<void> | undefined;
@@ -163,7 +243,19 @@ export async function openTaskArchive(
     (stopping ??=
       backend === undefined
         ? disconnect().catch(() => undefined)
-        : stopCursor(controlPool, backend, disconnect, pending));
+        : stopRegisteredBackend(backend, disconnect));
+  async function stopRegisteredBackend(
+    backend: ArchiveBackend,
+    disconnect: () => Promise<void>,
+  ): Promise<void> {
+    try {
+      await stopCursor(controlPool, backend, disconnect, pending);
+    } catch {
+      throw new ArchiveBackendUnconfirmedError(
+        recover && ((reservation) => recover(backend, reservation)),
+      );
+    }
+  }
   const cancel =
     signal &&
     addAbortListener(signal, () => {
@@ -171,7 +263,7 @@ export async function openTaskArchive(
     });
   try {
     signal?.throwIfAborted();
-    await client.query('begin read only');
+    await query('begin read only');
     // COMMIT materializes the cursor before it releases the transaction lock.
     const {
       rows: [lock],
@@ -205,6 +297,14 @@ export async function openTaskArchive(
     backend = activity.rows[0];
     if (backend === undefined)
       throw new Error('The export backend has no activity row.');
+    if (fence !== undefined) {
+      fenced = true;
+      const job = await query<{ held: boolean }>(
+        'select public.notesapp_hold_task_archive_job($1, $2) as held',
+        [fence.id, actor.accountId],
+      );
+      if (job.rows[0]?.held !== true) fence.lost();
+    }
     await query(
       `declare export_tasks scroll cursor with hold for
       select section, value from (
@@ -224,7 +324,8 @@ export async function openTaskArchive(
   } catch (error) {
     cancel?.[Symbol.dispose]();
     try {
-      await stopping;
+      if (fenced) await stop(() => client.end());
+      else await stopping;
     } finally {
       client.release(!rolledBack);
     }
@@ -241,8 +342,19 @@ export async function openTaskArchive(
       }
       await query('close export_tasks');
       await restoreQueryWorkload(client, originalTimeout, false);
+      if (fence !== undefined) {
+        const unlocked = await query<{ released: boolean }>(
+          'select public.notesapp_unlock_task_archive_job($1) as released',
+          [fence.id],
+        );
+        if (unlocked.rows[0]?.released !== true)
+          throw new Error(
+            'The task export did not release its reservation lock.',
+          );
+      }
     } catch (error) {
       failed = true;
+      if (fenced) await stop(() => client.end());
       throw operational(error);
     } finally {
       cancel?.[Symbol.dispose]();

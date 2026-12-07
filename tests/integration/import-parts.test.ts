@@ -337,7 +337,7 @@ await test('an account holds one open import', async () => {
   assert.deepEqual(await partsOf(second), []);
 });
 
-await test('starting an import clears parts from a deleted workspace before checking disk space', async (t) => {
+await test('workspace deletion clears its upload before another import starts', async (t) => {
   const created = await createWorkspace({
     headers,
     body: { name: 'Deleted import workspace' },
@@ -353,12 +353,7 @@ await test('starting an import clears parts from a deleted workspace before chec
   });
   assert.equal(responseOf(deleted.response).status, 200);
   const due = new Date(Date.now() + 1_000);
-  assert.ok(
-    (await coordination.dueArchiveDeletes(due)).some(
-      (entry) => entry.key === key && entry.action === 'session',
-    ),
-  );
-  assert.equal((await files.listParts(key))?.length, 1);
+  assert.equal(await files.listParts(key), null);
   t.mock.method(
     objects,
     'room',
@@ -685,6 +680,16 @@ await test('scheduled cleanup queues unrecorded orphan and expired uploads befor
   }
   const now = new Date();
   const inactive = new Date(now.getTime() - 26 * 60 * 60 * 1_000);
+  await fs.utimes(
+    join(
+      storageRoot,
+      'uploads',
+      createHash('sha256').update(expired).digest('hex'),
+      'part-00001',
+    ),
+    inactive,
+    inactive,
+  );
   assert.ok(
     !(await coordination.dueArchiveDeletes(now)).some(
       (entry) => entry.key === orphan,
@@ -783,6 +788,7 @@ await test(
     );
     const old = new Date(Date.now() - 26 * 60 * 60 * 1_000);
     await fs.utimes(marker, old, old);
+    await fs.utimes(join(dirname(marker), 'part-00001'), old, old);
     await fs.utimes(dirname(marker), old, old);
     const activity = t.mock.method(
       objects,
@@ -822,6 +828,7 @@ await test(
     const now = new Date();
     const old = new Date(now.getTime() - 26 * 60 * 60_000);
     await fs.utimes(marker, old, old);
+    await fs.utimes(join(dirname(marker), 'part-00001'), old, old);
     await fs.utimes(dirname(marker), old, old);
     const checking = Promise.withResolvers<void>();
     const finished = Promise.withResolvers<Date>();
@@ -842,7 +849,11 @@ await test(
       'queueExpiredArchiveIntakes',
       async (...args: Parameters<typeof queue>) => {
         const checks = await queue(...args);
-        if (args[0].some((intake) => intake.importId === importId))
+        if (
+          args[0].some(
+            (intake) => intake.importId === importId && intake.activityVerified,
+          )
+        )
           queued.resolve();
         return checks;
       },
@@ -921,7 +932,7 @@ await test(
     const parts = t.mock.method(
       objects,
       'lastUploadPartActivity',
-      async () => now,
+      async (key: string) => (key === healthy ? old : now),
     );
     for (let hour = 0; hour < 3; hour += 1) {
       const replica = createObjectCleanup(
@@ -943,7 +954,10 @@ await test(
         .length,
       3,
     );
-    assert.equal(parts.mock.callCount(), 1);
+    assert.equal(
+      parts.mock.calls.filter(({ arguments: [key] }) => key === stalled).length,
+      1,
+    );
     activity.mock.restore();
     t.mock.method(objects, 'lastUploadActivity', async () => old);
     const replica = createObjectCleanup(
@@ -1111,6 +1125,70 @@ await test('a newer good activity read orders out older failures', async (t) => 
     !(await coordination.dueArchiveDeletes(new Date(now + 27 * hour))).some(
       (entry) => entry.key === key,
     ),
+  );
+});
+
+await test('the sweep rechecks parts published by an older server after the activity probe', async (t) => {
+  const importId = randomUUID();
+  const key = importKey(workspaceId, accountId, importId);
+  const now = new Date();
+  const old = new Date(now.getTime() - 27 * 60 * 60_000);
+  const folder = join(
+    storageRoot,
+    'uploads',
+    createHash('sha256').update(key).digest('hex'),
+  );
+  await files.startUpload(key, 1);
+  await fs.utimes(join(folder, 'key'), old, old);
+  await fs.utimes(folder, old, old);
+  const queue = coordination.queueExpiredArchiveIntakes.bind(coordination);
+  let wrote = false;
+  t.mock.method(
+    coordination,
+    'queueExpiredArchiveIntakes',
+    async (...args: Parameters<typeof queue>) => {
+      if (!wrote && args[0].some((intake) => intake.importId === importId)) {
+        wrote = true;
+        assert.equal(
+          await files.writePart(key, 1, Readable.from(['x']), 1),
+          true,
+        );
+      }
+      return queue(...args);
+    },
+  );
+  const cleanup = createObjectCleanup(
+    objects,
+    join(storageRoot, 'tmp'),
+    coordination,
+  );
+  try {
+    await cleanup(now);
+    assert.equal(wrote, true);
+    assert.equal((await files.listParts(key))?.length, 1);
+  } finally {
+    await cleanup.close();
+    await files.abortUpload(key);
+  }
+});
+
+await test('temporary part storage failure allows the same part to be sent again', async (t) => {
+  const archive = storedArchive([['part-retry.md', '# Contents\n']]);
+  const upload = await start(archive.length);
+  assert.ok(upload.data, JSON.stringify(upload.error));
+  const { importId } = upload.data;
+  const write = t.mock.method(objects, 'writePart', async () => {
+    throw Object.assign(new Error('Storage busy.'), { code: 'EAGAIN' });
+  });
+  const refused = await part(importId, 1, archive);
+  assert.equal(responseOf(refused.response).status, 503);
+  assert.ok(refused.response?.headers.has('retry-after'));
+  assert.equal(readProperty(refused.error, 'code'), 'storage_unavailable');
+  assert.deepEqual(await partsOf(importId), []);
+  write.mock.restore();
+  assert.equal(
+    responseOf((await part(importId, 1, archive)).response).status,
+    200,
   );
 });
 
@@ -1588,11 +1666,10 @@ for (const operation of ['start', 'abort'] as const) {
 
 await test('an import in parts still imports when the disk has room', async () => {
   const archive = storedArchive([['room/parts.md', '# Parts\n']]);
-  const importId = (await start(archive.length)).data?.importId ?? '';
-  assert.equal((await part(importId, 1, archive)).error, undefined);
+  const path = await stageArchive(archive);
   const completed = await completeWorkspaceImport({
     headers,
-    path: { workspaceId, importId },
+    path,
   });
   assert.equal(completed.error, undefined, JSON.stringify(completed.error));
   assert.equal(completed.data?.notes, 1);
@@ -2181,6 +2258,7 @@ await test('a resumed import refuses a path taken between batches', async (t) =>
     const refused = await completeWorkspaceImport({ headers, path });
     assert.equal(responseOf(refused.response).status, 409);
     assert.equal(readProperty(refused.error, 'code'), 'path_conflict');
+    assert.equal(readProperty(refused.error, 'reason'), 'import_retained');
     assert.equal(await importedNoteTextAt(taken), '# User edit\n');
     const listed = await listFiles({
       headers,
@@ -3066,10 +3144,23 @@ await test('a scratch close error preserves the successful import result', async
 });
 
 await test('a stale import cannot clean the archive after takeover', async (t) => {
-  const archive = storedArchive([['room/parts.md', '# Already imported\n']]);
-  const importId = (await start(archive.length)).data?.importId ?? '';
+  const name = 'stale-import-conflict.md';
+  const occupied = await createFile({
+    headers,
+    path: { workspaceId },
+    body: {
+      fileId: randomUUID(),
+      path: name,
+      revisionId: randomUUID(),
+      mutationId: randomUUID(),
+      deviceId: 'integration-device',
+      document: firstSave('# Existing note\n'),
+    },
+  });
+  assert.equal(responseOf(occupied.response).status, 201);
+  const archive = storedArchive([[name, '# Already imported\n']]);
+  const { importId } = await stageArchive(archive);
   const key = importKey(workspaceId, accountId, importId);
-  assert.equal((await part(importId, 1, archive)).error, undefined);
   const successor = randomUUID();
   const admin = new pg.Pool({ connectionString: database.migrationUrl });
   t.after(async () => {

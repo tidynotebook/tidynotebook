@@ -55,6 +55,7 @@ export async function drainArchiveDeletes(
     readonly budgetMs: number;
     readonly signal?: AbortSignal;
     readonly shutdown?: AbortSignal;
+    readonly workspaceId?: string;
     readonly maxEntries?: number;
     readonly reportFailure?: (() => void) | undefined;
   },
@@ -75,7 +76,7 @@ export async function drainArchiveDeletes(
     remaining > 0 &&
     performance.now() < deadline;
   while (canRun()) {
-    const due = await pending.dueArchiveDeletes(now);
+    const due = await pending.dueArchiveDeletes(now, options.workspaceId);
     if (due.length === 0) return;
     for (const entry of due) {
       if (!canRun()) return;
@@ -140,7 +141,7 @@ function createArchiveIntakeSweep(
       return objects.lastUploadActivity(key, signal);
     });
     let fallback: Promise<Date | null> | undefined;
-    const record = (activity: Date | null | undefined) => {
+    const record = (activity: Date | null | undefined, verified = false) => {
       const candidate: ArchiveIntakeCandidate =
         activity === undefined
           ? { ...intake, activityReadFailed: true }
@@ -150,6 +151,7 @@ function createArchiveIntakeSweep(
                 activity !== null && activity > intake.observedAt
                   ? activity
                   : intake.observedAt,
+              ...(verified ? { activityVerified: true } : {}),
             };
       return queue([candidate], now, inactiveBefore);
     };
@@ -174,7 +176,7 @@ function createArchiveIntakeSweep(
           () => undefined,
         );
         if (!shutdown.aborted && newestPart !== undefined)
-          await record(newestPart);
+          await record(newestPart, true);
       })
       .catch(() => reportFailure?.());
     // An adapter that has not yet returned still owns its slot after timeout.
@@ -262,6 +264,7 @@ type ObjectCleanup = ((now?: Date) => Promise<ObjectCleanupRun | null>) & {
 export async function removeStaleFiles(
   folder: string,
   cutoff: Date,
+  signal?: AbortSignal,
 ): Promise<number> {
   let names: string[];
   try {
@@ -272,9 +275,11 @@ export async function removeStaleFiles(
   }
   let removed = 0;
   for (const name of names) {
+    if (signal?.aborted) break;
     const path = join(folder, name);
     try {
       const found = await stat(path);
+      if (signal?.aborted) break;
       if (!found.isFile() || found.mtime.getTime() >= cutoff.getTime())
         continue;
       await rm(path, { force: true });
@@ -334,10 +339,15 @@ export function createObjectCleanup(
       if (!signal.aborted) throw error;
     });
     if (removed === undefined || signal.aborted) return null;
-    const files = await removeStaleFiles(
-      scratch,
-      new Date(now.getTime() - stagingLifetimeMs),
+    const files = await beforeAbort(
+      signal,
+      removeStaleFiles(
+        scratch,
+        new Date(now.getTime() - stagingLifetimeMs),
+        signal,
+      ),
     );
+    if (files === undefined || signal.aborted) return null;
     lastRun = now.getTime();
     return { ...removed, files };
   }

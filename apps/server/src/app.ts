@@ -901,7 +901,10 @@ async function composeApp(
     storageProbe(config.storageRoot, objects),
     ...databaseProbes(() => content.probeDatabase()),
   ];
-  const attachments = openAttachmentStore(config.databaseUrl, objects);
+  const attachments = openAttachmentStore(config.databaseUrl, objects, {
+    reportTaskArchiveRecovery: (pending) =>
+      logger.emit('archive.backend_recovery', { pending }),
+  });
   opened.push(() => attachments.close());
   // The mail transport and the legal documents come from the environment or
   // from the settings of the application, and this one decider answers which

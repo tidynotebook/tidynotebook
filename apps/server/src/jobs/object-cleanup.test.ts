@@ -10,16 +10,53 @@ import {
   type StoredObject,
 } from '@notesapp/storage-server';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import fs, { mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { setImmediate as nextTurn } from 'node:timers/promises';
+import {
+  setImmediate as nextTurn,
+  setTimeout as delay,
+} from 'node:timers/promises';
 import {
   createObjectCleanup,
   objectCleanupIntervalMs,
 } from './object-cleanup.ts';
 
 const day = 24 * 60 * 60 * 1000;
+
+await test('shutdown returns while a scratch directory read is stalled', async (t) => {
+  const scratch = await mkdtemp(join(tmpdir(), 'notesapp-cleanup-stalled-'));
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const reading = fs.readdir;
+  t.mock.method(fs, 'readdir', async (...args: Parameters<typeof reading>) => {
+    if (args[0] === scratch) {
+      started.resolve();
+      await release.promise;
+    }
+    return Reflect.apply(reading, fs, args);
+  });
+  syncBuiltinESMExports();
+  const cleanup = createObjectCleanup(memoryStore([], []).store, scratch);
+  const work = cleanup();
+  try {
+    await started.promise;
+    assert.equal(
+      await Promise.race([cleanup.close().then(() => true), delay(300, false)]),
+      true,
+    );
+    assert.equal(await work, null);
+  } finally {
+    release.resolve();
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+    await Promise.all([
+      cleanup.close(),
+      rm(scratch, { recursive: true, force: true }),
+    ]);
+  }
+});
 
 /** A store that holds listed objects and uploads in memory. */
 function memoryStore(

@@ -63,6 +63,7 @@ import {
   sessionAllowedBy,
 } from '@notesapp/server';
 import {
+  ArchiveBackendUnconfirmedError,
   createDocumentService,
   openAttachmentStore,
   openCoordination,
@@ -537,11 +538,76 @@ await test(
   },
 );
 
+await test(
+  'disconnecting during a streamed note read waits for database cancellation before releasing the slot',
+  { timeout: 8_000 },
+  async (t) => {
+    const note = await createFile({
+      headers: browser(cookie),
+      path: { workspaceId },
+      body: {
+        fileId: randomUUID(),
+        path: 'streamed-note-cancel.md',
+        revisionId: randomUUID(),
+        mutationId: randomUUID(),
+        deviceId: 'export-test',
+        document: firstSave('# Note\n'),
+      },
+    });
+    assert.equal(responseOf(note.response).status, 201);
+    const admin = new pg.Pool({ connectionString: database.runtimeUrl });
+    const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+    assert.ok(typeof query === 'function');
+    const paused = 'select pg_sleep(10) /* export note read */';
+    const active = async () =>
+      (
+        await admin.query(
+          "select 1 from pg_stat_activity where datname = current_database() and state = 'active' and query = $1",
+          [paused],
+        )
+      ).rowCount === 1;
+    t.mock.method(
+      pg.Client.prototype,
+      'query',
+      function (this: pg.Client, ...args: unknown[]) {
+        const sql = args[0];
+        return typeof sql === 'string' &&
+          sql.startsWith('SELECT r.id, c.markdown')
+          ? Reflect.apply(query, this, [paused, args.at(-1)])
+          : Reflect.apply(query, this, args);
+      },
+    );
+    const released = Promise.withResolvers<boolean>();
+    const release = coordination.releaseArchiveJob.bind(coordination);
+    t.mock.method(coordination, 'releaseArchiveJob', async (id: string) => {
+      const stopped = !(await active());
+      await release(id);
+      released.resolve(stopped);
+    });
+    const controller = new AbortController();
+    try {
+      const response = await exportWorkspace({
+        headers: browser(cookie),
+        path: { workspaceId },
+        parseAs: 'stream',
+        signal: controller.signal,
+      });
+      assert.equal(responseOf(response.response).status, 200);
+      await until(active, 'the streamed note query is active');
+      controller.abort();
+      assert.equal(await released.promise, true);
+    } finally {
+      controller.abort();
+      await admin.end();
+    }
+  },
+);
+
 for (const confirmed of [true, false])
   await test(
     confirmed
       ? 'disconnecting during task planning cancels the database read and releases the export slot'
-      : 'an unconfirmed task cancellation keeps its archive reservation until expiry',
+      : 'an unconfirmed task cancellation keeps its archive reservation until recovery',
     { timeout: 8_000 },
     async (t) => {
       const reading = Promise.withResolvers<void>();
@@ -549,10 +615,14 @@ for (const confirmed of [true, false])
       const observer = new pg.Pool({ connectionString: database.runtimeUrl });
       t.after(() => observer.end());
       const released = Promise.withResolvers<boolean>();
-      const retained = Promise.withResolvers<string>();
-      const renewal = t.mock.method(coordination, 'renewArchiveJob', () =>
-        Promise.reject(new Error('The database cannot renew the lease.')),
-      );
+      const retained = Promise.withResolvers<void>();
+      const renewalAttempted = Promise.withResolvers<void>();
+      t.mock.method(coordination, 'renewArchiveJob', () => {
+        renewalAttempted.resolve();
+        return Promise.reject(
+          new Error('The database cannot renew the lease.'),
+        );
+      });
       const reserve = archiveJobs.reserve.bind(archiveJobs);
       let reservationId: string | undefined;
       t.mock.method(
@@ -563,11 +633,11 @@ for (const confirmed of [true, false])
           reservationId = lease.id;
           return {
             ...lease,
-            release: async (keepUntilExpiry?: boolean) => {
+            release: async (unconfirmed?: ArchiveBackendUnconfirmedError) => {
               try {
-                await lease.release(keepUntilExpiry);
+                await lease.release(unconfirmed);
               } finally {
-                if (keepUntilExpiry) retained.resolve(lease.id);
+                if (unconfirmed) retained.resolve();
               }
             },
           };
@@ -587,21 +657,19 @@ for (const confirmed of [true, false])
       const query: unknown = Reflect.get(pg.Client.prototype, 'query');
       assert.ok(typeof query === 'function');
       let blocked = false;
+      let recoveryBlocked = !confirmed;
       t.mock.method(
         pg.Client.prototype,
         'query',
         function (this: pg.Client, ...args: unknown[]) {
           const sql = args[0];
           if (
-            !confirmed &&
+            recoveryBlocked &&
             typeof sql === 'string' &&
             (sql.includes('pg_cancel_backend(pid)') ||
               sql.includes('pg_terminate_backend(pid, 500)'))
           ) {
-            return Reflect.apply(query, this, [
-              'select false as stopped',
-              args.at(-1),
-            ]);
+            return Reflect.apply(query, this, ['select 1/0', args.at(-1)]);
           }
           if (blocked || args[0] !== 'fetch forward 64 from export_tasks')
             return Reflect.apply(query, this, args);
@@ -653,20 +721,18 @@ for (const confirmed of [true, false])
       client.abort();
       assert.equal((await first).response, undefined);
       if (!confirmed) {
-        const id = await retained.promise;
+        await retained.promise;
         try {
           assert.equal(releaseJob.mock.callCount(), 0);
-          assert.equal(renewal.mock.callCount(), 0);
+          await renewalAttempted.promise;
           const refused = await inspectWorkspaceExport({
             headers: browser(cookie),
             path: { workspaceId },
           });
           assert.equal(responseOf(refused.response).status, 429);
         } finally {
-          await observer.query(
-            `select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and query = 'select pg_sleep(30)'`,
-          );
-          await release(id);
+          recoveryBlocked = false;
+          await released.promise;
         }
         return;
       }
@@ -707,7 +773,7 @@ await test(
     try {
       t.mock.timers.tick(20_000);
       assert.equal(await started.promise, 60_000 + taskArchiveRecoveryMs);
-      await lease.release(true);
+      await lease.release(new ArchiveBackendUnconfirmedError());
       allowed.resolve();
       assert.equal(await renewal.mock.calls[0]?.result, true);
       assert.equal(renewal.mock.callCount(), 1);

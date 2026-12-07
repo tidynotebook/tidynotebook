@@ -9,11 +9,85 @@ import {
   downloadRefusalMessage,
   exportCheckCause,
   exportCheckMessage,
+  importAll,
   importRefusalMessage,
   ResumableImportError,
   resumeImport,
   transferFailureMessage,
 } from './export.ts';
+
+await test('a transient part error retries that part without restarting the upload', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  const workspaceId = '10000000-0000-4000-8000-000000000000';
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const requests: string[] = [];
+  const parts: string[] = [];
+  let retried = false;
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    const action = request.url.split('/').at(-1) ?? '';
+    requests.push(`${request.method} ${action}`);
+    if (action === 'imports') return Response.json({ importId, partBytes: 1 });
+    if (action === 'complete')
+      return Response.json({
+        notes: 1,
+        attachments: 0,
+        skipped: { files: 0, kinds: [] },
+      });
+    parts.push(await request.text());
+    if (action === '2' && !retried) {
+      retried = true;
+      return Response.json(
+        {
+          type: 'about:blank',
+          title: 'Storage unavailable',
+          status: 503,
+          code: 'storage_unavailable',
+          requestId: 'test',
+        },
+        { status: 503, headers: { 'retry-after': '0' } },
+      );
+    }
+    return Response.json({ partNumber: Number(action), size: 1 });
+  });
+  assert.equal(
+    (await importAll(workspaceId, new File(['ab'], 'archive.zip'))).notes,
+    1,
+  );
+  assert.deepEqual(requests, [
+    'POST imports',
+    'PUT 1',
+    'PUT 2',
+    'PUT 2',
+    'POST complete',
+  ]);
+  assert.deepEqual(parts, ['a', 'b', 'b']);
+});
+
+for (const retained of [false, true])
+  await test(`a path conflict offers a retry only for a retained upload (${String(retained)})`, async (t) => {
+    configureClient('https://notes.invalid', undefined);
+    const workspaceId = '10000000-0000-4000-8000-000000000000';
+    const importId = '20000000-0000-4000-8000-000000000000';
+    t.mock.method(globalThis, 'fetch', async () =>
+      Response.json(
+        {
+          type: 'about:blank',
+          title: 'Path conflict',
+          status: 409,
+          code: 'path_conflict',
+          requestId: 'test',
+          ...(retained ? { reason: 'import_retained' } : {}),
+        },
+        { status: 409 },
+      ),
+    );
+    await assert.rejects(
+      resumeImport(workspaceId, importId),
+      (error) =>
+        error instanceof Error &&
+        error instanceof ResumableImportError === retained,
+    );
+  });
 
 await test('retrying a partial import completes the same upload', async (t) => {
   const workspaceId = '10000000-0000-4000-8000-000000000000';

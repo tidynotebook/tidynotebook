@@ -350,7 +350,11 @@ export function createHandlers(
       scratchFolder(config.storageRoot),
       config.archiveIntakeV2,
     ),
-    ...createWorkspaceHandlers(store),
+    ...createWorkspaceHandlers(
+      store,
+      dependencies.attachments,
+      dependencies.archiveJobs,
+    ),
     ...createAdministrationHandlers({
       store,
       settings,

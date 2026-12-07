@@ -376,6 +376,23 @@ function waitFor(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
+async function sendPartWithRetries<
+  T extends { readonly error?: unknown; readonly response?: Response },
+>(send: () => Promise<T>): Promise<T> {
+  let answer = await send();
+  for (const delay of [1_000, 2_000, 4_000]) {
+    if (problemCode(answer.error) !== 'storage_unavailable') return answer;
+    const retry = answer.response?.headers.get('retry-after');
+    await waitFor(
+      retry && /^\d+$/.test(retry)
+        ? Math.min(Number(retry) * 1000, 30_000)
+        : delay,
+    );
+    answer = await send();
+  }
+  return answer;
+}
+
 export class ResumableImportError extends Error {
   readonly importId: string;
 
@@ -400,13 +417,16 @@ export async function resumeImport(
   );
   if (answer.error !== undefined || answer.data === undefined) {
     const code = problemCode(answer.error);
+    const reason =
+      answer.error && 'reason' in answer.error
+        ? answer.error.reason
+        : undefined;
     if (
       completionRefusalPasses(answer.error) ||
       code === 'import_incomplete' ||
       code === 'import_commit_unknown' ||
       code === 'transport_failed' ||
-      code === 'path_conflict' ||
-      code === 'quota_exceeded'
+      reason === 'import_retained'
     )
       throw new ResumableImportError(
         importId,
@@ -426,8 +446,8 @@ export async function resumeImport(
  * a proxy in front of the server refuses a large body (record 0192). Each
  * part is a slice of the file, so the browser never holds the whole archive
  * in memory, and the completion reads it on the server. A completion that a
- * busy server refused tries again, by `completeWithRetries`. A failed part
- * abandons the upload. The server keeps the staged ZIP for retries after join.
+ * busy server refused tries again. A temporary storage error retries the same
+ * part. Other part errors abandon the upload.
  */
 export async function importAll(
   workspaceId: string,
@@ -449,10 +469,13 @@ export async function importAll(
     throw refuseImport(error);
   };
   for (const part of importPartRanges(file.size, partBytes)) {
-    const sent = await sendWorkspaceImportPart({
-      path: { workspaceId, importId, partNumber: part.partNumber },
-      body: file.slice(part.start, part.end),
-    }).catch((failure: unknown) => ({ error: failure }));
+    const body = file.slice(part.start, part.end);
+    const sent = await sendPartWithRetries(() =>
+      sendWorkspaceImportPart({
+        path: { workspaceId, importId, partNumber: part.partNumber },
+        body,
+      }),
+    ).catch((failure: unknown) => ({ error: failure }));
     if (sent.error !== undefined) return abandon(sent.error);
   }
   return resumeImport(workspaceId, importId);

@@ -535,11 +535,13 @@ export class ExportPartChangedError extends Error {
  */
 export class DomainProblemError extends Error {
   readonly domain: DomainError;
+  readonly reason: 'import_retained' | undefined;
 
-  constructor(error: DomainError) {
+  constructor(error: DomainError, reason?: 'import_retained') {
     super(domainTitles[error.code]);
     this.name = 'DomainProblemError';
     this.domain = error;
+    this.reason = reason;
   }
 }
 
@@ -971,6 +973,7 @@ export function classifyError(error: unknown): {
       code: mapped.code,
       detail: domainTitles[error.domain.code],
       issues: [],
+      ...(error.reason === undefined ? {} : { reason: error.reason }),
       ...(error.domain.fileIds.length > 0
         ? { fileIds: error.domain.fileIds }
         : {}),

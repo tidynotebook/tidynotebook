@@ -10,6 +10,7 @@
  */
 import {
   cancelArchiveQuery,
+  createTaskArchiveRecovery,
   openTaskArchive,
   type ArchiveBackend,
   type TaskArchive,
@@ -66,6 +67,7 @@ export type AttachmentStore = {
     actor: Actor,
     workspaceId: string,
     signal?: AbortSignal,
+    fence?: ArchiveJobFence,
   ): Promise<TaskArchive>;
   /** Saves metadata for an uploaded temporary attachment object. */
   saveTemporaryAttachment(
@@ -101,6 +103,7 @@ export type AttachmentStore = {
     actor: Actor,
     workspaceId: string,
     revisionIds: readonly string[],
+    signal?: AbortSignal,
   ): Promise<ReadonlyMap<string, string>>;
 
   /**
@@ -225,6 +228,7 @@ export type AttachmentStoreHandle = AttachmentStore & {
 export type AttachmentStoreOptions = {
   readonly poolSize?: number;
   readonly statementTimeoutMs?: number;
+  readonly reportTaskArchiveRecovery?: (pending: number) => void;
   /**
    * Runs inside the locked reclaim transaction, after the object was claimed
    * and before its bytes are deleted.
@@ -278,6 +282,10 @@ export function openAttachmentStore(
     lock_timeout: databaseWorkloads.standard.lockTimeoutMs,
     query_timeout: clientQueryDeadline(0, databaseWorkloads.standard),
   });
+  const taskArchiveRecovery = createTaskArchiveRecovery(
+    archiveControl,
+    options.reportTaskArchiveRecovery,
+  );
 
   /**
    * The metadata of one accepted revision, inside an open transaction.
@@ -673,8 +681,16 @@ export function openAttachmentStore(
       );
     },
 
-    taskArchive: (actor, workspaceId, signal) =>
-      openTaskArchive(pool, archiveControl, actor, workspaceId, signal),
+    taskArchive: (actor, workspaceId, signal, fence) =>
+      openTaskArchive(
+        pool,
+        archiveControl,
+        actor,
+        workspaceId,
+        signal,
+        fence,
+        taskArchiveRecovery.start,
+      ),
 
     async archivePlan(
       actor,
@@ -728,21 +744,26 @@ export function openAttachmentStore(
       );
     },
 
-    async readArchiveNotes(actor, workspaceId, revisionIds) {
+    async readArchiveNotes(actor, workspaceId, revisionIds, signal) {
       if (revisionIds.length === 0) return new Map();
-      return withClient(actor, workspaceId, async (client) => {
-        await setQueryWorkload(client, 'bulkRead');
-        const result = await client.query<{ id: string; markdown: string }>(
-          `SELECT r.id, c.markdown
+      return withClient(
+        actor,
+        workspaceId,
+        async (client) => {
+          await setQueryWorkload(client, 'bulkRead');
+          const result = await client.query<{ id: string; markdown: string }>(
+            `SELECT r.id, c.markdown
            FROM revisions r
            JOIN contents c
              ON c.workspace_id = r.workspace_id AND c.digest = r.content_digest
            WHERE r.workspace_id = $1 AND r.id = ANY($2::uuid[])
              AND NOT r.deleted AND c.kind = 'markdown'`,
-          [workspaceId, revisionIds],
-        );
-        return new Map(result.rows.map((row) => [row.id, row.markdown]));
-      });
+            [workspaceId, revisionIds],
+          );
+          return new Map(result.rows.map((row) => [row.id, row.markdown]));
+        },
+        { readOnly: true, signal },
+      );
     },
 
     async workspaceRoom(actor, workspaceId) {
@@ -773,8 +794,11 @@ export function openAttachmentStore(
       revisionId,
       signal,
     ): Promise<AttachmentBytes | null> {
-      const revision = await withClient(actor, workspaceId, (client) =>
-        revisionMetadata(client, workspaceId, revisionId),
+      const revision = await withClient(
+        actor,
+        workspaceId,
+        (client) => revisionMetadata(client, workspaceId, revisionId),
+        { readOnly: true, signal },
       );
       const bytes = await openRevisionBytes(workspaceId, revision, signal);
       if (bytes === null) return null;
@@ -793,7 +817,7 @@ export function openAttachmentStore(
           actor,
           workspaceId,
           (client) => revisionMetadata(client, workspaceId, revisionId),
-          { readOnly: true },
+          { readOnly: true, signal },
         );
         if (current?.digest !== bytes.digest) return null;
         signal?.throwIfAborted();
@@ -958,6 +982,7 @@ export function openAttachmentStore(
     },
 
     async close(): Promise<void> {
+      await taskArchiveRecovery.close();
       await Promise.all([pool.end(), archiveControl.end()]);
     },
   };

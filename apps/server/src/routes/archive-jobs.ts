@@ -19,6 +19,7 @@ import type { ArchiveJobFence } from '@notesapp/core';
 import type { FastifyReply } from 'fastify';
 import {
   CoordinationLockTimeoutError,
+  type ArchiveBackendUnconfirmedError,
   type ArchiveDelete,
   type CoordinationHandle,
 } from '@notesapp/storage-server';
@@ -61,7 +62,9 @@ export type ArchiveJobLease = ArchiveJobFence & {
       finishDelete: (entry: ArchiveDelete) => Promise<void>,
     ) => Promise<void>,
   ) => Promise<void>;
-  readonly release: (keepUntilExpiry?: boolean) => Promise<void>;
+  readonly release: (
+    unconfirmed?: ArchiveBackendUnconfirmedError,
+  ) => Promise<void>;
 };
 
 /**
@@ -293,11 +296,14 @@ export function coordinatedArchiveJobs(
             resumeRenewal();
           }
         },
-        release: async (keepUntilExpiry = false) => {
+        release: async (unconfirmed) => {
           if (released) return;
           released = true;
           stopTimers();
-          if (!keepUntilExpiry) await coordination.releaseArchiveJob(id);
+          const release = () => coordination.releaseArchiveJob(id);
+          if (unconfirmed)
+            unconfirmed.recover?.({ renew: renewReservation, release });
+          else await release();
         },
       };
     },

@@ -127,7 +127,10 @@ export type CoordinationHandle = MonthlyUsageStore & {
       readonly finishDelete: (entry: ArchiveDelete) => Promise<void>;
     }) => Promise<void>,
   ): Promise<void>;
-  dueArchiveDeletes(now: Date): Promise<readonly ArchiveDelete[]>;
+  dueArchiveDeletes(
+    now: Date,
+    workspaceId?: string,
+  ): Promise<readonly ArchiveDelete[]>;
   queueExpiredArchiveIntakes(
     intakes: readonly ArchiveIntakeCandidate[],
     now: Date,
@@ -495,10 +498,10 @@ export function openCoordination(
       }
     },
 
-    async dueArchiveDeletes(now) {
+    async dueArchiveDeletes(now, workspaceId) {
       const result = await query<ArchiveDelete>(
-        'select object_key as key, action, session_id as "sessionId" from notesapp_due_archive_import_deletes($1)',
-        [now],
+        'select object_key as key, action, session_id as "sessionId" from notesapp_due_archive_import_deletes($1, $2)',
+        [now, workspaceId ?? null],
       );
       return result.rows;
     },

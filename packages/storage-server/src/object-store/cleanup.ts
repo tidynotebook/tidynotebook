@@ -26,6 +26,7 @@ export type ArchiveIntakeCandidate = {
   readonly importId: string;
   readonly observedAt: Date;
   readonly activityReadFailed?: true;
+  readonly activityVerified?: true;
 };
 
 export async function deleteArchiveObject(

@@ -689,6 +689,7 @@ await test(
           accountId: ownerId,
           importId,
           observedAt: new Date(now.getTime() - 26 * 60 * 60_000),
+          activityVerified: true,
         },
       ],
       now,

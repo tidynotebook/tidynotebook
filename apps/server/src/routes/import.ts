@@ -1190,7 +1190,10 @@ async function receivePart(
     // The write ends before the answer, so a stopped part leaves no file.
     await written.catch(() => undefined);
     if (error instanceof RequestTimeoutError) throw error;
-    if (error instanceof BodyLengthError || request.raw.destroyed)
+    if (
+      error instanceof BodyLengthError ||
+      (request.raw.destroyed && !request.raw.complete)
+    )
       throw new RequestTimeoutError(
         'The part ended before all its bytes came. Send the zip file again.',
       );
@@ -1376,7 +1379,9 @@ export function createImportHandlers(
       await assertOpen();
       // A part holds the bytes of its place in the archive that the start
       // declared, and no part lies past that archive.
-      const declared = await attachments.objects.declaredSize(key);
+      const declared = await withImportStorage(() =>
+        attachments.objects.declaredSize(key),
+      );
       if (declared === null) throw noImport();
       const expected = importPartSize(declared, partNumber);
       if (expected === null)
@@ -1399,13 +1404,15 @@ export function createImportHandlers(
         ]);
       await checkStoreRoom(attachments, stated);
       await assertOpen(true);
-      const stored = await receivePart(
-        request,
-        attachments,
-        key,
-        partNumber,
-        stated,
-        limits.uploadIdleTimeoutMs,
+      const stored = await withImportStorage(() =>
+        receivePart(
+          request,
+          attachments,
+          key,
+          partNumber,
+          stated,
+          limits.uploadIdleTimeoutMs,
+        ),
       );
       if (!stored) throw noImport();
       // Retirement can happen while the sender streams the body.
@@ -1479,6 +1486,7 @@ export function createImportHandlers(
       let copySettled = false;
       let committed = false;
       let terminal = false;
+      let closedIntake = false;
       let sessionId: string | null = null;
       try {
         const { result: saved, upload } = await importStatus();
@@ -1630,6 +1638,30 @@ export function createImportHandlers(
         terminal ||=
           (copiedArchive || legacyArchive) &&
           classifyError(failure).status < 500;
+        if (terminal) {
+          const retention = await store
+            .transact(
+              actor,
+              workspaceId,
+              async (tx) => {
+                const archive = tx.archiveImports();
+                if (await archive.closeUnstarted(importId)) return 'closed';
+                const { upload } = await archive.status(importId);
+                return upload?.progress && !upload.closed
+                  ? 'retained'
+                  : undefined;
+              },
+              { archiveFence: lease },
+            )
+            .catch(() => {
+              request.log.warn(
+                'The server could not queue removal of the import intake.',
+              );
+            });
+          closedIntake = retention === 'closed';
+          if (retention === 'retained' && failure instanceof DomainProblemError)
+            throw new DomainProblemError(failure.domain, 'import_retained');
+        }
         throw failure;
       } finally {
         const removeAttempt = async () => {
@@ -1652,25 +1684,7 @@ export function createImportHandlers(
           if (copySettled && removed) await acknowledge(entry);
         };
         const removeIntake = async () => {
-          if (terminal) {
-            try {
-              const closed = await store.transact(
-                actor,
-                workspaceId,
-                (tx) => tx.archiveImports().closeUnstarted(importId),
-                {
-                  archiveFence: lease,
-                },
-              );
-              if (!closed) return;
-            } catch {
-              request.log.warn(
-                'The server could not queue removal of the import intake.',
-              );
-              return;
-            }
-          }
-          if (!committed && !terminal) return;
+          if (!committed && !closedIntake) return;
           const session = { key, action: 'session', sessionId } as const;
           const marker = { key, action: 'marker' } as const;
           const intake = { key, action: 'object' } as const;
