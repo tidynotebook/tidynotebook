@@ -13,6 +13,7 @@ import {
   rankNotes,
   rankTasks,
   searchContent,
+  shownHits,
   type PaletteAction,
   type PaletteChoice,
   type PaletteHit,
@@ -384,4 +385,25 @@ await test('the hits of the server stay when the search of this device fails', a
     hits: [],
     offline: true,
   });
+});
+
+await test('a newer device answer replaces the early device hits before the server hits', () => {
+  const hit = (fileId: string): PaletteHit => ({
+    fileId,
+    path: `${fileId}.md`,
+    excerpt: excerpt('', fileId, ''),
+  });
+  const early = Array.from({ length: 12 }, (_, index) =>
+    hit(`early-${String(index)}`),
+  );
+  const server = [hit('server')];
+  const first = mergeHits(server, early);
+  assert.equal(shownHits(first, null, server), first);
+  // The full answer ranks a note that the early answer skipped first, and
+  // finds only one of the early notes.
+  const full = [hit('best'), hit('early-0')];
+  assert.deepEqual(
+    shownHits(first, full, server).map((match) => match.fileId),
+    ['server', 'best', 'early-0'],
+  );
 });

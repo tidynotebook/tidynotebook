@@ -82,12 +82,12 @@ import {
   activeRowIndex,
   searchContent,
   paletteNoteLabel,
-  mergeHits,
   pickAnnouncement,
   rankActions,
   rankChoices,
   rankNotes,
   rankTasks,
+  shownHits,
   type NoteMatch,
   type PaletteAction,
   type PaletteChoice,
@@ -309,14 +309,15 @@ function useContentHits(
   }, [query, store, accountId, workspaceId, request]);
 
   const current = currentContentSearch(request, answer);
-  // A newer device answer replaces the device hits of the first answer, and
-  // then takes the server hits, so an early hit keeps no slot that the full
-  // answer ranks lower.
   const hits = useMemo(
     () =>
-      current !== null && fresh?.request === request
-        ? mergeHits(remote?.request === request ? remote.hits : [], fresh.hits)
-        : (current?.hits ?? []),
+      current === null
+        ? []
+        : shownHits(
+            current.hits,
+            fresh?.request === request ? fresh.hits : null,
+            remote?.request === request ? remote.hits : [],
+          ),
     [current, fresh, remote, request],
   );
   return {

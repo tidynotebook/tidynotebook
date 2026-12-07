@@ -105,6 +105,21 @@ export function mergeHits(
   return [...byFile.values()];
 }
 
+/**
+ * The content hits that the palette shows for one query.
+ *
+ * A newer device answer, after the warm up or a change of a note, replaces
+ * the device hits of the first answer, and then takes the server hits, so an
+ * early hit keeps no slot that the full answer ranks lower.
+ */
+export function shownHits(
+  first: readonly PaletteHit[],
+  newerDevice: readonly PaletteHit[] | null,
+  server: readonly PaletteHit[],
+): readonly PaletteHit[] {
+  return newerDevice === null ? first : mergeHits(server, newerDevice);
+}
+
 /** The content matches of one query, and whether the server answered. */
 export type ContentSearch = {
   readonly hits: readonly PaletteHit[];
