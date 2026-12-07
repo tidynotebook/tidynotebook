@@ -271,7 +271,13 @@ await test('each MCP read tool projects valid REST responses', async () => {
   };
   const data: Partial<Record<OperationId, unknown>> = {
     listWorkspaces: {
-      workspaces: [{ ...workspace, memberCount: 2 }],
+      workspaces: [
+        {
+          ...workspace,
+          memberCount: 2,
+          icon: { text: 'SH', color: 'violet' },
+        },
+      ],
       nextCursor: null,
     },
     listFiles: { files: [file], nextCursor: null },
@@ -389,6 +395,7 @@ await test('workspace lists keep every REST role and omit REST-only fields', asy
   const restWorkspaces = workspaces.map((workspace) => ({
     ...workspace,
     memberCount: 2,
+    icon: { text: null, color: null },
   }));
   checkRestFixture('listWorkspaces', {
     workspaces: restWorkspaces,

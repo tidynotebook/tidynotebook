@@ -1,0 +1,6 @@
+description: The custom mark to give the workspace.
+required: true
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/WorkspaceIcon.yaml'

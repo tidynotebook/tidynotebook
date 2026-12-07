@@ -1225,11 +1225,16 @@ export type LocalStore = {
     update: Uint8Array,
   ): Promise<NoteDocument>;
 
-  /** Local note bodies with current drafts applied, or the leading drafts alone. */
+  /**
+   * Local note bodies with current drafts applied, or the leading drafts
+   * alone. `fileIds` limits the read to those notes; a note of the list that
+   * is not searchable, such as a deleted one, is not in the answer.
+   */
   listSearchFiles(
     accountId: string,
     workspaceId: string,
     draftsOnly?: boolean,
+    fileIds?: readonly string[],
   ): Promise<readonly LocalSearchFile[]>;
 
   /** Whether the content body of one digest is stored locally. */

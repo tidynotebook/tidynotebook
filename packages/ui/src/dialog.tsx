@@ -3,6 +3,7 @@ import {
   SectionFormContext,
   DeferredDialogOpener,
 } from './dialog-layout-context.ts';
+import { isComposingKey } from './composition.ts';
 import { Inline } from './primitives.tsx';
 /**
  * The one modal dialog of the application.
@@ -249,8 +250,9 @@ export function Dialog({
       if (event.key === 'Escape') {
         // Escape during input method composition cancels the composition.
         // The input method keeps its default action, and no overlay behind
-        // the dialog reads the key, so everything stays open.
-        if (event.isComposing) {
+        // the dialog reads the key, so everything stays open. Safari can
+        // report the confirming key with keyCode 229 and no isComposing.
+        if (isComposingKey(event)) {
           event.stopImmediatePropagation();
           return;
         }

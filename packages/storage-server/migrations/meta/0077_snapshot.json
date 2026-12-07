@@ -1,6 +1,6 @@
 {
-  "id": "45bfe035-3698-43f9-b36a-354628bfabdf",
-  "prevId": "032a4867-0d6e-4833-a350-1cbe5e5764eb",
+  "id": "9e642401-b020-4de4-a9aa-ef7abf655551",
+  "prevId": "eadbdba7-8eb0-4c5c-96ab-38cb33a430b2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7343,6 +7343,18 @@
           "notNull": true,
           "default": false
         },
+        "icon_text": {
+          "name": "icon_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "icon_color": {
+          "name": "icon_color",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -7356,7 +7368,16 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "workspaces_icon_text_check": {
+          "name": "workspaces_icon_text_check",
+          "value": "\"workspaces\".\"icon_text\" IS NULL OR char_length(\"workspaces\".\"icon_text\") BETWEEN 1 AND 16"
+        },
+        "workspaces_icon_color_check": {
+          "name": "workspaces_icon_color_check",
+          "value": "\"workspaces\".\"icon_color\" IS NULL OR \"workspaces\".\"icon_color\" IN ('neutral', 'violet', 'blue', 'amber', 'rose', 'green', 'indigo')"
+        }
+      },
       "isRLSEnabled": false
     }
   },

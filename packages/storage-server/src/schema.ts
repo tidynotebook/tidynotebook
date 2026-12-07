@@ -497,15 +497,32 @@ export const invitations = pgTable(
 );
 
 /** One workspace. Every content row below belongs to exactly one of these. */
-export const workspaces = pgTable('workspaces', {
-  id: uuid('id').primaryKey(),
-  name: text('name').notNull(),
-  /** True for the workspace that was created together with its account. */
-  personal: boolean('personal').notNull().default(false),
-  createdAt: timestamp('created_at', { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const workspaces = pgTable(
+  'workspaces',
+  {
+    id: uuid('id').primaryKey(),
+    name: text('name').notNull(),
+    /** True for the workspace that was created together with its account. */
+    personal: boolean('personal').notNull().default(false),
+    /** Custom letters of the workspace mark. Null shows the monogram of the name. */
+    iconText: text('icon_text'),
+    /** Colour of the workspace mark. Null shows the colour that the ID gives. */
+    iconColor: text('icon_color'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      'workspaces_icon_text_check',
+      sql`${table.iconText} IS NULL OR char_length(${table.iconText}) BETWEEN 1 AND 16`,
+    ),
+    check(
+      'workspaces_icon_color_check',
+      sql`${table.iconColor} IS NULL OR ${table.iconColor} IN ('neutral', 'violet', 'blue', 'amber', 'rose', 'green', 'indigo')`,
+    ),
+  ],
+);
 
 /** The first note keeps its completion record even after the note is purged. */
 export const workspaceWelcomeNotes = pgTable('workspace_welcome_notes', {
