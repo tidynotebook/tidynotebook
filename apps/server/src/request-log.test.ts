@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Writable } from 'node:stream';
 import Fastify from 'fastify';
-import { attachLogContext } from './log-context.ts';
+import { attachLogContext, requestChildLogger } from './log-context.ts';
 import {
   attachRequestLogging,
   problemInstance,
@@ -106,10 +106,14 @@ await test('a request record names the route template and a safe request id', as
       const supplied = request.headers['x-request-id'];
       return typeof supplied === 'string' ? supplied : 'generated';
     },
+    childLoggerFactory: requestChildLogger,
   });
   attachLogContext(app);
   attachRequestLogging(app);
-  app.get('/api/workspaces/:workspaceId/notes/:path', async () => ({}));
+  app.get('/api/workspaces/:workspaceId/notes/:path', async (request) => {
+    request.log.warn({ event: 'route.note' }, 'route note');
+    return {};
+  });
   const uuid = '123e4567-e89b-12d3-a456-426614174000';
   try {
     await app.inject({
@@ -123,6 +127,9 @@ await test('a request record names the route template and a safe request id', as
   } finally {
     await app.close();
   }
+  const routeRecord = lines.find((line) => line.includes('route.note')) ?? '';
+  assert.equal(routeRecord.includes('my.secret'), false, routeRecord);
+  assert.match(routeRecord, /"reqId":"[0-9a-f-]{36}"/);
   const records = lines
     .flatMap((line) => line.split('\n'))
     .filter((line) => line.includes('http.request.completed'))
@@ -133,4 +140,6 @@ await test('a request record names the route template and a safe request id', as
   assert.match(all, /"url":"\/api\/workspaces\/:workspaceId\/notes\/:path"/);
   assert.match(all, /"url":"unmatched"/);
   assert.equal(all.includes(uuid), true);
+  const routeId = /"reqId":"([0-9a-f-]{36})"/.exec(routeRecord)?.[1] ?? '';
+  assert.equal(all.includes(routeId), true, 'one id for each request');
 });

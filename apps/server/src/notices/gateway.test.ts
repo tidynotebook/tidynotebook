@@ -637,11 +637,21 @@ await test('a stream reports in the context of its own request', async () => {
     records.push(`${what} ${requests.getStore() ?? 'none'}`);
   };
   const listener = new FakeListener();
+  const fakeStores = new FakeStores().stores;
   const target = createNoticeGateway({
-    stores: new FakeStores().stores,
+    stores: {
+      ...fakeStores,
+      releaseStream: (id) => {
+        note('release')();
+        return fakeStores.releaseStream(id);
+      },
+    },
     listener: (events) => {
       listener.events = events;
-      return { listening: () => listener.listening, close: () => Promise.resolve() };
+      return {
+        listening: () => listener.listening,
+        close: () => Promise.resolve(),
+      };
     },
     bounds: defaultNoticeBounds,
     log: {
@@ -658,13 +668,15 @@ await test('a stream reports in the context of its own request', async () => {
     const socket = await requests.run('first', () => openStream(target));
     await requests.run('second', async () => {
       // Another request's work closes the first stream, and a listener gap
-      // starts and ends inside it.
+      // starts and ends inside it. The release of the reservation is a
+      // database call of the first stream.
       socket.closeByClient();
       listener.lose();
       listener.restore();
     });
     assert.deepEqual(records, [
       'opened first',
+      'release first',
       'closed first',
       'lost none',
       'restored none',

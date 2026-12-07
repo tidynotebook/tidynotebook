@@ -147,6 +147,7 @@ import { telemetry } from './telemetry.ts';
 import {
   attachLogContext,
   currentLogContext,
+  requestChildLogger,
   requestLogContext,
   setProcessLogContext,
   withJobContext,
@@ -454,6 +455,7 @@ export async function createAppWithHandlers(
       ),
     },
     genReqId: (request) => requestId(request.headers['x-request-id']),
+    childLoggerFactory: requestChildLogger,
     // `./request-log.ts` writes the one request record of this server, so the
     // framework writes none of its own. The top level `disableRequestLogging`
     // option that used to say this is deprecated in Fastify 5 and goes in

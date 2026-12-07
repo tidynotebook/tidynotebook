@@ -728,4 +728,41 @@ await test('a queued checkout reports in the context of its caller', async () =>
   }
 });
 
+await test('a queued pool query runs and reports in the context of its caller', async () => {
+  // `pool.query()` checks out through a callback. The release of the first
+  // request runs that callback, so without the saved scope the query and its
+  // fault would name the first request.
+  const requests = new AsyncLocalStorage<string>();
+  const reports: { kind: string; request: string | undefined }[] = [];
+  setPoolObserver({
+    checkout: () => {
+      reports.push({ kind: 'checkout', request: requests.getStore() });
+    },
+    queryStart: () => (fault) => {
+      reports.push({ kind: fault ?? 'ok', request: requests.getStore() });
+    },
+  });
+  const pool = openPool({
+    connectionString: database.runtimeUrl,
+    poolName: 'identity',
+    max: 1,
+  });
+  try {
+    const held = await requests.run('first', () => pool.connect());
+    reports.length = 0;
+    const queued = requests.run('second', () =>
+      assert.rejects(pool.query('select 1 / 0')),
+    );
+    held.release();
+    await queued;
+    assert.deepEqual(reports, [
+      { kind: 'checkout', request: 'second' },
+      { kind: 'other', request: 'second' },
+    ]);
+  } finally {
+    setPoolObserver(null);
+    await pool.end();
+  }
+});
+
 await database.destroy();

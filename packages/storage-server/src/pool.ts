@@ -559,10 +559,14 @@ class ClosingPool extends pg.Pool {
           throw error;
         },
       );
+    // `pool.query()` checks out through this callback and runs its query in
+    // it, so the callback also runs in the context of this caller.
     super.connect((error, client, release) => {
-      report(error instanceof Error ? checkoutOutcome(error) : 'ok');
-      if (error instanceof Error) checkoutFailures.add(error);
-      callback(error, client, release);
+      inCaller(() => {
+        report(error instanceof Error ? checkoutOutcome(error) : 'ok');
+        if (error instanceof Error) checkoutFailures.add(error);
+        callback(error, client, release);
+      });
     });
   }
 

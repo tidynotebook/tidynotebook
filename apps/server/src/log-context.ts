@@ -15,7 +15,11 @@ import {
   type LogContext,
   type RouteGroup,
 } from '@notesapp/logging';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type {
+  FastifyInstance,
+  FastifyRequest,
+  FastifyServerOptions,
+} from 'fastify';
 
 type MutableContext = {
   -readonly [Field in keyof LogContext]: LogContext[Field];
@@ -176,6 +180,33 @@ export function logRequestId(id: string): string {
   return uuidPattern.test(id) ? id.toLowerCase() : randomUUID();
 }
 
+const requestLogIds = new WeakMap<object, string>();
+
+/**
+ * The one log request id of an incoming request. The child logger of
+ * Fastify and the log context both read it, so every record of the request
+ * names the same id and none names the id that the caller sent.
+ */
+export function logRequestIdOf(raw: object, id: unknown): string {
+  const known = requestLogIds.get(raw);
+  if (known !== undefined) return known;
+  const made = typeof id === 'string' ? logRequestId(id) : randomUUID();
+  requestLogIds.set(raw, made);
+  return made;
+}
+
+/**
+ * The child logger of each request. Fastify binds the request id, which
+ * echoes the caller's id, so the binding is the log id instead.
+ */
+export const requestChildLogger: NonNullable<
+  FastifyServerOptions['childLoggerFactory']
+> = (parent, bindings, childOptions, raw) =>
+  parent.child(
+    { ...bindings, reqId: logRequestIdOf(raw, bindings.reqId) },
+    childOptions,
+  );
+
 /**
  * Starts the context of each request.
  *
@@ -188,7 +219,7 @@ export function attachLogContext(app: FastifyInstance): void {
     const operationId = request.routeOptions.config.operationId;
     const store: MutableContext = {
       ...parseLogContext({
-        requestId: logRequestId(request.id),
+        requestId: logRequestIdOf(request.raw, request.id),
         routeGroup: routeGroupOf(request.method, request.routeOptions.url),
         operationId,
       }),
