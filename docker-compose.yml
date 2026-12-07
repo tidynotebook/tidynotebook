@@ -86,6 +86,7 @@ services:
       NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS: ${NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS:-}
       NOTESAPP_RATE_LIMIT_WINDOW_S: ${NOTESAPP_RATE_LIMIT_WINDOW_S:-60}
       NOTESAPP_RATE_LIMIT_MAX: ${NOTESAPP_RATE_LIMIT_MAX:-100}
+      NOTESAPP_INGEST_RATE_LIMIT_MAX: ${NOTESAPP_INGEST_RATE_LIMIT_MAX:-30}
       # The life of one session, in seconds. An empty value keeps the default
       # that apps/server/src/config.ts states.
       NOTESAPP_SESSION_MAX_AGE_S: ${NOTESAPP_SESSION_MAX_AGE_S:-}

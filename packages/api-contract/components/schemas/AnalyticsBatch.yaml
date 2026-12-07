@@ -1,0 +1,41 @@
+type: object
+description: >-
+  A batch of product analytics events from the analytics catalog. The server
+  checks each event against the catalog and drops what fails.
+additionalProperties: false
+required:
+  - kind
+  - events
+properties:
+  kind:
+    type: string
+    const: analytics
+  events:
+    type: array
+    minItems: 1
+    maxItems: 50
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - properties
+      properties:
+        name:
+          type: string
+          description: The catalog name of the event.
+          maxLength: 64
+          pattern: '^[a-z_]+\.[a-z_]+$'
+        properties:
+          type: object
+          description: The catalog properties of the event.
+          maxProperties: 16
+          propertyNames:
+            maxLength: 32
+            pattern: '^[a-z_]+$'
+          additionalProperties:
+            oneOf:
+              - type: string
+                maxLength: 32
+              - type: integer
+              - type: boolean

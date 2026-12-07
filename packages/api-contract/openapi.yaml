@@ -197,8 +197,8 @@ paths:
     $ref: './paths/api_notification-receipt.yaml'
   /api/account/preferences:
     $ref: './paths/api_account_preferences.yaml'
-  /api/analytics/events:
-    $ref: './paths/api_analytics_events.yaml'
+  /api/ingest:
+    $ref: './paths/api_ingest.yaml'
   /api/account/themes:
     $ref: './paths/api_account_themes.yaml'
   /api/account/themes/{themeId}:

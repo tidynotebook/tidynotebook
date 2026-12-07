@@ -54,7 +54,7 @@ await test('a complete environment produces a configuration', () => {
   assert.deepEqual(config.rateLimit, {
     windowSeconds: 60,
     max: 100,
-    analyticsMax: 30,
+    ingestMax: 30,
   });
   assert.deepEqual(config.analytics, { sink: 'off' });
 });
@@ -78,10 +78,10 @@ await test('the public route rate limit is explicit and configurable', () => {
       environment({
         NOTESAPP_RATE_LIMIT_WINDOW_S: '30',
         NOTESAPP_RATE_LIMIT_MAX: '8',
-        NOTESAPP_ANALYTICS_RATE_LIMIT_MAX: '12',
+        NOTESAPP_INGEST_RATE_LIMIT_MAX: '12',
       }),
     ).rateLimit,
-    { windowSeconds: 30, max: 8, analyticsMax: 12 },
+    { windowSeconds: 30, max: 8, ingestMax: 12 },
   );
 });
 
@@ -646,7 +646,6 @@ await test('every optional setting reaches the container of the Compose file', a
     NOTESAPP_ANALYTICS_ID_KEY: 'docker/compose.analytics.yaml',
     NOTESAPP_ANALYTICS_MIN_PRIORITY: 'docker/compose.analytics.yaml',
     NOTESAPP_ANALYTICS_DISABLED_EVENTS: 'docker/compose.analytics.yaml',
-    NOTESAPP_ANALYTICS_RATE_LIMIT_MAX: 'docker/compose.analytics.yaml',
     NOTESAPP_ANALYTICS_POSTHOG_HOST: 'docker/compose.analytics-posthog.yaml',
     NOTESAPP_ANALYTICS_POSTHOG_KEY: 'docker/compose.analytics-posthog.yaml',
   };

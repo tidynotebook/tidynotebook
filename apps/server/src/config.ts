@@ -226,8 +226,8 @@ export type ServerConfig = {
   readonly rateLimit: {
     readonly windowSeconds: number;
     readonly max: number;
-    /** The maximum of the analytics ingest in one window. */
-    readonly analyticsMax: number;
+    /** The maximum of the first-party ingest in one window. */
+    readonly ingestMax: number;
   };
   /**
    * Mail transport of local password recovery, or `null`.
@@ -435,6 +435,7 @@ export const optionalVariables = [
   'NOTESAPP_SESSION_MAX_AGE_S',
   'NOTESAPP_RATE_LIMIT_WINDOW_S',
   'NOTESAPP_RATE_LIMIT_MAX',
+  'NOTESAPP_INGEST_RATE_LIMIT_MAX',
   'NOTESAPP_SHUTDOWN_GRACE_MS',
   'NOTESAPP_SHUTDOWN_DEADLINE_MS',
   'NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS',
@@ -727,6 +728,7 @@ const configSchema: SchemaObject = {
     NOTESAPP_SESSION_MAX_AGE_S: positiveInteger,
     NOTESAPP_RATE_LIMIT_WINDOW_S: positiveInteger,
     NOTESAPP_RATE_LIMIT_MAX: positiveInteger,
+    NOTESAPP_INGEST_RATE_LIMIT_MAX: positiveInteger,
     NOTESAPP_SHUTDOWN_GRACE_MS: wholeNumber,
     NOTESAPP_SHUTDOWN_DEADLINE_MS: positiveInteger,
     NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS: positiveInteger,
@@ -1017,10 +1019,10 @@ export function loadServerConfig(
           : Number(raw.NOTESAPP_RATE_LIMIT_MAX),
       // A client sends one batch each ten seconds, so 30 in a minute leaves
       // room for a few tabs of one address.
-      analyticsMax:
-        raw.NOTESAPP_ANALYTICS_RATE_LIMIT_MAX === undefined
+      ingestMax:
+        raw.NOTESAPP_INGEST_RATE_LIMIT_MAX === undefined
           ? 30
-          : Number(raw.NOTESAPP_ANALYTICS_RATE_LIMIT_MAX),
+          : Number(raw.NOTESAPP_INGEST_RATE_LIMIT_MAX),
     },
     mail: mail.mail,
     sessionMaxAgeSeconds:
