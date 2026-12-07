@@ -890,6 +890,7 @@ export function createAuthPool(config: ServerConfig): pg.Pool {
   // `@notesapp/storage-server`. A pool with no bound waits without end.
   return openPool({
     connectionString: config.authDatabaseUrl,
+    poolName: 'auth',
     max: poolSizes.auth,
     connectionTimeoutMillis: defaultConnectionTimeoutMs,
   });

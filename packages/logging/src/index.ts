@@ -3,6 +3,23 @@
 /** Levels that a sink can route to its transport. */
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
+/** The name of one maintenance job. It is a metric label, so the set is closed. */
+export type MaintenanceJob =
+  | 'sync'
+  | 'attachments'
+  | 'objects'
+  | 'publications'
+  | 'attempts'
+  | 'pending'
+  | 'streams'
+  | 'trials'
+  | 'schedules'
+  | 'planner'
+  | 'sender'
+  | 'removals'
+  | 'oauth-clients'
+  | 'usage';
+
 /** Fields accepted by each event. */
 export type LogEventFields = {
   readonly 'http.request.completed': {
@@ -26,22 +43,11 @@ export type LogEventFields = {
     readonly reason: string;
   };
   readonly 'archive.backend_recovery': { readonly pending: number };
-  readonly 'maintenance.failed': {
-    readonly job:
-      | 'sync'
-      | 'attachments'
-      | 'objects'
-      | 'publications'
-      | 'attempts'
-      | 'pending'
-      | 'streams'
-      | 'trials'
-      | 'schedules'
-      | 'planner'
-      | 'sender'
-      | 'removals'
-      | 'oauth-clients'
-      | 'usage';
+  readonly 'maintenance.failed': { readonly job: MaintenanceJob };
+  /** One run of a maintenance job completed. It feeds the job metrics. */
+  readonly 'maintenance.completed': {
+    readonly job: MaintenanceJob;
+    readonly durationMs: number;
   };
   readonly 'notifications.health': {
     readonly overdueSchedules: number;
@@ -124,6 +130,7 @@ export const logEventCatalog = {
   },
   'archive.backend_recovery': { level: 'warn', fields: ['pending'] },
   'maintenance.failed': { level: 'error', fields: ['job'] },
+  'maintenance.completed': { level: 'info', fields: ['job', 'durationMs'] },
   'notifications.health': {
     level: 'info',
     fields: [
