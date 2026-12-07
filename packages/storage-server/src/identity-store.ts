@@ -76,6 +76,7 @@ import type {
   StoredMailSettings,
   WorkspaceAdminStore,
   WorkspaceAdminTransaction,
+  WorkspaceIcon,
   WorkspaceSummary,
 } from '@notesapp/core';
 import {
@@ -89,6 +90,8 @@ import {
   installationRoles,
   isTaskListSorts,
   isThemeFamilyId,
+  customIconPart,
+  isWorkspaceIconColor,
   OperationalError,
   registrationPolicies,
   reportReasons,
@@ -318,6 +321,22 @@ function asRole(value: string): Role {
     );
   }
   return value;
+}
+
+/**
+ * The custom mark of a workspace row.
+ *
+ * The check constraint limits the colour, so an unknown colour can only come
+ * from a newer server and reads as the default.
+ */
+function storedIcon(row: {
+  icon_text: string | null;
+  icon_color: string | null;
+}): WorkspaceIcon {
+  return {
+    text: row.icon_text,
+    color: isWorkspaceIconColor(row.icon_color) ? row.icon_color : null,
+  };
 }
 
 type PreferenceRow = {
@@ -679,13 +698,16 @@ export function openIdentityStore(
           id: string;
           name: string;
           personal: boolean;
+          icon_text: string | null;
+          icon_color: string | null;
           role: string;
           member_count: number;
         }>(
           `select page.*,
             (select count(*)::int from memberships tally where tally.workspace_id = page.id) as member_count
            from (
-             select w.id, w.name, w.personal, notesapp_member_role(w.id) as role
+             select w.id, w.name, w.personal, w.icon_text, w.icon_color,
+                    notesapp_member_role(w.id) as role
                from memberships m
                join workspaces w on w.id = m.workspace_id
               where m.account_id = $1
@@ -709,6 +731,7 @@ export function openIdentityStore(
           personal: row.personal,
           role: asRole(row.role),
           ...(row.member_count > 1 ? { memberCount: row.member_count } : {}),
+          ...customIconPart(storedIcon(row)),
         }));
       },
 
@@ -975,15 +998,20 @@ export function openIdentityStore(
     workspaceId: string,
   ): WorkspaceAdminTransaction {
     return {
-      async describe(): Promise<{ name: string; personal: boolean } | null> {
-        const rows = await client.query<{ name: string; personal: boolean }>(
-          'select name, personal from workspaces where id = $1',
+      async describe() {
+        const rows = await client.query<{
+          name: string;
+          personal: boolean;
+          icon_text: string | null;
+          icon_color: string | null;
+        }>(
+          'select name, personal, icon_text, icon_color from workspaces where id = $1',
           [workspaceId],
         );
         const row = rows.rows[0];
         return row === undefined
           ? null
-          : { name: row.name, personal: row.personal };
+          : { name: row.name, personal: row.personal, icon: storedIcon(row) };
       },
 
       async role(account: string): Promise<Role | null> {
@@ -1012,6 +1040,13 @@ export function openIdentityStore(
           workspaceId,
           name,
         ]);
+      },
+
+      async setIcon(icon): Promise<void> {
+        await client.query(
+          'update workspaces set icon_text = $2, icon_color = $3 where id = $1',
+          [workspaceId, icon.text, icon.color],
+        );
       },
 
       async destroy(): Promise<void> {

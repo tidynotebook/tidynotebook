@@ -238,7 +238,7 @@ import { notFoundTitle } from './not-found.tsx';
 import {
   DeleteWorkspaceDialog,
   NewWorkspaceDialog,
-  RenameWorkspaceDialog,
+  EditWorkspaceDialog,
   RequireCurrentWorkspace,
   WorkspaceSwitcher,
 } from './workspaces.tsx';
@@ -2245,12 +2245,12 @@ function ShellFrame({
                   setDrawerOpen(false);
                 }}
               />
-              <RenameWorkspaceDialog
+              <EditWorkspaceDialog
                 open={workspaceDialog === 'rename'}
                 onClose={() => setWorkspaceDialog(null)}
                 workspace={openWorkspace}
                 workspaces={allWorkspaces}
-                onRenamed={workspace.reload}
+                onSaved={workspace.reload}
               />
               <DeleteWorkspaceDialog
                 open={workspaceDialog === 'delete'}
