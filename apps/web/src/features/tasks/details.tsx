@@ -1,6 +1,7 @@
 import { taskMemberName } from '../../lib/task-member-name.ts';
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -160,6 +161,7 @@ export function TaskDetails({
       });
     else close();
   });
+  const closeDetails = useEffectEvent(() => close());
   useEffect(() => {
     if (phone || overlay) return;
     function escape(event: KeyboardEvent) {
@@ -169,11 +171,11 @@ export function TaskDetails({
         target === document.body ||
         (target instanceof Element && target.closest('main, #frame-side'))
       )
-        close();
+        closeDetails();
     }
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
-  }, [phone, overlay, close]);
+  }, [phone, overlay]);
   const { account } = useSession();
   const minutes = account?.preferences.tasks?.automaticReminderMinutes;
   const automaticMinutes =
@@ -237,20 +239,28 @@ export function TaskDetails({
     : 'Completed';
   const [linkMessage, setLinkMessage] = useState('');
   const [sourceEdit, requestSourceEdit] = useState(0);
+  const actionsBox = useRef<HTMLSpanElement>(null);
   const actions = (
-    <TaskActionMenu
-      task={task}
-      list={list}
-      readOnly={readOnly}
-      copy={copy}
-      trash={trash}
-      addSource={
-        sourceAddress(task.source?.url)
-          ? undefined
-          : () => requestSourceEdit((count) => count + 1)
-      }
-      reportLink={setLinkMessage}
-    />
+    <span ref={actionsBox} className="contents">
+      <TaskActionMenu
+        task={task}
+        list={list}
+        readOnly={readOnly}
+        copy={copy}
+        trash={trash}
+        sourceAction={
+          sourceAddress(task.source?.url)
+            ? undefined
+            : {
+                label: task.source?.url
+                  ? 'Edit source link'
+                  : 'Add source link',
+                run: () => requestSourceEdit((count) => count + 1),
+              }
+        }
+        reportLink={setLinkMessage}
+      />
+    </span>
   );
   const completionAction = !readOnly && (!done || completion) && (
     <Button full onClick={() => void complete(completion)}>
@@ -369,6 +379,9 @@ export function TaskDetails({
             readOnly={readOnly}
             editRequest={sourceEdit}
             save={(url) => edit({ source: { url } })}
+            fallbackFocus={() =>
+              actionsBox.current?.querySelector('button')?.focus()
+            }
           />
         </Stack>
       </fieldset>

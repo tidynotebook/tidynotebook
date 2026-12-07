@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Window } from 'happy-dom';
+import { act, createElement, useState } from 'react';
+
+await test('the source link form returns focus to the row or to the task actions', async () => {
+  const browser = new Window({ url: 'http://localhost/' });
+  const values = {
+    window: browser,
+    document: browser.document,
+    navigator: browser.navigator,
+    HTMLElement: browser.HTMLElement,
+    Element: browser.Element,
+    Node: browser.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const originals = new Map(
+    Object.keys(values).map((key) => [
+      key,
+      Object.getOwnPropertyDescriptor(globalThis, key),
+    ]),
+  );
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { value, configurable: true });
+  const { createRoot } = await import('react-dom/client');
+  const { TaskSource } =
+    await import('../../apps/web/dist/features/tasks/source.js');
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  function Details({
+    initial,
+    request,
+  }: {
+    readonly initial: string | null;
+    readonly request: number;
+  }) {
+    const [url, setUrl] = useState(initial);
+    return createElement(
+      'div',
+      null,
+      createElement('button', { type: 'button', id: 'actions' }, 'Actions'),
+      createElement(TaskSource, {
+        url,
+        readOnly: false,
+        editRequest: request,
+        save: (next: string | null) => {
+          setUrl(next);
+          return Promise.resolve(true);
+        },
+        fallbackFocus: () => document.getElementById('actions')?.focus(),
+      }),
+    );
+  }
+  async function render(initial: string | null, request: number) {
+    await act(async () => {
+      root.render(createElement(Details, { initial, request }));
+    });
+  }
+  function button(name: string) {
+    const found = [...container.querySelectorAll('button')].find(
+      (item) =>
+        item.textContent === name || item.getAttribute('aria-label') === name,
+    );
+    assert.ok(found, name);
+    return found;
+  }
+  const actions = () => document.getElementById('actions');
+  try {
+    await render(null, 0);
+    await render(null, 1);
+    assert.equal(document.activeElement, container.querySelector('input'));
+    await act(async () => button('Cancel').click());
+    assert.equal(container.querySelector('input'), null);
+    assert.equal(document.activeElement, actions());
+
+    await render(null, 2);
+    const input = container.querySelector('input');
+    assert.ok(input);
+    await act(async () => {
+      input.dispatchEvent(
+        new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+    });
+    assert.equal(document.activeElement, actions());
+
+    await act(async () => root.unmount());
+    const second = createRoot(container);
+    await act(async () => {
+      second.render(
+        createElement(Details, {
+          initial: 'https://example.com/issue',
+          request: 0,
+        }),
+      );
+    });
+    await act(async () => button('Edit source link').click());
+    await act(async () => button('Cancel').click());
+    assert.equal(document.activeElement, button('Edit source link'));
+    await act(async () => button('Edit source link').click());
+    await act(async () => button('Remove').click());
+    assert.equal(container.querySelector('a'), null);
+    assert.equal(document.activeElement, actions());
+    await act(async () => second.unmount());
+  } finally {
+    for (const [key, value] of originals) {
+      if (value) Object.defineProperty(globalThis, key, value);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    await browser.happyDOM.close();
+  }
+});
