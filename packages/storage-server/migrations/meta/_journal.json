@@ -526,6 +526,13 @@
       "when": 1796850000000,
       "tag": "0074_workspace_icon",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796940000000,
+      "tag": "0075_start_view",
+      "breakpoints": true
     }
   ]
 }

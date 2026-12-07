@@ -377,12 +377,14 @@ export type {
   ImportedTheme,
   Preferences,
   PreferencesChange,
+  StartView,
   ThemeImport,
   WorkspaceAdminStore,
   WorkspaceAdminTransaction,
   WorkspaceSummary,
   WorkspaceBoundary,
 } from './workspaces/ports.ts';
+export { startViews } from './workspaces/ports.ts';
 export {
   readOwnStanding,
   appearanceChoices,
@@ -861,3 +863,49 @@ export type {
   HostedPlanUsage,
   HostedPlanWrite,
 } from './identity/hosted-plan.ts';
+export {
+  analyticsCatalog,
+  analyticsCatalogVersion,
+  analyticsEventNames,
+  analyticsSpec,
+  analyticsToolNames,
+  isAnalyticsEventName,
+  type AnalyticsCatalog,
+  type AnalyticsEventName,
+  type AnalyticsEventOf,
+  type AnalyticsProperties,
+} from './analytics/catalog.ts';
+export {
+  analyticsFeatures,
+  analyticsPriorities,
+  analyticsOwners,
+  analyticsSources,
+  countBucket,
+  countBuckets,
+  sizeBucket,
+  sizeBuckets,
+  type AnalyticsFeature,
+  type AnalyticsPriority,
+  type AnalyticsOwner,
+  type AnalyticsSource,
+  type AnalyticsValue,
+  type CountBucket,
+  type EventSpec,
+  type PropertiesOf,
+  type PropertySpec,
+  type SizeBucket,
+} from './analytics/model.ts';
+export {
+  checkAnalyticsEvent,
+  type AnalyticsCheck,
+  type AnalyticsEvent,
+  type AnalyticsProblem,
+} from './analytics/validate.ts';
+export {
+  analyticsAllows,
+  defaultAnalyticsPolicy,
+  meetsPriority,
+  readDisabledEvents,
+  type AnalyticsPolicy,
+  type DisabledEventsRead,
+} from './analytics/policy.ts';
