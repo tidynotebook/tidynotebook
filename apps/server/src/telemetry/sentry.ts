@@ -11,7 +11,7 @@ import {
   logEventCatalog,
   type LogRecord,
 } from '@notesapp/logging';
-import type { PoolStats } from '@notesapp/storage-server';
+import type { CheckoutWindow, PoolStats } from '@notesapp/storage-server';
 import type { Telemetry } from '../telemetry.ts';
 import type { SentrySettings } from './settings.ts';
 import { scrubAttributes, scrubBreadcrumb, scrubEvent } from './scrub.ts';
@@ -80,7 +80,10 @@ function forward(record: LogRecord): void {
       break;
     case 'database.checkout_failed':
       Sentry.metrics.count('db.checkout.failure', 1, {
-        attributes: { pool: String(record['pool']) },
+        attributes: {
+          pool: String(record['pool']),
+          cause: String(record['cause']),
+        },
       });
       break;
     case 'maintenance.completed': {
@@ -105,6 +108,29 @@ function forward(record: LogRecord): void {
   if (level === 'error') Sentry.logger.error(event, attributes);
   else if (level === 'warn') Sentry.logger.warn(event, attributes);
   else Sentry.logger.info(event, attributes);
+}
+
+// One gauge set for each pool and interval, not one metric for each checkout,
+// so a busy pool costs the same quota as an idle one.
+function sendCheckoutWindows(windows: readonly CheckoutWindow[]): void {
+  for (const window of windows) {
+    if (window.checkouts === 0) continue;
+    const attributes = { pool: window.name };
+    Sentry.metrics.gauge('db.checkout.wait_max', window.waitMaxMs, {
+      unit: 'millisecond',
+      attributes,
+    });
+    Sentry.metrics.gauge(
+      'db.checkout.wait_mean',
+      window.waitTotalMs / window.checkouts,
+      { unit: 'millisecond', attributes },
+    );
+    Sentry.metrics.gauge(
+      'db.checkout.queued_ratio',
+      window.queued / window.checkouts,
+      { unit: 'ratio', attributes },
+    );
+  }
 }
 
 function sendPoolCounts(pools: readonly PoolStats[]): void {
@@ -214,15 +240,19 @@ export async function startSentry(
         : { attributes: scrubAttributes(metric.attributes) }),
     }),
   });
-  const [{ setTelemetry }, { observeRecords }, { poolStats }] =
-    await Promise.all([
-      import('../telemetry.ts'),
-      import('../logging.ts'),
-      import('@notesapp/storage-server'),
-    ]);
+  const [
+    { setTelemetry },
+    { observeRecords },
+    { poolStats, takeCheckoutWindows },
+  ] = await Promise.all([
+    import('../telemetry.ts'),
+    import('../logging.ts'),
+    import('@notesapp/storage-server'),
+  ]);
   setTelemetry(adapter);
   observeRecords(forward);
   setInterval(() => {
     sendPoolCounts(poolStats());
+    sendCheckoutWindows(takeCheckoutWindows());
   }, poolInterval).unref();
 }

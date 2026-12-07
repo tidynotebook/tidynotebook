@@ -49,6 +49,11 @@ await test('an error, a log and a metric leave the process scrubbed', async () =
       pool: 'content',
       kind: 'statement_timeout',
     });
+    logger.emit('database.checkout_failed', {
+      pool: 'identity',
+      waitMs: 1000,
+      cause: 'queue_timeout',
+    });
     logger.emit('http.request.completed', {
       method: 'POST',
       url: '/api/workspaces/ws-1/notes?q=person@example.com',
@@ -83,6 +88,8 @@ await test('an error, a log and a metric leave the process scrubbed', async () =
   assert.match(all, /"type":"Error"/);
   assert.match(all, /database\.query_failed/);
   assert.match(all, /db\.query\.fault/);
+  assert.match(all, /db\.checkout\.failure/);
+  assert.match(all, /queue_timeout/);
   assert.match(all, /account-1/);
   assert.match(all, /ws-1/);
 });
