@@ -2,14 +2,16 @@
 -- other contents that still hold an attachment object, and the rows whose
 -- foreign key names a deleted revision. Without these indexes each lookup,
 -- once for each deleted row, reads every row of the workspace in that table.
-CREATE INDEX revisions_content_digest_idx ON public.revisions (workspace_id, content_digest);
+-- An operator can build these indexes CONCURRENTLY before the rollout, and
+-- this migration then keeps them.
+CREATE INDEX IF NOT EXISTS revisions_content_digest_idx ON public.revisions (workspace_id, content_digest);
 --> statement-breakpoint
-CREATE INDEX contents_object_idx ON public.contents (workspace_id, object_id)
+CREATE INDEX IF NOT EXISTS contents_object_idx ON public.contents (workspace_id, object_id)
   WHERE object_id IS NOT NULL;
 --> statement-breakpoint
-CREATE INDEX search_index_revision_idx ON public.search_index (workspace_id, revision_id);
+CREATE INDEX IF NOT EXISTS search_index_revision_idx ON public.search_index (workspace_id, revision_id);
 --> statement-breakpoint
-CREATE INDEX note_links_source_revision_idx ON public.note_links (workspace_id, source_revision_id);
+CREATE INDEX IF NOT EXISTS note_links_source_revision_idx ON public.note_links (workspace_id, source_revision_id);
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_purge_files(
 	p_workspace_id uuid,
@@ -60,7 +62,7 @@ BEGIN
 	  AND c.digest = ANY(v_content_digests)
 	  AND c.object_id IS NOT NULL;
 
-	-- Validate no external revisions reference these attachment objects
+	-- A revision outside the purge set that uses one of these objects blocks the purge.
 	IF array_length(v_attachment_object_ids, 1) > 0 THEN
 		SELECT count(*) INTO v_blocking_count
 		FROM public.contents c
@@ -116,10 +118,7 @@ BEGIN
 	ON CONFLICT (workspace_id, file_id) DO NOTHING;
 
 	-- Only the contents of the purged revisions can lose their last
-	-- reference here. A commit writes a content row with its revision, and
-	-- the attachment reclaim job finds any other object without content, so
-	-- a scan of the whole workspace finds nothing more and costs time that
-	-- grows with the workspace.
+	-- reference here. The reclaim job collects other orphan objects.
 	SELECT coalesce(sum(size), 0),
 		coalesce(sum(size) FILTER (WHERE c.kind = 'attachment'), 0)
 	INTO v_reclaimed_content_bytes, v_reclaimed_attachment_bytes

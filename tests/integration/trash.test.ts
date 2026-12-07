@@ -40,7 +40,7 @@ import {
   openIdentityStore,
   openWorkspaceStore,
 } from '@notesapp/storage-server';
-import { createDisposableDatabase } from './support/database.ts';
+import { createDisposableDatabase, openSession } from './support/database.ts';
 import { startTestServer } from './support/server.ts';
 
 function responseOf(response: Response | undefined): Response {
@@ -348,6 +348,44 @@ await test('one purge removes all selected notes from the trash', async () => {
     ),
     false,
   );
+});
+
+await test('a purge keeps the text that another note shares', async () => {
+  // Two notes with the same text store one content row under one digest.
+  const text = `# Shared\n\n${'the same words '.repeat(4000)}\n`;
+  const gone = await makeNote(`trash/${randomUUID()}.md`, text);
+  const kept = await makeNote(`trash/${randomUUID()}.md`, text);
+  await removeNote(gone.fileId, gone.tag);
+
+  const usage = async (): Promise<number> => {
+    const session = await openSession(database.migrationUrl);
+    try {
+      const rows = await session.query<{ bytes: string }>(
+        'select bytes_used::text as bytes from workspace_usage where workspace_id = $1',
+        [workspaceId],
+      );
+      return Number(rows[0]?.bytes ?? 0);
+    } finally {
+      await session.close();
+    }
+  };
+  const before = await usage();
+
+  const purged = await purgeFiles({
+    headers,
+    path: { workspaceId },
+    body: { mutationId: randomUUID(), fileIds: [gone.fileId] },
+  });
+  assert.equal(purged.error, undefined, JSON.stringify(purged.error));
+
+  const current = await getFile({
+    headers,
+    path: { workspaceId, fileId: kept.fileId },
+  });
+  assert.equal(current.data?.head?.text, text);
+  // Only the overhead of the purged revisions goes, not the shared text.
+  const freed = before - (await usage());
+  assert.ok(freed > 0 && freed < Buffer.byteLength(text), String(freed));
 });
 
 await test('a live note cannot be restored', async () => {
