@@ -65,8 +65,10 @@ async function rowsLeftIn(
   const session = await openSession(database.migrationUrl);
   try {
     const tables = await session.query<{ table_name: string }>(
+      // The queue row waits for the object cleanup, which these tests do not run.
       `select table_name from information_schema.columns
         where table_schema = 'public' and column_name = 'workspace_id'
+          and table_name <> 'workspace_erasures'
         order by table_name`,
     );
     const left: Record<string, number> = {};
@@ -180,8 +182,8 @@ await test('an owner deletes a workspace while a second one remains', async () =
   );
 });
 
-// The delete function removes every row of the workspace in one statement,
-// so a large workspace can pass the 850 ms limit of a standard request.
+// The delete request runs under the changeset limit, so a slow request still
+// hides the workspace. The erase job removes its rows later.
 await test('a workspace delete that takes longer than a standard statement completes', async (t) => {
   const accountId = randomUUID();
   const doomed = randomUUID();
@@ -216,6 +218,12 @@ await test('a workspace delete that takes longer than a standard statement compl
 
   assert.equal(slowed, true);
   assert.equal(removed.ok, true, JSON.stringify(removed));
+  const listed = await listWorkspaces(store, memberActor(accountId, kept));
+  assert.deepEqual(
+    listed.ok ? listed.value.workspaces.map((entry) => entry.workspaceId) : [],
+    [kept],
+  );
+  await eraseQueued();
   assert.deepEqual(await survivingWorkspaces([doomed, kept].sort()), [kept]);
 });
 
@@ -365,7 +373,7 @@ await test('the erase batches cover every table of a workspace and find each ref
   const session = await openSession(database.migrationUrl);
   try {
     const [source] = await session.query<{ body: string }>(
-      `select pg_get_functiondef('public.notesapp_erase_workspace_batch(uuid, integer)'::regprocedure) as body`,
+      `select pg_get_functiondef('public.notesapp_erase_workspace_step(uuid, integer)'::regprocedure) as body`,
     );
     const body = source?.body ?? '';
     // Every table that refers to the workspace, directly or through other
@@ -391,7 +399,7 @@ await test('the erase batches cover every table of a workspace and find each ref
         (name) =>
           !withMemberships.has(name) &&
           !body.includes(`'${name}'`) &&
-          !body.includes(`public.${name} `),
+          !new RegExp(`\\bpublic\\.${name}\\b`).test(body),
       );
     assert.deepEqual(missing, []);
 
@@ -407,10 +415,91 @@ await test('the erase batches cover every table of a workspace and find each ref
         order by 1`,
       [[...tables.map((table) => table.name), 'workspaces']],
     );
+    // The snapshot items go before the revisions, so the lookup of each
+    // removed revision finds no row by the workspace index.
     assert.deepEqual(
       unindexed.map((row) => row.name),
-      [],
+      ['snapshot_items_revision_fk'],
     );
+  } finally {
+    await session.close();
+  }
+});
+
+await test('a workspace with an assigned task and an open import is deleted and erased', async () => {
+  const [ownerId = '', memberId = ''] = [randomUUID(), randomUUID()].sort();
+  const doomed = randomUUID();
+  const kept = randomUUID();
+  const importId = randomUUID();
+  await seedWorkspace(database, doomed, [
+    { accountId: ownerId, role: 'owner' },
+    { accountId: memberId, role: 'editor' },
+  ]);
+  await seedWorkspace(database, kept, [{ accountId: ownerId, role: 'owner' }]);
+  const session = await openSession(database.migrationUrl);
+  try {
+    await session.query(
+      `insert into tasks(workspace_id,id,title,occurrence_id,position,assignee_id,created_by,revision,field_revisions)
+        values ($1,gen_random_uuid(),'Assigned',gen_random_uuid(),'a',$2,$3,1,'{}')`,
+      [doomed, memberId, ownerId],
+    );
+    await session.query(
+      `insert into archive_import_uploads (workspace_id, account_id, import_id, session_id)
+        values ($1, $2, $3, 'session-1')`,
+      [doomed, ownerId, importId],
+    );
+    // A live workspace still refuses to drop an assignee before its tasks.
+    await session.query('begin');
+    await session.query(
+      'delete from memberships where workspace_id = $1 and account_id = $2',
+      [doomed, memberId],
+    );
+    await assert.rejects(
+      () => session.query('commit'),
+      /tasks_assignee_membership_fk/,
+    );
+
+    const removed = await deleteWorkspace(
+      store,
+      memberActor(ownerId, doomed),
+      doomed,
+    );
+    assert.equal(removed.ok, true, JSON.stringify(removed));
+    await eraseQueued();
+    assert.deepEqual(await survivingWorkspaces([doomed, kept].sort()), [kept]);
+
+    const key = `staging/imports/${ownerId}/${doomed}/${importId}.zip`;
+    const queued = await session.query<{ action: string }>(
+      'select action from archive_import_deletes where object_key = $1 order by action',
+      [key],
+    );
+    assert.deepEqual(
+      queued.map((row) => row.action),
+      ['object', 'session'],
+    );
+    // The queue row waits for the import cleanup, so the age signal sees it.
+    const [queue] = await session.query<{
+      next: string | null;
+      queued: number;
+    }>(
+      'select next_workspace_id as next, queued from notesapp_workspace_erasure_queue()',
+    );
+    assert.equal(queue?.next, null);
+    assert.ok((queue?.queued ?? 0) >= 1);
+    await session.query(
+      'delete from archive_import_deletes where workspace_id = $1',
+      [doomed],
+    );
+    await session.query(
+      'delete from archive_multipart_scans where scope = $1',
+      [doomed],
+    );
+    await session.query('select * from notesapp_workspace_erasure_queue()');
+    const [after] = await session.query<{ left: number }>(
+      'select count(*)::int as left from workspace_erasures where workspace_id = $1',
+      [doomed],
+    );
+    assert.equal(after?.left, 0);
   } finally {
     await session.close();
   }

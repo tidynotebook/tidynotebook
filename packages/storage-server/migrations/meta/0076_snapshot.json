@@ -6760,6 +6760,28 @@
         }
       },
       "indexes": {
+        "tasks_assignee_idx": {
+          "name": "tasks_assignee_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "assignee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"tasks\".\"assignee_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "tasks_source_idx": {
           "name": "tasks_source_idx",
           "columns": [
@@ -6900,15 +6922,6 @@
           "tableTo": "accounts",
           "columnsFrom": ["created_by"],
           "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "tasks_assignee_membership_fk": {
-          "name": "tasks_assignee_membership_fk",
-          "tableFrom": "tasks",
-          "tableTo": "memberships",
-          "columnsFrom": ["workspace_id", "assignee_id"],
-          "columnsTo": ["workspace_id", "account_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }

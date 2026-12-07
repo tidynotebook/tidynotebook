@@ -2224,11 +2224,11 @@ export const tasks = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.workspaceId, t.id] }),
-    foreignKey({
-      name: 'tasks_assignee_membership_fk',
-      columns: [t.workspaceId, t.assigneeId],
-      foreignColumns: [memberships.workspaceId, memberships.accountId],
-    }),
+    // The assignee stays a member through the deferred constraint trigger
+    // `tasks_assignee_membership_fk` of migration 0076, not a foreign key.
+    index('tasks_assignee_idx')
+      .on(t.workspaceId, t.assigneeId)
+      .where(sql`${t.assigneeId} IS NOT NULL`),
     check(
       'tasks_due_time_check',
       sql`${t.dueTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,
