@@ -379,9 +379,8 @@ export type AnalyticsCatalog = typeof analyticsCatalog;
 export type AnalyticsEventName = keyof AnalyticsCatalog;
 
 /** The properties that one event needs, typed from its catalog entry. */
-export type AnalyticsProperties<N extends AnalyticsEventName> = PropertiesOf<
-  AnalyticsCatalog[N]
->;
+export type AnalyticsProperties<N extends AnalyticsEventName> =
+  N extends AnalyticsEventName ? PropertiesOf<AnalyticsCatalog[N]> : never;
 
 export const analyticsEventNames: readonly AnalyticsEventName[] = Object.freeze(
   Object.keys(analyticsCatalog).filter(isAnalyticsEventName),
