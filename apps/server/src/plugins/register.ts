@@ -159,6 +159,12 @@ export type HandlerResult = {
   readonly mediaType: string;
   readonly body: unknown;
   readonly headers?: readonly (readonly [string, string])[];
+  /**
+   * Set when the answer repeats a stored outcome, such as a mutation receipt
+   * or a saved import result, so the request committed nothing new. It never
+   * leaves the server.
+   */
+  readonly replayed?: true;
 };
 
 /** An answer with no body, for a status that the operation declares empty. */

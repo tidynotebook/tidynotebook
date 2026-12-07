@@ -10,6 +10,7 @@ import type { HandlerResult, OperationObserver } from '../plugins/register.ts';
 import type { ToolCallListener } from '../mcp/protocol.ts';
 import { editedNotes, mutationKey, operationEvents } from './operations.ts';
 import { asksNotToTrack } from './privacy.ts';
+import { readProperty } from '../values.ts';
 import type { ActiveClient, Analytics } from './recorder.ts';
 
 /** A connected assistant acts through a grant, a script through a key. */
@@ -49,9 +50,11 @@ export function analyticsObserver<R extends ObservedRequest>(
   // One `note.edited` per note each hour is enough to see the use of the
   // editor, and it keeps a typing session from sending an event per save.
   const edits = new Map<string, number>();
-  // A retried mutation answers its stored outcome again. Its key is kept for
-  // a while, so the replay records nothing in this process, and the stable
-  // id of each event covers a replay on another replica.
+  // A retried mutation answers its stored outcome again, which the handler
+  // marks as `replayed` on any replica, so only a new commit makes events.
+  // The receipt identity of the commit (workspace, account, mutation id)
+  // gives each event its stable id, and is kept for a while, so two answers
+  // of one commit in this process record once.
   const mutations = new Set<string>();
   return (id, request, result) => {
     if (analytics.policy === null || result.status >= 300) return;
@@ -63,9 +66,15 @@ export function analyticsObserver<R extends ObservedRequest>(
     const client = clientOf(resolved);
     const context = { accountId: resolved.actor.accountId };
     if (!passive.has(id)) analytics.markActive(context, client);
-    const key = mutationKey(request.body);
+    if (result.replayed === true) return;
+    const mutation = mutationKey(request.body);
+    const workspaceId = readProperty(request.params, 'workspaceId');
+    const key =
+      mutation === null
+        ? null
+        : `${typeof workspaceId === 'string' ? workspaceId : ''}:${mutation}`;
     if (key !== null) {
-      const seen = `${context.accountId}:${id}:${key}`;
+      const seen = `${context.accountId}:${key}`;
       if (mutations.has(seen)) return;
       if (mutations.size > 50_000) mutations.clear();
       mutations.add(seen);

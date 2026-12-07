@@ -180,10 +180,10 @@ const search = () =>
 
 await test('a sign-in and the first request of the day are reported', () => {
   assert.deepEqual(
-    setupEvents
-      .map((event) => `${event.name} ${String(event.properties['client'])}`)
-      .sort(),
-    ['account.signed_in undefined', 'user.active web'],
+    setupEvents.map(
+      (event) => `${event.name} ${String(event.properties['client'])}`,
+    ),
+    ['account.active web', 'account.signed_in undefined'],
   );
   assert.ok(
     setupEvents.every(
