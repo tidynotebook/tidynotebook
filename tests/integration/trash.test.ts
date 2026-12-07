@@ -42,7 +42,7 @@ import {
   openIdentityStore,
   openWorkspaceStore,
 } from '@notesapp/storage-server';
-import { createDisposableDatabase } from './support/database.ts';
+import { createDisposableDatabase, openSession } from './support/database.ts';
 import { startTestServer } from './support/server.ts';
 
 function responseOf(response: Response | undefined): Response {
@@ -352,8 +352,46 @@ await test('one purge removes all selected notes from the trash', async () => {
   );
 });
 
-// The purge function scans the contents of the whole workspace, so in a large
-// workspace one call can pass the 850 ms limit of a standard request.
+await test('a purge keeps the text that another note shares', async () => {
+  // Two notes with the same text store one content row under one digest.
+  const text = `# Shared\n\n${'the same words '.repeat(4000)}\n`;
+  const gone = await makeNote(`trash/${randomUUID()}.md`, text);
+  const kept = await makeNote(`trash/${randomUUID()}.md`, text);
+  await removeNote(gone.fileId, gone.tag);
+
+  const usage = async (): Promise<number> => {
+    const session = await openSession(database.migrationUrl);
+    try {
+      const rows = await session.query<{ bytes: string }>(
+        'select bytes_used::text as bytes from workspace_usage where workspace_id = $1',
+        [workspaceId],
+      );
+      return Number(rows[0]?.bytes ?? 0);
+    } finally {
+      await session.close();
+    }
+  };
+  const before = await usage();
+
+  const purged = await purgeFiles({
+    headers,
+    path: { workspaceId },
+    body: { mutationId: randomUUID(), fileIds: [gone.fileId] },
+  });
+  assert.equal(purged.error, undefined, JSON.stringify(purged.error));
+
+  const current = await getFile({
+    headers,
+    path: { workspaceId, fileId: kept.fileId },
+  });
+  assert.equal(current.data?.head?.text, text);
+  // Only the overhead of the purged revisions goes, not the shared text.
+  const freed = before - (await usage());
+  assert.ok(freed > 0 && freed < Buffer.byteLength(text), String(freed));
+});
+
+// In a large workspace one purge call can pass the 850 ms limit of a standard
+// request.
 await test('a purge that takes longer than a standard statement still deletes the notes', async (t) => {
   const first = await makeNote(`trash/${randomUUID()}.md`, '# Slow one\n');
   const second = await makeNote(`trash/${randomUUID()}.md`, '# Slow two\n');
