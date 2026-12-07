@@ -13,6 +13,7 @@ await test('a row opens the sheet at once on a narrow screen and edits on a doub
     HTMLElement: browser.HTMLElement,
     Element: browser.Element,
     Node: browser.Node,
+    MouseEvent: browser.MouseEvent,
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const originals = new Map(
@@ -88,12 +89,10 @@ await test('a row opens the sheet at once on a narrow screen and edits on a doub
     assert.ok(row);
     const press = (detail: number) =>
       act(async () => {
-        row.dispatchEvent(
-          new browser.MouseEvent('click', { bubbles: true, detail }),
-        );
+        row.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
         if (detail > 1)
           row.dispatchEvent(
-            new browser.MouseEvent('dblclick', { bubbles: true, detail }),
+            new MouseEvent('dblclick', { bubbles: true, detail }),
           );
       });
     await press(1);

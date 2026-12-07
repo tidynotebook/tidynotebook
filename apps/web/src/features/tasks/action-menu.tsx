@@ -1,7 +1,6 @@
 import type { Task } from '@notesapp/core';
 import { Menu, MoreIcon } from '@notesapp/ui';
 import { copyText } from '../../platform.ts';
-import { KeyHint } from '../../shell/key-hint.tsx';
 
 export function taskPath(workspaceId: string, list: string, taskId: string) {
   return '/w/' + workspaceId + '/tasks/' + list + '/' + taskId;
@@ -42,7 +41,6 @@ export function TaskActionMenu({
               {
                 id: 'edit',
                 label: 'Edit',
-                hint: <KeyHint keys="F2" />,
                 onSelect: edit,
               },
             ]

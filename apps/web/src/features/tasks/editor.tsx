@@ -1,5 +1,6 @@
 import { taskMemberName } from '../../lib/task-member-name.ts';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
 import {
   floatingTimeAt,
@@ -44,6 +45,8 @@ import { TaskTitleField } from './title-field.tsx';
 import { writableRepeat, type newTaskDestination } from './input.ts';
 import { rollPastWeekday, taskEditFields, typedParts } from './inline-edit.ts';
 
+export { editAnchor, keepEditedRow } from './edit-anchor.ts';
+
 type EditFields = Extract<
   UpdateTaskInput['command'],
   { kind: 'edit' }
@@ -65,13 +68,8 @@ export type RowDraft = {
 /** The task that the editor changes in place of a new task. */
 type ExistingTask = {
   task: Task;
-  /** The time zone of the task in the list: its assignee's, or its creator's. */
   zone: string;
   update: (fields: EditFields, revision: number) => Promise<boolean>;
-  /**
-   * Keeps the draft outside the editor, so a sync change that moves the row
-   * to another group and mounts a new editor keeps it.
-   */
   draft?: {
     read: () => RowDraft | undefined;
     write: (draft: RowDraft) => void;
@@ -696,15 +694,100 @@ export function TaskComposer({
 }
 
 /** The editor of one task row, with the same input rules as a new task. */
-export function TaskInlineEditor(
-  props: Omit<
-    ComponentProps<typeof TaskEditor>,
-    'initialDate' | 'initialTitle' | 'workspaces' | 'created' | 'save'
-  > & { existing: ExistingTask },
-) {
+export function TaskInlineEditor({
+  task,
+  taskZone,
+  drafts,
+  write,
+  destinationOf,
+  moved,
+  close,
+  ...props
+}: Omit<
+  ComponentProps<typeof TaskEditor>,
+  | 'initialDate'
+  | 'initialTitle'
+  | 'workspaces'
+  | 'created'
+  | 'save'
+  | 'existing'
+  | 'close'
+> & {
+  close: () => void;
+  task: Task;
+  /** The time zone of the task in the list: its assignee's, or its creator's. */
+  taskZone: string;
+  /**
+   * Keeps the draft outside the editor, so a sync change that moves the row
+   * to another group and mounts a new editor keeps it.
+   */
+  drafts: { current: { key: string; draft: RowDraft } | null };
+  write: (
+    command: UpdateTaskInput['command'],
+    revision: number,
+  ) => Promise<boolean>;
+  /** The list that a saved task moves to, when it leaves this one. */
+  destinationOf: (task: Task) => { label: string } | null | undefined;
+  moved: (label: string) => void;
+}) {
+  const key = task.workspaceId + task.id;
+  const left = useRef(false);
   return (
     <TaskEditor
       {...props}
+      close={(restoreFocus) => {
+        drafts.current = null;
+        // The row must be back in the list before it can take the focus.
+        flushSync(close);
+        if (!restoreFocus) return;
+        // A task that left the list gives the focus to the page heading.
+        const target =
+          (!left.current &&
+            document.querySelector<HTMLElement>(
+              `[data-task-row="${CSS.escape(key)}"] [data-task-list-row]`,
+            )) ||
+          document.querySelector<HTMLElement>('main h1');
+        if (target?.tagName === 'H1') target.tabIndex = -1;
+        target?.focus();
+      }}
+      existing={{
+        task,
+        zone: taskZone,
+        draft: {
+          read: () =>
+            drafts.current?.key === key ? drafts.current.draft : undefined,
+          write: (draft) => {
+            drafts.current = { key, draft };
+          },
+        },
+        update: async (fields, revision) => {
+          const saved = await write(
+            {
+              kind: 'edit',
+              fields,
+              ...(fields.due !== undefined
+                ? { nextOccurrenceId: generateUUID() }
+                : {}),
+            },
+            revision,
+          );
+          const destination =
+            saved &&
+            destinationOf({
+              ...task,
+              due: fields.due === undefined ? task.due : fields.due,
+              assigneeId:
+                fields.assigneeId === undefined
+                  ? task.assigneeId
+                  : fields.assigneeId,
+            });
+          if (destination) {
+            left.current = true;
+            moved(destination.label);
+          }
+          return saved;
+        },
+      }}
       initialDate=""
       initialTitle=""
       workspaces={[]}

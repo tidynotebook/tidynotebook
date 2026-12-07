@@ -46,6 +46,7 @@ import {
   type TaskCompletionContext,
 } from '../../lib/task-completion-selection.ts';
 import type { TaskRow } from './lists.ts';
+import { useEmptyClickClose } from './details-dismiss.ts';
 type Edit = Extract<UpdateTaskInput['command'], { kind: 'edit' }>['fields'];
 
 export function TaskDetails({
@@ -99,6 +100,7 @@ export function TaskDetails({
   overlay: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  useEmptyClickClose(!phone && !overlay, close);
   const textWrites = useRef(new Map<string, Promise<boolean>>());
   const [, refreshText] = useState(0);
   const navigate = useNavigate();

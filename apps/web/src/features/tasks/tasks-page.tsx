@@ -62,7 +62,6 @@ import {
 } from './lists.ts';
 import { taskPath } from './action-menu.tsx';
 import { TaskListRow } from './task-list-row.tsx';
-import { closesDetails } from './details-dismiss.ts';
 import { TaskSortMenu } from './sort-menu.tsx';
 import { useTaskListSort } from './use-list-sort.ts';
 import { FirstNoteInvitation } from '../notes/first-note-invitation.tsx';
@@ -75,13 +74,11 @@ import {
   type CompletionFeedback,
 } from './completion-feedback.ts';
 import { TaskCompletionToast } from './completion-toast.tsx';
-import type { RowDraft } from './editor.tsx';
-import { editAnchor, keepEditedRow, type EditAnchor } from './edit-anchor.ts';
+import type { RowDraft, TaskInlineEditor } from './editor.tsx';
+import type { EditAnchor, keepEditedRow } from './edit-anchor.ts';
+const editorModule = () => import('./editor.tsx');
 const TaskComposer = lazy(async () => ({
-  default: (await import('./editor.tsx')).TaskComposer,
-}));
-const TaskInlineEditor = lazy(async () => ({
-  default: (await import('./editor.tsx')).TaskInlineEditor,
+  default: (await editorModule()).TaskComposer,
 }));
 const TaskDetails = lazy(async () => ({
   default: (await import('./details.tsx')).TaskDetails,
@@ -114,9 +111,6 @@ function TaskRowMotion({
 /** The key of an open row in the edit anchor; a completion is never edited. */
 const editRowKey = ({ task, completion }: TaskRow) =>
   completion ? '' : task.workspaceId + task.id;
-
-/** A menu or a picker that is open over the page. */
-const openPopup = '[aria-haspopup][aria-expanded="true"], [role="menu"]';
 
 export function TasksView() {
   const params = useParams(),
@@ -228,26 +222,12 @@ function TaskListContent({
   }, [adding]);
   const detailOpener = useRef<HTMLElement | null>(null);
   const [editingRow, setEditingRow] = useState<string | null>(null);
-  const [editStart, setEditStart] = useState<EditAnchor<TaskRow> | null>(null);
+  const [editStart, setEditStart] = useState<{
+    anchor: EditAnchor<TaskRow> | null;
+    keep: typeof keepEditedRow;
+    Editor: typeof TaskInlineEditor;
+  } | null>(null);
   const rowDraft = useRef<{ key: string; draft: RowDraft } | null>(null);
-  useEffect(() => {
-    if (rowDraft.current?.key !== editingRow) rowDraft.current = null;
-  }, [editingRow]);
-  const restoreRowFocus = useRef<string | null>(null);
-  useLayoutEffect(() => {
-    const key = restoreRowFocus.current;
-    if (editingRow !== null || key === null) return;
-    restoreRowFocus.current = null;
-    const row = document.querySelector<HTMLButtonElement>(
-      `[data-task-row="${CSS.escape(key)}"] button[data-task-list-row]`,
-    );
-    const heading = document.querySelector<HTMLElement>('main h1');
-    if (row) row.focus();
-    else if (heading) {
-      heading.tabIndex = -1;
-      heading.focus();
-    }
-  }, [editingRow]);
   const completionContext = useMemo<TaskCompletionContext>(
     () => ({ intent: null, flush: null }),
     [location.key],
@@ -373,11 +353,10 @@ function TaskListContent({
       : listRows(tasksDuringCompletion(knownTasks, feedback.attempts));
   const today = floatingTimeAt(now, view.zone).date;
   const groups = groupTaskRows(list.id, rows, now, view.zone, view.zoneOf);
-  const shownGroups = keepEditedRow(
-    groups,
-    editingRow !== null && editStart?.key === editingRow ? editStart : null,
-    editRowKey,
-  );
+  const shownGroups =
+    editStart?.anchor?.key === editingRow
+      ? editStart.keep(groups, editStart.anchor, editRowKey)
+      : groups;
   const openGroups =
     rows === openRows
       ? null
@@ -602,8 +581,18 @@ function TaskListContent({
       setQuery(next, { replace: true });
     }
   };
+  const editorBase = view.store && {
+    accountId,
+    deviceId: view.store.deviceId,
+    self: {
+      accountId,
+      name: view.account?.name || view.account?.email || 'Me',
+      timeZone: view.zone,
+    },
+    zone: view.zone,
+  };
   const editor =
-    adding && !readOnly && view.store ? (
+    adding && !readOnly && editorBase ? (
       <Suspense
         fallback={
           <LoadingState shape="list" rows={2} label="Loading task editor" />
@@ -622,14 +611,7 @@ function TaskListContent({
               : []
           }
           created={() => resetEditor((k) => k + 1)}
-          accountId={accountId}
-          deviceId={view.store.deviceId}
-          self={{
-            accountId,
-            name: view.account?.name || view.account?.email || 'Me',
-            timeZone: view.zone,
-          }}
-          zone={view.zone}
+          {...editorBase}
           initialDate={list.id === 'today' ? today : ''}
           close={closeAdd}
           save={saveNewTask}
@@ -715,8 +697,15 @@ function TaskListContent({
         document.getElementById('task-edit-title')?.focus();
         return;
       }
-      setEditStart(editAnchor(groups, key, editRowKey));
-      setEditingRow(key);
+      // The editor code loads when an edit starts, so the list screen stays small.
+      void editorModule().then((editor) => {
+        setEditStart({
+          anchor: editor.editAnchor(groups, key, editRowKey),
+          keep: editor.keepEditedRow,
+          Editor: editor.TaskInlineEditor,
+        });
+        setEditingRow(key);
+      });
     },
     copy: copyTask,
     trash: trashTask,
@@ -725,41 +714,6 @@ function TaskListContent({
   useLayoutEffect(() => {
     actions.current = rowActions;
   });
-  const docked = !!selected && !side.drawer && !side.overlay;
-  const closeOnEmptyClick = useRef(closeDetails);
-  closeOnEmptyClick.current = closeDetails;
-  useEffect(() => {
-    if (!docked) return;
-    let press: { x: number; y: number } | null = null;
-    function down(event: PointerEvent) {
-      // The first press outside an open popup only closes the popup.
-      press =
-        event.button === 0 &&
-        event.isPrimary &&
-        !document.querySelector(openPopup)
-          ? { x: event.clientX, y: event.clientY }
-          : null;
-    }
-    function click(event: MouseEvent) {
-      const start = press;
-      press = null;
-      if (
-        !start ||
-        event.detail === 0 ||
-        Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4 ||
-        !(event.target instanceof Element) ||
-        !window.getSelection()?.isCollapsed
-      )
-        return;
-      if (closesDetails(event.target)) closeOnEmptyClick.current();
-    }
-    document.addEventListener('pointerdown', down, true);
-    document.addEventListener('click', click);
-    return () => {
-      document.removeEventListener('pointerdown', down, true);
-      document.removeEventListener('click', click);
-    };
-  }, [docked]);
   const details = selected ? (
     <TaskDetails
       list={list.id}
@@ -1039,100 +993,40 @@ function TaskListContent({
                   if (
                     !completion &&
                     editingRow === rowKey &&
-                    view.store &&
+                    editorBase &&
+                    editStart &&
                     !taskReadOnly(task)
                   ) {
-                    const closeEditor = (restoreFocus: boolean) => {
-                      // An empty key is a task that left the list: the
-                      // heading takes the focus in place of its row.
-                      const left = restoreRowFocus.current === '';
-                      restoreRowFocus.current = !restoreFocus
-                        ? null
-                        : left
-                          ? ''
-                          : rowKey;
-                      setEditingRow((current) =>
-                        current === rowKey ? null : current,
-                      );
-                    };
                     return (
-                      <Suspense
+                      <editStart.Editor
                         key={rowKey}
-                        fallback={
-                          <LoadingState
-                            shape="list"
-                            rows={1}
-                            label="Loading task editor"
-                          />
+                        {...editorBase}
+                        workspaceId={task.workspaceId}
+                        close={() =>
+                          setEditingRow((current) =>
+                            current === rowKey ? null : current,
+                          )
                         }
-                      >
-                        <TaskInlineEditor
-                          accountId={accountId}
-                          deviceId={view.store.deviceId}
-                          self={{
+                        task={task}
+                        taskZone={view.zoneOf(task)}
+                        drafts={rowDraft}
+                        write={(command, revision) =>
+                          update(task, command, revision)
+                        }
+                        destinationOf={(moved) =>
+                          taskDestination(
+                            moved,
+                            list.id,
+                            scope.all ? null : workspaceId,
                             accountId,
-                            name:
-                              view.account?.name || view.account?.email || 'Me',
-                            timeZone: view.zone,
-                          }}
-                          zone={view.zone}
-                          workspaceId={task.workspaceId}
-                          close={closeEditor}
-                          existing={{
-                            task,
-                            zone: view.zoneOf(task),
-                            draft: {
-                              read: () =>
-                                rowDraft.current?.key === rowKey
-                                  ? rowDraft.current.draft
-                                  : undefined,
-                              write: (draft) => {
-                                rowDraft.current = { key: rowKey, draft };
-                              },
-                            },
-                            update: async (fields, revision) => {
-                              const saved = await update(
-                                task,
-                                {
-                                  kind: 'edit',
-                                  fields,
-                                  ...(fields.due !== undefined
-                                    ? { nextOccurrenceId: generateUUID() }
-                                    : {}),
-                                },
-                                revision,
-                              );
-                              const destination =
-                                saved &&
-                                taskDestination(
-                                  {
-                                    ...task,
-                                    due:
-                                      fields.due === undefined
-                                        ? task.due
-                                        : fields.due,
-                                    assigneeId:
-                                      fields.assigneeId === undefined
-                                        ? task.assigneeId
-                                        : fields.assigneeId,
-                                  },
-                                  list.id,
-                                  scope.all ? null : workspaceId,
-                                  accountId,
-                                  Date.now(),
-                                  view.zoneOf,
-                                );
-                              if (destination) {
-                                restoreRowFocus.current = '';
-                                setChangeMessage({
-                                  text: `Moved to ${destination.label}.`,
-                                });
-                              }
-                              return saved;
-                            },
-                          }}
-                        />
-                      </Suspense>
+                            Date.now(),
+                            view.zoneOf,
+                          )
+                        }
+                        moved={(label) =>
+                          setChangeMessage({ text: `Moved to ${label}.` })
+                        }
+                      />
                     );
                   }
                   return (
