@@ -147,7 +147,8 @@ await test('an account that never chose has its spelling checked', async () => {
     appearance: 'system',
     themeFamily: 'default',
     spellCheck: true,
-    startView: null,    themes: [],
+    startView: null,
+    themes: [],
     tasks: defaultTaskPreferences,
   });
 });
@@ -162,7 +163,8 @@ await test('a write keeps every setting that it does not name', async () => {
     appearance: 'system',
     themeFamily: 'default',
     spellCheck: false,
-    startView: null,    themes: [],
+    startView: null,
+    themes: [],
     tasks: defaultTaskPreferences,
   });
 
@@ -176,7 +178,8 @@ await test('a write keeps every setting that it does not name', async () => {
     appearance: 'dark',
     themeFamily: 'ink',
     spellCheck: false,
-    startView: null,    themes: [],
+    startView: null,
+    themes: [],
     tasks: defaultTaskPreferences,
   });
 
@@ -186,7 +189,8 @@ await test('a write keeps every setting that it does not name', async () => {
     appearance: 'dark',
     themeFamily: 'ink',
     spellCheck: true,
-    startView: null,    themes: [],
+    startView: null,
+    themes: [],
     tasks: defaultTaskPreferences,
   });
 });
@@ -203,7 +207,8 @@ await test('a refused write changes nothing', async () => {
     appearance: 'dark',
     themeFamily: 'ink',
     spellCheck: true,
-    startView: null,    themes: [],
+    startView: null,
+    themes: [],
     tasks: defaultTaskPreferences,
   });
 });
