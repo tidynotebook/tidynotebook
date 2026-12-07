@@ -314,8 +314,12 @@ await test('an erase that fails between batches goes on in the next run', async 
   );
   assert.equal(removed.ok, true, JSON.stringify(removed));
 
+  const queued = await rowsLeftIn(doomed);
+  const queuedRows = Object.values(queued).reduce((sum, n) => sum + n, 0);
+
   const query: unknown = Reflect.get(pg.Client.prototype, 'query');
   assert.ok(typeof query === 'function');
+  let batches = 0;
   const broken = t.mock.method(
     pg.Client.prototype,
     'query',
@@ -323,7 +327,8 @@ await test('an erase that fails between batches goes on in the next run', async 
       const sql = args[0];
       if (
         typeof sql === 'string' &&
-        sql.includes('notesapp_erase_workspace_batch(')
+        sql.includes('notesapp_erase_workspace_batch(') &&
+        ++batches === 2
       )
         args[0] = 'select 1/0 as done';
       return Reflect.apply(query, this, args);
@@ -335,9 +340,17 @@ await test('an erase that fails between batches goes on in the next run', async 
   });
   broken.mock.restore();
 
+  assert.equal(batches, 2);
   assert.equal(failures.length, 1);
   assert.equal(failures[0]?.attempts, 1);
   assert.equal(JSON.stringify(failures).includes('division'), false);
+  // The first batch committed before the second one failed.
+  const left = await rowsLeftIn(doomed);
+  assert.equal(
+    Object.values(left).reduce((sum, n) => sum + n, 0),
+    queuedRows - 1,
+    JSON.stringify({ queued, left }),
+  );
   assert.deepEqual(
     await survivingWorkspaces([doomed, kept].sort()),
     [doomed, kept].sort(),
@@ -346,6 +359,136 @@ await test('an erase that fails between batches goes on in the next run', async 
   await eraseQueued();
   assert.deepEqual(await survivingWorkspaces([doomed, kept].sort()), [kept]);
   assert.deepEqual(await rowsLeftIn(doomed), {});
+});
+
+await test('the erase batches cover every table of a workspace and find each reference by an index', async () => {
+  const session = await openSession(database.migrationUrl);
+  try {
+    const [source] = await session.query<{ body: string }>(
+      `select pg_get_functiondef('public.notesapp_erase_workspace_batch(uuid, integer)'::regprocedure) as body`,
+    );
+    const body = source?.body ?? '';
+    // Every table that refers to the workspace, directly or through other
+    // tables of it. The settings of a member go with its membership.
+    const tables = await session.query<{ name: string }>(
+      `with recursive held(relid) as (
+          select 'public.workspaces'::regclass::oid
+          union
+          select c.conrelid from pg_constraint c join held on c.confrelid = held.relid
+          where c.contype = 'f' and c.conrelid <> held.relid
+        )
+        select relid::regclass::text as name from held
+        where relid <> 'public.workspaces'::regclass order by 1`,
+    );
+    const withMemberships = new Set([
+      'daily_note_settings',
+      'memberships',
+      'template_settings',
+    ]);
+    const missing = tables
+      .map((table) => table.name)
+      .filter(
+        (name) =>
+          !withMemberships.has(name) &&
+          !body.includes(`'${name}'`) &&
+          !body.includes(`public.${name} `),
+      );
+    assert.deepEqual(missing, []);
+
+    const unindexed = await session.query<{ name: string }>(
+      `select c.conname as name from pg_constraint c
+        where c.contype = 'f'
+          and c.confrelid::regclass::text = any ($1::text[])
+          and not exists (
+            select 1 from pg_index i
+            where i.indrelid = c.conrelid
+              and (i.indkey::int2[])[0:cardinality(c.conkey) - 1] @> c.conkey
+              and (i.indkey::int2[])[0:cardinality(c.conkey) - 1] <@ c.conkey)
+        order by 1`,
+      [[...tables.map((table) => table.name), 'workspaces']],
+    );
+    assert.deepEqual(
+      unindexed.map((row) => row.name),
+      [],
+    );
+  } finally {
+    await session.close();
+  }
+});
+
+await test('a workspace delete records each member removal against its owner', async () => {
+  // The owner sorts first, so a delete of one row at a time removes it before the member.
+  const [ownerId = '', memberId = ''] = [randomUUID(), randomUUID()].sort();
+  const doomed = randomUUID();
+  const kept = randomUUID();
+  await seedWorkspace(database, doomed, [
+    { accountId: ownerId, role: 'owner' },
+    { accountId: memberId, role: 'editor' },
+  ]);
+  await seedWorkspace(database, kept, [{ accountId: ownerId, role: 'owner' }]);
+  const removed = await deleteWorkspace(
+    store,
+    memberActor(ownerId, doomed),
+    doomed,
+  );
+  assert.equal(removed.ok, true, JSON.stringify(removed));
+
+  const session = await openSession(database.migrationUrl);
+  try {
+    const events = await session.query<{ owner: string | null }>(
+      `select owner_account_id as owner from account_events
+        where workspace_id = $1 and member_account_id = $2
+          and kind = 'workspace_member_removed'`,
+      [doomed, memberId],
+    );
+    assert.deepEqual(
+      events.map((event) => event.owner),
+      [ownerId],
+    );
+  } finally {
+    await session.close();
+  }
+});
+
+await test('an erase batch restores the purge setting of its caller', async () => {
+  const accountId = randomUUID();
+  const doomed = randomUUID();
+  const kept = randomUUID();
+  await seedWorkspace(database, doomed, [{ accountId, role: 'owner' }]);
+  await seedWorkspace(database, kept, [{ accountId, role: 'owner' }]);
+  const removed = await deleteWorkspace(
+    store,
+    memberActor(accountId, doomed),
+    doomed,
+  );
+  assert.equal(removed.ok, true, JSON.stringify(removed));
+
+  const session = await openSession(database.migrationUrl);
+  try {
+    const seen = new Set<boolean>();
+    for (let step = 0; step < 1000 && !seen.has(true); step += 1) {
+      await session.query('begin');
+      await session.query(
+        "select set_config('notesapp.purge', 'marker', true)",
+      );
+      const [batch] = await session.query<{ done: boolean }>(
+        'select notesapp_erase_workspace_batch($1, 1) as done',
+        [doomed],
+      );
+      const [setting] = await session.query<{ purge: string }>(
+        "select current_setting('notesapp.purge') as purge",
+      );
+      await session.query('commit');
+      assert.equal(setting?.purge, 'marker');
+      seen.add(batch?.done === true);
+    }
+    assert.deepEqual([seen.has(false), seen.has(true)], [true, true]);
+  } finally {
+    await session.close();
+  }
+  assert.deepEqual(await survivingWorkspaces([doomed, kept].sort()), [kept]);
+});
+
 await test('the mark of a workspace is stored, listed and cleared under the runtime role', async () => {
   const accountId = randomUUID();
   const workspaceId = randomUUID();

@@ -7,34 +7,55 @@ CREATE TABLE public.workspace_erasures (
   workspace_id uuid PRIMARY KEY,
   requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   attempts integer NOT NULL DEFAULT 0,
-  last_failed_at timestamptz
+  last_failed_at timestamptz,
+  rows_erased_at timestamptz
 );
 --> statement-breakpoint
+-- The erase batches look up each removed revision here.
+CREATE INDEX files_head_revision_idx ON public.files (workspace_id, head_revision_id)
+  WHERE head_revision_id IS NOT NULL;
+--> statement-breakpoint
 CREATE INDEX workspace_erasures_requested ON public.workspace_erasures (requested_at);
+--> statement-breakpoint
+-- Removes all members of a workspace in one statement, so the membership
+-- triggers see the owner in their transition table, and tells each member
+-- that its access ended. The task, reminder and delivery rows of the members
+-- go with the erase batches, not in the request.
+CREATE FUNCTION public.notesapp_remove_workspace_members(p_workspace_id uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public
+-- The last owner goes too, which notesapp_keep_owner refuses outside a purge.
+SET notesapp.purge = 'on' AS $$
+DECLARE
+  removed uuid[];
+  member_id uuid;
+  next_cursor bigint;
+BEGIN
+  WITH gone AS (
+    DELETE FROM public.memberships WHERE workspace_id = p_workspace_id RETURNING account_id
+  )
+  SELECT coalesce(array_agg(account_id ORDER BY account_id), '{}') INTO removed FROM gone;
+  FOREACH member_id IN ARRAY removed LOOP
+    UPDATE public.workspace_cursors SET last_cursor = last_cursor + 1
+      WHERE workspace_id = p_workspace_id RETURNING last_cursor INTO STRICT next_cursor;
+    INSERT INTO public.sync_changes (workspace_id, cursor, entity_kind, entity_id, deleted)
+      VALUES (p_workspace_id, next_cursor, 'membership', member_id, true);
+    PERFORM pg_notify('notesapp_sync', 'a:' || member_id::text);
+  END LOOP;
+END $$;
 --> statement-breakpoint
 -- Every access path to a workspace goes through a membership, a publication
 -- token, or an invitation token. All three end here, in the transaction of
 -- the request, before any row of the workspace is erased.
 CREATE FUNCTION public.notesapp_queue_workspace_erasure(p_workspace_id uuid)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE
-  member_id uuid;
-  prior_purge text := coalesce(current_setting('notesapp.purge', true), '');
 BEGIN
   UPDATE public.workspaces SET deleting_at = coalesce(deleting_at, clock_timestamp())
     WHERE id = p_workspace_id;
   UPDATE public.publications SET revoked_at = now()
     WHERE workspace_id = p_workspace_id AND revoked_at IS NULL;
   DELETE FROM public.workspace_invitations WHERE workspace_id = p_workspace_id;
-  -- The last owner goes too, which notesapp_keep_owner refuses outside a purge.
-  PERFORM set_config('notesapp.purge', 'on', true);
-  FOR member_id IN SELECT account_id FROM public.memberships
-    WHERE workspace_id = p_workspace_id ORDER BY account_id LOOP
-    DELETE FROM public.memberships
-      WHERE workspace_id = p_workspace_id AND account_id = member_id;
-    PERFORM public.notesapp_membership_changed(p_workspace_id, member_id, true);
-  END LOOP;
-  PERFORM set_config('notesapp.purge', prior_purge, true);
+  PERFORM public.notesapp_remove_workspace_members(p_workspace_id);
   -- Open import uploads stop now, not when the erase removes the workspace row.
   INSERT INTO public.archive_multipart_scans (scope) VALUES (p_workspace_id::text)
     ON CONFLICT DO NOTHING;
@@ -229,25 +250,34 @@ CREATE OR REPLACE FUNCTION public.notesapp_remove_account(p_account_id uuid)
 	$$;
 --> statement-breakpoint
 -- One batch deletes at most p_limit rows of the first table that still holds
--- rows of the workspace, children before parents. It answers true once the
--- workspace row itself is gone. Each call is its own short transaction, so a
--- failure or a stop between calls loses nothing: the next call goes on.
+-- rows of the workspace, children before parents. Each call is its own short
+-- transaction, so a failure or a stop between calls loses nothing: the next
+-- call goes on. Once only the small rows of the workspace itself are left, the
+-- batch removes them and answers true. The queue row stays until the object
+-- cleanup of the workspace is done, so the age signal covers it too.
 CREATE FUNCTION public.notesapp_erase_workspace_batch(p_workspace_id uuid, p_limit integer)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public
+-- The history tables refuse a delete outside a purge.
+SET notesapp.purge = 'on' AS $$
 DECLARE
   step text;
   removed bigint;
   batch integer := greatest(1, least(p_limit, 10000));
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtext(p_workspace_id::text)::bigint);
-  IF NOT EXISTS (SELECT 1 FROM public.workspace_erasures WHERE workspace_id = p_workspace_id) THEN
+  IF NOT EXISTS (SELECT 1 FROM public.workspace_erasures
+      WHERE workspace_id = p_workspace_id AND rows_erased_at IS NULL) THEN
     RAISE EXCEPTION 'notesapp: the workspace is not queued for erasure' USING ERRCODE = '42501';
   END IF;
-  PERFORM set_config('notesapp.purge', 'on', true);
   FOREACH step IN ARRAY ARRAY[
+    'notification_attempts', 'notification_deliveries', 'reminder_schedule',
+    'schedule_requests', 'task_events', 'task_reminders', 'task_completions', 'tasks',
     'search_index', 'snapshot_items', 'snapshots', 'sync_changes', 'note_links',
     'revision_contributors', 'note_client_bindings', 'live_paths',
-    'task_events', 'task_reminders', 'task_completions'
+    'publication_reports', 'reading_tickets', 'publications',
+    'workspace_welcome_notes', 'workspace_invitations',
+    'portable_markdown_migration_report', 'archive_import_results', 'archive_import_uploads'
   ] LOOP
     EXECUTE format(
       'DELETE FROM public.%I WHERE ctid = ANY (ARRAY(SELECT ctid FROM public.%I WHERE workspace_id = $1 LIMIT $2))',
@@ -267,7 +297,7 @@ BEGIN
   IF removed > 0 THEN RETURN false; END IF;
   FOREACH step IN ARRAY ARRAY[
     'revision_parents', 'revisions', 'mutation_receipts', 'changesets',
-    'contents', 'note_documents'
+    'contents', 'note_documents', 'files'
   ] LOOP
     EXECUTE format(
       'DELETE FROM public.%I WHERE ctid = ANY (ARRAY(SELECT ctid FROM public.%I WHERE workspace_id = $1 LIMIT $2))',
@@ -275,24 +305,52 @@ BEGIN
     GET DIAGNOSTICS removed = ROW_COUNT;
     IF removed > 0 THEN RETURN false; END IF;
   END LOOP;
-  -- The rest is small: the files without history, the attachment objects,
-  -- and the tables that cascade from the workspace row. The workspace row
-  -- goes last, so its delete triggers queue the archive cleanup as before.
-  PERFORM public.notesapp_erase_workspace(p_workspace_id);
-  DELETE FROM public.workspace_erasures WHERE workspace_id = p_workspace_id;
+  WITH doomed AS (
+    SELECT ao.ctid AS row_id, ao.workspace_id, ao.id, ao.digest, ao.reclaimed_at
+    FROM public.attachment_objects ao WHERE ao.workspace_id = p_workspace_id
+    LIMIT batch FOR UPDATE
+  ), queued AS (
+    INSERT INTO public.attachment_reclaim_queue (workspace_id, object_id, digest)
+    SELECT d.workspace_id, d.id, d.digest FROM doomed d WHERE d.reclaimed_at IS NULL
+    ON CONFLICT (workspace_id, object_id) DO NOTHING
+  )
+  DELETE FROM public.attachment_objects ao USING doomed d WHERE ao.ctid = d.row_id;
+  GET DIAGNOSTICS removed = ROW_COUNT;
+  IF removed > 0 THEN RETURN false; END IF;
+  DELETE FROM public.purge_markers
+    WHERE ctid = ANY (ARRAY(SELECT ctid FROM public.purge_markers
+      WHERE workspace_id = p_workspace_id LIMIT batch));
+  GET DIAGNOSTICS removed = ROW_COUNT;
+  IF removed > 0 THEN RETURN false; END IF;
+  -- Only one row of each table is left. The workspace row goes last, so its
+  -- delete triggers queue the archive cleanup as before.
+  DELETE FROM public.memberships WHERE workspace_id = p_workspace_id;
+  DELETE FROM public.workspace_cursors WHERE workspace_id = p_workspace_id;
+  DELETE FROM public.workspace_usage WHERE workspace_id = p_workspace_id;
+  DELETE FROM public.workspaces WHERE id = p_workspace_id;
+  UPDATE public.workspace_erasures SET rows_erased_at = clock_timestamp()
+    WHERE workspace_id = p_workspace_id;
   RETURN true;
 END $$;
 --> statement-breakpoint
--- The oldest queued erasure, and how many are queued, for the erase job and
--- its age signal.
+-- The next workspace to erase, and the size and age of the queue, for the
+-- erase job and its age signal. A workspace whose rows are gone stays in the
+-- queue until its stored objects are deleted too.
 CREATE FUNCTION public.notesapp_workspace_erasure_queue()
 RETURNS TABLE (next_workspace_id uuid, queued integer, oldest_requested_at timestamptz)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT (SELECT e.workspace_id FROM public.workspace_erasures e
-            ORDER BY e.last_failed_at NULLS FIRST, e.requested_at LIMIT 1),
-         (SELECT count(*)::integer FROM public.workspace_erasures),
-         (SELECT min(e.requested_at) FROM public.workspace_erasures e);
-$$;
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  DELETE FROM public.workspace_erasures e
+    WHERE e.rows_erased_at IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM public.attachment_reclaim_queue q WHERE q.workspace_id = e.workspace_id)
+      AND NOT EXISTS (SELECT 1 FROM public.archive_import_deletes d WHERE d.workspace_id = e.workspace_id);
+  RETURN QUERY
+    SELECT (SELECT e.workspace_id FROM public.workspace_erasures e
+              WHERE e.rows_erased_at IS NULL
+              ORDER BY e.last_failed_at NULLS FIRST, e.requested_at LIMIT 1),
+           (SELECT count(*)::integer FROM public.workspace_erasures),
+           (SELECT min(e.requested_at) FROM public.workspace_erasures e);
+END $$;
 --> statement-breakpoint
 CREATE FUNCTION public.notesapp_note_workspace_erasure_failure(p_workspace_id uuid)
 RETURNS integer LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -302,7 +360,8 @@ RETURNS integer LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, publ
     RETURNING attempts;
 $$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION public.notesapp_queue_workspace_erasure(uuid),
+REVOKE ALL ON FUNCTION public.notesapp_remove_workspace_members(uuid),
+  public.notesapp_queue_workspace_erasure(uuid),
   public.notesapp_erase_workspace_batch(uuid, integer),
   public.notesapp_workspace_erasure_queue(),
   public.notesapp_note_workspace_erasure_failure(uuid) FROM PUBLIC;
