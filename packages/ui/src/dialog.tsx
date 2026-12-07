@@ -247,6 +247,7 @@ export function Dialog({
         if (foreground !== root) return;
       }
       if (event.key === 'Escape') {
+        if (event.isComposing) return;
         // A popup inside the dialog, such as a folder tree under a field,
         // closes itself first, and the dialog stays open.
         if (

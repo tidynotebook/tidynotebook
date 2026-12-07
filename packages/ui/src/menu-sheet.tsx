@@ -129,9 +129,14 @@ export default function MenuSheet({
               inputRef={searchRef}
               onQuery={setQuery}
               onKeyDown={(event) =>
-                onMenuSearchKey(event, menu, () => {
-                  const first = choices.find((item) => !item.disabled);
-                  if (first) run(first);
+                onMenuSearchKey(event, {
+                  rows: menu,
+                  query,
+                  onQuery: setQuery,
+                  runFirst: () => {
+                    const first = choices.find((item) => !item.disabled);
+                    if (first) run(first);
+                  },
                 })
               }
             />

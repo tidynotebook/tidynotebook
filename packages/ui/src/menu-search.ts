@@ -16,8 +16,20 @@ export type MenuSearch = {
 
 const marks = /\p{M}/gu;
 
+/**
+ * A text for a match that ignores case and accents.
+ *
+ * JavaScript has no full case folding. Upper case and then lower case folds
+ * "ß" to "ss", and the final sigma "ς" that lower case gives at the end of a
+ * word becomes the plain "σ" of a query.
+ */
 function folded(text: string): string {
-  return text.normalize('NFD').replace(marks, '').toLocaleLowerCase();
+  return text
+    .normalize('NFD')
+    .replace(marks, '')
+    .toUpperCase()
+    .toLowerCase()
+    .replaceAll('ς', 'σ');
 }
 
 /** The rows whose label holds the query, ignoring case and accents. */

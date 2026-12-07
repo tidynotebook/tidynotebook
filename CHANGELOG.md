@@ -7,6 +7,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- Give each workspace a mark: one or two letters from its name on a colour from the theme. Owners and admins can set other letters, an emoji, or another colour in **Edit workspace**. The workspace switcher shows a search field when the account has six or more workspaces. ([PR 856](https://github.com/tidynotebook/tidynotebook/pull/856))
+
+### Operator changes
+
+- Apply migration `0073` to reach schema 74 before starting the new Core replicas. The migration adds two nullable columns to `workspaces` and changes no existing row. The previous Core can continue to serve on schema 74 during the rollout. To roll back, redeploy the previous image and leave the database on schema 74. ([PR 856](https://github.com/tidynotebook/tidynotebook/pull/856))
+
 ## 0.35.11 - 2026-12-07
 
 ### Fixed

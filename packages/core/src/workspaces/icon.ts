@@ -42,7 +42,11 @@ export type WorkspaceMark = {
 export const workspaceIconTextMaximumLength = 16;
 
 const graphemes = new Intl.Segmenter('en', { granularity: 'grapheme' });
-const emoji = /^[\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
+/**
+ * One complete emoji, such as a flag, a keycap or a family sequence. A lone
+ * regional indicator is not one.
+ */
+const emoji = /^\p{RGI_Emoji}$/v;
 const letterOrDigit = /^[\p{L}\p{N}][\p{M}]*$/u;
 /** A letter of a script without case, such as Han, Arabic or Devanagari. */
 const caseless = /^\p{Lo}/u;

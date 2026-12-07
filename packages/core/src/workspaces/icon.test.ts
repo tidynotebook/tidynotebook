@@ -27,6 +27,7 @@ await test('the monogram of a name follows one rule for each kind of name', () =
     ['Team 東京', 'T'],
     ['🚀 Launch', '🚀'],
     ['👩‍👩‍👧 Family', '👩‍👩‍👧'],
+    ['#️⃣ Channel', '#️⃣'],
     ['!!!', '!'],
     ['', ''],
   ];
@@ -51,6 +52,8 @@ await test('custom letters are one or two letters or digits, or one emoji', () =
   assert.equal(normalizeWorkspaceIconText('7'), '7');
   assert.equal(normalizeWorkspaceIconText('東'), '東');
   assert.equal(normalizeWorkspaceIconText('🇮🇳'), '🇮🇳');
+  assert.equal(normalizeWorkspaceIconText('#️⃣'), '#️⃣');
+  assert.equal(normalizeWorkspaceIconText('🇮'), null);
   assert.equal(normalizeWorkspaceIconText('é'), 'É');
   assert.equal(normalizeWorkspaceIconText(''), null);
   assert.equal(normalizeWorkspaceIconText('abc'), null);

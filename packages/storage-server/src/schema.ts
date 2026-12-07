@@ -497,19 +497,32 @@ export const invitations = pgTable(
 );
 
 /** One workspace. Every content row below belongs to exactly one of these. */
-export const workspaces = pgTable('workspaces', {
-  id: uuid('id').primaryKey(),
-  name: text('name').notNull(),
-  /** True for the workspace that was created together with its account. */
-  personal: boolean('personal').notNull().default(false),
-  // `icon_text` and `icon_color` (migration 0073) are read and written with
-  // SQL in `identity-store.ts`. They are not listed here, because Drizzle
-  // names every column in an insert, and upgrade tests provision a
-  // workspace on a database that has not reached that migration yet.
-  createdAt: timestamp('created_at', { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const workspaces = pgTable(
+  'workspaces',
+  {
+    id: uuid('id').primaryKey(),
+    name: text('name').notNull(),
+    /** True for the workspace that was created together with its account. */
+    personal: boolean('personal').notNull().default(false),
+    /** Custom letters of the workspace mark. Null shows the monogram of the name. */
+    iconText: text('icon_text'),
+    /** Colour of the workspace mark. Null shows the colour that the ID gives. */
+    iconColor: text('icon_color'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      'workspaces_icon_text_check',
+      sql`${table.iconText} IS NULL OR char_length(${table.iconText}) BETWEEN 1 AND 16`,
+    ),
+    check(
+      'workspaces_icon_color_check',
+      sql`${table.iconColor} IS NULL OR ${table.iconColor} IN ('neutral', 'violet', 'blue', 'amber', 'rose', 'green', 'indigo')`,
+    ),
+  ],
+);
 
 /** The first note keeps its completion record even after the note is purged. */
 export const workspaceWelcomeNotes = pgTable('workspace_welcome_notes', {

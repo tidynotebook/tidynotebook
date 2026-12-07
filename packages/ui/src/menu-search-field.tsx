@@ -6,15 +6,31 @@ import type { MenuSearch } from './menu-search.ts';
 /**
  * The keys of the field.
  *
- * Down Arrow moves to the first row and Enter runs it. Every other key,
- * Home and End too, stays with the text.
+ * Down Arrow moves to the first row, Enter runs it, and Escape clears a
+ * query before it closes the menu. Every other key, Home and End too, stays
+ * with the text. While an input method composes a word, every key belongs to
+ * the composition, so Enter that confirms a candidate does not run a row.
  */
 export function onMenuSearchKey(
   event: KeyboardEvent<HTMLInputElement>,
-  rows: RefObject<HTMLElement | null>,
-  runFirst: () => void,
+  {
+    rows,
+    runFirst,
+    query,
+    onQuery,
+  }: {
+    readonly rows: RefObject<HTMLElement | null>;
+    readonly runFirst: () => void;
+    readonly query: string;
+    readonly onQuery: (query: string) => void;
+  },
 ): void {
-  if (event.key === 'ArrowDown') {
+  if (event.nativeEvent.isComposing) return;
+  if (event.key === 'Escape' && query !== '') {
+    event.preventDefault();
+    event.stopPropagation();
+    onQuery('');
+  } else if (event.key === 'ArrowDown') {
     const first = menuButtons(rows.current)[0];
     if (first === undefined) return;
     event.preventDefault();
@@ -41,20 +57,24 @@ export function MenuSearchField({
   readonly onQuery: (query: string) => void;
   readonly onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
 }): ReactNode {
+  // A dialog closes on Escape before the field sees it. A query marks the
+  // field as a local popup, so the first Escape clears the query.
   return (
-    <TextField
-      id={`${id}-search`}
-      label={search.label}
-      hideLabel
-      listSearch
-      inputType="search"
-      autoComplete="off"
-      placeholder={search.placeholder ?? search.label}
-      value={query}
-      inputRef={inputRef}
-      onChange={onQuery}
-      onKeyDown={onKeyDown}
-    />
+    <div data-dialog-escape={query === '' ? undefined : 'local'}>
+      <TextField
+        id={`${id}-search`}
+        label={search.label}
+        hideLabel
+        listSearch
+        inputType="search"
+        autoComplete="off"
+        placeholder={search.placeholder ?? search.label}
+        value={query}
+        inputRef={inputRef}
+        onChange={onQuery}
+        onKeyDown={onKeyDown}
+      />
+    </div>
   );
 }
 

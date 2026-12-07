@@ -182,15 +182,21 @@ export function EditWorkspaceDialog({
   const [lettersError, setLettersError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    setName(workspace.name);
-    setLetters(workspace.icon?.text ?? '');
-    setColor(workspace.icon?.color ?? null);
-    setError(null);
-    setLettersError(null);
-    setSaving(false);
-  }, [open, workspace.name, workspace.icon?.text, workspace.icon?.color]);
+  // The fields reset when the dialog opens and not when the workspace
+  // changes. A rename that succeeds before the mark fails reloads the list,
+  // and the person keeps the mark they chose and its error for a retry.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setName(workspace.name);
+      setLetters(workspace.icon?.text ?? '');
+      setColor(workspace.icon?.color ?? null);
+      setError(null);
+      setLettersError(null);
+      setSaving(false);
+    }
+  }
 
   const monogram = workspaceMonogram(name.trim() || workspace.name);
   const preview = {
