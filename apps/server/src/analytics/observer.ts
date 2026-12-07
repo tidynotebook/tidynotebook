@@ -63,10 +63,12 @@ export function analyticsObserver<R extends ObservedRequest>(
     // A refused request leaves no trace, so it cannot use up the daily
     // activity or the hourly edit of a request that is tracked.
     if (asksNotToTrack(request.headers)) return;
+    // A repeated answer is not a new use of the product, so it does not
+    // mark the account active on a new day either.
+    if (result.replayed === true) return;
     const client = clientOf(resolved);
     const context = { accountId: resolved.actor.accountId };
     if (!passive.has(id)) analytics.markActive(context, client);
-    if (result.replayed === true) return;
     const mutation = mutationKey(request.body);
     const workspaceId = readProperty(request.params, 'workspaceId');
     const key =
@@ -94,11 +96,19 @@ export function analyticsObserver<R extends ObservedRequest>(
     });
     const hour = Math.floor(now() / 3_600_000);
     if (edits.size > 50_000) edits.clear();
+    const workspace = typeof workspaceId === 'string' ? workspaceId : '';
     for (const fileId of editedNotes(id, facts)) {
-      const editKey = `${context.accountId}:${fileId}`;
+      const editKey = `${context.accountId}:${workspace}:${fileId}`;
       if (edits.get(editKey) === hour) continue;
       edits.set(editKey, hour);
-      analytics.capture(context, 'note.edited', { client });
+      // The id comes from the note and the UTC hour, so a second replica
+      // that sees an edit of the same note in the same hour sends the same
+      // event, and the service keeps one.
+      analytics.record(
+        context,
+        { name: 'note.edited', properties: { client } },
+        `edit:${workspace}:${fileId}:${String(hour)}`,
+      );
     }
   };
 }

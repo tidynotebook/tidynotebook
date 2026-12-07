@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   configureClient,
   getAccount,
@@ -168,8 +169,17 @@ const cookie = cookieHeader(
 const headers = { origin: 'http://127.0.0.1', cookie };
 const account = await getAccount({ headers });
 const accountId = account.data?.accountId ?? '';
-await analytics.flush();
-const setupEvents = sent.splice(0);
+// The sign-in event comes after a lookup of its account, so it can arrive
+// before or after the activity of the first request. Wait for both.
+const setupEvents: OutgoingEvent[] = [];
+for (
+  const giveUp = Date.now() + 5_000;
+  setupEvents.length < 2 && Date.now() < giveUp;
+) {
+  await analytics.flush();
+  setupEvents.push(...sent.splice(0));
+  if (setupEvents.length < 2) await delay(20);
+}
 
 const search = () =>
   ({
@@ -181,9 +191,9 @@ const search = () =>
 
 await test('a sign-in and the first request of the day are reported', () => {
   assert.deepEqual(
-    setupEvents.map(
-      (event) => `${event.name} ${String(event.properties['client'])}`,
-    ),
+    setupEvents
+      .map((event) => `${event.name} ${String(event.properties['client'])}`)
+      .sort(),
     ['account.active web', 'account.signed_in undefined'],
   );
   assert.ok(
