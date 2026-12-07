@@ -6,9 +6,12 @@
  * named but not complete stops startup, so a half configured sink never runs.
  *
  * The `posthog` sink is the sink of the hosted service. It sends only to
- * PostHog Cloud EU, and it runs only when `NOTESAPP_ANALYTICS_HOSTED_ORIGIN`
- * names the origin of this installation. A configuration that someone copies
- * to an installation at another origin therefore stops at startup.
+ * PostHog Cloud EU, and it runs only on a server that runs as the hosted
+ * service (`NOTESAPP_HOSTED_PLAN_DISPLAY=true`, which needs the account
+ * portal and the operator API), and only when
+ * `NOTESAPP_ANALYTICS_HOSTED_ORIGIN` names the origin of this installation.
+ * The two origins alone cannot turn it on, because an operator who copies
+ * them sets both to the same value.
  */
 import {
   analyticsPriorities,
@@ -95,6 +98,8 @@ export function readAnalyticsConfig(
   sources: { readonly projectKey: string; readonly idKey: string },
   /** The origin of this installation, from `NOTESAPP_ORIGIN`. */
   origin: string,
+  /** Whether this server runs as the hosted service. */
+  hosted: boolean,
 ): AnalyticsRead {
   const sink = analyticsSinks.find((name) => name === raw.NOTESAPP_ANALYTICS);
   if (sink === undefined || sink === 'off')
@@ -123,8 +128,12 @@ export function readAnalyticsConfig(
     );
   let projectKey: string | undefined;
   if (sink === 'posthog') {
-    const hosted = originOf(raw.NOTESAPP_ANALYTICS_HOSTED_ORIGIN);
-    if (hosted === null || hosted !== originOf(origin))
+    if (!hosted)
+      issues.push(
+        'NOTESAPP_ANALYTICS: the PostHog sink belongs to the hosted service and is off on a self-hosted server. Use the log sink, or turn analytics off.',
+      );
+    const hostedOrigin = originOf(raw.NOTESAPP_ANALYTICS_HOSTED_ORIGIN);
+    if (hostedOrigin === null || hostedOrigin !== originOf(origin))
       issues.push(
         'NOTESAPP_ANALYTICS_HOSTED_ORIGIN: the PostHog sink belongs to the hosted service. Set it to the same origin as NOTESAPP_ORIGIN to turn it on.',
       );

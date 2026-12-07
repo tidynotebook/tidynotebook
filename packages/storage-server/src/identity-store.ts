@@ -452,11 +452,16 @@ export type IdentityStoreHandle = CollaborationStore &
     usageAnalyticsAllowed(accountId: string): Promise<boolean>;
     /**
      * The accounts of the given list that allow product analytics now, read
-     * in one query. A removed or unknown account is left out.
+     * in one query, each with the start of its current allowed period in
+     * milliseconds, or null when it allowed analytics from its start. A
+     * removed or unknown account is left out. The database cancels the query
+     * after `timeoutMs`, so a caller with a deadline gets its connection
+     * back.
      */
     usageAnalyticsAllowedAccounts(
       accountIds: readonly string[],
-    ): Promise<ReadonlySet<string>>;
+      options?: { readonly timeoutMs?: number },
+    ): Promise<ReadonlyMap<string, number | null>>;
     /**
      * Stores one invitation of the operator command `pnpm account:invite`.
      * Answers `null` when an account already signs in with the address.
@@ -1870,15 +1875,25 @@ export function openIdentityStore(
 
     async usageAnalyticsAllowedAccounts(
       accountIds: readonly string[],
-    ): Promise<ReadonlySet<string>> {
+      options: { readonly timeoutMs?: number } = {},
+    ): Promise<ReadonlyMap<string, number | null>> {
       for (const accountId of accountIds) assertUuid(accountId, 'the account');
-      if (accountIds.length === 0) return new Set();
+      if (accountIds.length === 0) return new Map();
+      const timeoutMs = Math.max(
+        1,
+        Math.min(60_000, Math.round(options.timeoutMs ?? 10_000)),
+      );
       return inTransaction(null, null, async (client) => {
-        const rows = await client.query<{ id: string }>(
-          'select notesapp_usage_analytics_allowed_accounts($1::uuid[]) as id',
+        await client.query("select set_config('statement_timeout', $1, true)", [
+          `${String(timeoutMs)}ms`,
+        ]);
+        const rows = await client.query<{ id: string; since: Date | null }>(
+          'select id, since from notesapp_usage_analytics_allowed_accounts($1::uuid[])',
           [[...accountIds]],
         );
-        return new Set(rows.rows.map((row) => row.id));
+        return new Map(
+          rows.rows.map((row) => [row.id, row.since?.getTime() ?? null]),
+        );
       });
     },
 

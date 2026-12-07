@@ -35,9 +35,11 @@ event and answers for its meaning: `core`, `web` or `billing`.
 2. Add `docker/compose.analytics.yaml` to `COMPOSE_FILE` in `.env`, and set
    `NOTESAPP_ANALYTICS=log` to check the events in the server log.
 3. The `posthog` sink is the sink of the hosted service, and it sends only
-   to PostHog Cloud EU. It runs only when `NOTESAPP_ANALYTICS_HOSTED_ORIGIN`
-   is the same origin as `NOTESAPP_ORIGIN`, so a copy of the hosted
-   configuration does not run on another installation. The hosted service
+   to PostHog Cloud EU. It runs only on a server that runs as the hosted
+   service (`NOTESAPP_HOSTED_PLAN_DISPLAY=true`), and only when
+   `NOTESAPP_ANALYTICS_HOSTED_ORIGIN` is the same origin as
+   `NOTESAPP_ORIGIN`. A self-hosted server stops at startup when it names
+   this sink. The hosted service
    adds `docker/compose.analytics-posthog.yaml` and puts the project API key
    in the file `analytics_posthog_key`.
 4. Optional: set `NOTESAPP_ANALYTICS_MIN_PRIORITY` or

@@ -22,7 +22,12 @@ import {
 
 const accountId = '00000000-0000-4000-8000-000000000001';
 
-type Call = { kind: string; context: CaptureContext; value: unknown };
+type Call = {
+  kind: string;
+  context: CaptureContext;
+  value: unknown;
+  key?: string | undefined;
+};
 
 function fakeAnalytics(): { analytics: Analytics; calls: Call[] } {
   const calls: Call[] = [];
@@ -32,8 +37,8 @@ function fakeAnalytics(): { analytics: Analytics; calls: Call[] } {
     capture: (context, name, properties) => {
       calls.push({ kind: 'capture', context, value: { name, properties } });
     },
-    record: (context, event) => {
-      calls.push({ kind: 'record', context, value: event });
+    record: (context, event, key) => {
+      calls.push({ kind: 'record', context, value: event, key });
     },
     markActive: (context, client) => {
       calls.push({ kind: 'active', context, value: client });
@@ -127,7 +132,7 @@ await test('a request with DNT or GPC records nothing and uses no allowance', ()
   observe('updateFile', request({}, {}, { fileId: 'n1' }), answer);
   assert.deepEqual(
     calls.map((call: Call) => call.kind),
-    ['active', 'capture'],
+    ['active', 'record'],
   );
 });
 
@@ -183,10 +188,8 @@ await test('an answer that repeats a stored outcome records nothing', () => {
     request({}, {}, { workspaceId: 'w1', importId: 'i1' }),
     replayed,
   );
-  assert.deepEqual(
-    calls.map((call) => call.kind),
-    ['active', 'active', 'active'],
-  );
+  // Not even the activity of the day: a replay after midnight is no new use.
+  assert.deepEqual(calls, []);
 });
 
 await test('an invite batch counts only the invitations it made', () => {
@@ -212,33 +215,38 @@ await test('an invite batch counts only the invitations it made', () => {
   );
 });
 
-await test('a note edit is reported once per note and hour', () => {
-  const { analytics, calls } = fakeAnalytics();
+await test('a note edit is reported once per note and hour, with one id on every replica', () => {
+  const answer = { status: 200, mediaType: 'application/json', body: {} };
+  const update = request({}, {}, { workspaceId: 'w1', fileId: 'n1' });
   let time = 0;
-  const observe = analyticsObserver(analytics, {
-    actorOf: () => resolved(),
-    now: () => time,
-  });
-  const update = request({}, {}, { fileId: 'n1' });
-  observe('updateFile', update, {
-    status: 200,
-    mediaType: 'application/json',
-    body: {},
-  });
-  observe('updateFile', update, {
-    status: 200,
-    mediaType: 'application/json',
-    body: {},
-  });
+  const replica = () => {
+    const fake = fakeAnalytics();
+    const observe = analyticsObserver(fake.analytics, {
+      actorOf: () => resolved(),
+      now: () => time,
+    });
+    return {
+      observe,
+      edits: () => fake.calls.filter((c) => c.kind === 'record'),
+    };
+  };
+  const first = replica();
+  const second = replica();
+  first.observe('updateFile', update, answer);
+  first.observe('updateFile', update, answer);
+  second.observe('updateFile', update, answer);
   time = 3_600_000;
-  observe('updateFile', update, {
-    status: 200,
-    mediaType: 'application/json',
-    body: {},
-  });
-  const edits = calls.filter((call) => call.kind === 'capture');
-  assert.equal(edits.length, 2);
-  assert.deepEqual(edits[0]?.value, {
+  first.observe('updateFile', update, answer);
+  assert.deepEqual(
+    first.edits().map((call) => call.key),
+    ['edit:w1:n1:0', 'edit:w1:n1:1'],
+  );
+  // The other replica sends the same id for the same note and hour.
+  assert.deepEqual(
+    second.edits().map((call) => call.key),
+    ['edit:w1:n1:0'],
+  );
+  assert.deepEqual(first.edits()[0]?.value, {
     name: 'note.edited',
     properties: { client: 'web' },
   });

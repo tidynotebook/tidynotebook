@@ -97,15 +97,17 @@ export type PropertyValue<S extends PropertySpec> = S extends {
 /**
  * The properties that one event spec needs. Every property is required. An
  * event with no property takes an object with no member, never any object.
+ * A union of specs gives the union of their properties, one spec at a time.
  */
-export type PropertiesOf<S extends EventSpec> =
-  keyof S['properties'] extends never
+export type PropertiesOf<S extends EventSpec> = S extends EventSpec
+  ? keyof S['properties'] extends never
     ? Readonly<Record<string, never>>
     : {
         readonly [K in keyof S['properties']]: PropertyValue<
           S['properties'][K]
         >;
-      };
+      }
+  : never;
 
 /** A property value after validation. */
 export type AnalyticsValue = string | number | boolean;

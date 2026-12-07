@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   configureClient,
   getAccount,
@@ -112,7 +113,8 @@ const analytics = createAnalyticsRecorder({
       return Promise.resolve();
     },
   },
-  allowed: (accountIds) => identity.usageAnalyticsAllowedAccounts(accountIds),
+  allowed: (accountIds, read) =>
+    identity.usageAnalyticsAllowedAccounts(accountIds, read),
   logger: quiet,
   flushIntervalMs: 60_000,
 });
@@ -167,8 +169,17 @@ const cookie = cookieHeader(
 const headers = { origin: 'http://127.0.0.1', cookie };
 const account = await getAccount({ headers });
 const accountId = account.data?.accountId ?? '';
-await analytics.flush();
-const setupEvents = sent.splice(0);
+// The sign-in event comes after a lookup of its account, so it can arrive
+// before or after the activity of the first request. Wait for both.
+const setupEvents: OutgoingEvent[] = [];
+for (
+  const giveUp = Date.now() + 5_000;
+  setupEvents.length < 2 && Date.now() < giveUp;
+) {
+  await analytics.flush();
+  setupEvents.push(...sent.splice(0));
+  if (setupEvents.length < 2) await delay(20);
+}
 
 const search = () =>
   ({
@@ -180,9 +191,9 @@ const search = () =>
 
 await test('a sign-in and the first request of the day are reported', () => {
   assert.deepEqual(
-    setupEvents.map(
-      (event) => `${event.name} ${String(event.properties['client'])}`,
-    ),
+    setupEvents
+      .map((event) => `${event.name} ${String(event.properties['client'])}`)
+      .sort(),
     ['account.active web', 'account.signed_in undefined'],
   );
   assert.ok(
@@ -246,24 +257,34 @@ await test('an account that turns analytics off sends nothing', async () => {
   assert.equal(await identity.usageAnalyticsAllowed(accountId), false);
   assert.deepEqual(
     await identity.usageAnalyticsAllowedAccounts([accountId]),
-    new Set(),
+    new Map(),
   );
   await ingestClientBatch({
     headers,
     body: { kind: 'analytics', events: [search()] },
   });
-  await analytics.flush();
-  assert.deepEqual(sent, []);
+  // The account turns analytics on again before the flush. The event of
+  // the period without consent still sends nothing.
   await updatePreferences({ headers, body: { usageAnalytics: true } });
   assert.equal(await identity.usageAnalyticsAllowed(accountId), true);
+  const since = (await identity.usageAnalyticsAllowedAccounts([accountId])).get(
+    accountId,
+  );
+  assert.equal(typeof since, 'number');
+  await analytics.flush();
+  assert.deepEqual(sent, []);
 });
 
 await test('an unknown account allows nothing', async () => {
   const unknown = '00000000-0000-4000-8000-0000000000ff';
   assert.equal(await identity.usageAnalyticsAllowed(unknown), false);
   assert.deepEqual(
-    await identity.usageAnalyticsAllowedAccounts([accountId, unknown]),
-    new Set([accountId]),
+    [
+      ...(
+        await identity.usageAnalyticsAllowedAccounts([accountId, unknown])
+      ).keys(),
+    ],
+    [accountId],
   );
 });
 
