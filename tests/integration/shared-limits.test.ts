@@ -148,6 +148,20 @@ await test('admissions from two processes at the same time admit the maximum', a
     } finally {
       await session.close();
     }
+    // A key that a caller names twice counts once and does not fail.
+    assert.equal(
+      (
+        await left.admitAttempts(
+          [
+            { key: 'admit-twice', max: 3 },
+            { key: 'admit-twice', max: 3 },
+          ],
+          60_000,
+        )
+      ).admitted,
+      true,
+    );
+    assert.equal((await right.readAttempt('admit-twice', 60_000)).current, 1);
     // A full key refuses without a write, so its row keeps its count.
     const before = await left.readAttempt('admit-account', 60_000);
     assert.equal(

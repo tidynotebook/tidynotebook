@@ -1,6 +1,6 @@
 {
-  "id": "b2c304a8-d85e-4162-8b07-e892e8d0aff7",
-  "prevId": "eadbdba7-8eb0-4c5c-96ab-38cb33a430b2",
+  "id": "ca4d70e0-6841-409e-9408-3b191b5bceb1",
+  "prevId": "10f3aaea-f27a-45ea-b71c-12177083660a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -416,6 +416,12 @@
           "notNull": true,
           "default": true
         },
+        "start_view": {
+          "name": "start_view",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "usage_analytics": {
           "name": "usage_analytics",
           "type": "boolean",
@@ -452,7 +458,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "account_preferences_start_view_check": {
+          "name": "account_preferences_start_view_check",
+          "value": "\"account_preferences\".\"start_view\" IN ('tasks', 'daily-note', 'notes')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.account_themes": {

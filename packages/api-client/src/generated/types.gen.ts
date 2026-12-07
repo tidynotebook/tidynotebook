@@ -543,9 +543,13 @@ export type AnalyticsBatch = {
          */
         id: string;
         /**
-         * When the event happened, which the client gives with the id and keeps for every retry, so a replay on a later day carries the same time. The server drops an event older than one day and uses its own time for an event that is more than ten minutes ahead.
+         * When the event happened, which the client gives with the id and keeps for every retry, so a replay on a later day carries the same time. The server sends this time unchanged, and drops an event older than one day or more than ten minutes ahead.
          */
         at: string;
+        /**
+         * The `usageAnalyticsPeriod` of the preferences that the client saw when it recorded the event. The server drops an event of another period.
+         */
+        consent: string;
         /**
          * The catalog name of the event.
          */
@@ -2580,9 +2584,17 @@ export type Preferences = {
      */
     readonly usageAnalytics: boolean;
     /**
+     * The opaque id of the current consent period of product analytics. A new period starts each time the account turns analytics on. A browser sends it with each analytics event, and the server drops an event of an earlier period.
+     */
+    readonly usageAnalyticsPeriod?: string;
+    /**
      * The themes that the account imported, oldest first.
      */
     readonly themes: Array<ImportedTheme>;
+    /**
+     * The stored start view of the account. Null means no choice yet: the client opens the daily note when the old daily note setting of the workspace asks for it, and Today otherwise.
+     */
+    readonly startView?: StartView | null;
     /**
      * The task settings. A server with task support supplies them.
      */
@@ -2609,6 +2621,10 @@ export type PreferencesInput = {
      * Whether the account allows product analytics events. The server sends events only when its operator turns analytics on too.
      */
     usageAnalytics?: boolean;
+    /**
+     * The start view to store.
+     */
+    startView?: StartView;
     /**
      * Change task settings or report a device time zone.
      */
@@ -3401,6 +3417,11 @@ export type StartSnapshotInput = {
      */
     pageSize?: number;
 };
+
+/**
+ * The page that opens when the app opens. The value tasks opens Today, daily-note opens the daily note of today, and notes opens All notes.
+ */
+export type StartView = 'tasks' | 'daily-note' | 'notes';
 
 /**
  * The size of the zip archive that one import sends.

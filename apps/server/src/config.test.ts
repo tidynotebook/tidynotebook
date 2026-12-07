@@ -646,6 +646,7 @@ await test('every optional setting reaches the container of the Compose file', a
     NOTESAPP_ANALYTICS_ID_KEY: 'docker/compose.analytics.yaml',
     NOTESAPP_ANALYTICS_MIN_PRIORITY: 'docker/compose.analytics.yaml',
     NOTESAPP_ANALYTICS_DISABLED_EVENTS: 'docker/compose.analytics.yaml',
+    NOTESAPP_ANALYTICS_HOSTED: 'docker/compose.analytics-posthog.yaml',
     NOTESAPP_ANALYTICS_HOSTED_ORIGIN: 'docker/compose.analytics-posthog.yaml',
     NOTESAPP_ANALYTICS_POSTHOG_KEY: 'docker/compose.analytics-posthog.yaml',
   };

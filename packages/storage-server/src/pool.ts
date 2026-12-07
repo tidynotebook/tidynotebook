@@ -17,6 +17,7 @@
  * closed. Every pool of this server comes from here, so no pool can forget
  * either rule.
  */
+import { addAbortListener } from 'node:events';
 import pg from 'pg';
 import { parseIntoClientConfig } from 'pg-connection-string';
 import {
@@ -544,4 +545,44 @@ export const processConnectionLimit = Object.values(poolSizes).reduce(
 /** Opens one connection pool with the two rules of this module. */
 export function openPool(config: DatabasePoolConfig): pg.Pool {
   return new ClosingPool(config);
+}
+
+/**
+ * Runs `run` on one pooled client. An abort of `signal`, such as the end of
+ * a deadline, stops the wait for a client and destroys the client of a run
+ * that has not ended, so the database cancels its work and the pool gets the
+ * slot back.
+ */
+export async function withSignalClient<T>(
+  pool: pg.Pool,
+  run: (client: pg.PoolClient) => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  signal?.throwIfAborted();
+  let client: pg.PoolClient | undefined;
+  let discard = false;
+  const aborted = Promise.withResolvers<never>();
+  using _cancel =
+    signal &&
+    addAbortListener(signal, () => {
+      client?.release(true);
+      client = undefined;
+      aborted.reject(signal.reason);
+    });
+  const work = pool.connect().then((checkedOut) => {
+    if (signal?.aborted) {
+      checkedOut.release(true);
+      signal.throwIfAborted();
+    }
+    client = checkedOut;
+    return run(checkedOut);
+  });
+  try {
+    return await (signal ? Promise.race([work, aborted.promise]) : work);
+  } catch (error) {
+    discard = true;
+    throw error;
+  } finally {
+    client?.release(discard);
+  }
 }

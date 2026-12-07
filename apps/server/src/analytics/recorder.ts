@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import {
   analyticsAllows,
   analyticsCatalogVersion,
+  analyticsConsentPeriod,
   checkAnalyticsEvent,
   type AnalyticsEvent,
   type AnalyticsEventName,
@@ -48,8 +49,8 @@ export type IngestOutcome = 'accepted' | 'dropped';
 export const clientEventMaxAgeMs = 24 * 60 * 60 * 1000;
 
 /**
- * How far ahead of the server a client clock may be. A later time is the
- * time of a wrong clock, and the event takes the time of the server.
+ * How far ahead of the server a client clock may be. The server drops an
+ * event with a later time.
  */
 export const clientClockSkewMs = 10 * 60 * 1000;
 
@@ -64,9 +65,16 @@ export type Analytics = {
   /**
    * Queues one server event that a table of events produced. A `key` names
    * the fact once, so a replay of the same fact on any replica gets the same
-   * outgoing id and the service keeps one event.
+   * outgoing id and the service keeps one event. A caller that made the key
+   * from a clock reading gives the same reading as `at`, so the key and the
+   * event time cannot fall in different periods.
    */
-  record(context: CaptureContext, event: CaptureRequest, key?: string): void;
+  record(
+    context: CaptureContext,
+    event: CaptureRequest,
+    key?: string,
+    at?: Date,
+  ): void;
   /**
    * Checks and queues one event that a client sent. The client id of the
    * event makes its outgoing id, and the client time of the event is its
@@ -79,6 +87,8 @@ export type Analytics = {
     properties: unknown,
     clientEventId: string,
     happenedAt: string,
+    /** The consent period that the browser saw, from its preferences. */
+    consentPeriod: string,
   ): IngestOutcome;
   /** Queues `account.active` once per account and UTC day in this process. */
   markActive(context: CaptureContext, client: ActiveClient): void;
@@ -121,13 +131,6 @@ export type RecorderOptions = {
    * replica stops the next attempt everywhere.
    */
   readonly allowed: ConsentRead;
-  /**
-   * The first time that any replica gave each key, in milliseconds. Absent
-   * keeps the time of this process, which a server with no database uses.
-   */
-  readonly firstTimes?: (
-    keys: readonly string[],
-  ) => Promise<ReadonlyMap<string, number>>;
   readonly logger: Logger;
   readonly appVersion?: string | null;
   readonly now?: () => Date;
@@ -145,11 +148,8 @@ type Queued = {
   readonly timestamp: string;
   /** When this server took the event, which the consent period must cover. */
   readonly capturedMs: number;
-  /**
-   * The key of the shared first time of an event whose client clock was
-   * wrong, so every replica of a replay sends the same time.
-   */
-  readonly firstTimeKey: string | null;
+  /** The consent period that a browser named for its event, or null. */
+  readonly consentPeriod: string | null;
 };
 
 type Pending = {
@@ -220,7 +220,7 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
     event: AnalyticsEvent,
     uuid: string,
     timestamp: string,
-    firstTimeKey: string | null = null,
+    consentPeriod: string | null = null,
   ): IngestOutcome {
     if (closed) return 'dropped';
     if (context.doNotTrack === true) return 'dropped';
@@ -235,7 +235,7 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
       uuid,
       timestamp,
       capturedMs: now().getTime(),
-      firstTimeKey,
+      consentPeriod,
     });
     if (queue.length >= batchSize) void flush();
     return 'accepted';
@@ -258,20 +258,12 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
     return check.event;
   }
 
-  function outgoing(
-    item: Queued,
-    firstTimes: ReadonlyMap<string, number>,
-  ): OutgoingEvent {
-    const first =
-      item.firstTimeKey === null
-        ? undefined
-        : firstTimes.get(item.firstTimeKey);
+  function outgoing(item: Queued): OutgoingEvent {
     return {
       uuid: item.uuid,
       name: item.event.name,
       distinctId: pseudonymOf(options.idKey, item.accountId),
-      timestamp:
-        first === undefined ? item.timestamp : new Date(first).toISOString(),
+      timestamp: item.timestamp,
       properties: {
         ...item.event.properties,
         feature: item.event.feature,
@@ -344,33 +336,17 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
       const items = pending.items.filter((item) => {
         if (!permitted.has(item.accountId)) return false;
         const since = permitted.get(item.accountId) ?? null;
+        // A browser event names the period that the browser saw when it
+        // recorded the event, so a stale tab cannot carry an event of an
+        // opt-out period into a later one. A server event has its capture
+        // time.
+        if (item.consentPeriod !== null)
+          return item.consentPeriod === analyticsConsentPeriod(since);
         return since === null || item.capturedMs >= since;
       });
       if (items.length === 0) return;
-      let firstTimes: ReadonlyMap<string, number> = new Map();
-      const keys = items.flatMap((item) =>
-        item.firstTimeKey === null ? [] : [item.firstTimeKey],
-      );
-      if (keys.length > 0 && options.firstTimes !== undefined) {
-        try {
-          firstTimes = await untilAborted(
-            options.firstTimes(keys),
-            stop.signal,
-          );
-        } catch {
-          failure = {
-            pending: { items, attempts: pending.attempts },
-            reason: 'time_unknown',
-            retry: true,
-          };
-          return;
-        }
-      }
       try {
-        await options.sink.send(
-          items.map((item) => outgoing(item, firstTimes)),
-          stop.signal,
-        );
+        await options.sink.send(items.map(outgoing), stop.signal);
       } catch (error) {
         failure = {
           pending: { items, attempts: pending.attempts },
@@ -419,7 +395,7 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
       if (event === null) return;
       enqueue(context, event, randomUUID(), now().toISOString());
     },
-    record(context, request, key): void {
+    record(context, request, key, at): void {
       const event = checked(request.name, request.properties, 'server');
       if (event === null) return;
       enqueue(
@@ -428,7 +404,7 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
         key === undefined
           ? randomUUID()
           : stableEventId(options.idKey, `fact:${context.accountId}:${key}`),
-        now().toISOString(),
+        (at ?? now()).toISOString(),
       );
     },
     ingest(
@@ -437,27 +413,31 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
       properties,
       clientEventId,
       happenedAt,
+      consentPeriod,
     ): IngestOutcome {
       const event = checked(name, properties, 'client');
       if (event === null) return 'dropped';
-      const current = now();
+      // The client time is the outgoing time, unchanged, so every replica
+      // of a replay sends the same time. A time outside the window drops the
+      // event, which every replica decides the same way while the replay
+      // stays inside the window.
+      const current = now().getTime();
       const happened = Date.parse(happenedAt);
       if (
         !Number.isFinite(happened) ||
-        happened < current.getTime() - clientEventMaxAgeMs
+        happened < current - clientEventMaxAgeMs ||
+        happened > current + clientClockSkewMs
       )
         return 'dropped';
-      const uuid = stableEventId(
-        options.idKey,
-        `client:${context.accountId}:${clientEventId}`,
-      );
-      const ahead = happened > current.getTime() + clientClockSkewMs;
       return enqueue(
         context,
         event,
-        uuid,
-        ahead ? current.toISOString() : new Date(happened).toISOString(),
-        ahead ? `analytics-time:${uuid}` : null,
+        stableEventId(
+          options.idKey,
+          `client:${context.accountId}:${clientEventId}`,
+        ),
+        new Date(happened).toISOString(),
+        consentPeriod,
       );
     },
     markActive(context, client): void {

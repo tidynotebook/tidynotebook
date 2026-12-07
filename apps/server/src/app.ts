@@ -1043,7 +1043,6 @@ async function composeApp(
   const analytics = createAnalytics(config.analytics, {
     allowed: (accountIds, read) =>
       identity.usageAnalyticsAllowedAccounts(accountIds, read),
-    firstTimes: (keys) => coordination.firstTimes(keys),
     logger: laterLogger(noticeLog),
   });
   opened.push(() => analytics.close());
