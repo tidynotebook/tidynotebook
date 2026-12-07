@@ -294,7 +294,6 @@
    */
   --container-settings: 58.75rem;
   --height-settings: 38.75rem;
-  --height-template: 35rem;
   --height-checkout-frame: 36.25rem;
   --spacing-sheet: 92dvh;
   --spacing-diagram-inline: min(800px, 60dvh);
@@ -637,6 +636,21 @@
 }
 @theme inline {
   --color-live-extra: var(--presence-color);
+}
+
+/*
+ * The colours of a workspace mark share the presence palette, because its
+ * light and dark values already hold the ink above 5.4:1 (WCAG AA) for small
+ * text. Neutral uses the active surface and the strong text.
+ */
+@theme inline {
+  --color-mark-violet: var(--color-live-0);
+  --color-mark-blue: var(--color-live-1);
+  --color-mark-amber: var(--color-live-2);
+  --color-mark-rose: var(--color-live-3);
+  --color-mark-green: var(--color-live-4);
+  --color-mark-indigo: var(--color-live-5);
+  --color-mark-ink: var(--color-live-ink);
 }
 [data-theme='dark'] {
   --color-live-0: #c7a4f8;

@@ -1,7 +1,6 @@
 import { PlanStorageNotice } from './plan-storage-notice.tsx';
 import {
   Stack,
-  Inline,
   Button,
   EmptyState,
   FileTextIcon,
@@ -55,7 +54,6 @@ import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useOnline } from '../editor/save-status.tsx';
 import { useNow } from '../../shell/now.ts';
 import { useFiles } from '../../shell/files.tsx';
-import { NewFromTemplate } from '../templates/new-from-template.tsx';
 import { useCreateNote } from './new-note.tsx';
 import { groupNotesByRecency } from '../../lib/note-groups.ts';
 import {
@@ -258,23 +256,13 @@ export function NotesHomeView(): ReactNode {
       : 'Offline. Some notes may need a connection to open.';
   const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
   const actions = readOnly ? null : (
-    <Inline
-      gap={2}
-      wrap
-      align="center"
-      justify="center"
-      as="div"
-      className="lg:flex-row-reverse"
+    <Button
+      icon={<PlusIcon />}
+      disabled={store.store === null}
+      onClick={() => newNote.create('')}
     >
-      <Button
-        icon={<PlusIcon />}
-        disabled={store.store === null}
-        onClick={() => newNote.create('')}
-      >
-        New note
-      </Button>
-      <NewFromTemplate key={workspaceId} workspaceId={workspaceId} folder="" />
-    </Inline>
+      New note
+    </Button>
   );
   const keepOffset = useKeptOffset(workspaceId, !files.loading);
 

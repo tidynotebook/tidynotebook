@@ -37,6 +37,7 @@
     "perf:bundle": "pnpm --filter @notesapp/web build && node tools/performance/bundle-budget.mjs",
     "perf:typing": "pnpm build && pnpm test:services && node tools/performance/typing.ts",
     "perf:save": "pnpm build && pnpm test:services && node tools/performance/save.ts",
+    "perf:palette": "pnpm build && pnpm test:services && node tools/performance/palette.ts",
     "perf:start": "pnpm build && pnpm test:services && node tools/performance/cold-start.ts",
     "perf:service": "pnpm build && pnpm test:services && docker run --rm --cpus=2 --memory=4g --network=host --mount type=bind,src=\"$PWD\",dst=/work,readonly -w /work node:26.14.0-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c node tools/performance/service.ts",
     "test:browser:drag": "node tests/browser/phone-sheet-drag.ts",

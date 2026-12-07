@@ -55,7 +55,7 @@ import {
 } from './icons.tsx';
 
 /** The label above a field, and the label beside a checkbox. */
-const fieldLabelClassName = 'block text-label text-strong';
+export const fieldLabelClassName = 'block text-label text-strong';
 
 /** A named value against a maximum, with no state or callback. */
 export function Meter({

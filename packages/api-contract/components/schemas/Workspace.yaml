@@ -32,3 +32,10 @@ properties:
     minimum: 1
     readOnly: true
     description: Current number of members.
+  icon:
+    allOf:
+      - $ref: './WorkspaceIcon.yaml'
+    readOnly: true
+    description: >-
+      The custom mark of the workspace. The answer leaves it out when the
+      workspace uses the default mark, and a reader then draws the default.

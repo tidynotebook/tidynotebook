@@ -1,0 +1,34 @@
+put:
+  operationId: updateWorkspaceIcon
+  summary: Set the mark of a workspace.
+  description: >-
+    Replaces the custom mark of a workspace: its letters and its colour. A
+    null member clears that part, so the default shows again. An owner or an
+    administrator of that workspace may do this. Text that is not one or two
+    letters or digits, or one emoji, is refused as a bad request.
+  tags:
+    - workspaces
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+    - $ref: '../components/parameters/WorkspaceId.yaml'
+  requestBody:
+    $ref: '../components/requestBodies/WorkspaceIcon.yaml'
+  responses:
+    '200':
+      $ref: '../components/responses/Workspace.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      $ref: '../components/responses/NotFound.yaml'
+    '413':
+      $ref: '../components/responses/PayloadTooLarge.yaml'
+    '415':
+      $ref: '../components/responses/UnsupportedMediaType.yaml'
+    '423':
+      $ref: '../components/responses/AccountLocked.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'
