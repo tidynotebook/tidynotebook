@@ -62,9 +62,19 @@ export type DeviceAnswer = {
 };
 
 const warmListeners = new Set<() => void>();
+let warmups = 0;
 
 function announceWarmed(): void {
-  for (const listener of warmListeners) listener();
+  warmups += 1;
+  for (const listener of [...warmListeners]) listener();
+}
+
+/**
+ * How many times an answer that could skip a note went out of date, so a
+ * caller that subscribes late sees a warm up that it missed.
+ */
+export function deviceSearchWarmups(): number {
+  return warmups;
 }
 
 /**
@@ -89,10 +99,10 @@ function stopWorker(): void {
 function post(message: DeviceSearchMessage): boolean {
   if (workerFailed) return false;
   if (worker === null) {
-    // A new worker holds no note, so a query without a replace before it
-    // has nothing to search; the next prepare reads every note again.
-    if (message.type === 'query' && held !== null && !held.all) {
-      held.all = true;
+    // A new worker holds no note. Only a replace of every note starts one,
+    // and the next prepare reads every note for it.
+    if (message.type !== 'sync' || !message.reset) {
+      if (held !== null) held.all = true;
       return false;
     }
     worker = new DeviceSearchWorker();
@@ -120,18 +130,28 @@ function post(message: DeviceSearchMessage): boolean {
   return true;
 }
 
-/** Stops the search of the device and forgets its notes, as a sign out does. */
-export function closeDeviceSearch(): void {
+function forget(): void {
   held?.unsubscribe();
   held = null;
   stopWorker();
+}
+
+/**
+ * Stops the search of the device and forgets its notes, as a sign out does.
+ * A read still on its way then posts nothing, and the next prepare does not
+ * wait for it.
+ */
+export function closeDeviceSearch(): void {
+  forget();
   ready = Promise.resolve();
 }
 
 /** Starts to follow the notes of one workspace, and drops any other. */
 function follow(source: DeviceNotes): Held {
   if (held !== null && held.source.key === source.key) return held;
-  closeDeviceSearch();
+  // This runs inside a prepare, so it keeps `ready`: a query waits for the
+  // replace that this prepare posts.
+  forget();
   const state: Held = {
     source,
     unsubscribe: () => {},
@@ -168,17 +188,17 @@ export function prepareDeviceSearch(source: DeviceNotes): Promise<void> {
     const changed = [...state.changed];
     state.all = false;
     state.changed = new Set();
+    // A close, or a switch to another workspace, during a read drops the
+    // notes of that read, so they never reach a later worker.
     try {
       if (all) {
-        post({
-          type: 'sync',
-          reset: true,
-          upserts: await source.read(),
-          removes: [],
-        });
+        const upserts = await source.read();
+        if (held !== state) return;
+        post({ type: 'sync', reset: true, upserts, removes: [] });
         return;
       }
       const files = await source.read(changed);
+      if (held !== state) return;
       const found = new Set(files.map((file) => file.fileId));
       if (
         !post({
@@ -190,6 +210,7 @@ export function prepareDeviceSearch(source: DeviceNotes): Promise<void> {
       )
         state.all = true;
     } catch (failure) {
+      if (held !== state) return;
       if (all) state.all = true;
       else for (const fileId of changed) state.changed.add(fileId);
       throw failure;
@@ -228,5 +249,6 @@ export async function searchDevice(
     source.read(),
   ]);
   signal.throwIfAborted();
+  if (held?.source !== source) return { hits: [], complete: true };
   return { hits: searchLocal(query, files), complete: true };
 }

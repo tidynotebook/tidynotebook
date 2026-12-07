@@ -1,4 +1,8 @@
-import { createReadableCache, searchLocal } from '@notesapp/sync';
+import {
+  createReadableCache,
+  readableCacheSize,
+  searchLocal,
+} from '@notesapp/sync';
 import type { LocalSearchFile } from '@notesapp/sync';
 import type {
   DeviceSearchMessage,
@@ -11,8 +15,11 @@ import type {
  * posts only its text and not every note (record 0177).
  */
 const files = new Map<string, LocalSearchFile>();
-const cache = createReadableCache();
+let capacity = readableCacheSize;
+let cache = createReadableCache(capacity);
 let ordered: readonly LocalSearchFile[] = [];
+/** The notes that the warm up still parses, in order. */
+let queue: readonly LocalSearchFile[] = [];
 let warming: ReturnType<typeof setTimeout> | null = null;
 /** True when a query was answered before the warm up parsed every note. */
 let answeredEarly = false;
@@ -21,23 +28,27 @@ let answeredEarly = false;
 const warmStep = 32;
 
 /**
- * Parses the notes that the cache does not hold yet, a step at a time, so
- * a query that arrives waits for one step at the most.
+ * Parses the queued notes that the cache does not hold yet, a step at a
+ * time, so a query that arrives waits for one step at the most.
  */
 function warm(from: number): void {
   warming = null;
   let at = from;
   let parsed = 0;
-  while (at < ordered.length && parsed < warmStep) {
-    const file = ordered[at];
+  while (at < queue.length && parsed < warmStep) {
+    const file = queue[at];
     at += 1;
     if (file !== undefined && cache.cached(file) === null) {
       cache.read(file);
       parsed += 1;
     }
   }
-  if (at < ordered.length) warming = setTimeout(() => warm(at), 0);
-  else if (answeredEarly) {
+  if (at < queue.length) {
+    warming = setTimeout(() => warm(at), 0);
+    return;
+  }
+  queue = [];
+  if (answeredEarly) {
     answeredEarly = false;
     post({ type: 'warmed' });
   }
@@ -59,12 +70,29 @@ export default function handleDeviceSearch(
     for (const file of message.upserts) files.set(file.fileId, file);
     ordered = [...files.values()];
     if (warming !== null) clearTimeout(warming);
+    if (files.size > capacity) {
+      // The cache holds every note, so an answer after the warm up skips
+      // none and a change parses only the changed notes. It grows to twice
+      // the notes, which also bounds the texts of older revisions.
+      capacity = files.size * 2;
+      cache = createReadableCache(capacity);
+      queue = ordered;
+    } else if (message.reset) queue = ordered;
+    else queue = [...queue, ...message.upserts];
     warm(0);
     return null;
   }
   // A query parses a bounded number of notes, so it answers at once. Before
   // the end of the warm up its answer can skip a note, and the warm up then
-  // tells the page to ask again.
+  // tells the page to ask again. A note that the cache dropped, such as for
+  // older revisions that filled it, goes back to the warm up.
+  if (warming === null) {
+    const missing = ordered.filter((file) => cache.cached(file) === null);
+    if (missing.length > 0) {
+      queue = missing;
+      warming = setTimeout(() => warm(0), 0);
+    }
+  }
   const complete = warming === null;
   if (!complete) answeredEarly = true;
   return {

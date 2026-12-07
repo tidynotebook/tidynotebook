@@ -150,6 +150,7 @@ export { localBacklinks } from './local-backlinks.ts';
 export type { LocalSearchFile } from './local-search.ts';
 export {
   createReadableCache,
+  readableCacheSize,
   searchLocal,
   type ReadableCache,
 } from './local-search.ts';

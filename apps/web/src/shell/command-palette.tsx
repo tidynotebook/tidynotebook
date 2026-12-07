@@ -82,6 +82,7 @@ import {
   activeRowIndex,
   searchContent,
   paletteNoteLabel,
+  mergeHits,
   pickAnnouncement,
   rankActions,
   rankChoices,
@@ -168,33 +169,76 @@ function useContentHits(
   store: LocalStore | null,
   accountId: string | null,
   workspaceId: string,
+  notes: readonly PaletteNote[],
 ): {
   readonly hits: readonly PaletteHit[];
   readonly offline: boolean;
   readonly pending: boolean;
 } {
+  // A device hit of a note that the list lacks is dropped: it can only come
+  // from notes of another account or workspace that reached the worker late.
+  // The server answers for the workspace of its request, so its hits stay.
+  const known = useMemo(
+    () => new Set(notes.map((note) => note.fileId)),
+    [notes],
+  );
+  const knownRef = useRef(known);
+  useEffect(() => {
+    knownRef.current = known;
+  }, [known]);
+  const ofList = (hits: readonly PaletteHit[]): readonly PaletteHit[] =>
+    hits.filter((hit) => knownRef.current.has(hit.fileId));
+
   const request = useMemo(
     () => ({ query, store, accountId, workspaceId }),
     [query, store, accountId, workspaceId],
   );
   const [answer, setAnswer] = useState<ContentSearchAnswer | null>(null);
-  const [warmed, setWarmed] = useState(0);
-  /** The request whose device answer can lack a note, until it is asked again. */
-  const [partial, setPartial] = useState<typeof request | null>(null);
+  /**
+   * The request whose device answer can lack a note, and the warm ups of the
+   * device before that answer.
+   */
+  const [partial, setPartial] = useState<{
+    readonly request: typeof request;
+    readonly warmedBefore: number;
+  } | null>(null);
+  /** The device hits of a request that the search after a warm up found. */
+  const [fuller, setFuller] = useState<{
+    readonly request: typeof request;
+    readonly hits: readonly PaletteHit[];
+  } | null>(null);
 
+  // After the warm up, only the device is asked again: the server answer of
+  // the same request stays as it is.
   useEffect(() => {
-    if (store === null || accountId === null) return;
+    if (partial?.request !== request) return;
+    const controller = new AbortController();
     let stop: (() => void) | null = null;
-    let closed = false;
-    void loadDeviceSearch().then(({ onDeviceSearchWarmed }) => {
-      if (closed) return;
-      stop = onDeviceSearchWarmed(() => setWarmed((count) => count + 1));
+    void loadDeviceSearch().then((loaded) => {
+      if (controller.signal.aborted) return;
+      const again = (): void => {
+        stop?.();
+        stop = null;
+        loaded.searchDevice(request.query.trim(), controller.signal).then(
+          (device) => {
+            setFuller({ request, hits: ofList(device.hits) });
+            setPartial(
+              device.complete
+                ? null
+                : { request, warmedBefore: loaded.deviceSearchWarmups() },
+            );
+          },
+          () => {},
+        );
+      };
+      if (loaded.deviceSearchWarmups() !== partial.warmedBefore) again();
+      else stop = loaded.onDeviceSearchWarmed(again);
     });
     return () => {
-      closed = true;
+      controller.abort();
       stop?.();
     };
-  }, [store, accountId]);
+  }, [request, partial]);
 
   useEffect(() => {
     const needle = query.trim();
@@ -206,10 +250,12 @@ function useContentHits(
         searchContent(
           async () => {
             if (store === null || accountId === null) return [];
-            const { searchDevice } = await loadDeviceSearch();
+            const { searchDevice, deviceSearchWarmups } =
+              await loadDeviceSearch();
+            const warmedBefore = deviceSearchWarmups();
             const device = await searchDevice(needle, controller.signal);
-            setPartial(device.complete ? null : request);
-            return device.hits;
+            setPartial(device.complete ? null : { request, warmedBefore });
+            return ofList(device.hits);
           },
           navigator.onLine
             ? async () => {
@@ -233,17 +279,24 @@ function useContentHits(
       search.cancel();
       controller.abort();
     };
-    // `warmed` asks again once the device has read every note, and the
-    // answer of the same request replaces the one that skipped a note.
-  }, [query, store, accountId, workspaceId, request, warmed]);
+  }, [query, store, accountId, workspaceId, request]);
 
   const current = currentContentSearch(request, answer);
+  const hits = useMemo(
+    () =>
+      current !== null && fuller?.request === request
+        ? mergeHits(current.hits, fuller.hits)
+        : (current?.hits ?? []),
+    [current, fuller, request],
+  );
   return {
-    hits: current?.hits ?? [],
+    hits,
     offline: current?.offline ?? false,
     pending:
       query.trim() !== '' &&
-      (current === null || answer?.pending === true || partial === request),
+      (current === null ||
+        answer?.pending === true ||
+        partial?.request === request),
   };
 }
 
@@ -294,12 +347,14 @@ export function CommandPalette({
   }, [open, chosen]);
 
   // The notes of the device stay in the worker only while the shell that
-  // owns the palette lives, so a sign out leaves no text of a note behind.
+  // owns the palette lives for one account, so a sign out or a switch of
+  // account leaves no text of a note behind.
+  const { accountId } = props;
   useEffect(
     () => () => {
       void deviceSearch?.then((loaded) => loaded.closeDeviceSearch());
     },
-    [],
+    [accountId],
   );
 
   if (!open) return null;
@@ -513,6 +568,7 @@ function PaletteDialog({
     store,
     accountId,
     workspaceId,
+    notes,
   );
 
   // The worker takes the notes that the changes of the device touched when

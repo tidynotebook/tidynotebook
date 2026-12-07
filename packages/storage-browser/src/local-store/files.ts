@@ -304,14 +304,24 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
             : [tables.acceptedFiles, tables.contents, tables.drafts],
           async () => {
             const range = partitionRange(serverOrigin, accountId, workspaceId);
-            const drafts: unknown[] = await tables.drafts
-              .where('[serverOrigin+accountId+workspaceId+fileId]')
-              .between(range.lower, range.upper, true, true)
-              .toArray();
+            const byFile = tables.drafts.where(
+              '[serverOrigin+accountId+workspaceId+fileId]',
+            );
+            const drafts: unknown[] = await (
+              only === null
+                ? byFile.between(range.lower, range.upper, true, true)
+                : byFile.anyOf(
+                    [...only].map((id) => [
+                      serverOrigin,
+                      accountId,
+                      workspaceId,
+                      id,
+                    ]),
+                  )
+            ).toArray();
             const latest = new Map<string, DraftRow>();
             for (const raw of drafts) {
               const draft = validateDraft(raw);
-              if (only !== null && !only.has(draft.fileId)) continue;
               const seen = latest.get(draft.fileId);
               if (seen === undefined || seen.sequence < draft.sequence)
                 latest.set(draft.fileId, draft);
