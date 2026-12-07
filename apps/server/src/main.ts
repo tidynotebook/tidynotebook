@@ -152,8 +152,11 @@ export async function main(): Promise<void> {
   // already opened, so the process ends them instead of dropping them.
   await startListener({
     listen: async () => {
-      await app.listen(config.listen);
+      // The platform probes the public port, so it is open only after the
+      // operator port is.
+      await app.ready();
       await listenOperator(app);
+      await app.listen(config.listen);
     },
     close: () => app.close(),
     report: (event) => {

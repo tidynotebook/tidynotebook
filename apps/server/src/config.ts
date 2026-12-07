@@ -425,7 +425,6 @@ export const optionalVariables = [
   'NOTESAPP_HOST',
   'NOTESAPP_PORT',
   'NOTESAPP_TRUSTED_PROXIES',
-  'NOTESAPP_EDGE_PROOF_HEADER',
   'NOTESAPP_EDGE_PROOF_SECRETS',
   'NOTESAPP_OPERATOR_PORT',
   'NOTESAPP_SMTP_URL',
@@ -710,7 +709,6 @@ const configSchema: SchemaObject = {
     // The shape of one entry is decided by `trusted-proxies.ts`, which refuses
     // a value that names no address and no range, and names what to write.
     NOTESAPP_TRUSTED_PROXIES: { type: 'string', maxLength: 1024 },
-    NOTESAPP_EDGE_PROOF_HEADER: { type: 'string', maxLength: 64 },
     NOTESAPP_EDGE_PROOF_SECRETS: { type: 'string', maxLength: 1025 },
     NOTESAPP_OPERATOR_PORT: positiveInteger,
     NOTESAPP_LOG_LEVEL: { type: 'string', enum: [...logLevels] },
@@ -908,7 +906,6 @@ export function loadServerConfig(
   const trusted = readTrustedProxies(raw.NOTESAPP_TRUSTED_PROXIES);
   if (!trusted.ok) throw new ConfigError(trusted.issues);
   const edgeProof = readEdgeProof(
-    raw.NOTESAPP_EDGE_PROOF_HEADER,
     raw.NOTESAPP_EDGE_PROOF_SECRETS,
     secretSource(environment, 'NOTESAPP_EDGE_PROOF_SECRETS'),
   );

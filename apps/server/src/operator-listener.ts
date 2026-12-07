@@ -32,7 +32,9 @@ const listeners = new WeakMap<FastifyInstance, () => Promise<number>>();
 
 /**
  * Builds the operator listener of an instance before it starts. Closing the
- * instance closes the listener too. `listenOperator` opens its socket.
+ * instance closes the listener first. `listenOperator` opens its socket, after
+ * `app.ready()` and before the public listener, so the public readiness
+ * answer never reports a server whose operator port is not open.
  */
 export function attachOperatorListener(
   app: FastifyInstance,
@@ -51,7 +53,10 @@ export function attachOperatorListener(
   server.on('connection', (socket: Socket) => {
     operatorSockets.add(socket);
   });
-  app.addHook('onClose', async () => {
+  // The operator listener closes and drains before the public listener and
+  // before any close hook ends a datastore, so an open operator request keeps
+  // every dependency until it completes.
+  app.addHook('preClose', async () => {
     if (!server.listening) return;
     const closed = once(server, 'close');
     server.close();

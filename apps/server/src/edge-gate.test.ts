@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { IncomingMessage } from 'node:http';
 import {
   createEdgeGate,
   readEdgeProof,
+  removeEdgeProof,
   type EdgeGateConfig,
   type GateOperation,
   type GateRequest,
@@ -10,15 +12,35 @@ import {
 
 const secret = 'a'.repeat(40);
 const nextSecret = 'b'.repeat(40);
-const proof = { header: 'x-edge-proof', secrets: [secret] };
+const proof = { secrets: [secret] };
 
 function decide(
   config: EdgeGateConfig,
   presented: string | readonly string[] | undefined,
   operation: GateOperation = 'other',
   listener: GateRequest['listener'] = 'public',
+  delegated = false,
 ) {
-  return createEdgeGate(config)({ listener, proof: presented, operation });
+  return createEdgeGate(config)({
+    listener,
+    proof: presented,
+    operation,
+    delegated,
+  }).action;
+}
+
+function trusts(
+  config: EdgeGateConfig,
+  presented: string | undefined,
+  operation: GateOperation,
+  listener: GateRequest['listener'] = 'public',
+) {
+  return createEdgeGate(config)({
+    listener,
+    proof: presented,
+    operation,
+    delegated: false,
+  }).trusted;
 }
 
 await test('a request through the edge with the secret passes', () => {
@@ -37,7 +59,7 @@ await test('a request without the secret or with a wrong one is refused', () => 
 
 await test('both secrets pass while one replaces the other', () => {
   const config = {
-    proof: { header: 'x-edge-proof', secrets: [secret, nextSecret] },
+    proof: { secrets: [secret, nextSecret] },
     operatorListener: false,
   };
   assert.equal(decide(config, secret), 'pass');
@@ -88,34 +110,70 @@ await test('an operator listener alone asks for no proof', () => {
   assert.equal(decide(config, undefined), 'pass');
 });
 
-await test('the proof needs a header and one or two good secrets', () => {
+await test('the proof needs one or two good secrets', () => {
   const source = 'NOTESAPP_EDGE_PROOF_SECRETS';
-  assert.deepEqual(readEdgeProof(undefined, undefined, source), {
+  assert.deepEqual(readEdgeProof(undefined, source), { ok: true, proof: null });
+  assert.deepEqual(readEdgeProof(`${secret},${nextSecret}`, source), {
     ok: true,
-    proof: null,
+    proof: { secrets: [secret, nextSecret] },
   });
-  assert.deepEqual(
-    readEdgeProof('X-Edge-Proof', `${secret},${nextSecret}`, source),
-    {
-      ok: true,
-      proof: { header: 'x-edge-proof', secrets: [secret, nextSecret] },
-    },
-  );
-  assert.equal(readEdgeProof('x-edge-proof', undefined, source).ok, false);
-  assert.equal(readEdgeProof(undefined, secret, source).ok, false);
-  for (const header of [
-    'host',
-    'authorization',
-    'x-',
-    'x edge',
-    `x-${'a'.repeat(63)}`,
-  ])
-    assert.equal(readEdgeProof(header, secret, source).ok, false, header);
   for (const value of [
     'short',
     `${secret} x`,
     `${secret},${secret}`,
     `${secret},${nextSecret},${'c'.repeat(40)}`,
   ])
-    assert.equal(readEdgeProof('x-edge-proof', value, source).ok, false, value);
+    assert.equal(readEdgeProof(value, source).ok, false, value);
+});
+
+await test('a probe without the proof passes but is not trusted', () => {
+  const config = { proof, operatorListener: true };
+  assert.equal(trusts(config, undefined, 'probe'), false);
+  assert.equal(trusts(config, secret, 'probe'), true);
+  assert.equal(trusts(config, undefined, 'probe', 'operator'), true);
+  assert.equal(
+    trusts({ proof: null, operatorListener: true }, undefined, 'probe'),
+    true,
+  );
+});
+
+await test('a tool call passes without the proof but never reaches the operator API', () => {
+  for (const config of [
+    { proof, operatorListener: true },
+    { proof, operatorListener: false },
+  ]) {
+    assert.equal(decide(config, undefined, 'other', 'public', true), 'pass');
+    assert.equal(decide(config, undefined, 'operator', 'public', true), 'hide');
+    assert.equal(decide(config, secret, 'operator', 'public', true), 'hide');
+  }
+});
+
+await test('every copy of the proof leaves the request', () => {
+  const headers: Record<string, unknown> = {
+    'x-edge-proof': secret,
+    host: 'notes.example.test',
+  };
+  const raw = {
+    headers: { 'x-edge-proof': secret, host: 'notes.example.test' },
+    rawHeaders: [
+      'Host',
+      'notes.example.test',
+      'X-Edge-Proof',
+      secret,
+      'x-edge-proof',
+      nextSecret,
+      'Accept',
+      '*/*',
+    ],
+  };
+  const request: Pick<IncomingMessage, 'headers' | 'rawHeaders'> = raw;
+  removeEdgeProof(headers, request);
+  assert.deepEqual(headers, { host: 'notes.example.test' });
+  assert.deepEqual(raw.headers, { host: 'notes.example.test' });
+  assert.deepEqual(raw.rawHeaders, [
+    'Host',
+    'notes.example.test',
+    'Accept',
+    '*/*',
+  ]);
 });

@@ -142,6 +142,15 @@ export async function withToolDelegation<T>(
   }
 }
 
+/**
+ * Whether the current work is a tool call that is still active. The edge gate
+ * reads it, because the internal dispatch of a tool call carries no edge
+ * proof and its outer request already passed the gate.
+ */
+export function inToolDelegation(): boolean {
+  return delegations.getStore()?.active === true;
+}
+
 /** The verified actor of a request, or undefined for a public operation. */
 export function requestActor(
   request: FastifyRequest,

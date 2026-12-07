@@ -65,12 +65,11 @@ These settings are for an installation behind a content delivery network or
 another edge proxy that can add a request header. They are off by default. See
 [Behind an edge network](operations.md#behind-an-edge-network).
 
-| Setting                            | What it does                                                                                                                       |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `NOTESAPP_EDGE_PROOF_HEADER`       | The name of the header that the edge adds, for example `x-edge-proof`. It starts with `x-`. Set it with the secrets or not at all. |
-| `NOTESAPP_EDGE_PROOF_SECRETS`      | One secret, or two separated by a comma while a new secret replaces the old one. Each has 32 to 512 characters, with no space.     |
-| `NOTESAPP_EDGE_PROOF_SECRETS_FILE` | The file that holds those secrets. Use it with Compose.                                                                            |
-| `NOTESAPP_OPERATOR_PORT`           | A second port, on the host of `NOTESAPP_HOST`, that alone serves the operator API. No public domain may route to it.               |
+| Setting                            | What it does                                                                                                                                                                                     |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NOTESAPP_EDGE_PROOF_SECRETS`      | The secret that the edge sends in the `x-edge-proof` header. Name one secret, or two separated by a comma while a new secret replaces the old one. Each has 32 to 512 characters, with no space. |
+| `NOTESAPP_EDGE_PROOF_SECRETS_FILE` | The file that holds those secrets. Use it with Compose.                                                                                                                                          |
+| `NOTESAPP_OPERATOR_PORT`           | A second port, on the host of `NOTESAPP_HOST`, that alone serves the operator API. No public domain may route to it.                                                                             |
 
 With `NOTESAPP_OPERATOR_PORT`, the main port answers the operator API as an
 unknown address, and the operator port answers only the operator API and the

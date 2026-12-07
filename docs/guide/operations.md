@@ -53,12 +53,14 @@ connects to the address of the platform directly. That caller skips every rule
 of the edge, such as a firewall rule or a rate limit. Two settings close that
 path.
 
-**Make the edge prove each request.** Set a rule at the edge that adds a header
-with a long random secret to each request that it forwards. Name the header in
-`NOTESAPP_EDGE_PROOF_HEADER` and the secret in `NOTESAPP_EDGE_PROOF_SECRETS`.
-The application then refuses a request without that secret. The health and
-readiness addresses still answer, so the platform can check a container. The
-application removes the header before any handler reads it.
+**Make the edge prove each request.** Set a rule at the edge that adds the
+`x-edge-proof` header with a long random secret to each request that it
+forwards. Name the secret in `NOTESAPP_EDGE_PROOF_SECRETS`. The application
+then refuses a request without that secret. The health and readiness
+addresses still answer, so the platform can check a container. Without the
+secret, the readiness address states only whether the server is ready, and
+not which check fails. The application removes the header before any handler
+or log reads it.
 
 To change the secret, name the old and the new secret, separated by a comma.
 Change the rule of the edge to the new secret. Then remove the old secret.

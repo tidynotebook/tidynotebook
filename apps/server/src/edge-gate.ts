@@ -13,13 +13,19 @@
  * The proof is one verifier of the request. A later verifier, for example a
  * client certificate when this server terminates TLS, takes the place of the
  * header check and keeps the same decision.
+ *
+ * The header has one fixed name that nothing else of this server reads or
+ * writes, so the secret never reaches a log field, a correlation id or an
+ * answer header.
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
+import type { IncomingMessage } from 'node:http';
+
+/** The one header that carries the proof of the edge. */
+export const edgeProofHeader = 'x-edge-proof';
 
 /** The proof that the edge adds to a request that it forwards. */
 export type EdgeProof = {
-  /** The lower case name of the header. */
-  readonly header: string;
   /** One secret, or two while a new secret replaces the old one. */
   readonly secrets: readonly string[];
 };
@@ -35,12 +41,20 @@ export type EdgeGateConfig = {
 export type GateOperation = 'probe' | 'operator' | 'other';
 
 /** What the gate does with one request. */
-export type EdgeDecision =
-  | 'pass'
-  /** Answer as for an address that no operation serves. */
-  | 'hide'
-  /** Refuse, because the request did not come through the edge. */
-  | 'refuse';
+export type EdgeDecision = {
+  readonly action:
+    | 'pass'
+    /** Answer as for an address that no operation serves. */
+    | 'hide'
+    /** Refuse, because the request did not come through the edge. */
+    | 'refuse';
+  /**
+   * Whether the request came through the edge, the operator listener or a
+   * tool call of this server. A probe that passes without the proof is not
+   * trusted, so it learns only whether the server is ready.
+   */
+  readonly trusted: boolean;
+};
 
 /** What the gate reads of one request. */
 export type GateRequest = {
@@ -48,9 +62,13 @@ export type GateRequest = {
   readonly listener: 'public' | 'operator';
   readonly proof: string | readonly string[] | undefined;
   readonly operation: GateOperation;
+  /**
+   * Whether the request is the internal dispatch of a tool call that already
+   * passed the gate. Only the server can start one (see `withToolDelegation`).
+   */
+  readonly delegated: boolean;
 };
 
-const headerPattern = /^x-[a-z0-9-]{1,62}$/;
 const secretPattern = /^[\x21-\x2b\x2d-\x7e]{32,512}$/;
 
 /** The result of reading the edge proof. */
@@ -58,29 +76,12 @@ export type ProofResult =
   | { readonly ok: true; readonly proof: EdgeProof | null }
   | { readonly ok: false; readonly issue: string };
 
-/**
- * Reads `NOTESAPP_EDGE_PROOF_HEADER` and `NOTESAPP_EDGE_PROOF_SECRETS`.
- * Both are set or neither is.
- */
+/** Reads the secrets of `NOTESAPP_EDGE_PROOF_SECRETS`, or no proof. */
 export function readEdgeProof(
-  header: string | undefined,
   secrets: string | undefined,
   secretSource: string,
 ): ProofResult {
-  if (header === undefined && secrets === undefined)
-    return { ok: true, proof: null };
-  if (header === undefined || secrets === undefined)
-    return {
-      ok: false,
-      issue: `NOTESAPP_EDGE_PROOF_HEADER and ${secretSource}: set both or neither.`,
-    };
-  const name = header.trim().toLowerCase();
-  if (!headerPattern.test(name))
-    return {
-      ok: false,
-      issue:
-        'NOTESAPP_EDGE_PROOF_HEADER: name a header that starts with x- and holds only letters, digits and hyphens, at most 64 characters.',
-    };
+  if (secrets === undefined) return { ok: true, proof: null };
   const values = secrets.split(',').map((value) => value.trim());
   if (
     values.length > 2 ||
@@ -91,7 +92,7 @@ export function readEdgeProof(
       ok: false,
       issue: `${secretSource}: name one or two different secrets, separated by a comma. Each has 32 to 512 characters, with no space and no comma.`,
     };
-  return { ok: true, proof: { header: name, secrets: values } };
+  return { ok: true, proof: { secrets: values } };
 }
 
 function digest(value: string): Buffer {
@@ -117,15 +118,39 @@ export function createEdgeGate(
     // platform, and nothing else. It takes no edge proof, because the edge
     // never routes to it.
     if (request.listener === 'operator')
-      return request.operation === 'other' ? 'hide' : 'pass';
-    if (request.operation === 'operator' && config.operatorListener)
-      return 'hide';
+      return {
+        action: request.operation === 'other' ? 'hide' : 'pass',
+        trusted: true,
+      };
+    // A tool call never reaches the operator API, whichever listener the
+    // outer request came on.
     if (
-      config.proof !== null &&
-      request.operation !== 'probe' &&
-      !proven(request.proof)
+      request.operation === 'operator' &&
+      (config.operatorListener || request.delegated)
     )
-      return 'refuse';
-    return 'pass';
+      return { action: 'hide', trusted: false };
+    if (config.proof === null || request.delegated)
+      return { action: 'pass', trusted: true };
+    const trusted = proven(request.proof);
+    return {
+      action: trusted || request.operation === 'probe' ? 'pass' : 'refuse',
+      trusted,
+    };
   };
+}
+
+/**
+ * Removes every copy of the proof from a request: the parsed header of the
+ * framework, the parsed header of Node and the raw name and value pairs that
+ * Node keeps. No handler, log or library reads the secret after this.
+ */
+export function removeEdgeProof(
+  headers: { [name: string]: unknown },
+  raw: Pick<IncomingMessage, 'headers' | 'rawHeaders'>,
+): void {
+  delete headers[edgeProofHeader];
+  delete raw.headers[edgeProofHeader];
+  const pairs = raw.rawHeaders;
+  for (let index = pairs.length - 2; index >= 0; index -= 2)
+    if (pairs[index]?.toLowerCase() === edgeProofHeader) pairs.splice(index, 2);
 }

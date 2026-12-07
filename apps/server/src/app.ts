@@ -1,3 +1,4 @@
+import type { Socket } from 'node:net';
 import { createLiveCluster } from './notices/live-cluster.ts';
 import { liveBounds } from './notices/live-bounds.ts';
 import { createCollaborationHandlers } from './routes/collaboration.ts';
@@ -64,6 +65,7 @@ import {
 } from './auth/better-auth.ts';
 import {
   createIdentityAdapter,
+  inToolDelegation,
   refuseLocked,
   requestActor,
 } from './auth/actor.ts';
@@ -180,7 +182,12 @@ export function requestId(supplied: unknown): string {
     : randomUUID();
 }
 
-import { createEdgeGate } from './edge-gate.ts';
+import {
+  createEdgeGate,
+  edgeProofHeader,
+  removeEdgeProof,
+} from './edge-gate.ts';
+import { markUntrusted } from './edge-trust.ts';
 import {
   attachOperatorListener,
   onOperatorListener,
@@ -225,6 +232,27 @@ const strangerMailsPerHour = 3;
  * link is a path segment (decision 0046). `request-log.ts` holds the one list
  * of the prefixes that carry a secret.
  */
+/**
+ * Answers a request that Node could not parse, as the framework does, and
+ * logs nothing. The default handler of the framework logs the error with its
+ * raw packet, which can hold the edge proof and other headers.
+ */
+function answerClientError(error: Error, socket: Socket): void {
+  const code = readProperty(error, 'code');
+  if (code === 'ECONNRESET' || socket.destroyed) return;
+  const [status, reason] =
+    code === 'ERR_HTTP_REQUEST_TIMEOUT'
+      ? ['408', 'Request Timeout']
+      : code === 'HPE_HEADER_OVERFLOW'
+        ? ['431', 'Request Header Fields Too Large']
+        : ['400', 'Bad Request'];
+  if (socket.writable)
+    socket.write(
+      `HTTP/1.1 ${status} ${reason}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`,
+    );
+  socket.destroy();
+}
+
 function instanceOf(request: FastifyRequest): string {
   return problemInstance(request.url);
 }
@@ -458,6 +486,7 @@ export async function createAppWithHandlers(
     // Fastify 6, and it wrote a deprecation notice to the operator on every
     // start. Fastify takes an instance here and refuses a class.
     logController: new LogController({ disableRequestLogging: true }),
+    clientErrorHandler: answerClientError,
   });
 
   // The children of the shipped store hold a counter each, so two routes of
@@ -500,22 +529,18 @@ export async function createAppWithHandlers(
     });
   if (gate.proof !== null || gate.operatorListener) {
     const decide = createEdgeGate(gate);
-    const proofHeader = gate.proof?.header;
     app.addHook('onRequest', async (request, reply) => {
       const id = request.routeOptions.config.operationId;
       const decision = decide({
         listener: onOperatorListener(request.raw) ? 'operator' : 'public',
-        proof:
-          proofHeader === undefined ? undefined : request.headers[proofHeader],
+        proof: request.headers[edgeProofHeader],
         operation: gateOperation(id),
+        delegated: inToolDelegation(),
       });
-      if (proofHeader !== undefined) {
-        // No handler, log or library reads the secret after this point.
-        delete request.headers[proofHeader];
-        delete request.raw.headers[proofHeader];
-      }
-      if (decision === 'pass') return;
-      if (decision === 'hide') {
+      removeEdgeProof(request.headers, request.raw);
+      if (!decision.trusted) markUntrusted(request.raw);
+      if (decision.action === 'pass') return;
+      if (decision.action === 'hide') {
         reply.callNotFound();
         return reply;
       }

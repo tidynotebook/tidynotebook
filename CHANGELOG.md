@@ -9,7 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
-- Add an optional edge gate for an installation behind a content delivery network. With `NOTESAPP_EDGE_PROOF_HEADER` and `NOTESAPP_EDGE_PROOF_SECRETS`, the server refuses a request that does not carry the secret header of the edge. Health and readiness checks still answer.
+- Add an optional edge gate for an installation behind a content delivery network. With `NOTESAPP_EDGE_PROOF_SECRETS`, the server refuses a request that does not carry the secret of the edge in the `x-edge-proof` header. Health and readiness checks still answer. Without the secret, the readiness check states only whether the server is ready.
 - Add `NOTESAPP_OPERATOR_PORT`. When it is set, the operator API answers only on that second port, and the main port answers it as an unknown address.
 
 ### Operator changes
