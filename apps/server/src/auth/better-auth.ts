@@ -245,6 +245,12 @@ export type AuthOptions = {
    */
   readonly sessionAllowed: (authUserId: string) => Promise<boolean>;
   /**
+   * Hears each session that a person started with a request of their own.
+   * A session that a server operation starts, such as the one after a
+   * registration, has no request, so it is not reported.
+   */
+  readonly onSessionStarted?: (authUserId: string, headers: Headers) => void;
+  /**
    * Permits sign-up through the internal API of the library.
    *
    * The public route stays unmounted. `registration.ts` uses this capability
@@ -726,6 +732,15 @@ function buildAuth(
                 message: 'This account cannot sign in.',
                 code: accountUnavailableCode,
               });
+          },
+          after: (
+            session: { userId: string },
+            context: { request?: Request | undefined } | null,
+          ): Promise<void> => {
+            const request = context?.request;
+            if (request !== undefined)
+              options.onSessionStarted?.(session.userId, request.headers);
+            return Promise.resolve();
           },
         },
       },

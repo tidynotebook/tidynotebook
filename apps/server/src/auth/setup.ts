@@ -40,6 +40,8 @@ import {
   type OpenRegistrationDependencies,
 } from './open-registration.ts';
 import type { ServedOrigin } from '../served-origins.ts';
+import { analyticsOffRecorder, type Analytics } from '../analytics/recorder.ts';
+import { asksNotToTrack } from '../analytics/privacy.ts';
 
 const jsonMediaType = 'application/json';
 
@@ -80,6 +82,8 @@ export type SetupDependencies = {
     OpenRegistrationDependencies,
     'auth' | 'identity' | 'accounts' | 'newAccount'
   >;
+  /** The product analytics recorder. Absent means analytics is off. */
+  readonly analytics?: Analytics;
 };
 
 /** Builds the public operations that make an account. */
@@ -93,6 +97,19 @@ export function createSetupHandlers(
     identity,
     accounts: identity,
     newAccount: dependencies.newAccount,
+  };
+
+  const analytics = dependencies.analytics ?? analyticsOffRecorder;
+  const trial = (dependencies.newAccount.trialSeconds ?? 0) > 0;
+  /** Reports a new account, and its trial when new accounts get one. */
+  const reportMade = (
+    accountId: string,
+    method: 'open' | 'invitation',
+    request: FastifyRequest,
+  ): void => {
+    const context = { accountId, doNotTrack: asksNotToTrack(request.headers) };
+    analytics.capture(context, 'account.signed_up', { method });
+    if (trial) analytics.capture(context, 'trial.started', {});
   };
 
   /** Writes the welcome note into the personal workspace of an account. */
@@ -229,6 +246,7 @@ export function createSetupHandlers(
       if (documents !== null && consent !== null && actor.ok)
         await identity.account(actor.value, (tx) => tx.recordConsent(consent));
       await welcome(made.value.accountId, request);
+      reportMade(made.value.accountId, 'invitation', request);
       const cookies = await startSession(auth, made.value.email, password);
       if (cookies.length === 0)
         throw new Error('Tidy Notebook: the new account got no session.');
@@ -291,8 +309,10 @@ export function createSetupHandlers(
       requireWriteOrigin(servedOrigins, request);
       const verified = await verifyOpen(open, text(request.body, 'token'));
       if (!verified.ok) throw new DomainProblemError(verified.error);
-      if (verified.value.created)
+      if (verified.value.created) {
         await welcome(verified.value.accountId, request);
+        reportMade(verified.value.accountId, 'open', request);
+      }
       const headers = toRequestHeaders(request);
       headers.set(verifiedRegistrationUserHeader, verified.value.authUserId);
       const continuation = await tryRegistrationContinuation(

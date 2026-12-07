@@ -166,6 +166,17 @@ export function noContent(status: number): HandlerResult {
   return { status, mediaType: '', body: undefined };
 }
 
+/**
+ * Hears each answer of a contract handler, such as the analytics observer.
+ * It runs after the handler and before the answer leaves. A throw is caught,
+ * so an observer can never change or fail the answer.
+ */
+export type OperationObserver = (
+  id: OperationId,
+  request: FastifyRequest,
+  result: HandlerResult,
+) => void;
+
 /** Handler of one contract operation. */
 export type OperationHandler = (
   request: FastifyRequest,
@@ -630,6 +641,7 @@ export function registerOperations(
   limits: RouteBodyLimits,
   answered?: AnswerHook,
   oauthEnabled = false,
+  observe?: OperationObserver,
 ): void {
   checkRegistration(
     operations,
@@ -889,6 +901,11 @@ export function registerOperations(
             : undefined,
         );
         checkHandlerResult(request, operation.id, result);
+        try {
+          observe?.(operation.id, request, result);
+        } catch {
+          // An observer is never part of the answer.
+        }
         reply.status(result.status);
         for (const [name, value] of result.headers ?? [])
           reply.header(name, value);

@@ -226,3 +226,4 @@ export {
 } from './analytics/recorder.ts';
 export type { AnalyticsSink, OutgoingEvent } from './analytics/sinks.ts';
 export { pseudonymOf } from './analytics/pseudonym.ts';
+export { signInReporter } from './analytics/observer.ts';

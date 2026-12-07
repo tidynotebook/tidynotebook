@@ -112,7 +112,17 @@ export type McpDependencies = {
   readonly app: () => FastifyInstance;
   /** Test composition only. */
   readonly tools?: readonly McpTool[];
+  /** Hears each tool call by name and outcome, for product analytics. */
+  readonly onToolCalled?: ToolCallListener;
 };
+
+export type ToolCallOutcome = 'ok' | 'refused' | 'failed';
+
+export type ToolCallListener = (
+  accountId: string,
+  tool: string,
+  outcome: ToolCallOutcome,
+) => void;
 
 const methods: Readonly<
   Record<
@@ -258,6 +268,7 @@ export function createMcpProtocol(
         tools,
         call,
         config.limits.bodyBytes,
+        dependencies.onToolCalled,
       );
     },
   };
@@ -286,24 +297,38 @@ export function createToolHandler(
   grant: OAuthTokenIdentity,
   tools: readonly McpTool[],
   call: ContractCall,
+  onToolCalled?: ToolCallListener,
 ): (message: CallToolRequest) => Promise<CallToolResult> {
   return async (message) => {
+    const report = (outcome: ToolCallOutcome): void =>
+      onToolCalled?.(grant.accountId, message.params.name, outcome);
     const tool = tools.find(
       (entry) => entry.definition.name === message.params.name,
     );
-    if (tool === undefined)
+    if (tool === undefined) {
+      report('refused');
       throw new ProtocolError(
         METHOD_NOT_FOUND,
         'This tool is not available. Read the tool list and try again.',
       );
-    if (!permitsTool(grant, tool))
+    }
+    if (!permitsTool(grant, tool)) {
+      report('refused');
       throw new ProtocolError(
         INVALID_REQUEST,
         'This grant cannot call this tool. Ask for the required access and try again.',
       );
-    return withToolDelegation(grant, tool.operations, () =>
-      runTool(tool, message.params.arguments ?? {}, call, grant.grantId),
-    );
+    }
+    try {
+      const result = await withToolDelegation(grant, tool.operations, () =>
+        runTool(tool, message.params.arguments ?? {}, call, grant.grantId),
+      );
+      report(result.isError === true ? 'failed' : 'ok');
+      return result;
+    } catch (error) {
+      report('failed');
+      throw error;
+    }
   };
 }
 
@@ -313,6 +338,7 @@ export function createMcpServer(
   tools: readonly McpTool[],
   call: ContractCall,
   origin: string,
+  onToolCalled?: ToolCallListener,
 ): Server {
   const server = new Server(
     {
@@ -341,7 +367,10 @@ export function createMcpServer(
   server.setRequestHandler('tools/list', () => ({
     tools: tools.map((tool) => tool.definition),
   }));
-  server.setRequestHandler('tools/call', createToolHandler(grant, tools, call));
+  server.setRequestHandler(
+    'tools/call',
+    createToolHandler(grant, tools, call, onToolCalled),
+  );
   return server;
 }
 
@@ -352,8 +381,10 @@ async function serve(
   tools: readonly McpTool[],
   call: ContractCall,
   bodyBytes: number,
+  onToolCalled?: ToolCallListener,
 ): Promise<ProtocolResult> {
-  const factory = () => createMcpServer(grant, tools, call, origin);
+  const factory = () =>
+    createMcpServer(grant, tools, call, origin, onToolCalled);
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers))
     if (typeof value === 'string') headers.set(name, value);

@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import type {
+  Analytics,
   HandlerMap,
   IdentityResolver,
   ProtocolAdapter,
@@ -216,6 +217,8 @@ export type TestServerOptions = {
   readonly protocols?: readonly ProtocolAdapter[];
   /** Built browser assets to serve, or null to serve none. */
   readonly webDist?: string | null;
+  /** The product analytics recorder that observes each operation. */
+  readonly analytics?: Analytics;
   /** Hook to configure or mount additional adapters on the Fastify instance before listen. */
   readonly onApp?: (
     app: Awaited<ReturnType<typeof createAppWithHandlers>>,
@@ -241,6 +244,9 @@ export async function startTestServer(
     identity: options.identity ?? anonymousIdentity,
     protocols: options.protocols ?? [stubProtocol],
     webDist: options.webDist ?? null,
+    ...(options.analytics === undefined
+      ? {}
+      : { analytics: options.analytics }),
   });
   if (options.onApp !== undefined) {
     await options.onApp(app, config);

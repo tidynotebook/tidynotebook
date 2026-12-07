@@ -32,6 +32,16 @@ export type CaptureContext = {
 
 export type ActiveClient = 'web' | 'mcp' | 'api';
 
+type ServerEvent = AnalyticsEventOf<'server'>;
+
+/** One server event with its properties, as one value. */
+export type CaptureRequest = {
+  [N in ServerEvent]: {
+    readonly name: N;
+    readonly properties: AnalyticsProperties<N>;
+  };
+}[ServerEvent];
+
 export type IngestOutcome = 'accepted' | 'dropped';
 
 export type Analytics = {
@@ -42,6 +52,8 @@ export type Analytics = {
     name: N,
     properties: AnalyticsProperties<N>,
   ): void;
+  /** Queues one server event that a table of events produced. */
+  record(context: CaptureContext, event: CaptureRequest): void;
   /** Checks and queues one event that a client sent. */
   ingest(
     context: CaptureContext,
@@ -61,6 +73,7 @@ export type Analytics = {
 export const analyticsOffRecorder: Analytics = Object.freeze({
   policy: null,
   capture: () => undefined,
+  record: () => undefined,
   ingest: () => 'dropped',
   markActive: () => undefined,
   forget: () => undefined,
@@ -242,6 +255,11 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
     policy: options.policy,
     capture(context, name, properties): void {
       const event = checked(name, properties, 'server');
+      if (event === null) return;
+      enqueue(context, event, randomUUID(), now().toISOString());
+    },
+    record(context, request): void {
+      const event = checked(request.name, request.properties, 'server');
       if (event === null) return;
       enqueue(context, event, randomUUID(), now().toISOString());
     },

@@ -1,7 +1,8 @@
 /**
  * The product analytics ingest, against a real server and database.
  *
- * It proves that a browser event reaches the sink with a pseudonym, that the
+ * It proves that a sign-in and a request of the account are reported, that a
+ * browser event reaches the sink with a pseudonym, that the
  * account choice and the Do Not Track header stop events, that the stored
  * choice is read through its database function, and that a server with
  * analytics off answers 404.
@@ -36,6 +37,7 @@ import {
   loadServerConfig,
   pseudonymOf,
   sessionAllowedBy,
+  signInReporter,
   type OutgoingEvent,
   type RecorderOptions,
   type ServerConfig,
@@ -111,7 +113,11 @@ const analytics = createAnalyticsRecorder({
 const authPool = createAuthPool(config);
 const auth = await createAuth(
   config,
-  { mail: null, sessionAllowed: sessionAllowedBy(identity) },
+  {
+    mail: null,
+    sessionAllowed: sessionAllowedBy(identity),
+    onSessionStarted: signInReporter(analytics, identity),
+  },
   authPool,
 );
 const adapter = createIdentityAdapter({
@@ -131,6 +137,7 @@ const start = (withAnalytics: boolean) =>
       }),
     identity: adapter.resolver,
     protocols: [createAuthProtocol(config, auth.auth)],
+    ...(withAnalytics ? { analytics } : {}),
   });
 const server = await start(true);
 const offServer = await start(false);
@@ -149,11 +156,27 @@ const cookie = cookieHeader(
 const headers = { origin: 'http://127.0.0.1', cookie };
 const account = await getAccount({ headers });
 const accountId = account.data?.accountId ?? '';
+await analytics.flush();
+const setupEvents = sent.splice(0);
 
 const search = {
   name: 'search.performed',
   properties: { results: '2-10' },
 } as const;
+
+await test('a sign-in and the first request of the day are reported', () => {
+  assert.deepEqual(
+    setupEvents
+      .map((event) => `${event.name} ${String(event.properties['client'])}`)
+      .sort(),
+    ['account.signed_in undefined', 'user.active web'],
+  );
+  assert.ok(
+    setupEvents.every(
+      (event) => event.distinctId === pseudonymOf(idKey, accountId),
+    ),
+  );
+});
 
 await test('a browser event reaches the sink with a pseudonym', async () => {
   const answer = await recordAnalyticsEvents({
