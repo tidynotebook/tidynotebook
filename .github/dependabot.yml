@@ -69,7 +69,8 @@ updates:
           - '*'
 
   - package-ecosystem: docker-compose
-    # docker-compose.yml and compose.test.yaml, which pin PostgreSQL by digest.
+    # docker-compose.yml and compose.test.yaml, which pin PostgreSQL by major
+    # tag and digest.
     directory: /
     schedule:
       interval: monthly
