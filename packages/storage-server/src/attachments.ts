@@ -37,6 +37,11 @@ import type {
   Result,
 } from '@notesapp/core';
 import { assertArchiveJobFence } from './archive-job-fence.ts';
+import {
+  archiveNotes,
+  archivePlanById,
+  archivePlanByPath,
+} from './archive-queries.ts';
 import { OperationalError, permitRead } from '@notesapp/core';
 import {
   clientQueryDeadline,
@@ -800,24 +805,11 @@ export function openAttachmentStore(
             head_revision_id: string;
             size: string;
             updated_at: Date;
-          }>(
-            `SELECT f.id, f.path, f.kind, f.head_revision_id, c.size, f.updated_at
-           FROM files f
-           JOIN revisions r
-             ON r.workspace_id = f.workspace_id AND r.id = f.head_revision_id
-           JOIN contents c
-             ON c.workspace_id = r.workspace_id AND c.digest = r.content_digest
-           WHERE f.workspace_id = $1 AND NOT f.deleted AND NOT r.deleted
-             AND ($2::text IS NULL OR (CASE WHEN $4::boolean THEN f.id::text ELSE f.path END) > $2::text)
-           ORDER BY CASE WHEN $4::boolean THEN f.id::text ELSE f.path END
-           LIMIT $3`,
-            [
-              workspaceId,
-              after,
-              Math.max(1, Math.trunc(limit)),
-              order === 'id',
-            ],
-          );
+          }>(order === 'id' ? archivePlanById : archivePlanByPath, [
+            workspaceId,
+            after,
+            Math.max(1, Math.trunc(limit)),
+          ]);
           return rows.rows.map((row) => ({
             fileId: row.id,
             path: row.path,
@@ -840,12 +832,7 @@ export function openAttachmentStore(
           await setQueryWorkload(client, 'bulkRead');
           signal?.throwIfAborted();
           const result = await client.query<{ id: string; markdown: string }>(
-            `SELECT r.id, c.markdown
-           FROM revisions r
-           JOIN contents c
-             ON c.workspace_id = r.workspace_id AND c.digest = r.content_digest
-           WHERE r.workspace_id = $1 AND r.id = ANY($2::uuid[])
-             AND NOT r.deleted AND c.kind = 'markdown'`,
+            archiveNotes,
             [workspaceId, revisionIds],
           );
           return new Map(result.rows.map((row) => [row.id, row.markdown]));
