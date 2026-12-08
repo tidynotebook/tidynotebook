@@ -7,10 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.35.15 - 2026-12-08
+
 ### Added
 
-- Add an optional edge gate for an installation behind a content delivery network. With `NOTESAPP_EDGE_PROOF_SECRETS`, the server refuses a request that does not carry the secret of the edge in the `x-edge-proof` header. Health and readiness checks still answer. Without the secret, the readiness check states only whether the server is ready.
-- Add `NOTESAPP_OPERATOR_PORT`. When it is set, the operator API answers only on that second port, and the main port answers it as an unknown address.
+- Add an optional edge gate for an installation behind a content delivery network. With `NOTESAPP_EDGE_PROOF_SECRETS`, the server refuses a request that does not carry the secret of the edge in the `x-edge-proof` header. Health and readiness checks still answer. Without the secret, the readiness check states only whether the server is ready. ([PR 860](https://github.com/tidynotebook/tidynotebook/pull/860))
+- Add `NOTESAPP_OPERATOR_PORT`. When it is set, the operator API answers only on that second port, and the main port answers it as an unknown address. ([PR 860](https://github.com/tidynotebook/tidynotebook/pull/860))
 
 ### Fixed
 
@@ -19,7 +21,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Operator changes
 
-- The new settings are off by default, so an installation that does not set them keeps its current behavior. To roll back, remove the settings.
+- The new settings are off by default, so an installation that does not set them keeps its current behavior. To roll back, remove the settings. ([PR 860](https://github.com/tidynotebook/tidynotebook/pull/860))
 
 ## 0.35.14 - 2026-12-08
 
