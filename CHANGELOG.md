@@ -7,18 +7,23 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.35.14 - 2026-12-08
+
 ### Added
 
-- Edit a task in the list: press **F2**, select **Edit** in its actions, or double-click it on a wide screen. Natural language input sets the deadline, priority, assignee and repeat rule, as for a new task.
-- Close the task details beside the list with a click on an empty part of the list.
+- Edit a task in the list: press **F2**, select **Edit** in its actions, or double-click it on a wide screen. Natural language input sets the deadline, priority, assignee and repeat rule, as for a new task. ([PR 854](https://github.com/tidynotebook/tidynotebook/pull/854))
+- Close the task details beside the list with a click on an empty part of the list. ([PR 854](https://github.com/tidynotebook/tidynotebook/pull/854))
 - Turn product analytics off for an account through the API with `usageAnalytics` in the account preferences. It is on by default. The preferences also state `usageAnalyticsPeriod`, the id of the current consent period. The Settings switch comes in a later release. The server sends usage events only when its operator turns analytics on, and a self-hosted installation keeps it off by default. ([PR 864](https://github.com/tidynotebook/tidynotebook/pull/864))
 - Send client data to the server at `POST /api/ingest`, one typed batch for each request. The first kind is `analytics`. The server checks each event against the catalog, and stops every event of a request with Do Not Track or Global Privacy Control. ([PR 864](https://github.com/tidynotebook/tidynotebook/pull/864))
 - Record usage events on the server when an installation turns product analytics on: sign-up, sign-in, the trial, daily activity of the web app, MCP and the API, assistant tool calls, and a table of operations such as a completed task. A note edit counts at most once for each note and hour. The events hold only fixed facts, such as a role or a count range, and never names, content or addresses. ([PR 865](https://github.com/tidynotebook/tidynotebook/pull/865))
 - State the product analytics policy of the server in `getSetupStatus` as `analytics`, or null when analytics is off. The web app gets a client for usage events and for later client data: it sends batches to `POST /api/ingest`, sends the rest as a beacon when the page is hidden, and sends nothing when the account or the browser refuses. No page records events yet. ([PR 866](https://github.com/tidynotebook/tidynotebook/pull/866))
+- Send errors, a share of the request traces, log records and metrics to Sentry when `NOTESAPP_SENTRY_DSN` is set. It is off by default. The server removes addresses, credentials, cookies, query strings and note text before it sends an item. Each pool reports its connection counts and checkout waits at an interval. See **Telemetry** in the operations guide. ([PR 870](https://github.com/tidynotebook/tidynotebook/pull/870))
+- Print the invitation link with `--print-link` on the invite command, in place of a message, also when the installation has a mail transport. Use it for an account whose mailbox you cannot read. ([PR 871](https://github.com/tidynotebook/tidynotebook/pull/871))
 
 ### Changed
 
 - Refuse a browser session that has not accepted the current terms and privacy notice with `403 consent_required`, except to read the account, accept, export, sign out, end sessions and access, open the billing portal or delete the account. API keys and connected apps that exist keep their access. A new key or app needs consent first. Until then, an OAuth authorization issues no code and opens the application, and the account cannot join or edit a live note. A new version of the documents stops an open live note at its next edit or state request, and the access of each open note is checked again at once. ([PR 877](https://github.com/tidynotebook/tidynotebook/pull/877))
+- Give each server log record the context of its request or job, such as the request ID, the account ID and the job name. The message of a record is its event name. A failed database connection checkout now writes its cause in `database.checkout_failed`: a queue timeout, a connect timeout or a connect error. ([PR 869](https://github.com/tidynotebook/tidynotebook/pull/869))
 
 ### Fixed
 
@@ -27,9 +32,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Send the message of a sign-up after the answer, so a mail server that fails or is slow changes neither the status nor the time of the answer. Refuse a display name with the NUL character in the contract. Keep the link of a pending sign-up when its replacement fails. ([PR 877](https://github.com/tidynotebook/tidynotebook/pull/877))
 - Check the expiry of a verification link again after the wait for the address lock. Never replace a consent to a newer version with an accept of an older one. Two first accepts at once both succeed, and each accept uses one database connection. Check the consent again before an OAuth approval that waited for its lock issues a code. ([PR 877](https://github.com/tidynotebook/tidynotebook/pull/877))
 - Give the sign-up continuation cookie to every loopback host that the Host check accepts, also with a final dot, such as `localhost.`. ([PR 877](https://github.com/tidynotebook/tidynotebook/pull/877))
-- Start a repeat rule on the date that is typed beside it, such as `today 20:15 every day`. Before, the date stayed in the task name.
-- Keep a word with `'s`, such as `tomorrow's`, in the task name.
-- Read `this Friday` as `Friday`. Before, `this` stayed in the task name.
+- Start a repeat rule on the date that is typed beside it, such as `today 20:15 every day`. Before, the date stayed in the task name. ([PR 854](https://github.com/tidynotebook/tidynotebook/pull/854))
+- Keep a word with `'s`, such as `tomorrow's`, in the task name. ([PR 854](https://github.com/tidynotebook/tidynotebook/pull/854))
+- Read `this Friday` as `Friday`. Before, `this` stayed in the task name. ([PR 854](https://github.com/tidynotebook/tidynotebook/pull/854))
 - Keep a workspace delete and each erase batch fast in a workspace with many finished imports. ([PR 878](https://github.com/tidynotebook/tidynotebook/pull/878))
 
 ### Operator changes
