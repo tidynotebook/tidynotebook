@@ -856,7 +856,6 @@ async function signUpForContinuation(email: string, password: string) {
   return result;
 }
 
-/** Session count proves that a replay made no unused second session either. */
 /** The account that an auth user of an address opens, or `null`. */
 async function linkedAccount(email: string): Promise<string | null> {
   const db = await openSession(database.migrationUrl);
@@ -865,7 +864,7 @@ async function linkedAccount(email: string): Promise<string | null> {
       'select notesapp_account_of(id) as account from auth_user where email = $1',
       [email],
     );
-    return rows.rows[0]?.account ?? null;
+    return rows[0]?.account ?? null;
   } finally {
     await db.close();
   }
@@ -879,12 +878,13 @@ async function authUsers(email: string): Promise<number> {
       'select count(*)::text as count from auth_user where email = $1',
       [email],
     );
-    return Number(rows.rows[0]?.count ?? '0');
+    return Number(rows[0]?.count ?? '0');
   } finally {
     await db.close();
   }
 }
 
+/** Session count proves that a replay made no unused second session either. */
 async function sessionCount(email: string): Promise<number> {
   const db = await openSession(database.migrationUrl);
   try {
@@ -1540,10 +1540,18 @@ await test('email verification succeeds without a session when optional proof co
 });
 
 await test('an address that sign-in would refuse gets the common answer and no account', async () => {
-  // The contract accepts a host with no dot. The sign-in of the library does
-  // not, so such an account could never sign in.
-  const email = `no-dot-${randomUUID()}@localhost`;
-  const answered = await signUp(email, 'no-dot-password-123456');
+  // The contract accepts a "!" in the local part. The sign-in of the library
+  // does not, so such an account could never sign in.
+  const email = `first!last-${randomUUID()}@notes.invalid`;
+  const answered = await signUpAccount({
+    headers: origin,
+    body: {
+      email,
+      password: 'odd-address-password-1234',
+      proof: await proof(),
+      consent: { termsVersion: 't1', privacyVersion: 'p1' },
+    },
+  });
   assert.equal(responseOf(answered.response).status, 202);
   assert.equal(mailsTo(email).length, 0);
   assert.equal(await authUsers(email), 0);
@@ -1603,14 +1611,21 @@ await test('a failed password write leaves no pending user', async (t) => {
       return Reflect.apply(query, this, args);
     },
   );
-  const refused = await signUp(email, password);
+  const refused = await signUpAccount({
+    headers: origin,
+    body: {
+      email,
+      password,
+      proof: await proof(),
+      consent: { termsVersion: 't1', privacyVersion: 'p1' },
+    },
+  });
   stopped.mock.restore();
   assert.equal(failed, true);
   assert.equal(responseOf(refused.response).status, 503);
   assert.equal(mailsTo(email).length, 0);
   assert.equal(await authUsers(email), 0);
-  const retried = await signUp(email, password);
-  assert.equal(responseOf(retried.response).status, 202);
+  await signUpForContinuation(email, password);
   assert.equal(await authUsers(email), 1);
 });
 
@@ -1646,6 +1661,7 @@ await test('the sign-up route reads the request host with the parser of the Host
             challenge: challenge.challenge,
             solution: solve(challenge.value, challenge.difficulty),
           },
+          consent: { termsVersion: 't1', privacyVersion: 'p1' },
         },
       });
     };
