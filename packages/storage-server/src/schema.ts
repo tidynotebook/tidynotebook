@@ -511,6 +511,8 @@ export const workspaces = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
+    /** Set when a delete hides the workspace; the erase job removes it later. */
+    deletingAt: timestamp('deleting_at', { withTimezone: true }),
   },
   (table) => [
     check(
@@ -522,6 +524,24 @@ export const workspaces = pgTable(
       sql`${table.iconColor} IS NULL OR ${table.iconColor} IN ('neutral', 'violet', 'blue', 'amber', 'rose', 'green', 'indigo')`,
     ),
   ],
+);
+
+/**
+ * A deleted workspace that waits for the erase job. The row stays until the
+ * rows and the stored objects of the workspace are gone.
+ */
+export const workspaceErasures = pgTable(
+  'workspace_erasures',
+  {
+    workspaceId: uuid('workspace_id').primaryKey(),
+    requestedAt: timestamp('requested_at', { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+    attempts: integer('attempts').notNull().default(0),
+    lastFailedAt: timestamp('last_failed_at', { withTimezone: true }),
+    rowsErasedAt: timestamp('rows_erased_at', { withTimezone: true }),
+  },
+  (table) => [index('workspace_erasures_requested').on(table.requestedAt)],
 );
 
 /** The first note keeps its completion record even after the note is purged. */
@@ -645,6 +665,10 @@ export const files = pgTable(
       table.path,
       table.id,
     ),
+    // The workspace erase finds the file of each revision it removes.
+    index('files_head_revision_idx')
+      .on(table.workspaceId, table.headRevisionId)
+      .where(sql`${table.headRevisionId} IS NOT NULL`),
   ],
 );
 
@@ -2220,6 +2244,10 @@ export const tasks = pgTable(
       columns: [t.workspaceId, t.assigneeId],
       foreignColumns: [memberships.workspaceId, memberships.accountId],
     }),
+    // A membership delete finds the tasks that still name it here.
+    index('tasks_assignee_idx')
+      .on(t.workspaceId, t.assigneeId)
+      .where(sql`${t.assigneeId} IS NOT NULL`),
     check(
       'tasks_due_time_check',
       sql`${t.dueTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,

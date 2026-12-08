@@ -31367,7 +31367,7 @@ export const operations: readonly OperationEntry[] = [
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "description": "The token that a verification link carries in its fragment.",
+        "description": "The token that a verification link carries in its fragment, and a new password when the link opens in another browser than the sign-up.",
         "additionalProperties": false,
         "required": [
           "token"
@@ -31379,6 +31379,11 @@ export const operations: readonly OperationEntry[] = [
             "minLength": 1,
             "maxLength": 512,
             "pattern": "^[A-Za-z0-9_.-]+$"
+          },
+          "password": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "A new password for the account. It replaces the password of the sign-up. A browser that did not start the sign-up must give it. A password outside the bounds of a new password gets the same answer as no password."
           }
         }
       },
@@ -31428,6 +31433,14 @@ export const operations: readonly OperationEntry[] = [
       },
       {
         "status": 403,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 409,
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",

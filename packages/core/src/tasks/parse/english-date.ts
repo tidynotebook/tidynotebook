@@ -40,7 +40,7 @@ const monthWords = monthNames
   .flatMap((name) => [name, name.slice(0, 3)])
   .join('|');
 export const namedDateWords = `(?:[0-9]{1,2} (?:${monthWords})|(?:${monthWords}) [0-9]{1,2})`;
-export const dateWords = `(?:yesterday|today|tonight|tomorrow|next week|next month|in [0-9]+ days?|[0-9]{4}-[0-9]{2}-[0-9]{2}|${namedDateWords}|[0-9]{1,2}/[0-9]{1,2}|(?:next )?(?:${weekdayWords}))`;
+export const dateWords = `(?:yesterday|today|tonight|tomorrow|next week|next month|in [0-9]+ days?|[0-9]{4}-[0-9]{2}-[0-9]{2}|${namedDateWords}|[0-9]{1,2}/[0-9]{1,2}|(?:next |this )?(?:${weekdayWords}))`;
 export type DateOrder = 'mdy' | 'dmy' | 'ymd';
 
 export function englishWeekday(word: string): Weekday | null {
@@ -92,7 +92,7 @@ export function englishDate(
     const result = addDays(today, days);
     return isCalendarDate(result) ? result : null;
   }
-  const weekday = englishWeekday(word.replace(/^next /, ''));
+  const weekday = englishWeekday(word.replace(/^(?:next|this) /, ''));
   if (weekday) {
     const offset = (weekday - weekdayOf(today) + 7) % 7;
     return addDays(

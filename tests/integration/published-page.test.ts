@@ -39,7 +39,6 @@ import {
   openPublishedPage,
   reportPublishedLink,
   revokePublishedLink,
-  signInWithPassword,
   unlockPublishedLink,
   uploadAttachment,
 } from '@notesapp/api-client';
@@ -73,6 +72,7 @@ import sharp from 'sharp';
 import { createDisposableDatabase } from './support/database.ts';
 import { createTestBucket } from './support/object-store.ts';
 import { LogRecorder, startTestServer } from './support/server.ts';
+import { signInForSetup } from './support/session.ts';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../..');
 
@@ -93,14 +93,6 @@ function readProperty(value: unknown, key: string): unknown {
 function problemCode(error: unknown): string {
   const code = readProperty(error, 'code');
   return typeof code === 'string' ? code : '';
-}
-
-/** Turns the Set-Cookie values of an answer into a Cookie request header. */
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((entry) => (entry.split(';')[0] ?? '').trim())
-    .filter((entry) => entry !== '' && !entry.endsWith('='))
-    .join('; ');
 }
 
 /** The headers of the browser of the owner. A write also names the origin. */
@@ -220,14 +212,10 @@ await bootstrapOwner({
   name: 'PublishedOwner',
   password: ownerPassword,
 });
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: { email: ownerEmail, password: ownerPassword },
+const cookie = await signInForSetup({
+  email: ownerEmail,
+  password: ownerPassword,
 });
-const cookie = cookieHeader(
-  responseOf(signedIn.response).headers.getSetCookie(),
-);
-assert.ok(cookie.length > 0, 'the test needs a session cookie');
 
 const account = await getAccount({ headers: owner() });
 assert.match(account.data?.accountId ?? '', /^[0-9a-f-]{36}$/);
@@ -892,6 +880,36 @@ await test('five slow S3 image reads leave a connection for an upload metadata s
   );
 });
 
+await test('a picture whose link is revoked while its bytes open is refused', async (t) => {
+  const link = await publish({ kind: 'note', fileId: dayOneId });
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const read = attachments.objects.read.bind(attachments.objects);
+  t.mock.method(
+    attachments.objects,
+    'read',
+    async (name: string, signal?: AbortSignal) => {
+      const stream = await read(name, signal);
+      entered.resolve();
+      await release.promise;
+      return stream;
+    },
+  );
+  const request = getPublishedAttachment({
+    path: { token: link.token, fileId: dayOneId, revisionId: pictureRevision },
+    signal: AbortSignal.timeout(10_000),
+  });
+  await entered.promise;
+  const removed = await revokePublishedLink({
+    headers: owner(),
+    path: { workspaceId, publicationId: link.publicationId },
+  });
+  assert.equal(removed.data?.removed, true);
+  release.resolve();
+  const answer = await request;
+  assert.equal(responseOf(answer.response).status, 404);
+});
+
 await test('a picture named through a note outside the scope is refused', async () => {
   const refused = await getPublishedAttachment({
     path: {
@@ -914,7 +932,8 @@ await test('a note outside the scope is not a page of this link', async () => {
 
 await test('no log record of a reader request holds a part of the address', () => {
   const lines = logs.lines.join('\n');
-  assert.ok(lines.includes('/published/[redacted]'));
+  // A record names the route template, never the path of the request.
+  assert.ok(lines.includes('/published/:token'));
   assert.ok(!lines.includes(folder.token));
   assert.ok(!lines.includes(dayOneId));
   assert.ok(!lines.includes(pictureRevision));
@@ -1117,12 +1136,13 @@ await test('the hourly run removes a record that stopped', async () => {
 
 await test('the retention run adds no second scheduler and no timer', async () => {
   // Plan 007 item 29. The run is one job file that the hourly run of the
-  // composition calls, so the process still holds one timer.
+  // composition calls. The only other timer is the workspace erasure.
   const source = await readFile(
     resolve(root, 'apps/server/src/app.ts'),
     'utf8',
   );
-  assert.equal(source.split('setInterval(').length - 1, 1);
+  assert.equal(source.split('setInterval(').length - 1, 2);
+  assert.ok(source.includes('const erasureTimer = setInterval('));
   assert.ok(source.includes('cleanupPublications()'));
   const job = await readFile(
     resolve(root, 'apps/server/src/jobs/publication-cleanup.ts'),

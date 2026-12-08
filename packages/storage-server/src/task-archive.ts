@@ -15,7 +15,10 @@ import {
   restoreQueryWorkload,
   setQueryWorkload,
 } from './pool.ts';
-import { operational } from './workspace-store/errors.ts';
+import {
+  operational,
+  WorkspaceUnavailableError,
+} from './workspace-store/errors.ts';
 import {
   taskProjection,
   completionProjection,
@@ -425,6 +428,31 @@ export async function openTaskArchive(
       }
     }
   }
+  // The held cursor outlives its snapshot, so each page checks that the workspace is still visible and not queued for erasure.
+  async function fetchVisiblePage() {
+    await query('begin read only');
+    let committed = false;
+    try {
+      await query("select set_config('notesapp.account_id', $1, true)", [
+        actor.accountId,
+      ]);
+      const visible = await query(
+        'select 1 from public.workspaces where id = $1 and deleting_at is null',
+        [workspaceId],
+      );
+      if (visible.rowCount === 0)
+        throw new WorkspaceUnavailableError(workspaceId);
+      const page = await query<{ section: number; value: string }>(
+        'fetch forward 64 from export_tasks',
+      );
+      await query('commit');
+      committed = true;
+      return page;
+    } finally {
+      if (!committed && !signal?.aborted)
+        await client.query('rollback').catch(() => undefined);
+    }
+  }
   return {
     async *read(signal) {
       signal?.throwIfAborted();
@@ -437,9 +465,8 @@ export async function openTaskArchive(
       yield Buffer.from('{"tasks":[');
       for (;;) {
         signal?.throwIfAborted();
-        const page = await query<{ section: number; value: string }>(
-          'fetch forward 64 from export_tasks',
-        ).catch((error: unknown) => {
+        const page = await fetchVisiblePage().catch((error: unknown) => {
+          if (error instanceof WorkspaceUnavailableError) throw error;
           throw operational(error);
         });
         const pieces: string[] = [];

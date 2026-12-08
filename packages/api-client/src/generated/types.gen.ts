@@ -509,7 +509,7 @@ export type AccountWorkspaceInvitePage = {
 };
 
 /**
- * The token that a verification link carries in its fragment.
+ * The token that a verification link carries in its fragment, and a new password when the link opens in another browser than the sign-up.
  */
 export type AddressVerificationInput = {
     /**
@@ -4647,6 +4647,20 @@ export type AccountUpdateInputWritable = {
 };
 
 /**
+ * The token that a verification link carries in its fragment, and a new password when the link opens in another browser than the sign-up.
+ */
+export type AddressVerificationInputWritable = {
+    /**
+     * The token of the verification link.
+     */
+    token: string;
+    /**
+     * A new password for the account. It replaces the password of the sign-up. A browser that did not start the sign-up must give it. A password outside the bounds of a new password gets the same answer as no password.
+     */
+    password?: string;
+};
+
+/**
  * A new key. Copy the token now. The server never shows it again.
  */
 export type ApiKeyCreatedWritable = {
@@ -5739,7 +5753,7 @@ export type SignUp = SignUpInputWritable;
 /**
  * The token of a verification link.
  */
-export type AddressVerification = AddressVerificationInput;
+export type AddressVerification = AddressVerificationInputWritable;
 
 /**
  * The versions of the legal documents that the person accepts.
@@ -10183,6 +10197,10 @@ export type VerifyAddressErrors = {
      * The verification link opens nothing. The code is verification_invalid for a token that expired, that a later sign-up replaced, or that never existed. The answer does not say which. The code is registration_closed when the installation stopped open registration after the sign-up.
      */
     403: ProblemDetails;
+    /**
+     * The link opened in another browser than the sign-up, and the request gave no new password. The code is verification_password_required. The person sets a new password, which replaces the password of the sign-up, and sends the link again with it. The link stays valid.
+     */
+    409: ProblemDetails;
     /**
      * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
      */

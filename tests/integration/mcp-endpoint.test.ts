@@ -15,7 +15,6 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import {
   configureClient,
-  signInWithPassword,
   registerOAuthClient,
   giveOAuthConsent,
   exchangeOAuthToken,
@@ -82,6 +81,7 @@ import {
   completeTestHandlers,
   testEnvironment,
 } from './support/server.ts';
+import { signInForSetup } from './support/session.ts';
 
 const database = await createDisposableDatabase();
 const root = await mkdtemp(join(tmpdir(), 'notesapp-mcp-'));
@@ -177,15 +177,11 @@ await app.listen({ host: '127.0.0.1', port: 0 });
 const address = app.server.address();
 assert.ok(address && typeof address !== 'string');
 configureClient(`http://127.0.0.1:${address.port}`, undefined);
-const signedIn = await signInWithPassword({
-  headers: { origin: config.origin },
-  body: { email: 'mcp@notes.invalid', password: 'mcp-owner-safe-password' },
+const cookie = await signInForSetup({
+  email: 'mcp@notes.invalid',
+  password: 'mcp-owner-safe-password',
+  origin: config.origin,
 });
-assert.equal(signedIn.response?.status, 200);
-const cookie = signedIn.response.headers
-  .getSetCookie()
-  .map((value) => value.split(';')[0])
-  .join('; ');
 const resource = `${config.mcpOrigin}/mcp`;
 const verifier = 'a'.repeat(43);
 const challenge = createHash('sha256').update(verifier).digest('base64url');
@@ -4494,6 +4490,33 @@ try {
       query: { limit: 1, cursor: firstDuplicate.data.nextCursor },
     });
     assert.equal(continued.data?.workspaces[0]?.workspaceId, duplicates[1]);
+  });
+
+  await test('a grant loses a deleted workspace before its erase', async () => {
+    const created = await createWorkspace({
+      headers: browserHeaders,
+      body: { name: 'Deleted for a grant' },
+    });
+    const doomed = created.data?.workspaceId;
+    assert.ok(doomed);
+    const note = await seedNote(doomed, 'Doomed.md', 'doomedgrantneedle');
+    success(await callRead('read_note', { workspaceId: doomed, fileId: note }));
+    const deleted = await deleteWorkspace({
+      headers: browserHeaders,
+      path: { workspaceId: doomed },
+    });
+    assert.equal(deleted.response?.status, 200, JSON.stringify(deleted.error));
+    const read = await callRead('read_note', {
+      workspaceId: doomed,
+      fileId: note,
+    });
+    assert.equal(read.isError, true, JSON.stringify(read));
+    assert.equal(JSON.stringify(read).includes('doomedgrantneedle'), false);
+    const listed = success(await callRead('list_workspaces', {}));
+    assert.equal(
+      items(listed, 'workspaces').some((entry) => entry.workspaceId === doomed),
+      false,
+    );
   });
 
   await test('a workspace viewer cannot use either delete tool with a write grant', async () => {
