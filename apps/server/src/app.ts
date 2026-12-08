@@ -23,10 +23,12 @@ import { relative, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import Fastify, { LogController } from 'fastify';
 import rateLimit from '@fastify/rate-limit';
+import type pg from 'pg';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ReaderRefusalCause, UsageMeter } from '@notesapp/core';
 import {
   applyEnvironmentPolicy,
+  canonicalEmail,
   createUsageMeter,
   consentPendingKeeps,
   lockedAccountKeeps,
@@ -113,6 +115,7 @@ import {
   openNotificationWork,
   openWorkspaceStore,
   setPoolObserver,
+  canonicalAddressUsers,
   type ListenerSchedule,
   type ObjectStoreSettings,
 } from '@notesapp/storage-server';
@@ -1011,6 +1014,25 @@ function humanCheckOf(
 }
 
 /**
+ * The address of an account whose canonical form is the one of `email`,
+ * other than `email` itself, or `null`. A pending identity user counts for
+ * nothing, because no account links it.
+ */
+async function canonicalOwnerOf(
+  pool: pg.Pool,
+  identity: { accountOf(authUserId: string): Promise<string | null> },
+  email: string,
+): Promise<string | null> {
+  const canonical = canonicalEmail(email);
+  if (canonical === null) return null;
+  for (const user of await canonicalAddressUsers(pool, canonical)) {
+    if (user.email === email) continue;
+    if ((await identity.accountOf(user.id)) !== null) return user.email;
+  }
+  return null;
+}
+
+/**
  * Opens every store and builds the instance.
  *
  * `opened` collects the close of each store as it opens. `createApp` is the
@@ -1383,6 +1405,8 @@ async function composeApp(
             config.turnstile,
             options?.turnstileVerify ?? cloudflareTurnstileVerify,
           ),
+          canonicalOwner: (email) =>
+            canonicalOwnerOf(authPool, identity, email),
           breached: auth.breached,
           serialize: (key, run) =>
             coordination.runRegistrationSerialized(key, run),

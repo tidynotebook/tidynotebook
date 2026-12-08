@@ -163,6 +163,11 @@ export type {
   OpenRegistrationReadiness,
 } from './identity/registration.ts';
 export {
+  canonicalDomains,
+  canonicalEmail,
+  canonicalProviders,
+} from './identity/canonical-email.ts';
+export {
   defaultAccountLimitBytes,
   defaultInvitationLifetimeHours,
   defaultPendingAccountHours,
