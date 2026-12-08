@@ -359,6 +359,7 @@ export type DomainErrorCode =
   | 'password_breached'
   | 'registration_closed'
   | 'verification_invalid'
+  | 'verification_password_required'
   | 'proof_invalid'
   | 'consent_required'
   | 'theme_limit'

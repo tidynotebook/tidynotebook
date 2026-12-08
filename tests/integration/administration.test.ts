@@ -313,6 +313,7 @@ await test('a failed link deletes the identity user that it made', async () => {
           removeAfterSeconds: null,
         },
       },
+      (_key, run) => run(),
     );
     assert.deepEqual(refused, {
       ok: false,

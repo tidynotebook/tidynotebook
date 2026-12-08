@@ -32,6 +32,8 @@ import {
 } from '@notesapp/api-client';
 import {
   dailyNotePath,
+  floatingTimeAt,
+  parseCalendarDate,
   type CalendarDate,
   type DailyNoteSettings,
 } from '@notesapp/core';
@@ -48,6 +50,9 @@ import {
   effectiveTemplateId,
   formatCachedSettings,
   opensTodayAtStart,
+  startOpensDailyNote,
+  isApplicationLaunch,
+  launchedOnNoteList,
   parseCachedSettings,
   settingsProblem,
 } from '../../lib/daily-note.ts';
@@ -89,9 +94,20 @@ export function useDailyNotes(): DailyNotesValue {
   return useContext(DailyNotesContext);
 }
 
-/** The date of today on this device. */
-export function today(): CalendarDate {
-  return dateOfInstant(new Date());
+/**
+ * The date of today in the time zone of the account, which follows this
+ * device unless the person chose one, or on this device before it loads.
+ */
+export function today(zone?: string | null): CalendarDate {
+  const date = zone
+    ? parseCalendarDate(floatingTimeAt(Date.now(), zone).date)
+    : null;
+  return date ?? dateOfInstant(new Date());
+}
+
+/** The time zone of the account, `null` until the account loads. */
+export function useAccountZone(): string | null {
+  return useSession().account?.preferences.tasks?.timeZone ?? null;
 }
 
 /** The settings that one answer of the server states. */
@@ -140,6 +156,8 @@ export function DailyNotesProvider({
   const { store } = useLocalStore();
   const files = useFiles();
   const accountId = session.account?.accountId ?? null;
+  const startView = session.account?.preferences.startView;
+  const zone = session.account?.preferences.tasks?.timeZone ?? null;
   const { settings, save, saveProblem } = useMemberSettings(
     dailyNoteSettingsSource,
     accountId,
@@ -267,13 +285,18 @@ export function DailyNotesProvider({
   );
 
   // The note of today opens at start, once for each load of the frame, when
-  // the first page was the note list and the person has not moved since.
+  // the first page was the bare note list and the person has not moved since.
+  // An address with a search or a hash, such as an open Settings section, is
+  // a deep link and wins.
   const start = useRef({
     key: location.key,
-    onNoteList:
-      page === 'notes' ||
-      (location.state?.applicationStart === true &&
-        location.pathname.endsWith('/tasks/today')),
+    onNoteList: launchedOnNoteList({
+      page,
+      pathname: location.pathname,
+      search: location.search,
+      hash: location.hash,
+      applicationStart: isApplicationLaunch(location.state),
+    }),
     decided: false,
   });
   const waiting = files.loading || store === null;
@@ -291,13 +314,14 @@ export function DailyNotesProvider({
     if (
       opensTodayAtStart({
         openOnStart:
-          settings.status === 'ready' && settings.settings.openOnStart,
+          settings.status === 'ready' &&
+          startOpensDailyNote(startView, settings.settings.openOnStart),
         startedOnNoteList: first.onNoteList,
         stillOnStart,
       })
     )
-      openDate(today(), true);
-  }, [location.key, waiting, settings, openDate]);
+      openDate(today(zone), true);
+  }, [location.key, waiting, settings, openDate, startView, zone]);
 
   const value = useMemo<DailyNotesValue>(
     () => ({ settings, save, saveProblem, open, waiting, openProblem }),

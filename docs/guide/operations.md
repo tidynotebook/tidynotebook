@@ -412,9 +412,10 @@ container. A serving container that starts before the migrations are complete
 does not report ready, so the platform sends it no traffic. It reports ready
 when the migrations are complete, with no restart.
 
-Each serving replica can open up to 42 PostgreSQL connections. Four of
-these slots are for import start locks. A connection in this pool closes
-after one second idle. One slot is for stopping timed-out export cursors.
+Each serving replica can open up to 44 PostgreSQL connections. Four of
+these slots are for import start locks, and two are for account
+registration locks. A connection in these pools closes after one second
+idle. One slot is for stopping timed-out export cursors.
 Archive deletions renew their claims in PostgreSQL and return the database
 connection before each storage operation.
 

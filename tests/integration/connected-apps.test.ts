@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
   configureClient,
-  signInWithPassword,
   createInvitation,
   registerAccount,
   getAccount,
@@ -28,6 +27,7 @@ import {
 import { maxOAuthGrants } from '@notesapp/core';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 import { testEnvironment } from './support/server.ts';
+import { signInForSetup } from './support/session.ts';
 import {
   connectedAppFacts,
   connectedAppIdentity,
@@ -72,15 +72,14 @@ function cookieHeader(response: Response | undefined): string {
     .map((value) => value.split(';')[0])
     .join('; ');
 }
-const ownerResponse = await signInWithPassword({
-  headers: origin,
-  body: {
+const owner = {
+  ...origin,
+  cookie: await signInForSetup({
     email: 'apps-owner@notes.invalid',
     password: 'connected-apps-owner-password',
-  },
-});
-assert.equal(ownerResponse.response?.status, 200);
-const owner = { ...origin, cookie: cookieHeader(ownerResponse.response) };
+    origin: origin.origin,
+  }),
+};
 const admin = await openSession(database.migrationUrl);
 const authPool = openPool({ connectionString: database.authUrl });
 const runtime = openPool({ connectionString: database.runtimeUrl });

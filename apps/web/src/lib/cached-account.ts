@@ -71,6 +71,7 @@ export function readCachedAccount(source: string): Account | null {
     const appearance = readProperty(row['preferences'], 'appearance');
     const themeFamily = readProperty(row['preferences'], 'themeFamily');
     const spellCheck = readProperty(row['preferences'], 'spellCheck');
+    const startView = readProperty(row['preferences'], 'startView');
     const listSorts = readProperty(
       readProperty(row['preferences'], 'tasks'),
       'listSorts',
@@ -113,6 +114,12 @@ export function readCachedAccount(source: string): Account | null {
         // An account cached by an earlier release holds no spell check.
         spellCheck:
           typeof spellCheck === 'boolean' ? spellCheck : defaultSpellCheck,
+        startView:
+          startView === 'tasks' ||
+          startView === 'daily-note' ||
+          startView === 'notes'
+            ? startView
+            : null,
         // Each cached theme passes the reader of a theme file again (0143).
         themes: cachedThemes(readProperty(row['preferences'], 'themes')),
         ...(isTaskListSorts(listSorts) && {

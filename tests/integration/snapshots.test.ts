@@ -41,7 +41,6 @@ import {
   listHistory,
   listWorkspaces,
   purgeFiles,
-  signInWithPassword,
   startSnapshot,
   updateFile,
 } from '@notesapp/api-client';
@@ -76,6 +75,7 @@ import {
   testActor,
 } from './support/database.ts';
 import { startTestServer } from './support/server.ts';
+import { signInForSetup } from './support/session.ts';
 
 /** Reads one property of an unknown value without asserting its shape. */
 function readProperty(value: unknown, key: string): unknown {
@@ -94,14 +94,6 @@ function responseOf(response: Response | undefined): Response {
 function problemCode(error: unknown): string {
   const code = readProperty(error, 'code');
   return typeof code === 'string' ? code : '';
-}
-
-/** Turns the Set-Cookie values of an answer into a Cookie request header. */
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((entry) => (entry.split(';')[0] ?? '').trim())
-    .filter((entry) => entry !== '' && !entry.endsWith('='))
-    .join('; ');
 }
 
 /** The headers of a browser request. A write also names the origin. */
@@ -176,14 +168,10 @@ await bootstrapOwner({
   password: ownerPassword,
 });
 
-const ownerSignedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: { email: ownerEmail, password: ownerPassword },
+const ownerCookie = await signInForSetup({
+  email: ownerEmail,
+  password: ownerPassword,
 });
-const ownerCookie = cookieHeader(
-  responseOf(ownerSignedIn.response).headers.getSetCookie(),
-);
-assert.ok(ownerCookie.length > 0, 'the test needs an owner session cookie');
 
 useDocumentHeaders(browser(ownerCookie));
 const account = await getAccount({ headers: browser(ownerCookie) });

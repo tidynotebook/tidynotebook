@@ -76,6 +76,7 @@ import type {
   StoredMailSettings,
   WorkspaceAdminStore,
   WorkspaceAdminTransaction,
+  WorkspaceIcon,
   WorkspaceSummary,
 } from '@notesapp/core';
 import {
@@ -84,11 +85,14 @@ import {
   WorkspaceMemberLimitExceeded,
   accountStates,
   defaultSpellCheck,
+  startViews,
   defaultTaskPreferences,
   importedFamilyOf,
   installationRoles,
   isTaskListSorts,
   isThemeFamilyId,
+  customIconPart,
+  isWorkspaceIconColor,
   OperationalError,
   registrationPolicies,
   reportReasons,
@@ -320,10 +324,27 @@ function asRole(value: string): Role {
   return value;
 }
 
+/**
+ * The custom mark of a workspace row.
+ *
+ * The check constraint limits the colour, so an unknown colour can only come
+ * from a newer server and reads as the default.
+ */
+function storedIcon(row: {
+  icon_text: string | null;
+  icon_color: string | null;
+}): WorkspaceIcon {
+  return {
+    text: row.icon_text,
+    color: isWorkspaceIconColor(row.icon_color) ? row.icon_color : null,
+  };
+}
+
 type PreferenceRow = {
   theme: string | null;
   theme_family: string | null;
   spell_check: boolean | null;
+  start_view: string | null;
   time_zone: string | null;
   time_zone_automatic: boolean | null;
   automatic_reminder_minutes: number | null;
@@ -333,7 +354,7 @@ type PreferenceRow = {
   task_preference_version: number | null;
 };
 
-const preferenceColumns = `p.theme, p.theme_family, p.spell_check, p.time_zone,
+const preferenceColumns = `p.theme, p.theme_family, p.spell_check, p.start_view, p.time_zone,
   p.time_zone_automatic, p.automatic_reminder_minutes, p.task_all_workspaces,
   p.task_list_sorts, p.task_show_name, p.task_preference_version`;
 
@@ -342,6 +363,7 @@ function storedPreferences(row: PreferenceRow | undefined): Preferences {
     appearance: asAppearance(row?.theme ?? 'system'),
     themeFamily: asThemeFamily(row?.theme_family ?? defaultThemeFamily),
     spellCheck: row?.spell_check ?? defaultSpellCheck,
+    startView: startViews.find((view) => view === row?.start_view) ?? null,
     tasks:
       row?.task_preference_version == null
         ? defaultTaskPreferences
@@ -679,13 +701,16 @@ export function openIdentityStore(
           id: string;
           name: string;
           personal: boolean;
+          icon_text: string | null;
+          icon_color: string | null;
           role: string;
           member_count: number;
         }>(
           `select page.*,
             (select count(*)::int from memberships tally where tally.workspace_id = page.id) as member_count
            from (
-             select w.id, w.name, w.personal, notesapp_member_role(w.id) as role
+             select w.id, w.name, w.personal, w.icon_text, w.icon_color,
+                    notesapp_member_role(w.id) as role
                from memberships m
                join workspaces w on w.id = m.workspace_id
               where m.account_id = $1
@@ -709,6 +734,7 @@ export function openIdentityStore(
           personal: row.personal,
           role: asRole(row.role),
           ...(row.member_count > 1 ? { memberCount: row.member_count } : {}),
+          ...customIconPart(storedIcon(row)),
         }));
       },
 
@@ -929,7 +955,7 @@ export function openIdentityStore(
           `update account_preferences set theme=$2, theme_family=$3, spell_check=$4,
             time_zone=$5, time_zone_automatic=$6, automatic_reminder_minutes=$7,
             task_all_workspaces=$8, task_show_name=$9, task_list_sorts=$10,
-            updated_at=now() where account_id=$1`,
+            start_view=$11, updated_at=now() where account_id=$1`,
           [
             accountId,
             preferences.appearance,
@@ -941,6 +967,7 @@ export function openIdentityStore(
             preferences.tasks.allWorkspaces,
             preferences.tasks.showTaskName,
             preferences.tasks.listSorts,
+            preferences.startView,
           ],
         );
         return true;
@@ -975,15 +1002,20 @@ export function openIdentityStore(
     workspaceId: string,
   ): WorkspaceAdminTransaction {
     return {
-      async describe(): Promise<{ name: string; personal: boolean } | null> {
-        const rows = await client.query<{ name: string; personal: boolean }>(
-          'select name, personal from workspaces where id = $1',
+      async describe() {
+        const rows = await client.query<{
+          name: string;
+          personal: boolean;
+          icon_text: string | null;
+          icon_color: string | null;
+        }>(
+          'select name, personal, icon_text, icon_color from workspaces where id = $1',
           [workspaceId],
         );
         const row = rows.rows[0];
         return row === undefined
           ? null
-          : { name: row.name, personal: row.personal };
+          : { name: row.name, personal: row.personal, icon: storedIcon(row) };
       },
 
       async role(account: string): Promise<Role | null> {
@@ -1012,6 +1044,13 @@ export function openIdentityStore(
           workspaceId,
           name,
         ]);
+      },
+
+      async setIcon(icon): Promise<void> {
+        await client.query(
+          'update workspaces set icon_text = $2, icon_color = $3 where id = $1',
+          [workspaceId, icon.text, icon.color],
+        );
       },
 
       async destroy(): Promise<void> {

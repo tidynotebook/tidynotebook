@@ -17,6 +17,10 @@ properties:
   spellCheck:
     type: boolean
     description: Whether the editor checks the spelling of a note.
+  startView:
+    allOf:
+      - $ref: './StartView.yaml'
+    description: The start view to store.
   tasks:
     oneOf:
       - $ref: './TaskPreferencesChange.yaml'

@@ -91,15 +91,17 @@ function englishPattern(
   }
 }
 
+/** `start` is the first day of the rule; the end date reads from `today`. */
 export function englishRepeat(
   text: string,
   today: CalendarDate,
   order: DateOrder,
+  start: CalendarDate = today,
 ): RepeatRule | null {
   const [phrase = '', end] = text.toLowerCase().slice(6).split(' until ');
-  const pattern = englishPattern(phrase, today, order);
+  const pattern = englishPattern(phrase, start, order);
   if (!pattern) return null;
-  const anchorDate = formatCalendarDate(today);
+  const anchorDate = formatCalendarDate(start);
   const candidate = { ...pattern, anchor: anchorDate };
   const anchor = occurrenceOnOrAfter(candidate, anchorDate);
   if (!anchor) return null;

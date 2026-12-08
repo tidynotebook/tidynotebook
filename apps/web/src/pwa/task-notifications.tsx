@@ -2,12 +2,16 @@ import {
   listNotificationChannels,
   updatePreferences,
 } from '@notesapp/api-client';
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect } from 'react';
 import { useLocalStore, useSession, useWorkspace } from '../app.tsx';
 import { taskBadgeCount } from './task-badge.ts';
 import { createCoalescedRead } from '../lib/coalesced-read.ts';
 import { useNow } from '../shell/now.ts';
-import { setChannelAttention } from './channel-attention.ts';
+import {
+  clearChannelAttention,
+  setChannelAttention,
+  startChannelRead,
+} from './channel-attention.ts';
 import { syncPushChannel } from './push.ts';
 
 export default function TaskNotifications() {
@@ -61,32 +65,49 @@ export default function TaskNotifications() {
     preferences?.timeZoneAutomatic,
     adoptPreferences,
   ]);
+  useLayoutEffect(() => {
+    if (status !== 'signed-in') clearChannelAttention();
+  }, [status]);
   useEffect(() => {
-    if (!id || document.visibilityState === 'hidden') return;
-    const controller = new AbortController();
-    void listNotificationChannels({ signal: controller.signal })
-      .then(({ data }) => {
-        if (data && !controller.signal.aborted)
-          setChannelAttention(id, data.channels);
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [id, instant]);
-  useEffect(() => {
-    if (!id) return;
+    if (!id || status !== 'signed-in') return;
     const accountId = id;
+    const controller = new AbortController();
+    async function read() {
+      if (document.visibilityState === 'hidden') return;
+      const order = startChannelRead();
+      const { data } = await listNotificationChannels({
+        signal: controller.signal,
+        headers: { 'x-notesapp-notification-services': '1' },
+      });
+      if (data && !controller.signal.aborted)
+        setChannelAttention(accountId, data.channels, order);
+    }
+    // The renewal can remove a revoked browser channel, so the list is read
+    // after it.
     function renew() {
-      if (document.visibilityState !== 'hidden')
-        void syncPushChannel(accountId, false).catch(() => undefined);
+      if (document.visibilityState === 'hidden') return;
+      void syncPushChannel(accountId, false)
+        .catch(() => undefined)
+        .then(read)
+        .catch(() => undefined);
     }
     renew();
+    const timer = window.setInterval(
+      () => void read().catch(() => undefined),
+      60_000,
+    );
     window.addEventListener('online', renew);
+    window.addEventListener('focus', renew);
     document.addEventListener('visibilitychange', renew);
     return () => {
+      controller.abort();
+      window.removeEventListener('focus', renew);
+      window.clearInterval(timer);
       window.removeEventListener('online', renew);
       document.removeEventListener('visibilitychange', renew);
+      clearChannelAttention();
     };
-  }, [id]);
+  }, [id, status]);
   const workspaces = state.status === 'ready' ? state.workspaces : [];
   const membershipKey = workspaces
     .map((w) => w.workspaceId + ':' + w.role)

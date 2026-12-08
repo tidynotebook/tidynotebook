@@ -168,6 +168,11 @@ const hooks = registerHooks({
           specifier === './daily-notes.js')
       )
         return { url: folderFixture, shortCircuit: true };
+      if (
+        parent.endsWith('/general-settings.js') &&
+        specifier === '../daily-notes/daily-notes.js'
+      )
+        return { url: folderFixture, shortCircuit: true };
     }
     return next(specifier, context);
   },
@@ -646,6 +651,45 @@ await test('desktop task settings show and announce the action description', asy
   assert.equal(
     document.getElementById(description)?.textContent,
     'Choose when to get a reminder.',
+  );
+  await act(async () => button('Close dialog').click());
+  await act(async () => button('Close Settings').click());
+});
+
+await test('General settings hold the start view and the time zone', async () => {
+  await show('/w/one/notes/n1?settings=general');
+  const modal = dialog();
+  assert.ok(modal?.querySelector('#start-view-heading'));
+  assert.ok(modal?.querySelector('#task-time-zone-heading'));
+  const choice = [
+    ...(modal?.querySelectorAll<HTMLButtonElement>(
+      'button.ui-settings-choice',
+    ) ?? []),
+  ].find((row) => row.textContent.includes('Open first'));
+  assert.ok(choice);
+  assert.match(choice.textContent, /Today in Tasks/);
+  await act(async () => choice.click());
+  const action = [...document.querySelectorAll('[role="dialog"]')].at(-1);
+  const description = action?.getAttribute('aria-describedby');
+  assert.ok(description);
+  assert.equal(
+    document.getElementById(description)?.textContent,
+    'Choose what opens when you open the app.',
+  );
+  assert.deepEqual(
+    [...(action?.querySelectorAll('#start-view option') ?? [])].map(
+      (option) => option.textContent,
+    ),
+    [
+      'Default, Today in Tasks',
+      'Today in Tasks',
+      "Today's daily note",
+      'All notes',
+    ],
+  );
+  assert.equal(
+    action?.querySelector<HTMLSelectElement>('#start-view')?.value,
+    '',
   );
   await act(async () => button('Close dialog').click());
   await act(async () => button('Close Settings').click());
@@ -1442,6 +1486,7 @@ await test('the sidebar has the three groups, the workspace name and no Sign out
   assert.deepEqual(rows, [
     'Devices',
     'API keys',
+    'General',
     'Appearance and editor',
     'Tasks',
     'Notifications',

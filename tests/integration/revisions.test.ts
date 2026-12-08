@@ -35,7 +35,6 @@ import {
   getRevision,
   listFiles,
   listWorkspaces,
-  signInWithPassword,
   updateFile,
 } from '@notesapp/api-client';
 import { acceptWithDocuments, contentDigest } from '@notesapp/core';
@@ -68,6 +67,7 @@ import {
   limitAccountTo,
 } from './support/database.ts';
 import { startTestServer } from './support/server.ts';
+import { signInForSetup } from './support/session.ts';
 import { noteRefusalSentence } from '../../apps/web/src/lib/parked-saves.ts';
 
 /** Reads one property of an unknown value without asserting its shape. */
@@ -100,14 +100,6 @@ function problemFiles(error: unknown): readonly string[] {
   const value = readProperty(error, 'fileIds');
   if (!Array.isArray(value)) return [];
   return value.filter((entry: unknown) => typeof entry === 'string');
-}
-
-/** Turns the Set-Cookie values of an answer into a Cookie request header. */
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((entry) => (entry.split(';')[0] ?? '').trim())
-    .filter((entry) => entry !== '' && !entry.endsWith('='))
-    .join('; ');
 }
 
 /** The headers of a browser request. A write also names the origin. */
@@ -171,14 +163,10 @@ await bootstrapOwner({
   password: ownerPassword,
 });
 
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: { email: ownerEmail, password: ownerPassword },
+const cookie = await signInForSetup({
+  email: ownerEmail,
+  password: ownerPassword,
 });
-const cookie = cookieHeader(
-  responseOf(signedIn.response).headers.getSetCookie(),
-);
-assert.ok(cookie.length > 0, 'the test needs a session cookie');
 
 useDocumentHeaders(browser(cookie));
 const account = await getAccount({ headers: browser(cookie) });
