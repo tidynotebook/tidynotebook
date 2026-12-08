@@ -589,6 +589,9 @@ export type RouteBodyLimits = {
  *
  * The instance applies its default body limit to routes without a specific bound.
  */
+/** One batch of 50 analytics events fits in far less than this. */
+export const ingestBodyBytes = 32 * 1024;
+
 export function routeBodyLimit(
   id: string,
   limits: RouteBodyLimits,
@@ -596,6 +599,7 @@ export function routeBodyLimit(
   if (id === 'uploadAttachment') return limits.uploadBodyBytes;
   if (id === 'sendWorkspaceImportPart') return limits.importPartBytes;
   if (id === 'recordNotificationReceipt') return 256;
+  if (id === 'ingestClientBatch') return ingestBodyBytes;
   return null;
 }
 

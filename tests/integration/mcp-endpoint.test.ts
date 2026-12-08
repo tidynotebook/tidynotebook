@@ -806,7 +806,10 @@ try {
       });
   });
   await test('grant and account limits each hold across two app instances', async () => {
-    const limited = { ...config, rateLimit: { windowSeconds: 3600, max: 2 } };
+    const limited = {
+      ...config,
+      rateLimit: { ...config.rateLimit, windowSeconds: 3600, max: 2 },
+    };
     const first = await createApp(limited);
     const second = await createApp(limited);
     try {
@@ -4030,6 +4033,10 @@ try {
         coordination.countAttempt(key, window),
       read: (key: string, window: number) =>
         coordination.readAttempt(key, window),
+      admit: (
+        limits: readonly { key: string; max: number }[],
+        window: number,
+      ) => coordination.admitAttempts(limits, window),
     };
     try {
       for (const era of ['modern', 'legacy'])

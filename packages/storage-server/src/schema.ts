@@ -1517,7 +1517,7 @@ export const authRateLimit = pgTable('auth_rate_limit', {
  * group of the route, inside one window. Every server process of an
  * installation counts in this one table, so a limit holds across processes
  * and across a restart. The runtime role writes it through
- * `notesapp_count_attempt` only.
+ * `notesapp_count_attempt` and `notesapp_admit_attempts` only.
  */
 export const attemptCounters = pgTable(
   'attempt_counters',
@@ -1670,6 +1670,10 @@ export const accountAuditEvents = pgTable(
  * the registry is browser code. `spell_check` states whether the editor asks
  * the browser to check the spelling of a note (record 0103). Its default is
  * `defaultSpellCheck` of `@notesapp/core`, which SQL cannot read.
+ * `usage_analytics` states whether the account allows product analytics. Its
+ * default is `defaultUsageAnalytics` of `@notesapp/core`.
+ * `usage_analytics_since` and `usage_analytics_period` name the current
+ * consent period. Only a trigger of record 0077 sets them.
  * `start_view` is null until the person chooses the page that opens first.
  */
 /**
@@ -1708,6 +1712,17 @@ export const accountPreferences = pgTable(
     themeFamily: text('theme_family').notNull().default('default'),
     spellCheck: boolean('spell_check').notNull().default(true),
     startView: text('start_view'),
+    usageAnalytics: boolean('usage_analytics').notNull().default(true),
+    /**
+     * When the account last turned analytics on, or null when it allowed it
+     * from its start. A trigger of migration 0077 sets it.
+     */
+    usageAnalyticsSince: timestamp('usage_analytics_since', {
+      withTimezone: true,
+    }),
+    usageAnalyticsPeriod: uuid('usage_analytics_period')
+      .notNull()
+      .defaultRandom(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

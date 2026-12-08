@@ -115,6 +115,8 @@ function preferencesBody(
     appearance: preferences.appearance,
     themeFamily: preferences.themeFamily,
     spellCheck: preferences.spellCheck,
+    usageAnalytics: preferences.usageAnalytics,
+    usageAnalyticsPeriod: preferences.usageAnalyticsPeriod,
     startView: preferences.startView,
     tasks: preferences.tasks,
     themes: preferences.themes.map((theme) => ({

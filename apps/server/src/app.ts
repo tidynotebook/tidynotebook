@@ -147,6 +147,7 @@ import {
   workspaceErasureIntervalMs,
 } from './jobs/workspace-erasure.ts';
 import { createServerLogger, errorName } from './logging.ts';
+import { createAnalytics, laterLogger } from './analytics/index.ts';
 import { telemetry } from './telemetry.ts';
 import {
   attachLogContext,
@@ -1133,9 +1134,17 @@ async function composeApp(
       max: config.rateLimit.max,
     },
   });
+  const analytics = createAnalytics(config.analytics, {
+    allowed: (accountIds, read) =>
+      identity.usageAnalyticsAllowedAccounts(accountIds, read),
+    logger: laterLogger(noticeLog),
+  });
+  opened.push(() => analytics.close());
   const app: FastifyInstance = await createAppWithHandlers(config, {
     handlers: {
       ...createHandlers(config, probes, {
+        analytics,
+        attempts,
         channelProviders: notifications.providers,
         recordNotificationReceipt: (id) => notificationWork.recordReceipt(id),
         store: identity,
@@ -1510,6 +1519,9 @@ async function composeApp(
             await notificationWork.close();
           })(),
         ]);
+        // The last analytics batch reads the choice of each account, so it
+        // leaves before the identity store closes.
+        await analytics.close();
         await auth.close();
         await authPool.end();
         await attachments.close();

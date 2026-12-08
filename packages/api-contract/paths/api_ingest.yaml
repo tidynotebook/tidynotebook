@@ -1,0 +1,50 @@
+post:
+  operationId: ingestClientBatch
+  summary: Send one batch of first-party client data of the signed in account.
+  description: >-
+    The web application sends typed batches here. The `kind` of a batch
+    names its type, and each kind has its own checks and its own sink. An
+    `analytics` batch holds product analytics events: the server checks each
+    event against the analytics catalog, drops an event that the catalog does
+    not hold, that the installation turned off, or that the account or the
+    browser refused, and sends the rest to the sink of the installation. The
+    operation answers 404 when the operator did not turn on the kind of the
+    batch.
+  tags:
+    - accounts
+  security:
+    - sessionCookie: []
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+  requestBody:
+    required: true
+    description: >-
+      One typed batch. `analytics` is the only kind now. A new kind becomes
+      one more member of a `oneOf` that `kind` tells apart.
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/AnalyticsBatch.yaml'
+  responses:
+    '202':
+      description: >-
+        The server took the batch. Some events can still be dropped by the
+        checks above, and the answer does not say which.
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '413':
+      $ref: ../components/responses/PayloadTooLarge.yaml
+    '415':
+      $ref: ../components/responses/UnsupportedMediaType.yaml
+    '423':
+      $ref: ../components/responses/AccountLocked.yaml
+    '429':
+      $ref: ../components/responses/RateLimited.yaml
+    '500':
+      $ref: ../components/responses/ServerError.yaml
