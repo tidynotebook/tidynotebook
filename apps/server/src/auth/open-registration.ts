@@ -29,6 +29,11 @@
  * one challenge of this server (record 0115). The proof is checked before the
  * address is read, and a challenge counts once.
  *
+ * **An optional Turnstile check.** When the installation turns it on, a
+ * sign-up carries a token of the Cloudflare Turnstile widget, and the server
+ * checks it before the proof of work and before the address is read (record
+ * 0261). The refusal is the same for every address.
+ *
  * **Consent to the legal documents.** When the installation names its terms
  * and its privacy notice, a sign-up names the versions that the person
  * accepted (record 0120). The link carries them, and the account stores them
@@ -116,6 +121,13 @@ export type OpenRegistrationDependencies = {
   readonly breached: (password: string) => Promise<boolean>;
   /** The challenges of the proof of work (record 0115). */
   readonly challenges: SignUpChallenges;
+  /**
+   * Whether a Turnstile token passes, for the client address of the
+   * sign-up, or `null` when the installation has no Turnstile check (record
+   * 0261).
+   */
+  readonly humanCheck:
+    ((token: string | null, clientAddress: string) => Promise<boolean>) | null;
   /** Marks one challenge used, and answers whether this was the first use. */
   readonly useChallenge: (digest: string, expiresAt: Date) => Promise<boolean>;
   /** The controls that a new account starts with (record 0189). */
@@ -133,6 +145,10 @@ export type SignUpInput = {
   readonly password: string;
   readonly name: string | null;
   readonly proof: ProofAttempt;
+  /** The token of the Turnstile widget, or `null` when the form sent none. */
+  readonly turnstileToken: string | null;
+  /** The client address that this server resolved for the request. */
+  readonly clientAddress: string;
   /** The versions of the legal documents that the person accepted. */
   readonly consent: ConsentVersions | null;
 };
@@ -152,9 +168,9 @@ export type IssueProof = (authUserId: string | null) => Promise<void>;
 
 /**
  * Takes one sign-up. The answer is the same success for every address, and
- * a refusal only for a closed policy, a used proof of work or a leaked
- * password. The caller checks the length of the password before, so that
- * refusal is the same for every address too.
+ * a refusal only for a closed policy, a Turnstile token that fails, a used
+ * proof of work or a leaked password. The caller checks the length of the
+ * password before, so that refusal is the same for every address too.
  *
  * The success holds the one message of the sign-up, or `null`. The caller
  * sends it after the answer, so neither the status nor the time of the
@@ -167,6 +183,11 @@ export async function signUpOpen(
 ): Promise<Result<MailMessage | null>> {
   if (!(await openRegistration(dependencies.identity, dependencies.mail)))
     return fail('registration_closed');
+  if (
+    dependencies.humanCheck !== null &&
+    !(await dependencies.humanCheck(input.turnstileToken, input.clientAddress))
+  )
+    return fail('human_check_failed');
   const refusal = await dependencies.challenges.check(
     input.proof,
     dependencies.clock(),

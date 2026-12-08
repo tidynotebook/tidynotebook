@@ -10,6 +10,9 @@
  */
 import { createHash } from 'node:crypto';
 
+/** The origin of the script and the frame of the Turnstile widget. */
+export const turnstileWidgetOrigin = 'https://challenges.cloudflare.com';
+
 /** One header name and its value. */
 export type HeaderPair = readonly [string, string];
 
@@ -47,11 +50,20 @@ export const iconContentPolicy = `${dataContentPolicy}; style-src 'unsafe-inline
  * and shown through `URL.createObjectURL`, and `https:`, because decision 0067
  * loads a picture that a note names by address. The renderer emits no other
  * scheme on an image source, so the two lists state one rule.
+ *
+ * `widgetOrigins` names the origins of a widget that the installation turns
+ * on, such as the Turnstile check of a sign-up (record 0261). Each one may
+ * load a script and a frame, and nothing else. The list is empty when no
+ * widget is on, so the policy then names no other origin.
  */
-export function appShellContentPolicy(scriptHashes: readonly string[]): string {
+export function appShellContentPolicy(
+  scriptHashes: readonly string[],
+  widgetOrigins: readonly string[] = [],
+): string {
+  const widgets = widgetOrigins.map((origin) => ` ${origin}`).join('');
   return [
     "default-src 'self'",
-    `script-src 'self'${scriptHashes.map((hash) => ` '${hash}'`).join('')}`,
+    `script-src 'self'${widgets}${scriptHashes.map((hash) => ` '${hash}'`).join('')}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data: https:",
     "font-src 'self'",
@@ -60,7 +72,7 @@ export function appShellContentPolicy(scriptHashes: readonly string[]): string {
     "worker-src 'self'",
     "manifest-src 'self'",
     // The diagram preview is a same-origin document in a sandboxed frame.
-    "frame-src 'self'",
+    `frame-src 'self'${widgets}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

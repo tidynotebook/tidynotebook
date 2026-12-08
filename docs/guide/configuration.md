@@ -365,6 +365,29 @@ secrets directory.
 | `NOTESAPP_ANALYTICS_MIN_PRIORITY`     | `p0`, `p1`, `p2` or `p3`. The server drops events of a lower priority. Empty is `p2`.                                                                                        |
 | `NOTESAPP_ANALYTICS_DISABLED_EVENTS`  | Event names, separated by commas, that the server never sends. An unknown name stops the server at start.                                                                    |
 
+## Sign-up check
+
+The Cloudflare Turnstile check of a sign-up is off by default. With it off,
+the sign-up page loads nothing from Cloudflare. A public installation with open
+registration can turn it on, so a script cannot use the mail budget of the
+installation to stop real sign-ups. With the check on, the sign-up form shows
+the widget, and the server sends its token and the client address to the
+siteverify service of Cloudflare. The server refuses a sign-up without a token
+that passes, and also when the service does not answer. With Compose, add
+`docker/compose.turnstile.yaml` to `COMPOSE_FILE` and put the secret key in
+the file `turnstile_secret_key` in the secrets directory.
+
+| Setting                              | What it does                                                                                                |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `NOTESAPP_SIGNUP_TURNSTILE`          | `on` or `off`. Empty is `off`. `on` needs both keys, or the server does not start.                          |
+| `NOTESAPP_TURNSTILE_SITE_KEY`        | The site key of the Turnstile widget, from the Cloudflare dashboard. The browser gets it.                   |
+| `NOTESAPP_TURNSTILE_SECRET_KEY`      | The secret key of the Turnstile widget. Only the server reads it.                                           |
+| `NOTESAPP_TURNSTILE_SECRET_KEY_FILE` | The path to a file that holds the secret key, in place of `NOTESAPP_TURNSTILE_SECRET_KEY`. Compose sets it. |
+
+Add the host name of each served origin to the widget in the Cloudflare
+dashboard. The content policy of the application then names
+`https://challenges.cloudflare.com` for scripts and frames.
+
 ## Logs
 
 | Setting                 | What it does                                                   |

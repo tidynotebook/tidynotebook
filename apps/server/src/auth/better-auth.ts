@@ -65,6 +65,7 @@ import {
   productName,
 } from '@notesapp/core';
 import { checkBreach, type RangeQuery } from './breach-check.ts';
+import type { TurnstileVerify } from './turnstile.ts';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { FastifyRequest } from 'fastify';
@@ -416,6 +417,34 @@ export const pwnedRangeQuery: RangeQuery = async (prefix) => {
     );
     if (!answer.ok) return null;
     return await answer.text();
+  } catch {
+    return null;
+  }
+};
+
+/** How long the server waits for the siteverify service, in milliseconds. */
+const turnstileTimeoutMs = 5000;
+
+/**
+ * Sends one token to the siteverify service of Cloudflare Turnstile (record
+ * 0261). The form body carries the secret key, the token and the client
+ * address that this server resolved, and nothing else of the sign-up. A slow
+ * or failed answer is `null`, which the check reads as a token that fails.
+ */
+export const cloudflareTurnstileVerify: TurnstileVerify = async (query) => {
+  try {
+    const answer = await fetch(
+      'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+      {
+        method: 'POST',
+        headers: { 'user-agent': productName },
+        body: new URLSearchParams({ ...query }),
+        signal: AbortSignal.timeout(turnstileTimeoutMs),
+      },
+    );
+    if (!answer.ok) return null;
+    const body: unknown = await answer.json();
+    return body;
   } catch {
     return null;
   }

@@ -1838,6 +1838,102 @@ await test('the sign-up route reads the request host with the parser of the Host
   }
 });
 
+await test('a Turnstile check that is on refuses a sign-up without a passing token', async () => {
+  const asked: { response: string; remoteip: string }[] = [];
+  const mailed: MailMessage[] = [];
+  const served = await createApp(
+    loadServerConfig({
+      ...environment(database.runtimeUrl, database.authUrl, storageRoot),
+      NOTESAPP_SIGNUP_TURNSTILE: 'on',
+      NOTESAPP_TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+      NOTESAPP_TURNSTILE_SECRET_KEY: 'turnstile-test-secret',
+    }),
+    {
+      mail: {
+        send: (message) => {
+          mailed.push(message);
+          return Promise.resolve();
+        },
+      },
+      turnstileVerify: (query) => {
+        asked.push({ response: query.response, remoteip: query.remoteip });
+        return Promise.resolve({
+          success: query.response === 'good-token',
+          action: 'signup',
+        });
+      },
+    },
+  );
+  try {
+    const headers = { origin: 'http://127.0.0.1' };
+    const status = await served.inject({ method: 'GET', url: '/api/setup' });
+    assert.equal(
+      status.json<{ turnstileSiteKey: unknown }>().turnstileSiteKey,
+      '1x00000000000000000000AA',
+    );
+    const signUpWith = async (email: string, token: string | null) => {
+      const issued = await served.inject({
+        method: 'GET',
+        url: '/api/registrations/challenge',
+        headers,
+      });
+      const challenge = issued.json<{
+        challenge: string;
+        value: string;
+        difficulty: number;
+      }>();
+      return served.inject({
+        method: 'POST',
+        url: '/api/registrations/open',
+        headers: { ...headers, 'content-type': 'application/json' },
+        payload: {
+          email,
+          password: 'turnstile-password-12345',
+          proof: {
+            challenge: challenge.challenge,
+            solution: solve(challenge.value, challenge.difficulty),
+          },
+          consent: { termsVersion: 't1', privacyVersion: 'p1' },
+          ...(token === null ? {} : { turnstileToken: token }),
+        },
+      });
+    };
+    const refusedEmail = `turnstile-${randomUUID()}@notes.invalid`;
+    for (const token of [null, 'bad-token']) {
+      const refused = await signUpWith(refusedEmail, token);
+      assert.equal(refused.statusCode, 403, String(token));
+      assert.equal(
+        refused.json<{ code: unknown }>().code,
+        'human_check_failed',
+      );
+    }
+    const acceptedEmail = `turnstile-${randomUUID()}@notes.invalid`;
+    const accepted = await signUpWith(acceptedEmail, 'good-token');
+    assert.equal(accepted.statusCode, 202);
+    // A sign-up without a token asks the service nothing. A token goes with
+    // the client address.
+    assert.deepEqual(
+      asked.map((entry) => entry.response),
+      ['bad-token', 'good-token'],
+    );
+    assert.ok(asked.every((entry) => entry.remoteip !== ''));
+    const deadline = Date.now() + 5000;
+    while (
+      !mailed.some((message) => message.to === acceptedEmail) &&
+      Date.now() < deadline
+    )
+      await delay(10);
+    assert.ok(mailed.some((message) => message.to === acceptedEmail));
+    assert.ok(!mailed.some((message) => message.to === refusedEmail));
+  } finally {
+    await served.close();
+  }
+});
+
+await test('the setup state names no Turnstile site key while the check is off', async () => {
+  assert.equal((await getSetupStatus()).data?.turnstileSiteKey, null);
+});
+
 await app.close();
 await database.destroy();
 await rm(storageRoot, { recursive: true, force: true });

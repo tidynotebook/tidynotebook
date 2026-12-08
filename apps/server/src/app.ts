@@ -61,10 +61,16 @@ import type {
 import { answerProtocolError, registerOperations } from './plugins/register.ts';
 import type { AuthLogRecord, AuthOptions } from './auth/better-auth.ts';
 import {
+  cloudflareTurnstileVerify,
   createAuth,
   createAuthPool,
   createAuthProtocol,
 } from './auth/better-auth.ts';
+import {
+  turnstilePasses,
+  type TurnstileConfig,
+  type TurnstileVerify,
+} from './auth/turnstile.ts';
 import {
   accountNeedsConsent,
   consentAwareNoticeAccess,
@@ -120,6 +126,7 @@ import {
 } from './plugins/problem.ts';
 import {
   baseSecurityHeaders,
+  turnstileWidgetOrigin,
   type PublishedPageAssets,
 } from './plugins/security-headers.ts';
 import {
@@ -331,6 +338,11 @@ function linkPreviewOf(
   return card === null ? null : linkPreviewBlock(config.origin, card);
 }
 
+/** The widget origins of the shell policy of this configuration. */
+function widgetOriginsOf(config: ServerConfig): readonly string[] {
+  return config.turnstile === null ? [] : [turnstileWidgetOrigin];
+}
+
 /**
  * The application shell of one start, or `null` when the server answers the
  * built `index.html` from disk.
@@ -353,7 +365,12 @@ function applicationShellOf(
     throw new ApplicationShellError(
       'names a link preview, but assets/ holds no single card. Build the web application again.',
     );
-  return prepareApplicationShell(html, linkPreviewPlaceholder, block);
+  return prepareApplicationShell(
+    html,
+    linkPreviewPlaceholder,
+    block,
+    widgetOriginsOf(config),
+  );
 }
 
 /** Everything that a deployment or a test supplies besides configuration. */
@@ -369,6 +386,8 @@ export type AppOptions = {
   readonly handlers: HandlerMap;
   /** Injected safe CIMD transport for protocol integration tests. */
   readonly oauthFetch?: AuthOptions['oauthFetch'];
+  /** Injected siteverify transport for Turnstile integration tests. */
+  readonly turnstileVerify?: TurnstileVerify;
   /** Resolves the actor of an operation that declares a security scheme. */
   readonly identity?: IdentityResolver;
   /** Destination of the structured log, for tests that read log records. */
@@ -735,6 +754,7 @@ export async function createAppWithHandlers(
             return sendStaticFile(request, reply, {
               filePath: targetPath,
               relativePath: relative(webDist, targetPath).split(sep).join('/'),
+              widgetOrigins: widgetOriginsOf(config),
             });
           }
         }
@@ -750,6 +770,7 @@ export async function createAppWithHandlers(
             return sendStaticFile(request, reply, {
               filePath: indexPath,
               relativePath: 'index.html',
+              widgetOrigins: widgetOriginsOf(config),
             });
         }
       }
@@ -984,6 +1005,16 @@ export async function closeOpened(
       // Stated above.
     }
   }
+}
+
+/** The Turnstile check of a sign-up, or `null` when it is off (record 0261). */
+function humanCheckOf(
+  config: TurnstileConfig | null,
+  verify: TurnstileVerify,
+): ((token: string | null, clientAddress: string) => Promise<boolean>) | null {
+  if (config === null) return null;
+  return (token, clientAddress) =>
+    turnstilePasses(config, token, clientAddress, verify);
 }
 
 /**
@@ -1341,6 +1372,7 @@ async function composeApp(
         servedOrigins: config.servedOrigins,
         newAccount: config.accounts,
         analytics,
+        turnstileSiteKey: config.turnstile?.siteKey ?? null,
         open: {
           mail: signUpMail,
           origin: config.origin,
@@ -1353,6 +1385,10 @@ async function composeApp(
           ),
           useChallenge: (digest, expiresAt) =>
             identity.useChallenge(digest, expiresAt),
+          humanCheck: humanCheckOf(
+            config.turnstile,
+            options?.turnstileVerify ?? cloudflareTurnstileVerify,
+          ),
           breached: auth.breached,
           serialize: (key, run) =>
             coordination.runRegistrationSerialized(key, run),
