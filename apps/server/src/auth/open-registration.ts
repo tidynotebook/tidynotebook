@@ -41,6 +41,7 @@
  * (record 0141).
  */
 import { randomUUID } from 'node:crypto';
+import { runWithTransaction } from '@better-auth/core/context';
 import type {
   ConsentVersions,
   LegalDocuments,
@@ -71,6 +72,20 @@ import {
 } from './registration.ts';
 import type { VerificationTokens } from './verification.ts';
 import type { ProofAttempt, SignUpChallenges } from './proof-of-work.ts';
+
+/**
+ * The address check of the sign-in of the library (the `z.email()` pattern of
+ * zod 4.5). The contract accepts a wider form, such as a host with no dot, and
+ * an account made with such an address could never sign in.
+ */
+const signInAddress =
+  /^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
+
+/** The stored form of a sign-up address, or `null` when no account can use it. */
+function signUpEmail(value: string): string | null {
+  const email = normalizeEmail(value);
+  return email !== null && signInAddress.test(email) ? email : null;
+}
 
 /** What open registration needs from the composition. */
 export type OpenRegistrationDependencies = {
@@ -173,7 +188,7 @@ export async function signUpOpen(
   // before the address is read and outside the lock, so the time does not
   // show the branch and the lock is held only for short storage work.
   const hash = await context.password.hash(input.password);
-  const email = normalizeEmail(input.email);
+  const email = signUpEmail(input.email);
   if (email === null) {
     await issueProof(null);
     return ok(null);
@@ -259,24 +274,21 @@ async function createIdentityUser(
   hash: string,
 ): Promise<string> {
   const context = await auth.$context;
-  const user = await context.internalAdapter
-    .createUser(
+  // The user and its password are one write, so no failure leaves a user
+  // that could never finish.
+  const user = await runWithTransaction(context.adapter, async () => {
+    const made = await context.internalAdapter.createUser(
       { email, name, emailVerified: false },
       { method: 'email-password' },
-    )
-    .catch(rethrowAuthError);
-  try {
+    );
     await context.internalAdapter.linkAccount({
-      userId: user.id,
+      userId: made.id,
       providerId: 'credential',
-      accountId: user.id,
+      accountId: made.id,
       password: hash,
     });
-  } catch (error) {
-    // A user with no password could never finish, so it goes again.
-    await context.internalAdapter.deleteUser(user.id).catch(() => undefined);
-    return rethrowAuthError(error);
-  }
+    return made;
+  }).catch(rethrowAuthError);
   return user.id;
 }
 

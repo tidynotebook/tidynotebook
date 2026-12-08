@@ -857,6 +857,34 @@ async function signUpForContinuation(email: string, password: string) {
 }
 
 /** Session count proves that a replay made no unused second session either. */
+/** The account that an auth user of an address opens, or `null`. */
+async function linkedAccount(email: string): Promise<string | null> {
+  const db = await openSession(database.migrationUrl);
+  try {
+    const rows = await db.query<{ account: string | null }>(
+      'select notesapp_account_of(id) as account from auth_user where email = $1',
+      [email],
+    );
+    return rows.rows[0]?.account ?? null;
+  } finally {
+    await db.close();
+  }
+}
+
+/** The number of auth users of an address. */
+async function authUsers(email: string): Promise<number> {
+  const db = await openSession(database.migrationUrl);
+  try {
+    const rows = await db.query<{ count: string }>(
+      'select count(*)::text as count from auth_user where email = $1',
+      [email],
+    );
+    return Number(rows.rows[0]?.count ?? '0');
+  } finally {
+    await db.close();
+  }
+}
+
 async function sessionCount(email: string): Promise<number> {
   const db = await openSession(database.migrationUrl);
   try {
@@ -1013,6 +1041,7 @@ await test('a proof that expires while verification waits for the lock asks for 
   assert.equal(responseOf(answered.response).status, 409);
   assert.equal(problemCode(answered.error), 'verification_password_required');
   assert.equal(await sessionCount(email), 0);
+  assert.equal(await linkedAccount(email), null);
   assert.equal(await signsIn(email, 'paused-password-123456'), false);
 });
 
@@ -1508,6 +1537,137 @@ await test('email verification succeeds without a session when optional proof co
     await restore();
   }
   assert.equal(await signsIn(email, password), true);
+});
+
+await test('an address that sign-in would refuse gets the common answer and no account', async () => {
+  // The contract accepts a host with no dot. The sign-in of the library does
+  // not, so such an account could never sign in.
+  const email = `no-dot-${randomUUID()}@localhost`;
+  const answered = await signUp(email, 'no-dot-password-123456');
+  assert.equal(responseOf(answered.response).status, 202);
+  assert.equal(mailsTo(email).length, 0);
+  assert.equal(await authUsers(email), 0);
+});
+
+await test('a display name that the contract refuses gets one answer for every address', async () => {
+  const known = await signUpAccount({
+    headers: origin,
+    body: {
+      email: ownerEmail,
+      password: 'long-enough-password-1234',
+      name: '',
+      proof: await proof(),
+    },
+  });
+  const fresh = `bad-name-${randomUUID()}@notes.invalid`;
+  const unknown = await signUpAccount({
+    headers: origin,
+    body: {
+      email: fresh,
+      password: 'long-enough-password-1234',
+      name: '',
+      proof: await proof(),
+    },
+  });
+  assert.equal(responseOf(known.response).status, 400);
+  assert.equal(responseOf(unknown.response).status, 400);
+  assert.equal(problemCode(known.error), problemCode(unknown.error));
+  assert.deepEqual(
+    memberOf(known.error, 'errors'),
+    memberOf(unknown.error, 'errors'),
+  );
+  assert.equal(mailsTo(fresh).length, 0);
+  assert.equal(await authUsers(fresh), 0);
+});
+
+await test('a failed password write leaves no pending user', async (t) => {
+  const email = `credential-failed-${randomUUID()}@notes.invalid`;
+  const password = 'credential-password-123456';
+  const query = pg.Client.prototype.query;
+  assert.ok(typeof query === 'function');
+  let failed = false;
+  const stopped = t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = memberOf(args[0], 'text');
+      if (
+        typeof sql === 'string' &&
+        sql.startsWith('insert into "auth_account"')
+      ) {
+        failed = true;
+        throw Object.assign(new Error('Test connection stopped.'), {
+          code: '57P01',
+        });
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const refused = await signUp(email, password);
+  stopped.mock.restore();
+  assert.equal(failed, true);
+  assert.equal(responseOf(refused.response).status, 503);
+  assert.equal(mailsTo(email).length, 0);
+  assert.equal(await authUsers(email), 0);
+  const retried = await signUp(email, password);
+  assert.equal(responseOf(retried.response).status, 202);
+  assert.equal(await authUsers(email), 1);
+});
+
+await test('the sign-up route reads the request host with the parser of the Host check', async () => {
+  const served = await createApp(
+    loadServerConfig({
+      ...environment(database.runtimeUrl, database.authUrl, storageRoot),
+      NOTESAPP_ADDITIONAL_ORIGINS: 'http://notes.example.test',
+    }),
+    { mail: { send: () => Promise.resolve() } },
+  );
+  try {
+    const signUpVia = async (host: string, from: string) => {
+      const issued = await served.inject({
+        method: 'GET',
+        url: '/api/registrations/challenge',
+        headers: { host, origin: from },
+      });
+      assert.equal(issued.statusCode, 200, host);
+      const challenge = issued.json<{
+        challenge: string;
+        value: string;
+        difficulty: number;
+      }>();
+      return served.inject({
+        method: 'POST',
+        url: '/api/registrations/open',
+        headers: { host, origin: from, 'content-type': 'application/json' },
+        payload: {
+          email: `route-host-${randomUUID()}@notes.invalid`,
+          password: 'route-host-password-1234',
+          proof: {
+            challenge: challenge.challenge,
+            solution: solve(challenge.value, challenge.difficulty),
+          },
+        },
+      });
+    };
+    const continuation = (cookies: string | string[] | undefined) =>
+      [cookies ?? []]
+        .flat()
+        .some((cookie) =>
+          cookie.startsWith('notesapp.registration_continuation='),
+        );
+    for (const host of ['127.0.0.1', '127.0.0.1:8080']) {
+      const answered = await signUpVia(host, 'http://127.0.0.1');
+      assert.equal(answered.statusCode, 202, host);
+      assert.equal(continuation(answered.headers['set-cookie']), true, host);
+    }
+    for (const host of ['notes.example.test', 'NOTES.example.test']) {
+      const answered = await signUpVia(host, 'http://notes.example.test');
+      assert.equal(answered.statusCode, 202, host);
+      assert.equal(continuation(answered.headers['set-cookie']), false, host);
+    }
+  } finally {
+    await served.close();
+  }
 });
 
 await app.close();
