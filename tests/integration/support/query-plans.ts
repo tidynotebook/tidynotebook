@@ -65,6 +65,9 @@ export async function skewStatistics(
 /** A looked-up table and the key column that its index condition must name. */
 export type KeyLookup = readonly [relation: string, key: RegExp];
 
+/** A value of a planned statement, written as an SQL literal. */
+export type PlanValue = string | number | boolean | null | readonly string[];
+
 /**
  * Plans `text` with these values as a custom plan, and asserts that no node
  * compares rows in a join filter and that each scan of a looked-up table
@@ -74,7 +77,7 @@ export async function assertKeyLookups(
   client: pg.PoolClient,
   name: string,
   text: string,
-  values: readonly unknown[],
+  values: readonly PlanValue[],
   lookups: readonly KeyLookup[],
 ): Promise<void> {
   await client.query("SET plan_cache_mode = 'force_custom_plan'");
@@ -82,7 +85,7 @@ export async function assertKeyLookups(
   const literals = values.map((value) =>
     value === null
       ? 'NULL'
-      : `'${Array.isArray(value) ? `{${value.join(',')}}` : String(value)}'`,
+      : `'${typeof value === 'object' ? `{${value.join(',')}}` : String(value)}'`,
   );
   let plan: PlanNode | undefined;
   try {
