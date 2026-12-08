@@ -7,6 +7,17 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- Edit a task in the list: press **F2**, select **Edit** in its actions, or double-click it on a wide screen. Natural language input sets the deadline, priority, assignee and repeat rule, as for a new task.
+- Close the task details beside the list with a click on an empty part of the list.
+
+### Fixed
+
+- Start a repeat rule on the date that is typed beside it, such as `today 20:15 every day`. Before, the date stayed in the task name.
+- Keep a word with `'s`, such as `tomorrow's`, in the task name.
+- Read `this Friday` as `Friday`. Before, `this` stayed in the task name.
+
 ## 0.35.13 - 2026-12-08
 
 ### Added

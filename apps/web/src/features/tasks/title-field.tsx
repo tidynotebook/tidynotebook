@@ -23,6 +23,7 @@ function matchValue(part: TaskPart, memberName: (id: string) => string) {
 }
 
 export function TaskTitleField({
+  id,
   field,
   line,
   parts,
@@ -30,6 +31,7 @@ export function TaskTitleField({
   memberName,
   remove,
 }: {
+  id: string;
   field: RefObject<HTMLTextAreaElement | null>;
   line: string;
   parts: readonly TaskPart[];
@@ -83,7 +85,7 @@ export function TaskTitleField({
       </div>
       <textarea
         ref={field}
-        id="task-title"
+        id={id}
         autoFocus
         rows={1}
         autoComplete="off"
