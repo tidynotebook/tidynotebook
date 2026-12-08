@@ -162,6 +162,13 @@ export function createSetupHandlers(
         // 0141).
         passwordReset: await dependencies.open.mail.available(),
         legalDocuments: await dependencies.open.documents(),
+        analytics:
+          analytics.policy === null
+            ? null
+            : {
+                minPriority: analytics.policy.minPriority,
+                disabledEvents: [...analytics.policy.disabledEvents],
+              },
       },
     }),
 

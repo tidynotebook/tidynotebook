@@ -49,6 +49,15 @@ The [configuration reference](configuration.md#product-analytics) describes
 each setting. If you turn analytics on for other people, tell them in your
 privacy notice.
 
+## How the events travel
+
+The browser sends its events only to your server, at `/api/ingest`, never
+to the analytics service. It sends a batch about each ten seconds, and the
+last batch when the page hides. The server checks each event again, turns
+the account id into its pseudonym, and sends the events on.
+`NOTESAPP_INGEST_RATE_LIMIT_MAX` limits how many batches one client address
+sends.
+
 ## What a person can stop
 
 Each account has a setting that stops all of its events. A browser that

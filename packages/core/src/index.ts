@@ -918,6 +918,7 @@ export {
   analyticsAllows,
   defaultAnalyticsPolicy,
   meetsPriority,
+  readAnalyticsPolicy,
   readDisabledEvents,
   type AnalyticsPolicy,
   type DisabledEventsRead,

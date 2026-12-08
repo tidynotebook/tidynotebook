@@ -14033,7 +14033,8 @@ export const operations: readonly OperationEntry[] = [
             "openRegistration",
             "passwordReset",
             "newAccountTrialSeconds",
-            "legalDocuments"
+            "legalDocuments",
+            "analytics"
           ],
           "properties": {
             "newAccountTrialSeconds": {
@@ -14088,6 +14089,45 @@ export const operations: readonly OperationEntry[] = [
                 }
               ],
               "description": "The terms and the privacy notice, or null when the installation names none (record 0120)."
+            },
+            "analytics": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "description": "The product analytics events that the installation takes. The browser sends no event of a lower priority and no event in the list of disabled events.",
+                  "additionalProperties": false,
+                  "required": [
+                    "minPriority",
+                    "disabledEvents"
+                  ],
+                  "properties": {
+                    "minPriority": {
+                      "type": "string",
+                      "enum": [
+                        "p0",
+                        "p1",
+                        "p2",
+                        "p3"
+                      ],
+                      "description": "The lowest priority that the installation takes. p0 is the highest."
+                    },
+                    "disabledEvents": {
+                      "type": "array",
+                      "maxItems": 200,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "pattern": "^[a-z_]+\\.[a-z_]+$"
+                      },
+                      "description": "Catalog names of the events that the installation never takes."
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The product analytics policy that the browser follows, or null when the operator did not turn analytics on."
             }
           }
         }

@@ -564,6 +564,20 @@ export type AnalyticsBatch = {
 };
 
 /**
+ * The product analytics events that the installation takes. The browser sends no event of a lower priority and no event in the list of disabled events.
+ */
+export type AnalyticsPolicy = {
+    /**
+     * The lowest priority that the installation takes. p0 is the highest.
+     */
+    minPriority: 'p0' | 'p1' | 'p2' | 'p3';
+    /**
+     * Catalog names of the events that the installation never takes.
+     */
+    disabledEvents: Array<string>;
+};
+
+/**
  * One key of the account. No secret or digest is included.
  */
 export type ApiKey = {
@@ -10513,6 +10527,10 @@ export type GetSetupStatusResponses = {
          * The terms and the privacy notice, or null when the installation names none (record 0120).
          */
         legalDocuments: LegalDocuments | null;
+        /**
+         * The product analytics policy that the browser follows, or null when the operator did not turn analytics on.
+         */
+        analytics: AnalyticsPolicy | null;
     };
 };
 
