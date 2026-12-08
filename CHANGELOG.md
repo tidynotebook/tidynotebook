@@ -7,9 +7,25 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.36.0 - 2026-12-09
+
+### Added
+
+- Add an optional Cloudflare Turnstile check to open sign-up. With `NOTESAPP_SIGNUP_TURNSTILE=on`, `NOTESAPP_TURNSTILE_SITE_KEY` and `NOTESAPP_TURNSTILE_SECRET_KEY` (or `NOTESAPP_TURNSTILE_SECRET_KEY_FILE`), the sign-up form shows the check, and the server refuses a sign-up without a valid token with `403 human_check_failed`. `getSetupStatus` states `turnstileSiteKey`, or null when the check is off. ([PR 893](https://github.com/tidynotebook/tidynotebook/pull/893))
+- Add separate limits for sign-up, sign-in, password reset requests and the messages that a person with no session causes to one address. Each limit has a `_MAX` and a `_WINDOW_S` setting: `NOTESAPP_SIGNUP_RATE_LIMIT_*`, `NOTESAPP_SIGNIN_RATE_LIMIT_*`, `NOTESAPP_PASSWORD_RESET_RATE_LIMIT_*` and `NOTESAPP_ADDRESS_MAIL_LIMIT_*`. ([PR 894](https://github.com/tidynotebook/tidynotebook/pull/894))
+- Add an optional sign-in limit for each account address, for all client addresses together, with `NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_MAX` and `NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S`. Over the limit, sign-in answers `429 rate_limited`. ([PR 894](https://github.com/tidynotebook/tidynotebook/pull/894))
+- Log the event `mail.budget_exhausted` when a mail budget stops a message, with the scope `address` or `signup_day`, and the event `edge.proof_refused` when the edge gate refuses a request, with the listener and the route template. The records never name an address, a proof or a secret. ([PR 896](https://github.com/tidynotebook/tidynotebook/pull/896))
+
 ### Changed
 
+- Open sign-up makes no account for another spelling of the mailbox of an existing account. For Gmail, dots and a `+` tag do not change the mailbox. For Outlook, Hotmail, Live, MSN, iCloud, Fastmail and Proton, a `+` tag does not change the mailbox. The answer is the same as for every other address, and the existing account gets the current "an account already exists" message. Existing accounts do not change. ([PR 895](https://github.com/tidynotebook/tidynotebook/pull/895))
 - Name the PostgreSQL image in `docker-compose.yml` by its major version tag and digest, `postgres:18@sha256:...`. The image is the same as before. The first `docker compose up` after the update creates the PostgreSQL container again, so the database stops for a short time. The data volume stays. ([PR 889](https://github.com/tidynotebook/tidynotebook/pull/889))
+- Update Better Auth to 1.7.30. ([PR 888](https://github.com/tidynotebook/tidynotebook/pull/888))
+
+### Operator changes
+
+- The new settings are optional. An installation that does not set them keeps its current behavior: the Turnstile check and the account sign-in limit are off, the route limits use `NOTESAPP_RATE_LIMIT_MAX` in `NOTESAPP_RATE_LIMIT_WINDOW_S`, and the address mail limit is 3 messages an hour. To roll back, remove the settings. ([PR 893](https://github.com/tidynotebook/tidynotebook/pull/893)) ([PR 894](https://github.com/tidynotebook/tidynotebook/pull/894))
+- The Turnstile check loads a script from `https://challenges.cloudflare.com` only when it is on. Add the served host names to the widget in the Cloudflare dashboard before you turn it on. ([PR 893](https://github.com/tidynotebook/tidynotebook/pull/893))
 
 ## 0.35.15 - 2026-12-08
 
