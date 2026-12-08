@@ -97,7 +97,10 @@ import {
 } from './support/database.ts';
 import { importArchive } from './support/import.ts';
 import { readArchive, storedArchive } from './support/zip.ts';
-import { archiveDiagnostics } from './support/archive-diagnostics.ts';
+import {
+  archiveDiagnostics,
+  exportCalls,
+} from './support/archive-diagnostics.ts';
 import { startTestServer } from './support/server.ts';
 import { signInForSetup } from './support/session.ts';
 
@@ -192,7 +195,7 @@ const server = await startTestServer({
     createHandlers(value, undefined, {
       store: identity,
       content,
-      attachments,
+      attachments: diagnostics.calls(attachments, exportCalls),
       archiveJobs,
     }),
   identity: adapter.resolver,

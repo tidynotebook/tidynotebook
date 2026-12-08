@@ -12,6 +12,14 @@ import pg from 'pg';
 import type { CoordinationHandle } from '@notesapp/storage-server';
 import { LogRecorder } from './server.ts';
 
+/** The database calls of an export before and during its download. */
+export const exportCalls = [
+  'permitArchiveRead',
+  'archivePlan',
+  'taskArchive',
+  'readArchiveNotes',
+] as const;
+
 type Release = {
   readonly id: string;
   readonly ms: number;
@@ -28,6 +36,11 @@ export type ArchiveDiagnostics = {
   >(
     handle: T,
   ) => T;
+  /**
+   * Wraps a store so each call of the named methods is recorded with its
+   * duration and its PostgreSQL error code.
+   */
+  readonly calls: <T extends object>(handle: T, names: readonly string[]) => T;
   /** A JSON report of the archive state, for an assertion message. */
   readonly report: (label: string, answer?: unknown) => Promise<string>;
   readonly close: () => Promise<void>;
@@ -37,6 +50,8 @@ export function archiveDiagnostics(migrationUrl: string): ArchiveDiagnostics {
   const admin = new pg.Pool({ connectionString: migrationUrl, max: 1 });
   const logStream = new LogRecorder();
   const releases: Promise<Release>[] = [];
+  const calls: { name: string; atMs: number; ms: number; error?: string }[] =
+    [];
   const startedAt = performance.now();
 
   async function jobRowExists(id: string): Promise<boolean | 'unknown'> {
@@ -59,8 +74,47 @@ export function archiveDiagnostics(migrationUrl: string): ArchiveDiagnostics {
     }
   }
 
+  function describe(error: unknown): string {
+    if (!(error instanceof Error)) return JSON.stringify(error);
+    const code: unknown = Object.entries(error).find(
+      ([key]) => key === 'code',
+    )?.[1];
+    return `${error.name}${typeof code === 'string' ? ` ${code}` : ''}: ${error.message}`;
+  }
+
   return {
     logStream,
+    // A proxy reads each method at call time, so a test mock still applies.
+    calls: (handle, names) =>
+      new Proxy(handle, {
+        get(target, property, receiver) {
+          const value: unknown = Reflect.get(target, property, receiver);
+          if (
+            typeof property !== 'string' ||
+            !names.includes(property) ||
+            typeof value !== 'function'
+          )
+            return value;
+          return async (...args: unknown[]) => {
+            const callStart = performance.now();
+            const record = (error?: unknown) =>
+              calls.push({
+                name: property,
+                atMs: Math.round(callStart - startedAt),
+                ms: Math.round(performance.now() - callStart),
+                ...(error === undefined ? {} : { error: describe(error) }),
+              });
+            try {
+              const result: unknown = await Reflect.apply(value, target, args);
+              record();
+              return result;
+            } catch (error) {
+              record(error);
+              throw error;
+            }
+          };
+        },
+      }),
     // A proxy reads each method at call time, so a test that mocks a method
     // of the handle still reaches the archive jobs. The row check runs after
     // the release returns and does not delay its caller.
@@ -122,6 +176,7 @@ export function archiveDiagnostics(migrationUrl: string): ArchiveDiagnostics {
              and state <> 'idle'`,
         ),
         releases: await Promise.all(releases.slice(-8)),
+        calls: calls.slice(-12),
         warnings,
       });
     },
