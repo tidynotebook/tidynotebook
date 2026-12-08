@@ -85,10 +85,13 @@ await test('a run erases every queued workspace in batches', async () => {
   );
   const { events, report } = recorder();
 
-  await runWorkspaceErasure(
-    store,
-    report,
-    options(() => now),
+  assert.equal(
+    await runWorkspaceErasure(
+      store,
+      report,
+      options(() => now),
+    ),
+    'completed',
   );
 
   assert.deepEqual(store.calls, ['a', 'a', 'a', 'b']);
@@ -120,10 +123,13 @@ await test('a failed batch is counted with its class and not its message', async
   const store = fakeStore(new Map([['a', 1]]), now, new Set(['a']));
   const { events, report } = recorder();
 
-  await runWorkspaceErasure(
-    store,
-    report,
-    options(() => now),
+  assert.equal(
+    await runWorkspaceErasure(
+      store,
+      report,
+      options(() => now),
+    ),
+    'failed',
   );
 
   assert.deepEqual(events, [

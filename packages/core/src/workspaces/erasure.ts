@@ -67,6 +67,9 @@ export function erasureErrorClass(error: unknown): string {
   return typeof error;
 }
 
+/** `failed` when a batch failed and was recorded, so the run did not complete. */
+export type WorkspaceErasureOutcome = 'completed' | 'failed';
+
 /**
  * Erases queued workspaces until the queue is empty or the budget is spent.
  *
@@ -78,7 +81,7 @@ export async function runWorkspaceErasure(
   store: WorkspaceErasureStore,
   report: WorkspaceErasureReport,
   options: WorkspaceErasureOptions = defaultWorkspaceErasureOptions,
-): Promise<void> {
+): Promise<WorkspaceErasureOutcome> {
   const started = options.now().getTime();
   let last: { queued: number; oldestRequestedAt: Date | null } | undefined;
   const finish = () => {
@@ -113,7 +116,7 @@ export async function runWorkspaceErasure(
       options.now().getTime() - started >= options.budgetMs
     ) {
       finish();
-      return;
+      return 'completed';
     }
     try {
       await store.eraseWorkspaceBatch(queue.nextWorkspaceId, options.batchRows);
@@ -125,7 +128,7 @@ export async function runWorkspaceErasure(
         report.failed(erasureErrorClass(error), attempts);
         finish();
       }
-      return;
+      return 'failed';
     }
   }
 }

@@ -424,6 +424,7 @@ export {
   runWorkspaceErasure,
   workspaceErasureBoundMs,
   type WorkspaceErasureOptions,
+  type WorkspaceErasureOutcome,
   type WorkspaceErasureQueue,
   type WorkspaceErasureReport,
   type WorkspaceErasureStore,

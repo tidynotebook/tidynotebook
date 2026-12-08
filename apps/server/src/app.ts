@@ -146,6 +146,7 @@ import {
   createWorkspaceErasure,
   workspaceErasureIntervalMs,
 } from './jobs/workspace-erasure.ts';
+import { runMaintenanceJob } from './jobs/maintenance-run.ts';
 import { createServerLogger, errorName } from './logging.ts';
 import { createAnalytics, laterLogger } from './analytics/index.ts';
 import { telemetry } from './telemetry.ts';
@@ -1428,21 +1429,16 @@ async function composeApp(
   ): Promise<void> => {
     for (const job of jobs) {
       if (cleanupStopped) return;
-      await withJobContext(job.name, async () => {
-        const started = performance.now();
-        try {
-          await coordination.runExclusive(job.name, async () => {
-            if (!cleanupStopped) await job.run();
-          });
-          logger.emit('maintenance.completed', {
-            job: job.name,
-            durationMs: Math.round(performance.now() - started),
-          });
-        } catch (failure) {
-          logger.emit('maintenance.failed', { job: job.name });
-          reportFailure(failure);
-        }
-      });
+      await withJobContext(job.name, () =>
+        runMaintenanceJob(
+          job.name,
+          (run) => coordination.runExclusive(job.name, run),
+          job.run,
+          logger,
+          () => cleanupStopped,
+          reportFailure,
+        ),
+      );
     }
   };
   const cleanupTimer = setInterval(
@@ -1460,20 +1456,15 @@ async function composeApp(
   let erasureRunning: Promise<unknown> | undefined;
   const erasureTimer = setInterval(() => {
     if (cleanupStopped || erasureRunning) return;
-    erasureRunning = withJobContext('workspace-erasure', async () => {
-      const started = performance.now();
-      try {
-        await coordination.runExclusive('workspace-erasure', async () => {
-          if (!cleanupStopped) await eraseWorkspaces();
-        });
-        logger.emit('maintenance.completed', {
-          job: 'workspace-erasure',
-          durationMs: Math.round(performance.now() - started),
-        });
-      } catch {
-        logger.emit('maintenance.failed', { job: 'workspace-erasure' });
-      }
-    }).finally(() => {
+    erasureRunning = withJobContext('workspace-erasure', () =>
+      runMaintenanceJob(
+        'workspace-erasure',
+        (run) => coordination.runExclusive('workspace-erasure', run),
+        eraseWorkspaces,
+        logger,
+        () => cleanupStopped,
+      ),
+    ).finally(() => {
       erasureRunning = undefined;
     });
   }, workspaceErasureIntervalMs);
