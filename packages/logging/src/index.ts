@@ -161,6 +161,24 @@ export type LogEventFields = {
   readonly 'auth.breach_check_unavailable': Record<string, never>;
   readonly 'auth.failed': { readonly source: 'better-auth' };
   readonly 'auth.sign_up_mail_failed': Record<string, never>;
+  /**
+   * A mail budget was used up, so the server did not send one message
+   * (records 0121 and 0141). `address` is the hourly budget of one address
+   * and `signup_day` is the daily sign-up budget of a hosted installation.
+   * The record never names the address.
+   */
+  readonly 'mail.budget_exhausted': {
+    readonly scope: 'address' | 'signup_day';
+  };
+  /**
+   * The edge gate refused a request that did not come through the edge. The
+   * record names the listener and the route template, and never the proof
+   * or a secret.
+   */
+  readonly 'edge.proof_refused': {
+    readonly listener: 'public' | 'operator';
+    readonly route: string;
+  };
   /** A welcome note stays pending. No error message or note data is logged. */
   readonly 'welcome_note.failed': { readonly code: string };
   readonly 'welcome_note.refused': { readonly code: string };
@@ -262,6 +280,8 @@ export const logEventCatalog = {
   'auth.breach_check_unavailable': { level: 'warn', fields: [] },
   'auth.failed': { level: 'error', fields: ['source'] },
   'auth.sign_up_mail_failed': { level: 'error', fields: [] },
+  'mail.budget_exhausted': { level: 'warn', fields: ['scope'] },
+  'edge.proof_refused': { level: 'warn', fields: ['listener', 'route'] },
   'welcome_note.failed': { level: 'error', fields: ['code'] },
   'welcome_note.refused': { level: 'warn', fields: ['code'] },
   'analytics.event': {
