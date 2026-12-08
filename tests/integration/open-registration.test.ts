@@ -1598,7 +1598,7 @@ await test('a display name that the contract refuses gets one answer for every a
 await test('a failed password write leaves no pending user', async (t) => {
   const email = `credential-failed-${randomUUID()}@notes.invalid`;
   const password = 'credential-password-123456';
-  const query = pg.Client.prototype.query;
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
   assert.ok(typeof query === 'function');
   let failed = false;
   const stopped = t.mock.method(
