@@ -6,11 +6,57 @@
  * release of an archive job reservation, and the job rows, the database
  * sessions and the server warnings at the moment of a failure, so that the
  * assertion message of one failed CI run names the cause. They change no
- * result and no assertion.
+ * result and no assertion. A report runs only when its assertion fails, and
+ * it carries IDs, states, timings and error codes, not request bodies or
+ * note text.
  */
 import pg from 'pg';
 import type { CoordinationHandle } from '@notesapp/storage-server';
 import { LogRecorder } from './server.ts';
+import { setupDiagnostics } from './session.ts';
+
+/**
+ * Keeps the server log for a report. With NOTESAPP_TEST_DIAGNOSTICS=1 it
+ * also writes each line to stderr, as the server did before it had a
+ * recorder.
+ */
+class ReportLog extends LogRecorder {
+  override write(line: string): void {
+    super.write(line);
+    if (setupDiagnostics) process.stderr.write(line);
+  }
+}
+
+/** One JSON log line as a record, or nothing for a line that is not JSON. */
+function parsedLine(line: string): Record<string, unknown>[] {
+  try {
+    const parsed: unknown = JSON.parse(line);
+    return parsed !== null && typeof parsed === 'object'
+      ? [Object.fromEntries(Object.entries(parsed))]
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The level, message and error identity of one warning, without its data. */
+function warningSummary(record: Record<string, unknown>): unknown {
+  const err: unknown = record.err;
+  const error =
+    err !== null && typeof err === 'object'
+      ? Object.fromEntries(
+          Object.entries(err).filter(([key]) =>
+            ['type', 'code', 'name'].includes(key),
+          ),
+        )
+      : undefined;
+  return {
+    level: record.level,
+    time: record.time,
+    msg: typeof record.msg === 'string' ? record.msg.slice(0, 200) : undefined,
+    ...(error === undefined ? {} : { error }),
+  };
+}
 
 /** The database calls of an export before and during its download. */
 export const exportCalls = [
@@ -48,7 +94,7 @@ export type ArchiveDiagnostics = {
 
 export function archiveDiagnostics(migrationUrl: string): ArchiveDiagnostics {
   const admin = new pg.Pool({ connectionString: migrationUrl, max: 1 });
-  const logStream = new LogRecorder();
+  const logStream = new ReportLog();
   const releases: Promise<Release>[] = [];
   const calls: { name: string; atMs: number; ms: number; error?: string }[] =
     [];
@@ -155,9 +201,12 @@ export function archiveDiagnostics(migrationUrl: string): ArchiveDiagnostics {
       }),
     async report(label, answer) {
       const warnings = logStream.lines
-        .filter((line) => /"level":(?:[4-9]\d)/.test(line))
+        .flatMap(parsedLine)
+        .filter(
+          (record) => typeof record.level === 'number' && record.level >= 40,
+        )
         .slice(-15)
-        .map((line) => line.slice(0, 600));
+        .map(warningSummary);
       return JSON.stringify({
         label,
         atMs: Math.round(performance.now() - startedAt),
