@@ -40,7 +40,7 @@
     "@lezer/highlight": "catalog:",
     "@types/hast": "3.0.5",
     "@types/mdast": "catalog:",
-    "hast-util-raw": "9.2.1",
+    "hast-util-raw": "9.2.2",
     "katex": "catalog:",
     "mdast-util-gfm-autolink-literal": "2.1.2",
     "mdast-util-to-string": "4.0.0",
