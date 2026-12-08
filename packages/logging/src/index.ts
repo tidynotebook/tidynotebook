@@ -38,7 +38,8 @@ export type MaintenanceJob =
   | 'sender'
   | 'removals'
   | 'oauth-clients'
-  | 'usage';
+  | 'usage'
+  | 'workspace-erasure';
 
 /** Fields accepted by each event. */
 /** A cleanup step of an import that can fail after the import answered. */
@@ -96,6 +97,24 @@ export type LogEventFields = {
   readonly 'maintenance.completed': {
     readonly job: MaintenanceJob;
     readonly durationMs: number;
+  };
+  /**
+   * The queue of workspace erasures after one run of the erase job. The age
+   * is the metric `workspace_erasure_queue_age_seconds`.
+   */
+  readonly 'workspace.erasure.queue': {
+    readonly queued: number;
+    readonly oldestAgeSeconds: number;
+  };
+  /** A queued erasure is older than the bound that the privacy notice names. */
+  readonly 'workspace.erasure.overdue': {
+    readonly oldestAgeSeconds: number;
+    readonly boundSeconds: number;
+  };
+  /** One erase batch failed. The class names the failure without its text. */
+  readonly 'workspace.erasure.failed': {
+    readonly errorClass: string;
+    readonly attempts: number;
   };
   readonly 'notifications.health': {
     readonly overdueSchedules: number;
@@ -175,6 +194,18 @@ export const logEventCatalog = {
   },
   'archive.backend_recovery': { level: 'warn', fields: ['pending'] },
   'maintenance.failed': { level: 'error', fields: ['job'] },
+  'workspace.erasure.queue': {
+    level: 'info',
+    fields: ['queued', 'oldestAgeSeconds'],
+  },
+  'workspace.erasure.overdue': {
+    level: 'error',
+    fields: ['oldestAgeSeconds', 'boundSeconds'],
+  },
+  'workspace.erasure.failed': {
+    level: 'error',
+    fields: ['errorClass', 'attempts'],
+  },
   'maintenance.completed': { level: 'info', fields: ['job', 'durationMs'] },
   'database.query_failed': { level: 'warn', fields: ['pool', 'kind'] },
   'database.checkout_failed': {

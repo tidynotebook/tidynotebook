@@ -62,6 +62,7 @@ import {
 import {
   changeset,
   createDisposableDatabase,
+  eraseQueuedWorkspaces,
   memberActor,
   openSession,
   revision,
@@ -405,6 +406,8 @@ await test('a member who leaves takes their settings, and the workspace takes th
 
   const removed = await deleteWorkspace(identity, aliceActor, shared);
   assert.equal(removed.ok, true, JSON.stringify(removed));
+  // The settings go with the memberships, which the erase removes.
+  await eraseQueuedWorkspaces(database.migrationUrl);
   assert.deepEqual(await rowsOf(shared), []);
 });
 

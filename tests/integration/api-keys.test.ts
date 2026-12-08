@@ -14,6 +14,7 @@ import {
   createOwner,
   createWorkspace,
   deleteFile,
+  deleteWorkspace,
   getAccount,
   getFile,
   listApiKeys,
@@ -396,6 +397,48 @@ await test('keys and notes stay within their account and revocation takes effect
         .response,
     ).status,
     401,
+  );
+});
+
+await test('a key loses a deleted workspace at the delete request, before its erasure', async () => {
+  const person = await newPerson();
+  const key = await keyFor(person.headers);
+  const bearer = { authorization: `Bearer ${key.token}` };
+  const workspace = await createWorkspace({
+    headers: bearer,
+    body: { name: 'Doomed by key' },
+  });
+  assert.ok(workspace.data);
+  const workspaceId = workspace.data.workspaceId;
+  assert.equal(
+    responseOf(
+      (await listFiles({ headers: bearer, path: { workspaceId } })).response,
+    ).status,
+    200,
+  );
+
+  const deleted = await deleteWorkspace({
+    headers: bearer,
+    path: { workspaceId },
+  });
+  assert.equal(
+    responseOf(deleted.response).status,
+    200,
+    JSON.stringify(deleted.error),
+  );
+
+  // The rows wait for the erase job, and the key already reads nothing.
+  assert.equal(
+    responseOf(
+      (await listFiles({ headers: bearer, path: { workspaceId } })).response,
+    ).status,
+    404,
+  );
+  assert.equal(
+    (await listWorkspaces({ headers: bearer })).data?.workspaces.some(
+      (entry) => entry.workspaceId === workspaceId,
+    ),
+    false,
   );
 });
 

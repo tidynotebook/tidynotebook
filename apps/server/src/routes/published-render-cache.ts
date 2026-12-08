@@ -11,7 +11,9 @@
  * which carry the token and the ticket. `publishedRenderKey` digests exactly
  * those, so a new revision, a note added to a folder or a new ticket renders
  * again, and nothing else does. The cache holds a bounded count of bodies and
- * a bounded count of characters, and it drops the oldest first.
+ * a bounded count of characters, and it drops the oldest first. A body also
+ * goes after a fixed time, so the text of a deleted workspace or a revoked
+ * link leaves the memory of the server well within the erase bound.
  */
 import { createHash } from 'node:crypto';
 
@@ -21,7 +23,12 @@ export type RenderCacheBounds = {
   readonly entries: number;
   /** The most characters that the kept bodies hold together. */
   readonly characters: number;
+  /** How long one body is kept after its render. */
+  readonly maxAgeMs?: number;
 };
+
+/** How long a rendered body is kept when the bounds do not say. */
+export const renderCacheMaxAgeMs = 60 * 60 * 1000;
 
 /** The bounds of the cache of the reader path. */
 export const publishedRenderCacheBounds: RenderCacheBounds = {
@@ -41,29 +48,55 @@ export type RenderCache = {
 };
 
 /** Builds one bounded cache that drops its oldest body first. */
-export function createRenderCache(bounds: RenderCacheBounds): RenderCache {
-  const kept = new Map<string, string>();
+export function createRenderCache(
+  bounds: RenderCacheBounds,
+  now: () => number = () => performance.now(),
+): RenderCache {
+  const maxAgeMs = bounds.maxAgeMs ?? renderCacheMaxAgeMs;
+  const kept = new Map<string, { body: string; renderedAt: number }>();
   let characters = 0;
+  const drop = (key: string, body: string) => {
+    kept.delete(key);
+    characters -= body.length;
+  };
+  let timer: NodeJS.Timeout | undefined;
+  // One timer waits for the next expiry, so no body outlives its limit.
+  const dropExpired = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    const oldest = now() - maxAgeMs;
+    let next = Infinity;
+    for (const [key, entry] of kept) {
+      if (entry.renderedAt <= oldest) drop(key, entry.body);
+      else next = Math.min(next, entry.renderedAt + maxAgeMs);
+    }
+    if (next !== Infinity)
+      timer = setTimeout(dropExpired, Math.max(0, next - now())).unref();
+  };
   return {
     body: async (key, render) => {
+      dropExpired();
       const found = kept.get(key);
       if (found !== undefined) {
         // A body that is read again becomes the newest one.
         kept.delete(key);
         kept.set(key, found);
-        return found;
+        return found.body;
       }
+      const renderedAt = now();
       const body = await render();
       // A body larger than the whole budget is answered and never kept.
       if (body.length > bounds.characters) return body;
-      kept.set(key, body);
+      const replaced = kept.get(key);
+      if (replaced !== undefined) drop(key, replaced.body);
+      kept.set(key, { body, renderedAt });
       characters += body.length;
       for (const [oldest, value] of kept) {
         if (kept.size <= bounds.entries && characters <= bounds.characters)
           break;
-        kept.delete(oldest);
-        characters -= value.length;
+        drop(oldest, value.body);
       }
+      if (timer === undefined) dropExpired();
       return body;
     },
     size: () => kept.size,
