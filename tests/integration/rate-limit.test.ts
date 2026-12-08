@@ -145,7 +145,7 @@ await test('each route limit and the account limit of a sign-in apply on their o
           url: '/api/auth/request-password-reset',
           headers: {
             host: '127.0.0.1',
-          origin: 'http://127.0.0.1',
+            origin: 'http://127.0.0.1',
             'x-forwarded-for': '198.51.100.20',
             'content-type': 'application/json',
           },
@@ -162,7 +162,7 @@ await test('each route limit and the account limit of a sign-in apply on their o
           url: '/api/registrations/challenge',
           headers: {
             host: '127.0.0.1',
-          origin: 'http://127.0.0.1',
+            origin: 'http://127.0.0.1',
             'x-forwarded-for': '198.51.100.30',
           },
         })
