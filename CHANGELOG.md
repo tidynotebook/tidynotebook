@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Changed
+
+- Name the PostgreSQL image in `docker-compose.yml` by its major version tag and digest, `postgres:18@sha256:...`. The image is the same as before. The first `docker compose up` after the update creates the PostgreSQL container again, so the database stops for a short time. The data volume stays. ([PR 889](https://github.com/tidynotebook/tidynotebook/pull/889))
+
 ## 0.35.15 - 2026-12-08
 
 ### Added
