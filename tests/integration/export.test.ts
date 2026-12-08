@@ -107,6 +107,10 @@ import {
   type KeyLookup,
 } from './support/query-plans.ts';
 import { readArchive, storedArchive } from './support/zip.ts';
+import {
+  archiveDiagnostics,
+  exportCalls,
+} from './support/archive-diagnostics.ts';
 import { startTestServer } from './support/server.ts';
 import { signInForSetup } from './support/session.ts';
 
@@ -135,6 +139,7 @@ const metadataPaths = [
   '.tidynotebook/tasks.json',
 ];
 const database = await createDisposableDatabase();
+const diagnostics = archiveDiagnostics(database.migrationUrl);
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-export-test-'));
 const identity = openIdentityStore(database.runtimeUrl);
 const content = openWorkspaceStore(
@@ -169,7 +174,7 @@ function environment(): Record<string, string> {
     NOTESAPP_STORAGE_ROOT: storageRoot,
     NOTESAPP_AUTH_SECRET: 'export-test-secret-value-0123456789abcdef',
     NOTESAPP_ADDITIONAL_ORIGINS: 'http://localhost',
-    NOTESAPP_LOG_LEVEL: 'silent',
+    NOTESAPP_LOG_LEVEL: 'warn',
     NOTESAPP_MAX_BODY_BYTES: '8388608',
     NOTESAPP_MAX_HEADER_BYTES: '16384',
     NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
@@ -191,18 +196,21 @@ const adapter = createIdentityAdapter({
   identity,
   servedOrigins: config.servedOrigins,
 });
-const archiveJobs = coordinatedArchiveJobs(coordination);
+const archiveJobs = coordinatedArchiveJobs(
+  diagnostics.coordination(coordination),
+);
 const server = await startTestServer({
   environment: environment(),
   handlers: (value) =>
     createHandlers(value, undefined, {
       store: identity,
       content,
-      attachments,
+      attachments: diagnostics.calls(attachments, exportCalls),
       archiveJobs,
     }),
   identity: adapter.resolver,
   protocols: [createAuthProtocol(config, auth.auth)],
+  logStream: diagnostics.logStream,
 });
 configureClient(server.baseUrl, undefined);
 
@@ -2026,16 +2034,19 @@ await test('an export of more than 1000 notes imports back whole', async (t) => 
     attachments: 0,
     skipped: { files: 0, kinds: [] },
   });
-  const roundTrip = readArchive(
-    await archiveBytes(
-      (
-        await exportWorkspace({
-          headers: browser(cookie),
-          path: { workspaceId: targetId },
-        })
-      ).data,
-    ),
+  const roundTripExport = await exportWorkspace({
+    headers: browser(cookie),
+    path: { workspaceId: targetId },
+  });
+  const roundTripStatus = responseOf(roundTripExport.response).status;
+  assert.equal(
+    roundTripStatus,
+    200,
+    roundTripStatus === 200
+      ? undefined
+      : await diagnostics.report('round trip export', roundTripExport.error),
   );
+  const roundTrip = readArchive(await archiveBytes(roundTripExport.data));
   assert.deepEqual([...roundTrip.keys()].sort(), [...entries.keys()].sort());
   assert.equal(
     roundTrip.get(`folder-3/note-${String(count - 7)}.md`)?.toString('utf8'),
@@ -3212,5 +3223,6 @@ await attachments.close();
 await coordination.close();
 await content.close();
 await identity.close();
+await diagnostics.close();
 await rm(storageRoot, { recursive: true, force: true });
 await database.destroy();
