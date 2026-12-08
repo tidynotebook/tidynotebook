@@ -1865,8 +1865,12 @@ await test('a Turnstile check that is on refuses a sign-up without a passing tok
     },
   );
   try {
-    const headers = { origin: 'http://127.0.0.1' };
-    const status = await served.inject({ method: 'GET', url: '/api/setup' });
+    const headers = { host: '127.0.0.1', origin: 'http://127.0.0.1' };
+    const status = await served.inject({
+      method: 'GET',
+      url: '/api/setup',
+      headers,
+    });
     assert.equal(
       status.json<{ turnstileSiteKey: unknown }>().turnstileSiteKey,
       '1x00000000000000000000AA',
