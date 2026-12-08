@@ -97,6 +97,19 @@ await test('a captured event leaves with a pseudonym and catalog facts', async (
   await recorder.close();
 });
 
+await test('a recorded event keeps the time that its key came from', async () => {
+  const { recorder, sent } = harness();
+  recorder.record(
+    { accountId: alice },
+    { name: 'note.edited', properties: { client: 'web' } },
+    'edit:w1:n1:0',
+    new Date('2026-12-08T09:59:59.999Z'),
+  );
+  await recorder.flush();
+  assert.equal(sent[0]?.[0]?.timestamp, '2026-12-08T09:59:59.999Z');
+  await recorder.close();
+});
+
 await test('an account that refused and a request with DNT send nothing', async () => {
   const { recorder, sent } = harness({ refused: [bob] });
   recorder.capture({ accountId: bob }, 'workspace.created', {});

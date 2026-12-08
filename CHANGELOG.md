@@ -13,6 +13,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Close the task details beside the list with a click on an empty part of the list.
 - Turn product analytics off for an account through the API with `usageAnalytics` in the account preferences. It is on by default. The preferences also state `usageAnalyticsPeriod`, the id of the current consent period. The Settings switch comes in a later release. The server sends usage events only when its operator turns analytics on, and a self-hosted installation keeps it off by default. ([PR 864](https://github.com/tidynotebook/tidynotebook/pull/864))
 - Send client data to the server at `POST /api/ingest`, one typed batch for each request. The first kind is `analytics`. The server checks each event against the catalog, and stops every event of a request with Do Not Track or Global Privacy Control. ([PR 864](https://github.com/tidynotebook/tidynotebook/pull/864))
+- Record usage events on the server when an installation turns product analytics on: sign-up, sign-in, the trial, daily activity of the web app, MCP and the API, assistant tool calls, and a table of operations such as a completed task. A note edit counts at most once for each note and hour. The events hold only fixed facts, such as a role or a count range, and never names, content or addresses. ([PR 865](https://github.com/tidynotebook/tidynotebook/pull/865))
 
 ### Fixed
 

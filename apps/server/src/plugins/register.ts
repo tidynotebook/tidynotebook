@@ -160,12 +160,29 @@ export type HandlerResult = {
   readonly mediaType: string;
   readonly body: unknown;
   readonly headers?: readonly (readonly [string, string])[];
+  /**
+   * Set when the answer repeats a stored outcome, such as a mutation receipt
+   * or a saved import result, so the request committed nothing new. It never
+   * leaves the server.
+   */
+  readonly replayed?: true;
 };
 
 /** An answer with no body, for a status that the operation declares empty. */
 export function noContent(status: number): HandlerResult {
   return { status, mediaType: '', body: undefined };
 }
+
+/**
+ * Hears each answer of a contract handler, such as the analytics observer.
+ * It runs after the handler and before the answer leaves. A throw is caught,
+ * so an observer can never change or fail the answer.
+ */
+export type OperationObserver = (
+  id: OperationId,
+  request: FastifyRequest,
+  result: HandlerResult,
+) => void;
 
 /** Handler of one contract operation. */
 export type OperationHandler = (
@@ -625,6 +642,7 @@ export function registerOperations(
   limits: RouteBodyLimits,
   answered?: AnswerHook,
   oauthEnabled = false,
+  observe?: OperationObserver,
 ): void {
   checkRegistration(
     operations,
@@ -881,6 +899,11 @@ export function registerOperations(
             : undefined,
         );
         checkHandlerResult(request, operation.id, result);
+        try {
+          observe?.(operation.id, request, result);
+        } catch {
+          // An observer is never part of the answer.
+        }
         reply.status(result.status);
         for (const [name, value] of result.headers ?? [])
           reply.header(name, value);

@@ -87,7 +87,7 @@ const database = await createDisposableDatabase();
 const root = await mkdtemp(join(tmpdir(), 'notesapp-mcp-'));
 const logs: string[] = [];
 const notices: unknown[][] = [];
-const config = loadServerConfig({
+const environment = {
   ...testEnvironment(root),
   NOTESAPP_DATABASE_URL: database.runtimeUrl,
   NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
@@ -97,7 +97,8 @@ const config = loadServerConfig({
   NOTESAPP_MAX_BODY_BYTES: '8192',
   NOTESAPP_RATE_LIMIT_MAX: '2000',
   NOTESAPP_LOG_LEVEL: 'warn',
-});
+};
+const config = loadServerConfig(environment);
 const mcpTools = createMcpTools('http://pages.notes.invalid');
 await bootstrapOwner({
   config,
@@ -4562,6 +4563,52 @@ try {
       ),
       /Check your access/,
     );
+  });
+  await test('MCP tool calls with DNT or GPC record no analytics event', async () => {
+    // Each request runs on a fresh server, and closing it flushes the
+    // recorder into the log, so each request shows its own events.
+    const eventsOf = async (
+      privacy: Record<string, string>,
+    ): Promise<string[]> => {
+      const lines: string[] = [];
+      const tracked = await createApp(
+        loadServerConfig({
+          ...environment,
+          NOTESAPP_ANALYTICS: 'log',
+          NOTESAPP_ANALYTICS_ID_KEY: 'mcp-analytics-pseudonym-key-0123456789',
+          NOTESAPP_LOG_LEVEL: 'info',
+        }),
+        { logStream: { write: (line) => lines.push(line) } },
+      );
+      try {
+        const answer = await tracked.inject({
+          method: 'POST',
+          url: '/mcp',
+          headers: {
+            ...modernHeaders('tools/call', read, 'list_workspaces'),
+            ...privacy,
+          },
+          payload: modern('tools/call', {
+            name: 'list_workspaces',
+            arguments: {},
+          }),
+        });
+        assert.equal(answer.statusCode, 200, answer.body);
+      } finally {
+        await tracked.close();
+      }
+      return lines.flatMap((line) => {
+        const record = object(JSON.parse(line));
+        return record.event === 'analytics.event' ? [String(record.name)] : [];
+      });
+    };
+    for (const privacy of [{ dnt: '1' }, { 'sec-gpc': '1' }])
+      assert.deepEqual(await eventsOf(privacy), [], JSON.stringify(privacy));
+    // The control call with no privacy signal records its tool and activity.
+    assert.deepEqual((await eventsOf({})).sort(), [
+      'account.active',
+      'assistant.tool_called',
+    ]);
   });
   await test('no SDK notice or credential reaches a console or server log', () => {
     assert.deepEqual(notices, []);

@@ -158,6 +158,12 @@ import {
   withJobContext,
 } from './log-context.ts';
 import {
+  analyticsOperationObserver,
+  signInReporter,
+  toolCallListener,
+} from './analytics/observer.ts';
+import type { Analytics } from './analytics/recorder.ts';
+import {
   linkPreviewBlock,
   linkPreviewCardHref,
   linkPreviewPlaceholder,
@@ -313,6 +319,11 @@ function applicationShellOf(
 export type AppOptions = {
   /** Internal test composition. The production registry has no injected rows. */
   readonly mcpTools?: readonly McpTool[];
+  /**
+   * The product analytics recorder. Each successful operation of a signed
+   * in actor reports its events to it. Absent means analytics is off.
+   */
+  readonly analytics?: Analytics;
   /** One handler per contract operation id. */
   readonly handlers: HandlerMap;
   /** Injected safe CIMD transport for protocol integration tests. */
@@ -831,6 +842,9 @@ export async function createAppWithHandlers(
     config.limits,
     usage === undefined ? undefined : countAnswer(usage, separateExports),
     config.mcpOrigin !== null,
+    options.analytics === undefined
+      ? undefined
+      : analyticsOperationObserver(options.analytics),
   );
   return app;
 }
@@ -1062,10 +1076,20 @@ async function composeApp(
         );
   const authPool = createAuthPool(config);
   opened.push(() => authPool.end());
+  // The notice gateway and analytics write to the instance log, which
+  // exists only after the app is built.
+  const noticeLog: { logger?: ReturnType<typeof createServerLogger> } = {};
+  const analytics = createAnalytics(config.analytics, {
+    allowed: (accountIds, read) =>
+      identity.usageAnalyticsAllowedAccounts(accountIds, read),
+    logger: laterLogger(noticeLog),
+  });
+  opened.push(() => analytics.close());
   const authOptions: AuthOptions = {
     mail: strangerMail,
     allowSignUp: true,
     sessionAllowed: sessionAllowedBy(identity),
+    onSessionStarted: signInReporter(analytics, identity),
     log: (record) => sink.write?.(record),
     onBreachUnavailable: () => sink.breachUnavailable?.(),
     oauth: { attempts, pool: authPool },
@@ -1077,7 +1101,6 @@ async function composeApp(
   opened.push(() => auth.close());
   // The notice gateway of this process (record 0129). Its log sink is filled
   // once the instance exists, as the sinks above are.
-  const noticeLog: { logger?: ReturnType<typeof createServerLogger> } = {};
   const liveCluster = createLiveCluster({
     store: identity,
     noticeAccess: (sessionId, accountId) =>
@@ -1134,12 +1157,6 @@ async function composeApp(
       max: config.rateLimit.max,
     },
   });
-  const analytics = createAnalytics(config.analytics, {
-    allowed: (accountIds, read) =>
-      identity.usageAnalyticsAllowedAccounts(accountIds, read),
-    logger: laterLogger(noticeLog),
-  });
-  opened.push(() => analytics.close());
   const app: FastifyInstance = await createAppWithHandlers(config, {
     handlers: {
       ...createHandlers(config, probes, {
@@ -1213,6 +1230,7 @@ async function composeApp(
         content,
         servedOrigins: config.servedOrigins,
         newAccount: config.accounts,
+        analytics,
         open: {
           mail: signUpMail,
           origin: config.origin,
@@ -1273,6 +1291,7 @@ async function composeApp(
         identity,
         attempts,
         app: () => app,
+        onToolCalled: toolCallListener(analytics),
         ...(options?.mcpTools === undefined ? {} : { tools: options.mcpTools }),
       }),
       // A locked account keeps the identity operations of the library and
@@ -1303,6 +1322,7 @@ async function composeApp(
       : {}),
     attempts,
     usage,
+    analytics,
   });
   const logger = createServerLogger(app.log);
   noticeLog.logger = logger;

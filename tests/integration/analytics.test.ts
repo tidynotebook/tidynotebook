@@ -1,7 +1,8 @@
 /**
  * The product analytics ingest, against a real server and database.
  *
- * It proves that a browser event reaches the sink with a pseudonym, that the
+ * It proves that a sign-in and a request of the account are reported, that a
+ * browser event reaches the sink with a pseudonym, that the
  * account choice and the Do Not Track header stop events, that the stored
  * choice is read through its database function, and that a server with
  * analytics off answers 404.
@@ -18,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import {
   configureClient,
@@ -40,6 +42,7 @@ import {
   loadServerConfig,
   pseudonymOf,
   sessionAllowedBy,
+  signInReporter,
   type OutgoingEvent,
   type RecorderOptions,
   type ServerConfig,
@@ -119,7 +122,11 @@ const analytics = createAnalyticsRecorder({
 const authPool = createAuthPool(config);
 const auth = await createAuth(
   config,
-  { mail: null, sessionAllowed: sessionAllowedBy(identity) },
+  {
+    mail: null,
+    sessionAllowed: sessionAllowedBy(identity),
+    onSessionStarted: signInReporter(analytics, identity),
+  },
   authPool,
 );
 const adapter = createIdentityAdapter({
@@ -143,6 +150,7 @@ const start = (withAnalytics: boolean, shared = false) =>
       }),
     identity: adapter.resolver,
     protocols: [createAuthProtocol(config, auth.auth)],
+    ...(withAnalytics ? { analytics } : {}),
   });
 const server = await start(true);
 const offServer = await start(false);
@@ -162,6 +170,17 @@ const cookie = cookieHeader(
 const headers = { origin: 'http://127.0.0.1', cookie };
 const account = await getAccount({ headers });
 const accountId = account.data?.accountId ?? '';
+// The sign-in event comes after a lookup of its account, so it can arrive
+// before or after the activity of the first request. Wait for both.
+const setupEvents: OutgoingEvent[] = [];
+for (
+  const giveUp = Date.now() + 5_000;
+  setupEvents.length < 2 && Date.now() < giveUp;
+) {
+  await analytics.flush();
+  setupEvents.push(...sent.splice(0));
+  if (setupEvents.length < 2) await delay(20);
+}
 
 // The consent period that the browser saw in the preferences.
 let period = account.data?.preferences.usageAnalyticsPeriod ?? '';
@@ -173,6 +192,20 @@ const search = () =>
     name: 'search.performed',
     properties: { results: '2-10' },
   }) as const;
+
+await test('a sign-in and the first request of the day are reported', () => {
+  assert.deepEqual(
+    setupEvents
+      .map((event) => `${event.name} ${String(event.properties['client'])}`)
+      .sort(),
+    ['account.active web', 'account.signed_in undefined'],
+  );
+  assert.ok(
+    setupEvents.every(
+      (event) => event.distinctId === pseudonymOf(idKey, accountId),
+    ),
+  );
+});
 
 await test('a browser event reaches the sink with a pseudonym', async () => {
   const answer = await ingestClientBatch({
