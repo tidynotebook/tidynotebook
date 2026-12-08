@@ -13,7 +13,9 @@
 # else, and both services rotate their logs.
 services:
   postgres:
-    image: postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    # The tag holds the supported major version, so a Dependabot bump moves
+    # only the digest. A major upgrade is a separate task.
+    image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}

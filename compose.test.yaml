@@ -12,7 +12,9 @@
 # model. The passwords below are test values of a throwaway local service.
 services:
   postgres:
-    image: postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    # The tag holds the supported major version, so a Dependabot bump moves
+    # only the digest. A major upgrade is a separate task.
+    image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres_test
@@ -34,7 +36,7 @@ services:
   # service as they share PostgreSQL. The key pair is a test value of a
   # throwaway local service.
   minio:
-    image: cgr.dev/chainguard/minio@sha256:482c1279e6609a7e874c2e95f9de0968b33573c26cd12cf966fd343be0b83589
+    image: cgr.dev/chainguard/minio@sha256:b76ffa2ab2e8ce1e2616995370c6c512c8acca40643f3c4240be6b1a67ae504c
     command: ['server', '/data', '--address', ':9000']
     environment:
       MINIO_ROOT_USER: notesapp

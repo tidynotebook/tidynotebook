@@ -93,7 +93,7 @@ async function postgresImage(): Promise<string> {
     resolve(import.meta.dirname, '../../docker-compose.yml'),
     'utf8',
   );
-  const match = /^\s+image:\s+(postgres@sha256:[0-9a-f]{64})\s*$/m.exec(
+  const match = /^\s+image:\s+(postgres:\d+@sha256:[0-9a-f]{64})\s*$/m.exec(
     compose,
   );
   if (match?.[1] === undefined)
