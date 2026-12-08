@@ -71,17 +71,23 @@ await test('a failed run reports the failure and passes it on', async () => {
   assert.deepEqual(failures, [failure]);
 });
 
-await test('a run that starts after a stop does no work', async () => {
-  const { logger } = recorded();
+await test('a stop during the lock wait gives no work and no completion', async () => {
+  const { events, logger } = recorded();
+  let stopped = false;
   let ran = 0;
   await runMaintenanceJob(
-    'sync',
-    takeLock,
+    'workspace-erasure',
+    async (run) => {
+      stopped = true;
+      await run();
+      return true;
+    },
     async () => {
       ran += 1;
     },
     logger,
-    () => true,
+    () => stopped,
   );
   assert.equal(ran, 0);
+  assert.deepEqual(events, []);
 });

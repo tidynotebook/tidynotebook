@@ -16,11 +16,15 @@ export async function runMaintenanceJob(
   reportFailure: (failure: unknown) => void = () => undefined,
 ): Promise<void> {
   const started = performance.now();
+  let finished = false;
   try {
     const ran = await runExclusive(async () => {
-      if (!stopped()) await work();
+      // A stop can start while this process waits for the lock.
+      if (stopped()) return;
+      await work();
+      finished = true;
     });
-    if (!ran) return;
+    if (!ran || !finished) return;
     logger.emit('maintenance.completed', {
       job,
       durationMs: Math.round(performance.now() - started),
