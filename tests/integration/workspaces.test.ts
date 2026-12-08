@@ -404,6 +404,26 @@ await test('the erase batches cover every table of a workspace and find each ref
       );
     assert.deepEqual(missing, []);
 
+    // The steps run as the schema owner, which forced row security still
+    // filters, so each such table needs an owner policy to read and delete.
+    const hidden = await session.query<{ name: string }>(
+      `select c.relname as name from pg_class c
+        where c.oid::regclass::text = any ($1::text[]) and c.relforcerowsecurity
+          and not (
+            exists (select 1 from pg_policies p where p.schemaname = 'public'
+              and p.tablename = c.relname and p.cmd in ('ALL', 'SELECT')
+              and (current_user::name = any (p.roles) or 'public' = any (p.roles)))
+            and exists (select 1 from pg_policies p where p.schemaname = 'public'
+              and p.tablename = c.relname and p.cmd in ('ALL', 'DELETE')
+              and (current_user::name = any (p.roles) or 'public' = any (p.roles))))
+        order by 1`,
+      [tables.map((table) => table.name)],
+    );
+    assert.deepEqual(
+      hidden.map((row) => row.name),
+      [],
+    );
+
     const unindexed = await session.query<{ name: string }>(
       `select c.conname as name from pg_constraint c
         where c.contype = 'f'
@@ -566,6 +586,138 @@ await test('one erase batch of open imports finishes under the standard limit', 
   );
   await eraseQueued();
   assert.deepEqual(await survivingWorkspaces([doomed, kept].sort()), [kept]);
+});
+
+await test('a workspace that waits for its erase is not the other workspace of a member', async () => {
+  const [ownerId = '', memberId = ''] = [randomUUID(), randomUUID()].sort();
+  const doomed = randomUUID();
+  const shared = randomUUID();
+  await seedWorkspace(database, doomed, [
+    { accountId: ownerId, role: 'owner' },
+    { accountId: memberId, role: 'editor' },
+  ]);
+  await seedWorkspace(database, shared, [
+    { accountId: ownerId, role: 'owner' },
+    { accountId: memberId, role: 'editor' },
+  ]);
+  const removed = await deleteWorkspace(
+    store,
+    memberActor(ownerId, doomed),
+    doomed,
+  );
+  assert.equal(removed.ok, true, JSON.stringify(removed));
+
+  assert.equal(
+    await store.collaboration(memberActor(memberId, shared), shared, (tx) =>
+      tx.changeMember(memberId, null, true),
+    ),
+    'last_workspace',
+  );
+  assert.equal(
+    await store.collaboration(memberActor(ownerId, shared), shared, (tx) =>
+      tx.changeMember(memberId, null, false),
+    ),
+    'ok',
+  );
+  const session = await openSession(database.migrationUrl);
+  try {
+    const live = await session.query<{ name: string; role: string }>(
+      `select w.name, m.role::text as role from memberships m
+        join workspaces w on w.id = m.workspace_id
+        where m.account_id = $1 and w.deleting_at is null`,
+      [memberId],
+    );
+    assert.deepEqual(live, [{ name: 'Personal', role: 'owner' }]);
+  } finally {
+    await session.close();
+  }
+  await eraseQueued();
+});
+
+await test('the erase batches remove import results in bounded batches', async () => {
+  const accountId = randomUUID();
+  const doomed = randomUUID();
+  const kept = randomUUID();
+  await seedWorkspace(database, doomed, [{ accountId, role: 'owner' }]);
+  await seedWorkspace(database, kept, [{ accountId, role: 'owner' }]);
+  const runtime = await openSession(database.runtimeUrl, accountId);
+  try {
+    await runtime.query(
+      `insert into archive_import_results
+        (workspace_id, account_id, import_id, notes, attachments, skipped_files, skipped_kinds)
+        select $1, $2, gen_random_uuid(), 1, 0, 0, '{}' from generate_series(1, 3)`,
+      [doomed, accountId],
+    );
+  } finally {
+    await runtime.close();
+  }
+  const removed = await deleteWorkspace(
+    store,
+    memberActor(accountId, doomed),
+    doomed,
+  );
+  assert.equal(removed.ok, true, JSON.stringify(removed));
+  const session = await openSession(database.migrationUrl);
+  try {
+    const resultsLeft = async (): Promise<number | undefined> =>
+      (
+        await session.query<{ total: number }>(
+          'select count(*)::int as total from archive_import_results where workspace_id = $1',
+          [doomed],
+        )
+      )[0]?.total;
+    // The batches before it remove the other rows of the workspace first.
+    for (let round = 0; round < 50 && (await resultsLeft()) === 3; round += 1)
+      assert.equal(await store.eraseWorkspaceBatch(doomed, 2), false);
+    assert.equal(await resultsLeft(), 1);
+    assert.deepEqual(await survivingWorkspaces([doomed]), [doomed]);
+  } finally {
+    await session.close();
+  }
+  await eraseQueued();
+  assert.deepEqual(await survivingWorkspaces([doomed, kept].sort()), [kept]);
+});
+
+await test('one import stop call does either the open uploads or the pending sessions', async () => {
+  const accountId = randomUUID();
+  const workspaceId = randomUUID();
+  await seedWorkspace(database, workspaceId, [{ accountId, role: 'owner' }]);
+  const pendingKey = `staging/imports/${accountId}/${workspaceId}/${randomUUID()}.zip`;
+  const session = await openSession(database.migrationUrl);
+  try {
+    await session.query(
+      `insert into archive_import_uploads (workspace_id, account_id, import_id, session_id)
+        values ($1, $2, gen_random_uuid(), 'session-open')`,
+      [workspaceId, accountId],
+    );
+    await session.query(
+      `insert into archive_import_deletes (workspace_id, account_id, object_key, action, session_id, due_at)
+        values ($1, $2, $3, 'session', 'session-pending', clock_timestamp() + interval '1 hour')`,
+      [workspaceId, accountId, pendingKey],
+    );
+    const stop = async (): Promise<number | undefined> =>
+      (
+        await session.query<{ removed: number }>(
+          'select notesapp_stop_workspace_imports($1, 10) as removed',
+          [workspaceId],
+        )
+      )[0]?.removed;
+    const pendingObjects = async (): Promise<number | undefined> =>
+      (
+        await session.query<{ total: number }>(
+          `select count(*)::int as total from archive_import_deletes
+            where object_key = $1 and action = 'object'`,
+          [pendingKey],
+        )
+      )[0]?.total;
+    assert.equal(await stop(), 1);
+    assert.equal(await pendingObjects(), 0);
+    assert.equal(await stop(), 1);
+    assert.equal(await pendingObjects(), 1);
+    assert.equal(await stop(), 0);
+  } finally {
+    await session.close();
+  }
 });
 
 await test('a workspace delete records each member removal against its owner', async () => {
