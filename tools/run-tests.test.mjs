@@ -149,6 +149,39 @@ await test('integration scheduling covers every file once and separates the slow
     assert.throws(() => selectedTests(files, shard));
 });
 
+await test('integration scheduling keeps import parts away from PostgreSQL disruptors', () => {
+  const disruptors = [
+    'concurrent-migrations.test.ts',
+    'database-restart.test.ts',
+    'pool.test.ts',
+  ];
+  const files = [
+    ...disruptors,
+    'import-parts.test.ts',
+    'a.test.ts',
+    'b.test.ts',
+    'c.test.ts',
+    'd.test.ts',
+  ];
+  for (const count of [2, 3, 4]) {
+    const seen = [];
+    for (let index = 1; index <= count; index++) {
+      const selected = selectedTests(files, `${index}/${count}`);
+      if (selected.includes('import-parts.test.ts'))
+        assert.deepEqual(
+          selected.filter((file) => disruptors.includes(file)),
+          [],
+        );
+      seen.push(...selected);
+    }
+    assert.deepEqual(
+      seen.sort((left, right) => left.localeCompare(right)),
+      [...files].sort((left, right) => left.localeCompare(right)),
+    );
+  }
+  assert.deepEqual(selectedTests(files, '1/1').length, files.length);
+});
+
 await test('integration command propagates failure and keeps coverage configurable', () => {
   const directory = mkdtempSync(join(tmpdir(), 'integration-runner-'));
   try {

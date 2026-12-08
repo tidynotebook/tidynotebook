@@ -8,6 +8,11 @@ import { useSession } from '../../app.tsx';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { SettingChoiceRow, SettingsSection } from './settings-section.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
+import { useReminderReach } from '../../pwa/channel-attention.ts';
+import {
+  SetupHint,
+  reminderChannelsGuide,
+} from '../setup-hints/setup-hint.tsx';
 
 const reminders = [
   { value: 'off', label: 'Off', minutes: null },
@@ -19,6 +24,7 @@ const reminders = [
 export function TaskSettings() {
   const session = useSession(),
     prefs = session.account?.preferences.tasks;
+  const reachable = useReminderReach(session.account?.accountId ?? null);
   const [edit, setEdit] = useState(false);
   const [busy, setBusy] = useState(false),
     [problem, setProblem] = useState('');
@@ -66,6 +72,14 @@ export function TaskSettings() {
           disabled={busy}
           onClick={() => setEdit(true)}
         />
+        {reachable === false && selectedReminder.minutes !== null && (
+          <SetupHint
+            id="automatic-reminder"
+            message="Automatic reminders need a notification channel that is on."
+            settings={{ page: 'notifications', label: 'Add a channel' }}
+            docs={reminderChannelsGuide}
+          />
+        )}
       </SettingsSection>
       {edit && (
         <SettingsDialog

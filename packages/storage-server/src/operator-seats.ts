@@ -95,7 +95,10 @@ export async function readOperatorSeatUsage(
   if (account === undefined) return null;
   const memberLimit = account.member_limit;
   const { rows: owned } = await client.query<{ workspace_id: string }>(
-    "select workspace_id from memberships where account_id = $1 and role = 'owner'",
+    // A workspace that waits for its erase holds no seats.
+    `select m.workspace_id from memberships m
+       join workspaces w on w.id = m.workspace_id and w.deleting_at is null
+       where m.account_id = $1 and m.role = 'owner'`,
     [accountId],
   );
   const first = owned[0];
@@ -115,6 +118,7 @@ export async function readOperatorSeatUsage(
   const { rows: memberStarts } = await client.query<MemberStart>(
     `select m.account_id, min(m.created_at) as since
        from memberships m join memberships owner using (workspace_id)
+       join workspaces w on w.id = owner.workspace_id and w.deleting_at is null
        where owner.account_id = $1 and owner.role = 'owner' and m.account_id <> $1
        group by m.account_id order by since, m.account_id`,
     [accountId],

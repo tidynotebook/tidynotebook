@@ -13,7 +13,7 @@
  * in after the registration, and the session create hook of `better-auth.ts`
  * refuses a session for an identity user that no enabled account links.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type {
   NewAccountSettings,
   RegistrationGround,
@@ -39,6 +39,21 @@ export type RegistrationIdentity = RegistrationStore & {
   /** The account of a Better Auth user, or `null` when none is linked. */
   accountOf(authUserId: string): Promise<string | null>;
 };
+
+/**
+ * Runs one step alone for its key on every server of the installation. The
+ * composition gives the advisory lock of the coordination store.
+ */
+export type Serialize = <T>(key: string, run: () => Promise<T>) => Promise<T>;
+
+/**
+ * The lock key of one normalized address. Every step that reads, replaces,
+ * makes or links the identity user of an address takes it: an open sign-up,
+ * its verification and the registration path. The key names no address.
+ */
+export function registrationKey(email: string): string {
+  return `registration:${createHash('sha256').update(email).digest('hex')}`;
+}
 
 /** What one registration needs. */
 export type RegistrationInput = {
@@ -97,9 +112,24 @@ export async function registerIdentity(
   auth: NotesappAuth,
   identity: RegistrationIdentity,
   input: RegistrationInput,
+  serialize: Serialize,
 ): Promise<Result<Registered>> {
   const email = normalizeEmail(input.email);
   if (email === null) return refusal(input.ground);
+  // A pending sign-up of the address can be in its verification now. The
+  // lookup, the replacement and the link run under the lock of the address,
+  // so they never delete an identity user that a verification links.
+  return serialize(registrationKey(email), () =>
+    registerAddress(auth, identity, input, email),
+  );
+}
+
+async function registerAddress(
+  auth: NotesappAuth,
+  identity: RegistrationIdentity,
+  input: RegistrationInput,
+  email: string,
+): Promise<Result<Registered>> {
   const context = await auth.$context;
   const existing = await context.internalAdapter
     .findUserByEmail(email)

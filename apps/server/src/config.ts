@@ -7,6 +7,11 @@
  * falling back to a default that a deployment did not choose.
  */
 import {
+  readSentrySettings,
+  SentrySettingsError,
+  sentryVariables,
+} from './telemetry/settings.ts';
+import {
   readNotificationSettings,
   type NotificationSettings,
 } from './notifications/settings.ts';
@@ -538,6 +543,7 @@ export const serverVariables: readonly string[] = [
   ...variables,
   ...optionalVariables,
   ...Object.values(protectedFiles),
+  ...sentryVariables,
 ];
 
 /**
@@ -860,6 +866,16 @@ export function loadServerConfig(
     return value === undefined || value === '' ? [] : [`${name}: ${advice}`];
   });
   if (removed.length > 0) throw new ConfigError(removed);
+  // The adapter read these settings before the server loaded. Reading them
+  // again keeps one refusal for a wrong value, also in a process that did
+  // not preload the adapter.
+  try {
+    readSentrySettings(environment);
+  } catch (error) {
+    if (error instanceof SentrySettingsError)
+      throw new ConfigError(error.issues);
+    throw error;
+  }
   const raw: Record<string, string> = { NOTESAPP_LOG_LEVEL: 'info' };
   for (const name of [...variables, ...optionalVariables]) {
     const value = environment[name];

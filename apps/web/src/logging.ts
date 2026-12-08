@@ -1,5 +1,11 @@
 /** Browser console sink adapter for the shared structured logger. */
-import { createLogger, type LogRecord, type LogSink } from '@notesapp/logging';
+import type {
+  LogEventFields,
+  LogEventName,
+  Logger,
+  LogRecord,
+  LogSink,
+} from '@notesapp/logging';
 
 const browserSink: LogSink = {
   write(record: LogRecord): void {
@@ -10,5 +16,25 @@ const browserSink: LogSink = {
   },
 };
 
+// The logger and its context schema load on the first record, so they stay
+// out of the first screen. A record only reports a failure that already
+// happened, so it can wait for that load.
+let loading: Promise<Logger> | null = null;
+
 /** The one logger used by browser application code. */
-export const webLogger = createLogger(browserSink);
+export const webLogger: Pick<Logger, 'emit'> = {
+  emit<Event extends LogEventName>(
+    event: Event,
+    fields: LogEventFields[Event],
+  ): void {
+    loading ??= import('@notesapp/logging').then(({ createLogger }) =>
+      createLogger(browserSink),
+    );
+    loading.then(
+      (logger) => logger.emit(event, fields),
+      () => {
+        loading = null;
+      },
+    );
+  },
+};

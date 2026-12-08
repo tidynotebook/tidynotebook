@@ -419,6 +419,16 @@ export type {
   WorkspaceMark,
 } from './workspaces/icon.ts';
 export {
+  defaultWorkspaceErasureOptions,
+  erasureErrorClass,
+  runWorkspaceErasure,
+  workspaceErasureBoundMs,
+  type WorkspaceErasureOptions,
+  type WorkspaceErasureQueue,
+  type WorkspaceErasureReport,
+  type WorkspaceErasureStore,
+} from './workspaces/erasure.ts';
+export {
   customThemeLimit,
   deleteTheme,
   importedFamilyOf,

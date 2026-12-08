@@ -44,6 +44,7 @@ import {
   changeset,
   createDisposableDatabase,
   memberActor,
+  eraseQueuedWorkspaces,
   openSession,
   revision,
   seedWorkspace,
@@ -722,7 +723,7 @@ await test('the cleanup takes the dead record and keeps the live one', async () 
   assert.equal(link.publicationId, folder.link.publicationId);
 });
 
-await test('a workspace deletion takes its links with it', async () => {
+await test('a workspace deletion revokes its links at once and erases them later', async () => {
   const deleted = randomUUID();
   const accountId = randomUUID();
   await seedWorkspace(database, deleted, [{ accountId, role: 'owner' }]);
@@ -743,6 +744,20 @@ await test('a workspace deletion takes its links with it', async () => {
   } finally {
     await session.close();
   }
+  // The request revokes the link at once, before the erase job runs.
+  const revoked = await admin.query<{ revoked: boolean }>(
+    'select revoked_at is not null as revoked from publications where id = $1',
+    [link.link.publicationId],
+  );
+  assert.deepEqual(revoked, [{ revoked: true }]);
+  const reader = readerContext();
+  const refused = await resolvePublishedLink(reader.context, {
+    tokenDigest: digestOf(link.token),
+    ticketDigest: null,
+  });
+  assert.equal(refused.ok, false);
+
+  await eraseQueuedWorkspaces(database.migrationUrl);
   const rows = await admin.query<{ id: string }>(
     'select id from publications where id = $1',
     [link.link.publicationId],

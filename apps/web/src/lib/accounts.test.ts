@@ -305,6 +305,7 @@ await test('verification document titles match each visible outcome', () => {
     verificationTitleOf('invalid', 'verification_invalid'),
     'This link no longer works',
   );
+  assert.equal(verificationTitleOf('password'), 'Set your password');
   assert.equal(verificationTitleOf('loading'), 'Check your email');
   assert.equal(verificationTitleOf('unreachable'), 'Check your email');
 });

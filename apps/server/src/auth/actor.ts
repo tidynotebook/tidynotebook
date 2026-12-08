@@ -45,6 +45,7 @@ import {
 import { isApiKeySecret } from './api-key-secrets.ts';
 import { secretDigest } from './publication-secrets.ts';
 import { applicationOrigins, type ServedOrigin } from '../served-origins.ts';
+import { addRequestLogContext } from '../log-context.ts';
 
 /** A verified actor and the account facts of its credential. */
 export type ResolvedActor = {
@@ -500,12 +501,17 @@ export function createIdentityAdapter(
       refuseLocked(resolved.standing, operation.id);
       requireActiveDelegation(delegation);
       actors.set(request, resolved);
+      addRequestLogContext(request, {
+        accountId: resolved.actor.accountId,
+        clientKind: 'mcp',
+      });
       return;
     }
     // An operator operation takes the operator token alone, and a session
     // never satisfies it.
     if (schemes.includes(operatorScheme)) {
       await checkOperator(request);
+      addRequestLogContext(request, { clientKind: 'operator' });
       return;
     }
     const resolved = await resolveActor(request);
@@ -525,6 +531,10 @@ export function createIdentityAdapter(
       requireWriteOrigin(dependencies.servedOrigins, request);
     refuseLocked(resolved.standing, operation.id);
     actors.set(request, resolved);
+    addRequestLogContext(request, {
+      accountId: resolved.actor.accountId,
+      clientKind: resolved.sessionId === null ? 'api_key' : 'web',
+    });
   };
 
   return { resolveActor, resolver };

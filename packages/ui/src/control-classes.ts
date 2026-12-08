@@ -233,7 +233,7 @@ export function buttonClassName(
   const sizeClass = options.iconOnly
     ? `ui-icon-button ${iconSizes[options.iconSize ?? 'header']} p-0 ${compact && options.iconSize === 'row' ? 'fine:pl-1' : ''}`
     : size === 'segment'
-      ? 'min-w-0 px-1 py-field-block text-center coarse:py-touch-row'
+      ? 'min-w-0 px-2 py-field-block text-center coarse:py-touch-row'
       : field
         ? `${textPadding} py-1 coarse:py-touch-row`
         : `${compactSize ? 'h-compact-control' : 'h-control'} ${textPadding} coarse:h-touch-target coarse:min-w-touch-target`;
@@ -582,7 +582,12 @@ export function inlineTextAreaClassName(
   return `block w-full resize-none field-sizing-content border-0 bg-transparent caret-strong ${focusOutlineInset} coarse:min-h-touch-target coarse:py-touch-row placeholder:text-muted ${text}`;
 }
 
-export const inlineTaskEditTarget = 'coarse:min-h-touch-target';
+/**
+ * An inline edit target pads its hover fill, and its wrapper bleeds by the
+ * same amount, so the text keeps the column edge of the rows around it.
+ */
+export const inlineTaskEditBleed = '-mx-2 -my-0.5';
+export const inlineTaskEditTarget = 'px-2 py-0.5 coarse:min-h-touch-target';
 
 export const taskPropertyRowClassName = '-ms-1';
 

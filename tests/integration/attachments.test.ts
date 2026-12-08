@@ -51,12 +51,14 @@ import sharp from 'sharp';
 import {
   createDisposableDatabase,
   memberActor,
+  eraseQueuedWorkspaces,
   openSession,
   seedWorkspace,
   limitAccountTo,
 } from './support/database.ts';
 import { createTestBucket } from './support/object-store.ts';
 import { LogRecorder, startTestServer } from './support/server.ts';
+import { cookieHeader, signInForSetup } from './support/session.ts';
 import { imageUploadFailure } from '../../apps/web/src/lib/image-upload-feedback.ts';
 
 /** Reads one property of an unknown value without asserting its shape. */
@@ -76,14 +78,6 @@ function responseOf(response: Response | undefined): Response {
 function problemCode(error: unknown): string {
   const code = readProperty(error, 'code');
   return typeof code === 'string' ? code : '';
-}
-
-/** Turns the Set-Cookie values of an answer into a Cookie request header. */
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((entry) => (entry.split(';')[0] ?? '').trim())
-    .filter((entry) => entry !== '' && !entry.endsWith('='))
-    .join('; ');
 }
 
 /** The headers of a browser request. A write also names the origin. */
@@ -187,14 +181,10 @@ await bootstrapOwner({
   password: ownerPassword,
 });
 
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: { email: ownerEmail, password: ownerPassword },
+const cookie = await signInForSetup({
+  email: ownerEmail,
+  password: ownerPassword,
 });
-const cookie = cookieHeader(
-  responseOf(signedIn.response).headers.getSetCookie(),
-);
-assert.ok(cookie.length > 0, 'the test needs a session cookie');
 
 useDocumentHeaders(browser(cookie));
 const account = await getAccount({ headers: browser(cookie) });
@@ -1631,7 +1621,8 @@ await test('a workspace deletion sends its attachment bytes to the reclaim', asy
   const bytesKey = attachmentKey(otherWorkspaceId, digest);
   assert.ok(await stored(bytesKey), 'the finalized bytes are in the store');
 
-  // The owner deletes the workspace. The rows go, the bytes are queued.
+  // The owner deletes the workspace. The erase job removes the rows and
+  // queues the bytes.
   const session = await openSession(database.runtimeUrl, otherAccountId);
   try {
     await session.query('select notesapp_delete_workspace($1)', [
@@ -1640,6 +1631,7 @@ await test('a workspace deletion sends its attachment bytes to the reclaim', asy
   } finally {
     await session.close();
   }
+  await eraseQueuedWorkspaces(database.migrationUrl);
 
   // The reclaim is the one code that deletes attachment bytes.
   assert.equal(await attachments.reclaimAttachments(new Date()), 1);

@@ -36,6 +36,7 @@ import {
   createFile,
   createWorkspace,
   deleteFile,
+  deleteWorkspace,
   exportNote,
   exportWorkspace,
   finalizeAttachment,
@@ -46,7 +47,6 @@ import {
   completeWorkspaceImport,
   inspectWorkspaceExport,
   listWorkspaces,
-  signInWithPassword,
   updateFile,
   uploadAttachment,
 } from '@notesapp/api-client';
@@ -74,6 +74,7 @@ import {
   importKey,
   openWorkspaceStore,
   provisionAccounts,
+  WorkspaceUnavailableError,
 } from '@notesapp/storage-server';
 import {
   commitChangeset,
@@ -97,20 +98,13 @@ import {
 import { importArchive } from './support/import.ts';
 import { readArchive, storedArchive } from './support/zip.ts';
 import { startTestServer } from './support/server.ts';
+import { signInForSetup } from './support/session.ts';
 
 /** The HTTP response of a generated call, or a clear test failure. */
 function responseOf(response: Response | undefined): Response {
   if (response === undefined)
     throw new Error('The generated client returned no HTTP response.');
   return response;
-}
-
-/** Turns the Set-Cookie values of an answer into a Cookie request header. */
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((entry) => (entry.split(';')[0] ?? '').trim())
-    .filter((entry) => entry !== '' && !entry.endsWith('='))
-    .join('; ');
 }
 
 /** The headers of a browser request. A write also names the origin. */
@@ -210,14 +204,10 @@ await bootstrapOwner({
   name: 'ExportOwner',
   password: ownerPassword,
 });
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: { email: ownerEmail, password: ownerPassword },
+const cookie = await signInForSetup({
+  email: ownerEmail,
+  password: ownerPassword,
 });
-const cookie = cookieHeader(
-  responseOf(signedIn.response).headers.getSetCookie(),
-);
-assert.ok(cookie.length > 0, 'the test needs a session cookie');
 
 useDocumentHeaders(browser(cookie));
 const account = await getAccount({ headers: browser(cookie) });
@@ -270,6 +260,70 @@ await test('workspace export reports a database failure after authorization', as
       assert.equal(readProperty(result.error, 'code'), 'storage_unavailable');
     });
   }
+});
+
+await test('a workspace delete stops an export that is streaming and frees its reservation', async (t) => {
+  const made = await createWorkspace({
+    headers: browser(cookie),
+    body: { name: 'Exported then deleted' },
+  });
+  assert.ok(made.data);
+  const doomed = made.data.workspaceId;
+  // Large notes in several read batches, so the answer waits on the client
+  // before the server has read every note.
+  const body = `# Big\n\n${'export bytes '.repeat(40_000)}\n`;
+  for (let index = 0; index < 40; index += 1) {
+    const note = await createFile({
+      headers: browser(cookie),
+      path: { workspaceId: doomed },
+      body: {
+        fileId: randomUUID(),
+        revisionId: randomUUID(),
+        mutationId: randomUUID(),
+        deviceId: 'export-delete',
+        path: `big/${String(index)}.md`,
+        document: firstSave(body),
+      },
+    });
+    assert.equal(note.error, undefined, JSON.stringify(note.error));
+  }
+  const released = Promise.withResolvers<void>();
+  const release = coordination.releaseArchiveJob.bind(coordination);
+  t.mock.method(coordination, 'releaseArchiveJob', async (id: string) => {
+    await release(id);
+    released.resolve();
+  });
+
+  const result = await exportWorkspace({
+    headers: browser(cookie),
+    path: { workspaceId: doomed },
+    parseAs: 'stream',
+    signal: AbortSignal.timeout(20_000),
+  });
+  const response = responseOf(result.response);
+  assert.equal(response.status, 200);
+  const expectedBytes = Number(response.headers.get('content-length'));
+  const reader = response.body?.getReader();
+  assert.ok(reader);
+  const first = await reader.read();
+  assert.ok(first.value?.length);
+
+  const deleted = await deleteWorkspace({
+    headers: browser(cookie),
+    path: { workspaceId: doomed },
+  });
+  assert.equal(responseOf(deleted.response).status, 200);
+
+  let received = first.value.length;
+  await assert.rejects(async () => {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) return;
+      received += chunk.value.length;
+    }
+  });
+  assert.ok(received < expectedBytes);
+  await released.promise;
 });
 
 await test('a database disconnect aborts a workspace export after it starts streaming', async (t) => {
@@ -1555,6 +1609,20 @@ await test('a task backup includes Trash, reminder rules and old completions fro
   } finally {
     await frozen.close();
   }
+  const hidden = await attachments.taskArchive(
+    memberActor(accountId, target),
+    target,
+  );
+  try {
+    await session.query('select public.notesapp_queue_workspace_erasure($1)', [
+      target,
+    ]);
+    await assert.rejects(async () => {
+      for await (const _chunk of hidden.read()) continue;
+    }, WorkspaceUnavailableError);
+  } finally {
+    await hidden.close().catch(() => undefined);
+  }
 });
 
 await test('a stranger cannot export a workspace', async () => {
@@ -1579,6 +1647,42 @@ async function startedImport(targetId: string, size: number): Promise<string> {
   assert.equal(started.error, undefined, JSON.stringify(started.error));
   return started.data?.importId ?? '';
 }
+
+await test('a part that streams while its workspace is deleted stops', async () => {
+  const space = await createWorkspace({
+    headers: browser(cookie),
+    body: { name: 'Deleted during an import' },
+  });
+  const doomed = space.data?.workspaceId;
+  assert.ok(doomed);
+  const importId = await startedImport(doomed, 1000);
+  const body = new PassThrough();
+  // The body keeps arriving, so only the access check can stop it.
+  const trickle = setInterval(() => body.write('P'), bodyIdleTimeoutMs / 3);
+  const answer = server.app.inject({
+    method: 'PUT',
+    url: `/api/workspaces/${doomed}/imports/${importId}/parts/1`,
+    headers: {
+      ...browser(cookie),
+      'content-type': 'application/octet-stream',
+      'content-length': '1000',
+    },
+    payload: body,
+  });
+  try {
+    await delay(bodyIdleTimeoutMs);
+    const deleted = await deleteWorkspace({
+      headers: browser(cookie),
+      path: { workspaceId: doomed },
+    });
+    assert.equal(responseOf(deleted.response).status, 200);
+    const stopped = await answer;
+    assert.equal(stopped.statusCode, 404, stopped.body);
+  } finally {
+    clearInterval(trickle);
+    body.destroy();
+  }
+});
 
 await test('a part that stops arriving answers with the declared timeout', async () => {
   // The defect this covers: the import route read its body with no idle

@@ -311,6 +311,7 @@ export function openWorkspaceStore(
     options.recordRevisionContributors !== false;
   const pool = openPool({
     connectionString: databaseUrl,
+    poolName: 'content',
     max: options.poolSize ?? poolSizes.content,
     connectionTimeoutMillis:
       options.connectionTimeoutMs ?? defaultConnectionTimeoutMs,
@@ -321,6 +322,7 @@ export function openWorkspaceStore(
   const readinessPool = openPool({
     connectionString: databaseUrl,
     usePoolTimeouts: true,
+    poolName: 'readiness',
     max: poolSizes.readiness,
     connectionTimeoutMillis: 400,
     statement_timeout: databaseWorkloads.readiness.statementTimeoutMs,

@@ -38,6 +38,7 @@ import {
   seedWorkspace,
 } from './support/database.ts';
 import { testEnvironment } from './support/server.ts';
+import { signInForSetup } from './support/session.ts';
 
 const consoleLines: string[] = [];
 const logLines: string[] = [];
@@ -134,16 +135,11 @@ await app.listen({ host: '127.0.0.1', port: 0 });
 const address = app.server.address();
 assert.ok(address && typeof address !== 'string');
 configureClient(`http://127.0.0.1:${String(address.port)}`, undefined);
-const login = await signInWithPassword({
-  body: { email: 'oauth@notes.invalid', password: 'oauth-owner-password-safe' },
-  headers: { origin: config.origin },
+let cookie = await signInForSetup({
+  email: 'oauth@notes.invalid',
+  password: 'oauth-owner-password-safe',
+  origin: config.origin,
 });
-assert.ok(login.response);
-let cookie = login.response.headers
-  .getSetCookie()
-  .map((value) => value.split(';')[0])
-  .join('; ');
-assert.ok(cookie.includes('notesapp_session'));
 const user = (
   await admin.query<{ id: string }>(
     "select id from auth_user where email = 'oauth@notes.invalid'",
