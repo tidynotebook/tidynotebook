@@ -97,3 +97,40 @@ await test('a failed first read holds no start, and its later success calls each
   assert.equal(changes, 1);
   watch.close();
 });
+
+await test('after close, a read in flight calls no listener and a queued read does not run', async () => {
+  let stored = documents('1');
+  let reads = 0;
+  let release: () => void = () => {};
+  let hold = false;
+  const watch = openConsentWatch({
+    documents: async () => {
+      reads += 1;
+      const seen = stored;
+      if (hold) {
+        hold = false;
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      }
+      return seen;
+    },
+    intervalMs: 60_000,
+  });
+  await watch.refresh();
+  let changes = 0;
+  watch.onChange(() => {
+    changes += 1;
+  });
+  const before = reads;
+  hold = true;
+  const slow = watch.refresh();
+  stored = documents('2');
+  const queued = watch.refresh();
+  watch.close();
+  release();
+  await Promise.all([slow, queued]);
+  await watch.refresh();
+  assert.equal(changes, 0);
+  assert.equal(reads, before + 1);
+});

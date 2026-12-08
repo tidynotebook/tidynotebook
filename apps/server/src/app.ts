@@ -1556,6 +1556,7 @@ async function composeApp(
     await closeWithLastWrite(
       async () => {
         cleanupStopped = true;
+        consentWatch.close();
         clearInterval(cleanupTimer);
         clearInterval(erasureTimer);
         await Promise.all([

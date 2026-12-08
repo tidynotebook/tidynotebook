@@ -251,11 +251,15 @@ export async function signUpOpen(
 }
 
 /** The response of a request, which says when it is sent or closed. */
-export type SentResponse = Pick<EventEmitter, 'once'>;
+export type SentResponse = Pick<EventEmitter, 'once'> & {
+  readonly writableFinished: boolean;
+  readonly destroyed: boolean;
+};
 
 /**
  * Sends the message of a sign-up once its answer is sent, or once the
- * connection closes. A failure reaches only `failed`, because the person who
+ * connection closes. Both can happen before this call, while the sign-up
+ * runs, and then the message starts at once. A failure reaches only `failed`, because the person who
  * signed up already has the common answer.
  */
 export function sendAfterAnswer(
@@ -273,6 +277,10 @@ export function sendAfterAnswer(
       await transport?.send(message);
     })().catch(failed);
   };
+  if (response.writableFinished || response.destroyed) {
+    start();
+    return;
+  }
   response.once('finish', start);
   response.once('close', start);
 }

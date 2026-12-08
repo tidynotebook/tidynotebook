@@ -34,12 +34,14 @@ export function openConsentWatch(input: {
   const listeners: (() => void)[] = [];
   let running: Promise<void> | null = null;
   let again = false;
+  let closed = false;
 
   async function read(): Promise<void> {
     do {
       again = false;
       try {
         const next = consentKey(await input.documents());
+        if (closed) return;
         if (next !== current) {
           current = next;
           for (const listener of listeners) listener();
@@ -47,10 +49,11 @@ export function openConsentWatch(input: {
       } catch {
         // The last key stays until a read succeeds.
       }
-    } while (again);
+    } while (again && !closed);
   }
 
   const refresh = (): Promise<void> => {
+    if (closed) return Promise.resolve();
     if (running !== null) {
       // A read that started before the change can miss it.
       again = true;
@@ -72,6 +75,7 @@ export function openConsentWatch(input: {
       listeners.push(listener);
     },
     close: () => {
+      closed = true;
       clearInterval(timer);
     },
   };

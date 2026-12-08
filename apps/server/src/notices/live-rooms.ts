@@ -307,6 +307,13 @@ export function createLiveRooms(input: {
   }
 
   const consentKey = (): string => input.consentKey?.() ?? '';
+  /** Stops a peer that was admitted under other legal documents. */
+  const consentCurrent = (peer: Peer): boolean => {
+    if (peer.consentKey === consentKey()) return true;
+    stop(peer.connection, peer.roomId, 'forbidden');
+    removePeer(peer);
+    return false;
+  };
 
   async function currentPeer(peer: Peer): Promise<boolean> {
     const admittedKey = consentKey();
@@ -548,11 +555,7 @@ export function createLiveRooms(input: {
       const bytes = Buffer.from(payload, 'base64');
       await serial(peer.room, async () => {
         if (!peer.room.members.has(peer)) return;
-        if (peer.consentKey !== consentKey()) {
-          stop(connection, roomId, 'forbidden');
-          removePeer(peer);
-          return;
-        }
+        if (!consentCurrent(peer)) return;
         if (kind === 'sendNoteAwareness') {
           const decoded =
             bytes.byteLength <= liveBounds.awarenessBytes
@@ -606,6 +609,7 @@ export function createLiveRooms(input: {
           ) {
             peer.room.retryHeadAfter = Date.now() + liveBounds.recheckHeadMs;
             if (!(await currentPeer(peer)) || !canWrite(peer)) return;
+            if (!consentCurrent(peer)) return;
             refusal = apply(peer.room, decoded.bytes);
           }
           if (refusal !== null) throw new Error('Invalid live update.');
