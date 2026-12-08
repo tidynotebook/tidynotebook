@@ -87,7 +87,7 @@ const database = await createDisposableDatabase();
 const root = await mkdtemp(join(tmpdir(), 'notesapp-mcp-'));
 const logs: string[] = [];
 const notices: unknown[][] = [];
-const config = loadServerConfig({
+const environment = {
   ...testEnvironment(root),
   NOTESAPP_DATABASE_URL: database.runtimeUrl,
   NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
@@ -97,7 +97,8 @@ const config = loadServerConfig({
   NOTESAPP_MAX_BODY_BYTES: '8192',
   NOTESAPP_RATE_LIMIT_MAX: '2000',
   NOTESAPP_LOG_LEVEL: 'warn',
-});
+};
+const config = loadServerConfig(environment);
 const mcpTools = createMcpTools('http://pages.notes.invalid');
 await bootstrapOwner({
   config,
@@ -806,7 +807,10 @@ try {
       });
   });
   await test('grant and account limits each hold across two app instances', async () => {
-    const limited = { ...config, rateLimit: { windowSeconds: 3600, max: 2 } };
+    const limited = {
+      ...config,
+      rateLimit: { ...config.rateLimit, windowSeconds: 3600, max: 2 },
+    };
     const first = await createApp(limited);
     const second = await createApp(limited);
     try {
@@ -4030,6 +4034,10 @@ try {
         coordination.countAttempt(key, window),
       read: (key: string, window: number) =>
         coordination.readAttempt(key, window),
+      admit: (
+        limits: readonly { key: string; max: number }[],
+        window: number,
+      ) => coordination.admitAttempts(limits, window),
     };
     try {
       for (const era of ['modern', 'legacy'])
@@ -4484,6 +4492,33 @@ try {
     assert.equal(continued.data?.workspaces[0]?.workspaceId, duplicates[1]);
   });
 
+  await test('a grant loses a deleted workspace before its erase', async () => {
+    const created = await createWorkspace({
+      headers: browserHeaders,
+      body: { name: 'Deleted for a grant' },
+    });
+    const doomed = created.data?.workspaceId;
+    assert.ok(doomed);
+    const note = await seedNote(doomed, 'Doomed.md', 'doomedgrantneedle');
+    success(await callRead('read_note', { workspaceId: doomed, fileId: note }));
+    const deleted = await deleteWorkspace({
+      headers: browserHeaders,
+      path: { workspaceId: doomed },
+    });
+    assert.equal(deleted.response?.status, 200, JSON.stringify(deleted.error));
+    const read = await callRead('read_note', {
+      workspaceId: doomed,
+      fileId: note,
+    });
+    assert.equal(read.isError, true, JSON.stringify(read));
+    assert.equal(JSON.stringify(read).includes('doomedgrantneedle'), false);
+    const listed = success(await callRead('list_workspaces', {}));
+    assert.equal(
+      items(listed, 'workspaces').some((entry) => entry.workspaceId === doomed),
+      false,
+    );
+  });
+
   await test('a workspace viewer cannot use either delete tool with a write grant', async () => {
     const readOnlyWorkspace = randomUUID();
     const owner = randomUUID();
@@ -4528,6 +4563,52 @@ try {
       ),
       /Check your access/,
     );
+  });
+  await test('MCP tool calls with DNT or GPC record no analytics event', async () => {
+    // Each request runs on a fresh server, and closing it flushes the
+    // recorder into the log, so each request shows its own events.
+    const eventsOf = async (
+      privacy: Record<string, string>,
+    ): Promise<string[]> => {
+      const lines: string[] = [];
+      const tracked = await createApp(
+        loadServerConfig({
+          ...environment,
+          NOTESAPP_ANALYTICS: 'log',
+          NOTESAPP_ANALYTICS_ID_KEY: 'mcp-analytics-pseudonym-key-0123456789',
+          NOTESAPP_LOG_LEVEL: 'info',
+        }),
+        { logStream: { write: (line) => lines.push(line) } },
+      );
+      try {
+        const answer = await tracked.inject({
+          method: 'POST',
+          url: '/mcp',
+          headers: {
+            ...modernHeaders('tools/call', read, 'list_workspaces'),
+            ...privacy,
+          },
+          payload: modern('tools/call', {
+            name: 'list_workspaces',
+            arguments: {},
+          }),
+        });
+        assert.equal(answer.statusCode, 200, answer.body);
+      } finally {
+        await tracked.close();
+      }
+      return lines.flatMap((line) => {
+        const record = object(JSON.parse(line));
+        return record.event === 'analytics.event' ? [String(record.name)] : [];
+      });
+    };
+    for (const privacy of [{ dnt: '1' }, { 'sec-gpc': '1' }])
+      assert.deepEqual(await eventsOf(privacy), [], JSON.stringify(privacy));
+    // The control call with no privacy signal records its tool and activity.
+    assert.deepEqual((await eventsOf({})).sort(), [
+      'account.active',
+      'assistant.tool_called',
+    ]);
   });
   await test('no SDK notice or credential reaches a console or server log', () => {
     assert.deepEqual(notices, []);

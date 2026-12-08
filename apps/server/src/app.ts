@@ -145,7 +145,12 @@ import { createPublicationCleanup } from './jobs/publication-cleanup.ts';
 import { createAccountRemoval } from './jobs/account-removal.ts';
 import { createTrialExpiry } from './jobs/trials.ts';
 import { createSyncCleanup } from './jobs/sync-cleanup.ts';
+import {
+  createWorkspaceErasure,
+  workspaceErasureIntervalMs,
+} from './jobs/workspace-erasure.ts';
 import { createServerLogger, errorName } from './logging.ts';
+import { createAnalytics, laterLogger } from './analytics/index.ts';
 import { telemetry } from './telemetry.ts';
 import {
   attachLogContext,
@@ -155,6 +160,12 @@ import {
   setProcessLogContext,
   withJobContext,
 } from './log-context.ts';
+import {
+  analyticsOperationObserver,
+  signInReporter,
+  toolCallListener,
+} from './analytics/observer.ts';
+import type { Analytics } from './analytics/recorder.ts';
 import {
   linkPreviewBlock,
   linkPreviewCardHref,
@@ -311,6 +322,11 @@ function applicationShellOf(
 export type AppOptions = {
   /** Internal test composition. The production registry has no injected rows. */
   readonly mcpTools?: readonly McpTool[];
+  /**
+   * The product analytics recorder. Each successful operation of a signed
+   * in actor reports its events to it. Absent means analytics is off.
+   */
+  readonly analytics?: Analytics;
   /** One handler per contract operation id. */
   readonly handlers: HandlerMap;
   /** Injected safe CIMD transport for protocol integration tests. */
@@ -829,6 +845,9 @@ export async function createAppWithHandlers(
     config.limits,
     usage === undefined ? undefined : countAnswer(usage, separateExports),
     config.mcpOrigin !== null,
+    options.analytics === undefined
+      ? undefined
+      : analyticsOperationObserver(options.analytics),
   );
   return app;
 }
@@ -1060,10 +1079,20 @@ async function composeApp(
         );
   const authPool = createAuthPool(config);
   opened.push(() => authPool.end());
+  // The notice gateway and analytics write to the instance log, which
+  // exists only after the app is built.
+  const noticeLog: { logger?: ReturnType<typeof createServerLogger> } = {};
+  const analytics = createAnalytics(config.analytics, {
+    allowed: (accountIds, read) =>
+      identity.usageAnalyticsAllowedAccounts(accountIds, read),
+    logger: laterLogger(noticeLog),
+  });
+  opened.push(() => analytics.close());
   const authOptions: AuthOptions = {
     mail: strangerMail,
     allowSignUp: true,
     sessionAllowed: sessionAllowedBy(identity),
+    onSessionStarted: signInReporter(analytics, identity),
     log: (record) => sink.write?.(record),
     onBreachUnavailable: () => sink.breachUnavailable?.(),
     oauth: { attempts, pool: authPool },
@@ -1075,7 +1104,6 @@ async function composeApp(
   opened.push(() => auth.close());
   // The notice gateway of this process (record 0129). Its log sink is filled
   // once the instance exists, as the sinks above are.
-  const noticeLog: { logger?: ReturnType<typeof createServerLogger> } = {};
   const liveCluster = createLiveCluster({
     store: identity,
     noticeAccess: (sessionId, accountId) =>
@@ -1140,6 +1168,8 @@ async function composeApp(
   const app: FastifyInstance = await createAppWithHandlers(config, {
     handlers: {
       ...createHandlers(config, probes, {
+        analytics,
+        attempts,
         channelProviders: notifications.providers,
         recordNotificationReceipt: (id) => notificationWork.recordReceipt(id),
         store: identity,
@@ -1208,6 +1238,7 @@ async function composeApp(
         content,
         servedOrigins: config.servedOrigins,
         newAccount: config.accounts,
+        analytics,
         open: {
           mail: signUpMail,
           origin: config.origin,
@@ -1268,6 +1299,7 @@ async function composeApp(
         identity,
         attempts,
         app: () => app,
+        onToolCalled: toolCallListener(analytics),
         ...(options?.mcpTools === undefined ? {} : { tools: options.mcpTools }),
       }),
       // A locked account, and an account that needs consent, keep the
@@ -1305,6 +1337,7 @@ async function composeApp(
       : {}),
     attempts,
     usage,
+    analytics,
   });
   const logger = createServerLogger(app.log);
   noticeLog.logger = logger;
@@ -1312,6 +1345,7 @@ async function composeApp(
     logger.emit('published.refused', { cause });
   };
   const cleanupSync = createSyncCleanup(content);
+  const eraseWorkspaces = createWorkspaceErasure(identity, logger);
   const cleanupAttachments = createAttachmentCleanup(attachments);
   const cleanupObjects = createObjectCleanup(
     objects,
@@ -1349,7 +1383,8 @@ async function composeApp(
       | 'streams'
       | 'trials'
       | 'removals'
-      | 'oauth-clients';
+      | 'oauth-clients'
+      | 'workspace-erasure';
     readonly run: () => Promise<unknown>;
   }[] = [
     { name: 'sync', run: () => cleanupSync() },
@@ -1378,6 +1413,7 @@ async function composeApp(
     // A process that stopped without its drain leaves reservations that
     // expired (record 0129).
     { name: 'streams', run: () => coordination.pruneStreams() },
+    { name: 'workspace-erasure', run: eraseWorkspaces },
   ];
   if (!config.disableScheduledAccountRemoval) {
     jobs.push(
@@ -1434,6 +1470,29 @@ async function composeApp(
     60 * 60 * 1000,
   );
   cleanupTimer.unref();
+  // A deleted workspace is hidden at once and erased soon after, so this
+  // job runs more often than the hourly cleanup.
+  let erasureRunning: Promise<unknown> | undefined;
+  const erasureTimer = setInterval(() => {
+    if (cleanupStopped || erasureRunning) return;
+    erasureRunning = withJobContext('workspace-erasure', async () => {
+      const started = performance.now();
+      try {
+        await coordination.runExclusive('workspace-erasure', async () => {
+          if (!cleanupStopped) await eraseWorkspaces();
+        });
+        logger.emit('maintenance.completed', {
+          job: 'workspace-erasure',
+          durationMs: Math.round(performance.now() - started),
+        });
+      } catch {
+        logger.emit('maintenance.failed', { job: 'workspace-erasure' });
+      }
+    }).finally(() => {
+      erasureRunning = undefined;
+    });
+  }, workspaceErasureIntervalMs);
+  erasureTimer.unref();
   sink.breachUnavailable = (): void => {
     logger.emit('auth.breach_check_unavailable', {});
   };
@@ -1479,10 +1538,12 @@ async function composeApp(
       async () => {
         cleanupStopped = true;
         clearInterval(cleanupTimer);
+        clearInterval(erasureTimer);
         await Promise.all([
           (async () => {
             await cleanupObjects.close();
             await cleanupRunning;
+            await erasureRunning;
             await coordination.waitForArchiveDeletes();
           })(),
           (async () => {
@@ -1493,6 +1554,9 @@ async function composeApp(
             await notificationWork.close();
           })(),
         ]);
+        // The last analytics batch reads the choice of each account, so it
+        // leaves before the identity store closes.
+        await analytics.close();
         await auth.close();
         await authPool.end();
         await attachments.close();

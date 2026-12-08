@@ -35,6 +35,15 @@ type Attempt = {
 /** The result the limit plugin reads back. */
 export type AttemptState = { readonly current: number; readonly ttl: number };
 
+/** One key of an admission and the count that it allows in one window. */
+export type AttemptLimit = { readonly key: string; readonly max: number };
+
+/**
+ * The answer of an admission. A refused admission carries the milliseconds
+ * until every key that refused it has room again.
+ */
+export type Admission = { readonly admitted: boolean; readonly ttl: number };
+
 /** The callback shape of the limit plugin. */
 type AttemptCallback = (error: Error | null, result?: AttemptState) => void;
 
@@ -53,12 +62,26 @@ export type AttemptCounter = {
     timeWindow: number,
     now: number,
   ): AttemptState | Promise<AttemptState>;
+  /**
+   * Counts one attempt against every key, or against none of them. A key
+   * that is at its maximum refuses the whole admission and is not written,
+   * so a caller over a limit does not keep its window busy.
+   */
+  admit(
+    limits: readonly AttemptLimit[],
+    timeWindow: number,
+    now: number,
+  ): Admission | Promise<Admission>;
 };
 
 /** What the counter of the installation needs from the database. */
 export type SharedCounterStore = {
   countAttempt(key: string, windowMs: number): Promise<AttemptState>;
   readAttempt(key: string, windowMs: number): Promise<AttemptState>;
+  admitAttempts(
+    limits: readonly AttemptLimit[],
+    windowMs: number,
+  ): Promise<Admission>;
 };
 
 /**
@@ -73,6 +96,7 @@ export function databaseAttemptCounter(
   return {
     count: (key, timeWindow) => store.countAttempt(key, timeWindow),
     read: (key, timeWindow) => store.readAttempt(key, timeWindow),
+    admit: (limits, timeWindow) => store.admitAttempts(limits, timeWindow),
   };
 }
 
@@ -134,6 +158,22 @@ export class AttemptCounters implements AttemptCounter {
     if (held === undefined || held.startedMs + timeWindow <= now)
       return { current: 0, ttl: 0 };
     return { current: held.current, ttl: timeWindow - (now - held.startedMs) };
+  }
+
+  /** Admits one attempt. One process runs it without a pause, so it is atomic. */
+  admit(
+    limits: readonly AttemptLimit[],
+    timeWindow: number,
+    now: number,
+  ): Admission {
+    let wait = -1;
+    for (const { key, max } of limits) {
+      const state = this.read(key, timeWindow, now);
+      if (state.current >= max) wait = Math.max(wait, state.ttl);
+    }
+    if (wait >= 0) return { admitted: false, ttl: wait };
+    for (const { key } of limits) this.count(key, timeWindow, now);
+    return { admitted: true, ttl: 0 };
   }
 
   /** How many keys the map holds. The bound of this map is tested by it. */

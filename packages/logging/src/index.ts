@@ -38,7 +38,8 @@ export type MaintenanceJob =
   | 'sender'
   | 'removals'
   | 'oauth-clients'
-  | 'usage';
+  | 'usage'
+  | 'workspace-erasure';
 
 /** Fields accepted by each event. */
 /** A cleanup step of an import that can fail after the import answered. */
@@ -97,6 +98,24 @@ export type LogEventFields = {
     readonly job: MaintenanceJob;
     readonly durationMs: number;
   };
+  /**
+   * The queue of workspace erasures after one run of the erase job. The age
+   * is the metric `workspace_erasure_queue_age_seconds`.
+   */
+  readonly 'workspace.erasure.queue': {
+    readonly queued: number;
+    readonly oldestAgeSeconds: number;
+  };
+  /** A queued erasure is older than the bound that the privacy notice names. */
+  readonly 'workspace.erasure.overdue': {
+    readonly oldestAgeSeconds: number;
+    readonly boundSeconds: number;
+  };
+  /** One erase batch failed. The class names the failure without its text. */
+  readonly 'workspace.erasure.failed': {
+    readonly errorClass: string;
+    readonly attempts: number;
+  };
   readonly 'notifications.health': {
     readonly overdueSchedules: number;
     readonly overdueDeliveries: number;
@@ -144,6 +163,25 @@ export type LogEventFields = {
   /** A welcome note stays pending. No error message or note data is logged. */
   readonly 'welcome_note.failed': { readonly code: string };
   readonly 'welcome_note.refused': { readonly code: string };
+  /**
+   * Product analytics. A record names an event name, a reason and a count,
+   * and never a property value of a dropped event or an account id. The
+   * `log` sink writes each event with its pseudonym and its checked values.
+   */
+  readonly 'analytics.event': {
+    readonly name: string;
+    readonly distinctId: string;
+    readonly properties: Readonly<Record<string, string | number | boolean>>;
+  };
+  readonly 'analytics.dropped': {
+    readonly reason: string;
+    readonly count: number;
+  };
+  readonly 'analytics.sink_failed': {
+    readonly sink: string;
+    readonly cause: string;
+    readonly events: number;
+  };
   readonly 'web.problem': { readonly problemCode: string };
   readonly 'web.notices_unavailable': Record<string, never>;
   /**
@@ -175,6 +213,18 @@ export const logEventCatalog = {
   },
   'archive.backend_recovery': { level: 'warn', fields: ['pending'] },
   'maintenance.failed': { level: 'error', fields: ['job'] },
+  'workspace.erasure.queue': {
+    level: 'info',
+    fields: ['queued', 'oldestAgeSeconds'],
+  },
+  'workspace.erasure.overdue': {
+    level: 'error',
+    fields: ['oldestAgeSeconds', 'boundSeconds'],
+  },
+  'workspace.erasure.failed': {
+    level: 'error',
+    fields: ['errorClass', 'attempts'],
+  },
   'maintenance.completed': { level: 'info', fields: ['job', 'durationMs'] },
   'database.query_failed': { level: 'warn', fields: ['pool', 'kind'] },
   'database.checkout_failed': {
@@ -212,6 +262,15 @@ export const logEventCatalog = {
   'auth.failed': { level: 'error', fields: ['source'] },
   'welcome_note.failed': { level: 'error', fields: ['code'] },
   'welcome_note.refused': { level: 'warn', fields: ['code'] },
+  'analytics.event': {
+    level: 'info',
+    fields: ['name', 'distinctId', 'properties'],
+  },
+  'analytics.dropped': { level: 'warn', fields: ['reason', 'count'] },
+  'analytics.sink_failed': {
+    level: 'warn',
+    fields: ['sink', 'cause', 'events'],
+  },
   'web.problem': { level: 'warn', fields: ['problemCode'] },
   'web.notices_unavailable': { level: 'warn', fields: [] },
   'web.render_failed': {

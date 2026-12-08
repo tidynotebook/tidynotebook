@@ -40,6 +40,7 @@ import {
 import {
   changeset,
   createDisposableDatabase,
+  eraseQueuedWorkspaces,
   memberActor,
   openSession,
   revision,
@@ -511,6 +512,14 @@ await test('removal leaves a tombstone with no identity, session or workspace', 
   const workspaceId = await personalWorkspace(joined.accountId);
   const removed = await removeAccount(identity, admin, joined.accountId);
   assert.deepEqual(removed, { ok: true, value: undefined });
+  assert.equal(
+    await count(
+      'select 1 from workspaces where id = $1 and deleting_at is not null',
+      [workspaceId],
+    ),
+    1,
+  );
+  await eraseQueuedWorkspaces(database.migrationUrl);
   assert.equal(await identity.sessionAccount(joined.authUserId), null);
   assert.equal(await identity.accountOf(joined.authUserId), null);
   for (const [sql, params] of [
@@ -640,6 +649,7 @@ await test('a write and a removal of one account at the same time both finish', 
   const settled = await Promise.all([...writes, removal]);
   assert.equal(settled.length, 5);
   assert.deepEqual(await removal, { ok: true, value: undefined });
+  await eraseQueuedWorkspaces(database.migrationUrl);
   assert.equal(
     await count('select 1 from workspaces where id = $1', [workspaceId]),
     0,

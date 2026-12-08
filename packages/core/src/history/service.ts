@@ -6,6 +6,7 @@
 import { authorize, type Actor } from '../identity/actor.ts';
 import { acceptWithDocuments } from '../files/documents.ts';
 import { validateGraph } from '../files/graph.ts';
+import { replayedOutcome } from '../files/replay.ts';
 import { workspaceText } from '../files/operations.ts';
 import {
   fail,
@@ -108,7 +109,7 @@ export async function restoreRevision(
       const receipt = await tx.receipt(input.ids.mutationId, actor.accountId);
       if (receipt !== null) {
         if (receipt.digest === digest && receipt.outcome !== null)
-          return ok(receipt.outcome);
+          return ok(replayedOutcome(receipt.outcome));
         return fail('mutation_reused', [input.fileId]);
       }
 

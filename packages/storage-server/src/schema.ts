@@ -511,6 +511,8 @@ export const workspaces = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
+    /** Set when a delete hides the workspace; the erase job removes it later. */
+    deletingAt: timestamp('deleting_at', { withTimezone: true }),
   },
   (table) => [
     check(
@@ -522,6 +524,24 @@ export const workspaces = pgTable(
       sql`${table.iconColor} IS NULL OR ${table.iconColor} IN ('neutral', 'violet', 'blue', 'amber', 'rose', 'green', 'indigo')`,
     ),
   ],
+);
+
+/**
+ * A deleted workspace that waits for the erase job. The row stays until the
+ * rows and the stored objects of the workspace are gone.
+ */
+export const workspaceErasures = pgTable(
+  'workspace_erasures',
+  {
+    workspaceId: uuid('workspace_id').primaryKey(),
+    requestedAt: timestamp('requested_at', { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+    attempts: integer('attempts').notNull().default(0),
+    lastFailedAt: timestamp('last_failed_at', { withTimezone: true }),
+    rowsErasedAt: timestamp('rows_erased_at', { withTimezone: true }),
+  },
+  (table) => [index('workspace_erasures_requested').on(table.requestedAt)],
 );
 
 /** The first note keeps its completion record even after the note is purged. */
@@ -645,6 +665,10 @@ export const files = pgTable(
       table.path,
       table.id,
     ),
+    // The workspace erase finds the file of each revision it removes.
+    index('files_head_revision_idx')
+      .on(table.workspaceId, table.headRevisionId)
+      .where(sql`${table.headRevisionId} IS NOT NULL`),
   ],
 );
 
@@ -1493,7 +1517,7 @@ export const authRateLimit = pgTable('auth_rate_limit', {
  * group of the route, inside one window. Every server process of an
  * installation counts in this one table, so a limit holds across processes
  * and across a restart. The runtime role writes it through
- * `notesapp_count_attempt` only.
+ * `notesapp_count_attempt` and `notesapp_admit_attempts` only.
  */
 export const attemptCounters = pgTable(
   'attempt_counters',
@@ -1646,6 +1670,10 @@ export const accountAuditEvents = pgTable(
  * the registry is browser code. `spell_check` states whether the editor asks
  * the browser to check the spelling of a note (record 0103). Its default is
  * `defaultSpellCheck` of `@notesapp/core`, which SQL cannot read.
+ * `usage_analytics` states whether the account allows product analytics. Its
+ * default is `defaultUsageAnalytics` of `@notesapp/core`.
+ * `usage_analytics_since` and `usage_analytics_period` name the current
+ * consent period. Only a trigger of record 0077 sets them.
  * `start_view` is null until the person chooses the page that opens first.
  */
 /**
@@ -1684,6 +1712,17 @@ export const accountPreferences = pgTable(
     themeFamily: text('theme_family').notNull().default('default'),
     spellCheck: boolean('spell_check').notNull().default(true),
     startView: text('start_view'),
+    usageAnalytics: boolean('usage_analytics').notNull().default(true),
+    /**
+     * When the account last turned analytics on, or null when it allowed it
+     * from its start. A trigger of migration 0077 sets it.
+     */
+    usageAnalyticsSince: timestamp('usage_analytics_since', {
+      withTimezone: true,
+    }),
+    usageAnalyticsPeriod: uuid('usage_analytics_period')
+      .notNull()
+      .defaultRandom(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -2205,6 +2244,10 @@ export const tasks = pgTable(
       columns: [t.workspaceId, t.assigneeId],
       foreignColumns: [memberships.workspaceId, memberships.accountId],
     }),
+    // A membership delete finds the tasks that still name it here.
+    index('tasks_assignee_idx')
+      .on(t.workspaceId, t.assigneeId)
+      .where(sql`${t.assigneeId} IS NOT NULL`),
     check(
       'tasks_due_time_check',
       sql`${t.dueTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,

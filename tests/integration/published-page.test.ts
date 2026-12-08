@@ -880,6 +880,36 @@ await test('five slow S3 image reads leave a connection for an upload metadata s
   );
 });
 
+await test('a picture whose link is revoked while its bytes open is refused', async (t) => {
+  const link = await publish({ kind: 'note', fileId: dayOneId });
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const read = attachments.objects.read.bind(attachments.objects);
+  t.mock.method(
+    attachments.objects,
+    'read',
+    async (name: string, signal?: AbortSignal) => {
+      const stream = await read(name, signal);
+      entered.resolve();
+      await release.promise;
+      return stream;
+    },
+  );
+  const request = getPublishedAttachment({
+    path: { token: link.token, fileId: dayOneId, revisionId: pictureRevision },
+    signal: AbortSignal.timeout(10_000),
+  });
+  await entered.promise;
+  const removed = await revokePublishedLink({
+    headers: owner(),
+    path: { workspaceId, publicationId: link.publicationId },
+  });
+  assert.equal(removed.data?.removed, true);
+  release.resolve();
+  const answer = await request;
+  assert.equal(responseOf(answer.response).status, 404);
+});
+
 await test('a picture named through a note outside the scope is refused', async () => {
   const refused = await getPublishedAttachment({
     path: {
@@ -1106,12 +1136,13 @@ await test('the hourly run removes a record that stopped', async () => {
 
 await test('the retention run adds no second scheduler and no timer', async () => {
   // Plan 007 item 29. The run is one job file that the hourly run of the
-  // composition calls, so the process still holds one timer.
+  // composition calls. The only other timer is the workspace erasure.
   const source = await readFile(
     resolve(root, 'apps/server/src/app.ts'),
     'utf8',
   );
-  assert.equal(source.split('setInterval(').length - 1, 1);
+  assert.equal(source.split('setInterval(').length - 1, 2);
+  assert.ok(source.includes('const erasureTimer = setInterval('));
   assert.ok(source.includes('cleanupPublications()'));
   const job = await readFile(
     resolve(root, 'apps/server/src/jobs/publication-cleanup.ts'),

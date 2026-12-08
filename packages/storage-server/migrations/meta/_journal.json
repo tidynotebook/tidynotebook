@@ -533,6 +533,20 @@
       "when": 1796940000000,
       "tag": "0075_start_view",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1797030000000,
+      "tag": "0076_workspace_erasure",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1797300000000,
+      "tag": "0077_usage_analytics",
+      "breakpoints": true
     }
   ]
 }

@@ -99,6 +99,7 @@ import {
   type AttachmentStore,
   type ArchiveDelete,
   type ObjectStore,
+  WorkspaceUnavailableError,
 } from '@notesapp/storage-server';
 import { requireActor } from '../auth/actor.ts';
 import { inspectImage } from '../jobs/inspect-image.ts';
@@ -1222,6 +1223,14 @@ async function joinImportUpload(
  * stops the write. The store keeps no byte of a part that did not arrive
  * whole.
  */
+/** How often a part that streams in checks that its workspace still exists. */
+const importAccessRecheckMs = 5_000;
+
+function abortReason(signal: AbortSignal): Error {
+  const reason: unknown = signal.reason;
+  return reason instanceof Error ? reason : new Error('The part was stopped.');
+}
+
 async function receivePart(
   request: FastifyRequest,
   attachments: AttachmentStore,
@@ -1230,12 +1239,21 @@ async function receivePart(
   size: number,
   idleMs: number,
   requestTimeoutMs: number,
+  lostAccess?: AbortSignal,
 ): Promise<boolean> {
   // The request feeds `body` and is never destroyed by it, so a refusal of
   // the part still reaches the sender as an answer. A sender that fails or
   // goes away ends `body` with that failure, and so the write.
   const body = new PassThrough();
   request.raw.pipe(body);
+  lostAccess?.addEventListener(
+    'abort',
+    () => {
+      request.raw.unpipe(body);
+      body.destroy(abortReason(lostAccess));
+    },
+    { once: true },
+  );
   finished(request.raw, (error) => {
     if (error) body.destroy(error);
   });
@@ -1535,20 +1553,63 @@ export function createImportHandlers(
         ]);
       await checkStoreRoom(attachments, stated);
       await assertOpen(true);
-      const stored = await withImportStorage(() =>
-        receivePart(
-          request,
-          attachments,
-          key,
-          partNumber,
-          stated,
-          limits.uploadIdleTimeoutMs,
-          limits.requestTimeoutMs,
-        ),
-      );
+      const discardPart = () =>
+        withImportStorage(() => attachments.objects.abortUpload(key)).catch(
+          () => undefined,
+        );
+      // A workspace delete while the body streams stops the write.
+      const lost = new AbortController();
+      let checking = false;
+      const watcher = setInterval(() => {
+        if (checking) return;
+        checking = true;
+        assertOpen()
+          .catch((error: unknown) => {
+            // A failed check for another reason leaves the part running.
+            if (
+              error instanceof WorkspaceUnavailableError ||
+              error instanceof ForbiddenError ||
+              error instanceof NotFoundError
+            )
+              lost.abort(error);
+          })
+          .finally(() => {
+            checking = false;
+          });
+      }, importAccessRecheckMs).unref();
+      let stored: boolean;
+      try {
+        stored = await withImportStorage(() =>
+          receivePart(
+            request,
+            attachments,
+            key,
+            partNumber,
+            stated,
+            limits.uploadIdleTimeoutMs,
+            limits.requestTimeoutMs,
+            lost.signal,
+          ),
+        );
+      } catch (error) {
+        if (!lost.signal.aborted) throw error;
+        await discardPart();
+        throw abortReason(lost.signal);
+      } finally {
+        clearInterval(watcher);
+      }
       if (!stored) throw noImport();
       // Retirement can happen while the sender streams the body.
-      await assertOpen(true);
+      try {
+        await assertOpen(true);
+      } catch (error) {
+        if (
+          error instanceof WorkspaceUnavailableError ||
+          error instanceof ForbiddenError
+        )
+          await discardPart();
+        throw error;
+      }
       return {
         status: 200,
         mediaType: 'application/json',
@@ -1569,7 +1630,12 @@ export function createImportHandlers(
       async function savedOrNotFound(): Promise<HandlerResult> {
         const { result } = await importStatus();
         if (result)
-          return { status: 200, mediaType: 'application/json', body: result };
+          return {
+            status: 200,
+            mediaType: 'application/json',
+            body: result,
+            replayed: true,
+          };
         throw noImport();
       }
       const initialStatus = await importStatus();
@@ -1578,6 +1644,7 @@ export function createImportHandlers(
           status: 200,
           mediaType: 'application/json',
           body: initialStatus.result,
+          replayed: true,
         };
       if (initialStatus.upload?.closed) return savedOrNotFound();
       const key = importKey(workspaceId, actor.accountId, importId);
@@ -1635,7 +1702,12 @@ export function createImportHandlers(
       try {
         const { result: saved, upload } = await importStatus();
         if (saved)
-          return { status: 200, mediaType: 'application/json', body: saved };
+          return {
+            status: 200,
+            mediaType: 'application/json',
+            body: saved,
+            replayed: true,
+          };
         if (upload?.closed) throw noImport();
         lease.assertHeld();
         const useIntake = archiveIntakeV2 || upload !== null;
@@ -1767,7 +1839,12 @@ export function createImportHandlers(
         if (error instanceof NotFoundError) {
           const { result } = await importStatus();
           if (result)
-            return { status: 200, mediaType: 'application/json', body: result };
+            return {
+              status: 200,
+              mediaType: 'application/json',
+              body: result,
+              replayed: true,
+            };
         }
         if (error instanceof ArchiveCommitUnknownError) throw error;
         const failure = importStorageFailure(

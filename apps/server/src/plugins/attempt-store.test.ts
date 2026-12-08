@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  AttemptCounters,
   attemptAddress,
   maxAttemptKeys,
   SharedAttemptStore,
@@ -111,4 +112,26 @@ await test('a report attempt counts an IPv6 address by its /64 prefix', () => {
   );
   assert.equal(attemptAddress('::1'), '0:0:0:0::/64');
   assert.equal(attemptAddress('fe80::1'), 'fe80:0:0:0::/64');
+});
+
+await test('an admission counts every key or none, and writes no exhausted key', () => {
+  const counters = new AttemptCounters();
+  const limits = (address: string) => [
+    { key: `ingest:${address}`, max: 3 },
+    { key: 'ingest-account:one', max: 2 },
+  ];
+  assert.deepEqual(counters.admit(limits('a'), 60_000, 0), {
+    admitted: true,
+    ttl: 0,
+  });
+  assert.equal(counters.admit(limits('b'), 60_000, 1_000).admitted, true);
+  // The account is full, so a third address is refused and is not counted.
+  assert.deepEqual(counters.admit(limits('c'), 60_000, 2_000), {
+    admitted: false,
+    ttl: 58_000,
+  });
+  assert.equal(counters.read('ingest:c', 60_000, 2_000).current, 0);
+  assert.equal(counters.read('ingest-account:one', 60_000, 2_000).current, 2);
+  // A new window admits again.
+  assert.equal(counters.admit(limits('c'), 60_000, 61_000).admitted, true);
 });

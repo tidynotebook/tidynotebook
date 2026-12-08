@@ -76,8 +76,11 @@ import type {
   StoredMailSettings,
   WorkspaceAdminStore,
   WorkspaceAdminTransaction,
+  WorkspaceErasureQueue,
+  WorkspaceErasureStore,
   WorkspaceIcon,
   WorkspaceSummary,
+  AnalyticsConsent,
 } from '@notesapp/core';
 import {
   workspaceRoles,
@@ -85,6 +88,7 @@ import {
   WorkspaceMemberLimitExceeded,
   accountStates,
   defaultSpellCheck,
+  defaultUsageAnalytics,
   startViews,
   defaultTaskPreferences,
   importedFamilyOf,
@@ -110,7 +114,9 @@ import {
 import {
   openPool,
   poolSizes,
+  setQueryDeadline,
   setQueryWorkload,
+  withSignalClient,
   withWorkspaceLockAllowance,
 } from './pool.ts';
 import {
@@ -344,6 +350,9 @@ type PreferenceRow = {
   theme: string | null;
   theme_family: string | null;
   spell_check: boolean | null;
+  usage_analytics: boolean | null;
+  usage_analytics_since: Date | null;
+  usage_analytics_period: string | null;
   start_view: string | null;
   time_zone: string | null;
   time_zone_automatic: boolean | null;
@@ -354,15 +363,23 @@ type PreferenceRow = {
   task_preference_version: number | null;
 };
 
-const preferenceColumns = `p.theme, p.theme_family, p.spell_check, p.start_view, p.time_zone,
+const preferenceColumns = `p.theme, p.theme_family, p.spell_check, p.start_view,
+  p.usage_analytics, p.usage_analytics_period, p.time_zone,
   p.time_zone_automatic, p.automatic_reminder_minutes, p.task_all_workspaces,
   p.task_list_sorts, p.task_show_name, p.task_preference_version`;
 
-function storedPreferences(row: PreferenceRow | undefined): Preferences {
+function storedPreferences(
+  row: PreferenceRow | undefined,
+  accountId: string,
+): Preferences {
   return {
     appearance: asAppearance(row?.theme ?? 'system'),
     themeFamily: asThemeFamily(row?.theme_family ?? defaultThemeFamily),
     spellCheck: row?.spell_check ?? defaultSpellCheck,
+    usageAnalytics: row?.usage_analytics ?? defaultUsageAnalytics,
+    // An account without a settings row has had no opt-in. Its id names
+    // its period, as in notesapp_usage_analytics_allowed_accounts.
+    usageAnalyticsPeriod: row?.usage_analytics_period ?? accountId,
     startView: startViews.find((view) => view === row?.start_view) ?? null,
     tasks:
       row?.task_preference_version == null
@@ -409,7 +426,8 @@ export type IdentityStoreHandle = CollaborationStore &
   RegistrationStore &
   OperatorStore &
   HostedPlanStore &
-  RemovalStore & {
+  RemovalStore &
+  WorkspaceErasureStore & {
     /** The account of a Better Auth user, or `null` when none is linked. */
     accountOf(authUserId: string): Promise<string | null>;
     /**
@@ -444,6 +462,21 @@ export type IdentityStoreHandle = CollaborationStore &
       sessionId: string,
       accountId: string,
     ): Promise<readonly string[] | null>;
+    /**
+     * Whether an account allows product analytics now. A removed or unknown
+     * account allows nothing.
+     */
+    usageAnalyticsAllowed(accountId: string): Promise<boolean>;
+    /**
+     * The accounts of the given list that allow product analytics now, read
+     * in one query, each with its current consent period. A removed or
+     * unknown account is left out. The database cancels the query after
+     * `timeoutMs`, so a caller with a deadline gets its connection back.
+     */
+    usageAnalyticsAllowedAccounts(
+      accountIds: readonly string[],
+      options?: { readonly timeoutMs?: number },
+    ): Promise<ReadonlyMap<string, AnalyticsConsent>>;
     /**
      * Stores one invitation of the operator command `pnpm account:invite`.
      * Answers `null` when an account already signs in with the address.
@@ -756,7 +789,7 @@ export function openIdentityStore(
           `select ${preferenceColumns} from account_preferences p where p.account_id=$1`,
           [accountId],
         );
-        return storedPreferences(rows.rows[0]);
+        return storedPreferences(rows.rows[0], accountId);
       },
 
       async standing(): Promise<AccountOwnStanding> {
@@ -895,7 +928,7 @@ export function openIdentityStore(
         const row = rows.rows[0];
         const themes = Array.isArray(row?.themes) ? row.themes : [];
         return {
-          ...storedPreferences(row),
+          ...storedPreferences(row, accountId),
           themes: themes.map((entry: unknown) =>
             importedThemeOf(themeRowOf(entry)),
           ),
@@ -956,7 +989,7 @@ export function openIdentityStore(
           `update account_preferences set theme=$2, theme_family=$3, spell_check=$4,
             time_zone=$5, time_zone_automatic=$6, automatic_reminder_minutes=$7,
             task_all_workspaces=$8, task_show_name=$9, task_list_sorts=$10,
-            start_view=$11, updated_at=now() where account_id=$1`,
+            start_view=$11, usage_analytics=$12, updated_at=now() where account_id=$1`,
           [
             accountId,
             preferences.appearance,
@@ -969,6 +1002,7 @@ export function openIdentityStore(
             preferences.tasks.showTaskName,
             preferences.tasks.listSorts,
             preferences.startView,
+            preferences.usageAnalytics,
           ],
         );
         return true;
@@ -1845,6 +1879,65 @@ export function openIdentityStore(
       });
     },
 
+    async usageAnalyticsAllowed(accountId: string): Promise<boolean> {
+      assertUuid(accountId, 'the account');
+      return inTransaction(null, null, async (client) => {
+        const rows = await client.query<{ allowed: boolean | null }>(
+          'select notesapp_usage_analytics_allowed($1) as allowed',
+          [accountId],
+        );
+        return rows.rows[0]?.allowed === true;
+      });
+    },
+
+    async usageAnalyticsAllowedAccounts(
+      accountIds: readonly string[],
+      options: { readonly timeoutMs?: number } = {},
+    ): Promise<ReadonlyMap<string, AnalyticsConsent>> {
+      for (const accountId of accountIds) assertUuid(accountId, 'the account');
+      if (accountIds.length === 0) return new Map();
+      const timeoutMs = Math.max(
+        1,
+        Math.min(60_000, Math.round(options.timeoutMs ?? 10_000)),
+      );
+      // The budget covers the checkout and the query. At its end the client
+      // is destroyed, so the database stops the query and the pool gets the
+      // slot back.
+      const expiresAt = performance.now() + timeoutMs;
+      try {
+        return await withSignalClient(
+          pool,
+          async (client) => {
+            // Read committed: the deadline statement must not fix the
+            // snapshot, so the consent query sees an opt-out that commits
+            // before it starts.
+            await client.query(
+              'begin isolation level read committed read only',
+            );
+            await setQueryDeadline(client, expiresAt);
+            const rows = await client.query<{
+              id: string;
+              since: Date | null;
+              period: string;
+            }>(
+              'select id, since, period from notesapp_usage_analytics_allowed_accounts($1::uuid[])',
+              [[...accountIds]],
+            );
+            await client.query('commit');
+            return new Map(
+              rows.rows.map((row) => [
+                row.id,
+                { since: row.since?.getTime() ?? null, period: row.period },
+              ]),
+            );
+          },
+          AbortSignal.timeout(timeoutMs),
+        );
+      } catch (error) {
+        throw operational(error);
+      }
+    },
+
     operatorInvite(
       invitation: NewInvitation,
     ): Promise<InvitationRecord | null> {
@@ -1991,6 +2084,50 @@ export function openIdentityStore(
         if (seen.rowCount === 0)
           throw new WorkspaceUnavailableError(workspaceId);
         return run(workspaceTransaction(client, actor.accountId, workspaceId));
+      });
+    },
+
+    async erasureQueue(): Promise<WorkspaceErasureQueue> {
+      return inTransaction(null, null, async (client) => {
+        const rows = await client.query<{
+          next_workspace_id: string | null;
+          queued: number;
+          oldest_requested_at: Date | null;
+        }>('select * from notesapp_workspace_erasure_queue()');
+        const row = rows.rows[0];
+        return {
+          nextWorkspaceId: row?.next_workspace_id ?? null,
+          queued: row?.queued ?? 0,
+          oldestRequestedAt: row?.oldest_requested_at ?? null,
+        };
+      });
+    },
+
+    async eraseWorkspaceBatch(
+      workspaceId: string,
+      limit: number,
+    ): Promise<boolean> {
+      assertUuid(workspaceId, 'the workspace');
+      // A batch runs under the standard limit, so no erase statement holds
+      // its locks longer than a standard request.
+      return inTransaction(null, null, async (client) => {
+        await setQueryWorkload(client, 'standard');
+        const rows = await client.query<{ done: boolean }>(
+          'select notesapp_erase_workspace_batch($1, $2) as done',
+          [workspaceId, limit],
+        );
+        return rows.rows[0]?.done === true;
+      });
+    },
+
+    async noteErasureFailure(workspaceId: string): Promise<number> {
+      assertUuid(workspaceId, 'the workspace');
+      return inTransaction(null, null, async (client) => {
+        const rows = await client.query<{ attempts: number | null }>(
+          'select notesapp_note_workspace_erasure_failure($1) as attempts',
+          [workspaceId],
+        );
+        return rows.rows[0]?.attempts ?? 0;
       });
     },
 

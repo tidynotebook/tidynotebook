@@ -46,6 +46,16 @@ export type Preferences = {
   readonly appearance: AppearanceChoice;
   readonly themeFamily: string;
   readonly spellCheck: boolean;
+  /**
+   * Whether the account allows product analytics events. The installation
+   * sends events only when its operator turns analytics on too.
+   */
+  readonly usageAnalytics: boolean;
+  /**
+   * The random id of the current consent period (see `AnalyticsConsent`).
+   * Storage reads it, and a save ignores it.
+   */
+  readonly usageAnalyticsPeriod?: string;
   readonly startView: StartView | null;
 };
 
@@ -96,6 +106,7 @@ export type PreferencesChange = {
   readonly appearance?: string | undefined;
   readonly themeFamily?: string | undefined;
   readonly spellCheck?: boolean | undefined;
+  readonly usageAnalytics?: boolean | undefined;
   readonly startView?: string | undefined;
 };
 

@@ -10,6 +10,7 @@ import {
   floatingTimeAt,
   ok,
   reopenTask,
+  replayedOutcome,
   type Role,
   type Task,
   type TaskCompletion,
@@ -483,7 +484,7 @@ export async function writeTask(
   const receipt = receipts.rows[0];
   if (receipt)
     return receipt.request_digest === request.digest && receipt.value
-      ? ok(receipt.value)
+      ? ok(replayedOutcome(receipt.value))
       : fail('mutation_reused');
   const remember = async (value: TaskWriteResult) => {
     await db.insert(mutationReceipts).values({

@@ -281,6 +281,7 @@ export type {
 } from './files/ports.ts';
 export { isOperationalError, OperationalError } from './files/ports.ts';
 export { commitChangeset, maxFilesPerChangeset } from './files/commit.ts';
+export { isReplayedOutcome, replayedOutcome } from './files/replay.ts';
 export {
   archiveBytesAllowed,
   archiveEntriesAllowed,
@@ -390,6 +391,7 @@ export {
   appearanceChoices,
   createWorkspace,
   defaultSpellCheck,
+  defaultUsageAnalytics,
   deleteWorkspace,
   isThemeFamilyId,
   listWorkspaces,
@@ -416,6 +418,16 @@ export type {
   WorkspaceIconColor,
   WorkspaceMark,
 } from './workspaces/icon.ts';
+export {
+  defaultWorkspaceErasureOptions,
+  erasureErrorClass,
+  runWorkspaceErasure,
+  workspaceErasureBoundMs,
+  type WorkspaceErasureOptions,
+  type WorkspaceErasureQueue,
+  type WorkspaceErasureReport,
+  type WorkspaceErasureStore,
+} from './workspaces/erasure.ts';
 export {
   customThemeLimit,
   deleteTheme,
@@ -886,6 +898,7 @@ export {
   countBuckets,
   sizeBucket,
   sizeBuckets,
+  type AnalyticsConsent,
   type AnalyticsFeature,
   type AnalyticsPriority,
   type AnalyticsOwner,
@@ -907,6 +920,7 @@ export {
   analyticsAllows,
   defaultAnalyticsPolicy,
   meetsPriority,
+  readAnalyticsPolicy,
   readDisabledEvents,
   type AnalyticsPolicy,
   type DisabledEventsRead,
