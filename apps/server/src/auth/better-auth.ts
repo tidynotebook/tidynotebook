@@ -433,8 +433,10 @@ export const signInAccountLimitCode = 'SIGN_IN_ACCOUNT_LIMIT';
 /** The address that a sign-in names, in the stored form, or `null`. */
 function signInEmailOf(body: unknown): string | null {
   if (body === null || typeof body !== 'object') return null;
-  const value = Object.fromEntries(Object.entries(body)).email;
-  return typeof value === 'string' ? normalizeEmail(value) : null;
+  const fields: Record<string, unknown> = Object.fromEntries(
+    Object.entries(body),
+  );
+  return typeof fields.email === 'string' ? normalizeEmail(fields.email) : null;
 }
 
 /** The new password of one request of the library, when it carries one. */
