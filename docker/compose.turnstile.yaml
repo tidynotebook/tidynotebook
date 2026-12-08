@@ -1,0 +1,15 @@
+# The optional Cloudflare Turnstile check of a sign-up (record 0261). Add this
+# file to COMPOSE_FILE with NOTESAPP_SIGNUP_TURNSTILE=on and the site key in
+# .env. The secret key is the file turnstile_secret_key in
+# NOTESAPP_SECRETS_DIR.
+services:
+  app:
+    environment:
+      NOTESAPP_SIGNUP_TURNSTILE: ${NOTESAPP_SIGNUP_TURNSTILE:-off}
+      NOTESAPP_TURNSTILE_SITE_KEY: ${NOTESAPP_TURNSTILE_SITE_KEY:-}
+      NOTESAPP_TURNSTILE_SECRET_KEY_FILE: /run/secrets/turnstile_secret_key
+    secrets:
+      - turnstile_secret_key
+secrets:
+  turnstile_secret_key:
+    file: ${NOTESAPP_SECRETS_DIR:?Set NOTESAPP_SECRETS_DIR in .env.}/turnstile_secret_key

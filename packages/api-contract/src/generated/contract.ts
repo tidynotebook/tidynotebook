@@ -14034,7 +14034,8 @@ export const operations: readonly OperationEntry[] = [
             "passwordReset",
             "newAccountTrialSeconds",
             "legalDocuments",
-            "analytics"
+            "analytics",
+            "turnstileSiteKey"
           ],
           "properties": {
             "newAccountTrialSeconds": {
@@ -14089,6 +14090,20 @@ export const operations: readonly OperationEntry[] = [
                 }
               ],
               "description": "The terms and the privacy notice, or null when the installation names none (record 0120)."
+            },
+            "turnstileSiteKey": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "readOnly": true,
+              "description": "The site key of the Cloudflare Turnstile widget that the sign-up form shows, or null when the installation has no Turnstile check (record 0261)."
             },
             "analytics": {
               "oneOf": [
@@ -27418,6 +27433,12 @@ export const operations: readonly OperationEntry[] = [
               }
             ],
             "description": "The proof of work of this sign-up (record 0115)."
+          },
+          "turnstileToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "The token of the Cloudflare Turnstile widget. It is required when the setup state names a Turnstile site key (record 0261), and the server ignores it when the installation has no Turnstile check."
           },
           "consent": {
             "allOf": [

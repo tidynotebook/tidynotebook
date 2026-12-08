@@ -668,6 +668,11 @@ await test('every optional setting reaches the container of the Compose file', a
     NOTESAPP_ANALYTICS_HOSTED: 'docker/compose.analytics-posthog.yaml',
     NOTESAPP_ANALYTICS_HOSTED_ORIGIN: 'docker/compose.analytics-posthog.yaml',
     NOTESAPP_ANALYTICS_POSTHOG_KEY: 'docker/compose.analytics-posthog.yaml',
+    // The Turnstile check of a sign-up is off unless an operator adds its
+    // file. The secret key is a secret (record 0261).
+    NOTESAPP_SIGNUP_TURNSTILE: 'docker/compose.turnstile.yaml',
+    NOTESAPP_TURNSTILE_SITE_KEY: 'docker/compose.turnstile.yaml',
+    NOTESAPP_TURNSTILE_SECRET_KEY: 'docker/compose.turnstile.yaml',
   };
   const protectedFile = (name: string): string | undefined =>
     Object.entries(protectedFiles).find(([secret]) => secret === name)?.[1];

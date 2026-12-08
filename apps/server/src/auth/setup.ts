@@ -95,6 +95,11 @@ export type SetupDependencies = {
   >;
   /** The product analytics recorder. Absent means analytics is off. */
   readonly analytics?: Analytics;
+  /**
+   * The site key of the Turnstile widget, or `null` when the installation
+   * has no Turnstile check (record 0261).
+   */
+  readonly turnstileSiteKey: string | null;
 };
 
 /** Builds the public operations that make an account. */
@@ -163,6 +168,7 @@ export function createSetupHandlers(
         // 0141).
         passwordReset: await dependencies.open.mail.available(),
         legalDocuments: await dependencies.open.documents(),
+        turnstileSiteKey: dependencies.turnstileSiteKey,
         analytics:
           analytics.policy === null
             ? null
@@ -308,6 +314,7 @@ export function createSetupHandlers(
       requireWriteOrigin(servedOrigins, request);
       const name = readProperty(request.body, 'name');
       const proof = readProperty(request.body, 'proof');
+      const turnstileToken = readProperty(request.body, 'turnstileToken');
       const password = text(request.body, 'password');
       // The contract counts characters and the library counts code units, so
       // a password of many emoji passes one and fails the other. It is refused
@@ -332,6 +339,9 @@ export function createSetupHandlers(
             challenge: text(proof, 'challenge'),
             solution: text(proof, 'solution'),
           },
+          turnstileToken:
+            typeof turnstileToken === 'string' ? turnstileToken : null,
+          clientAddress: request.ip,
           consent: consentOf(request.body),
         },
         async (authUserId) => {

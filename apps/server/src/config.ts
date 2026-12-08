@@ -67,6 +67,12 @@ import {
   readAnalyticsConfig,
   type AnalyticsConfig,
 } from './analytics/config.ts';
+import {
+  readTurnstileConfig,
+  turnstileSchemaProperties,
+  turnstileVariables,
+  type TurnstileConfig,
+} from './auth/turnstile.ts';
 
 const logLevels = [
   'fatal',
@@ -284,6 +290,11 @@ export type ServerConfig = {
    * `NOTESAPP_BREACH_CHECK` to `off`.
    */
   readonly breachCheck: boolean;
+  /**
+   * The Cloudflare Turnstile check of a sign-up, or `null` when it is off
+   * (record 0261). It is off unless `NOTESAPP_SIGNUP_TURNSTILE` is `on`.
+   */
+  readonly turnstile: TurnstileConfig | null;
   readonly disableScheduledAccountRemoval: boolean;
   /**
    * The terms and the privacy notice of the installation, or `null` for
@@ -503,6 +514,7 @@ export const optionalVariables = [
   'NOTESAPP_OBJECT_WRITE_CAP',
   'NOTESAPP_OBJECT_READ_CAP',
   ...analyticsVariables,
+  ...turnstileVariables,
 ] as const;
 
 /**
@@ -527,6 +539,7 @@ export const protectedFiles = {
   NOTESAPP_EDGE_PROOF_SECRETS: 'NOTESAPP_EDGE_PROOF_SECRETS_FILE',
   NOTESAPP_ANALYTICS_POSTHOG_KEY: 'NOTESAPP_ANALYTICS_POSTHOG_KEY_FILE',
   NOTESAPP_ANALYTICS_ID_KEY: 'NOTESAPP_ANALYTICS_ID_KEY_FILE',
+  NOTESAPP_TURNSTILE_SECRET_KEY: 'NOTESAPP_TURNSTILE_SECRET_KEY_FILE',
 } as const;
 
 /** The name of one secret of the server. */
@@ -853,6 +866,7 @@ const configSchema: SchemaObject = {
     NOTESAPP_OBJECT_WRITE_CAP: monthlyCap,
     NOTESAPP_OBJECT_READ_CAP: monthlyCap,
     ...analyticsSchemaProperties,
+    ...turnstileSchemaProperties,
   },
 };
 
@@ -1029,6 +1043,11 @@ export function loadServerConfig(
     served.origins.map((entry) => entry.origin),
   );
   if (!analytics.ok) throw new ConfigError([...analytics.issues]);
+  const turnstile = readTurnstileConfig(
+    raw,
+    secretSource(environment, 'NOTESAPP_TURNSTILE_SECRET_KEY'),
+  );
+  if (!turnstile.ok) throw new ConfigError([...turnstile.issues]);
   const legal = readLegalDocuments(raw, canonical);
   const registrationPolicy = readRegistrationPolicy(
     raw,
@@ -1094,6 +1113,7 @@ export function loadServerConfig(
     disableScheduledAccountRemoval:
       raw.NOTESAPP_DISABLE_SCHEDULED_ACCOUNT_REMOVAL === 'true',
     breachCheck: raw.NOTESAPP_BREACH_CHECK !== 'off',
+    turnstile: turnstile.config,
     operatorToken,
     hostedPlanWriterIdentity: {
       replicaId: hostedWriterIdentifier(environment['RAILWAY_REPLICA_ID']),

@@ -61,6 +61,23 @@ await test('the shell policy names the inline scripts and refuses the rest', () 
   assert.match(policy, /frame-ancestors 'none'/);
 });
 
+await test('a widget origin may load a script and a frame, and nothing else', () => {
+  const policy = appShellContentPolicy(
+    ['sha256-abc'],
+    ['https://challenges.cloudflare.com'],
+  );
+  assert.match(
+    policy,
+    /script-src 'self' https:\/\/challenges\.cloudflare\.com 'sha256-abc'/,
+  );
+  assert.match(
+    policy,
+    /frame-src 'self' https:\/\/challenges\.cloudflare\.com;/,
+  );
+  assert.match(policy, /connect-src 'self';/);
+  assert.doesNotMatch(appShellContentPolicy([]), /cloudflare/);
+});
+
 await test('the framed document policy allows its own inline script only', () => {
   assert.match(
     framedDocumentContentPolicy,
