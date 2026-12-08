@@ -39,6 +39,7 @@ export {
 } from './lifecycle.ts';
 export type { AppOptions } from './app.ts';
 export { createApp, createAppWithHandlers } from './app.ts';
+export { listenOperator } from './operator-listener.ts';
 export {
   createMcpProtocol,
   mcpRoutes,

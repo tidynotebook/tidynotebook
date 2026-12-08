@@ -96,6 +96,15 @@ export async function registerWebSocket(
   app: FastifyInstance,
   bounds: WebSocketBounds,
 ): Promise<void> {
+  // Node detaches the socket of an upgrade request from the HTTP server, so
+  // no request timeout, idle close or server close reaches it. The library
+  // ends it only after its own request hook ran. A hook that answers before
+  // that, such as the edge gate or the Host check, would leave it open.
+  app.addHook('onResponse', async (request) => {
+    const { raw } = request;
+    if ('upgrade' in raw && raw.upgrade === true && !request.ws)
+      raw.socket.destroy();
+  });
   await app.register(websocket, {
     options: {
       maxPayload: bounds.maxFrameBytes,

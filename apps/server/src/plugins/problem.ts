@@ -38,6 +38,7 @@ export type ProblemCode =
   | 'invalid_request'
   | 'oauth_request_invalid'
   | 'host_not_allowed'
+  | 'edge_proof_required'
   | 'payload_too_large'
   | 'unsupported_media_type'
   | 'request_timeout'
@@ -147,6 +148,8 @@ const titles: Readonly<Record<ProblemCode, string>> = {
   oauth_request_invalid:
     'This access request is not valid. Go back to the client and connect again.',
   host_not_allowed: 'The Host header is not served by this deployment.',
+  edge_proof_required:
+    'This deployment answers only through its configured edge.',
   payload_too_large: 'The request body is larger than the configured limit.',
   unsupported_media_type: 'The request media type is not supported.',
   epoch_mismatch: 'The note holds another generation of its document.',

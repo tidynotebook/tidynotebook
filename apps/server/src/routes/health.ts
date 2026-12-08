@@ -25,6 +25,7 @@ import type { ServerConfig } from '../config.ts';
 import type { ServiceLifecycle } from '../lifecycle.ts';
 import { createServerLogger } from '../logging.ts';
 import { readProperty } from '../values.ts';
+import { isUntrusted } from '../edge-trust.ts';
 import type {
   HandlerMap,
   HandlerResult,
@@ -368,6 +369,53 @@ export async function readinessAnswer(
   };
 }
 
+/** How long a probe without the edge proof reads one shared result. */
+const untrustedReadinessMs = 5000;
+
+/**
+ * The readiness answer for a probe that passed the edge gate without its
+ * proof. It states only whether the server is ready, never which dependency
+ * fails, and all such probes within a few seconds share one evaluation, so
+ * they cannot make the server read its database or object store often.
+ */
+function untrustedReadiness(
+  probes: readonly ReadinessProbe[],
+  lifecycle: ServiceLifecycle,
+): (request: ProbeRequest) => Promise<HandlerResult> {
+  let last: { readonly at: number; readonly status: Promise<string> } | null =
+    null;
+  return async (request) => {
+    if (lifecycle.state() === 'draining')
+      return readinessAnswer(probes, lifecycle, request);
+    const now = Date.now();
+    if (last === null || now - last.at >= untrustedReadinessMs)
+      last = {
+        at: now,
+        status: evaluateReadiness(probes, 'summary').then(
+          (report) => report.status,
+          () => 'degraded',
+        ),
+      };
+    if ((await last.status) === 'ok')
+      return {
+        status: 200,
+        mediaType: jsonMediaType,
+        body: { status: 'ok', checks: [{ name: 'service', status: 'ok' }] },
+      };
+    return {
+      status: 503,
+      mediaType: problemMediaType,
+      body: createProblem({
+        code: 'not_ready',
+        status: 503,
+        detail: 'The server is not ready.',
+        instance: instanceOf(request),
+        requestId: request.id,
+      }),
+    };
+  };
+}
+
 /**
  * The four probe operations of record 0040: liveness and readiness, each at
  * its API address and at its root address.
@@ -396,13 +444,16 @@ export function createServiceHandlers(
 ): HandlerMap {
   const liveness: OperationHandler = (): Promise<HandlerResult> =>
     Promise.resolve(livenessAnswer());
+  const untrusted = untrustedReadiness(probes, lifecycle);
   const readiness: OperationHandler = (request): Promise<HandlerResult> =>
-    readinessAnswer(
-      probes,
-      lifecycle,
-      request,
-      createServerLogger(request.server.log),
-    );
+    isUntrusted(request.raw)
+      ? untrusted(request)
+      : readinessAnswer(
+          probes,
+          lifecycle,
+          request,
+          createServerLogger(request.server.log),
+        );
   return {
     getHealth: liveness,
     getRootHealth: liveness,

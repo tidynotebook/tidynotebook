@@ -1,3 +1,4 @@
+import type { Socket } from 'node:net';
 import { createLiveCluster } from './notices/live-cluster.ts';
 import { liveBounds } from './notices/live-bounds.ts';
 import { createCollaborationHandlers } from './routes/collaboration.ts';
@@ -68,6 +69,7 @@ import {
   accountNeedsConsent,
   consentAwareNoticeAccess,
   createIdentityAdapter,
+  inToolDelegation,
   refuseLocked,
   requestActor,
   type ConsentAccess,
@@ -209,7 +211,17 @@ export function requestId(supplied: unknown): string {
     : randomUUID();
 }
 
-import { answersAnyHost, hostName } from './plugins/host.ts';
+import {
+  createEdgeGate,
+  edgeProofHeader,
+  removeEdgeProof,
+} from './edge-gate.ts';
+import { markUntrusted } from './edge-trust.ts';
+import {
+  attachOperatorListener,
+  onOperatorListener,
+} from './operator-listener.ts';
+import { answersAnyHost, gateOperation, hostName } from './plugins/host.ts';
 export { hostName } from './plugins/host.ts';
 import {
   publishedOrigin,
@@ -249,6 +261,27 @@ const strangerMailsPerHour = 3;
  * link is a path segment (decision 0046). `request-log.ts` holds the one list
  * of the prefixes that carry a secret.
  */
+/**
+ * Answers a request that Node could not parse, as the framework does, and
+ * logs nothing. The default handler of the framework logs the error with its
+ * raw packet, which can hold the edge proof and other headers.
+ */
+function answerClientError(error: Error, socket: Socket): void {
+  const code = readProperty(error, 'code');
+  if (code === 'ECONNRESET' || socket.destroyed) return;
+  const [status, reason] =
+    code === 'ERR_HTTP_REQUEST_TIMEOUT'
+      ? ['408', 'Request Timeout']
+      : code === 'HPE_HEADER_OVERFLOW'
+        ? ['431', 'Request Header Fields Too Large']
+        : ['400', 'Bad Request'];
+  if (socket.writable)
+    socket.write(
+      `HTTP/1.1 ${status} ${reason}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`,
+    );
+  socket.destroy();
+}
+
 function instanceOf(request: FastifyRequest): string {
   return problemInstance(request.url);
 }
@@ -486,6 +519,7 @@ export async function createAppWithHandlers(
     // Fastify 6, and it wrote a deprecation notice to the operator on every
     // start. Fastify takes an instance here and refuses a class.
     logController: new LogController({ disableRequestLogging: true }),
+    clientErrorHandler: answerClientError,
   });
 
   // The children of the shipped store hold a counter each, so two routes of
@@ -534,6 +568,54 @@ export async function createAppWithHandlers(
   app.addHook('onSend', async (request, reply) => {
     reply.header('x-request-id', request.id);
   });
+
+  // The edge gate runs before the Host check, so a request that skipped the
+  // edge learns nothing about the served hosts. See `./edge-gate.ts`.
+  const gate = config.edgeGate;
+  if (config.operatorListen !== null)
+    attachOperatorListener(app, {
+      ...config.operatorListen,
+      maxHeaderSize: config.limits.headerBytes,
+      headersTimeout: Math.min(
+        maxHeadersTimeoutMs,
+        config.limits.requestTimeoutMs,
+      ),
+      requestTimeout: config.limits.requestTimeoutMs,
+    });
+  if (gate.proof !== null || gate.operatorListener) {
+    const decide = createEdgeGate(gate);
+    app.addHook('onRequest', async (request, reply) => {
+      const id = request.routeOptions.config.operationId;
+      const decision = decide({
+        listener: onOperatorListener(request.raw) ? 'operator' : 'public',
+        proof: request.headers[edgeProofHeader],
+        operation: gateOperation(id),
+        delegated: inToolDelegation(),
+      });
+      removeEdgeProof(request.headers, request.raw);
+      telemetry().forgetRequestHeader(edgeProofHeader);
+      if (!decision.trusted) markUntrusted(request.raw);
+      if (decision.action === 'pass') return;
+      if (decision.action === 'hide') {
+        reply.callNotFound();
+        return reply;
+      }
+      const status = contractStatus(id, 400);
+      if (await answerProtocolError(request, reply, status)) return;
+      await reply
+        .status(status)
+        .header('content-type', `${problemMediaType}; charset=utf-8`)
+        .send(
+          createProblem({
+            code: status === 400 ? 'edge_proof_required' : 'internal_error',
+            status,
+            detail: 'This deployment answers only through its configured edge.',
+            instance: instanceOf(request),
+            requestId: request.id,
+          }),
+        );
+    });
+  }
 
   // A request that names a Host this deployment does not serve is rejected
   // before any handler runs. This blocks cache poisoning and absolute URL

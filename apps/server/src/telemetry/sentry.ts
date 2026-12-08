@@ -331,6 +331,23 @@ function sendPoolCounts(pools: readonly PoolStats[]): void {
   }
 }
 
+/**
+ * Removes a header from the request copy that the SDK takes when the request
+ * starts, before any hook of the server runs.
+ */
+export function forgetCapturedRequestHeader(name: string): void {
+  const scope = Sentry.getIsolationScope();
+  const { normalizedRequest } = scope.getScopeData().sdkProcessingMetadata;
+  const headers = normalizedRequest?.headers;
+  if (headers === undefined || !Object.hasOwn(headers, name)) return;
+  const kept = Object.fromEntries(
+    Object.entries(headers).filter(([key]) => key !== name),
+  );
+  scope.setSDKProcessingMetadata({
+    normalizedRequest: { ...normalizedRequest, headers: kept },
+  });
+}
+
 const adapter: Telemetry = {
   reportFault: (error, context, request) => {
     Sentry.captureException(error, {
@@ -370,6 +387,7 @@ const adapter: Telemetry = {
       attributes,
     });
   },
+  forgetRequestHeader: forgetCapturedRequestHeader,
   // The SDK applies its limit to the event processing and to the flush
   // apart, so one deadline covers the whole stop.
   close: async () => {

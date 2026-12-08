@@ -52,6 +52,11 @@ export type Telemetry = {
     unit: 'millisecond' | 'none',
     attributes: MetricAttributes,
   ) => void;
+  /**
+   * Removes a header from the copy of the current request that the adapter
+   * keeps, so a secret that the server removed does not stay in memory.
+   */
+  readonly forgetRequestHeader: (name: string) => void;
   /** Sends what is pending inside a deadline and then drops the rest. */
   readonly close: () => Promise<void>;
 };
@@ -62,6 +67,7 @@ const off: Telemetry = {
   count: () => {},
   gauge: () => {},
   distribution: () => {},
+  forgetRequestHeader: () => {},
   close: async () => {},
 };
 
@@ -93,6 +99,10 @@ export function setTelemetry(adapter: Telemetry | null): void {
           count: contained(adapter.count, undefined),
           gauge: contained(adapter.gauge, undefined),
           distribution: contained(adapter.distribution, undefined),
+          forgetRequestHeader: contained(
+            adapter.forgetRequestHeader,
+            undefined,
+          ),
           close: async () => {
             try {
               await adapter.close();

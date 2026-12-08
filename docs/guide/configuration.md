@@ -59,6 +59,22 @@ the form that it needs.
 `NOTESAPP_TRUSTED_PROXIES` takes an address, a range in CIDR form, or one of
 `loopback`, `linklocal` and `uniquelocal`.
 
+## The edge gate
+
+These settings are for an installation behind a content delivery network or
+another edge proxy that can add a request header. They are off by default. See
+[Behind an edge network](operations.md#behind-an-edge-network).
+
+| Setting                            | What it does                                                                                                                                                                                     |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NOTESAPP_EDGE_PROOF_SECRETS`      | The secret that the edge sends in the `x-edge-proof` header. Name one secret, or two separated by a comma while a new secret replaces the old one. Each has 32 to 512 characters, with no space. |
+| `NOTESAPP_EDGE_PROOF_SECRETS_FILE` | The file that holds those secrets. Use it with Compose.                                                                                                                                          |
+| `NOTESAPP_OPERATOR_PORT`           | A second port, on the host of `NOTESAPP_HOST`, that alone serves the operator API. No public domain may route to it.                                                                             |
+
+With `NOTESAPP_OPERATOR_PORT`, the main port answers the operator API as an
+unknown address, and the operator port answers only the operator API and the
+health and readiness checks.
+
 Without Compose, an origin with a port needs `NOTESAPP_PORT` to have the same
 port.
 
@@ -227,7 +243,8 @@ About `NOTESAPP_OPERATOR_TOKEN`:
 - It has at least 32 characters and no space.
 - A service sends it as a bearer token to the operations under `/api/operator/`.
   These operations answer on any host name, so a service on a private network
-  can reach them.
+  can reach them. Set `NOTESAPP_OPERATOR_PORT` so that only a port on the
+  private network reaches them.
 - Set it here on a platform that mounts no file, or set the file instead.
 - Empty in both turns the operator API off. Each of its operations then answers
   that it is off.

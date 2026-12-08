@@ -7,10 +7,19 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- Add an optional edge gate for an installation behind a content delivery network. With `NOTESAPP_EDGE_PROOF_SECRETS`, the server refuses a request that does not carry the secret of the edge in the `x-edge-proof` header. Health and readiness checks still answer. Without the secret, the readiness check states only whether the server is ready.
+- Add `NOTESAPP_OPERATOR_PORT`. When it is set, the operator API answers only on that second port, and the main port answers it as an unknown address.
+
 ### Fixed
 
 - Export a workspace right after its first large import. When the database statistics did not yet hold the workspace, the export could take longer than its database limit and answer `503 storage_unavailable`. ([PR 882](https://github.com/tidynotebook/tidynotebook/pull/882))
 - Keep published link pages, file history, snapshots and the sync feed fast for a workspace that the database statistics do not hold yet, for example right after a large import. ([PR 884](https://github.com/tidynotebook/tidynotebook/pull/884))
+
+### Operator changes
+
+- The new settings are off by default, so an installation that does not set them keeps its current behavior. To roll back, remove the settings.
 
 ## 0.35.14 - 2026-12-08
 

@@ -8,6 +8,7 @@
  */
 import process from 'node:process';
 import { createApp } from './app.ts';
+import { listenOperator } from './operator-listener.ts';
 import { telemetry } from './telemetry.ts';
 import {
   loadLegalTexts,
@@ -68,15 +69,20 @@ function reportStart(
   event: StartEvent,
   listen: { readonly host: string; readonly port: number },
   origin: string,
+  operatorListen: { readonly host: string; readonly port: number } | null,
 ): void {
   if (event.step === 'listening') {
     process.stdout.write(
       `notesapp: listening on ${listen.host}:${String(listen.port)} (origin: ${origin})\n`,
     );
+    if (operatorListen !== null)
+      process.stdout.write(
+        `notesapp: operator API on ${operatorListen.host}:${String(operatorListen.port)}\n`,
+      );
     return;
   }
   process.stderr.write(
-    'Tidy Notebook: the server cannot use the configured listening address. Check NOTESAPP_HOST and NOTESAPP_PORT, and check that no other process holds that port.\n',
+    'Tidy Notebook: the server cannot use the configured listening address. Check NOTESAPP_HOST, NOTESAPP_PORT and NOTESAPP_OPERATOR_PORT, and check that no other process holds that port.\n',
   );
 }
 
@@ -157,11 +163,15 @@ export async function main(): Promise<void> {
   // already opened, so the process ends them instead of dropping them.
   await startListener({
     listen: async () => {
+      // The platform probes the public port, so it is open only after the
+      // operator port is.
+      await app.ready();
+      await listenOperator(app);
       await app.listen(config.listen);
     },
     close: closeAll,
     report: (event) => {
-      reportStart(event, config.listen, config.origin);
+      reportStart(event, config.listen, config.origin, config.operatorListen);
     },
     exit: (code) => process.exit(code),
   });

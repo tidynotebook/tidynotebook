@@ -102,6 +102,13 @@ services:
       # address or the range of your proxy when one sits in front, and read
       # docs/guide/operations.md before you name a whole range.
       NOTESAPP_TRUSTED_PROXIES: ${NOTESAPP_TRUSTED_PROXIES:-}
+      # The edge gate of a deployment behind a content delivery network. The
+      # edge adds the x-edge-proof header with the secret of the file, and a
+      # request without it is refused. The operator port is a second listener
+      # that alone serves the operator API. Do not publish it. Empty values
+      # turn the gate off. See docs/guide/operations.md.
+      NOTESAPP_EDGE_PROOF_SECRETS_FILE: ${NOTESAPP_EDGE_PROOF_SECRETS_FILE:-}
+      NOTESAPP_OPERATOR_PORT: ${NOTESAPP_OPERATOR_PORT:-}
       # The stop of the server. An empty value keeps the default that
       # apps/server/src/config.ts states.
       NOTESAPP_SHUTDOWN_GRACE_MS: ${NOTESAPP_SHUTDOWN_GRACE_MS:-}
