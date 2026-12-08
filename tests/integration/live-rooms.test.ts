@@ -567,7 +567,7 @@ try {
 
   await test('a new version of the documents stops a peer at its next edit or state request', async () => {
     const reader = connection(viewerId, 'Old terms reader');
-    const writer = connection(editorId, 'Old terms writer');
+    const writer = connection(ownerId, 'Old terms writer');
     const readerRoom = room(4100);
     const writerRoom = room(4102);
     await first.handle(reader, 'joinNote', readerRoom);

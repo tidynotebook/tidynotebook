@@ -12,10 +12,11 @@ function documents(termsVersion: string): LegalDocuments {
 
 await test('a change of a version changes the key and calls each listener', async () => {
   let stored: LegalDocuments | null = documents('1');
-  const watch = await openConsentWatch({
+  const watch = openConsentWatch({
     documents: () => Promise.resolve(stored),
     intervalMs: 60_000,
   });
+  await watch.refresh();
   let changes = 0;
   watch.onChange(() => {
     changes += 1;
@@ -44,7 +45,7 @@ await test('a refresh during a read reads again, and a failed read keeps the key
   let release: () => void = () => {};
   let hold = false;
   let fail = false;
-  const watch = await openConsentWatch({
+  const watch = openConsentWatch({
     documents: async () => {
       if (fail) throw new Error('The store is unavailable.');
       const seen = stored;
@@ -58,6 +59,7 @@ await test('a refresh during a read reads again, and a failed read keeps the key
     },
     intervalMs: 60_000,
   });
+  await watch.refresh();
   const first = watch.key();
   hold = true;
   const slow = watch.refresh();
@@ -70,5 +72,28 @@ await test('a refresh during a read reads again, and a failed read keeps the key
   fail = true;
   await watch.refresh();
   assert.equal(watch.key(), changed);
+  watch.close();
+});
+
+await test('a failed first read holds no start, and its later success calls each listener', async () => {
+  let fail = true;
+  const watch = openConsentWatch({
+    documents: () =>
+      fail
+        ? Promise.reject(new Error('The store is unavailable.'))
+        : Promise.resolve(documents('1')),
+    intervalMs: 60_000,
+  });
+  let changes = 0;
+  watch.onChange(() => {
+    changes += 1;
+  });
+  await watch.refresh();
+  const unread = watch.key();
+  assert.equal(changes, 0);
+  fail = false;
+  await watch.refresh();
+  assert.notEqual(watch.key(), unread);
+  assert.equal(changes, 1);
   watch.close();
 });

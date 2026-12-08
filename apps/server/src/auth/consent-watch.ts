@@ -3,7 +3,9 @@
  *
  * An open live room checks this key on each message, so a person who was
  * admitted under older documents stops at once. Another process can change
- * the documents, so the watch reads them again on a short interval.
+ * the documents, so the watch reads them again on a short interval. The
+ * first read does not hold the start of the server: until it succeeds, the
+ * key is a value that no read gives, and its success rechecks every peer.
  */
 import type { LegalDocuments } from '@notesapp/core';
 
@@ -23,12 +25,12 @@ export function consentKey(documents: LegalDocuments | null): string {
     : JSON.stringify([documents.terms.version, documents.privacy.version]);
 }
 
-/** Reads the documents once, then again on each interval. */
-export async function openConsentWatch(input: {
+/** Reads the documents now, then again on each interval. */
+export function openConsentWatch(input: {
   readonly documents: () => Promise<LegalDocuments | null>;
   readonly intervalMs: number;
-}): Promise<ConsentWatch> {
-  let current = consentKey(await input.documents());
+}): ConsentWatch {
+  let current = 'unread';
   const listeners: (() => void)[] = [];
   let running: Promise<void> | null = null;
   let again = false;
@@ -62,6 +64,7 @@ export async function openConsentWatch(input: {
 
   const timer = setInterval(() => void refresh(), input.intervalMs);
   timer.unref();
+  void refresh();
   return {
     key: () => current,
     refresh,

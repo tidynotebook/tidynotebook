@@ -1097,7 +1097,7 @@ async function composeApp(
     documents: async () => (await settings.legal()).documents,
     accepted: async (actor) => unwrapDomain(await readConsent(identity, actor)),
   };
-  const consentWatch = await openConsentWatch({
+  const consentWatch = openConsentWatch({
     documents: () => consent.documents(),
     intervalMs: 2000,
   });
