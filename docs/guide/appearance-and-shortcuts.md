@@ -52,13 +52,14 @@ To see every shortcut:
    select **Keyboard shortcuts** in the account menu, or **Show keyboard
    shortcuts** in the command palette.
 2. Read the list. It shows every key combination and what it does, for Windows
-   and for Mac keyboards.
+   and for Mac keyboards. The list includes the keys of the sidebar tree, such
+   as **F2** to rename a row.
+3. To find a shortcut, type in **Search shortcuts**. Type a part of the action,
+   such as `link`, or the keys, such as `Ctrl + K` or `F2`. The list shows only
+   the shortcuts that match, and how many match.
 
 Press **Escape** to close the list and return to your work. The shortcut
 does not open another modal while a modal is open.
-
-The list comes from the same table that the application uses for its keys, so
-it is always current.
 
 Four shortcuts help most people:
 

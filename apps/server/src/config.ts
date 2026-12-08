@@ -7,6 +7,11 @@
  * falling back to a default that a deployment did not choose.
  */
 import {
+  readSentrySettings,
+  SentrySettingsError,
+  sentryVariables,
+} from './telemetry/settings.ts';
+import {
   readNotificationSettings,
   type NotificationSettings,
 } from './notifications/settings.ts';
@@ -56,6 +61,12 @@ import {
 } from './served-origins.ts';
 import { readEdgeProof, type EdgeGateConfig } from './edge-gate.ts';
 import { readTrustedProxies } from './trusted-proxies.ts';
+import {
+  analyticsSchemaProperties,
+  analyticsVariables,
+  readAnalyticsConfig,
+  type AnalyticsConfig,
+} from './analytics/config.ts';
 
 const logLevels = [
   'fatal',
@@ -235,6 +246,8 @@ export type ServerConfig = {
   readonly rateLimit: {
     readonly windowSeconds: number;
     readonly max: number;
+    /** The maximum of the first-party ingest in one window. */
+    readonly ingestMax: number;
   };
   /**
    * Mail transport of local password recovery, or `null`.
@@ -321,6 +334,12 @@ export type ServerConfig = {
    * With no cap and no limit of an account, nothing is checked.
    */
   readonly usageCaps: UsageCaps;
+  /**
+   * The product analytics sink and its policy. It is off unless
+   * `NOTESAPP_ANALYTICS` names a sink, so a self-hosted installation sends
+   * no usage event unless its operator chooses to.
+   */
+  readonly analytics: AnalyticsConfig;
   /**
    * The stop of this process.
    *
@@ -438,6 +457,7 @@ export const optionalVariables = [
   'NOTESAPP_SESSION_MAX_AGE_S',
   'NOTESAPP_RATE_LIMIT_WINDOW_S',
   'NOTESAPP_RATE_LIMIT_MAX',
+  'NOTESAPP_INGEST_RATE_LIMIT_MAX',
   'NOTESAPP_SHUTDOWN_GRACE_MS',
   'NOTESAPP_SHUTDOWN_DEADLINE_MS',
   'NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS',
@@ -482,6 +502,7 @@ export const optionalVariables = [
   'NOTESAPP_DOWNLOAD_CAP_BYTES',
   'NOTESAPP_OBJECT_WRITE_CAP',
   'NOTESAPP_OBJECT_READ_CAP',
+  ...analyticsVariables,
 ] as const;
 
 /**
@@ -504,6 +525,8 @@ export const protectedFiles = {
   NOTESAPP_OPERATOR_TOKEN: 'NOTESAPP_OPERATOR_TOKEN_FILE',
   NOTESAPP_PUSH_VAPID_PRIVATE_KEY: 'NOTESAPP_PUSH_VAPID_PRIVATE_KEY_FILE',
   NOTESAPP_EDGE_PROOF_SECRETS: 'NOTESAPP_EDGE_PROOF_SECRETS_FILE',
+  NOTESAPP_ANALYTICS_POSTHOG_KEY: 'NOTESAPP_ANALYTICS_POSTHOG_KEY_FILE',
+  NOTESAPP_ANALYTICS_ID_KEY: 'NOTESAPP_ANALYTICS_ID_KEY_FILE',
 } as const;
 
 /** The name of one secret of the server. */
@@ -538,6 +561,7 @@ export const serverVariables: readonly string[] = [
   ...variables,
   ...optionalVariables,
   ...Object.values(protectedFiles),
+  ...sentryVariables,
 ];
 
 /**
@@ -730,6 +754,7 @@ const configSchema: SchemaObject = {
     NOTESAPP_SESSION_MAX_AGE_S: positiveInteger,
     NOTESAPP_RATE_LIMIT_WINDOW_S: positiveInteger,
     NOTESAPP_RATE_LIMIT_MAX: positiveInteger,
+    NOTESAPP_INGEST_RATE_LIMIT_MAX: positiveInteger,
     NOTESAPP_SHUTDOWN_GRACE_MS: wholeNumber,
     NOTESAPP_SHUTDOWN_DEADLINE_MS: positiveInteger,
     NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS: positiveInteger,
@@ -827,6 +852,7 @@ const configSchema: SchemaObject = {
     NOTESAPP_DOWNLOAD_CAP_BYTES: monthlyCap,
     NOTESAPP_OBJECT_WRITE_CAP: monthlyCap,
     NOTESAPP_OBJECT_READ_CAP: monthlyCap,
+    ...analyticsSchemaProperties,
   },
 };
 
@@ -860,6 +886,16 @@ export function loadServerConfig(
     return value === undefined || value === '' ? [] : [`${name}: ${advice}`];
   });
   if (removed.length > 0) throw new ConfigError(removed);
+  // The adapter read these settings before the server loaded. Reading them
+  // again keeps one refusal for a wrong value, also in a process that did
+  // not preload the adapter.
+  try {
+    readSentrySettings(environment);
+  } catch (error) {
+    if (error instanceof SentrySettingsError)
+      throw new ConfigError(error.issues);
+    throw error;
+  }
   const raw: Record<string, string> = { NOTESAPP_LOG_LEVEL: 'info' };
   for (const name of [...variables, ...optionalVariables]) {
     const value = environment[name];
@@ -984,6 +1020,15 @@ export function loadServerConfig(
     throw new ConfigError([
       'NOTESAPP_HOSTED_PLAN_DISPLAY: the hosted plan display needs NOTESAPP_ACCOUNT_PORTAL_URL.',
     ]);
+  const analytics = readAnalyticsConfig(
+    raw,
+    {
+      projectKey: secretSource(environment, 'NOTESAPP_ANALYTICS_POSTHOG_KEY'),
+      idKey: secretSource(environment, 'NOTESAPP_ANALYTICS_ID_KEY'),
+    },
+    served.origins.map((entry) => entry.origin),
+  );
+  if (!analytics.ok) throw new ConfigError([...analytics.issues]);
   const legal = readLegalDocuments(raw, canonical);
   const registrationPolicy = readRegistrationPolicy(
     raw,
@@ -1032,6 +1077,12 @@ export function loadServerConfig(
         raw.NOTESAPP_RATE_LIMIT_MAX === undefined
           ? 100
           : Number(raw.NOTESAPP_RATE_LIMIT_MAX),
+      // A client sends one batch each ten seconds, so 30 in a minute leaves
+      // room for a few tabs of one address.
+      ingestMax:
+        raw.NOTESAPP_INGEST_RATE_LIMIT_MAX === undefined
+          ? 30
+          : Number(raw.NOTESAPP_INGEST_RATE_LIMIT_MAX),
     },
     mail: mail.mail,
     sessionMaxAgeSeconds:
@@ -1059,6 +1110,7 @@ export function loadServerConfig(
     hostedPlanDisplay,
     registrationPolicy,
     usageCaps: readUsageCaps(raw),
+    analytics: analytics.config,
     ...legal,
   };
 }

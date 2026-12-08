@@ -274,6 +274,7 @@ export function syncRepository(
       }
       const expanded = await expandMovedReferences(
         db,
+        context.client,
         workspaceId,
         input,
         context.documents,

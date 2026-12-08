@@ -12,9 +12,103 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Add an optional edge gate for an installation behind a content delivery network. With `NOTESAPP_EDGE_PROOF_SECRETS`, the server refuses a request that does not carry the secret of the edge in the `x-edge-proof` header. Health and readiness checks still answer. Without the secret, the readiness check states only whether the server is ready.
 - Add `NOTESAPP_OPERATOR_PORT`. When it is set, the operator API answers only on that second port, and the main port answers it as an unknown address.
 
+### Fixed
+
+- Export a workspace right after its first large import. When the database statistics did not yet hold the workspace, the export could take longer than its database limit and answer `503 storage_unavailable`. ([PR 882](https://github.com/tidynotebook/tidynotebook/pull/882))
+- Keep published link pages, file history, snapshots and the sync feed fast for a workspace that the database statistics do not hold yet, for example right after a large import. ([PR 884](https://github.com/tidynotebook/tidynotebook/pull/884))
+
 ### Operator changes
 
 - The new settings are off by default, so an installation that does not set them keeps its current behavior. To roll back, remove the settings.
+
+## 0.35.14 - 2026-12-08
+
+### Added
+
+- Edit a task in the list: press **F2**, select **Edit** in its actions, or double-click it on a wide screen. Natural language input sets the deadline, priority, assignee and repeat rule, as for a new task. ([PR 854](https://github.com/tidynotebook/tidynotebook/pull/854))
+- Close the task details beside the list with a click on an empty part of the list. ([PR 854](https://github.com/tidynotebook/tidynotebook/pull/854))
+- Turn product analytics off for an account through the API with `usageAnalytics` in the account preferences. It is on by default. The preferences also state `usageAnalyticsPeriod`, the id of the current consent period. The Settings switch comes in a later release. The server sends usage events only when its operator turns analytics on, and a self-hosted installation keeps it off by default. ([PR 864](https://github.com/tidynotebook/tidynotebook/pull/864))
+- Send client data to the server at `POST /api/ingest`, one typed batch for each request. The first kind is `analytics`. The server checks each event against the catalog, and stops every event of a request with Do Not Track or Global Privacy Control. ([PR 864](https://github.com/tidynotebook/tidynotebook/pull/864))
+- Record usage events on the server when an installation turns product analytics on: sign-up, sign-in, the trial, daily activity of the web app, MCP and the API, assistant tool calls, and a table of operations such as a completed task. A note edit counts at most once for each note and hour. The events hold only fixed facts, such as a role or a count range, and never names, content or addresses. ([PR 865](https://github.com/tidynotebook/tidynotebook/pull/865))
+- State the product analytics policy of the server in `getSetupStatus` as `analytics`, or null when analytics is off. The web app gets a client for usage events and for later client data: it sends batches to `POST /api/ingest`, sends the rest as a beacon when the page is hidden, and sends nothing when the account or the browser refuses. No page records events yet. ([PR 866](https://github.com/tidynotebook/tidynotebook/pull/866))
+- Send errors, a share of the request traces, log records and metrics to Sentry when `NOTESAPP_SENTRY_DSN` is set. It is off by default. The server removes addresses, credentials, cookies, query strings and note text before it sends an item. Each pool reports its connection counts and checkout waits at an interval. See **Telemetry** in the operations guide. ([PR 870](https://github.com/tidynotebook/tidynotebook/pull/870))
+- Print the invitation link with `--print-link` on the invite command, in place of a message, also when the installation has a mail transport. Use it for an account whose mailbox you cannot read. ([PR 871](https://github.com/tidynotebook/tidynotebook/pull/871))
+
+### Changed
+
+- Refuse a browser session that has not accepted the current terms and privacy notice with `403 consent_required`, except to read the account, accept, export, sign out, end sessions and access, open the billing portal or delete the account. API keys and connected apps that exist keep their access. A new key or app needs consent first. Until then, an OAuth authorization issues no code and opens the application, and the account cannot join or edit a live note. A new version of the documents stops an open live note at its next edit or state request, and the access of each open note is checked again at once. ([PR 877](https://github.com/tidynotebook/tidynotebook/pull/877))
+- Give each server log record the context of its request or job, such as the request ID, the account ID and the job name. The message of a record is its event name. A failed database connection checkout now writes its cause in `database.checkout_failed`: a queue timeout, a connect timeout or a connect error. ([PR 869](https://github.com/tidynotebook/tidynotebook/pull/869))
+
+### Fixed
+
+- Answer a workspace delete or an account removal at once, also for a large workspace. The workspace, its invitations, its published links and the access of its members, API keys and connected apps end in the request. A background job then erases the rows in small batches within 24 hours. ([PR 867](https://github.com/tidynotebook/tidynotebook/pull/867))
+- Refuse at sign-up an address that sign-in would refuse, and leave no half-made account when the password write fails. An address with no dot in its host, such as `x@localhost`, gets `400` from the contract for every address. ([PR 877](https://github.com/tidynotebook/tidynotebook/pull/877))
+- Send the message of a sign-up after the answer, so a mail server that fails or is slow changes neither the status nor the time of the answer. Refuse a display name with the NUL character in the contract. Keep the link of a pending sign-up when its replacement fails. ([PR 877](https://github.com/tidynotebook/tidynotebook/pull/877))
+- Check the expiry of a verification link again after the wait for the address lock. Never replace a consent to a newer version with an accept of an older one. Two first accepts at once both succeed, and each accept uses one database connection. Check the consent again before an OAuth approval that waited for its lock issues a code. ([PR 877](https://github.com/tidynotebook/tidynotebook/pull/877))
+- Give the sign-up continuation cookie to every loopback host that the Host check accepts, also with a final dot, such as `localhost.`. ([PR 877](https://github.com/tidynotebook/tidynotebook/pull/877))
+- Start a repeat rule on the date that is typed beside it, such as `today 20:15 every day`. Before, the date stayed in the task name. ([PR 854](https://github.com/tidynotebook/tidynotebook/pull/854))
+- Keep a word with `'s`, such as `tomorrow's`, in the task name. ([PR 854](https://github.com/tidynotebook/tidynotebook/pull/854))
+- Read `this Friday` as `Friday`. Before, `this` stayed in the task name. ([PR 854](https://github.com/tidynotebook/tidynotebook/pull/854))
+- Keep a workspace delete and each erase batch fast in a workspace with many finished imports. ([PR 878](https://github.com/tidynotebook/tidynotebook/pull/878))
+
+### Operator changes
+
+- Apply migration `0076` to reach schema 77 before starting the new Core replicas. The migration adds the workspace erase queue and two indexes: `files_head_revision_idx` on `files (workspace_id, head_revision_id) WHERE head_revision_id IS NOT NULL`, and `tasks_assignee_idx` on `tasks (workspace_id, assignee_id) WHERE assignee_id IS NOT NULL`. A plain build blocks writes to these tables while it runs and counts against the migration statement timeout. On a large installation, build both indexes first with `CREATE INDEX CONCURRENTLY` and the same names and definitions. The migration keeps an existing valid index and stops with an error on an invalid one. A deleted workspace keeps its membership rows until the erase removes its tasks, but every access, seat and usage check treats it as gone from the request on. During the rollout, an older replica still answers a delete and queues the workspace, and a new replica erases it. Each replica runs the erase job each minute under a coordination lock. Each run emits `workspace.erasure.queue` with the queue size and age, also when the queue is empty (age 0) and when a queue read fails (the last state that the run read), as the metric `workspace_erasure_queue_age_seconds`. A workspace stays in the queue until its stored attachments, import uploads and multipart sessions are deleted too. `workspace.erasure.overdue` reports a queued workspace older than 24 hours. Alert on `workspace.erasure.overdue` and on a missing `workspace.erasure.queue` event. To roll back, redeploy the previous image and leave the database on schema 77. The previous image still queues a delete, but it does not erase the queue and does not emit the queue event, so the missing-event alert fires. Keep a rollback shorter than 24 hours, or erase the rows with the database owner role: run `select notesapp_erase_workspace_batch(next_workspace_id, 1000) from notesapp_workspace_erasure_queue() where next_workspace_id is not null` until it returns no row. The object cleanup jobs then delete the stored objects. The erase is complete when `select queued from notesapp_workspace_erasure_queue()` returns 0. ([PR 867](https://github.com/tidynotebook/tidynotebook/pull/867))
+- Apply migration `0077` to reach schema 78 before starting the new Core replicas. It adds the `usage_analytics`, `usage_analytics_since` and `usage_analytics_period` columns to `account_preferences`, the consent functions, and `notesapp_admit_attempts`. Adding `usage_analytics_period` writes a new id to each row, so the table is rewritten. Product analytics stays off until you set `NOTESAPP_ANALYTICS`. The `log` sink writes events to the server log. The `posthog` sink is for the hosted service only: it needs `NOTESAPP_ANALYTICS_HOSTED=true` and a `NOTESAPP_ANALYTICS_HOSTED_ORIGIN` that the deployment serves. `NOTESAPP_INGEST_RATE_LIMIT_MAX` limits the ingest batches of one client address and of one account. See the configuration reference and the **Product analytics** guide. To roll back, redeploy the previous image and leave the database on schema 78. ([PR 864](https://github.com/tidynotebook/tidynotebook/pull/864))
+- Apply migration `0078` to reach schema 79 before starting the new Core replicas. It adds the partial index `archive_import_uploads_workspace_open` on `archive_import_uploads (workspace_id, account_id, import_id) WHERE NOT closed`. On a large installation, build it first with `CREATE INDEX CONCURRENTLY` and the same name and definition. The migration keeps an existing valid index and stops with an error on an invalid one. To roll back, redeploy the previous image and leave the database on schema 79. `maintenance.completed` now comes only from the replica that took the job lock and ran the job, so a run that another replica holds is not counted twice. ([PR 878](https://github.com/tidynotebook/tidynotebook/pull/878))
+
+## 0.35.13 - 2026-12-08
+
+### Added
+
+- Show a hint with **Add a channel** in the task details and beside **Automatic reminder** when a reminder has no notification channel that is on. The hint links to the guide, and you can close it. ([PR 862](https://github.com/tidynotebook/tidynotebook/pull/862))
+- Say in the Notifications settings when the browser blocks notifications from the site. ([PR 862](https://github.com/tidynotebook/tidynotebook/pull/862))
+- Choose what opens first in **Settings > General > Open first**: **Today in Tasks**, **Today's daily note** or **All notes**. The choice belongs to the account. The API accepts it as `startView` in the account preferences. ([PR 861](https://github.com/tidynotebook/tidynotebook/pull/861))
+- Give each workspace a mark: one or two letters from its name on a colour from the theme. Owners and admins can set other letters, an emoji, or another colour in **Edit workspace**. The workspace switcher shows a search field when the account has six or more workspaces. ([PR 856](https://github.com/tidynotebook/tidynotebook/pull/856))
+- List the product usage events, and the data that each event can hold, in the new **Product analytics** operator guide. Product analytics is off by default, and a self-hosted installation sends no usage data. ([PR 858](https://github.com/tidynotebook/tidynotebook/pull/858))
+
+### Changed
+
+- Show the source link of a task as a **Source** row in the task details, with the site name and an external link icon. Edit or remove the link with its edit button, or add one with **Add source link** in the task actions. ([PR 853](https://github.com/tidynotebook/tidynotebook/pull/853))
+- Remove the item count beside the page title of task lists and **All notes**, and beside task section headings. ([PR 853](https://github.com/tidynotebook/tidynotebook/pull/853))
+- Move **Time zone** from the Tasks settings to the new **General** page, next to **Open first**. ([PR 861](https://github.com/tidynotebook/tidynotebook/pull/861))
+- Remove the **Open today's note when the app opens** switch from the Daily notes settings. **Open first** replaces it. An account that has not chosen a start view keeps the stored switch value of each workspace. ([PR 861](https://github.com/tidynotebook/tidynotebook/pull/861))
+- A verification link that opens in a different browser than the sign-up asks for the password of the account. The browser of the sign-up then signs in with that password. ([PR 873](https://github.com/tidynotebook/tidynotebook/pull/873))
+- After a verification link opens in a different browser, the first sign-in asks the person to accept the current terms and privacy notice. ([PR 873](https://github.com/tidynotebook/tidynotebook/pull/873))
+
+### Fixed
+
+- Tidy the **Add reminder** popover: the two modes have equal width, each choice shows the time the reminder fires, the Custom fields share one row, and the buttons are compact. ([PR 862](https://github.com/tidynotebook/tidynotebook/pull/862))
+- Draw the edges of the sidebar and the side region with the line colour, so they stay visible on light themes such as Gruvbox. ([PR 853](https://github.com/tidynotebook/tidynotebook/pull/853))
+- Pad the hover background of the task name and description in the task details. ([PR 853](https://github.com/tidynotebook/tidynotebook/pull/853))
+- Close the docked task details with **Escape**. ([PR 853](https://github.com/tidynotebook/tidynotebook/pull/853))
+
+### Operator changes
+
+- Apply migration `0074` to reach schema 75 before starting the new Core replicas. The migration adds two nullable columns to `workspaces` and changes no existing row. Core v0.35.12 can continue to serve on schema 75 during the rollout. To roll back, redeploy the v0.35.12 image and leave the database on schema 75. ([PR 856](https://github.com/tidynotebook/tidynotebook/pull/856))
+- Apply migration `0075` to reach schema 76 before starting the new Core replicas. The migration adds a nullable `start_view` column to `account_preferences`. The previous Core can continue to serve on schema 76 during the rollout and leaves the column unchanged. To roll back, redeploy the previous image and leave the database on schema 76. ([PR 861](https://github.com/tidynotebook/tidynotebook/pull/861))
+- Do not run this version beside an older one for the verification step. An older server does not ask for the password, and an older page cannot show the new password step. Update every server, then reload open sign-up pages. ([PR 873](https://github.com/tidynotebook/tidynotebook/pull/873))
+- An installation that serves a host name over plain HTTP always asks for the password at a verification link. Serve it over HTTPS to let the browser of the sign-up continue without the password step. A loopback address such as `localhost` keeps the direct step. ([PR 873](https://github.com/tidynotebook/tidynotebook/pull/873))
+- Each serving replica can now open up to 44 PostgreSQL connections, 2 more than before. Make sure that `max_connections` of the database allows this for every replica. ([PR 873](https://github.com/tidynotebook/tidynotebook/pull/873))
+
+## 0.35.12 - 2026-12-08
+
+### Changed
+
+- Show one heading for each section in Settings > **API keys and apps**. **Create API key** is on the **API keys** heading. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
+- Remove the **From template** button from **All notes**, and the **New note from template** button and menu item from the sidebar. To reuse a template, open a note and use **Insert from template** in the command palette. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
+- Add a search field to **Keyboard shortcuts**. It finds a shortcut by its action or its keys. The list now also shows the keys of the sidebar tree, such as **F2** to rename. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
+- Use one smaller gap between the title, text and buttons of a dialog. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
+
+### Fixed
+
+- Make **Empty Trash** take time in proportion to the deleted notes, not to the size of the workspace. A large workspace no longer gets "The server had a problem" when the trash is emptied. ([PR 859](https://github.com/tidynotebook/tidynotebook/pull/859))
+- Give **Empty Trash** and workspace delete the longer database time limit of a save, so a slow call finishes and does not fail with "The server had a problem". ([PR 857](https://github.com/tidynotebook/tidynotebook/pull/857))
+
+### Operator changes
+
+- Apply migration `0073` to reach schema 74 before starting the new Core replicas. Core v0.35.11 can continue to serve on schema 74 during the rollout. To roll back, redeploy the v0.35.11 image and leave the database on schema 74. ([PR 859](https://github.com/tidynotebook/tidynotebook/pull/859))
+- Migration `0073` adds four indexes, on `revisions`, `contents`, `search_index` and `note_links`. A plain build blocks writes to these tables while it runs and counts against the migration statement timeout. On a large installation, build the indexes first with `CREATE INDEX CONCURRENTLY` and the same names. Before the rollout, check that each one is valid in `pg_index.indisvalid`, because the migration keeps an existing index, even an invalid one. ([PR 859](https://github.com/tidynotebook/tidynotebook/pull/859))
 
 ## 0.35.11 - 2026-12-07
 

@@ -512,6 +512,48 @@
       "when": 1796670000000,
       "tag": "0072_archive_multipart_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796760000000,
+      "tag": "0073_purge_scoped_reclaim",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796850000000,
+      "tag": "0074_workspace_icon",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796940000000,
+      "tag": "0075_start_view",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1797030000000,
+      "tag": "0076_workspace_erasure",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1797300000000,
+      "tag": "0077_usage_analytics",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797390000000,
+      "tag": "0078_archive_open_uploads",
+      "breakpoints": true
     }
   ]
 }

@@ -37,7 +37,7 @@ import { displayNoteName } from '../../lib/note-name.ts';
 import { SettingChoiceRow } from '../accounts/settings-section.tsx';
 import { SettingsDialog } from '../accounts/settings-dialog.tsx';
 import { useTemplates } from '../templates/templates.tsx';
-import { today } from './daily-notes.tsx';
+import { today, useAccountZone } from './daily-notes.tsx';
 const TemplatePreview = lazy(() => import('../templates/template-preview.tsx'));
 
 export function DailyTemplatePicker({
@@ -95,6 +95,7 @@ function TemplateSelection({
   const templates = useTemplates();
   const store = useLocalStore().store;
   const accountId = useSession().account?.accountId ?? null;
+  const zone = useAccountZone();
   const { workspaceId = '' } = useParams();
   const [selected, setSelected] = useState(initial);
   const [search, setSearch] = useState('');
@@ -135,7 +136,7 @@ function TemplateSelection({
       cancelled = true;
     };
   }, [selected, store, accountId, workspaceId, attempt]);
-  const previewPath = dailyNotePreview(today(), settings);
+  const previewPath = dailyNotePreview(today(zone), settings);
   const name = previewPath.split('/').at(-1) ?? previewPath;
   const choose = (id: string | null): void => {
     if (id !== selected) setPreview(null);

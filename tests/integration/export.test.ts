@@ -36,6 +36,7 @@ import {
   createFile,
   createWorkspace,
   deleteFile,
+  deleteWorkspace,
   exportNote,
   exportWorkspace,
   finalizeAttachment,
@@ -46,7 +47,6 @@ import {
   completeWorkspaceImport,
   inspectWorkspaceExport,
   listWorkspaces,
-  signInWithPassword,
   updateFile,
   uploadAttachment,
 } from '@notesapp/api-client';
@@ -74,6 +74,7 @@ import {
   importKey,
   openWorkspaceStore,
   provisionAccounts,
+  WorkspaceUnavailableError,
 } from '@notesapp/storage-server';
 import {
   commitChangeset,
@@ -94,23 +95,30 @@ import {
   openSession,
   seedWorkspace,
 } from './support/database.ts';
+import {
+  archiveNotes,
+  archivePlanById,
+  archivePlanByPath,
+} from '../../packages/storage-server/dist/archive-queries.js';
 import { importArchive } from './support/import.ts';
+import {
+  assertKeyLookups,
+  skewStatistics,
+  type KeyLookup,
+} from './support/query-plans.ts';
 import { readArchive, storedArchive } from './support/zip.ts';
+import {
+  archiveDiagnostics,
+  exportCalls,
+} from './support/archive-diagnostics.ts';
 import { startTestServer } from './support/server.ts';
+import { signInForSetup } from './support/session.ts';
 
 /** The HTTP response of a generated call, or a clear test failure. */
 function responseOf(response: Response | undefined): Response {
   if (response === undefined)
     throw new Error('The generated client returned no HTTP response.');
   return response;
-}
-
-/** Turns the Set-Cookie values of an answer into a Cookie request header. */
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((entry) => (entry.split(';')[0] ?? '').trim())
-    .filter((entry) => entry !== '' && !entry.endsWith('='))
-    .join('; ');
 }
 
 /** The headers of a browser request. A write also names the origin. */
@@ -131,6 +139,7 @@ const metadataPaths = [
   '.tidynotebook/tasks.json',
 ];
 const database = await createDisposableDatabase();
+const diagnostics = archiveDiagnostics(database.migrationUrl);
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-export-test-'));
 const identity = openIdentityStore(database.runtimeUrl);
 const content = openWorkspaceStore(
@@ -165,7 +174,7 @@ function environment(): Record<string, string> {
     NOTESAPP_STORAGE_ROOT: storageRoot,
     NOTESAPP_AUTH_SECRET: 'export-test-secret-value-0123456789abcdef',
     NOTESAPP_ADDITIONAL_ORIGINS: 'http://localhost',
-    NOTESAPP_LOG_LEVEL: 'silent',
+    NOTESAPP_LOG_LEVEL: 'warn',
     NOTESAPP_MAX_BODY_BYTES: '8388608',
     NOTESAPP_MAX_HEADER_BYTES: '16384',
     NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
@@ -187,18 +196,21 @@ const adapter = createIdentityAdapter({
   identity,
   servedOrigins: config.servedOrigins,
 });
-const archiveJobs = coordinatedArchiveJobs(coordination);
+const archiveJobs = coordinatedArchiveJobs(
+  diagnostics.coordination(coordination),
+);
 const server = await startTestServer({
   environment: environment(),
   handlers: (value) =>
     createHandlers(value, undefined, {
       store: identity,
       content,
-      attachments,
+      attachments: diagnostics.calls(attachments, exportCalls),
       archiveJobs,
     }),
   identity: adapter.resolver,
   protocols: [createAuthProtocol(config, auth.auth)],
+  logStream: diagnostics.logStream,
 });
 configureClient(server.baseUrl, undefined);
 
@@ -210,14 +222,10 @@ await bootstrapOwner({
   name: 'ExportOwner',
   password: ownerPassword,
 });
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: { email: ownerEmail, password: ownerPassword },
+const cookie = await signInForSetup({
+  email: ownerEmail,
+  password: ownerPassword,
 });
-const cookie = cookieHeader(
-  responseOf(signedIn.response).headers.getSetCookie(),
-);
-assert.ok(cookie.length > 0, 'the test needs a session cookie');
 
 useDocumentHeaders(browser(cookie));
 const account = await getAccount({ headers: browser(cookie) });
@@ -270,6 +278,70 @@ await test('workspace export reports a database failure after authorization', as
       assert.equal(readProperty(result.error, 'code'), 'storage_unavailable');
     });
   }
+});
+
+await test('a workspace delete stops an export that is streaming and frees its reservation', async (t) => {
+  const made = await createWorkspace({
+    headers: browser(cookie),
+    body: { name: 'Exported then deleted' },
+  });
+  assert.ok(made.data);
+  const doomed = made.data.workspaceId;
+  // Large notes in several read batches, so the answer waits on the client
+  // before the server has read every note.
+  const body = `# Big\n\n${'export bytes '.repeat(40_000)}\n`;
+  for (let index = 0; index < 40; index += 1) {
+    const note = await createFile({
+      headers: browser(cookie),
+      path: { workspaceId: doomed },
+      body: {
+        fileId: randomUUID(),
+        revisionId: randomUUID(),
+        mutationId: randomUUID(),
+        deviceId: 'export-delete',
+        path: `big/${String(index)}.md`,
+        document: firstSave(body),
+      },
+    });
+    assert.equal(note.error, undefined, JSON.stringify(note.error));
+  }
+  const released = Promise.withResolvers<void>();
+  const release = coordination.releaseArchiveJob.bind(coordination);
+  t.mock.method(coordination, 'releaseArchiveJob', async (id: string) => {
+    await release(id);
+    released.resolve();
+  });
+
+  const result = await exportWorkspace({
+    headers: browser(cookie),
+    path: { workspaceId: doomed },
+    parseAs: 'stream',
+    signal: AbortSignal.timeout(20_000),
+  });
+  const response = responseOf(result.response);
+  assert.equal(response.status, 200);
+  const expectedBytes = Number(response.headers.get('content-length'));
+  const reader = response.body?.getReader();
+  assert.ok(reader);
+  const first = await reader.read();
+  assert.ok(first.value?.length);
+
+  const deleted = await deleteWorkspace({
+    headers: browser(cookie),
+    path: { workspaceId: doomed },
+  });
+  assert.equal(responseOf(deleted.response).status, 200);
+
+  let received = first.value.length;
+  await assert.rejects(async () => {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) return;
+      received += chunk.value.length;
+    }
+  });
+  assert.ok(received < expectedBytes);
+  await released.promise;
 });
 
 await test('a database disconnect aborts a workspace export after it starts streaming', async (t) => {
@@ -1555,6 +1627,20 @@ await test('a task backup includes Trash, reminder rules and old completions fro
   } finally {
     await frozen.close();
   }
+  const hidden = await attachments.taskArchive(
+    memberActor(accountId, target),
+    target,
+  );
+  try {
+    await session.query('select public.notesapp_queue_workspace_erasure($1)', [
+      target,
+    ]);
+    await assert.rejects(async () => {
+      for await (const _chunk of hidden.read()) continue;
+    }, WorkspaceUnavailableError);
+  } finally {
+    await hidden.close().catch(() => undefined);
+  }
 });
 
 await test('a stranger cannot export a workspace', async () => {
@@ -1579,6 +1665,42 @@ async function startedImport(targetId: string, size: number): Promise<string> {
   assert.equal(started.error, undefined, JSON.stringify(started.error));
   return started.data?.importId ?? '';
 }
+
+await test('a part that streams while its workspace is deleted stops', async () => {
+  const space = await createWorkspace({
+    headers: browser(cookie),
+    body: { name: 'Deleted during an import' },
+  });
+  const doomed = space.data?.workspaceId;
+  assert.ok(doomed);
+  const importId = await startedImport(doomed, 1000);
+  const body = new PassThrough();
+  // The body keeps arriving, so only the access check can stop it.
+  const trickle = setInterval(() => body.write('P'), bodyIdleTimeoutMs / 3);
+  const answer = server.app.inject({
+    method: 'PUT',
+    url: `/api/workspaces/${doomed}/imports/${importId}/parts/1`,
+    headers: {
+      ...browser(cookie),
+      'content-type': 'application/octet-stream',
+      'content-length': '1000',
+    },
+    payload: body,
+  });
+  try {
+    await delay(bodyIdleTimeoutMs);
+    const deleted = await deleteWorkspace({
+      headers: browser(cookie),
+      path: { workspaceId: doomed },
+    });
+    assert.equal(responseOf(deleted.response).status, 200);
+    const stopped = await answer;
+    assert.equal(stopped.statusCode, 404, stopped.body);
+  } finally {
+    clearInterval(trickle);
+    body.destroy();
+  }
+});
 
 await test('a part that stops arriving answers with the declared timeout', async () => {
   // The defect this covers: the import route read its body with no idle
@@ -1912,16 +2034,19 @@ await test('an export of more than 1000 notes imports back whole', async (t) => 
     attachments: 0,
     skipped: { files: 0, kinds: [] },
   });
-  const roundTrip = readArchive(
-    await archiveBytes(
-      (
-        await exportWorkspace({
-          headers: browser(cookie),
-          path: { workspaceId: targetId },
-        })
-      ).data,
-    ),
+  const roundTripExport = await exportWorkspace({
+    headers: browser(cookie),
+    path: { workspaceId: targetId },
+  });
+  const roundTripStatus = responseOf(roundTripExport.response).status;
+  assert.equal(
+    roundTripStatus,
+    200,
+    roundTripStatus === 200
+      ? undefined
+      : await diagnostics.report('round trip export', roundTripExport.error),
   );
+  const roundTrip = readArchive(await archiveBytes(roundTripExport.data));
   assert.deepEqual([...roundTrip.keys()].sort(), [...entries.keys()].sort());
   assert.equal(
     roundTrip.get(`folder-3/note-${String(count - 7)}.md`)?.toString('utf8'),
@@ -2995,6 +3120,101 @@ await test('a workspace export can read a note batch for more than one second', 
   );
 });
 
+await test('the export statements look up each revision and content by its full key when the statistics do not know the workspace', async (t) => {
+  // Task T-139. After autoanalyze saw only another workspace, the planner
+  // estimated one row for a new workspace, compared the content digest in a
+  // join filter, and read every content row of the workspace for each file.
+  // An export of 1101 notes then passed the bulk read limit and answered 503.
+  const owner = new pg.Pool({
+    connectionString: database.migrationUrl,
+    max: 1,
+  });
+  const runtime = new pg.Pool({
+    connectionString: database.runtimeUrl,
+    max: 1,
+  });
+  let restore = async (): Promise<void> => {};
+  t.after(async () => {
+    try {
+      await restore();
+    } finally {
+      await Promise.all([owner.end(), runtime.end()]);
+    }
+  });
+  const seeded = await createWorkspace({
+    headers: browser(cookie),
+    body: { name: 'Plan statistics' },
+  });
+  const known = seeded.data?.workspaceId ?? '';
+  assert.match(known, /^[0-9a-f-]{36}$/);
+  const expectedHeads: Record<string, null> = {};
+  const revisions = Array.from({ length: maxFilesPerChangeset }, (_, index) => {
+    const fileId = randomUUID();
+    expectedHeads[fileId] = null;
+    return {
+      id: randomUUID(),
+      fileId,
+      parents: [],
+      path: `plan-${String(index)}.md`,
+      deleted: false,
+      content: workspaceText(`# Plan ${String(index)}\n`, 1),
+      clientTime: '2026-12-08T00:00:00.000Z',
+      message: null,
+      restoredFrom: null,
+    };
+  });
+  const mutationId = randomUUID();
+  const accepted = await commitChangeset(
+    content,
+    memberActor(account.data?.accountId ?? '', known),
+    {
+      workspaceId: known,
+      mutationId,
+      deviceId: 'integration-seed',
+      expectedHeads,
+      revisions,
+    },
+    `plan-seed-${mutationId}`,
+  );
+  assert.equal(accepted.ok, true, JSON.stringify(accepted));
+  restore = await skewStatistics(
+    owner,
+    ['files', 'revisions', 'contents'],
+    known,
+  );
+  const unknown = randomUUID();
+  const lookups: readonly KeyLookup[] = [
+    ['revisions', /\bid = /],
+    ['contents', /\bdigest = /],
+  ];
+  const client = await runtime.connect();
+  try {
+    await assertKeyLookups(
+      client,
+      'plan by path',
+      archivePlanByPath,
+      [unknown, null, 1000],
+      lookups,
+    );
+    await assertKeyLookups(
+      client,
+      'plan by ID',
+      archivePlanById,
+      [unknown, null, 1001],
+      lookups,
+    );
+    await assertKeyLookups(
+      client,
+      'notes',
+      archiveNotes,
+      [unknown, [randomUUID(), randomUUID()]],
+      lookups,
+    );
+  } finally {
+    client.release();
+  }
+});
+
 // Teardown
 await server.close();
 await auth.close();
@@ -3003,5 +3223,6 @@ await attachments.close();
 await coordination.close();
 await content.close();
 await identity.close();
+await diagnostics.close();
 await rm(storageRoot, { recursive: true, force: true });
 await database.destroy();

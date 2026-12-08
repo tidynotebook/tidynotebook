@@ -281,6 +281,7 @@ export type {
 } from './files/ports.ts';
 export { isOperationalError, OperationalError } from './files/ports.ts';
 export { commitChangeset, maxFilesPerChangeset } from './files/commit.ts';
+export { isReplayedOutcome, replayedOutcome } from './files/replay.ts';
 export {
   archiveBytesAllowed,
   archiveEntriesAllowed,
@@ -377,17 +378,20 @@ export type {
   ImportedTheme,
   Preferences,
   PreferencesChange,
+  StartView,
   ThemeImport,
   WorkspaceAdminStore,
   WorkspaceAdminTransaction,
   WorkspaceSummary,
   WorkspaceBoundary,
 } from './workspaces/ports.ts';
+export { startViews } from './workspaces/ports.ts';
 export {
   readOwnStanding,
   appearanceChoices,
   createWorkspace,
   defaultSpellCheck,
+  defaultUsageAnalytics,
   deleteWorkspace,
   isThemeFamilyId,
   listWorkspaces,
@@ -397,7 +401,34 @@ export {
   themeFamilyPattern,
   updatePreferences,
   updateWorkspace,
+  updateWorkspaceIcon,
 } from './workspaces/service.ts';
+export {
+  customIconPart,
+  defaultWorkspaceIconColor,
+  isWorkspaceIconColor,
+  normalizeWorkspaceIconText,
+  workspaceIconColors,
+  workspaceIconTextMaximumLength,
+  workspaceMark,
+  workspaceMonogram,
+} from './workspaces/icon.ts';
+export type {
+  WorkspaceIcon,
+  WorkspaceIconColor,
+  WorkspaceMark,
+} from './workspaces/icon.ts';
+export {
+  defaultWorkspaceErasureOptions,
+  erasureErrorClass,
+  runWorkspaceErasure,
+  workspaceErasureBoundMs,
+  type WorkspaceErasureOptions,
+  type WorkspaceErasureOutcome,
+  type WorkspaceErasureQueue,
+  type WorkspaceErasureReport,
+  type WorkspaceErasureStore,
+} from './workspaces/erasure.ts';
 export {
   customThemeLimit,
   deleteTheme,
@@ -626,6 +657,8 @@ export { legalTemplate } from './identity/legal-templates.ts';
 export {
   acceptLegalDocuments,
   consentMatches,
+  consentPendingKeeps,
+  consentPendingOperations,
   consentRequired,
   maxLegalVersionLength,
   readConsent,
@@ -845,3 +878,51 @@ export type {
   HostedPlanUsage,
   HostedPlanWrite,
 } from './identity/hosted-plan.ts';
+export {
+  analyticsCatalog,
+  analyticsCatalogVersion,
+  analyticsEventNames,
+  analyticsSpec,
+  analyticsToolNames,
+  isAnalyticsEventName,
+  type AnalyticsCatalog,
+  type AnalyticsEventName,
+  type AnalyticsEventOf,
+  type AnalyticsProperties,
+} from './analytics/catalog.ts';
+export {
+  analyticsFeatures,
+  analyticsPriorities,
+  analyticsOwners,
+  analyticsSources,
+  countBucket,
+  countBuckets,
+  sizeBucket,
+  sizeBuckets,
+  type AnalyticsConsent,
+  type AnalyticsFeature,
+  type AnalyticsPriority,
+  type AnalyticsOwner,
+  type AnalyticsSource,
+  type AnalyticsValue,
+  type CountBucket,
+  type EventSpec,
+  type PropertiesOf,
+  type PropertySpec,
+  type SizeBucket,
+} from './analytics/model.ts';
+export {
+  checkAnalyticsEvent,
+  type AnalyticsCheck,
+  type AnalyticsEvent,
+  type AnalyticsProblem,
+} from './analytics/validate.ts';
+export {
+  analyticsAllows,
+  defaultAnalyticsPolicy,
+  meetsPriority,
+  readAnalyticsPolicy,
+  readDisabledEvents,
+  type AnalyticsPolicy,
+  type DisabledEventsRead,
+} from './analytics/policy.ts';

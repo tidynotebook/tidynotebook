@@ -17,13 +17,23 @@ import type {
   NewAccountSettings,
   WelcomeNoteStore,
 } from '@notesapp/core';
-import { consentMatches, readInvitation, verifyActor } from '@notesapp/core';
+import {
+  consentMatches,
+  passwordProblem,
+  readInvitation,
+  verifyActor,
+} from '@notesapp/core';
 import type { IdentityStoreHandle } from '@notesapp/storage-server';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
-import { DomainProblemError, ForbiddenError } from '../plugins/problem.ts';
+import {
+  DomainProblemError,
+  ForbiddenError,
+  RequestContractError,
+} from '../plugins/problem.ts';
 import { readProperty } from '../values.ts';
 import { requireWriteOrigin } from './actor.ts';
 import { createServerLogger } from '../logging.ts';
+import { requestLogContext } from '../log-context.ts';
 import { toRequestHeaders, type NotesappAuth } from './better-auth.ts';
 import {
   pendingRegistrationUserHeader,
@@ -35,11 +45,14 @@ import { registerIdentity, startSession } from './registration.ts';
 import { seedWelcomeNote } from './welcome-note.ts';
 import {
   openRegistration,
+  sendAfterAnswer,
   signUpOpen,
   verifyOpen,
   type OpenRegistrationDependencies,
 } from './open-registration.ts';
 import type { ServedOrigin } from '../served-origins.ts';
+import { analyticsOffRecorder, type Analytics } from '../analytics/recorder.ts';
+import { asksNotToTrack } from '../analytics/privacy.ts';
 
 const jsonMediaType = 'application/json';
 
@@ -78,8 +91,10 @@ export type SetupDependencies = {
   /** What an open sign-up and its verification need (record 0114). */
   readonly open: Omit<
     OpenRegistrationDependencies,
-    'auth' | 'identity' | 'accounts' | 'newAccount'
+    'auth' | 'identity' | 'accounts' | 'newAccount' | 'revokeContinuation'
   >;
+  /** The product analytics recorder. Absent means analytics is off. */
+  readonly analytics?: Analytics;
 };
 
 /** Builds the public operations that make an account. */
@@ -93,6 +108,24 @@ export function createSetupHandlers(
     identity,
     accounts: identity,
     newAccount: dependencies.newAccount,
+    revokeContinuation: async (authUserId) => {
+      const headers = new Headers();
+      headers.set(verifiedRegistrationUserHeader, authUserId);
+      await auth.api.revokeRegistrationContinuation({ headers });
+    },
+  };
+
+  const analytics = dependencies.analytics ?? analyticsOffRecorder;
+  const trial = (dependencies.newAccount.trialSeconds ?? 0) > 0;
+  /** Reports a new account, and its trial when new accounts get one. */
+  const reportMade = (
+    accountId: string,
+    method: 'open' | 'invitation',
+    request: FastifyRequest,
+  ): void => {
+    const context = { accountId, doNotTrack: asksNotToTrack(request.headers) };
+    analytics.capture(context, 'account.signed_up', { method });
+    if (trial) analytics.capture(context, 'trial.started', {});
   };
 
   /** Writes the welcome note into the personal workspace of an account. */
@@ -108,7 +141,7 @@ export function createSetupHandlers(
         membership.workspaceId,
         (code) =>
           createServerLogger(request.log)
-            .bind({ requestId: request.id })
+            .bind(requestLogContext(request))
             .emit(
               code === 'unexpected'
                 ? 'welcome_note.failed'
@@ -130,6 +163,13 @@ export function createSetupHandlers(
         // 0141).
         passwordReset: await dependencies.open.mail.available(),
         legalDocuments: await dependencies.open.documents(),
+        analytics:
+          analytics.policy === null
+            ? null
+            : {
+                minPriority: analytics.policy.minPriority,
+                disabledEvents: [...analytics.policy.disabledEvents],
+              },
       },
     }),
 
@@ -147,13 +187,18 @@ export function createSetupHandlers(
         throw new ForbiddenError('The first account already exists.');
       const email = text(request.body, 'email');
       const password = text(request.body, 'password');
-      const made = await registerIdentity(auth, identity, {
-        email,
-        name: email,
-        password,
-        ground: { kind: 'first-run' },
-        newAccount: dependencies.newAccount,
-      });
+      const made = await registerIdentity(
+        auth,
+        identity,
+        {
+          email,
+          name: email,
+          password,
+          ground: { kind: 'first-run' },
+          newAccount: dependencies.newAccount,
+        },
+        open.serialize,
+      );
       if (!made.ok) {
         if (made.error.code === 'password_breached')
           throw new DomainProblemError(made.error);
@@ -209,13 +254,18 @@ export function createSetupHandlers(
           fileIds: [],
         });
       const name = readProperty(request.body, 'name');
-      const made = await registerIdentity(auth, identity, {
-        email: address.value,
-        name: typeof name === 'string' && name !== '' ? name : address.value,
-        password,
-        ground: { kind: 'invitation', tokenDigest: digest },
-        newAccount: dependencies.newAccount,
-      });
+      const made = await registerIdentity(
+        auth,
+        identity,
+        {
+          email: address.value,
+          name: typeof name === 'string' && name !== '' ? name : address.value,
+          password,
+          ground: { kind: 'invitation', tokenDigest: digest },
+          newAccount: dependencies.newAccount,
+        },
+        open.serialize,
+      );
       if (!made.ok) {
         if (
           made.error.code === 'password_breached' ||
@@ -229,6 +279,7 @@ export function createSetupHandlers(
       if (documents !== null && consent !== null && actor.ok)
         await identity.account(actor.value, (tx) => tx.recordConsent(consent));
       await welcome(made.value.accountId, request);
+      reportMade(made.value.accountId, 'invitation', request);
       const cookies = await startSession(auth, made.value.email, password);
       if (cookies.length === 0)
         throw new Error('Tidy Notebook: the new account got no session.');
@@ -257,29 +308,54 @@ export function createSetupHandlers(
       requireWriteOrigin(servedOrigins, request);
       const name = readProperty(request.body, 'name');
       const proof = readProperty(request.body, 'proof');
-      const taken = await signUpOpen(open, {
-        email: text(request.body, 'email'),
-        password: text(request.body, 'password'),
-        name: typeof name === 'string' && name !== '' ? name : null,
-        proof: {
-          challenge: text(proof, 'challenge'),
-          solution: text(proof, 'solution'),
+      const password = text(request.body, 'password');
+      // The contract counts characters and the library counts code units, so
+      // a password of many emoji passes one and fails the other. It is refused
+      // here, before the address is read, with the same answer for every
+      // address.
+      if (passwordProblem(password) !== null)
+        throw new RequestContractError('body', [
+          { path: '/password', message: 'use 15 to 512 characters' },
+        ]);
+      const failure = () =>
+        createServerLogger(request.log)
+          .bind(requestLogContext(request))
+          .emit('auth.failed', { source: 'better-auth' });
+      let cookies: readonly string[] = [];
+      const taken = await signUpOpen(
+        open,
+        {
+          email: text(request.body, 'email'),
+          password,
+          name: typeof name === 'string' && name !== '' ? name : null,
+          proof: {
+            challenge: text(proof, 'challenge'),
+            solution: text(proof, 'solution'),
+          },
+          consent: consentOf(request.body),
         },
-        consent: consentOf(request.body),
-      });
-      if (!taken.ok) throw new DomainProblemError(taken.error);
-      const headers = toRequestHeaders(request);
-      headers.set(pendingRegistrationUserHeader, taken.value ?? '');
-      const continuation = await tryRegistrationContinuation(
-        () =>
-          auth.api.beginRegistrationContinuation({ headers, asResponse: true }),
-        () =>
-          createServerLogger(request.log)
-            .bind({ requestId: request.id })
-            .emit('auth.failed', { source: 'better-auth' }),
+        async (authUserId) => {
+          const headers = toRequestHeaders(request);
+          headers.set(pendingRegistrationUserHeader, authUserId ?? '');
+          const continuation = await tryRegistrationContinuation(
+            () =>
+              auth.api.beginRegistrationContinuation({
+                headers,
+                asResponse: true,
+              }),
+            failure,
+          );
+          cookies = continuation?.cookies ?? [];
+        },
       );
-      if (continuation !== null && continuation.cookies.length > 0)
-        reply.header('set-cookie', continuation.cookies);
+      if (!taken.ok) throw new DomainProblemError(taken.error);
+      if (taken.value !== null)
+        sendAfterAnswer(reply.raw, open.mail, taken.value, () => {
+          createServerLogger(request.log)
+            .bind(requestLogContext(request))
+            .emit('auth.sign_up_mail_failed', {});
+        });
+      if (cookies.length > 0) reply.header('set-cookie', [...cookies]);
       return {
         status: 202,
         mediaType: jsonMediaType,
@@ -289,10 +365,39 @@ export function createSetupHandlers(
 
     verifyAddress: async (request, reply): Promise<HandlerResult> => {
       requireWriteOrigin(servedOrigins, request);
-      const verified = await verifyOpen(open, text(request.body, 'token'));
+      const password = readProperty(request.body, 'password');
+      const verified = await verifyOpen(open, text(request.body, 'token'), {
+        password: typeof password === 'string' ? password : null,
+        sameBrowser: async (authUserId) => {
+          const headers = toRequestHeaders(request);
+          headers.set(verifiedRegistrationUserHeader, authUserId);
+          try {
+            const answer: unknown =
+              await auth.api.checkRegistrationContinuation({ headers });
+            return readProperty(answer, 'matches') === true;
+          } catch {
+            // Without the answer the browser counts as another one, which
+            // asks for a new password and makes nothing that it should not.
+            createServerLogger(request.log)
+              .bind(requestLogContext(request))
+              .emit('auth.failed', { source: 'better-auth' });
+            return false;
+          }
+        },
+      });
       if (!verified.ok) throw new DomainProblemError(verified.error);
-      if (verified.value.created)
+      if (verified.value.created) {
         await welcome(verified.value.accountId, request);
+        reportMade(verified.value.accountId, 'open', request);
+      }
+      // Only the use that made the account in the browser of the sign-up
+      // continues into a session.
+      if (!verified.value.continues)
+        return {
+          status: 200,
+          mediaType: jsonMediaType,
+          body: { email: verified.value.email },
+        };
       const headers = toRequestHeaders(request);
       headers.set(verifiedRegistrationUserHeader, verified.value.authUserId);
       const continuation = await tryRegistrationContinuation(
@@ -303,7 +408,7 @@ export function createSetupHandlers(
           }),
         () =>
           createServerLogger(request.log)
-            .bind({ requestId: request.id })
+            .bind(requestLogContext(request))
             .emit('auth.failed', { source: 'better-auth' }),
       );
       if (continuation !== null && continuation.cookies.length > 0)

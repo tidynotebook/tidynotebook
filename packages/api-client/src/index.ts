@@ -8,6 +8,7 @@
 export * from './generated/index.ts';
 export * from './generated/socket.gen.ts';
 export * from './generated/addresses.gen.ts';
+export * from './generated/beacons.gen.ts';
 export { observeResponseProgress } from './response-progress.ts';
 export {
   connectSyncNotices,
@@ -23,6 +24,20 @@ export function loadSyncNoticesTransport(): Promise<
 > {
   return import('./socket.ts');
 }
+
+export {
+  createIngestTransport,
+  defaultIngestBytes,
+  flushWhenHidden,
+  readIngestAnswer,
+  sendIngestBatch,
+  type DropReason,
+  type IngestBatch,
+  type IngestTransport,
+  type IngestTransportOptions,
+  type PageVisibility,
+  type SendOutcome,
+} from './ingest.ts';
 
 export {
   configureClient,

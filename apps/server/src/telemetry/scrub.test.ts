@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  removedMessage,
+  scrubAttributes,
+  scrubBreadcrumb,
+  scrubEvent,
+  scrubQueryText,
+  scrubSpan,
+  scrubSpanName,
+} from './scrub.ts';
+
+await test('an error event keeps the type and the route, and loses content', () => {
+  const event = scrubEvent({
+    message: 'note body: my diary',
+    transaction: 'GET /published/:token',
+    request: {
+      url: 'http://notes.example/published/token-1?ticket=t',
+      method: 'GET',
+      cookies: { session: 'secret' },
+      headers: { authorization: 'Bearer tok' },
+      data: '{"text":"my diary"}',
+      query_string: 'q=diary',
+    },
+    tags: { 'account.id': 'account-1', 'host.name': 'host-1' },
+    user: { id: 'account-1', email: 'a@example.com', ip_address: '1.2.3.4' },
+    contexts: {
+      trace: { trace_id: 't1', span_id: 's1', data: { url: '/x?q=diary' } },
+      device: { cpu_description: 'cpu' },
+    },
+    exception: {
+      values: [
+        {
+          type: 'TypeError',
+          value: 'cannot read "my diary"',
+          stacktrace: {
+            frames: [
+              {
+                filename: '/app/server/dist/app.js',
+                function: 'save',
+                lineno: 3,
+                pre_context: ['const text = "my diary";'],
+                vars: { text: 'my diary' },
+              },
+            ],
+          },
+        },
+      ],
+    },
+    breadcrumbs: [
+      { category: 'console', message: 'person@example.com' },
+      {
+        category: 'http',
+        data: { url: '/published/token-1?ticket=t', method: 'GET' },
+      },
+    ],
+    extra: { note: 'my diary' },
+    server_name: 'host-1',
+  });
+  assert.deepEqual(event, {
+    message: removedMessage,
+    transaction: 'GET /published/[redacted]',
+    request: { url: '/published/[redacted]', method: 'GET' },
+    tags: { 'account.id': 'account-1' },
+    user: { id: 'account-1' },
+    contexts: { trace: { trace_id: 't1', span_id: 's1' } },
+    exception: {
+      values: [
+        {
+          type: 'TypeError',
+          value: removedMessage,
+          stacktrace: {
+            frames: [
+              {
+                filename: '/app/server/dist/app.js',
+                function: 'save',
+                lineno: 3,
+              },
+            ],
+          },
+        },
+      ],
+    },
+    breadcrumbs: [
+      {
+        category: 'http',
+        data: { url: '/published/[redacted]', method: 'GET' },
+      },
+    ],
+  });
+});
+
+await test('an event without a route keeps the method of its request only', () => {
+  assert.deepEqual(
+    scrubEvent({
+      request: { url: 'http://notes.example/api/x/abc123', method: 'POST' },
+    }),
+    { request: { method: 'POST' } },
+  );
+});
+
+await test('span attributes keep the listed names only', () => {
+  assert.deepEqual(
+    scrubAttributes({
+      'url.full': 'https://app.example/api/x?q=private',
+      'url.path': '/api/workspaces/ws%20private/notes',
+      'client.address': '1.2.3.4',
+      'network.peer.address': '1.2.3.4',
+      'server.address': 'host-1',
+      'device.cpu_description': 'cpu',
+      'http.request.header.cookie': 'a=b',
+      'db.query.text': "select * from notes where body = 'diary'",
+      'db.operation.name': 'select',
+      'http.route': '/published/:token',
+      'account.id': 'account-1',
+      'sentry.op': 'http.server',
+      'sentry.segment.name': 'GET /api/x/abc123',
+      'sentry.sdk.integrations': ['Http'],
+      note: { value: 'mail me at a@example.com', type: 'string' },
+    }),
+    {
+      'db.query.text': `select ${removedMessage}`,
+      'db.operation.name': 'select',
+      'http.route': '/published/:token',
+      'account.id': 'account-1',
+      'sentry.op': 'http.server',
+      'sentry.segment.name': 'GET',
+    },
+  );
+});
+
+await test('a span name keeps a route template and never a path value', () => {
+  assert.equal(
+    scrubSpanName('GET', {
+      'http.request.method': 'GET',
+      'http.route': '/api/workspaces/:workspaceId',
+    }),
+    'GET /api/workspaces/:workspaceId',
+  );
+  assert.equal(
+    scrubSpanName('GET /api/workspaces/:workspaceId'),
+    'GET /api/workspaces/:workspaceId',
+  );
+  assert.equal(scrubSpanName('GET /api/workspaces/ws%20private'), 'GET');
+  assert.equal(scrubSpanName('GET /api/notes/n1'), 'GET');
+  assert.equal(
+    scrubSpanName('GET /published/token-1'),
+    'GET /published/[redacted]',
+  );
+  assert.equal(scrubSpanName('POST mail.example:587'), 'POST mail.example:587');
+  assert.equal(scrubSpanName('/api/x/abc123'), removedMessage);
+  assert.equal(
+    scrubSpanName('pg.query:SELECT notesapp'),
+    'pg.query:SELECT notesapp',
+  );
+});
+
+await test('a span keeps a template name and the listed attributes', () => {
+  assert.deepEqual(
+    scrubSpan({
+      name: 'GET',
+      attributes: {
+        'http.request.method': 'GET',
+        'http.route': '/api/notes/:noteId',
+        'url.full': 'http://notes.example/api/notes/n1',
+      },
+      links: [{ attributes: { 'url.full': 'http://x/y' } }],
+    }),
+    {
+      name: 'GET /api/notes/:noteId',
+      attributes: {
+        'http.request.method': 'GET',
+        'http.route': '/api/notes/:noteId',
+      },
+      links: [{ attributes: {} }],
+    },
+  );
+});
+
+await test('a parameterized statement keeps its text', () => {
+  const text = 'select id from notes where workspace_id = $1 and id = $2';
+  assert.equal(scrubQueryText(text), text);
+  assert.equal(
+    scrubQueryText("update x set y = 'z'"),
+    `update ${removedMessage}`,
+  );
+});
+
+await test('a console breadcrumb is dropped', () => {
+  assert.equal(scrubBreadcrumb({ category: 'console', message: 'x' }), null);
+});
+
+await test('a free text span status becomes a status code', () => {
+  const span = scrubSpan({
+    name: 'db query',
+    status: 'value "secret" refused',
+    attributes: {
+      'sentry.status.message': 'value "secret" refused',
+      'sentry.op': 'db',
+      'sentry.custom_span_name': 'secret',
+    },
+  });
+  assert.equal(span.status, 'error');
+  assert.deepEqual(span.attributes, { 'sentry.op': 'db' });
+  const event = scrubEvent({
+    contexts: { trace: { status: 'value "secret" refused', op: 'db' } },
+  });
+  assert.deepEqual(event.contexts?.['trace'], {
+    status: 'internal_error',
+    op: 'db',
+  });
+  assert.deepEqual(
+    scrubEvent({ contexts: { trace: { status: 'not_found' } } }).contexts,
+    { trace: { status: 'not_found' } },
+  );
+});

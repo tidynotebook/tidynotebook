@@ -42,7 +42,6 @@ import {
   listFiles,
   listWorkspaces,
   sendWorkspaceImportPart,
-  signInWithPassword,
   startWorkspaceImport,
   updateFile,
 } from '@notesapp/api-client';
@@ -79,6 +78,11 @@ import {
   openSession,
 } from './support/database.ts';
 import { firstSave } from './support/documents.ts';
+import { setupRequest, signInForSetup } from './support/session.ts';
+import {
+  archiveDiagnostics,
+  exportCalls,
+} from './support/archive-diagnostics.ts';
 import { startTestServer } from './support/server.ts';
 import { readArchive, storedArchive } from './support/zip.ts';
 
@@ -93,15 +97,15 @@ function readProperty(value: unknown, key: string): unknown {
   return Object.fromEntries(Object.entries(value))[key];
 }
 
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((entry) => (entry.split(';')[0] ?? '').trim())
-    .filter((entry) => entry !== '' && !entry.endsWith('='))
-    .join('; ');
-}
-
+// Each resource registers its cleanup as it opens, so a setup that fails
+// still drops the database and removes the storage directory.
+await using cleanup = new AsyncDisposableStack();
 const database = await createDisposableDatabase();
+cleanup.defer(() => database.destroy());
+const diagnostics = archiveDiagnostics(database.migrationUrl);
+cleanup.defer(() => diagnostics.close());
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-import-parts-'));
+cleanup.defer(() => rm(storageRoot, { recursive: true, force: true }));
 
 /** The room that the store states, which each test sets. */
 let statedRoom = Number.MAX_SAFE_INTEGER;
@@ -113,25 +117,29 @@ const objects: ObjectStore = {
 };
 
 const identity = openIdentityStore(database.runtimeUrl);
+cleanup.defer(() => identity.close());
 const content = openWorkspaceStore(
   database.runtimeUrl,
   createDocumentService(),
   { poolSize: 4 },
 );
+cleanup.defer(() => content.close());
 const attachments = openAttachmentStore(database.runtimeUrl, objects, {
   poolSize: 4,
 });
+cleanup.defer(() => attachments.close());
 const coordination = openCoordination(database.runtimeUrl, {
   poolSize: 2,
   archiveInactivityCleanup: true,
 });
+cleanup.defer(() => coordination.close());
 const environment: Record<string, string> = {
   NOTESAPP_ORIGIN: 'http://127.0.0.1',
   NOTESAPP_DATABASE_URL: database.runtimeUrl,
   NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
   NOTESAPP_STORAGE_ROOT: storageRoot,
   NOTESAPP_AUTH_SECRET: 'import-parts-test-secret-0123456789abcdef',
-  NOTESAPP_LOG_LEVEL: 'silent',
+  NOTESAPP_LOG_LEVEL: 'warn',
   NOTESAPP_MAX_BODY_BYTES: '1048576',
   NOTESAPP_MAX_HEADER_BYTES: '16384',
   NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
@@ -139,11 +147,13 @@ const environment: Record<string, string> = {
 };
 const config = loadServerConfig(environment);
 const authPool = createAuthPool(config);
+cleanup.defer(() => authPool.end());
 const auth = await createAuth(
   config,
   { mail: null, sessionAllowed: sessionAllowedBy(identity) },
   authPool,
 );
+cleanup.defer(() => auth.close());
 const adapter = createIdentityAdapter({
   auth: auth.auth,
   identity,
@@ -155,12 +165,16 @@ const server = await startTestServer({
     createHandlers(value, undefined, {
       store: identity,
       content,
-      attachments,
-      archiveJobs: coordinatedArchiveJobs(coordination),
+      attachments: diagnostics.calls(attachments, exportCalls),
+      archiveJobs: coordinatedArchiveJobs(
+        diagnostics.coordination(coordination),
+      ),
     }),
   identity: adapter.resolver,
   protocols: [createAuthProtocol(config, auth.auth)],
+  logStream: diagnostics.logStream,
 });
+cleanup.defer(() => server.close());
 configureClient(server.baseUrl, undefined);
 
 await bootstrapOwner({
@@ -169,21 +183,23 @@ await bootstrapOwner({
   name: 'PartsOwner',
   password: 'a-strong-parts-password',
 });
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: {
-    email: 'parts-owner@notes.invalid',
-    password: 'a-strong-parts-password',
-  },
-});
 const headers = {
   origin: 'http://127.0.0.1',
-  cookie: cookieHeader(responseOf(signedIn.response).headers.getSetCookie()),
+  cookie: await signInForSetup({
+    email: 'parts-owner@notes.invalid',
+    password: 'a-strong-parts-password',
+  }),
 };
-const accountId =
-  (await getAccount({ headers })).data?.accountId ?? randomUUID();
-const workspaceId =
-  (await listWorkspaces({ headers })).data?.workspaces[0]?.workspaceId ?? '';
+const account = await setupRequest('account', () => getAccount({ headers }));
+const accountId = account.data?.accountId ?? '';
+if (accountId === '')
+  throw new Error('Integration setup failed at account: no account ID.');
+const workspaces = await setupRequest('workspaces', () =>
+  listWorkspaces({ headers }),
+);
+const workspaceId = workspaces.data?.workspaces[0]?.workspaceId ?? '';
+if (workspaceId === '')
+  throw new Error('Integration setup failed at workspaces: no workspace.');
 
 /** Starts an import of `size` bytes, and answers the generated answer. */
 function start(size: number, scope = workspaceId) {
@@ -192,6 +208,26 @@ function start(size: number, scope = workspaceId) {
     path: { workspaceId: scope },
     body: { size },
   });
+}
+
+/**
+ * Starts an import that the test needs, and answers its ID. A refused start
+ * fails here with the archive state, not later at an empty import ID.
+ */
+async function startedImport(size: number, scope = workspaceId) {
+  const started = await start(size, scope);
+  const importId = started.data?.importId ?? '';
+  assert.notEqual(
+    importId,
+    '',
+    importId === ''
+      ? await diagnostics.report('import start', {
+          status: started.response?.status,
+          error: started.error,
+        })
+      : undefined,
+  );
+  return importId;
 }
 
 /** Sends one part of an import. */
@@ -249,13 +285,13 @@ await test('the parts keep to the size that the start declared', async () => {
   // Codex review of PR 288. The start checked the size that it declared and
   // kept it nowhere, so a start of 1 byte could send and complete a whole
   // archive, past the room that the check counted.
-  const importId = (await start(1)).data?.importId ?? '';
+  const importId = await startedImport(1);
   const larger = await part(importId, 1, new Uint8Array(10));
   assert.equal(responseOf(larger.response).status, 413);
   const after = await part(importId, 2, new Uint8Array(1));
   assert.equal(responseOf(after.response).status, 400);
   assert.deepEqual(await partsOf(importId), []);
-  const declared = (await start(10)).data?.importId ?? '';
+  const declared = await startedImport(10);
   const smaller = await part(declared, 1, new Uint8Array(9));
   assert.equal(responseOf(smaller.response).status, 400);
   assert.deepEqual(await partsOf(declared), []);
@@ -334,9 +370,9 @@ for (const [role, writes] of [
 await test('an account holds one open import', async () => {
   // Review of record 0192. Each failed try of a client left up to 4 GiB of
   // parts for a day, and nothing bounded how many an account held.
-  const first = (await start(10)).data?.importId ?? '';
+  const first = await startedImport(10);
   assert.equal((await part(first, 1, new Uint8Array(10))).error, undefined);
-  const second = (await start(10)).data?.importId ?? '';
+  const second = await startedImport(10);
   assert.notEqual(second, first);
   // The second start removed the first import and its parts.
   assert.equal(await partsOf(first), null);
@@ -1095,14 +1131,24 @@ await test('scheduled cleanup queues unrecorded orphan and expired uploads befor
     join(storageRoot, 'tmp'),
     coordination,
   );
-  await cleanup(now);
+  const cleanupRun = await cleanup(now);
+  const removed = new Set(
+    remove.mock.calls
+      .map((call) => call.arguments[0])
+      .filter((key) => key === orphan || key === expired || key === fresh),
+  );
   assert.deepEqual(
-    new Set(
-      remove.mock.calls
-        .map((call) => call.arguments[0])
-        .filter((key) => key === orphan || key === expired || key === fresh),
-    ),
+    removed,
     new Set([orphan, expired]),
+    removed.size === 2 && removed.has(orphan) && removed.has(expired)
+      ? undefined
+      : await diagnostics.report('scheduled cleanup removals', {
+          cleanupRun,
+          orphan,
+          expired,
+          fresh,
+          removed: [...removed],
+        }),
   );
   assert.equal(await files.listParts(expired), null);
   assert.equal((await files.listParts(fresh))?.length, 1);
@@ -1447,11 +1493,11 @@ await test(
           if ([stale, recent, retry].includes(upload.key)) yield upload;
       },
     );
-    t.mock.method(objects, 'lastUploadActivity', async () => {
+    const activity = t.mock.method(objects, 'lastUploadActivity', async () => {
       throw new Error('Activity read failed.');
     });
     let failListing = true;
-    t.mock.method(
+    const partActivity = t.mock.method(
       objects,
       'lastUploadPartActivity',
       async (key: string, signal: AbortSignal) => {
@@ -1466,11 +1512,37 @@ await test(
       coordination,
     );
     try {
+      const sweeps: unknown[] = [];
       for (let sweep = 0; sweep < 2; sweep += 1)
-        await cleanup(new Date(now.getTime() + sweep * hour));
+        sweeps.push(await cleanup(new Date(now.getTime() + sweep * hour)));
       assert.equal((await files.listParts(stale))?.length, 2);
-      await cleanup(new Date(now.getTime() + 2 * hour));
-      assert.equal(await files.listParts(stale), null);
+      sweeps.push(await cleanup(new Date(now.getTime() + 2 * hour)));
+      const staleParts = await files.listParts(stale);
+      const named = (key: unknown) =>
+        key === stale
+          ? 'stale'
+          : key === recent
+            ? 'recent'
+            : key === retry
+              ? 'retry'
+              : 'other';
+      assert.equal(
+        staleParts,
+        null,
+        staleParts === null
+          ? undefined
+          : await diagnostics.report('stale upload cleanup', {
+              sweeps,
+              staleParts: staleParts.length,
+              activityCalls: activity.mock.calls.map((call) =>
+                named(call.arguments[0]),
+              ),
+              partActivityCalls: partActivity.mock.calls.map((call) => ({
+                key: named(call.arguments[0]),
+                failed: call.error !== undefined,
+              })),
+            }),
+      );
       assert.equal((await files.listParts(recent))?.length, 2);
       assert.equal((await files.listParts(retry))?.length, 2);
       failListing = false;
@@ -2028,7 +2100,7 @@ await test('starting an import preserves the ZIP of a completion in progress', a
 await test('a client that fails removes its import', async () => {
   // Review of record 0192. The client had no way to give back the room of
   // an import that failed, so the parts waited for the daily cleanup.
-  const importId = (await start(10)).data?.importId ?? '';
+  const importId = await startedImport(10);
   assert.equal((await part(importId, 1, new Uint8Array(10))).error, undefined);
   const removed = await abortWorkspaceImport({
     headers,
@@ -2403,8 +2475,13 @@ for (const operation of ['start', 'abort'] as const) {
       try {
         await Promise.race([
           deleting.promise,
-          pending.then(() =>
-            assert.fail('The import request ended before deleting the intake.'),
+          pending.then(async (answer) =>
+            assert.fail(
+              `The import request ended before deleting the intake. ${await diagnostics.report(
+                `successor during ${operation}`,
+                { status: answer.response?.status, error: answer.error },
+              )}`,
+            ),
           ),
         ]);
         await admin.query(
@@ -2453,7 +2530,7 @@ for (const result of ['refused', 'pending'] as const) {
     { timeout: 5_000 },
     async (t) => {
       const archive = storedArchive([[`lease-${result}.md`, '# Lease\n']]);
-      const importId = (await start(archive.length)).data?.importId ?? '';
+      const importId = await startedImport(archive.length);
       const key = importKey(workspaceId, accountId, importId);
       assert.equal((await part(importId, 1, archive)).error, undefined);
 
@@ -2538,7 +2615,7 @@ for (const result of ['refused', 'pending'] as const) {
 for (const failure of ['quota timeout', 'takeover before write'] as const) {
   await test(`the same import can retry after ${failure}`, async (t) => {
     const archive = storedArchive([[`${failure}.md`, '# Lease\n']]);
-    const importId = (await start(archive.length)).data?.importId ?? '';
+    const importId = await startedImport(archive.length);
     const path = { workspaceId, importId };
     const key = importKey(workspaceId, accountId, importId);
     assert.equal((await part(importId, 1, archive)).error, undefined);
@@ -2739,7 +2816,7 @@ await test('a stopped import resumes after a moved note and saves the full resul
     [imagePath, image],
     ['skipped.csv', 'a,b\n'],
   ]);
-  const importId = (await start(archive.length)).data?.importId ?? '';
+  const importId = await startedImport(archive.length);
   const path = { workspaceId, importId };
   const intake = importKey(workspaceId, accountId, importId);
   assert.equal((await part(importId, 1, archive)).error, undefined);
@@ -2904,7 +2981,7 @@ await test('a mixed archive imports the same note bytes as main', async () => {
     ),
     ...pictures.map((path) => [path, image] as const),
   ]);
-  const importId = (await start(archive.length)).data?.importId ?? '';
+  const importId = await startedImport(archive.length);
   assert.equal((await part(importId, 1, archive)).error, undefined);
   const result = await completeWorkspaceImport({
     headers,
@@ -2967,7 +3044,14 @@ await test('resumed and uninterrupted imports produce the same paths and file by
       headers,
       path: { workspaceId: scope },
     });
-    assert.equal(responseOf(exported.response).status, 200);
+    const status = responseOf(exported.response).status;
+    assert.equal(
+      status,
+      200,
+      status === 200
+        ? undefined
+        : await diagnostics.report('resumed parity export', exported.error),
+    );
     assert.ok(exported.data);
     return readArchive(Buffer.from(await exported.data.arrayBuffer()));
   };
@@ -3071,7 +3155,7 @@ await test('a checkpoint rejects a replaced legacy ZIP of the same size and file
     [replacedImage, image],
   ]);
   assert.equal(replacement.length, archive.length);
-  const importId = (await start(archive.length)).data?.importId ?? '';
+  const importId = await startedImport(archive.length);
   const path = { workspaceId, importId };
   const key = importKey(workspaceId, accountId, importId);
   assert.equal((await part(importId, 1, archive)).error, undefined);
@@ -3114,7 +3198,7 @@ await test('a checkpoint rejects a replaced legacy ZIP of the same size and file
 
 await test('lease loss during cleanup keeps the committed import successful', async (t) => {
   const archive = storedArchive([['cleanup-lease.md', '# Lease\n']]);
-  const importId = (await start(archive.length)).data?.importId ?? '';
+  const importId = await startedImport(archive.length);
   assert.equal((await part(importId, 1, archive)).error, undefined);
   let leaseSignal: AbortSignal | undefined;
   t.mock.method(objects, 'read', (key: string, signal: AbortSignal) => {
@@ -3142,7 +3226,7 @@ await test('lease loss during cleanup keeps the committed import successful', as
 
 await test('a multipart completion timeout permits retry with the same upload', async (t) => {
   const archive = storedArchive([['complete-timeout.md', '# Retry\n']]);
-  const importId = (await start(archive.length)).data?.importId ?? '';
+  const importId = await startedImport(archive.length);
   const path = { workspaceId, importId };
   assert.equal((await part(importId, 1, archive)).error, undefined);
   t.mock.method(objects, 'completeUpload', () => {
@@ -3428,7 +3512,7 @@ await test('a timed-out join can retry with a replacement part', async (t) => {
   const original = storedArchive([['old.md', '# Archive\n']]);
   const replacement = storedArchive([['new.md', '# Archive\n']]);
   assert.equal(original.length, replacement.length);
-  const importId = (await start(original.length)).data?.importId ?? '';
+  const importId = await startedImport(original.length);
   const path = { workspaceId, importId };
   assert.equal((await part(importId, 1, original)).error, undefined);
   t.mock.method(objects, 'completeUpload', () => {
@@ -3455,7 +3539,7 @@ await test(
   { timeout: 8_000 },
   async (t) => {
     const archive = storedArchive([['lookup-race.md', '# Saved\n']]);
-    const importId = (await start(archive.length)).data?.importId ?? '';
+    const importId = await startedImport(archive.length);
     const path = { workspaceId, importId };
     assert.equal((await part(importId, 1, archive)).error, undefined);
     const waiting = Promise.withResolvers<void>();
@@ -3486,7 +3570,7 @@ await test(
 
 await test('a successful import acknowledges all of its pending deletes', async (t) => {
   const archive = storedArchive([['acknowledged-cleanup.md', '# Saved\n']]);
-  const importId = (await start(archive.length)).data?.importId ?? '';
+  const importId = await startedImport(archive.length);
   assert.equal((await part(importId, 1, archive)).error, undefined);
   const saved = await completeWorkspaceImport({
     headers,
@@ -3508,7 +3592,7 @@ await test('a successful import acknowledges all of its pending deletes', async 
 
 await test('terminal cleanup confirms the session ended before it deletes the intake', async (t) => {
   const archive = storedArchive([['late-intake.md', '# Saved\n']]);
-  const importId = (await start(archive.length)).data?.importId ?? '';
+  const importId = await startedImport(archive.length);
   const intake = importKey(workspaceId, accountId, importId);
   assert.equal((await part(importId, 1, archive)).error, undefined);
   let sessionEnded = false;
@@ -3544,10 +3628,16 @@ await test('the scheduled archive cleanup drains more than one batch per run', a
   const sample = `${prefix}125.zip`;
   await files.write(sample, Readable.from([Buffer.from('late')]), 4);
   const remove = t.mock.method(objects, 'remove');
+  // A step that fails is queued again an hour later. The count names that
+  // cause when a row stays, in place of a bare difference of rows.
+  let failedSteps = 0;
   const cleanup = createObjectCleanup(
     objects,
     join(storageRoot, 'tmp'),
     coordination,
+    () => {
+      failedSteps += 1;
+    },
   );
   await cleanup();
   const calls = remove.mock.calls.filter(({ arguments: [key] }) =>
@@ -3559,7 +3649,11 @@ await test('the scheduled archive cleanup drains more than one batch per run', a
     'select object_key from archive_import_deletes where starts_with(object_key, $1)',
     [prefix],
   );
-  assert.deepEqual(rows, []);
+  assert.deepEqual(
+    rows,
+    [],
+    `${String(failedSteps)} cleanup steps failed and were queued again`,
+  );
 });
 
 await test('a cleanup run leaves entries due if its deadline passes before the retry can be recorded', async (t) => {
@@ -3616,7 +3710,7 @@ await test('a cleanup run leaves entries due if its deadline passes before the r
 
 await test('the scheduled cleanup checks again after an unconfirmed copy', async (t) => {
   const archive = storedArchive([['unconfirmed-copy.md', '# Retry\n']]);
-  const importId = (await start(archive.length)).data?.importId ?? '';
+  const importId = await startedImport(archive.length);
   assert.equal((await part(importId, 1, archive)).error, undefined);
   let attemptKey: string | undefined;
   t.mock.method(objects, 'copy', (_from: string, to: string) => {
@@ -3651,7 +3745,7 @@ await test('the scheduled cleanup checks again after an unconfirmed copy', async
 
 await test('abort preserves a copy in progress and the outbox removes a late copy', async (t) => {
   const archive = storedArchive([['cancelled-copy.md', '# Retry\n']]);
-  const importId = (await start(archive.length)).data?.importId ?? '';
+  const importId = await startedImport(archive.length);
   const path = { workspaceId, importId };
   assert.equal((await part(importId, 1, archive)).error, undefined);
   let attemptKey: string | undefined;
@@ -3684,7 +3778,7 @@ await test('abort preserves a copy in progress and the outbox removes a late cop
 
 await test('a throttled attempt delete leaves the saved result and the cleanup job retries', async (t) => {
   const archive = storedArchive([['throttled-delete.md', '# Saved\n']]);
-  const importId = (await start(archive.length)).data?.importId ?? '';
+  const importId = await startedImport(archive.length);
   const path = { workspaceId, importId };
   const key = importKey(workspaceId, accountId, importId);
   assert.equal((await part(importId, 1, archive)).error, undefined);
@@ -3738,7 +3832,7 @@ await test('a throttled attempt delete leaves the saved result and the cleanup j
 for (const failure of ['S3 503', 'S3 RequestTimeout', 'stream reset']) {
   await test(`the same import can retry after a ${failure}`, async (t) => {
     const archive = storedArchive([[`${failure}.md`, '# Retry\n']]);
-    const importId = (await start(archive.length)).data?.importId ?? '';
+    const importId = await startedImport(archive.length);
     const path = { workspaceId, importId };
     const key = importKey(workspaceId, accountId, importId);
     assert.equal((await part(importId, 1, archive)).error, undefined);
@@ -3785,7 +3879,7 @@ for (const failure of ['S3 503', 'S3 RequestTimeout', 'stream reset']) {
 for (const verification of ['available', 'unavailable', 'after takeover']) {
   await test(`an import handles a lost commit acknowledgement with verification ${verification}`, async (t) => {
     const archive = storedArchive([[`ack-${verification}.md`, '# Receipt\n']]);
-    const importId = (await start(archive.length)).data?.importId ?? '';
+    const importId = await startedImport(archive.length);
     const path = { workspaceId, importId };
     const key = importKey(workspaceId, accountId, importId);
     assert.equal((await part(importId, 1, archive)).error, undefined);
@@ -3905,7 +3999,7 @@ for (const verification of ['available', 'unavailable', 'after takeover']) {
 
 await test('a scratch close error preserves the successful import result', async (t) => {
   const archive = storedArchive([['close-error.md', '# Close\n']]);
-  const importId = (await start(archive.length)).data?.importId ?? '';
+  const importId = await startedImport(archive.length);
   const key = importKey(workspaceId, accountId, importId);
   assert.equal((await part(importId, 1, archive)).error, undefined);
   const open = fs.open;
@@ -4001,7 +4095,7 @@ await test(
   { timeout: 10_000 },
   async (t) => {
     const archive = storedArchive([['winner.md', '# Winner\n']]);
-    const importId = (await start(archive.length)).data?.importId ?? '';
+    const importId = await startedImport(archive.length);
     const path = { workspaceId, importId };
     assert.equal((await part(importId, 1, archive)).error, undefined);
 
@@ -4064,7 +4158,7 @@ await test(
   { timeout: 10_000 },
   async (t) => {
     const archive = storedArchive([['room/parts.md', '# Already imported\n']]);
-    const importId = (await start(archive.length)).data?.importId ?? '';
+    const importId = await startedImport(archive.length);
     const path = { workspaceId, importId };
     const key = importKey(workspaceId, accountId, importId);
     assert.equal((await part(importId, 1, archive)).error, undefined);
@@ -4230,14 +4324,3 @@ await test('a writable repeatable-read transaction can take the archive fence', 
   );
   assert.equal(seen, 'owner');
 });
-
-// Teardown
-await server.close();
-await auth.close();
-await authPool.end();
-await attachments.close();
-await coordination.close();
-await content.close();
-await identity.close();
-await rm(storageRoot, { recursive: true, force: true });
-await database.destroy();

@@ -1,3 +1,4 @@
+import type { WorkspaceIcon } from './icon.ts';
 import type { AccountChannels } from '../tasks/channels.ts';
 import type {
   TaskPreferences,
@@ -21,9 +22,14 @@ import type { ApiKeyRecord, NewApiKey } from '../identity/api-keys.ts';
 import type { InstallationRole } from '../identity/installation.ts';
 import type { AccountControls } from '../identity/controls.ts';
 import type { ConsentRecord, ConsentVersions } from '../identity/legal.ts';
+import type { StoredInstallationSettings } from '../identity/installation-settings.ts';
 
 /** The three appearance choices that an account can store. */
 export type AppearanceChoice = 'system' | 'light' | 'dark';
+
+/** The pages that can open when the app opens. */
+export const startViews = ['tasks', 'daily-note', 'notes'] as const;
+export type StartView = (typeof startViews)[number];
 
 /**
  * Settings that follow an account to every device.
@@ -33,12 +39,25 @@ export type AppearanceChoice = 'system' | 'light' | 'dark';
  * browser package, and a server that knew the palette names would have to be
  * released again for every new theme. `spellCheck` states whether the editor
  * asks the browser to check the spelling of a note (record 0103).
+ * `startView` is null until the person chooses one, so a client can still
+ * follow the older daily note setting of a workspace.
  */
 export type Preferences = {
   readonly tasks: TaskPreferences;
   readonly appearance: AppearanceChoice;
   readonly themeFamily: string;
   readonly spellCheck: boolean;
+  /**
+   * Whether the account allows product analytics events. The installation
+   * sends events only when its operator turns analytics on too.
+   */
+  readonly usageAnalytics: boolean;
+  /**
+   * The random id of the current consent period (see `AnalyticsConsent`).
+   * Storage reads it, and a save ignores it.
+   */
+  readonly usageAnalyticsPeriod?: string;
+  readonly startView: StartView | null;
 };
 
 /**
@@ -88,6 +107,8 @@ export type PreferencesChange = {
   readonly appearance?: string | undefined;
   readonly themeFamily?: string | undefined;
   readonly spellCheck?: boolean | undefined;
+  readonly usageAnalytics?: boolean | undefined;
+  readonly startView?: string | undefined;
 };
 
 /** What an account reads about itself besides its settings. */
@@ -120,6 +141,8 @@ export type WorkspaceSummary = {
   /** True for the workspace that was created with the account. */
   readonly personal: boolean;
   readonly memberCount?: number;
+  /** The custom mark, absent for the default. A reader then draws the default. */
+  readonly icon?: WorkspaceIcon;
 };
 
 export type WorkspaceBoundary = Pick<
@@ -206,6 +229,24 @@ export type AccountTransaction = {
   /** Stores the consent of the account to two versions, with the time. */
   recordConsent(versions: ConsentVersions): Promise<void>;
   /**
+   * The consent of the account, locked until the transaction ends, so two
+   * accepts of one account run one after the other.
+   */
+  lockConsent(): Promise<ConsentRecord | null>;
+  /**
+   * The stored settings of the installation, read on the connection of this
+   * transaction, so a check inside it takes no second connection.
+   */
+  installationSettings(): Promise<StoredInstallationSettings>;
+  /**
+   * Replaces the consent only while the account still holds `expected`, and
+   * answers whether it did. `null` expects no consent yet.
+   */
+  replaceConsent(
+    expected: ConsentVersions | null,
+    versions: ConsentVersions,
+  ): Promise<boolean>;
+  /**
    * Creates a workspace whose only member is the account, as its owner.
    *
    * The call takes the same workspace lock as every other write of that
@@ -231,8 +272,12 @@ export type AccountTransaction = {
  * and a content write of one workspace cannot interleave.
  */
 export type WorkspaceAdminTransaction = {
-  /** The name of the workspace and whether it is a personal one. */
-  describe(): Promise<{ name: string; personal: boolean } | null>;
+  /** The name, the personal flag and the custom mark of the workspace. */
+  describe(): Promise<{
+    name: string;
+    personal: boolean;
+    icon: WorkspaceIcon;
+  } | null>;
   /** The current role of one account, or `null` for a stranger. */
   role(accountId: string): Promise<Role | null>;
   /**
@@ -245,6 +290,8 @@ export type WorkspaceAdminTransaction = {
   accountWorkspaceCount(): Promise<number>;
   /** Renames the workspace. */
   rename(name: string): Promise<void>;
+  /** Stores the custom mark of the workspace. */
+  setIcon(icon: WorkspaceIcon): Promise<void>;
   /** Deletes the workspace and every record that belongs to it. */
   destroy(): Promise<void>;
   /**

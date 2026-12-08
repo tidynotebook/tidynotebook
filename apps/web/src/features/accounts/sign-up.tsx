@@ -20,8 +20,9 @@ import {
  * open the link in the message. It says the same for every address, because
  * the server answers the same, so the page never tells a stranger whether an
  * address has an account. The verification page opens the link: it makes the
- * account. A matching browser proof continues once; other browsers offer
- * sign in. The token travels in the fragment, so no server log holds it.
+ * account. A matching browser proof continues once. In another browser the
+ * person sets the password of the account at the link. The token travels in
+ * the fragment, so no server log holds it.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -127,7 +128,7 @@ function SignUpForm({
             {' '}
             A message goes to {sentTo}. Open the link in it to finish your
             account. This browser can sign you in after verification. On another
-            device, enter your password to sign in.{' '}
+            device, the link asks you to set your password again.{' '}
           </>
         }
       >
@@ -276,6 +277,7 @@ type VerifyState =
       readonly reason: 'registration_closed' | 'verification_invalid';
     }
   | { readonly kind: 'unreachable'; readonly message: string }
+  | { readonly kind: 'password'; readonly token: string }
   | { readonly kind: 'verified'; readonly email: string };
 
 /** The page that a verification link opens. */
@@ -315,6 +317,10 @@ export function VerifyPage(): ReactNode {
         return;
       }
       const status = result.response?.status ?? 0;
+      if (problemCode(result.error) === 'verification_password_required') {
+        setState({ kind: 'password', token });
+        return;
+      }
       const closed = problemCode(result.error) === 'registration_closed';
       setState(
         status === 403
@@ -346,11 +352,20 @@ export function VerifyPage(): ReactNode {
             : 'Links work once and for a short time.'
           : state.kind === 'verified'
             ? state.email
-            : undefined
+            : state.kind === 'password'
+              ? 'You opened the link in another browser than the one you signed up in. Choose a password to finish your account. It replaces the password of the sign-up.'
+              : undefined
       }
     >
       {state.kind === 'loading' ? (
         <LoadingState label="Loading link" />
+      ) : state.kind === 'password' ? (
+        <NewPasswordForm
+          token={state.token}
+          onDone={(next) => {
+            setState(next);
+          }}
+        />
       ) : state.kind === 'unreachable' ? (
         <Stack gap={3} as="div">
           <Notice tone="problem" message={state.message} />
@@ -378,5 +393,87 @@ export function VerifyPage(): ReactNode {
         </Stack>
       )}
     </AuthFrame>
+  );
+}
+
+/** The form that sets a new password when the link opens in another browser. */
+function NewPasswordForm({
+  token,
+  onDone,
+}: {
+  readonly token: string;
+  readonly onDone: (state: VerifyState) => void;
+}): ReactNode {
+  const focusInvalid = useAuthValidationFocus();
+  const [password, setPassword] = useState('');
+  const [reveal, setReveal] = useState(false);
+  const [fieldError, setFieldError] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (): Promise<void> => {
+    setBusy(true);
+    setError('');
+    const result = await verifyAddress({ body: { token, password } });
+    setBusy(false);
+    if (result.data !== undefined) {
+      onDone({ kind: 'verified', email: result.data.email });
+      return;
+    }
+    const code = problemCode(result.error);
+    if (code === 'password_breached') {
+      setFieldError(problemMessage(result.error));
+      return;
+    }
+    if ((result.response?.status ?? 0) === 403) {
+      const closed = code === 'registration_closed';
+      onDone({
+        kind: 'invalid',
+        reason: closed ? 'registration_closed' : 'verification_invalid',
+        message: closed ? problemMessage(result.error) : invalidLink,
+      });
+      return;
+    }
+    setError(problemMessage(result.error));
+  };
+
+  return (
+    <Form
+      noValidate
+      onSubmit={(event): void => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const passwordError =
+          password === '' ? '' : (passwordProblem(password) ?? '');
+        setFieldError(passwordError);
+        if (form.checkValidity() && passwordError === '') void submit();
+        else focusInvalid(form);
+      }}
+    >
+      <TextField
+        id="verify-password"
+        label="New password"
+        value={password}
+        inputType={reveal ? 'text' : 'password'}
+        autoComplete="new-password"
+        hint={passwordRule}
+        required
+        autoFocus
+        error={fieldError}
+        onChange={setPassword}
+      />
+      <Inset as="div">
+        <Checkbox
+          id="verify-reveal"
+          label="Show the password"
+          checked={reveal}
+          onChange={setReveal}
+        />
+      </Inset>
+      {error === '' ? null : <Notice tone="problem" message={error} />}
+      <Button type="submit" disabled={busy} className="w-full">
+        {busy ? 'Finishing your account' : 'Finish account'}
+      </Button>
+    </Form>
   );
 }

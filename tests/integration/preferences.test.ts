@@ -31,7 +31,6 @@ import {
   getPushKey,
   createApiKey,
   getAccount,
-  signInWithPassword,
   updatePreferences,
 } from '@notesapp/api-client';
 import { defaultSpellCheck, defaultTaskPreferences } from '@notesapp/core';
@@ -61,18 +60,12 @@ import {
   testIdentityPassword,
 } from './support/database.ts';
 import { startTestServer } from './support/server.ts';
+import { signInForSetup } from './support/session.ts';
 
 function responseOf(response: Response | undefined): Response {
   if (response === undefined)
     throw new Error('The generated client returned no HTTP response.');
   return response;
-}
-
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((value) => (value.split(';')[0] ?? '').trim())
-    .filter((value) => value !== '' && !value.endsWith('='))
-    .join('; ');
 }
 
 const database = await createDisposableDatabase();
@@ -125,20 +118,30 @@ configureClient(server.baseUrl, undefined);
 const email = 'preferences-owner@notes.invalid';
 const password = 'owner-password-123456';
 await bootstrapOwner({ config, email, name: 'Settings Owner', password });
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: { email, password },
-});
-const cookie = cookieHeader(
-  responseOf(signedIn.response).headers.getSetCookie(),
-);
+const cookie = await signInForSetup({ email, password });
 const headers = { origin: 'http://127.0.0.1', cookie };
 
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * The settings without the consent period, which the server makes. The
+ * period must still be a uuid.
+ */
+function chosen<T extends { readonly usageAnalyticsPeriod?: string }>(
+  preferences: T | undefined,
+): Omit<T, 'usageAnalyticsPeriod'> {
+  assert.ok(preferences);
+  const { usageAnalyticsPeriod, ...rest } = preferences;
+  assert.match(usageAnalyticsPeriod ?? '', uuidPattern);
+  return rest;
+}
+
 /** The settings that the account answers now. */
-async function preferencesNow(): Promise<unknown> {
+async function preferencesNow() {
   const account = await getAccount({ headers });
   assert.equal(account.error, undefined, JSON.stringify(account.error));
-  return account.data?.preferences;
+  return chosen(account.data?.preferences);
 }
 
 await test('an account that never chose has its spelling checked', async () => {
@@ -147,24 +150,21 @@ await test('an account that never chose has its spelling checked', async () => {
     appearance: 'system',
     themeFamily: 'default',
     spellCheck: true,
+    usageAnalytics: true,
+    startView: null,
     themes: [],
     tasks: defaultTaskPreferences,
   });
 });
 
 await test('a write keeps every setting that it does not name', async () => {
+  const before = await preferencesNow();
   const off = await updatePreferences({
     headers,
     body: { spellCheck: false },
   });
   assert.equal(off.error, undefined, JSON.stringify(off.error));
-  assert.deepEqual(off.data, {
-    appearance: 'system',
-    themeFamily: 'default',
-    spellCheck: false,
-    themes: [],
-    tasks: defaultTaskPreferences,
-  });
+  assert.deepEqual(chosen(off.data), { ...before, spellCheck: false });
 
   // The theme write of a client that knows no spell check leaves it off.
   const theme = await updatePreferences({
@@ -173,25 +173,49 @@ await test('a write keeps every setting that it does not name', async () => {
   });
   assert.equal(theme.error, undefined, JSON.stringify(theme.error));
   assert.deepEqual(await preferencesNow(), {
+    ...before,
     appearance: 'dark',
     themeFamily: 'ink',
     spellCheck: false,
-    themes: [],
-    tasks: defaultTaskPreferences,
   });
 
   const on = await updatePreferences({ headers, body: { spellCheck: true } });
   assert.equal(on.error, undefined, JSON.stringify(on.error));
   assert.deepEqual(await preferencesNow(), {
+    ...before,
     appearance: 'dark',
     themeFamily: 'ink',
     spellCheck: true,
-    themes: [],
-    tasks: defaultTaskPreferences,
   });
 });
 
+await test('the analytics choice is stored alone, and an opt-in starts a new period', async () => {
+  const before = await getAccount({ headers });
+  const period = before.data?.preferences.usageAnalyticsPeriod;
+  const off = await updatePreferences({
+    headers,
+    body: { usageAnalytics: false },
+  });
+  assert.equal(off.error, undefined, JSON.stringify(off.error));
+  assert.deepEqual(chosen(off.data), {
+    ...chosen(before.data?.preferences),
+    usageAnalytics: false,
+  });
+  const on = await updatePreferences({
+    headers,
+    body: { usageAnalytics: true },
+  });
+  assert.equal(on.data?.usageAnalytics, true);
+  assert.match(String(on.data?.usageAnalyticsPeriod), uuidPattern);
+  assert.notEqual(on.data?.usageAnalyticsPeriod, period);
+  assert.notEqual(
+    on.data?.usageAnalyticsPeriod,
+    off.data?.usageAnalyticsPeriod,
+  );
+});
+
 await test('a refused write changes nothing', async () => {
+  const before = await preferencesNow();
   const empty = await updatePreferences({ headers, body: {} });
   assert.equal(responseOf(empty.response).status, 400);
   const refused = await updatePreferences({
@@ -199,13 +223,19 @@ await test('a refused write changes nothing', async () => {
     body: { themeFamily: 'Not a slug', spellCheck: false },
   });
   assert.equal(responseOf(refused.response).status, 400);
-  assert.deepEqual(await preferencesNow(), {
-    appearance: 'dark',
-    themeFamily: 'ink',
-    spellCheck: true,
-    themes: [],
-    tasks: defaultTaskPreferences,
+  assert.deepEqual(await preferencesNow(), before);
+});
+
+await test('a start view is stored and survives other writes', async () => {
+  const chosen = await updatePreferences({
+    headers,
+    body: { startView: 'daily-note' },
   });
+  assert.equal(chosen.error, undefined, JSON.stringify(chosen.error));
+  assert.equal(chosen.data?.startView, 'daily-note');
+  await updatePreferences({ headers, body: { spellCheck: true } });
+  const account = await getAccount({ headers });
+  assert.equal(account.data?.preferences.startView, 'daily-note');
 });
 
 await test('a stale device report cannot replace a manual zone or queue another schedule change', async () => {

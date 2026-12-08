@@ -9,6 +9,7 @@
 import process from 'node:process';
 import { createApp } from './app.ts';
 import { listenOperator } from './operator-listener.ts';
+import { telemetry } from './telemetry.ts';
 import {
   loadLegalTexts,
   loadProtectedEnvironment,
@@ -136,9 +137,19 @@ export async function main(): Promise<void> {
   // Fastify instance stops the listener, completes the open requests, and then
   // runs the close hooks that end the cleanup timer, the two identity pools,
   // the attachment store, and the content store.
+  // The telemetry adapter closes after the server, so the faults of the last
+  // requests still leave, and its deadline keeps a stalled endpoint from
+  // holding the process.
+  const closeAll = async (): Promise<void> => {
+    try {
+      await app.close();
+    } finally {
+      await telemetry().close();
+    }
+  };
   const drain = createDrain({
     lifecycle,
-    close: () => app.close(),
+    close: closeAll,
     gracePeriodMs: config.shutdown.gracePeriodMs,
     deadlineMs: config.shutdown.deadlineMs,
     report: reportStop,
@@ -158,7 +169,7 @@ export async function main(): Promise<void> {
       await listenOperator(app);
       await app.listen(config.listen);
     },
-    close: () => app.close(),
+    close: closeAll,
     report: (event) => {
       reportStart(event, config.listen, config.origin, config.operatorListen);
     },

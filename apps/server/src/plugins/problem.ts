@@ -93,6 +93,7 @@ export type ProblemCode =
   | 'password_breached'
   | 'registration_closed'
   | 'verification_invalid'
+  | 'verification_password_required'
   | 'proof_invalid'
   | 'consent_required'
   | 'address_unverified'
@@ -210,6 +211,8 @@ const titles: Readonly<Record<ProblemCode, string>> = {
   password_breached: 'This password is in a list of leaked passwords.',
   registration_closed: 'This installation takes new accounts by invitation.',
   verification_invalid: 'This verification link is not valid.',
+  verification_password_required:
+    'Set a password to finish the account in this browser.',
   proof_invalid: 'The proof of work of this sign-up does not count.',
   consent_required: 'The current legal documents need consent.',
   address_unverified: 'The address of this account is not proved yet.',
@@ -629,6 +632,12 @@ const domainStatus: Readonly<
   // The one refusal of a verification link. An expired, a replaced and an
   // unknown token all answer it, so the answer states nothing more.
   verification_invalid: { status: 403, code: 'verification_invalid' },
+  // The link opened in another browser than the sign-up, so the person sets a
+  // new password before the account exists.
+  verification_password_required: {
+    status: 409,
+    code: 'verification_password_required',
+  },
   // One refusal for a forged, an expired, a reused and a weak proof.
   proof_invalid: { status: 403, code: 'proof_invalid' },
   // The versions that the person saw are not the current ones, or the
@@ -723,6 +732,8 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
     'This installation takes new accounts by invitation. Ask an administrator for one.',
   verification_invalid:
     'This link is not valid any more. Sign up again to get a new link.',
+  verification_password_required:
+    'Set a password to finish your account in this browser.',
   proof_invalid: 'The check of this browser did not finish. Try again.',
   consent_required:
     'The terms or the privacy notice changed. Read them again and accept them.',
@@ -816,6 +827,21 @@ export class AccountLockedError extends Error {
       'The account is locked. It keeps only the operations that unlock it, export its notes or remove it.',
     );
     this.name = 'AccountLockedError';
+  }
+}
+
+/**
+ * The account of the session has not accepted the current legal documents,
+ * and the operation is not one that it keeps until it does (record 0120).
+ * The list of `packages/core` decides. A refused consent of a sign-up is the
+ * domain code at 409, and this is the session refusal at 403.
+ */
+export class ConsentRequiredError extends Error {
+  constructor() {
+    super(
+      'The terms or the privacy notice changed. Accept them before you continue.',
+    );
+    this.name = 'ConsentRequiredError';
   }
 }
 
@@ -1074,6 +1100,13 @@ export function classifyError(error: unknown): {
       status: 423,
       code: 'account_locked',
       detail: domainTitles.account_locked,
+      issues: [],
+    };
+  if (error instanceof ConsentRequiredError)
+    return {
+      status: 403,
+      code: 'consent_required',
+      detail: error.message,
       issues: [],
     };
   if (error instanceof AccountLockedError)

@@ -17,7 +17,6 @@ import {
   type DailyNoteSettings,
 } from '@notesapp/core';
 import {
-  Switch,
   SettingEditRow,
   Button,
   DialogBody,
@@ -37,7 +36,7 @@ import {
   layoutToStore,
 } from '../../lib/daily-note.ts';
 import { SettingChoiceRow } from '../accounts/settings-section.tsx';
-import { today, useDailyNotes } from './daily-notes.tsx';
+import { today, useAccountZone, useDailyNotes } from './daily-notes.tsx';
 
 /** The folder and the name format, applied with Done. */
 function LayoutFields({
@@ -47,6 +46,7 @@ function LayoutFields({
   readonly settings: DailyNoteSettings;
   readonly onSave: (next: DailyNoteSettings) => void;
 }): ReactNode {
+  const zone = useAccountZone();
   const [folder, setFolder] = useState(settings.folder);
   const [format, setFormat] = useState(settings.format);
   const [editing, setEditing] = useState<'folder' | 'format' | null>(null);
@@ -104,7 +104,7 @@ function LayoutFields({
             autoFocus
             hint={
               problem === null
-                ? `Use YYYY, MM and DD for the date. Today: ${dailyNotePreview(today(), { folder: '', format })}`
+                ? `Use YYYY, MM and DD for the date. Today: ${dailyNotePreview(today(zone), { folder: '', format })}`
                 : undefined
             }
             error={
@@ -116,7 +116,7 @@ function LayoutFields({
         <SettingChoiceRow
           label="Name format"
           buttonRef={formatButton}
-          help={`Today's note: ${dailyNotePreview(today(), settings)}`}
+          help={`Today's note: ${dailyNotePreview(today(zone), settings)}`}
           value={settings.format}
           stackValueOnPhone
           onClick={() => setEditing('format')}
@@ -179,13 +179,6 @@ export function DailyNoteSettingsFields(): ReactNode {
     <>
       <LayoutFields settings={settings} onSave={daily.save} />
       <DailyTemplatePicker settings={settings} onSave={daily.save} />
-      <Switch
-        label="Open today's note when the app opens"
-        checked={settings.openOnStart}
-        onChange={(checked) => {
-          daily.save({ ...settings, openOnStart: checked });
-        }}
-      />
       {daily.saveProblem === null ? null : (
         <Notice tone="problem" message={daily.saveProblem} />
       )}

@@ -3149,6 +3149,73 @@
         }
       }
     },
+    "/api/ingest": {
+      "post": {
+        "operationId": "ingestClientBatch",
+        "summary": "Send one batch of first-party client data of the signed in account.",
+        "description": "The web application sends typed batches here. The `kind` of a batch names its type, and each kind has its own checks and its own sink. An `analytics` batch holds product analytics events: the server checks each event against the analytics catalog, drops an event that the catalog does not hold, that the installation turned off, or that the account or the browser refused, and sends the rest to the sink of the installation. The operation answers 404 when the operator did not turn on the kind of the batch.",
+        "tags": [
+          "accounts"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-notesapp-beacon": true,
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One typed batch. `analytics` is the only kind now. A new kind becomes one more member of a `oneOf` that `kind` tells apart.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsBatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The server took the batch. Some events can still be dropped by the checks above, and the answer does not say which."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/installation": {
       "get": {
         "operationId": "getInstallation",
@@ -4609,7 +4676,7 @@
       "post": {
         "operationId": "verifyAddress",
         "summary": "Prove the address of a pending account and make the account.",
-        "description": "Takes the token of a verification link. A valid token marks the address verified and makes the account. A matching short-lived browser continuation proof can start one session after verification. Existing sessions are never replaced. Without that proof the person signs in with a password. Existing verification links remain valid and idempotent until expiry. An expired, a replaced and an unknown token all take one refusal. The token travels in the body, so it reaches no address log.",
+        "description": "Takes the token of a verification link. A valid token marks the address verified and makes the account. A matching short-lived browser continuation proof can start one session after verification. Existing sessions are never replaced. Without that proof the first use must give a password, which becomes the password of the account. The person then signs in with that password. Existing verification links remain valid and idempotent until expiry. An expired, a replaced and an unknown token all take one refusal. The token travels in the body, so it reaches no address log.",
         "tags": [
           "auth"
         ],
@@ -4626,6 +4693,9 @@
           },
           "403": {
             "$ref": "#/components/responses/VerificationUnavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/VerificationPasswordRequired"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
@@ -4838,7 +4908,8 @@
                     "openRegistration",
                     "passwordReset",
                     "newAccountTrialSeconds",
-                    "legalDocuments"
+                    "legalDocuments",
+                    "analytics"
                   ],
                   "properties": {
                     "newAccountTrialSeconds": {
@@ -4879,6 +4950,17 @@
                         }
                       ],
                       "description": "The terms and the privacy notice, or null when the installation names none (record 0120)."
+                    },
+                    "analytics": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/AnalyticsPolicy"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The product analytics policy that the browser follows, or null when the operator did not turn analytics on."
                     }
                   }
                 }
@@ -6465,6 +6547,59 @@
           },
           "422": {
             "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/icon": {
+      "put": {
+        "operationId": "updateWorkspaceIcon",
+        "summary": "Set the mark of a workspace.",
+        "description": "Replaces the custom mark of a workspace: its letters and its colour. A null member clears that part, so the default shows again. An owner or an administrator of that workspace may do this. Text that is not one or two letters or digits, or one emoji, is refused as a bad request.",
+        "tags": [
+          "workspaces"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/WorkspaceIcon"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Workspace"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
           },
           "423": {
             "$ref": "#/components/responses/AccountLocked"
@@ -10693,6 +10828,17 @@
           }
         }
       },
+      "WorkspaceIcon": {
+        "description": "The custom mark to give the workspace.",
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceIcon"
+            }
+          }
+        }
+      },
       "CreateFile": {
         "description": "The identifiers, the path, and the first content of a new file.",
         "required": true,
@@ -11962,6 +12108,16 @@
       },
       "VerificationUnavailable": {
         "description": "The verification link opens nothing. The code is verification_invalid for a token that expired, that a later sign-up replaced, or that never existed. The answer does not say which. The code is registration_closed when the installation stopped open registration after the sign-up.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "VerificationPasswordRequired": {
+        "description": "The link opened in another browser than the sign-up, and the request gave no new password. The code is verification_password_required. The person sets a new password, which replaces the password of the sign-up, and sends the link again with it. The link stays valid.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -13553,7 +13709,7 @@
       },
       "AddressVerificationInput": {
         "type": "object",
-        "description": "The token that a verification link carries in its fragment.",
+        "description": "The token that a verification link carries in its fragment, and a new password when the link opens in another browser than the sign-up.",
         "additionalProperties": false,
         "required": [
           "token"
@@ -13565,6 +13721,11 @@
             "minLength": 1,
             "maxLength": 512,
             "pattern": "^[A-Za-z0-9_.-]+$"
+          },
+          "password": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "A new password for the account. It replaces the password of the sign-up. A browser that did not start the sign-up must give it. A password outside the bounds of a new password gets the same answer as no password."
           }
         }
       },
@@ -13589,6 +13750,115 @@
             "type": "boolean",
             "readOnly": true,
             "description": "True only when this response starts a session using an unexpired, once-only continuation proof from the browser that signed up. Missing or false means that password sign-in is still required."
+          }
+        }
+      },
+      "AnalyticsBatch": {
+        "type": "object",
+        "description": "A batch of product analytics events from the analytics catalog. The server checks each event against the catalog and drops what fails.",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "events"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "analytics"
+          },
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "at",
+                "consent",
+                "name",
+                "properties"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A random id that the client gives the event once. The server drops a repeat of an id, and a repeat on another replica gets the same outgoing id."
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "maxLength": 40,
+                  "description": "When the event happened, which the client gives with the id and keeps for every retry, so a replay on a later day carries the same time. The server sends this time unchanged, and drops an event older than one day or more than ten minutes ahead."
+                },
+                "consent": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The `usageAnalyticsPeriod` of the preferences that the client saw when it recorded the event. The server drops the event when it is not the current period of the signed-in account."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The catalog name of the event.",
+                  "maxLength": 64,
+                  "pattern": "^[a-z_]+\\.[a-z_]+$"
+                },
+                "properties": {
+                  "type": "object",
+                  "description": "The catalog properties of the event.",
+                  "maxProperties": 16,
+                  "propertyNames": {
+                    "maxLength": 32,
+                    "pattern": "^[a-z_]+$"
+                  },
+                  "additionalProperties": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 32
+                      },
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "AnalyticsPolicy": {
+        "type": "object",
+        "description": "The product analytics events that the installation takes. The browser sends no event of a lower priority and no event in the list of disabled events.",
+        "additionalProperties": false,
+        "required": [
+          "minPriority",
+          "disabledEvents"
+        ],
+        "properties": {
+          "minPriority": {
+            "type": "string",
+            "enum": [
+              "p0",
+              "p1",
+              "p2",
+              "p3"
+            ],
+            "description": "The lowest priority that the installation takes. p0 is the highest."
+          },
+          "disabledEvents": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z_]+\\.[a-z_]+$"
+            },
+            "description": "Catalog names of the events that the installation never takes."
           }
         }
       },
@@ -18171,6 +18441,7 @@
           "appearance",
           "themeFamily",
           "spellCheck",
+          "usageAnalytics",
           "themes"
         ],
         "properties": {
@@ -18197,6 +18468,17 @@
             "readOnly": true,
             "description": "True when the editor asks the browser to check the spelling of a note."
           },
+          "usageAnalytics": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "True when the account allows product analytics events. The server sends events only when its operator turns analytics on too."
+          },
+          "usageAnalyticsPeriod": {
+            "type": "string",
+            "format": "uuid",
+            "readOnly": true,
+            "description": "The random id of the current consent period of product analytics. A new period with a new id starts each time the account turns analytics on, and no other account shares it. A browser sends it with each analytics event, and the server drops an event of an earlier period."
+          },
           "themes": {
             "type": "array",
             "readOnly": true,
@@ -18205,6 +18487,18 @@
             "items": {
               "$ref": "#/components/schemas/ImportedTheme"
             }
+          },
+          "startView": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StartView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true,
+            "description": "The stored start view of the account. Null means no choice yet: the client opens the daily note when the old daily note setting of the workspace asks for it, and Today otherwise."
           },
           "tasks": {
             "allOf": [
@@ -18242,6 +18536,18 @@
           "spellCheck": {
             "type": "boolean",
             "description": "Whether the editor checks the spelling of a note."
+          },
+          "usageAnalytics": {
+            "type": "boolean",
+            "description": "Whether the account allows product analytics events. The server sends events only when its operator turns analytics on too."
+          },
+          "startView": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StartView"
+              }
+            ],
+            "description": "The start view to store."
           },
           "tasks": {
             "oneOf": [
@@ -19571,9 +19877,10 @@
           },
           "name": {
             "type": "string",
-            "description": "The display name of the new account.",
+            "description": "The display name of the new account. The storage cannot hold the NUL character, so the contract refuses it for every address.",
             "minLength": 1,
-            "maxLength": 256
+            "maxLength": 256,
+            "pattern": "^[^\\u0000]*$"
           },
           "proof": {
             "allOf": [
@@ -19964,6 +20271,15 @@
             "maximum": 500
           }
         }
+      },
+      "StartView": {
+        "type": "string",
+        "description": "The page that opens when the app opens. The value tasks opens Today, daily-note opens the daily note of today, and notes opens All notes.",
+        "enum": [
+          "tasks",
+          "daily-note",
+          "notes"
+        ]
       },
       "StartWorkspaceImportInput": {
         "type": "object",
@@ -22266,6 +22582,15 @@
             "minimum": 1,
             "readOnly": true,
             "description": "Current number of members."
+          },
+          "icon": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceIcon"
+              }
+            ],
+            "readOnly": true,
+            "description": "The custom mark of the workspace. The answer leaves it out when the workspace uses the default mark, and a reader then draws the default."
           }
         }
       },
@@ -22546,6 +22871,54 @@
             "maxLength": 64
           }
         }
+      },
+      "WorkspaceIcon": {
+        "type": "object",
+        "description": "The custom mark of a workspace. A null member uses the default: the monogram of the workspace name, and a colour that the workspace identifier gives.",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "color"
+        ],
+        "properties": {
+          "text": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One or two letters or digits, or one emoji. The server trims the text and stores it in upper case. Null shows the monogram of the name."
+          },
+          "color": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceIconColor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Colour of the mark. Null shows the default colour."
+          }
+        }
+      },
+      "WorkspaceIconColor": {
+        "type": "string",
+        "description": "Colour of a workspace mark. Each value is a colour token of the theme, with a light and a dark value. `neutral` is the plain surface colour.",
+        "enum": [
+          "neutral",
+          "violet",
+          "blue",
+          "amber",
+          "rose",
+          "green",
+          "indigo"
+        ]
       },
       "WorkspaceImportPart": {
         "type": "string",

@@ -17,6 +17,7 @@ import { actionsForRole, authorize } from '../identity/actor.ts';
 import { fail, ok, type Result } from '../files/model.ts';
 import { pageSize } from '../files/read.ts';
 import { holdsFamily, settingsOf } from './themes.ts';
+import { customIconPart, type WorkspaceIcon } from './icon.ts';
 import type {
   AccountOwnStanding,
   AccountSettings,
@@ -28,6 +29,7 @@ import type {
   WorkspacePage,
   WorkspaceSummary,
 } from './ports.ts';
+import { startViews } from './ports.ts';
 
 /**
  * The appearance choices, for a transport that narrows an unknown value.
@@ -69,6 +71,13 @@ export function isThemeFamilyId(value: string): boolean {
  * cannot read this value.
  */
 export const defaultSpellCheck = true;
+
+/**
+ * Whether an account that never chose allows product analytics. The
+ * installation default is off, so this applies only where the operator turns
+ * analytics on. The migration that adds the column states the same default.
+ */
+export const defaultUsageAnalytics = true;
 
 /**
  * Both permission checks of one workspace action.
@@ -154,6 +163,38 @@ export function updateWorkspace(
       name,
       role: allowed.value,
       personal: described?.personal ?? false,
+      ...customIconPart(described?.icon),
+    });
+  });
+}
+
+/**
+ * Stores the custom mark of a workspace for its owner or an admin.
+ *
+ * The caller passes letters that `normalizeWorkspaceIconText` has accepted. A
+ * null member clears that part, so the default shows again.
+ */
+export function updateWorkspaceIcon(
+  store: WorkspaceAdminStore,
+  actor: Actor,
+  workspaceId: string,
+  icon: WorkspaceIcon,
+): Promise<Result<WorkspaceSummary>> {
+  return store.workspace(actor, workspaceId, async (tx) => {
+    const role = await tx.role(actor.accountId);
+    const allowed = permit(actor, workspaceId, role, 'write');
+    if (!allowed.ok) return fail<WorkspaceSummary>(allowed.error.code);
+    if (role !== 'owner' && role !== 'admin')
+      return fail<WorkspaceSummary>('forbidden');
+    await tx.setIcon(icon);
+    const described = await tx.describe();
+    if (described === null) return fail<WorkspaceSummary>('not_found');
+    return ok({
+      workspaceId,
+      name: described.name,
+      role: allowed.value,
+      personal: described.personal,
+      ...customIconPart(described.icon),
     });
   });
 }
@@ -237,6 +278,12 @@ export function updatePreferences(
       if (known === undefined) return fail<AccountSettings>('forbidden');
       appearance = known;
     }
+    let startView = current.startView;
+    if (change.startView !== undefined) {
+      const known = startViews.find((view) => view === change.startView);
+      if (known === undefined) return fail<AccountSettings>('forbidden');
+      startView = known;
+    }
     const themeFamily = change.themeFamily ?? current.themeFamily;
     if (!isThemeFamilyId(themeFamily) || !(await holdsFamily(tx, themeFamily)))
       return fail<AccountSettings>('forbidden');
@@ -249,7 +296,10 @@ export function updatePreferences(
       tasks === current.tasks &&
       appearance === current.appearance &&
       themeFamily === current.themeFamily &&
-      (change.spellCheck ?? current.spellCheck) === current.spellCheck
+      startView === current.startView &&
+      (change.spellCheck ?? current.spellCheck) === current.spellCheck &&
+      (change.usageAnalytics ?? current.usageAnalytics) ===
+        current.usageAnalytics
     )
       return ok(await settingsOf(tx));
     const checked: Preferences = {
@@ -257,6 +307,8 @@ export function updatePreferences(
       appearance,
       themeFamily,
       spellCheck: change.spellCheck ?? current.spellCheck,
+      usageAnalytics: change.usageAnalytics ?? current.usageAnalytics,
+      startView,
     };
     if (!(await tx.savePreferences(checked)))
       return fail<AccountSettings>('forbidden');

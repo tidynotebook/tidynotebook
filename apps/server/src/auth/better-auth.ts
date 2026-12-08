@@ -116,6 +116,7 @@ import {
 } from '../plugins/attempt-store.ts';
 import { secretDigest } from './publication-secrets.ts';
 import { createServerLogger } from '../logging.ts';
+import { requestLogContext } from '../log-context.ts';
 import { applicationOrigins } from '../served-origins.ts';
 
 /** Base path of every Better Auth route. */
@@ -244,6 +245,20 @@ export type AuthOptions = {
    * get none. It is required, so no instance can forget it.
    */
   readonly sessionAllowed: (authUserId: string) => Promise<boolean>;
+  /**
+   * Whether the account of an identity user has not accepted the current
+   * legal documents (record 0120). The authorization of an OAuth client
+   * then sends the browser to the application, which asks for consent, and
+   * issues no code. It runs inside the provider on the session that the
+   * provider reads, also when a sign-in or a continue resumes the request.
+   */
+  readonly consentPending?: (authUserId: string) => Promise<boolean>;
+  /**
+   * Hears each session that a person started with a request of their own.
+   * A session that a server operation starts, such as the one after a
+   * registration, has no request, so it is not reported.
+   */
+  readonly onSessionStarted?: (authUserId: string, headers: Headers) => void;
   /**
    * Permits sign-up through the internal API of the library.
    *
@@ -559,6 +574,17 @@ function buildAuth(
                   ]),
                 ),
                 storeTokens: { hash: (token) => secretDigest.digest(token) },
+                ...(options.consentPending === undefined
+                  ? {}
+                  : {
+                      postLogin: {
+                        page: '/',
+                        // Consent is stored with no reference, as before.
+                        consentReferenceId: () => undefined,
+                        shouldRedirect: ({ user }) =>
+                          options.consentPending?.(user.id) ?? false,
+                      },
+                    }),
                 // A token request reads persisted CIMD metadata. It performs no fetch.
                 ...(tokenRequest
                   ? {
@@ -727,6 +753,15 @@ function buildAuth(
                 code: accountUnavailableCode,
               });
           },
+          after: (
+            session: { userId: string },
+            context: { request?: Request | undefined } | null,
+          ): Promise<void> => {
+            const request = context?.request;
+            if (request !== undefined)
+              options.onSessionStarted?.(session.userId, request.headers);
+            return Promise.resolve();
+          },
         },
       },
     },
@@ -890,6 +925,7 @@ export function createAuthPool(config: ServerConfig): pg.Pool {
   // `@notesapp/storage-server`. A pool with no bound waits without end.
   return openPool({
     connectionString: config.authDatabaseUrl,
+    poolName: 'auth',
     max: poolSizes.auth,
     connectionTimeoutMillis: defaultConnectionTimeoutMs,
   });
@@ -1143,6 +1179,22 @@ export function createAuthProtocol(
                       headers: { 'content-type': 'application/json' },
                     },
                   );
+                // The terms can change while this approval waits for the
+                // lock, and the provider skips its own check for the signed
+                // consent page. So the consent is read here, under the lock,
+                // right before the code (record 0120).
+                if (
+                  consentFields.get('accept') === 'true' &&
+                  (await oauth.options.consentPending?.(session.user.id)) ===
+                    true
+                )
+                  return new Response(
+                    JSON.stringify({ error: 'access_denied' }),
+                    {
+                      status: 403,
+                      headers: { 'content-type': 'application/json' },
+                    },
+                  );
                 if (!(await oauthConsentClientExists(client, consentClient)))
                   return new Response(
                     JSON.stringify({ error: 'invalid_client' }),
@@ -1371,10 +1423,12 @@ export function createAuthProtocol(
             throw failure ?? error;
           }
           createServerLogger(request.log)
-            .bind({ requestId: request.id })
-            .emit('http.request.failed', {
+            .bind({
               operationId:
                 request.routeOptions.config.operationId ?? 'oauth2Authorize',
+              ...requestLogContext(request),
+            })
+            .emit('http.request.failed', {
               errorName: timedOut
                 ? 'timeout'
                 : unavailable

@@ -497,15 +497,52 @@ export const invitations = pgTable(
 );
 
 /** One workspace. Every content row below belongs to exactly one of these. */
-export const workspaces = pgTable('workspaces', {
-  id: uuid('id').primaryKey(),
-  name: text('name').notNull(),
-  /** True for the workspace that was created together with its account. */
-  personal: boolean('personal').notNull().default(false),
-  createdAt: timestamp('created_at', { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const workspaces = pgTable(
+  'workspaces',
+  {
+    id: uuid('id').primaryKey(),
+    name: text('name').notNull(),
+    /** True for the workspace that was created together with its account. */
+    personal: boolean('personal').notNull().default(false),
+    /** Custom letters of the workspace mark. Null shows the monogram of the name. */
+    iconText: text('icon_text'),
+    /** Colour of the workspace mark. Null shows the colour that the ID gives. */
+    iconColor: text('icon_color'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    /** Set when a delete hides the workspace; the erase job removes it later. */
+    deletingAt: timestamp('deleting_at', { withTimezone: true }),
+  },
+  (table) => [
+    check(
+      'workspaces_icon_text_check',
+      sql`${table.iconText} IS NULL OR char_length(${table.iconText}) BETWEEN 1 AND 16`,
+    ),
+    check(
+      'workspaces_icon_color_check',
+      sql`${table.iconColor} IS NULL OR ${table.iconColor} IN ('neutral', 'violet', 'blue', 'amber', 'rose', 'green', 'indigo')`,
+    ),
+  ],
+);
+
+/**
+ * A deleted workspace that waits for the erase job. The row stays until the
+ * rows and the stored objects of the workspace are gone.
+ */
+export const workspaceErasures = pgTable(
+  'workspace_erasures',
+  {
+    workspaceId: uuid('workspace_id').primaryKey(),
+    requestedAt: timestamp('requested_at', { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+    attempts: integer('attempts').notNull().default(0),
+    lastFailedAt: timestamp('last_failed_at', { withTimezone: true }),
+    rowsErasedAt: timestamp('rows_erased_at', { withTimezone: true }),
+  },
+  (table) => [index('workspace_erasures_requested').on(table.requestedAt)],
+);
 
 /** The first note keeps its completion record even after the note is purged. */
 export const workspaceWelcomeNotes = pgTable('workspace_welcome_notes', {
@@ -628,6 +665,10 @@ export const files = pgTable(
       table.path,
       table.id,
     ),
+    // The workspace erase finds the file of each revision it removes.
+    index('files_head_revision_idx')
+      .on(table.workspaceId, table.headRevisionId)
+      .where(sql`${table.headRevisionId} IS NOT NULL`),
   ],
 );
 
@@ -1476,7 +1517,7 @@ export const authRateLimit = pgTable('auth_rate_limit', {
  * group of the route, inside one window. Every server process of an
  * installation counts in this one table, so a limit holds across processes
  * and across a restart. The runtime role writes it through
- * `notesapp_count_attempt` only.
+ * `notesapp_count_attempt` and `notesapp_admit_attempts` only.
  */
 export const attemptCounters = pgTable(
   'attempt_counters',
@@ -1629,6 +1670,11 @@ export const accountAuditEvents = pgTable(
  * the registry is browser code. `spell_check` states whether the editor asks
  * the browser to check the spelling of a note (record 0103). Its default is
  * `defaultSpellCheck` of `@notesapp/core`, which SQL cannot read.
+ * `usage_analytics` states whether the account allows product analytics. Its
+ * default is `defaultUsageAnalytics` of `@notesapp/core`.
+ * `usage_analytics_since` and `usage_analytics_period` name the current
+ * consent period. Only a trigger of record 0077 sets them.
+ * `start_view` is null until the person chooses the page that opens first.
  */
 /**
  * The legal documents that one account accepted (record 0120): the version
@@ -1647,26 +1693,47 @@ export const accountConsents = pgTable('account_consents', {
     .defaultNow(),
 });
 
-export const accountPreferences = pgTable('account_preferences', {
-  accountId: uuid('account_id')
-    .primaryKey()
-    .references(() => accounts.id),
-  timeZone: text('time_zone'),
-  timeZoneAutomatic: boolean('time_zone_automatic').notNull().default(true),
-  taskPreferenceVersion: integer('task_preference_version')
-    .notNull()
-    .default(0),
-  taskShowName: boolean('task_show_name').notNull().default(true),
-  taskAllWorkspaces: boolean('task_all_workspaces').notNull().default(false),
-  taskListSorts: jsonb('task_list_sorts').notNull().default({}),
-  automaticReminderMinutes: integer('automatic_reminder_minutes').default(0),
-  theme: text('theme').notNull().default('system'),
-  themeFamily: text('theme_family').notNull().default('default'),
-  spellCheck: boolean('spell_check').notNull().default(true),
-  updatedAt: timestamp('updated_at', { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const accountPreferences = pgTable(
+  'account_preferences',
+  {
+    accountId: uuid('account_id')
+      .primaryKey()
+      .references(() => accounts.id),
+    timeZone: text('time_zone'),
+    timeZoneAutomatic: boolean('time_zone_automatic').notNull().default(true),
+    taskPreferenceVersion: integer('task_preference_version')
+      .notNull()
+      .default(0),
+    taskShowName: boolean('task_show_name').notNull().default(true),
+    taskAllWorkspaces: boolean('task_all_workspaces').notNull().default(false),
+    taskListSorts: jsonb('task_list_sorts').notNull().default({}),
+    automaticReminderMinutes: integer('automatic_reminder_minutes').default(0),
+    theme: text('theme').notNull().default('system'),
+    themeFamily: text('theme_family').notNull().default('default'),
+    spellCheck: boolean('spell_check').notNull().default(true),
+    startView: text('start_view'),
+    usageAnalytics: boolean('usage_analytics').notNull().default(true),
+    /**
+     * When the account last turned analytics on, or null when it allowed it
+     * from its start. A trigger of migration 0077 sets it.
+     */
+    usageAnalyticsSince: timestamp('usage_analytics_since', {
+      withTimezone: true,
+    }),
+    usageAnalyticsPeriod: uuid('usage_analytics_period')
+      .notNull()
+      .defaultRandom(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      'account_preferences_start_view_check',
+      sql`${table.startView} IN ('tasks', 'daily-note', 'notes')`,
+    ),
+  ],
+);
 
 /**
  * The themes that one account imported (record 0143).
@@ -2177,6 +2244,10 @@ export const tasks = pgTable(
       columns: [t.workspaceId, t.assigneeId],
       foreignColumns: [memberships.workspaceId, memberships.accountId],
     }),
+    // A membership delete finds the tasks that still name it here.
+    index('tasks_assignee_idx')
+      .on(t.workspaceId, t.assigneeId)
+      .where(sql`${t.assigneeId} IS NOT NULL`),
     check(
       'tasks_due_time_check',
       sql`${t.dueTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,

@@ -509,7 +509,7 @@ export type AccountWorkspaceInvitePage = {
 };
 
 /**
- * The token that a verification link carries in its fragment.
+ * The token that a verification link carries in its fragment, and a new password when the link opens in another browser than the sign-up.
  */
 export type AddressVerificationInput = {
     /**
@@ -530,6 +530,51 @@ export type AddressVerified = {
      * True only when this response starts a session using an unexpired, once-only continuation proof from the browser that signed up. Missing or false means that password sign-in is still required.
      */
     readonly signedIn?: boolean;
+};
+
+/**
+ * A batch of product analytics events from the analytics catalog. The server checks each event against the catalog and drops what fails.
+ */
+export type AnalyticsBatch = {
+    kind: 'analytics';
+    events: Array<{
+        /**
+         * A random id that the client gives the event once. The server drops a repeat of an id, and a repeat on another replica gets the same outgoing id.
+         */
+        id: string;
+        /**
+         * When the event happened, which the client gives with the id and keeps for every retry, so a replay on a later day carries the same time. The server sends this time unchanged, and drops an event older than one day or more than ten minutes ahead.
+         */
+        at: string;
+        /**
+         * The `usageAnalyticsPeriod` of the preferences that the client saw when it recorded the event. The server drops the event when it is not the current period of the signed-in account.
+         */
+        consent: string;
+        /**
+         * The catalog name of the event.
+         */
+        name: string;
+        /**
+         * The catalog properties of the event.
+         */
+        properties: {
+            [key: string]: string | number | boolean;
+        };
+    }>;
+};
+
+/**
+ * The product analytics events that the installation takes. The browser sends no event of a lower priority and no event in the list of disabled events.
+ */
+export type AnalyticsPolicy = {
+    /**
+     * The lowest priority that the installation takes. p0 is the highest.
+     */
+    minPriority: 'p0' | 'p1' | 'p2' | 'p3';
+    /**
+     * Catalog names of the events that the installation never takes.
+     */
+    disabledEvents: Array<string>;
 };
 
 /**
@@ -2535,9 +2580,21 @@ export type Preferences = {
      */
     readonly spellCheck: boolean;
     /**
+     * True when the account allows product analytics events. The server sends events only when its operator turns analytics on too.
+     */
+    readonly usageAnalytics: boolean;
+    /**
+     * The random id of the current consent period of product analytics. A new period with a new id starts each time the account turns analytics on, and no other account shares it. A browser sends it with each analytics event, and the server drops an event of an earlier period.
+     */
+    readonly usageAnalyticsPeriod?: string;
+    /**
      * The themes that the account imported, oldest first.
      */
     readonly themes: Array<ImportedTheme>;
+    /**
+     * The stored start view of the account. Null means no choice yet: the client opens the daily note when the old daily note setting of the workspace asks for it, and Today otherwise.
+     */
+    readonly startView?: StartView | null;
     /**
      * The task settings. A server with task support supplies them.
      */
@@ -2560,6 +2617,14 @@ export type PreferencesInput = {
      * Whether the editor checks the spelling of a note.
      */
     spellCheck?: boolean;
+    /**
+     * Whether the account allows product analytics events. The server sends events only when its operator turns analytics on too.
+     */
+    usageAnalytics?: boolean;
+    /**
+     * The start view to store.
+     */
+    startView?: StartView;
     /**
      * Change task settings or report a device time zone.
      */
@@ -3170,7 +3235,7 @@ export type SignUpInput = {
      */
     password: unknown;
     /**
-     * The display name of the new account.
+     * The display name of the new account. The storage cannot hold the NUL character, so the contract refuses it for every address.
      */
     name?: string;
     /**
@@ -3352,6 +3417,11 @@ export type StartSnapshotInput = {
      */
     pageSize?: number;
 };
+
+/**
+ * The page that opens when the app opens. The value tasks opens Today, daily-note opens the daily note of today, and notes opens All notes.
+ */
+export type StartView = 'tasks' | 'daily-note' | 'notes';
 
 /**
  * The size of the zip archive that one import sends.
@@ -4159,6 +4229,10 @@ export type Workspace = {
      * Current number of members.
      */
     readonly memberCount?: number;
+    /**
+     * The custom mark of the workspace. The answer leaves it out when the workspace uses the default mark, and a reader then draws the default.
+     */
+    readonly icon?: WorkspaceIcon;
 };
 
 /**
@@ -4282,6 +4356,25 @@ export type WorkspaceFileSummary = {
      */
     readonly updatedAt: string;
 };
+
+/**
+ * The custom mark of a workspace. A null member uses the default: the monogram of the workspace name, and a colour that the workspace identifier gives.
+ */
+export type WorkspaceIcon = {
+    /**
+     * One or two letters or digits, or one emoji. The server trims the text and stores it in upper case. Null shows the monogram of the name.
+     */
+    text: string | null;
+    /**
+     * Colour of the mark. Null shows the default colour.
+     */
+    color: WorkspaceIconColor | null;
+};
+
+/**
+ * Colour of a workspace mark. Each value is a colour token of the theme, with a light and a dark value. `neutral` is the plain surface colour.
+ */
+export type WorkspaceIconColor = 'neutral' | 'violet' | 'blue' | 'amber' | 'rose' | 'green' | 'indigo';
 
 /**
  * The bytes of one part of a portable workspace zip archive.
@@ -4565,6 +4658,20 @@ export type AccountUpdateInputWritable = {
      * A change of the controls, with the revision that the administrator read (record 0189). It cannot name a storage limit together with limitBytes.
      */
     controls?: AccountControlsInputWritable;
+};
+
+/**
+ * The token that a verification link carries in its fragment, and a new password when the link opens in another browser than the sign-up.
+ */
+export type AddressVerificationInputWritable = {
+    /**
+     * The token of the verification link.
+     */
+    token: string;
+    /**
+     * A new password for the account. It replaces the password of the sign-up. A browser that did not start the sign-up must give it. A password outside the bounds of a new password gets the same answer as no password.
+     */
+    password?: string;
 };
 
 /**
@@ -4926,7 +5033,7 @@ export type SignUpInputWritable = {
      */
     password: Password;
     /**
-     * The display name of the new account.
+     * The display name of the new account. The storage cannot hold the NUL character, so the contract refuses it for every address.
      */
     name?: string;
     /**
@@ -5133,6 +5240,20 @@ export type UpdateNotificationChannelInputWritable = {
      * @deprecated
      */
     accessToken?: string | null;
+};
+
+/**
+ * One workspace as its member sees it.
+ */
+export type WorkspaceWritable = {
+    [key: string]: never;
+};
+
+/**
+ * One page of workspaces of the signed in account.
+ */
+export type WorkspaceListWritable = {
+    [key: string]: never;
 };
 
 /**
@@ -5494,6 +5615,11 @@ export type TemplateSettingsUpdate = TemplateSettingsInput;
 export type WorkspaceName = WorkspaceNameInput;
 
 /**
+ * The custom mark to give the workspace.
+ */
+export type WorkspaceIcon2 = WorkspaceIcon;
+
+/**
  * The identifiers, the path, and the first content of a new file.
  */
 export type CreateFile = CreateFileInput;
@@ -5641,7 +5767,7 @@ export type SignUp = SignUpInputWritable;
 /**
  * The token of a verification link.
  */
-export type AddressVerification = AddressVerificationInput;
+export type AddressVerification = AddressVerificationInputWritable;
 
 /**
  * The versions of the legal documents that the person accepts.
@@ -8287,6 +8413,74 @@ export type GetHealthResponses = {
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
 
+export type IngestClientBatchData = {
+    /**
+     * One typed batch. `analytics` is the only kind now. A new kind becomes one more member of a `oneOf` that `kind` tells apart.
+     */
+    body: AnalyticsBatch;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/ingest';
+};
+
+export type IngestClientBatchErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193). The code names the cause: rate_limited, archive_job_running or download_limit. Nothing changed.
+     */
+    429: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type IngestClientBatchError = IngestClientBatchErrors[keyof IngestClientBatchErrors];
+
+export type IngestClientBatchResponses = {
+    /**
+     * The server took the batch. Some events can still be dropped by the checks above, and the answer does not say which.
+     */
+    202: unknown;
+};
+
 export type GetInstallationData = {
     body?: never;
     headers?: {
@@ -10018,6 +10212,10 @@ export type VerifyAddressErrors = {
      */
     403: ProblemDetails;
     /**
+     * The link opened in another browser than the sign-up, and the request gave no new password. The code is verification_password_required. The person sets a new password, which replaces the password of the sign-up, and sends the link again with it. The link stays valid.
+     */
+    409: ProblemDetails;
+    /**
      * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
      */
     413: ProblemDetails;
@@ -10329,6 +10527,10 @@ export type GetSetupStatusResponses = {
          * The terms and the privacy notice, or null when the installation names none (record 0120).
          */
         legalDocuments: LegalDocuments | null;
+        /**
+         * The product analytics policy that the browser follows, or null when the operator did not turn analytics on.
+         */
+        analytics: AnalyticsPolicy | null;
     };
 };
 
@@ -12205,6 +12407,77 @@ export type RestoreRevisionResponses = {
 };
 
 export type RestoreRevisionResponse = RestoreRevisionResponses[keyof RestoreRevisionResponses];
+
+export type UpdateWorkspaceIconData = {
+    /**
+     * The custom mark to give the workspace.
+     */
+    body: WorkspaceIcon2;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/icon';
+};
+
+export type UpdateWorkspaceIconErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type UpdateWorkspaceIconError = UpdateWorkspaceIconErrors[keyof UpdateWorkspaceIconErrors];
+
+export type UpdateWorkspaceIconResponses = {
+    /**
+     * One workspace of the signed in account.
+     */
+    200: Workspace;
+};
+
+export type UpdateWorkspaceIconResponse = UpdateWorkspaceIconResponses[keyof UpdateWorkspaceIconResponses];
 
 export type StartWorkspaceImportData = {
     /**

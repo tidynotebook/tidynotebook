@@ -15,6 +15,7 @@ import { liveBounds } from './live-bounds.ts';
  * that breaks a bound stops, and the client reads the feed on its own
  * schedule. Notices are hints: a missed one costs time, not data.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import {
   assertMessageHandlers,
@@ -128,6 +129,8 @@ export type NoticeGateway = {
   readonly close: () => Promise<void>;
   /** The number of open streams. */
   readonly streamCount: () => number;
+  /** Checks the access of every open stream now. */
+  readonly recheckAll: () => void;
 };
 
 /** One open stream. */
@@ -152,6 +155,12 @@ type Stream = {
   renewing: boolean;
   expiryTimer?: NodeJS.Timeout;
   closed: boolean;
+  /**
+   * Runs a call in the context of the request that opened the stream. A
+   * timer, a listener or another stream can stop this one, and its record
+   * names this stream's request.
+   */
+  readonly inScope: <T>(run: () => T) => T;
 };
 
 type StreamSlot = {
@@ -186,6 +195,9 @@ export function createNoticeGateway(options: {
   readonly live?: LiveRooms;
 }): NoticeGateway {
   const { stores, bounds, log } = options;
+  // The gateway is built outside every request. The shared listener reports
+  // in this context, so a record of it names no request.
+  const inGateway = AsyncLocalStorage.snapshot();
   const streams = new Set<Stream>();
   const slots = new Map<string, StreamSlot>();
   const byWorkspace = new Map<string, Set<Stream>>();
@@ -271,7 +283,9 @@ export function createNoticeGateway(options: {
   /** Writes one checked message. A defect in it ends the stream. */
   const write = (stream: Stream, message: Record<string, unknown>): boolean => {
     if (checkServerMessage('syncNotices', message) !== null) {
-      log.closed('invalid_message');
+      stream.inScope(() => {
+        log.closed('invalid_message');
+      });
       stream.socket.terminate();
       finish(stream, 'unavailable');
       return false;
@@ -371,11 +385,15 @@ export function createNoticeGateway(options: {
     }
     stream.closed = true;
     clearTimeout(stream.expiryTimer);
-    release(stream.reservationId);
     options.live?.remove(stream.live);
     for (const id of stream.subscription.workspaceIds)
       byWorkspace.get(id)?.delete(stream);
-    log.closed(reason);
+    // A replacing request can call this, so the release of the reservation
+    // and the close record both run in the context of the old stream.
+    stream.inScope(() => {
+      release(stream.reservationId);
+      log.closed(reason);
+    });
   };
 
   /** Stops a stream with its stop message and close code. */
@@ -437,6 +455,7 @@ export function createNoticeGateway(options: {
     socket: StreamSocket,
   ): void => {
     const stream: Stream = {
+      inScope: AsyncLocalStorage.snapshot(),
       socket,
       live: {
         accountId: binding.accountId,
@@ -497,6 +516,15 @@ export function createNoticeGateway(options: {
     });
   };
 
+  const recheckAll = (): void => {
+    for (const stream of streams) {
+      queueBatch(stream);
+      enqueue(stream, async () => {
+        await options.live?.recheck(stream.live);
+      });
+    }
+  };
+
   const onHint = (hint: GatewayHint): void => {
     if (hint.kind === 'workspace') {
       options.live?.refreshWorkspace?.(hint.workspaceId);
@@ -527,7 +555,9 @@ export function createNoticeGateway(options: {
   };
 
   const onLost = (): void => {
-    log.listenerLost();
+    inGateway(() => {
+      log.listenerLost();
+    });
     options.live?.reset();
     gap = true;
     if (graceTimer !== null) return;
@@ -541,7 +571,9 @@ export function createNoticeGateway(options: {
   const onListening = (): void => {
     if (!gap) return;
     gap = false;
-    log.listenerRestored();
+    inGateway(() => {
+      log.listenerRestored();
+    });
     if (graceTimer !== null) clearTimeout(graceTimer);
     graceTimer = null;
     // Hints could be missed in the gap, so every stream with a set reads
@@ -581,14 +613,7 @@ export function createNoticeGateway(options: {
           stream.socket.ping();
         }
       });
-      every(bounds.accessCheckMs, () => {
-        for (const stream of streams) {
-          queueBatch(stream);
-          enqueue(stream, async () => {
-            await options.live?.recheck(stream.live);
-          });
-        }
-      });
+      every(bounds.accessCheckMs, recheckAll);
     },
 
     offered: () =>
@@ -674,6 +699,8 @@ export function createNoticeGateway(options: {
     },
 
     drain,
+
+    recheckAll,
 
     close: async () => {
       await drain();

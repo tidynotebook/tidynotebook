@@ -188,7 +188,9 @@ export async function limitAccountTo(
     const rows = await session.query<{ used: string; limit_bytes: string }>(
       `select coalesce((select sum(u.bytes_used) from workspace_usage u
                           join memberships m on m.workspace_id = u.workspace_id
-                         where m.account_id = a.id and m.role = 'owner'), 0)::text
+                          join workspaces w on w.id = u.workspace_id
+                         where m.account_id = a.id and m.role = 'owner'
+                           and w.deleting_at is null), 0)::text
                 as used,
               a.limit_bytes::text as limit_bytes
          from accounts a where a.id = $1`,
@@ -394,4 +396,28 @@ export async function openSession(
       await client.end();
     },
   };
+}
+
+/**
+ * Erases every workspace that a delete request queued, as the erase job
+ * does, so a test can check the state after the erasure.
+ */
+export async function eraseQueuedWorkspaces(
+  databaseUrl: string,
+): Promise<void> {
+  const session = await openSession(databaseUrl);
+  try {
+    for (;;) {
+      const [queue] = await session.query<{ next_workspace_id: string | null }>(
+        'select next_workspace_id from notesapp_workspace_erasure_queue()',
+      );
+      const next = queue?.next_workspace_id ?? null;
+      if (next === null) return;
+      await session.query('select notesapp_erase_workspace_batch($1, 1000)', [
+        next,
+      ]);
+    }
+  } finally {
+    await session.close();
+  }
 }

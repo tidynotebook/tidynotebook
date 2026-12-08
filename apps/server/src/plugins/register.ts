@@ -41,6 +41,7 @@ import {
   ResponseContractError,
 } from './problem.ts';
 import { createServerLogger } from '../logging.ts';
+import { requestLogContext } from '../log-context.ts';
 import { attemptAddress } from './attempt-store.ts';
 import { compressAnswer } from './compression.ts';
 import { isUpgrade, mountSocketRoute, type StreamSocket } from './websocket.ts';
@@ -159,12 +160,29 @@ export type HandlerResult = {
   readonly mediaType: string;
   readonly body: unknown;
   readonly headers?: readonly (readonly [string, string])[];
+  /**
+   * Set when the answer repeats a stored outcome, such as a mutation receipt
+   * or a saved import result, so the request committed nothing new. It never
+   * leaves the server.
+   */
+  readonly replayed?: true;
 };
 
 /** An answer with no body, for a status that the operation declares empty. */
 export function noContent(status: number): HandlerResult {
   return { status, mediaType: '', body: undefined };
 }
+
+/**
+ * Hears each answer of a contract handler, such as the analytics observer.
+ * It runs after the handler and before the answer leaves. A throw is caught,
+ * so an observer can never change or fail the answer.
+ */
+export type OperationObserver = (
+  id: OperationId,
+  request: FastifyRequest,
+  result: HandlerResult,
+) => void;
 
 /** Handler of one contract operation. */
 export type OperationHandler = (
@@ -357,9 +375,8 @@ function rejectResponse(
   // The rejected body is never logged, so the failure cannot leak the content
   // that the contract refused.
   createServerLogger(request.log)
-    .bind({ requestId: request.id })
+    .bind({ ...requestLogContext(request), operationId: detail.operationId })
     .emit('http.response.rejected', {
-      operationId: detail.operationId,
       statusCode: detail.status,
       mediaType: detail.mediaType,
       reason: detail.reason,
@@ -589,6 +606,9 @@ export type RouteBodyLimits = {
  *
  * The instance applies its default body limit to routes without a specific bound.
  */
+/** One batch of 50 analytics events fits in far less than this. */
+export const ingestBodyBytes = 32 * 1024;
+
 export function routeBodyLimit(
   id: string,
   limits: RouteBodyLimits,
@@ -596,6 +616,7 @@ export function routeBodyLimit(
   if (id === 'uploadAttachment') return limits.uploadBodyBytes;
   if (id === 'sendWorkspaceImportPart') return limits.importPartBytes;
   if (id === 'recordNotificationReceipt') return 256;
+  if (id === 'ingestClientBatch') return ingestBodyBytes;
   return null;
 }
 
@@ -621,6 +642,7 @@ export function registerOperations(
   limits: RouteBodyLimits,
   answered?: AnswerHook,
   oauthEnabled = false,
+  observe?: OperationObserver,
 ): void {
   checkRegistration(
     operations,
@@ -877,6 +899,11 @@ export function registerOperations(
             : undefined,
         );
         checkHandlerResult(request, operation.id, result);
+        try {
+          observe?.(operation.id, request, result);
+        } catch {
+          // An observer is never part of the answer.
+        }
         reply.status(result.status);
         for (const [name, value] of result.headers ?? [])
           reply.header(name, value);

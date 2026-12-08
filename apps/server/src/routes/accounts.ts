@@ -14,6 +14,7 @@ import type {
   PreferencesChange,
   ImportedPalette,
   LegalDocuments,
+  StoredInstallationSettings,
   Result,
   UsageMeter,
   HostedPlanStore,
@@ -115,6 +116,9 @@ function preferencesBody(
     appearance: preferences.appearance,
     themeFamily: preferences.themeFamily,
     spellCheck: preferences.spellCheck,
+    usageAnalytics: preferences.usageAnalytics,
+    usageAnalyticsPeriod: preferences.usageAnalyticsPeriod,
+    startView: preferences.startView,
     tasks: preferences.tasks,
     themes: preferences.themes.map((theme) => ({
       themeId: theme.themeId,
@@ -151,8 +155,13 @@ function paletteOf(body: unknown, key: string): ImportedPalette | null {
 /** Builds the account and settings handlers. */
 export function createAccountHandlers(
   store: WorkspaceAdminStore,
-  /** The legal documents that apply now (records 0120, 0148). */
-  legalDocuments: () => Promise<LegalDocuments | null>,
+  /**
+   * The legal documents that apply now (records 0120, 0148). An accept gives
+   * the settings that its own transaction read.
+   */
+  legalDocuments: (
+    stored?: StoredInstallationSettings,
+  ) => Promise<LegalDocuments | null>,
   /** The account portal of the operator, or `null` (record 0190). */
   accountPortal: string | null,
   /** The counts and the closures of the month (record 0193). */
@@ -335,15 +344,10 @@ export function createAccountHandlers(
       // A refusal names its own code, so the page can say that a version
       // changed while the person read it.
       unwrapDomain(
-        await acceptLegalDocuments(
-          store,
-          resolved.actor,
-          await legalDocuments(),
-          {
-            termsVersion: readString(request.body, 'termsVersion'),
-            privacyVersion: readString(request.body, 'privacyVersion'),
-          },
-        ),
+        await acceptLegalDocuments(store, resolved.actor, legalDocuments, {
+          termsVersion: readString(request.body, 'termsVersion'),
+          privacyVersion: readString(request.body, 'privacyVersion'),
+        }),
       );
       return {
         status: 200,

@@ -180,6 +180,7 @@ gives each of them a default value.
 | `NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS` | The longest pause between two parts of an upload, in milliseconds. It must be shorter than the request timeout.                                          |
 | `NOTESAPP_RATE_LIMIT_WINDOW_S`    | The window of the attempt limit, in seconds. See the note below this table.                                                                              |
 | `NOTESAPP_RATE_LIMIT_MAX`         | How many attempts one client makes in one window.                                                                                                        |
+| `NOTESAPP_INGEST_RATE_LIMIT_MAX`  | How many batches of first-party client data, such as analytics events, one client address, and also one account, sends in one window. Compose gives 30.  |
 | `NOTESAPP_SESSION_MAX_AGE_S`      | How long a session that nobody uses lasts, in seconds. A browser that uses its session keeps it longer, so a person who works every day stays signed in. |
 
 The attempt limit counts the attempts of one client at the screens and actions
@@ -342,6 +343,28 @@ shows. See [Open sign-up](operations.md#open-sign-up).
 | `NOTESAPP_PRIVACY_VERSION` | The version of the privacy notice.                                                                             |
 | `NOTESAPP_LEGAL_DIR`       | The host directory that holds `terms.md` and `privacy.md`, which `docker/compose.legal.yaml` gives the server. |
 
+## Product analytics
+
+Product analytics is off unless `NOTESAPP_ANALYTICS` names a sink. With it
+off, the server sends no usage event to anyone. See
+[Product analytics](analytics.md) for the events and what they hold. With
+Compose, add `docker/compose.analytics.yaml` to `COMPOSE_FILE`, and also
+`docker/compose.analytics-posthog.yaml` for the PostHog sink. The two files
+mount the keys from `analytics_id_key` and `analytics_posthog_key` in the
+secrets directory.
+
+| Setting                               | What it does                                                                                                                                                                 |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NOTESAPP_ANALYTICS`                  | `off`, `log` or `posthog`. Empty is `off`. `log` writes each event to the server log. `posthog` sends the events to a PostHog project.                                       |
+| `NOTESAPP_ANALYTICS_ID_KEY`           | A secret of 32 to 512 characters. The server turns each account id into a keyed digest with it, so no account id leaves the server. Needed by every sink.                    |
+| `NOTESAPP_ANALYTICS_ID_KEY_FILE`      | The path to a file that holds the pseudonym key, in place of `NOTESAPP_ANALYTICS_ID_KEY`.                                                                                    |
+| `NOTESAPP_ANALYTICS_HOSTED`           | `true` only on the hosted service. The PostHog sink needs it, and a self-hosted server stops at startup when it names that sink without it.                                  |
+| `NOTESAPP_ANALYTICS_HOSTED_ORIGIN`    | The origin of the hosted service for the PostHog sink. It must be an origin that this deployment serves, such as `NOTESAPP_ORIGIN`. The sink sends only to PostHog Cloud EU. |
+| `NOTESAPP_ANALYTICS_POSTHOG_KEY`      | The project API key of the PostHog project.                                                                                                                                  |
+| `NOTESAPP_ANALYTICS_POSTHOG_KEY_FILE` | The path to a file that holds the project API key, in place of `NOTESAPP_ANALYTICS_POSTHOG_KEY`.                                                                             |
+| `NOTESAPP_ANALYTICS_MIN_PRIORITY`     | `p0`, `p1`, `p2` or `p3`. The server drops events of a lower priority. Empty is `p2`.                                                                                        |
+| `NOTESAPP_ANALYTICS_DISABLED_EVENTS`  | Event names, separated by commas, that the server never sends. An unknown name stops the server at start.                                                                    |
+
 ## Logs
 
 | Setting                 | What it does                                                   |
@@ -350,6 +373,18 @@ shows. See [Open sign-up](operations.md#open-sign-up).
 | `NOTESAPP_LOG_MAX_FILE` | How many log files of each container Docker keeps.             |
 
 See [Logs](operations.md#logs).
+
+## Telemetry
+
+The server sends no telemetry by default. When `NOTESAPP_SENTRY_DSN` holds a
+value, the server loads the Sentry SDK and sends errors, request traces, log
+records and metrics to that Sentry project. See [Telemetry](operations.md#telemetry).
+
+| Setting                              | What it does                                                                                           |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `NOTESAPP_SENTRY_DSN`                | The DSN of the Sentry project. Leave it empty to send nothing.                                         |
+| `NOTESAPP_SENTRY_ENVIRONMENT`        | The environment name of each item, such as `production`. It needs the DSN.                             |
+| `NOTESAPP_SENTRY_TRACES_SAMPLE_RATE` | The share of request traces that the server keeps, from 0 to 1. The default is 0.05. It needs the DSN. |
 
 ## The migration
 

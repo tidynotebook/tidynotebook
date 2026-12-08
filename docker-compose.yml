@@ -74,6 +74,11 @@ services:
       # Empty keeps MCP authorization off. The application origin is the issuer.
       NOTESAPP_MCP_ORIGIN: ${NOTESAPP_MCP_ORIGIN:-}
       NOTESAPP_LOG_LEVEL: ${NOTESAPP_LOG_LEVEL:-info}
+      # An empty DSN keeps the optional Sentry adapter off, and the entry point
+      # then never loads it. The other two settings need the DSN.
+      NOTESAPP_SENTRY_DSN: ${NOTESAPP_SENTRY_DSN:-}
+      NOTESAPP_SENTRY_ENVIRONMENT: ${NOTESAPP_SENTRY_ENVIRONMENT:-}
+      NOTESAPP_SENTRY_TRACES_SAMPLE_RATE: ${NOTESAPP_SENTRY_TRACES_SAMPLE_RATE:-}
       NOTESAPP_MAX_BODY_BYTES: ${NOTESAPP_MAX_BODY_BYTES:-1048576}
       NOTESAPP_MAX_HEADER_BYTES: ${NOTESAPP_MAX_HEADER_BYTES:-16384}
       # The whole request must arrive inside this time, and that includes the
@@ -86,6 +91,7 @@ services:
       NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS: ${NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS:-}
       NOTESAPP_RATE_LIMIT_WINDOW_S: ${NOTESAPP_RATE_LIMIT_WINDOW_S:-60}
       NOTESAPP_RATE_LIMIT_MAX: ${NOTESAPP_RATE_LIMIT_MAX:-100}
+      NOTESAPP_INGEST_RATE_LIMIT_MAX: ${NOTESAPP_INGEST_RATE_LIMIT_MAX:-30}
       # The life of one session, in seconds. An empty value keeps the default
       # that apps/server/src/config.ts states.
       NOTESAPP_SESSION_MAX_AGE_S: ${NOTESAPP_SESSION_MAX_AGE_S:-}

@@ -18,6 +18,11 @@ const dates = [
   ['tomorrow', '2026-12-01'],
   ['Friday', '2026-12-04'],
   ['Monday', '2026-11-30'],
+  ['next Friday', '2026-12-04'],
+  ['next fri', '2026-12-04'],
+  ['this Friday', '2026-12-04'],
+  ['next Monday', '2026-12-07'],
+  ['this Monday', '2026-11-30'],
   ['next week', '2026-12-07'],
   ['next month', '2026-12-01'],
   ['in 3 days', '2026-12-03'],
@@ -234,4 +239,95 @@ await test('invalid parts remain literal and a conflict keeps the second date', 
   const conflict = parseTaskInput('Call today tomorrow', context);
   assert.equal(conflict.title, 'Call tomorrow');
   assert.equal(conflict.issues[0]?.reason, 'conflict');
+});
+await test('a possessive word stays title text', () => {
+  for (const text of [
+    "Plan tomorrow's talk",
+    'Plan Friday’s demo',
+    "Read today's notes",
+  ])
+    assert.deepEqual(parseTaskInput(text, context), {
+      title: text,
+      parts: [],
+      issues: [],
+    });
+});
+await test('a date beside a repeat rule starts the rule on that date', () => {
+  for (const [text, date, rule] of [
+    ['Run today 20:15 every day', '2026-11-30', { frequency: 'daily' }],
+    ['Run every day today', '2026-11-30', { frequency: 'daily' }],
+    ['Run every day tomorrow', '2026-12-01', { frequency: 'daily' }],
+    [
+      'Run next Friday every week',
+      '2026-12-04',
+      { frequency: 'weekly', weekdays: [5] },
+    ],
+    [
+      'Pay 5 Dec every month',
+      '2026-12-05',
+      { frequency: 'monthly', on: { day: 5 } },
+    ],
+    [
+      'Run every Friday today',
+      '2026-12-04',
+      { frequency: 'weekly', weekdays: [5] },
+    ],
+  ] as const) {
+    const parsed = parseTaskInput(text, context);
+    assert.equal(parsed.title, text.split(' ')[0], text);
+    assert.deepEqual(parsed.issues, [], text);
+    const repeat = parsed.parts.find((part) => part.kind === 'repeat');
+    const due = parsed.parts.find((part) => part.kind === 'date');
+    assert.ok(repeat?.kind === 'repeat' && due?.kind === 'date', text);
+    assert.deepEqual(repeat.value.pattern, rule, text);
+    assert.equal(repeat.value.anchor, date, text);
+    assert.equal(due.value, date, text);
+  }
+  const twice = parseTaskInput('Run today tomorrow every day', context);
+  assert.equal(twice.title, 'Run tomorrow');
+  assert.equal(twice.issues[0]?.reason, 'conflict');
+  const late = parseTaskInput('Run every day until 1 Dec 5 Dec', context);
+  assert.equal(late.title, 'Run 5 Dec');
+  assert.equal(late.issues[0]?.reason, 'conflict');
+});
+await test('literal ranges stay title text', () => {
+  const text = 'Take a walk today next friday';
+  assert.deepEqual(
+    parseTaskInput(text, { ...context, literal: [{ start: 12, end: 17 }] }),
+    {
+      title: text.replace(' next friday', ''),
+      parts: [{ start: 18, end: 29, kind: 'date', value: '2026-12-04' }],
+      issues: [],
+    },
+  );
+});
+
+await test('a weekday with "this" moves on a week when its time has passed', () => {
+  const friday = { ...context, instant: Date.parse('2026-12-04T18:00Z') };
+  for (const text of ['Call this Friday 5pm', 'Call Friday 5pm']) {
+    const due = parseTaskInput(text, friday).parts.find(
+      (part) => part.kind === 'date',
+    );
+    assert.equal(due?.value, '2026-12-11', text);
+  }
+  const before = parseTaskInput('Call this Friday 7pm', friday).parts.find(
+    (part) => part.kind === 'date',
+  );
+  assert.equal(before?.value, '2026-12-04');
+});
+await test('an end date before today is valid from an earlier start date', () => {
+  const parsed = parseTaskInput(
+    'Run 2026-11-27 every day until yesterday',
+    context,
+  );
+  assert.deepEqual(parsed.issues, []);
+  assert.equal(parsed.title, 'Run');
+  const repeat = parsed.parts.find((part) => part.kind === 'repeat');
+  assert.ok(repeat?.kind === 'repeat');
+  assert.equal(repeat.value.anchor, '2026-11-27');
+  assert.equal(repeat.value.until, '2026-11-29');
+  assert.equal(
+    parseTaskInput('Run every day until yesterday', context).issues[0]?.reason,
+    'invalid_repeat',
+  );
 });

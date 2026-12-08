@@ -23,13 +23,9 @@ export function useCreateNote(
   accountId: string | null,
   workspaceId: string,
   onError?: (message: string | null) => void,
-  onCreationStart?: () => (message: string | null) => boolean | void,
 ): {
-  /**
-   * Creates the note in the named folder, or at the root for an empty name.
-   * A chosen name is made free in the folder; with none, "New note" is.
-   */
-  readonly create: (folder?: string, template?: string, name?: string) => void;
+  /** Creates a "New note" in the named folder, or at the root for none. */
+  readonly create: (folder?: string) => void;
   readonly openOrCreate: (path: string) => void;
   readonly error: string | null;
 } {
@@ -48,12 +44,7 @@ export function useCreateNote(
   }, [store, accountId, workspaceId]);
 
   const create = useCallback(
-    (
-      folder = '',
-      template?: string,
-      name?: string,
-      exactPath?: string,
-    ): void => {
+    (folder = '', exactPath?: string): void => {
       const scope = currentScope.current;
       if (scope === null || !scope.active || scope.workspaceId !== workspaceId)
         return;
@@ -64,15 +55,9 @@ export function useCreateNote(
         scope.active &&
         currentScope.current === scope &&
         creating.current === attempt;
-      // The surviving owner assigns order when work starts, so an older
-      // completion cannot replace the result of a newer creator instance.
-      const completed = onCreationStart?.();
-      const report = (message: string | null): boolean => {
-        let accepted = true;
-        if (completed === undefined) onError?.(message);
-        else accepted = completed(message) !== false;
-        if (accepted && isCurrent()) setError(message);
-        return accepted;
+      const report = (message: string | null): void => {
+        onError?.(message);
+        if (isCurrent()) setError(message);
       };
       if (store === null || accountId === null) {
         report('Local storage is unavailable, so a note cannot be made.');
@@ -88,15 +73,14 @@ export function useCreateNote(
             accountId,
             workspaceId,
             folder,
-            template,
-            name,
             exactPath,
           });
           if ('error' in result) {
             report(result.error);
             return;
           }
-          if (!report(null) || !isCurrent()) return;
+          report(null);
+          if (!isCurrent()) return;
           await navigate(
             `/w/${workspaceId}/notes/${result.fileId}`,
             result.created
@@ -115,11 +99,11 @@ export function useCreateNote(
         }
       })();
     },
-    [store, accountId, workspaceId, navigate, onError, onCreationStart],
+    [store, accountId, workspaceId, navigate, onError],
   );
 
   const openOrCreate = useCallback(
-    (path: string) => create('', undefined, undefined, path),
+    (path: string) => create('', path),
     [create],
   );
   return { create, openOrCreate, error };

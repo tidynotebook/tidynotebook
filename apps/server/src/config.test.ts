@@ -19,6 +19,7 @@ import {
   startFailureMessage,
   templateBlanks,
 } from './config.ts';
+import { sentryVariables } from './telemetry/settings.ts';
 
 const valid: Record<string, string> = {
   NOTESAPP_ORIGIN: 'http://127.0.0.1',
@@ -51,7 +52,12 @@ await test('a complete environment produces a configuration', () => {
   assert.equal(config.limits.headerBytes, 16384);
   assert.equal(config.limits.requestTimeoutMs, 60000);
   assert.equal(config.limits.uploadIdleTimeoutMs, 10000);
-  assert.deepEqual(config.rateLimit, { windowSeconds: 60, max: 100 });
+  assert.deepEqual(config.rateLimit, {
+    windowSeconds: 60,
+    max: 100,
+    ingestMax: 30,
+  });
+  assert.deepEqual(config.analytics, { sink: 'off' });
 });
 
 await test('every body limit is one field of the limits', () => {
@@ -73,9 +79,34 @@ await test('the public route rate limit is explicit and configurable', () => {
       environment({
         NOTESAPP_RATE_LIMIT_WINDOW_S: '30',
         NOTESAPP_RATE_LIMIT_MAX: '8',
+        NOTESAPP_INGEST_RATE_LIMIT_MAX: '12',
       }),
     ).rateLimit,
-    { windowSeconds: 30, max: 8 },
+    { windowSeconds: 30, max: 8, ingestMax: 12 },
+  );
+});
+
+await test('a named analytics sink that is not complete stops startup', () => {
+  assert.throws(
+    () => loadServerConfig(environment({ NOTESAPP_ANALYTICS: 'posthog' })),
+    (error) =>
+      error instanceof ConfigError &&
+      error.issues.some((issue) =>
+        issue.startsWith('NOTESAPP_ANALYTICS_ID_KEY:'),
+      ),
+  );
+  assert.deepEqual(
+    loadServerConfig(
+      environment({
+        NOTESAPP_ANALYTICS: 'log',
+        NOTESAPP_ANALYTICS_ID_KEY: 'x'.repeat(32),
+      }),
+    ).analytics,
+    {
+      sink: 'log',
+      idKey: 'x'.repeat(32),
+      policy: { minPriority: 'p2', disabledEvents: [] },
+    },
   );
 });
 
@@ -628,10 +659,19 @@ await test('every optional setting reaches the container of the Compose file', a
     NOTESAPP_S3_ENDPOINT: 'docker/compose.s3.yaml',
     NOTESAPP_S3_ACCESS_KEY_ID: 'docker/compose.s3.yaml',
     NOTESAPP_S3_SECRET_ACCESS_KEY: 'docker/compose.s3.yaml',
+    // Product analytics is off unless an operator adds its file. The keys
+    // are secrets.
+    NOTESAPP_ANALYTICS: 'docker/compose.analytics.yaml',
+    NOTESAPP_ANALYTICS_ID_KEY: 'docker/compose.analytics.yaml',
+    NOTESAPP_ANALYTICS_MIN_PRIORITY: 'docker/compose.analytics.yaml',
+    NOTESAPP_ANALYTICS_DISABLED_EVENTS: 'docker/compose.analytics.yaml',
+    NOTESAPP_ANALYTICS_HOSTED: 'docker/compose.analytics-posthog.yaml',
+    NOTESAPP_ANALYTICS_HOSTED_ORIGIN: 'docker/compose.analytics-posthog.yaml',
+    NOTESAPP_ANALYTICS_POSTHOG_KEY: 'docker/compose.analytics-posthog.yaml',
   };
   const protectedFile = (name: string): string | undefined =>
     Object.entries(protectedFiles).find(([secret]) => secret === name)?.[1];
-  for (const name of optionalVariables) {
+  for (const name of [...optionalVariables, ...sentryVariables]) {
     // A secret arrives as its protected file, because a file is the form
     // that Compose mounts (record 0207). The Compose files never set the
     // variable of a secret.

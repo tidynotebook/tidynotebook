@@ -1,9 +1,57 @@
 /** Browser-safe structured logging with one typed event catalog. */
+import {
+  logContextFields,
+  parseLogContext,
+  type LogContext,
+} from './context.ts';
+import { redactValue } from './redact.ts';
+
+export {
+  clientKinds,
+  contextAttributes,
+  logContextFields,
+  logContextSchema,
+  parseLogContext,
+  routeGroups,
+  type ClientKind,
+  type LogContext,
+  type LogContextField,
+  type RouteGroup,
+} from './context.ts';
+export { redactText, redactValue, redactedMarker } from './redact.ts';
 
 /** Levels that a sink can route to its transport. */
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
+/** The name of one maintenance job. It is a metric label, so the set is closed. */
+export type MaintenanceJob =
+  | 'sync'
+  | 'attachments'
+  | 'objects'
+  | 'publications'
+  | 'attempts'
+  | 'pending'
+  | 'streams'
+  | 'trials'
+  | 'schedules'
+  | 'planner'
+  | 'sender'
+  | 'removals'
+  | 'oauth-clients'
+  | 'usage'
+  | 'workspace-erasure';
+
 /** Fields accepted by each event. */
+/** A cleanup step of an import that can fail after the import answered. */
+export type ImportCleanupStep =
+  | 'release_reservation'
+  | 'storage_cleanup'
+  | 'remove_unconfirmed_upload'
+  | 'remove_object'
+  | 'confirm_object_removal'
+  | 'close_scratch_file'
+  | 'remove_closed_import';
+
 export type LogEventFields = {
   readonly 'http.request.completed': {
     readonly method: string;
@@ -11,8 +59,8 @@ export type LogEventFields = {
     readonly statusCode: number;
     readonly durationMs: number;
   };
+  /** The operation is a context field of the record. */
   readonly 'http.request.failed': {
-    readonly operationId: string | null;
     readonly errorName: string;
   };
   readonly 'http.readiness.failed': {
@@ -20,28 +68,53 @@ export type LogEventFields = {
     readonly durationMs: number;
   };
   readonly 'http.response.rejected': {
-    readonly operationId: string;
     readonly statusCode: number;
     readonly mediaType: string;
     readonly reason: string;
   };
   readonly 'archive.backend_recovery': { readonly pending: number };
-  readonly 'maintenance.failed': {
-    readonly job:
-      | 'sync'
-      | 'attachments'
-      | 'objects'
-      | 'publications'
-      | 'attempts'
-      | 'pending'
-      | 'streams'
-      | 'trials'
-      | 'schedules'
-      | 'planner'
-      | 'sender'
-      | 'removals'
-      | 'oauth-clients'
-      | 'usage';
+  readonly 'maintenance.failed': { readonly job: MaintenanceJob };
+  /**
+   * One database query failed. The record names the pool and the kind of
+   * the fault, such as a statement timeout, and never the SQL text.
+   */
+  readonly 'database.query_failed': {
+    readonly pool: string;
+    readonly kind: string;
+  };
+  /**
+   * One checkout of a pooled connection failed after this wait. The cause
+   * is a queue timeout, a connect timeout or a connect error.
+   */
+  readonly 'database.checkout_failed': {
+    readonly pool: string;
+    readonly waitMs: number;
+    readonly cause: string;
+  };
+  /** One cleanup step of an import failed. The step is a closed name. */
+  readonly 'import.cleanup_failed': { readonly step: ImportCleanupStep };
+  /** One run of a maintenance job completed. It feeds the job metrics. */
+  readonly 'maintenance.completed': {
+    readonly job: MaintenanceJob;
+    readonly durationMs: number;
+  };
+  /**
+   * The queue of workspace erasures after one run of the erase job. The age
+   * is the metric `workspace_erasure_queue_age_seconds`.
+   */
+  readonly 'workspace.erasure.queue': {
+    readonly queued: number;
+    readonly oldestAgeSeconds: number;
+  };
+  /** A queued erasure is older than the bound that the privacy notice names. */
+  readonly 'workspace.erasure.overdue': {
+    readonly oldestAgeSeconds: number;
+    readonly boundSeconds: number;
+  };
+  /** One erase batch failed. The class names the failure without its text. */
+  readonly 'workspace.erasure.failed': {
+    readonly errorClass: string;
+    readonly attempts: number;
   };
   readonly 'notifications.health': {
     readonly overdueSchedules: number;
@@ -87,9 +160,29 @@ export type LogEventFields = {
    */
   readonly 'auth.breach_check_unavailable': Record<string, never>;
   readonly 'auth.failed': { readonly source: 'better-auth' };
+  readonly 'auth.sign_up_mail_failed': Record<string, never>;
   /** A welcome note stays pending. No error message or note data is logged. */
   readonly 'welcome_note.failed': { readonly code: string };
   readonly 'welcome_note.refused': { readonly code: string };
+  /**
+   * Product analytics. A record names an event name, a reason and a count,
+   * and never a property value of a dropped event or an account id. The
+   * `log` sink writes each event with its pseudonym and its checked values.
+   */
+  readonly 'analytics.event': {
+    readonly name: string;
+    readonly distinctId: string;
+    readonly properties: Readonly<Record<string, string | number | boolean>>;
+  };
+  readonly 'analytics.dropped': {
+    readonly reason: string;
+    readonly count: number;
+  };
+  readonly 'analytics.sink_failed': {
+    readonly sink: string;
+    readonly cause: string;
+    readonly events: number;
+  };
   readonly 'web.problem': { readonly problemCode: string };
   readonly 'web.notices_unavailable': Record<string, never>;
   /**
@@ -113,17 +206,33 @@ export const logEventCatalog = {
     level: 'info',
     fields: ['method', 'url', 'statusCode', 'durationMs'],
   },
-  'http.request.failed': {
-    level: 'error',
-    fields: ['operationId', 'errorName'],
-  },
+  'http.request.failed': { level: 'error', fields: ['errorName'] },
   'http.readiness.failed': { level: 'warn', fields: ['check', 'durationMs'] },
   'http.response.rejected': {
     level: 'error',
-    fields: ['operationId', 'statusCode', 'mediaType', 'reason'],
+    fields: ['statusCode', 'mediaType', 'reason'],
   },
   'archive.backend_recovery': { level: 'warn', fields: ['pending'] },
   'maintenance.failed': { level: 'error', fields: ['job'] },
+  'workspace.erasure.queue': {
+    level: 'info',
+    fields: ['queued', 'oldestAgeSeconds'],
+  },
+  'workspace.erasure.overdue': {
+    level: 'error',
+    fields: ['oldestAgeSeconds', 'boundSeconds'],
+  },
+  'workspace.erasure.failed': {
+    level: 'error',
+    fields: ['errorClass', 'attempts'],
+  },
+  'maintenance.completed': { level: 'info', fields: ['job', 'durationMs'] },
+  'database.query_failed': { level: 'warn', fields: ['pool', 'kind'] },
+  'database.checkout_failed': {
+    level: 'warn',
+    fields: ['pool', 'waitMs', 'cause'],
+  },
+  'import.cleanup_failed': { level: 'warn', fields: ['step'] },
   'notifications.health': {
     level: 'info',
     fields: [
@@ -152,8 +261,18 @@ export const logEventCatalog = {
   'auth.warning': { level: 'warn', fields: ['source'] },
   'auth.breach_check_unavailable': { level: 'warn', fields: [] },
   'auth.failed': { level: 'error', fields: ['source'] },
+  'auth.sign_up_mail_failed': { level: 'error', fields: [] },
   'welcome_note.failed': { level: 'error', fields: ['code'] },
   'welcome_note.refused': { level: 'warn', fields: ['code'] },
+  'analytics.event': {
+    level: 'info',
+    fields: ['name', 'distinctId', 'properties'],
+  },
+  'analytics.dropped': { level: 'warn', fields: ['reason', 'count'] },
+  'analytics.sink_failed': {
+    level: 'warn',
+    fields: ['sink', 'cause', 'events'],
+  },
   'web.problem': { level: 'warn', fields: ['problemCode'] },
   'web.notices_unavailable': { level: 'warn', fields: [] },
   'web.render_failed': {
@@ -169,12 +288,6 @@ export const logEventCatalog = {
     }
   >
 >;
-
-/** Context that a child logger carries to every record. */
-export type LogContext = {
-  readonly requestId?: string | undefined;
-  readonly actorId?: string | undefined;
-};
 
 /** One complete record. Event fields sit beside the shared fields. */
 export type LogRecord = Readonly<Record<string, unknown>>;
@@ -193,15 +306,37 @@ export type Logger = {
   ): void;
 };
 
-/** Builds one logger over a sink. */
+/** Options of one logger. */
+export type LoggerOptions = {
+  /** The time of a record. Tests fix it. */
+  readonly now?: () => string;
+  /**
+   * The context of the work that runs now, read at each record. A server
+   * reads it from the request or the job, so no call site binds it.
+   */
+  readonly ambient?: () => LogContext;
+};
+
+/**
+ * Builds one logger over a sink.
+ *
+ * Each record holds the event, its level, its time, the context fields and
+ * the catalogued fields of its event, in that order. A bound context wins
+ * over the ambient one. Every context passes the schema and every string
+ * field passes the redaction step, so no call site can skip either.
+ */
 export function createLogger(
   sink: LogSink,
-  now: () => string = () => new Date().toISOString(),
+  options: LoggerOptions = {},
   context: LogContext = {},
 ): Logger {
+  const now = options.now ?? (() => new Date().toISOString());
   return {
     bind(bound): Logger {
-      return createLogger(sink, now, { ...context, ...bound });
+      return createLogger(sink, options, {
+        ...context,
+        ...parseLogContext(bound),
+      });
     },
     emit(event, fields): void {
       const definition = logEventCatalog[event];
@@ -211,11 +346,16 @@ export function createLogger(
         level: definition.level,
         time: now(),
       };
-      if (context.requestId !== undefined)
-        record['requestId'] = context.requestId;
-      if (context.actorId !== undefined) record['actorId'] = context.actorId;
+      const merged = {
+        ...parseLogContext(options.ambient?.() ?? {}),
+        ...context,
+      };
+      for (const field of logContextFields) {
+        const value = merged[field];
+        if (value !== undefined) record[field] = value;
+      }
       for (const name of definition.fields) {
-        if (name in supplied) record[name] = supplied[name];
+        if (name in supplied) record[name] = redactValue(supplied[name]);
       }
       sink.write(record);
     },

@@ -104,6 +104,7 @@ export function openSyncListener(
   const scheduleRun = options.schedule ?? listenerTimerSchedule;
   const pool = openPool({
     connectionString: databaseUrl,
+    poolName: 'listener',
     max: poolSizes.listener,
     connectionTimeoutMillis: defaultConnectionTimeoutMs,
     application_name: syncListenerName,

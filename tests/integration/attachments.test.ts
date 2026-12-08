@@ -51,12 +51,14 @@ import sharp from 'sharp';
 import {
   createDisposableDatabase,
   memberActor,
+  eraseQueuedWorkspaces,
   openSession,
   seedWorkspace,
   limitAccountTo,
 } from './support/database.ts';
 import { createTestBucket } from './support/object-store.ts';
 import { LogRecorder, startTestServer } from './support/server.ts';
+import { cookieHeader, signInForSetup } from './support/session.ts';
 import { imageUploadFailure } from '../../apps/web/src/lib/image-upload-feedback.ts';
 
 /** Reads one property of an unknown value without asserting its shape. */
@@ -76,14 +78,6 @@ function responseOf(response: Response | undefined): Response {
 function problemCode(error: unknown): string {
   const code = readProperty(error, 'code');
   return typeof code === 'string' ? code : '';
-}
-
-/** Turns the Set-Cookie values of an answer into a Cookie request header. */
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((entry) => (entry.split(';')[0] ?? '').trim())
-    .filter((entry) => entry !== '' && !entry.endsWith('='))
-    .join('; ');
 }
 
 /** The headers of a browser request. A write also names the origin. */
@@ -187,14 +181,10 @@ await bootstrapOwner({
   password: ownerPassword,
 });
 
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: { email: ownerEmail, password: ownerPassword },
+const cookie = await signInForSetup({
+  email: ownerEmail,
+  password: ownerPassword,
 });
-const cookie = cookieHeader(
-  responseOf(signedIn.response).headers.getSetCookie(),
-);
-assert.ok(cookie.length > 0, 'the test needs a session cookie');
 
 useDocumentHeaders(browser(cookie));
 const account = await getAccount({ headers: browser(cookie) });
@@ -1415,11 +1405,11 @@ await test('a purge and the reclaim delete the attachment bytes', async () => {
   assert.equal(await objectState(first.objectId), 'finalized');
 
   // Age the first object and delete the second note permanently. That purge
-  // now sees a finalized object that nothing references any more, and marks
-  // it unavailable.
+  // looks only at the objects of the second note, so the first object waits
+  // for the reclaim.
   await ageObject(first.objectId);
   await purgeNote(second.fileId);
-  assert.equal(await objectState(first.objectId), 'unavailable');
+  assert.equal(await objectState(first.objectId), 'finalized');
   assert.equal(await objectState(second.objectId), 'finalized');
 
   // The reclaim takes the unavailable object and deletes its bytes. The
@@ -1440,6 +1430,30 @@ await test('a purge and the reclaim delete the attachment bytes', async () => {
   assert.equal(await stored(second.bytesKey), false);
   assert.equal(await objectState(second.objectId), 'unavailable');
   assert.equal(await attachments.reclaimAttachments(new Date()), 0);
+});
+
+await test('a purge marks an aged object of the purged note unavailable', async () => {
+  const note = await noteWithAttachment(
+    await uniquePng(72, 82, 92),
+    'assets/aged-gone.png',
+  );
+  const kept = await noteWithAttachment(
+    await uniquePng(77, 87, 97),
+    'assets/aged-kept.png',
+  );
+  await ageObject(note.objectId);
+  await ageObject(kept.objectId);
+
+  await purgeNote(note.fileId);
+
+  assert.equal(await objectState(note.objectId), 'unavailable');
+  assert.equal(await objectState(kept.objectId), 'finalized');
+  const candidates = await candidateIds(new Date());
+  assert.ok(candidates.includes(note.objectId));
+  assert.equal(candidates.includes(kept.objectId), false);
+  await attachments.reclaimAttachments(new Date());
+  assert.equal(await stored(note.bytesKey), false);
+  assert.ok(await stored(kept.bytesKey), 'the live note keeps its bytes');
 });
 
 await test('a reclaim cannot take the bytes of a concurrent finalize', async () => {
@@ -1607,7 +1621,8 @@ await test('a workspace deletion sends its attachment bytes to the reclaim', asy
   const bytesKey = attachmentKey(otherWorkspaceId, digest);
   assert.ok(await stored(bytesKey), 'the finalized bytes are in the store');
 
-  // The owner deletes the workspace. The rows go, the bytes are queued.
+  // The owner deletes the workspace. The erase job removes the rows and
+  // queues the bytes.
   const session = await openSession(database.runtimeUrl, otherAccountId);
   try {
     await session.query('select notesapp_delete_workspace($1)', [
@@ -1616,6 +1631,7 @@ await test('a workspace deletion sends its attachment bytes to the reclaim', asy
   } finally {
     await session.close();
   }
+  await eraseQueuedWorkspaces(database.migrationUrl);
 
   // The reclaim is the one code that deletes attachment bytes.
   assert.equal(await attachments.reclaimAttachments(new Date()), 1);

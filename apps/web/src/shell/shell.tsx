@@ -67,8 +67,8 @@ import {
  * medium width, which is what leaves the name its room.
  *
  * The sidebar is a column of rows: the workspace switcher, one row of icon
- * actions for the tree (New note, New folder, New note from template, Sort
- * notes, and Expand or Collapse all folders), the tree and the footer (decision 0093). Search is
+ * actions for the tree (New note, New folder, Sort notes, and Expand or
+ * Collapse all folders), the tree and the footer (decision 0093). Search is
  * not one of them: the header carries it at every width and `Cmd or Ctrl + P`
  * opens it from the keyboard, so the row it held is space the tree has now
  * (decision 0069). No row of it is a filled button, because the one
@@ -99,6 +99,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
 } from 'react';
 import {
@@ -121,8 +122,6 @@ import {
   useWorkspaceSync,
 } from '../app.tsx';
 import { attentionTitle } from '../lib/save-status-words.ts';
-import { NewFromTemplateDialog } from '../features/templates/new-from-template.tsx';
-import { useWorkspaceProblem } from '../features/templates/workspace-problem.ts';
 import type { CommandPalette } from './command-palette.tsx';
 import type { ShortcutsDialog } from './shortcuts.tsx';
 import { createModuleLoad } from '../lib/module-load.ts';
@@ -160,12 +159,9 @@ import {
   TemplatesProvider,
   useTemplates,
 } from '../features/templates/templates.tsx';
-import {
-  templatePalettePick,
-  templateDestinationFor,
-  type TemplateDestination,
-} from '../lib/templates.ts';
+import { templatePalettePick } from '../lib/templates.ts';
 import { SidebarCalendar } from '../features/daily-notes/calendar-entry.tsx';
+import { useNow } from './now.ts';
 import { dailyNoteDate, type PublicationScope } from '@notesapp/core';
 import { PublishDialog } from '../features/publishing/publish-dialog-entry.tsx';
 import { publishedLinksTitle } from '../features/publishing/published-links-title.ts';
@@ -244,7 +240,7 @@ import { notFoundTitle } from './not-found.tsx';
 import {
   DeleteWorkspaceDialog,
   NewWorkspaceDialog,
-  RenameWorkspaceDialog,
+  EditWorkspaceDialog,
   RequireCurrentWorkspace,
   WorkspaceSwitcher,
 } from './workspaces.tsx';
@@ -506,7 +502,6 @@ function Sidebar({
   onPublish,
   onMove,
   onNewNoteIn,
-  onFromTemplate,
   onNewWorkspace,
   onRenameWorkspace,
   onDeleteWorkspace,
@@ -533,7 +528,6 @@ function Sidebar({
     returnFocus: () => void,
   ) => void;
   readonly onNewNoteIn: (folder: string) => void;
-  readonly onFromTemplate: (folder: string) => void;
   readonly onNewWorkspace: () => void;
   readonly onRenameWorkspace: () => void;
   readonly onDeleteWorkspace: () => void;
@@ -692,22 +686,6 @@ function Sidebar({
                       tooltip="New folder"
                       glyph={actionIcon('new-folder')}
                       onClick={() => onNewFolderIn('')}
-                    />
-                    <IconButton
-                      size="toolbar"
-                      variant="ghost"
-
-                      className="ui-sidebar-action"
-                      onPointerEnter={() => {
-                        void NewFromTemplateDialog.preload();
-                      }}
-                      onFocus={() => {
-                        void NewFromTemplateDialog.preload();
-                      }}
-                      label="New note from template"
-                      tooltip="New note from template"
-                      glyph={actionIcon('template')}
-                      onClick={() => onFromTemplate(selectedFolder)}
                     />
                   </>
                 )}
@@ -898,11 +876,6 @@ function Sidebar({
                           label: 'New folder',
                           onSelect: () => onNewFolderIn(''),
                         },
-                        {
-                          id: 'template',
-                          label: 'New note from template',
-                          onSelect: () => onFromTemplate(''),
-                        },
                       ]}
                     />
                   </IconSlot>
@@ -980,8 +953,8 @@ function Sidebar({
                 <LoadingState shape="list" rows={3} label="Loading calendar" />
               }
             >
-              <SidebarCalendar
-                today={today()}
+              <TodayCalendar
+                zone={session.account?.preferences.tasks?.timeZone}
                 openNoteDate={
                   openNotePath === null || layout === null
                     ? null
@@ -1014,6 +987,18 @@ function Sidebar({
 export { loadLegacySettings } from './settings-modal.tsx';
 
 /** The application frame. */
+
+/** The sidebar calendar, with a today that follows the clock past midnight. */
+function TodayCalendar({
+  zone,
+  ...props
+}: Omit<ComponentProps<typeof SidebarCalendar>, 'today'> & {
+  readonly zone: string | null | undefined;
+}): ReactNode {
+  useNow(60_000);
+  return <SidebarCalendar {...props} today={today(zone)} />;
+}
+
 export function Shell(): ReactNode {
   const params = useParams();
   const workspaceId =
@@ -1124,17 +1109,6 @@ function ShellFrame({
   const [workspaceDialog, setWorkspaceDialog] = useState<
     'create' | 'rename' | 'delete' | null
   >(null);
-  const [templateDestination, setTemplateDestination] =
-    useState<TemplateDestination | null>(null);
-  const { problem: templateProblem, begin: beginTemplateCreation } =
-    useWorkspaceProblem(workspaceId);
-  const templateFolder = templateDestinationFor(
-    workspaceId,
-    templateDestination,
-  );
-  useEffect(() => {
-    setTemplateDestination(null);
-  }, [workspaceId]);
   const [selectedFolder, setSelectedFolder] = useState('');
   useEffect(() => {
     setSelectedFolder('');
@@ -1259,6 +1233,7 @@ function ShellFrame({
   // dialog sits here and has to show the folder it made.
   const folders = useOpenFolders(workspaceId);
   const session = useSession();
+  const accountZone = session.account?.preferences.tasks?.timeZone;
   const store = useLocalStore();
   const theme = useTheme();
   const files = useFiles();
@@ -1394,6 +1369,12 @@ function ShellFrame({
     const onKeyDown = (event: KeyboardEvent): void => {
       const key = event.key.toLowerCase();
       if (!event.metaKey && !event.ctrlKey) return;
+      // The modifier goes down before the letter, so the palette code loads
+      // while the person reaches for P and the first open does not wait.
+      if (key === 'control' || key === 'meta') {
+        void loadCommandPalette();
+        return;
+      }
       if (key === 'p' || key === 'o') {
         event.preventDefault();
         openPalette();
@@ -1620,7 +1601,7 @@ function ShellFrame({
               label: "Open today's note",
               keywords: 'daily journal day date today',
               icon: 'today' as const,
-              run: () => daily.open(today()),
+              run: () => daily.open(today(accountZone)),
             },
           ]),
       ...(sideControls
@@ -1854,6 +1835,7 @@ function ShellFrame({
       },
     ],
     [
+      accountZone,
       cycleTheme,
       daily.open,
       files.limitNotice,
@@ -2101,9 +2083,6 @@ function ShellFrame({
                   setMoveItems({ items, returnFocus })
                 }
                 onNewNoteIn={(folder) => newNote.create(folder)}
-                onFromTemplate={(folder) =>
-                  setTemplateDestination({ workspaceId, folder })
-                }
                 onNewWorkspace={() => setWorkspaceDialog('create')}
                 onRenameWorkspace={() => setWorkspaceDialog('rename')}
                 onDeleteWorkspace={() => setWorkspaceDialog('delete')}
@@ -2147,9 +2126,6 @@ function ShellFrame({
                   </Button>
                 </Notice>
               )}
-              {templateProblem !== null ? (
-                <Notice tone="problem" message={templateProblem} />
-              ) : null}
               <UpdateNotice
                 store={store.store}
                 ownerId={syncSession.ownerId}
@@ -2264,7 +2240,6 @@ function ShellFrame({
               open={paletteOpen}
               onOpenChange={setPaletteOpen}
               workspaceId={workspaceId}
-              workspaceName={openWorkspace?.name ?? 'This workspace'}
               notes={files.notes}
               store={store.store}
               accountId={accountId}
@@ -2291,12 +2266,12 @@ function ShellFrame({
                   setDrawerOpen(false);
                 }}
               />
-              <RenameWorkspaceDialog
+              <EditWorkspaceDialog
                 open={workspaceDialog === 'rename'}
                 onClose={() => setWorkspaceDialog(null)}
                 workspace={openWorkspace}
                 workspaces={allWorkspaces}
-                onRenamed={workspace.reload}
+                onSaved={workspace.reload}
               />
               <DeleteWorkspaceDialog
                 open={workspaceDialog === 'delete'}
@@ -2314,14 +2289,6 @@ function ShellFrame({
               />
             </>
           )}
-          <NewFromTemplateDialog
-            key={workspaceId}
-            workspaceId={workspaceId}
-            folder={templateFolder ?? ''}
-            open={templateFolder !== null}
-            onClose={() => setTemplateDestination(null)}
-            onCreationStart={beginTemplateCreation}
-          />
           <NewFolderDialog
             open={newFolderParent !== null}
             onClose={() => setNewFolderParent(null)}

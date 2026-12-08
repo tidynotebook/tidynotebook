@@ -23,6 +23,7 @@ import {
   replaceDocumentText,
 } from '@notesapp/note-document';
 import {
+  consentAwareNoticeAccess,
   createLiveCluster,
   liveBounds,
   createLiveRelaySeal,
@@ -62,23 +63,39 @@ const store: CollaborationStore = {
     );
   },
 };
-const noticeAccess = async (sessionId: string, accountId: string) => {
-  accessReads += 1;
-  return sessionId === accountId
-    ? (await identity.memberships(accountId)).map((entry) => entry.workspaceId)
-    : null;
-};
+/** The accounts that have not accepted the current legal documents. */
+const consentPending = new Set<string>();
+/** Runs once inside the next access read. */
+let duringAccess: (() => void) | null = null;
+const noticeAccess = consentAwareNoticeAccess(
+  async (sessionId: string, accountId: string) => {
+    accessReads += 1;
+    const during = duringAccess;
+    duringAccess = null;
+    during?.();
+    return sessionId === accountId
+      ? (await identity.memberships(accountId)).map(
+          (entry) => entry.workspaceId,
+        )
+      : null;
+  },
+  (accountId) => Promise.resolve(consentPending.has(accountId)),
+);
+/** The versions of the current legal documents. */
+let documentsKey = 'terms 1';
 const first = createLiveCluster({
   databaseUrl: db.runtimeUrl,
   seal,
   store,
   noticeAccess,
+  consentKey: () => documentsKey,
 });
 const second = createLiveCluster({
   databaseUrl: db.runtimeUrl,
   seal,
   store,
   noticeAccess,
+  consentKey: () => documentsKey,
 });
 
 function connection(accountId: string, name: string) {
@@ -528,6 +545,148 @@ try {
           frame['reason'] === 'invalid_update',
       ),
     );
+  });
+
+  await test('an account that needs consent leaves its live rooms and joins none', async () => {
+    const reader = connection(viewerId, 'Consent pending');
+    const joined = () =>
+      reader.output.filter((frame) => frame['kind'] === 'noteJoined').length;
+    await first.handle(reader, 'joinNote', room(4000));
+    assert.equal(joined(), 1);
+    consentPending.add(viewerId);
+    try {
+      // A new version of the documents reaches the room at its access check.
+      await first.recheck(reader);
+      assert.ok(
+        reader.output.some(
+          (frame) =>
+            frame['kind'] === 'noteAccess' && frame['access'] === 'removed',
+        ),
+      );
+      await first.handle(reader, 'joinNote', room(4001));
+      assert.equal(joined(), 1);
+    } finally {
+      consentPending.delete(viewerId);
+    }
+  });
+
+  await test('a new version of the documents stops a peer at its next edit or state request', async () => {
+    const reader = connection(viewerId, 'Old terms reader');
+    const writer = connection(ownerId, 'Old terms writer');
+    const readerRoom = room(4100);
+    const writerRoom = room(4102);
+    await first.handle(reader, 'joinNote', readerRoom);
+    await first.handle(writer, 'joinNote', writerRoom);
+    const joined = (peer: typeof reader) =>
+      peer.output.some((frame) => frame['kind'] === 'noteJoined');
+    assert.ok(joined(reader) && joined(writer));
+    const vector = Buffer.from(
+      encodeNoteSync({
+        kind: 'vector',
+        bytes: documentStateVector(state.bytes),
+      }),
+    ).toString('base64');
+    const stopped = (peer: typeof reader, roomId: string) =>
+      peer.output.some(
+        (frame) =>
+          frame['kind'] === 'noteStopped' &&
+          frame['roomId'] === roomId &&
+          frame['reason'] === 'forbidden',
+      );
+    const reads = accessReads;
+    const frames = reader.output.length;
+    documentsKey = 'terms 2';
+    try {
+      await first.handle(reader, 'sendNoteSync', {
+        roomId: readerRoom.roomId,
+        payload: vector,
+      });
+      assert.ok(stopped(reader, readerRoom.roomId));
+      assert.ok(
+        !reader.output
+          .slice(frames)
+          .some((frame) => frame['kind'] === 'noteSync'),
+        'The stopped peer receives no state.',
+      );
+      await first.handle(writer, 'sendNoteSync', {
+        roomId: writerRoom.roomId,
+        payload: Buffer.from(update).toString('base64'),
+      });
+      assert.ok(stopped(writer, writerRoom.roomId));
+      assert.equal(accessReads, reads, 'The check needs no store read.');
+
+      // A peer that the access check admits under the new version stays.
+      const current = connection(viewerId, 'New terms reader');
+      const currentRoom = room(4101);
+      await first.handle(current, 'joinNote', currentRoom);
+      documentsKey = 'terms 3';
+      await first.recheck(current);
+      await first.handle(current, 'sendNoteSync', {
+        roomId: currentRoom.roomId,
+        payload: vector,
+      });
+      assert.ok(!stopped(current, currentRoom.roomId));
+      assert.ok(current.output.some((frame) => frame['kind'] === 'noteSync'));
+      first.remove(current);
+    } finally {
+      documentsKey = 'terms 1';
+      first.remove(reader);
+      first.remove(writer);
+    }
+  });
+
+  await test('an edit that waits for its access check stops when the documents change in the wait', async () => {
+    const before = replaceDocumentText(state.bytes, 'Initial text. A');
+    assert.ok(before.ok);
+    const after = replaceDocumentText(
+      before.value.document,
+      'Initial text. AB',
+    );
+    assert.ok(after.ok);
+    // The edit depends on one that the room has not seen, so it waits for
+    // an access check before it tries again.
+    const dependent = encodeDocumentDelta(
+      after.value.document,
+      documentStateVector(before.value.document),
+    );
+    const [clientId] = updateActors(dependent).clientIds;
+    assert.ok(clientId !== undefined);
+    const writer = connection(ownerId, 'Waiting writer');
+    const other = connection(viewerId, 'Other reader');
+    const writerRoom = room(clientId);
+    const otherRoom = room(4200);
+    await first.handle(writer, 'joinNote', writerRoom);
+    await first.handle(other, 'joinNote', otherRoom);
+    assert.ok(writer.output.some((frame) => frame['kind'] === 'noteJoined'));
+    await setTimeout(liveBounds.recheckHeadMs);
+    const delivered = other.output.length;
+    duringAccess = () => {
+      documentsKey = 'terms 4';
+    };
+    try {
+      await first.handle(writer, 'sendNoteSync', {
+        roomId: writerRoom.roomId,
+        payload: Buffer.from(
+          encodeNoteSync({ kind: 'update', bytes: dependent }),
+        ).toString('base64'),
+      });
+      assert.equal(duringAccess, null, 'The edit did not wait.');
+      assert.deepEqual(writer.output.at(-1), {
+        kind: 'noteStopped',
+        roomId: writerRoom.roomId,
+        reason: 'forbidden',
+      });
+      assert.ok(
+        !other.output
+          .slice(delivered)
+          .some((frame) => frame['kind'] === 'noteSync'),
+      );
+    } finally {
+      duringAccess = null;
+      documentsKey = 'terms 1';
+      first.remove(writer);
+      first.remove(other);
+    }
   });
 } finally {
   await Promise.all([first.close(), second.close()]);

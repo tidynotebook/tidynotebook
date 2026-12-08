@@ -9,6 +9,7 @@ import { defaultTaskPreferences } from '../tasks/preferences.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { verifyActor, type Actor, type Role } from '../identity/actor.ts';
+import { emptyInstallationSettings } from '../identity/installation-settings.ts';
 import {
   acceptLegalDocuments,
   readConsent,
@@ -23,6 +24,7 @@ import type {
   WorkspaceAdminTransaction,
   WorkspaceSummary,
 } from './ports.ts';
+import type { WorkspaceIcon } from './icon.ts';
 import {
   customThemeLimit,
   deleteTheme,
@@ -40,10 +42,12 @@ import {
   themeFamilyMaximumLength,
   updatePreferences,
   updateWorkspace,
+  updateWorkspaceIcon,
 } from './service.ts';
 
 const alice = '11111111-1111-4111-8111-111111111111';
 const bob = '22222222-2222-4222-8222-222222222222';
+const carol = '33333333-3333-4333-8333-333333333333';
 const space = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const other = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
@@ -65,6 +69,7 @@ function actorFor(accountId: string, ...workspaceIds: string[]): Actor {
 type Space = {
   name: string;
   personal: boolean;
+  icon: WorkspaceIcon;
   members: Map<string, Role>;
   changes: { accountId: string; removed: boolean }[];
   destroyed: boolean;
@@ -109,6 +114,7 @@ function createFakeStore(): FakeStore {
     spaces.set(id, {
       name: `workspace ${id.slice(0, 4)}`,
       personal: false,
+      icon: { text: null, color: null },
       members: new Map(members.map(([account, role]) => [account, role])),
       changes: [],
       destroyed: false,
@@ -177,6 +183,8 @@ function createFakeStore(): FakeStore {
             themeFamily: 'tokyo-night',
             tasks: defaultTaskPreferences,
             spellCheck: defaultSpellCheck,
+            usageAnalytics: true,
+            startView: null,
           },
         ),
       savePreferences: (value: Preferences) => {
@@ -195,6 +203,8 @@ function createFakeStore(): FakeStore {
             themeFamily: 'tokyo-night',
             tasks: defaultTaskPreferences,
             spellCheck: defaultSpellCheck,
+            usageAnalytics: true,
+            startView: null,
           }),
           themes: [...(themes.get(actor.accountId) ?? [])],
         });
@@ -225,6 +235,21 @@ function createFakeStore(): FakeStore {
         });
         return Promise.resolve();
       },
+      lockConsent: () => Promise.resolve(consents.get(actor.accountId) ?? null),
+      installationSettings: () => Promise.resolve(emptyInstallationSettings),
+      replaceConsent: (expected, versions) => {
+        const held = consents.get(actor.accountId) ?? null;
+        if (
+          held?.termsVersion !== expected?.termsVersion ||
+          held?.privacyVersion !== expected?.privacyVersion
+        )
+          return Promise.resolve(false);
+        consents.set(actor.accountId, {
+          ...versions,
+          acceptedAt: '2026-09-27T12:00:00.000Z',
+        });
+        return Promise.resolve(true);
+      },
       createWorkspace: (input) => {
         seed(input.workspaceId, [[actor.accountId, 'owner']]);
         space(input.workspaceId).name = input.name;
@@ -251,13 +276,21 @@ function createFakeStore(): FakeStore {
     const value = space(workspaceId);
     const tx: WorkspaceAdminTransaction = {
       describe: () =>
-        Promise.resolve({ name: value.name, personal: value.personal }),
+        Promise.resolve({
+          name: value.name,
+          personal: value.personal,
+          icon: value.icon,
+        }),
       role: (accountId: string) =>
         Promise.resolve(value.members.get(accountId) ?? null),
       accountWorkspaceCount: () =>
         Promise.resolve(memberships(actor.accountId).length),
       rename: (name: string) => {
         value.name = name;
+        return Promise.resolve();
+      },
+      setIcon: (icon) => {
+        value.icon = icon;
         return Promise.resolve();
       },
       destroy: () => {
@@ -315,6 +348,27 @@ await test('the owner renames a workspace', async () => {
   );
   assert.equal(result.ok, true);
   assert.equal(store.space(space).name, 'renamed');
+});
+
+await test('an owner or an admin stores the mark, and an editor cannot', async () => {
+  const store = createFakeStore();
+  store.seed(space, [
+    [alice, 'owner'],
+    [bob, 'admin'],
+    [carol, 'editor'],
+  ]);
+  const icon = { text: 'ME', color: 'rose' } as const;
+  const denied = await updateWorkspaceIcon(store, actorFor(carol), space, icon);
+  assert.equal(denied.ok ? '' : denied.error.code, 'forbidden');
+  assert.deepEqual(store.space(space).icon, { text: null, color: null });
+  const stored = await updateWorkspaceIcon(store, actorFor(bob), space, icon);
+  assert.equal(stored.ok ? stored.value.icon : null, store.space(space).icon);
+  assert.deepEqual(store.space(space).icon, icon);
+  const cleared = await updateWorkspaceIcon(store, actorFor(alice), space, {
+    text: null,
+    color: null,
+  });
+  assert.equal(cleared.ok ? cleared.value.icon : null, undefined);
 });
 
 await test('only the owner deletes a workspace', async () => {
@@ -412,6 +466,8 @@ await test('an appearance outside the union is rejected', async () => {
     themeFamily: 'nord',
     tasks: defaultTaskPreferences,
     spellCheck: true,
+    usageAnalytics: true,
+    startView: null,
   });
 });
 
@@ -419,6 +475,7 @@ await test('a change keeps every setting that it does not name', async () => {
   const store = createFakeStore();
   const off = await updatePreferences(store, actorFor(alice), {
     spellCheck: false,
+    usageAnalytics: true,
   });
   assert.equal(off.ok, true);
   assert.deepEqual(store.preferences.get(alice), {
@@ -426,6 +483,8 @@ await test('a change keeps every setting that it does not name', async () => {
     themeFamily: 'tokyo-night',
     tasks: defaultTaskPreferences,
     spellCheck: false,
+    usageAnalytics: true,
+    startView: null,
   });
   // A theme write that does not know the spell check leaves it off.
   const theme = await updatePreferences(store, actorFor(alice), {
@@ -438,9 +497,12 @@ await test('a change keeps every setting that it does not name', async () => {
     themeFamily: 'nord',
     tasks: defaultTaskPreferences,
     spellCheck: false,
+    usageAnalytics: true,
+    startView: null,
   });
   const on = await updatePreferences(store, actorFor(alice), {
     spellCheck: true,
+    usageAnalytics: true,
   });
   assert.equal(on.ok, true);
   assert.deepEqual(store.preferences.get(alice), {
@@ -448,7 +510,28 @@ await test('a change keeps every setting that it does not name', async () => {
     themeFamily: 'nord',
     tasks: defaultTaskPreferences,
     spellCheck: true,
+    usageAnalytics: true,
+    startView: null,
   });
+});
+
+await test('a start view is stored and an unknown one is refused', async () => {
+  const store = createFakeStore();
+  const bad = await updatePreferences(store, actorFor(alice), {
+    startView: 'calendar',
+  });
+  assert.equal(bad.ok ? '' : bad.error.code, 'forbidden');
+  assert.equal(store.preferences.get(alice), undefined);
+  const chosen = await updatePreferences(store, actorFor(alice), {
+    startView: 'daily-note',
+  });
+  assert.equal(chosen.ok, true);
+  assert.equal(store.preferences.get(alice)?.startView, 'daily-note');
+  const theme = await updatePreferences(store, actorFor(alice), {
+    appearance: 'dark',
+  });
+  assert.equal(theme.ok, true);
+  assert.equal(store.preferences.get(alice)?.startView, 'daily-note');
 });
 
 await test('a refused member stores no other member', async () => {
@@ -456,6 +539,7 @@ await test('a refused member stores no other member', async () => {
   const result = await updatePreferences(store, actorFor(alice), {
     appearance: 'neon',
     spellCheck: false,
+    usageAnalytics: true,
   });
   assert.equal(result.ok, false);
   assert.equal(result.ok ? '' : result.error.code, 'forbidden');
@@ -526,17 +610,19 @@ await test('consent names the current versions and is stored with its time', asy
     terms: { url: 'https://example.test/terms', version: '2' },
     privacy: { url: 'https://example.test/privacy', version: '5' },
   };
+  let shown: LegalDocuments = documents;
+  const current = () => Promise.resolve(shown);
   assert.deepEqual(await readConsent(store, actor), { ok: true, value: null });
   // A page that showed an older version records nothing.
   assert.deepEqual(
-    await acceptLegalDocuments(store, actor, documents, {
+    await acceptLegalDocuments(store, actor, current, {
       termsVersion: '1',
       privacyVersion: '5',
     }),
     { ok: false, error: { code: 'consent_required', fileIds: [] } },
   );
   assert.deepEqual(
-    await acceptLegalDocuments(store, actor, null, {
+    await acceptLegalDocuments(store, actor, () => Promise.resolve(null), {
       termsVersion: '2',
       privacyVersion: '5',
     }),
@@ -544,7 +630,7 @@ await test('consent names the current versions and is stored with its time', asy
   );
   assert.equal(store.consents.size, 0);
   assert.deepEqual(
-    await acceptLegalDocuments(store, actor, documents, {
+    await acceptLegalDocuments(store, actor, current, {
       termsVersion: '2',
       privacyVersion: '5',
     }),
@@ -558,6 +644,81 @@ await test('consent names the current versions and is stored with its time', asy
       acceptedAt: '2026-09-27T12:00:00.000Z',
     },
   });
+  // An accept of the older version that reaches the store after a new
+  // version was accepted keeps the newer consent.
+  shown = { ...documents, terms: { ...documents.terms, version: '3' } };
+  assert.deepEqual(
+    await acceptLegalDocuments(store, actor, current, {
+      termsVersion: '3',
+      privacyVersion: '5',
+    }),
+    { ok: true, value: undefined },
+  );
+  assert.deepEqual(
+    await acceptLegalDocuments(store, actor, current, {
+      termsVersion: '2',
+      privacyVersion: '5',
+    }),
+    { ok: false, error: { code: 'consent_required', fileIds: [] } },
+  );
+  assert.equal(store.consents.get(alice)?.termsVersion, '3');
+});
+
+await test('an accept replaces only the consent that its lock read', async () => {
+  const documents: LegalDocuments = {
+    terms: { url: 'https://example.test/terms', version: '2' },
+    privacy: { url: 'https://example.test/privacy', version: '5' },
+  };
+  const given = { termsVersion: '2', privacyVersion: '5' };
+  const store = createFakeStore();
+  // Another accept changes the consent between the lock and the write.
+  const raced: WorkspaceAdminStore = {
+    ...store,
+    account: (actor, run) =>
+      store.account(actor, (tx) =>
+        run({ ...tx, replaceConsent: () => Promise.resolve(false) }),
+      ),
+  };
+  assert.deepEqual(
+    await acceptLegalDocuments(
+      raced,
+      actorFor(alice),
+      () => Promise.resolve(documents),
+      given,
+    ),
+    { ok: false, error: { code: 'consent_required', fileIds: [] } },
+  );
+});
+
+await test('the second of two first accepts succeeds when the first stored the same versions', async () => {
+  const documents: LegalDocuments = {
+    terms: { url: 'https://example.test/terms', version: '2' },
+    privacy: { url: 'https://example.test/privacy', version: '5' },
+  };
+  const given = { termsVersion: '2', privacyVersion: '5' };
+  const store = createFakeStore();
+  // The insert of this accept loses to another accept of the same versions.
+  const raced: WorkspaceAdminStore = {
+    ...store,
+    account: (actor, run) =>
+      store.account(actor, (tx) =>
+        run({
+          ...tx,
+          replaceConsent: () => Promise.resolve(false),
+          consent: () =>
+            Promise.resolve({ ...given, acceptedAt: '2026-09-27T12:00:00Z' }),
+        }),
+      ),
+  };
+  assert.deepEqual(
+    await acceptLegalDocuments(
+      raced,
+      actorFor(alice),
+      () => Promise.resolve(documents),
+      given,
+    ),
+    { ok: true, value: undefined },
+  );
 });
 
 /** One palette of hex colours, as the contract lets through. */
@@ -686,6 +847,8 @@ await test('a setting names an imported theme only while the account holds it', 
     themeFamily: 'default',
     tasks: defaultTaskPreferences,
     spellCheck: true,
+    usageAnalytics: true,
+    startView: null,
   });
   const stale = await updatePreferences(store, actorFor(alice), {
     appearance: 'dark',

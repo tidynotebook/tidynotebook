@@ -37,6 +37,11 @@ import type {
   Result,
 } from '@notesapp/core';
 import { assertArchiveJobFence } from './archive-job-fence.ts';
+import {
+  archiveNotes,
+  archivePlanById,
+  archivePlanByPath,
+} from './archive-queries.ts';
 import { OperationalError, permitRead } from '@notesapp/core';
 import {
   clientQueryDeadline,
@@ -205,6 +210,36 @@ export type AttachmentStore = {
 };
 
 /** The bytes of one accepted attachment revision, and what names them. */
+/** How often an open attachment stream checks that its reader still has access. */
+export const attachmentAccessRecheckMs = 5_000;
+
+/**
+ * Ends a stream when its reader loses access, for example when the workspace
+ * is deleted or the link is revoked while the bytes are on their way. A check
+ * that fails for another reason leaves the stream open.
+ */
+function endOnLostAccess(
+  stream: Readable,
+  workspaceId: string,
+  stillAllowed: () => Promise<boolean>,
+): void {
+  let checking = false;
+  const timer = setInterval(() => {
+    if (checking) return;
+    checking = true;
+    stillAllowed()
+      .then((allowed) => {
+        if (!allowed)
+          stream.destroy(new WorkspaceUnavailableError(workspaceId));
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        checking = false;
+      });
+  }, attachmentAccessRecheckMs).unref();
+  stream.once('close', () => clearInterval(timer));
+}
+
 export type AttachmentBytes = {
   readonly stream: Readable;
   readonly size: bigint;
@@ -272,6 +307,7 @@ export function openAttachmentStore(
 ): AttachmentStoreHandle {
   const pool = openPool({
     connectionString: databaseUrl,
+    poolName: 'attachments',
     max: options.poolSize ?? poolSizes.attachments,
     // Every pool of this server takes the same bound, for the reason stated
     // beside `defaultConnectionTimeoutMs`.
@@ -282,6 +318,7 @@ export function openAttachmentStore(
   });
   const archiveControl = openPool({
     connectionString: databaseUrl,
+    poolName: 'archiveControl',
     max: poolSizes.archiveControl,
     idleTimeoutMillis: 1000,
     connectionTimeoutMillis: defaultConnectionTimeoutMs,
@@ -583,7 +620,12 @@ export function openAttachmentStore(
           });
         },
         { archiveFence },
-      );
+      ).catch(async (error: unknown) => {
+        // A deleted workspace never gets the row, so its staged bytes go now.
+        if (error instanceof WorkspaceUnavailableError)
+          await objects.remove(stagingKey(object.id)).catch(() => undefined);
+        throw error;
+      });
     },
 
     async getAttachmentObject(
@@ -763,24 +805,11 @@ export function openAttachmentStore(
             head_revision_id: string;
             size: string;
             updated_at: Date;
-          }>(
-            `SELECT f.id, f.path, f.kind, f.head_revision_id, c.size, f.updated_at
-           FROM files f
-           JOIN revisions r
-             ON r.workspace_id = f.workspace_id AND r.id = f.head_revision_id
-           JOIN contents c
-             ON c.workspace_id = r.workspace_id AND c.digest = r.content_digest
-           WHERE f.workspace_id = $1 AND NOT f.deleted AND NOT r.deleted
-             AND ($2::text IS NULL OR (CASE WHEN $4::boolean THEN f.id::text ELSE f.path END) > $2::text)
-           ORDER BY CASE WHEN $4::boolean THEN f.id::text ELSE f.path END
-           LIMIT $3`,
-            [
-              workspaceId,
-              after,
-              Math.max(1, Math.trunc(limit)),
-              order === 'id',
-            ],
-          );
+          }>(order === 'id' ? archivePlanById : archivePlanByPath, [
+            workspaceId,
+            after,
+            Math.max(1, Math.trunc(limit)),
+          ]);
           return rows.rows.map((row) => ({
             fileId: row.id,
             path: row.path,
@@ -803,12 +832,7 @@ export function openAttachmentStore(
           await setQueryWorkload(client, 'bulkRead');
           signal?.throwIfAborted();
           const result = await client.query<{ id: string; markdown: string }>(
-            `SELECT r.id, c.markdown
-           FROM revisions r
-           JOIN contents c
-             ON c.workspace_id = r.workspace_id AND c.digest = r.content_digest
-           WHERE r.workspace_id = $1 AND r.id = ANY($2::uuid[])
-             AND NOT r.deleted AND c.kind = 'markdown'`,
+            archiveNotes,
             [workspaceId, revisionIds],
           );
           return new Map(result.rows.map((row) => [row.id, row.markdown]));
@@ -880,8 +904,17 @@ export function openAttachmentStore(
         if (error instanceof WorkspaceUnavailableError) return null;
         throw error;
       } finally {
-        if (deliver) bytes.stream.off('error', rememberFailure);
-        else bytes.stream.destroy();
+        if (deliver) {
+          bytes.stream.off('error', rememberFailure);
+          endOnLostAccess(bytes.stream, workspaceId, () =>
+            withClient(actor, workspaceId, () => Promise.resolve(true), {
+              readOnly: true,
+            }).catch((error: unknown) => {
+              if (error instanceof WorkspaceUnavailableError) return false;
+              throw error;
+            }),
+          );
+        } else bytes.stream.destroy();
       }
     },
 
@@ -937,7 +970,26 @@ export function openAttachmentStore(
       } finally {
         client.release();
       }
-      return openRevisionBytes(workspaceId, revision);
+      const bytes = await openRevisionBytes(workspaceId, revision);
+      if (bytes === null) return null;
+      const linkOpen = async () => {
+        const link = await pool.query<{ workspace_id: string }>(
+          `select workspace_id from public.notesapp_publication_by_token($1)
+            where revoked_at is null and (expires_at is null or expires_at > now())`,
+          [tokenDigest],
+        );
+        return link.rows[0]?.workspace_id === workspaceId;
+      };
+      // The link can end while the object store opens the stream.
+      let open = false;
+      try {
+        open = await linkOpen();
+      } finally {
+        if (!open) bytes.stream.destroy();
+      }
+      if (!open) return null;
+      endOnLostAccess(bytes.stream, workspaceId, linkOpen);
+      return bytes;
     },
 
     async reclaimAttachments(now: Date): Promise<number> {

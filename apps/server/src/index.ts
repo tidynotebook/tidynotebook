@@ -160,7 +160,11 @@ export type {
 export { createMailTransport, noMailer } from './auth/mail.ts';
 export { bootstrapOwner, type BootstrapResult } from './cli/bootstrap.ts';
 export { recoverAccount, type RecoveryResult } from './cli/recover-account.ts';
-export { inviteAccount, type InviteResult } from './cli/invite-account.ts';
+export {
+  inviteAccount,
+  main as inviteAccountCommand,
+  type InviteResult,
+} from './cli/invite-account.ts';
 export { promoteAccount } from './cli/promote-account.ts';
 export { defaultNoticeBounds, type NoticeBounds } from './notices/bounds.ts';
 export { syncNoticesProtocol } from './routes/sync-notices.ts';
@@ -216,5 +220,20 @@ export { createSearchHandlers } from './routes/search.ts';
 export { emailPalettes } from './auth/email-template.ts';
 
 export { createLiveCluster } from './notices/live-cluster.ts';
+export { consentAwareNoticeAccess } from './auth/actor.ts';
 export { liveBounds } from './notices/live-bounds.ts';
 export { createLiveRelaySeal } from './auth/seal.ts';
+export {
+  analyticsOffRecorder,
+  createAnalyticsRecorder,
+  type Analytics,
+  type CaptureContext,
+  type RecorderOptions,
+} from './analytics/recorder.ts';
+export type { AnalyticsSink, OutgoingEvent } from './analytics/sinks.ts';
+export { pseudonymOf } from './analytics/pseudonym.ts';
+export { signInReporter } from './analytics/observer.ts';
+export {
+  AttemptCounters,
+  databaseAttemptCounter,
+} from './plugins/attempt-store.ts';

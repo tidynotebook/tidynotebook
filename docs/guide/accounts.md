@@ -100,6 +100,20 @@ exist, each person accepts them:
   before the notes open.
 - A person who does not accept can export their notes, delete their account,
   or sign out.
+- The server enforces this too. Until a person accepts, their browser session
+  can only read the account, accept the documents, export, sign out, end
+  sessions, remove API keys and connected apps, open the billing portal and
+  delete the account. Every other request gets a `403` answer with the code
+  `consent_required`. The open application still gets its change notices, but
+  it cannot join or edit a note together with others. A person who is in such
+  a note leaves it within a few seconds after a new version.
+- API keys and connected apps that a person made before the new version keep
+  their access. To make a new API key or connect a new app, the person must
+  accept the current version first. An app that asks for access again in that
+  time gets no access: the browser opens the application, which asks for
+  consent. After that, the person starts the connection again in the app.
+- This includes you. After you save both documents or a new version, accept
+  them before you change other settings.
 
 To add a document:
 

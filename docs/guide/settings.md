@@ -43,6 +43,24 @@ name and select **Save name**.
 The **Email** row shows the address that you sign in with. You cannot change
 it here.
 
+## Start view
+
+Open **General** and select **Open first** to choose what the app shows when
+you open it: **Today in Tasks**, **Today's daily note** or **All notes**. The
+choice belongs to your account. If you open the app with the address of a note
+or of another page, that page opens instead. The date of today's note comes from
+the account time zone.
+
+An account that never made this choice opens **Today** in Tasks. It also keeps
+the older **Open today's note when the app opens** choice of each workspace.
+
+## Time zone
+
+**Time zone** is on **General**. **Set time zone automatically** uses the time
+zone of the device when you open the app or return to it. Turn it off to
+choose a time zone yourself. Task deadlines and the note of today use this
+time zone.
+
 ## Appearance
 
 Open **Appearance and editor** to change how the application looks. The
@@ -72,11 +90,6 @@ workspaces in Today, Upcoming and Assigned.
 ## Reminders
 
 Choose an **Automatic reminder** for tasks that have a deadline time.
-
-## Time zone
-
-**Set time zone automatically** uses the time zone of the device when you
-open the app or return to it. Turn it off to choose a time zone yourself.
 
 ## Channels
 
@@ -117,6 +130,9 @@ the workspace menu if they have another workspace.
 
 ## Daily notes
 
+To open the note of today when the app opens, set **Open first** on
+**General** to **Today's daily note**.
+
 These settings apply to the workspace that you have open, and they follow you
 to every device. See [Daily notes](daily-notes.md) for the date tokens and the
 placeholders.
@@ -124,8 +140,6 @@ placeholders.
 - **Template** opens a searchable list from the Templates folder, with a preview.
   **No template** starts an empty note. A current template outside this folder
   stays available until you change it.
-- **Open today's note when the app opens** opens the note of today when the
-  application starts on the list of notes.
 - **Folder** is the folder of the daily notes. Leave it empty to keep them at
   the top of the workspace.
 - **Name format** makes the name of each note from date tokens. A slash makes
@@ -138,9 +152,9 @@ format cannot make a name, the form says what to change.
 
 ## Templates
 
-**Templates folder** is the folder that holds your templates. **New note from
-template** and **Insert from template** in
-the command palette lists the notes in this folder and in its subfolders. The
+**Templates folder** is the folder that holds your templates. **Insert from
+template** in the command palette lists the notes in this folder and in its
+subfolders. The
 line under the field states how many templates the folder holds.
 
 This setting applies to the workspace that you have open, and it follows you to

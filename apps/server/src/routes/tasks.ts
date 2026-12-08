@@ -21,7 +21,7 @@ import {
   unwrapDomain,
 } from '../plugins/problem.ts';
 import { readProperty } from '../values.ts';
-import { readOptionalText, readText } from './files.ts';
+import { readOptionalText, readText, replayMark } from './files.ts';
 
 type TaskWriteOperation =
   | 'createTask'
@@ -166,7 +166,12 @@ function taskQuery(query: unknown) {
   } satisfies TaskListQuery;
 }
 function json(body: unknown): HandlerResult {
-  return { status: 200, mediaType: 'application/json', body };
+  return {
+    status: 200,
+    mediaType: 'application/json',
+    body,
+    ...replayMark(body),
+  };
 }
 
 export function createTaskHandlers(store: WorkspaceStore): HandlerMap {

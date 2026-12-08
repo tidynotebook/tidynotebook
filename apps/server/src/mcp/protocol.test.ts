@@ -45,6 +45,7 @@ await test('Bearer discovery and token refusal have distinct challenges', async 
     attempts: {
       count: () => assert.fail('A refusal must not count as a grant call.'),
       read: () => assert.fail('A refusal must not read a grant counter.'),
+      admit: () => assert.fail('A refusal must not admit an attempt.'),
     },
   });
   app.get('/mcp', async (request, reply) => {
@@ -93,6 +94,7 @@ await test('both MCP protocols advertise icons from the configured HTTPS origin'
         attempts: {
           count: () => ({ current: 1, ttl: 1_000 }),
           read: () => assert.fail('Discovery does not read a grant counter.'),
+          admit: () => assert.fail('Discovery does not admit an attempt.'),
         },
         tools: [],
       });
@@ -217,6 +219,35 @@ await test('the exact registered handler refuses a write before tool or contract
   );
   assert.equal(executions, 0);
   assert.equal(contractCalls, 0);
+});
+
+await test('the tool listener hears the privacy choice of the MCP request', async () => {
+  const heard: [string, string, boolean][] = [];
+  const tool: McpTool = {
+    definition: { name: 'test_read', inputSchema: { type: 'object' } },
+    scope: 'notes:read',
+    operations: ['listWorkspaces'],
+    run: () => Promise.resolve({ content: [] }),
+  };
+  for (const doNotTrack of [true, false]) {
+    const handler = createToolHandler(
+      { ...grant, scopes: ['notes:read'] },
+      [tool],
+      () => Promise.resolve({ status: 200, body: {} }),
+      (_accountId, name, outcome, choice) => {
+        heard.push([name, outcome, choice]);
+      },
+      doNotTrack,
+    );
+    await handler({
+      method: 'tools/call',
+      params: { name: 'test_read', arguments: {} },
+    });
+  }
+  assert.deepEqual(heard, [
+    ['test_read', 'ok', true],
+    ['test_read', 'ok', false],
+  ]);
 });
 
 await test('all registered note and task handlers send no notification before or with their result', async (t) => {

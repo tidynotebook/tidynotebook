@@ -28,7 +28,9 @@ import type { ReaderRefusalCause, UsageMeter } from '@notesapp/core';
 import {
   applyEnvironmentPolicy,
   createUsageMeter,
+  consentPendingKeeps,
   lockedAccountKeeps,
+  readConsent,
 } from '@notesapp/core';
 import type { OperationId } from '@notesapp/api-contract';
 import {
@@ -64,11 +66,15 @@ import {
   createAuthProtocol,
 } from './auth/better-auth.ts';
 import {
+  accountNeedsConsent,
+  consentAwareNoticeAccess,
   createIdentityAdapter,
   inToolDelegation,
   refuseLocked,
   requestActor,
+  type ConsentAccess,
 } from './auth/actor.ts';
+import { openConsentWatch } from './auth/consent-watch.ts';
 import {
   createNotificationJobs,
   startNotificationJobs,
@@ -100,6 +106,7 @@ import {
   openObjectStore,
   openNotificationWork,
   openWorkspaceStore,
+  setPoolObserver,
   type ListenerSchedule,
   type ObjectStoreSettings,
 } from '@notesapp/storage-server';
@@ -108,6 +115,7 @@ import {
   createProblem,
   problemMediaType,
   storageRetryAfterSeconds,
+  unwrapDomain,
   AttemptsExceededError,
 } from './plugins/problem.ts';
 import {
@@ -131,7 +139,7 @@ import {
 import {
   attachRequestLogging,
   problemInstance,
-  redactUrl,
+  routeTemplate,
 } from './request-log.ts';
 import { createAttachmentCleanup } from './jobs/attachment-cleanup.ts';
 import {
@@ -143,7 +151,28 @@ import { createPublicationCleanup } from './jobs/publication-cleanup.ts';
 import { createAccountRemoval } from './jobs/account-removal.ts';
 import { createTrialExpiry } from './jobs/trials.ts';
 import { createSyncCleanup } from './jobs/sync-cleanup.ts';
+import {
+  createWorkspaceErasure,
+  workspaceErasureIntervalMs,
+} from './jobs/workspace-erasure.ts';
+import { runMaintenanceJob } from './jobs/maintenance-run.ts';
 import { createServerLogger, errorName } from './logging.ts';
+import { createAnalytics, laterLogger } from './analytics/index.ts';
+import { telemetry } from './telemetry.ts';
+import {
+  attachLogContext,
+  currentLogContext,
+  requestChildLogger,
+  requestLogContext,
+  setProcessLogContext,
+  withJobContext,
+} from './log-context.ts';
+import {
+  analyticsOperationObserver,
+  signInReporter,
+  toolCallListener,
+} from './analytics/observer.ts';
+import type { Analytics } from './analytics/recorder.ts';
 import {
   linkPreviewBlock,
   linkPreviewCardHref,
@@ -331,6 +360,11 @@ function applicationShellOf(
 export type AppOptions = {
   /** Internal test composition. The production registry has no injected rows. */
   readonly mcpTools?: readonly McpTool[];
+  /**
+   * The product analytics recorder. Each successful operation of a signed
+   * in actor reports its events to it. Absent means analytics is off.
+   */
+  readonly analytics?: Analytics;
   /** One handler per contract operation id. */
   readonly handlers: HandlerMap;
   /** Injected safe CIMD transport for protocol integration tests. */
@@ -442,8 +476,6 @@ export async function createAppWithHandlers(
               }) => ({
                 method:
                   typeof request.method === 'string' ? request.method : '',
-                url:
-                  typeof request.url === 'string' ? redactUrl(request.url) : '',
                 hostname:
                   typeof request.hostname === 'string' ? request.hostname : '',
               }),
@@ -480,6 +512,7 @@ export async function createAppWithHandlers(
       ),
     },
     genReqId: (request) => requestId(request.headers['x-request-id']),
+    childLoggerFactory: requestChildLogger,
     // `./request-log.ts` writes the one request record of this server, so the
     // framework writes none of its own. The top level `disableRequestLogging`
     // option that used to say this is deprecated in Fastify 5 and goes in
@@ -499,7 +532,29 @@ export async function createAppWithHandlers(
   });
   const logger = createServerLogger(app.log);
 
+  setProcessLogContext({
+    release: config.hostedPlanWriterIdentity.buildCommit ?? undefined,
+  });
+  attachLogContext(app);
   attachRequestLogging(app);
+  // Only a fault becomes a record. A query that succeeds writes nothing.
+  setPoolObserver({
+    checkout: (pool, waitMs, outcome) => {
+      if (outcome !== 'ok')
+        logger.emit('database.checkout_failed', {
+          pool,
+          waitMs: Math.round(waitMs),
+          cause: outcome,
+        });
+    },
+    queryStart: (pool) => (fault) => {
+      if (fault !== null)
+        logger.emit('database.query_failed', { pool, kind: fault });
+    },
+  });
+  app.addHook('onClose', async () => {
+    setPoolObserver(null);
+  });
 
   // One hook writes the security headers of every answer, including the ones
   // that the not-found handler, the error handler and a protocol adapter
@@ -735,11 +790,15 @@ export async function createAppWithHandlers(
     // `setErrorHandler` replaces Fastify's own error logging, so a fault that
     // the client never sees in detail would otherwise leave no trace at all.
     // Record server faults and storage outages under the caller's request id.
-    if (code === 'internal_error' || code === 'storage_unavailable')
-      logger.bind({ requestId: request.id }).emit('http.request.failed', {
-        operationId: id ?? null,
+    if (code === 'internal_error' || code === 'storage_unavailable') {
+      telemetry().reportFault(error, requestLogContext(request), {
+        method: request.method,
+        route: routeTemplate(request),
+      });
+      logger.bind(requestLogContext(request)).emit('http.request.failed', {
         errorName: errorName(error),
       });
+    }
     if (code === 'storage_unavailable')
       reply.header('retry-after', storageRetryAfterSeconds);
     if (await answerProtocolError(request, reply, status)) return;
@@ -872,6 +931,9 @@ export async function createAppWithHandlers(
     config.limits,
     usage === undefined ? undefined : countAnswer(usage, separateExports),
     config.mcpOrigin !== null,
+    options.analytics === undefined
+      ? undefined
+      : analyticsOperationObserver(options.analytics),
   );
   return app;
 }
@@ -1103,10 +1165,34 @@ async function composeApp(
         );
   const authPool = createAuthPool(config);
   opened.push(() => authPool.end());
+  // The notice gateway and analytics write to the instance log, which
+  // exists only after the app is built.
+  const noticeLog: { logger?: ReturnType<typeof createServerLogger> } = {};
+  const analytics = createAnalytics(config.analytics, {
+    allowed: (accountIds, read) =>
+      identity.usageAnalyticsAllowedAccounts(accountIds, read),
+    logger: laterLogger(noticeLog),
+  });
+  opened.push(() => analytics.close());
+  // The consent of an account to the current legal documents (record 0120).
+  const consent: ConsentAccess = {
+    documents: async () => (await settings.legal()).documents,
+    accepted: async (actor) => unwrapDomain(await readConsent(identity, actor)),
+  };
+  const consentWatch = openConsentWatch({
+    documents: () => consent.documents(),
+    intervalMs: 2000,
+  });
+  opened.push(() => Promise.resolve(consentWatch.close()));
   const authOptions: AuthOptions = {
     mail: strangerMail,
     allowSignUp: true,
     sessionAllowed: sessionAllowedBy(identity),
+    consentPending: async (authUserId) => {
+      const served = await identity.sessionStanding(authUserId);
+      return served === null || accountNeedsConsent(consent, served.accountId);
+    },
+    onSessionStarted: signInReporter(analytics, identity),
     log: (record) => sink.write?.(record),
     onBreachUnavailable: () => sink.breachUnavailable?.(),
     oauth: { attempts, pool: authPool },
@@ -1118,11 +1204,13 @@ async function composeApp(
   opened.push(() => auth.close());
   // The notice gateway of this process (record 0129). Its log sink is filled
   // once the instance exists, as the sinks above are.
-  const noticeLog: { logger?: ReturnType<typeof createServerLogger> } = {};
   const liveCluster = createLiveCluster({
     store: identity,
-    noticeAccess: (sessionId, accountId) =>
-      identity.noticeAccess(sessionId, accountId),
+    consentKey: consentWatch.key,
+    noticeAccess: consentAwareNoticeAccess(
+      (sessionId, accountId) => identity.noticeAccess(sessionId, accountId),
+      (accountId) => accountNeedsConsent(consent, accountId),
+    ),
     databaseUrl: config.databaseUrl,
     seal: createLiveRelaySeal(config.authSecret),
   });
@@ -1161,6 +1249,7 @@ async function composeApp(
     },
   });
   opened.push(() => gateway.close());
+  consentWatch.onChange(gateway.recheckAll);
   const adapter = createIdentityAdapter({
     auth: auth.auth,
     identity,
@@ -1174,16 +1263,20 @@ async function composeApp(
       windowMs: config.rateLimit.windowSeconds * 1000,
       max: config.rateLimit.max,
     },
+    consent,
   });
   const app: FastifyInstance = await createAppWithHandlers(config, {
     handlers: {
       ...createHandlers(config, probes, {
+        analytics,
+        attempts,
         channelProviders: notifications.providers,
         recordNotificationReceipt: (id) => notificationWork.recordReceipt(id),
         store: identity,
         settings,
         verifyPassword: (authUserId, password) =>
           passwordMatches(auth.auth, authUserId, password),
+        legalChanged: () => void consentWatch.refresh(),
         content,
         attachments,
         operator: identity,
@@ -1246,6 +1339,7 @@ async function composeApp(
         content,
         servedOrigins: config.servedOrigins,
         newAccount: config.accounts,
+        analytics,
         open: {
           mail: signUpMail,
           origin: config.origin,
@@ -1259,6 +1353,8 @@ async function composeApp(
           useChallenge: (digest, expiresAt) =>
             identity.useChallenge(digest, expiresAt),
           breached: auth.breached,
+          serialize: (key, run) =>
+            coordination.runRegistrationSerialized(key, run),
           clock: () => new Date(),
         },
       }),
@@ -1289,7 +1385,7 @@ async function composeApp(
         personal,
         (code) =>
           createServerLogger(request.log)
-            .bind({ requestId: request.id })
+            .bind(requestLogContext(request))
             .emit(
               code === 'unexpected'
                 ? 'welcome_note.failed'
@@ -1304,18 +1400,26 @@ async function composeApp(
         identity,
         attempts,
         app: () => app,
+        onToolCalled: toolCallListener(analytics),
         ...(options?.mcpTools === undefined ? {} : { tools: options.mcpTools }),
       }),
-      // A locked account keeps the identity operations of the library and
-      // not the change of its profile (record 0201).
+      // A locked account, and an account that needs consent, keep the
+      // identity operations of the library and not the change of the profile
+      // or a new agent grant (records 0120, 0201).
       createAuthProtocol(
         config,
         auth.auth,
         async (request) => {
           const id = request.routeOptions.config.operationId;
-          if (id === undefined || lockedAccountKeeps(id)) return;
-          const resolved = await adapter.resolveActor(request);
-          if (resolved !== null) refuseLocked(resolved.standing, id);
+          if (
+            id === undefined ||
+            (lockedAccountKeeps(id) && consentPendingKeeps(id))
+          )
+            return;
+          const resolved = await adapter.resolveSession(request);
+          if (resolved === null) return;
+          refuseLocked(resolved.standing, id);
+          await adapter.refuseWithoutConsent(resolved, id);
         },
         { pool: authPool, options: authOptions },
       ),
@@ -1334,6 +1438,7 @@ async function composeApp(
       : {}),
     attempts,
     usage,
+    analytics,
   });
   const logger = createServerLogger(app.log);
   noticeLog.logger = logger;
@@ -1341,6 +1446,7 @@ async function composeApp(
     logger.emit('published.refused', { cause });
   };
   const cleanupSync = createSyncCleanup(content);
+  const eraseWorkspaces = createWorkspaceErasure(identity, logger);
   const cleanupAttachments = createAttachmentCleanup(attachments);
   const cleanupObjects = createObjectCleanup(
     objects,
@@ -1378,7 +1484,8 @@ async function composeApp(
       | 'streams'
       | 'trials'
       | 'removals'
-      | 'oauth-clients';
+      | 'oauth-clients'
+      | 'workspace-erasure';
     readonly run: () => Promise<unknown>;
   }[] = [
     { name: 'sync', run: () => cleanupSync() },
@@ -1407,6 +1514,7 @@ async function composeApp(
     // A process that stopped without its drain leaves reservations that
     // expired (record 0129).
     { name: 'streams', run: () => coordination.pruneStreams() },
+    { name: 'workspace-erasure', run: eraseWorkspaces },
   ];
   if (!config.disableScheduledAccountRemoval) {
     jobs.push(
@@ -1420,15 +1528,32 @@ async function composeApp(
       run: () => expireOAuthClients(authPool),
     });
   const runCleanup = async (): Promise<void> => {
+    const runId = telemetry().checkIn('core-maintenance', 'in_progress');
+    let failed = false;
+    try {
+      await runCleanupJobs((failure) => {
+        failed = true;
+        telemetry().reportFault(failure, currentLogContext());
+      });
+    } finally {
+      telemetry().checkIn('core-maintenance', failed ? 'error' : 'ok', runId);
+    }
+  };
+  const runCleanupJobs = async (
+    reportFailure: (failure: unknown) => void,
+  ): Promise<void> => {
     for (const job of jobs) {
       if (cleanupStopped) return;
-      try {
-        await coordination.runExclusive(job.name, async () => {
-          if (!cleanupStopped) await job.run();
-        });
-      } catch {
-        logger.emit('maintenance.failed', { job: job.name });
-      }
+      await withJobContext(job.name, () =>
+        runMaintenanceJob(
+          job.name,
+          (run) => coordination.runExclusive(job.name, run),
+          job.run,
+          logger,
+          () => cleanupStopped,
+          reportFailure,
+        ),
+      );
     }
   };
   const cleanupTimer = setInterval(
@@ -1441,6 +1566,24 @@ async function composeApp(
     60 * 60 * 1000,
   );
   cleanupTimer.unref();
+  // A deleted workspace is hidden at once and erased soon after, so this
+  // job runs more often than the hourly cleanup.
+  let erasureRunning: Promise<unknown> | undefined;
+  const erasureTimer = setInterval(() => {
+    if (cleanupStopped || erasureRunning) return;
+    erasureRunning = withJobContext('workspace-erasure', () =>
+      runMaintenanceJob(
+        'workspace-erasure',
+        (run) => coordination.runExclusive('workspace-erasure', run),
+        eraseWorkspaces,
+        logger,
+        () => cleanupStopped,
+      ),
+    ).finally(() => {
+      erasureRunning = undefined;
+    });
+  }, workspaceErasureIntervalMs);
+  erasureTimer.unref();
   sink.breachUnavailable = (): void => {
     logger.emit('auth.breach_check_unavailable', {});
   };
@@ -1485,11 +1628,14 @@ async function composeApp(
     await closeWithLastWrite(
       async () => {
         cleanupStopped = true;
+        consentWatch.close();
         clearInterval(cleanupTimer);
+        clearInterval(erasureTimer);
         await Promise.all([
           (async () => {
             await cleanupObjects.close();
             await cleanupRunning;
+            await erasureRunning;
             await coordination.waitForArchiveDeletes();
           })(),
           (async () => {
@@ -1500,6 +1646,9 @@ async function composeApp(
             await notificationWork.close();
           })(),
         ]);
+        // The last analytics batch reads the choice of each account, so it
+        // leaves before the identity store closes.
+        await analytics.close();
         await auth.close();
         await authPool.end();
         await attachments.close();

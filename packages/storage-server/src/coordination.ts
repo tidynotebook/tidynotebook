@@ -7,12 +7,12 @@
  *
  * PostgreSQL already holds every other shared fact of the product, so it
  * holds these too. The counters live in `attempt_counters` and change through
- * `notesapp_count_attempt`, one statement that two processes cannot split. A
+ * `notesapp_count_attempt`, one statement that two processes cannot split,
+ * or through `notesapp_admit_attempts`, which locks its keys in one order. A
  * job runs under a session advisory lock that one process takes and the other
  * cannot, so one run happens once.
  */
 import { randomUUID } from 'node:crypto';
-import { addAbortListener } from 'node:events';
 import {
   actionsForRole,
   monthFirstDay,
@@ -38,6 +38,7 @@ import {
   poolSizes,
   restoreQueryWorkload,
   setQueryDeadline,
+  withSignalClient,
   setQueryWorkload,
 } from './pool.ts';
 import { storedUsageOf, usageArrays, usageSubjectOf } from './usage-rows.ts';
@@ -127,6 +128,14 @@ export type CoordinationHandle = MonthlyUsageStore & {
   countAttempt(key: string, windowMs: number): Promise<AttemptCount>;
   /** Answers the state of `key` without counting an attempt against it. */
   readAttempt(key: string, windowMs: number): Promise<AttemptCount>;
+  /**
+   * Counts one attempt against every key, or against none of them when one
+   * key is at its maximum. A refused admission writes no row.
+   */
+  admitAttempts(
+    limits: readonly { readonly key: string; readonly max: number }[],
+    windowMs: number,
+  ): Promise<{ readonly admitted: boolean; readonly ttl: number }>;
   /** Deletes the counters whose window started before `before`. */
   pruneAttempts(before: Date): Promise<number>;
   /**
@@ -145,6 +154,12 @@ export type CoordinationHandle = MonthlyUsageStore & {
    * `serialWaitTimeoutMs`.
    */
   runSerialized<T>(key: string, run: () => Promise<T>): Promise<T>;
+  /**
+   * Runs `run` while no other process registers the same address `key`, as
+   * `runSerialized` does, on a small pool of its own and in a lock space of
+   * its own.
+   */
+  runRegistrationSerialized<T>(key: string, run: () => Promise<T>): Promise<T>;
   /**
    * Claims the run of one daily job for one day in UTC, as `YYYY-MM-DD`, and
    * answers whether this call claimed it. One process of the installation
@@ -291,6 +306,65 @@ function serialLockName(key: string): string {
   return `notesapp:serial:${key}`;
 }
 
+/** The first key of every registration lock. */
+const registrationLockSpace = 'notesapp:address-registration';
+
+/**
+ * Runs `run` under one session advisory lock of a connection of `locks`. A
+ * session lock, as a job takes, so the work may run calls of its own outside
+ * this connection. The wait is bounded, and a process that dies frees the
+ * lock with its connection.
+ */
+async function serializedOn<T>(
+  locks: pg.Pool,
+  lock: string,
+  unlock: string,
+  parameters: readonly string[],
+  run: () => Promise<T>,
+): Promise<T> {
+  let client: pg.PoolClient;
+  try {
+    client = await locks.connect();
+  } catch (error) {
+    throw operational(error);
+  }
+  let failed = false;
+  let previous: ServerQueryLimits | undefined;
+  try {
+    try {
+      previous = await setQueryWorkload(client, 'importStart', false);
+    } catch (error) {
+      failed = true;
+      throw operational(error);
+    }
+    try {
+      await client.query(lock, [...parameters]);
+    } catch (error) {
+      failed = true;
+      const failure = operational(error);
+      throw failure.kind === 'timeout'
+        ? new CoordinationLockTimeoutError(failure)
+        : failure;
+    }
+    try {
+      return await run();
+    } finally {
+      try {
+        await client.query(unlock, [...parameters]);
+      } catch {
+        // Closing the session releases the lock without changing the result of the work.
+        failed = true;
+      }
+    }
+  } finally {
+    if (!failed)
+      await restoreQueryWorkload(client, previous, false).catch(() => {
+        failed = true;
+      });
+    client.release(failed);
+  }
+}
+
 async function renewArchiveReservation(
   client: pg.Pool | pg.PoolClient,
   id: string,
@@ -313,47 +387,13 @@ async function finishArchiveDeleteOn(
   ]);
 }
 
-async function withCoordinationClient<T>(
-  pool: pg.Pool,
-  run: (client: pg.PoolClient) => Promise<T>,
-  signal?: AbortSignal,
-): Promise<T> {
-  signal?.throwIfAborted();
-  let client: pg.PoolClient | undefined;
-  let discard = false;
-  const aborted = Promise.withResolvers<never>();
-  using _cancel =
-    signal &&
-    addAbortListener(signal, () => {
-      client?.release(true);
-      client = undefined;
-      aborted.reject(signal.reason);
-    });
-  const work = pool.connect().then((checkedOut) => {
-    if (signal?.aborted) {
-      checkedOut.release(true);
-      signal.throwIfAborted();
-    }
-    client = checkedOut;
-    return run(checkedOut);
-  });
-  try {
-    return await (signal ? Promise.race([work, aborted.promise]) : work);
-  } catch (error) {
-    discard = true;
-    throw error;
-  } finally {
-    client?.release(discard);
-  }
-}
-
 async function withJobLock<T>(
   pool: pg.Pool,
   key: string,
   run: () => Promise<T>,
   signal?: AbortSignal,
 ): Promise<T | undefined> {
-  return withCoordinationClient(
+  return withSignalClient(
     pool,
     async (client) => {
       const taken = await client.query<{ taken: boolean }>(
@@ -409,12 +449,20 @@ export function openCoordination(
   const archiveInactivityCleanup = options.archiveInactivityCleanup === true;
   const pool = openPool({
     connectionString: databaseUrl,
+    poolName: 'coordination',
     max: options.poolSize ?? poolSizes.coordination,
     connectionTimeoutMillis: defaultConnectionTimeoutMs,
   });
   const importLocks = openPool({
     connectionString: databaseUrl,
+    poolName: 'importLocks',
     max: options.poolSize ?? poolSizes.importLocks,
+    connectionTimeoutMillis: defaultConnectionTimeoutMs,
+    idleTimeoutMillis: 1000,
+  });
+  const registrationLocks = openPool({
+    connectionString: databaseUrl,
+    max: options.poolSize ?? poolSizes.registrationLocks,
     connectionTimeoutMillis: defaultConnectionTimeoutMs,
     idleTimeoutMillis: 1000,
   });
@@ -427,7 +475,7 @@ export function openCoordination(
   ): Promise<pg.QueryResult<Row>> {
     try {
       if (!deadline) return await pool.query<Row>(text, values);
-      return await withCoordinationClient(
+      return await withSignalClient(
         pool,
         async (client) => {
           await client.query('begin');
@@ -467,7 +515,7 @@ export function openCoordination(
     const owner = randomUUID();
     const values = [key, owner, archiveDeleteLeaseMs];
     const started = performance.now();
-    const acquired = await withCoordinationClient(
+    const acquired = await withSignalClient(
       pool,
       (client) =>
         client.query<{ held: boolean }>(
@@ -507,7 +555,7 @@ export function openCoordination(
     const renew = async () => {
       const renewalStarted = performance.now();
       try {
-        const result = await withCoordinationClient(
+        const result = await withSignalClient(
           pool,
           (client) =>
             client.query<{ held: boolean }>(
@@ -656,6 +704,22 @@ export function openCoordination(
       return countOf(result.rows);
     },
 
+    async admitAttempts(limits, windowMs) {
+      for (const { key } of limits) checkKey(key);
+      const result = await query<{ admitted: boolean; ttl_ms: number }>(
+        'select admitted, ttl_ms from notesapp_admit_attempts($1, $2, $3)',
+        [
+          limits.map(({ key }) => key),
+          limits.map(({ max }) => max),
+          Math.max(1, Math.round(windowMs)),
+        ],
+      );
+      const row = result.rows[0];
+      return row === undefined
+        ? { admitted: false, ttl: 0 }
+        : { admitted: row.admitted, ttl: row.ttl_ms };
+    },
+
     async pruneAttempts(before) {
       const result = await query<{ removed: number }>(
         'select notesapp_prune_attempts($1) as removed',
@@ -709,55 +773,27 @@ export function openCoordination(
 
     async runSerialized(key, run) {
       checkKey(key);
-      let client: pg.PoolClient;
-      try {
-        client = await importLocks.connect();
-      } catch (error) {
-        throw operational(error);
-      }
-      let failed = false;
-      let previous: ServerQueryLimits | undefined;
-      try {
-        // A session lock, as a job takes, so the work may run calls of its
-        // own outside this connection. The wait is bounded, and a process
-        // that dies frees the lock with its connection.
-        try {
-          previous = await setQueryWorkload(client, 'importStart', false);
-        } catch (error) {
-          failed = true;
-          throw operational(error);
-        }
-        try {
-          await client.query('select pg_advisory_lock(hashtext($1)::bigint)', [
-            serialLockName(key),
-          ]);
-        } catch (error) {
-          failed = true;
-          const failure = operational(error);
-          throw failure.kind === 'timeout'
-            ? new CoordinationLockTimeoutError(failure)
-            : failure;
-        }
-        try {
-          return await run();
-        } finally {
-          try {
-            await client.query(
-              'select pg_advisory_unlock(hashtext($1)::bigint)',
-              [serialLockName(key)],
-            );
-          } catch {
-            // Closing the session releases the lock without changing the result of the work.
-            failed = true;
-          }
-        }
-      } finally {
-        if (!failed)
-          await restoreQueryWorkload(client, previous, false).catch(() => {
-            failed = true;
-          });
-        client.release(failed);
-      }
+      return serializedOn(
+        importLocks,
+        'select pg_advisory_lock(hashtext($1)::bigint)',
+        'select pg_advisory_unlock(hashtext($1)::bigint)',
+        [serialLockName(key)],
+        run,
+      );
+    },
+
+    async runRegistrationSerialized(key, run) {
+      checkKey(key);
+      // A pool of its own, so sign-ups that wait for one address never take
+      // the connections of an import start. The two-key form keeps these
+      // locks apart from every single-key lock of the database.
+      return serializedOn(
+        registrationLocks,
+        'select pg_advisory_lock(hashtext($1), hashtext($2))',
+        'select pg_advisory_unlock(hashtext($1), hashtext($2))',
+        [registrationLockSpace, key],
+        run,
+      );
     },
 
     async reserveStream(id, accountId, tabId, ttlMs, limit) {
@@ -1021,7 +1057,11 @@ export function openCoordination(
     },
 
     async close() {
-      await Promise.all([pool.end(), importLocks.end()]);
+      await Promise.all([
+        pool.end(),
+        importLocks.end(),
+        registrationLocks.end(),
+      ]);
     },
   };
 }
