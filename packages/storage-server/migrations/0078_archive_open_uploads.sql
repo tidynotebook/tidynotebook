@@ -19,7 +19,7 @@ BEGIN
           OR i.indnatts <> 3
           OR ARRAY[pg_get_indexdef(i.indexrelid, 1, true), pg_get_indexdef(i.indexrelid, 2, true),
               pg_get_indexdef(i.indexrelid, 3, true)] <> ARRAY['workspace_id', 'account_id', 'import_id']
-          OR i.indoption::int2[] <> ARRAY[0, 0, 0]::int2[]
+          OR i.indoption::text <> '0 0 0'
           OR coalesce(pg_get_expr(i.indpred, i.indrelid, true), '') NOT IN ('NOT closed', '(NOT closed)'))) THEN
     RAISE EXCEPTION 'notesapp: drop the index archive_import_uploads_workspace_open, which is invalid or has another definition, and build it again';
   END IF;
