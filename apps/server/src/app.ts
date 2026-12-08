@@ -144,6 +144,7 @@ import { createTrialExpiry } from './jobs/trials.ts';
 import { createSyncCleanup } from './jobs/sync-cleanup.ts';
 import {
   createWorkspaceErasure,
+  runWorkspaceErasureTick,
   workspaceErasureIntervalMs,
 } from './jobs/workspace-erasure.ts';
 import { createServerLogger, errorName } from './logging.ts';
@@ -1431,20 +1432,14 @@ async function composeApp(
   let erasureRunning: Promise<unknown> | undefined;
   const erasureTimer = setInterval(() => {
     if (cleanupStopped || erasureRunning) return;
-    erasureRunning = withJobContext('workspace-erasure', async () => {
-      const started = performance.now();
-      try {
-        await coordination.runExclusive('workspace-erasure', async () => {
-          if (!cleanupStopped) await eraseWorkspaces();
-        });
-        logger.emit('maintenance.completed', {
-          job: 'workspace-erasure',
-          durationMs: Math.round(performance.now() - started),
-        });
-      } catch {
-        logger.emit('maintenance.failed', { job: 'workspace-erasure' });
-      }
-    }).finally(() => {
+    erasureRunning = withJobContext('workspace-erasure', () =>
+      runWorkspaceErasureTick(
+        (run) => coordination.runExclusive('workspace-erasure', run),
+        eraseWorkspaces,
+        logger,
+        () => cleanupStopped,
+      ),
+    ).finally(() => {
       erasureRunning = undefined;
     });
   }, workspaceErasureIntervalMs);

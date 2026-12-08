@@ -36,3 +36,29 @@ export function createWorkspaceErasure(
       },
     });
 }
+
+/**
+ * One timer tick of the erase job. `runExclusive` answers whether this
+ * process took the job lock. Only the process that ran reports the run, so
+ * the completion record of the job stays a liveness signal.
+ */
+export async function runWorkspaceErasureTick(
+  runExclusive: (run: () => Promise<void>) => Promise<boolean>,
+  erase: () => Promise<void>,
+  logger: Logger,
+  stopped: () => boolean,
+): Promise<void> {
+  const started = performance.now();
+  try {
+    const ran = await runExclusive(async () => {
+      if (!stopped()) await erase();
+    });
+    if (!ran) return;
+    logger.emit('maintenance.completed', {
+      job: 'workspace-erasure',
+      durationMs: Math.round(performance.now() - started),
+    });
+  } catch {
+    logger.emit('maintenance.failed', { job: 'workspace-erasure' });
+  }
+}
