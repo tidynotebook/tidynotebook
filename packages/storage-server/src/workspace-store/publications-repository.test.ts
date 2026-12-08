@@ -27,12 +27,17 @@ function occurrences(needle: string): number {
 
 await test('one query of this file answers a note', () => {
   assert.equal(
-    occurrences('.from(files)'),
+    occurrences('.from(files)') + occurrences('FROM files f'),
     2,
     'The repository reads the file table for a note and for an attachment, and nowhere else.',
   );
   assert.equal(
-    occurrences("eq(files.kind, 'note')"),
+    occurrences('.from(files)'),
+    1,
+    'The attachment query is the one Drizzle query over the file table.',
+  );
+  assert.equal(
+    occurrences("f.kind = 'note'") + occurrences("eq(files.kind, 'note')"),
     1,
     'One query answers a note, and it is the one that binds the scope.',
   );
@@ -47,7 +52,19 @@ await test('every query binds the workspace of the opened link', () => {
   assert.equal(
     occurrences('eq(files.workspaceId, open.link.workspaceId)'),
     occurrences('.from(files)'),
-    'A query over the file table names the workspace of the link that this transaction opened.',
+    'A Drizzle query over the file table names the workspace of the link that this transaction opened.',
+  );
+  assert.equal(
+    occurrences('WHERE f.workspace_id = $1'),
+    1,
+    'The note query binds the workspace as its first value.',
+  );
+  assert.equal(
+    occurrences(
+      'publicationNotes,\n      [\n        open.link.workspaceId,\n        ...scopeBound(open),',
+    ),
+    1,
+    'The first value of the note query is the workspace of the opened link, and the scope follows it.',
   );
 });
 

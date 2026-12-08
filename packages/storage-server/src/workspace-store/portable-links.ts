@@ -2,6 +2,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type pg from 'pg';
 import {
   type AcceptedInput,
   type DocumentService,
@@ -15,15 +16,9 @@ import {
   rewriteRelativeReferences,
   type ReferenceRewrite,
 } from '@notesapp/markdown';
+import { portableLinkSources } from '../key-lookup-queries.ts';
 import { noteTitle, searchableNote, searchTextRule } from '../search-text.ts';
-import {
-  contents,
-  files,
-  noteDocuments,
-  noteLinks,
-  revisions,
-  searchIndex,
-} from '../schema.ts';
+import { files, noteDocuments, noteLinks, searchIndex } from '../schema.ts';
 
 function markdownDigest(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
@@ -127,6 +122,7 @@ export async function updateAcceptedIndexes(
 /** Adds note revisions that keep portable links live after a path move. */
 export async function expandMovedReferences(
   db: NodePgDatabase,
+  client: pg.PoolClient,
   workspaceId: string,
   input: AcceptedInput,
   service: DocumentService,
@@ -171,36 +167,14 @@ export async function expandMovedReferences(
   const sourceRows =
     sourceIds.size === 0
       ? []
-      : await db
-          .select({
-            fileId: files.id,
-            path: files.path,
-            headRevisionId: files.headRevisionId,
-            text: contents.markdown,
-          })
-          .from(files)
-          .innerJoin(
-            revisions,
-            and(
-              eq(revisions.workspaceId, files.workspaceId),
-              eq(revisions.id, files.headRevisionId),
-            ),
-          )
-          .innerJoin(
-            contents,
-            and(
-              eq(contents.workspaceId, revisions.workspaceId),
-              eq(contents.digest, revisions.contentDigest),
-            ),
-          )
-          .where(
-            and(
-              eq(files.workspaceId, workspaceId),
-              eq(files.deleted, false),
-              eq(files.kind, 'note'),
-              inArray(files.id, [...sourceIds]),
-            ),
-          );
+      : (
+          await client.query<{
+            fileId: string;
+            path: string;
+            headRevisionId: string | null;
+            text: string | null;
+          }>(portableLinkSources, [workspaceId, [...sourceIds]])
+        ).rows;
   const rewritten: StoredRevisionInput[] = [];
   // The documents that this changeset writes, by file. A rewrite edits the
   // document that the changeset already accepted, so the two never disagree.

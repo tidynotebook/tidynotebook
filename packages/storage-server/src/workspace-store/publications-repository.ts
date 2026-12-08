@@ -21,7 +21,7 @@
  * The function answers no token digest and no password digest, so neither can
  * travel with the answer.
  */
-import { and, eq, inArray, isNotNull, like, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import {
   OperationalError,
   maxListedFiles,
@@ -33,7 +33,7 @@ import {
   type ReadingTicket,
 } from '@notesapp/core';
 import { extractAttachmentRefs } from '@notesapp/markdown';
-import { contents, files, readingTickets, revisions } from '../schema.ts';
+import { files, readingTickets, revisions } from '../schema.ts';
 import { isUuid } from './errors.ts';
 import {
   isSecretDigest,
@@ -43,6 +43,36 @@ import {
   type StoredPublication,
 } from './publication-row.ts';
 import type { PublicationSession } from './publication-transaction.ts';
+
+/**
+ * The live notes of one published link, in path order.
+ *
+ * $2 is the file of a note link and $3 the LIKE pattern of a folder link;
+ * $4 narrows the answer to one file. Each lookup is a LATERAL subquery on
+ * the full key, for the reason that key-lookup-queries.ts states. The
+ * integration tests check the plan of this exact text.
+ */
+export const publicationNotes = `SELECT f.id AS "fileId", f.path, f.deleted, r.id AS "revisionId",
+       f.updated_at AS "updatedAt", c.markdown AS text
+  FROM files f
+  CROSS JOIN LATERAL (
+    SELECT r.id, r.content_digest FROM revisions r
+    WHERE r.workspace_id = f.workspace_id AND r.id = f.head_revision_id
+    LIMIT 1
+  ) r
+  CROSS JOIN LATERAL (
+    SELECT c.markdown FROM contents c
+    WHERE c.workspace_id = f.workspace_id AND c.digest = r.content_digest
+      AND c.kind = 'markdown'
+    LIMIT 1
+  ) c
+  WHERE f.workspace_id = $1 AND f.kind = 'note' AND NOT f.deleted
+    AND f.head_revision_id IS NOT NULL
+    AND ($2::uuid IS NULL OR f.id = $2::uuid)
+    AND ($3::text IS NULL OR f.path LIKE $3::text)
+    AND ($4::uuid IS NULL OR f.id = $4::uuid)
+  ORDER BY f.path
+  LIMIT $5`;
 
 /** One note row of the scoped query, before it becomes a domain record. */
 type ScopedNoteRow = {
@@ -101,11 +131,13 @@ export function publicationsRepository(
     return open;
   };
 
-  /** The scope of one opened link, as one SQL condition. */
-  const scopeBound = (open: StoredPublication): SQL => {
-    if (open.scopeFileId !== null) return eq(files.id, open.scopeFileId);
+  /** The scope of one opened link: its file, or its folder as a LIKE pattern. */
+  const scopeBound = (
+    open: StoredPublication,
+  ): readonly [file: string | null, pattern: string | null] => {
+    if (open.scopeFileId !== null) return [open.scopeFileId, null];
     if (open.scopePrefix !== null)
-      return like(files.path, `${likeEscape(open.scopePrefix)}%`);
+      return [null, `${likeEscape(open.scopePrefix)}%`];
     throw new OperationalError(
       'unexpected',
       'Tidy Notebook: an opened published link states no scope.',
@@ -122,47 +154,20 @@ export function publicationsRepository(
    */
   const scopedNotes = async (
     open: StoredPublication,
-    narrow: SQL | undefined,
+    fileId: string | null,
     limit: number,
   ): Promise<readonly ScopedNoteRow[]> => {
     if (limit <= 0) return [];
-    return db
-      .select({
-        fileId: files.id,
-        path: files.path,
-        deleted: files.deleted,
-        revisionId: revisions.id,
-        updatedAt: files.updatedAt,
-        text: contents.markdown,
-      })
-      .from(files)
-      .innerJoin(
-        revisions,
-        and(
-          eq(revisions.workspaceId, files.workspaceId),
-          eq(revisions.id, files.headRevisionId),
-        ),
-      )
-      .innerJoin(
-        contents,
-        and(
-          eq(contents.workspaceId, revisions.workspaceId),
-          eq(contents.digest, revisions.contentDigest),
-        ),
-      )
-      .where(
-        and(
-          eq(files.workspaceId, open.link.workspaceId),
-          eq(files.kind, 'note'),
-          eq(files.deleted, false),
-          isNotNull(files.headRevisionId),
-          eq(contents.kind, 'markdown'),
-          scopeBound(open),
-          narrow,
-        ),
-      )
-      .orderBy(files.path)
-      .limit(Math.min(Math.trunc(limit), maxListedFiles));
+    const { rows } = await session.client.query<ScopedNoteRow>(
+      publicationNotes,
+      [
+        open.link.workspaceId,
+        ...scopeBound(open),
+        fileId,
+        Math.min(Math.trunc(limit), maxListedFiles),
+      ],
+    );
+    return rows;
   };
 
   /** The head revision of each attachment file of these stored paths. */
@@ -255,7 +260,7 @@ export function publicationsRepository(
       // An identifier of another shape names no note. It answers nothing, so
       // the reader takes the one refusal instead of a server problem.
       if (!isUuid(fileId)) return null;
-      const rows = await scopedNotes(open, eq(files.id, fileId), 1);
+      const rows = await scopedNotes(open, fileId, 1);
       const row = rows[0];
       if (row === undefined) return null;
       return { ...publishedNote(row), text: publishedText(row) };
@@ -266,7 +271,7 @@ export function publicationsRepository(
       limit: number,
     ): Promise<readonly PublishedNote[]> {
       const open = requireOpen(link);
-      const rows = await scopedNotes(open, undefined, limit);
+      const rows = await scopedNotes(open, null, limit);
       return rows.map(publishedNote);
     },
 
@@ -278,7 +283,7 @@ export function publicationsRepository(
       if (!isUuid(note.fileId)) return [];
       // The answer states what the current head names, so it reads the note
       // again through the one scoped query rather than trusting the record.
-      const rows = await scopedNotes(open, eq(files.id, note.fileId), 1);
+      const rows = await scopedNotes(open, note.fileId, 1);
       const row = rows[0];
       if (row === undefined) return [];
       const references = extractAttachmentRefs(publishedText(row), row.path);
