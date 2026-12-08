@@ -39,7 +39,7 @@ import {
   verificationRecoveryOf,
   verificationTitleOf,
 } from '../../lib/accounts.ts';
-import { problemCode } from '../../lib/problem-text.ts';
+import { problemCode, problemSentence } from '../../lib/problem-text.ts';
 import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
 import { solveChallenge } from '../../lib/proof-of-work.ts';
 import { consentTo } from '../../lib/legal.ts';
@@ -48,6 +48,7 @@ import { trialOffer } from '../../lib/trial.ts';
 import { AuthFrame } from './accounts.tsx';
 import { ConsentLabel } from './legal-links.tsx';
 import { AccountFeature } from './account-feature.tsx';
+import { TurnstileWidget } from './turnstile-widget.tsx';
 
 /** The one sentence of a verification link that opens nothing. */
 const invalidLink = 'This link no longer works.';
@@ -78,11 +79,22 @@ function SignUpForm({
   const [sentTo, setSentTo] = useState<string | null>(null);
   // The terms and the privacy notice, when the installation names them
   // (record 0120). The form links both and asks for consent.
-  const { legalDocuments: documents, newAccountTrialSeconds: trialSeconds } =
-    status;
+  const {
+    legalDocuments: documents,
+    newAccountTrialSeconds: trialSeconds,
+    turnstileSiteKey,
+  } = status;
   const [accepted, setAccepted] = useState(false);
+  // The token of the Turnstile widget works once (record 0261), so each
+  // sign-up that the form sends asks the widget for a new one.
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileRound, setTurnstileRound] = useState(0);
 
   const submit = async (): Promise<void> => {
+    if (turnstileSiteKey !== null && turnstileToken === null) {
+      setError(problemSentence('human_check_failed', null, null));
+      return;
+    }
     setBusy('checking');
     setError('');
     // The browser pays a short proof of work that this server issued, so a
@@ -103,10 +115,12 @@ function SignUpForm({
         email: email.trim(),
         password,
         proof: { challenge: challenge.data.challenge, solution },
+        ...(turnstileToken === null ? {} : { turnstileToken }),
         ...(documents === null ? {} : { consent: consentTo(documents) }),
       },
     });
     setBusy(null);
+    if (turnstileSiteKey !== null) setTurnstileRound((round) => round + 1);
     if (result.data === undefined) {
       if (hasEmailProblem(result.error)) {
         setEmailError('Enter an email address.');
@@ -251,6 +265,13 @@ function SignUpForm({
               )}
             </Stack>
           </Inset>
+        )}
+        {turnstileSiteKey === null ? null : (
+          <TurnstileWidget
+            siteKey={turnstileSiteKey}
+            round={turnstileRound}
+            onToken={setTurnstileToken}
+          />
         )}
         {error === '' ? null : <Notice tone="problem" message={error} />}
         <Button type="submit" disabled={busy !== null} className="w-full">

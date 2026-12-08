@@ -54,6 +54,7 @@ type Setup = {
     openRegistration: boolean;
     passwordReset: boolean;
     legalDocuments: LegalDocuments | null;
+    turnstileSiteKey: string | null;
   };
 };
 const setupRequests: ReturnType<typeof Promise.withResolvers<Setup>>[] = [];
@@ -104,6 +105,7 @@ function setup(): Setup {
       openRegistration,
       passwordReset,
       legalDocuments: legal,
+      turnstileSiteKey: null,
     },
   };
 }
@@ -119,6 +121,9 @@ const refresh = () => {
 };
 const recheck = () => {};
 const signOut = () => {};
+export function useTheme() {
+  return { resolved: 'light' as const };
+}
 export function useSession() {
   return {
     status: sessionStatus,

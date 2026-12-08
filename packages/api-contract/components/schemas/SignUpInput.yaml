@@ -26,6 +26,14 @@ properties:
     allOf:
       - $ref: './SignUpProof.yaml'
     description: The proof of work of this sign-up (record 0115).
+  turnstileToken:
+    type: string
+    minLength: 1
+    maxLength: 2048
+    description: >-
+      The token of the Cloudflare Turnstile widget. It is required when the
+      setup state names a Turnstile site key (record 0261), and the server
+      ignores it when the installation has no Turnstile check.
   consent:
     allOf:
       - $ref: './ConsentInput.yaml'
