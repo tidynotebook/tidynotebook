@@ -188,7 +188,9 @@ export async function limitAccountTo(
     const rows = await session.query<{ used: string; limit_bytes: string }>(
       `select coalesce((select sum(u.bytes_used) from workspace_usage u
                           join memberships m on m.workspace_id = u.workspace_id
-                         where m.account_id = a.id and m.role = 'owner'), 0)::text
+                          join workspaces w on w.id = u.workspace_id
+                         where m.account_id = a.id and m.role = 'owner'
+                           and w.deleting_at is null), 0)::text
                 as used,
               a.limit_bytes::text as limit_bytes
          from accounts a where a.id = $1`,

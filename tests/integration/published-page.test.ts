@@ -1135,12 +1135,13 @@ await test('the hourly run removes a record that stopped', async () => {
 
 await test('the retention run adds no second scheduler and no timer', async () => {
   // Plan 007 item 29. The run is one job file that the hourly run of the
-  // composition calls, so the process still holds one timer.
+  // composition calls. The only other timer is the workspace erasure.
   const source = await readFile(
     resolve(root, 'apps/server/src/app.ts'),
     'utf8',
   );
-  assert.equal(source.split('setInterval(').length - 1, 1);
+  assert.equal(source.split('setInterval(').length - 1, 2);
+  assert.ok(source.includes('const erasureTimer = setInterval('));
   assert.ok(source.includes('cleanupPublications()'));
   const job = await readFile(
     resolve(root, 'apps/server/src/jobs/publication-cleanup.ts'),

@@ -544,7 +544,8 @@ await test('one erase batch of open imports finishes under the standard limit', 
     await session.query(
       `insert into archive_import_uploads (workspace_id, account_id, import_id, session_id)
         select $1, $2, gen_random_uuid(), 'session-' || n from generate_series(1, $3) n`,
-      [doomed, accountId, defaultWorkspaceErasureOptions.batchRows],
+      // The delete request stops the first 16 imports itself.
+      [doomed, accountId, defaultWorkspaceErasureOptions.batchRows + 16],
     );
   } finally {
     await session.close();
