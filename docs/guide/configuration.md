@@ -186,6 +186,24 @@ gives each of them a default value.
 The attempt limit counts the attempts of one client at the screens and actions
 that a stranger can reach, such as setup, sign-in and sign-up.
 
+Each route below has a limit of its own. An empty value keeps
+`NOTESAPP_RATE_LIMIT_MAX` in `NOTESAPP_RATE_LIMIT_WINDOW_S`, so an installation
+that sets none keeps one limit. A public installation can set lower values for
+sign-up, sign-in and password reset. Over a limit, the server answers 429.
+
+| Setting                                       | What it does                                                                                                                                                                  |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NOTESAPP_SIGNUP_RATE_LIMIT_MAX`              | How many sign-ups, sign-up checks and verification links one client address, or one IPv6 /64 prefix, sends in one window.                                                     |
+| `NOTESAPP_SIGNUP_RATE_LIMIT_WINDOW_S`         | The window of the sign-up limit, in seconds.                                                                                                                                  |
+| `NOTESAPP_SIGNIN_RATE_LIMIT_MAX`              | How many sign-in attempts one client address makes in one window.                                                                                                             |
+| `NOTESAPP_SIGNIN_RATE_LIMIT_WINDOW_S`         | The window of the sign-in limit, in seconds.                                                                                                                                  |
+| `NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_MAX`      | How many sign-in attempts name one account address in one window, from all client addresses together. Empty sets no such limit.                                               |
+| `NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S` | The window of the account sign-in limit, in seconds. It needs the maximum.                                                                                                    |
+| `NOTESAPP_PASSWORD_RESET_RATE_LIMIT_MAX`      | How many password reset requests one client address makes in one window.                                                                                                      |
+| `NOTESAPP_PASSWORD_RESET_RATE_LIMIT_WINDOW_S` | The window of the password reset limit, in seconds.                                                                                                                           |
+| `NOTESAPP_ADDRESS_MAIL_LIMIT_MAX`             | How many messages that a person with no session causes go to one address in one window: a verification link, a notice of a repeated sign-up and a password reset. Empty is 3. |
+| `NOTESAPP_ADDRESS_MAIL_LIMIT_WINDOW_S`        | The window of the mail limit of one address, in seconds. Empty is 3600.                                                                                                       |
+
 ## Stopping the server
 
 | Setting                         | What it does                                                                                                                                                        |

@@ -32,7 +32,7 @@
  *   * SMTP password recovery when a transport is configured, and the operator
  *     recovery command when none is.
  */
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { betterAuth, type BetterAuthPlugin } from 'better-auth';
 import {
@@ -61,6 +61,7 @@ import {
   oauthConsentScopeAllowed,
   isOperationalError,
   OperationalError,
+  normalizeEmail,
   passwordBounds,
   productName,
 } from '@notesapp/core';
@@ -225,6 +226,11 @@ export type AuthLogRecord = {
 export type AuthOptions = {
   /** Test transport, or the pinned safe Node CIMD transport. */
   readonly oauthFetch?: ClientMetadataResourceFetch;
+  /**
+   * The shared counters of the installation. A sign-in counts against the
+   * account that it names here. A test that leaves it out has no such limit.
+   */
+  readonly attempts?: AttemptCounter;
   /** The shared counters and the identity pool, when MCP is enabled. */
   readonly oauth?: {
     readonly attempts: AttemptCounter;
@@ -450,6 +456,18 @@ export const cloudflareTurnstileVerify: TurnstileVerify = async (query) => {
   }
 };
 
+/** The code of the refusal of a sign-in over the limit of its account. */
+export const signInAccountLimitCode = 'SIGN_IN_ACCOUNT_LIMIT';
+
+/** The address that a sign-in names, in the stored form, or `null`. */
+function signInEmailOf(body: unknown): string | null {
+  if (body === null || typeof body !== 'object') return null;
+  const fields: Record<string, unknown> = Object.fromEntries(
+    Object.entries(body),
+  );
+  return typeof fields.email === 'string' ? normalizeEmail(fields.email) : null;
+}
+
 /** The new password of one request of the library, when it carries one. */
 function newPasswordOf(body: unknown): string | null {
   if (body === null || typeof body !== 'object') return null;
@@ -520,6 +538,26 @@ function buildAuth(
     pending.add(settled);
   };
   const breached = breachGuard(config, options);
+  // The limit of the client address does not stop guesses at one account
+  // from many addresses, so a sign-in also counts against the account that
+  // it names. The key holds a digest of the address and not the address.
+  const accountLimit = config.rateLimit.routes.signInAccount;
+  const limitSignInAccount = async (body: unknown): Promise<void> => {
+    const attempts = options.attempts;
+    const email = signInEmailOf(body);
+    if (accountLimit === null || attempts === undefined || email === null)
+      return;
+    const attempt = await attempts.count(
+      `signin-account:${createHash('sha256').update(email).digest('hex')}`,
+      accountLimit.windowSeconds * 1000,
+      Date.now(),
+    );
+    if (attempt.current > accountLimit.max)
+      throw APIError.from('TOO_MANY_REQUESTS', {
+        message: 'Too many sign-in attempts were made for this account.',
+        code: signInAccountLimitCode,
+      });
+  };
   const secure = config.origin.startsWith('https://');
   const logging = authLogLevel(config.logLevel);
   const sink = options.log;
@@ -665,10 +703,17 @@ function buildAuth(
       // survives a restart (record 0121). The table belongs to the identity
       // role, as the other tables of this library do.
       storage: 'database',
+      // Each route that a stranger uses to guess a password or to cause a
+      // message has a limit of its own. An installation that sets none
+      // keeps the shared limit (`config.ts`).
       customRules: {
         '/sign-in/*': {
-          window: config.rateLimit.windowSeconds,
-          max: config.rateLimit.max,
+          window: config.rateLimit.routes.signIn.windowSeconds,
+          max: config.rateLimit.routes.signIn.max,
+        },
+        '/request-password-reset': {
+          window: config.rateLimit.routes.passwordReset.windowSeconds,
+          max: config.rateLimit.routes.passwordReset.max,
         },
         '/sign-up/*': {
           window: config.rateLimit.windowSeconds,
@@ -745,10 +790,12 @@ function buildAuth(
       },
     },
     hooks: {
-      // A new password is checked before the library hashes it. The route of
-      // sign-up is not mounted, so this reaches the one registration path,
-      // the reset of a password, and a later change of one.
+      // A sign-in counts against the account that it names. A new password
+      // is checked before the library hashes it. The route of sign-up is not
+      // mounted, so this reaches the one registration path, the reset of a
+      // password, and a later change of one.
       before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === '/sign-in/email') await limitSignInAccount(ctx.body);
         if (!newPasswordPaths.has(ctx.path)) return;
         const password = newPasswordOf(ctx.body);
         if (password === null) return;

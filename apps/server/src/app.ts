@@ -254,13 +254,6 @@ import {
 } from './usage/writes.ts';
 
 /**
- * How many messages one address takes in an hour from a person with no
- * session: a sign-up, a repeated sign-up and a password reset (records 0114
- * and 0141).
- */
-const strangerMailsPerHour = 3;
-
-/**
  * The address of one request, as a problem body repeats it.
  *
  * The query goes, so a reading ticket and a search term never reach a body,
@@ -1181,10 +1174,10 @@ async function composeApp(
       (
         await attempts.count(
           `stranger-mail:${address}`,
-          60 * 60 * 1000,
+          config.rateLimit.routes.addressMail.windowSeconds * 1000,
           Date.now(),
         )
-      ).current <= strangerMailsPerHour,
+      ).current <= config.rateLimit.routes.addressMail.max,
   );
   const signUpMail =
     config.accounts.planLimits == null
@@ -1227,6 +1220,7 @@ async function composeApp(
     onSessionStarted: signInReporter(analytics, identity),
     log: (record) => sink.write?.(record),
     onBreachUnavailable: () => sink.breachUnavailable?.(),
+    attempts,
     oauth: { attempts, pool: authPool },
     ...(options?.oauthFetch === undefined
       ? {}

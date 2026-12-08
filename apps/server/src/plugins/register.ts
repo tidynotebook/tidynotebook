@@ -578,6 +578,16 @@ function throttleGroup(id: OperationId): string | null {
   return null;
 }
 
+/** The limit of one attempt group: its own one, or the shared one. */
+function groupLimit(
+  group: string | null,
+  rateLimit: Parameters<typeof registerOperations>[4],
+): { readonly windowSeconds: number; readonly max: number } {
+  if (group === 'signup' && rateLimit.routes !== undefined)
+    return rateLimit.routes.signUp;
+  return rateLimit;
+}
+
 /**
  * The groups that count an IPv6 caller by its /64 prefix, because one host
  * of IPv6 can draw a new address for each attempt (records 0115 and 0119).
@@ -638,6 +648,10 @@ export function registerOperations(
   rateLimit: {
     readonly windowSeconds: number;
     readonly max: number;
+    /** The limit of the `signup` group, when it differs from the one above. */
+    readonly routes?: {
+      readonly signUp: { readonly windowSeconds: number; readonly max: number };
+    };
   },
   limits: RouteBodyLimits,
   answered?: AnswerHook,
@@ -869,8 +883,10 @@ export function registerOperations(
           : {
               rateLimit: {
                 groupId: throttleGroup(operation.id) ?? '',
-                max: rateLimit.max,
-                timeWindow: rateLimit.windowSeconds * 1000,
+                max: groupLimit(throttleGroup(operation.id), rateLimit).max,
+                timeWindow:
+                  groupLimit(throttleGroup(operation.id), rateLimit)
+                    .windowSeconds * 1000,
                 ...(prefixGroups.has(throttleGroup(operation.id) ?? '')
                   ? {
                       keyGenerator: (request: FastifyRequest) =>
