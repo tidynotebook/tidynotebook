@@ -227,7 +227,7 @@ jobs:
           package-manager-cache: false
       - uses: docker/setup-docker-action@3f1ab1ab0e29231562e4db4ca600c1a49653bac6 # v5.7.0
         with:
-          version: v28.0.4
+          version: v29.10.1
           daemon-config: '{"features":{"containerd-snapshotter":true}}'
       - uses: ./.github/actions/cache-runtime # zizmor: ignore[self-repository]
       - name: Build native arm64 image
