@@ -23,10 +23,12 @@ import { relative, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import Fastify, { LogController } from 'fastify';
 import rateLimit from '@fastify/rate-limit';
+import type pg from 'pg';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ReaderRefusalCause, UsageMeter } from '@notesapp/core';
 import {
   applyEnvironmentPolicy,
+  canonicalEmail,
   createUsageMeter,
   consentPendingKeeps,
   lockedAccountKeeps,
@@ -61,10 +63,16 @@ import type {
 import { answerProtocolError, registerOperations } from './plugins/register.ts';
 import type { AuthLogRecord, AuthOptions } from './auth/better-auth.ts';
 import {
+  cloudflareTurnstileVerify,
   createAuth,
   createAuthPool,
   createAuthProtocol,
 } from './auth/better-auth.ts';
+import {
+  turnstilePasses,
+  type TurnstileConfig,
+  type TurnstileVerify,
+} from './auth/turnstile.ts';
 import {
   accountNeedsConsent,
   consentAwareNoticeAccess,
@@ -107,6 +115,7 @@ import {
   openNotificationWork,
   openWorkspaceStore,
   setPoolObserver,
+  canonicalAddressUsers,
   type ListenerSchedule,
   type ObjectStoreSettings,
 } from '@notesapp/storage-server';
@@ -120,6 +129,7 @@ import {
 } from './plugins/problem.ts';
 import {
   baseSecurityHeaders,
+  turnstileWidgetOrigin,
   type PublishedPageAssets,
 } from './plugins/security-headers.ts';
 import {
@@ -247,13 +257,6 @@ import {
 } from './usage/writes.ts';
 
 /**
- * How many messages one address takes in an hour from a person with no
- * session: a sign-up, a repeated sign-up and a password reset (records 0114
- * and 0141).
- */
-const strangerMailsPerHour = 3;
-
-/**
  * The address of one request, as a problem body repeats it.
  *
  * The query goes, so a reading ticket and a search term never reach a body,
@@ -331,6 +334,11 @@ function linkPreviewOf(
   return card === null ? null : linkPreviewBlock(config.origin, card);
 }
 
+/** The widget origins of the shell policy of this configuration. */
+function widgetOriginsOf(config: ServerConfig): readonly string[] {
+  return config.turnstile === null ? [] : [turnstileWidgetOrigin];
+}
+
 /**
  * The application shell of one start, or `null` when the server answers the
  * built `index.html` from disk.
@@ -353,7 +361,12 @@ function applicationShellOf(
     throw new ApplicationShellError(
       'names a link preview, but assets/ holds no single card. Build the web application again.',
     );
-  return prepareApplicationShell(html, linkPreviewPlaceholder, block);
+  return prepareApplicationShell(
+    html,
+    linkPreviewPlaceholder,
+    block,
+    widgetOriginsOf(config),
+  );
 }
 
 /** Everything that a deployment or a test supplies besides configuration. */
@@ -369,6 +382,8 @@ export type AppOptions = {
   readonly handlers: HandlerMap;
   /** Injected safe CIMD transport for protocol integration tests. */
   readonly oauthFetch?: AuthOptions['oauthFetch'];
+  /** Injected siteverify transport for Turnstile integration tests. */
+  readonly turnstileVerify?: TurnstileVerify;
   /** Resolves the actor of an operation that declares a security scheme. */
   readonly identity?: IdentityResolver;
   /** Destination of the structured log, for tests that read log records. */
@@ -740,6 +755,7 @@ export async function createAppWithHandlers(
             return sendStaticFile(request, reply, {
               filePath: targetPath,
               relativePath: relative(webDist, targetPath).split(sep).join('/'),
+              widgetOrigins: widgetOriginsOf(config),
             });
           }
         }
@@ -755,6 +771,7 @@ export async function createAppWithHandlers(
             return sendStaticFile(request, reply, {
               filePath: indexPath,
               relativePath: 'index.html',
+              widgetOrigins: widgetOriginsOf(config),
             });
         }
       }
@@ -991,6 +1008,35 @@ export async function closeOpened(
   }
 }
 
+/** The Turnstile check of a sign-up, or `null` when it is off (record 0261). */
+function humanCheckOf(
+  config: TurnstileConfig | null,
+  verify: TurnstileVerify,
+): ((token: string | null, clientAddress: string) => Promise<boolean>) | null {
+  if (config === null) return null;
+  return (token, clientAddress) =>
+    turnstilePasses(config, token, clientAddress, verify);
+}
+
+/**
+ * The address of an account whose canonical form is the one of `email`,
+ * other than `email` itself, or `null`. A pending identity user counts for
+ * nothing, because no account links it.
+ */
+async function canonicalOwnerOf(
+  pool: pg.Pool,
+  identity: { accountOf(authUserId: string): Promise<string | null> },
+  email: string,
+): Promise<string | null> {
+  const canonical = canonicalEmail(email);
+  if (canonical === null) return null;
+  for (const user of await canonicalAddressUsers(pool, canonical)) {
+    if (user.email === email) continue;
+    if ((await identity.accountOf(user.id)) !== null) return user.email;
+  }
+  return null;
+}
+
 /**
  * Opens every store and builds the instance.
  *
@@ -1158,10 +1204,10 @@ async function composeApp(
       (
         await attempts.count(
           `stranger-mail:${address}`,
-          60 * 60 * 1000,
+          config.rateLimit.routes.addressMail.windowSeconds * 1000,
           Date.now(),
         )
-      ).current <= strangerMailsPerHour,
+      ).current <= config.rateLimit.routes.addressMail.max,
     () => noticeLog.logger?.emit('mail.budget_exhausted', { scope: 'address' }),
   );
   const signUpMail =
@@ -1206,6 +1252,7 @@ async function composeApp(
     onSessionStarted: signInReporter(analytics, identity),
     log: (record) => sink.write?.(record),
     onBreachUnavailable: () => sink.breachUnavailable?.(),
+    attempts,
     oauth: { attempts, pool: authPool },
     ...(options?.oauthFetch === undefined
       ? {}
@@ -1351,6 +1398,7 @@ async function composeApp(
         servedOrigins: config.servedOrigins,
         newAccount: config.accounts,
         analytics,
+        turnstileSiteKey: config.turnstile?.siteKey ?? null,
         open: {
           mail: signUpMail,
           origin: config.origin,
@@ -1363,6 +1411,12 @@ async function composeApp(
           ),
           useChallenge: (digest, expiresAt) =>
             identity.useChallenge(digest, expiresAt),
+          humanCheck: humanCheckOf(
+            config.turnstile,
+            options?.turnstileVerify ?? cloudflareTurnstileVerify,
+          ),
+          canonicalOwner: (email) =>
+            canonicalOwnerOf(authPool, identity, email),
           breached: auth.breached,
           serialize: (key, run) =>
             coordination.runRegistrationSerialized(key, run),

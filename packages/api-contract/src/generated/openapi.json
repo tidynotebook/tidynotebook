@@ -4633,7 +4633,7 @@
       "post": {
         "operationId": "signUpAccount",
         "summary": "Ask for an account with an address and a password.",
-        "description": "Open registration (record 0114). A new address gets a pending account and a verification link by mail. An address that already signs in gets a mail that tells its owner about the attempt. A pending address is replaced, with its password. Every one of these answers the same status and body, so the answer states nothing about the address. The installation must have the open registration policy.",
+        "description": "Open registration (record 0114). A new address gets a pending account and a verification link by mail. An address that already signs in gets a mail that tells its owner about the attempt. A pending address is replaced, with its password. Every one of these answers the same status and body, so the answer states nothing about the address. The installation must have the open registration policy. When the installation has a Turnstile check, a sign-up without a token that passes is refused with the problem code human_check_failed (record 0261).",
         "tags": [
           "auth"
         ],
@@ -4909,7 +4909,8 @@
                     "passwordReset",
                     "newAccountTrialSeconds",
                     "legalDocuments",
-                    "analytics"
+                    "analytics",
+                    "turnstileSiteKey"
                   ],
                   "properties": {
                     "newAccountTrialSeconds": {
@@ -4950,6 +4951,20 @@
                         }
                       ],
                       "description": "The terms and the privacy notice, or null when the installation names none (record 0120)."
+                    },
+                    "turnstileSiteKey": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "readOnly": true,
+                      "description": "The site key of the Cloudflare Turnstile widget that the sign-up form shows, or null when the installation has no Turnstile check (record 0261)."
                     },
                     "analytics": {
                       "oneOf": [
@@ -19889,6 +19904,12 @@
               }
             ],
             "description": "The proof of work of this sign-up (record 0115)."
+          },
+          "turnstileToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "The token of the Cloudflare Turnstile widget. It is required when the setup state names a Turnstile site key (record 0261), and the server ignores it when the installation has no Turnstile check."
           },
           "consent": {
             "allOf": [

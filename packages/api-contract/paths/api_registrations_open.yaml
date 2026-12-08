@@ -7,7 +7,9 @@ post:
     a mail that tells its owner about the attempt. A pending address is
     replaced, with its password. Every one of these answers the same status
     and body, so the answer states nothing about the address. The installation
-    must have the open registration policy.
+    must have the open registration policy. When the installation has a
+    Turnstile check, a sign-up without a token that passes is refused with
+    the problem code human_check_failed (record 0261).
   tags:
     - auth
   security: []

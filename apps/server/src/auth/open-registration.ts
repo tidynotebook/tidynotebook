@@ -25,9 +25,24 @@
  * leaked password are refused before the address is read, so these refusals
  * are the same for every address as well.
  *
+ * **One account for each mailbox.** Some providers deliver many spellings of
+ * one address to one mailbox (`canonicalEmail` of `@notesapp/core`). A
+ * sign-up for a new address whose canonical form is the one of an address
+ * that an account signs in with makes no account. It ends in the same
+ * success, and the message goes to the address of the account, which is the
+ * same mailbox. Existing accounts keep their addresses, and a pending sign-up
+ * of another spelling does not count, so nobody can hold a mailbox with a
+ * sign-up that they never finish. The lock is the lock of the written
+ * address, so two spellings that sign up at the same moment can both pass.
+ *
  * **One proof of work for each sign-up.** A sign-up carries the solution of
  * one challenge of this server (record 0115). The proof is checked before the
  * address is read, and a challenge counts once.
+ *
+ * **An optional Turnstile check.** When the installation turns it on, a
+ * sign-up carries a token of the Cloudflare Turnstile widget, and the server
+ * checks it before the proof of work and before the address is read (record
+ * 0261). The refusal is the same for every address.
  *
  * **Consent to the legal documents.** When the installation names its terms
  * and its privacy notice, a sign-up names the versions that the person
@@ -114,8 +129,20 @@ export type OpenRegistrationDependencies = {
   readonly tokens: VerificationTokens;
   /** Whether the breach service lists a new password (record 0116). */
   readonly breached: (password: string) => Promise<boolean>;
+  /**
+   * The address of an account whose canonical form is the one of `email`,
+   * other than `email` itself, or `null` for none.
+   */
+  readonly canonicalOwner: (email: string) => Promise<string | null>;
   /** The challenges of the proof of work (record 0115). */
   readonly challenges: SignUpChallenges;
+  /**
+   * Whether a Turnstile token passes, for the client address of the
+   * sign-up, or `null` when the installation has no Turnstile check (record
+   * 0261).
+   */
+  readonly humanCheck:
+    ((token: string | null, clientAddress: string) => Promise<boolean>) | null;
   /** Marks one challenge used, and answers whether this was the first use. */
   readonly useChallenge: (digest: string, expiresAt: Date) => Promise<boolean>;
   /** The controls that a new account starts with (record 0189). */
@@ -133,6 +160,10 @@ export type SignUpInput = {
   readonly password: string;
   readonly name: string | null;
   readonly proof: ProofAttempt;
+  /** The token of the Turnstile widget, or `null` when the form sent none. */
+  readonly turnstileToken: string | null;
+  /** The client address that this server resolved for the request. */
+  readonly clientAddress: string;
   /** The versions of the legal documents that the person accepted. */
   readonly consent: ConsentVersions | null;
 };
@@ -152,9 +183,9 @@ export type IssueProof = (authUserId: string | null) => Promise<void>;
 
 /**
  * Takes one sign-up. The answer is the same success for every address, and
- * a refusal only for a closed policy, a used proof of work or a leaked
- * password. The caller checks the length of the password before, so that
- * refusal is the same for every address too.
+ * a refusal only for a closed policy, a Turnstile token that fails, a used
+ * proof of work or a leaked password. The caller checks the length of the
+ * password before, so that refusal is the same for every address too.
  *
  * The success holds the one message of the sign-up, or `null`. The caller
  * sends it after the answer, so neither the status nor the time of the
@@ -167,6 +198,11 @@ export async function signUpOpen(
 ): Promise<Result<MailMessage | null>> {
   if (!(await openRegistration(dependencies.identity, dependencies.mail)))
     return fail('registration_closed');
+  if (
+    dependencies.humanCheck !== null &&
+    !(await dependencies.humanCheck(input.turnstileToken, input.clientAddress))
+  )
+    return fail('human_check_failed');
   const refusal = await dependencies.challenges.check(
     input.proof,
     dependencies.clock(),
@@ -195,7 +231,8 @@ export async function signUpOpen(
   const outcome = await dependencies.serialize(
     registrationKey(email),
     async (): Promise<
-      { readonly kind: 'notify' } | { readonly kind: 'made'; id: string }
+      | { readonly kind: 'notify'; readonly to: string }
+      | { readonly kind: 'made'; id: string }
     > => {
       const existing = await context.internalAdapter
         .findUserByEmail(email)
@@ -205,11 +242,13 @@ export async function signUpOpen(
           ? null
           : { linked: (await identity.accountOf(existing.user.id)) !== null },
       );
-      if (action === 'notify') {
+      const owner =
+        action === 'notify' ? email : await dependencies.canonicalOwner(email);
+      if (owner !== null) {
         // The same work as a new sign-up: one proof, and one message after
         // the lock.
         await issueProof(null);
-        return { kind: 'notify' };
+        return { kind: 'notify', to: owner };
       }
       const made = await createIdentityUser(
         auth,
@@ -225,7 +264,7 @@ export async function signUpOpen(
   if (outcome.kind === 'notify')
     return ok(
       signUpAttemptMessage({
-        to: email,
+        to: outcome.to,
         origin: dependencies.origin,
         supportUrl: dependencies.mail.supportUrl ?? null,
       }),
