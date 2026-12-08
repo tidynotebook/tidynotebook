@@ -3133,25 +3133,71 @@ await test('the export statements look up each revision and content by its full 
   });
   const tables = ['files', 'revisions', 'contents'];
   t.after(async () => {
-    // Real statistics for the tests that follow.
-    await owner.query(`ANALYZE ${tables.join(', ')}`);
-    await Promise.all([owner.end(), runtime.end()]);
+    try {
+      for (const table of tables)
+        await owner.query(`ALTER TABLE ${table} RESET (autovacuum_enabled)`);
+      await owner.query(`ANALYZE ${tables.join(', ')}`);
+    } finally {
+      await Promise.all([owner.end(), runtime.end()]);
+    }
   });
-  const known = randomUUID();
+  // PostgreSQL plans with the real size of each table, so the tables need
+  // enough rows that a key lookup is cheaper than a scan of the table.
+  const seeded = await createWorkspace({
+    headers: browser(cookie),
+    body: { name: 'Plan statistics' },
+  });
+  const known = seeded.data?.workspaceId ?? '';
+  assert.match(known, /^[0-9a-f-]{36}$/);
+  const expectedHeads: Record<string, null> = {};
+  const revisions = Array.from({ length: maxFilesPerChangeset }, (_, index) => {
+    const fileId = randomUUID();
+    expectedHeads[fileId] = null;
+    return {
+      id: randomUUID(),
+      fileId,
+      parents: [],
+      path: `plan-${String(index)}.md`,
+      deleted: false,
+      content: workspaceText(`# Plan ${String(index)}\n`, 1),
+      clientTime: '2026-12-08T00:00:00.000Z',
+      message: null,
+      restoredFrom: null,
+    };
+  });
+  const mutationId = randomUUID();
+  const accepted = await commitChangeset(
+    content,
+    memberActor(account.data?.accountId ?? '', known),
+    {
+      workspaceId: known,
+      mutationId,
+      deviceId: 'integration-seed',
+      expectedHeads,
+      revisions,
+    },
+    `plan-seed-${mutationId}`,
+  );
+  assert.equal(accepted.ok, true, JSON.stringify(accepted));
+  // Autoanalyze must not replace the statistics below before the plans.
+  for (const table of tables)
+    await owner.query(`ALTER TABLE ${table} SET (autovacuum_enabled = false)`);
   const unknown = randomUUID();
   for (const table of tables) {
-    await owner.query(
+    const relation = await owner.query<{ restored: boolean }>(
       `SELECT pg_restore_relation_stats('schemaname', 'public', 'relname', $1::text,
-         'reltuples', 1000000::real, 'relpages', 20000::integer)`,
+         'reltuples', 1000000::real, 'relpages', 20000::integer) AS restored`,
       [table],
     );
-    await owner.query(
+    assert.equal(relation.rows[0]?.restored, true, table);
+    const attribute = await owner.query<{ restored: boolean }>(
       `SELECT pg_restore_attribute_stats('schemaname', 'public', 'relname', $1::text,
          'attname', 'workspace_id'::text, 'inherited', false, 'null_frac', 0::real,
          'avg_width', 16::integer, 'n_distinct', 2::real,
-         'most_common_vals', $2::text, 'most_common_freqs', '{0.999999}'::real[])`,
+         'most_common_vals', $2::text, 'most_common_freqs', '{0.999999}'::real[]) AS restored`,
       [table, `{${known}}`],
     );
+    assert.equal(attribute.rows[0]?.restored, true, table);
   }
   const statements = [
     {
