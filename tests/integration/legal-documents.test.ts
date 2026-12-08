@@ -14,9 +14,11 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   acceptLegalDocuments,
   configureClient,
+  createApiKey,
   createInvitation,
   createOwner,
   getAccount,
@@ -26,6 +28,7 @@ import {
   signInWithPassword,
   signUpAccount,
   updateInstallation,
+  updateProfile,
   verifyAddress,
 } from '@notesapp/api-client';
 import { leadingZeroBits, proofInput } from '@notesapp/core';
@@ -192,10 +195,16 @@ async function signUpWithConsent(email: string, password: string) {
     },
   });
   assert.equal(responseOf(taken.response).status, 202);
-  const link = sent
-    .filter((message) => message.to === email)
-    .flatMap((message) => message.text.split('\n'))
-    .find((line) => line.includes('/verify#'));
+  // The message leaves after the answer.
+  const deadline = Date.now() + 5000;
+  let link: string | undefined;
+  while (link === undefined && Date.now() < deadline) {
+    link = sent
+      .filter((message) => message.to === email)
+      .flatMap((message) => message.text.split('\n'))
+      .find((line) => line.includes('/verify#'));
+    if (link === undefined) await delay(10);
+  }
   return {
     browser: cookieHeader(responseOf(taken.response).headers.getSetCookie()),
     token: new URL(link ?? 'http://x/').hash.slice(1),
@@ -253,6 +262,43 @@ await test('a link opened in another browser asks for consent at the first sign-
   const account = await accountAfterSignIn(email, password);
   assert.equal(account?.consentRequired, true);
   assert.deepEqual(await storedConsent(account?.accountId ?? ''), []);
+});
+
+await test('more first accepts at once than the pool has connections all succeed', async () => {
+  const email = `consent-burst-${randomUUID()}@notes.invalid`;
+  const password = 'consent-burst-password-12345';
+  const { token } = await signUpWithConsent(email, 'consent-burst-sign-up-1');
+  const verified = await verifyAddress({
+    headers: origin,
+    body: { token, password },
+  });
+  assert.equal(responseOf(verified.response).status, 200);
+  const signed = await signInWithPassword({
+    headers: origin,
+    body: { email, password },
+  });
+  const headers = {
+    ...origin,
+    cookie: cookieHeader(responseOf(signed.response).headers.getSetCookie()),
+  };
+  // The identity pool has 10 connections. Each accept uses one of them.
+  const answers = await Promise.all(
+    Array.from({ length: 15 }, () =>
+      acceptLegalDocuments({
+        headers,
+        body: { termsVersion: 't1', privacyVersion: 'p1' },
+      }),
+    ),
+  );
+  assert.deepEqual(
+    answers.map((answer) => responseOf(answer.response).status),
+    Array.from({ length: 15 }, () => 200),
+  );
+  const account = await getAccount({ headers });
+  assert.equal(account.data?.consentRequired, false);
+  assert.deepEqual(await storedConsent(account.data?.accountId ?? ''), [
+    { terms_version: 't1', privacy_version: 'p1' },
+  ]);
 });
 
 await test('an invited person accepts the documents, and the account keeps it', async () => {
@@ -376,10 +422,30 @@ await test('the server serves a document from its file, and only that one', asyn
 });
 
 await test('a raised version asks for consent again before the application opens', async () => {
+  const key = await createApiKey({
+    headers: owner,
+    body: { name: 'Before the new terms' },
+  });
+  assert.ok(key.data, JSON.stringify(key.error));
+  const bearer = { authorization: `Bearer ${key.data.token}` };
   await app.close();
   app = await serve('t2');
   const account = await getAccount({ headers: owner });
   assert.equal(account.data?.consentRequired, true);
+  // The session keeps only the list of record 0120 until it accepts.
+  for (const refused of [
+    await createApiKey({ headers: owner, body: { name: 'After' } }),
+    await updateProfile({ headers: owner, body: { name: 'Owner' } }),
+  ]) {
+    assert.equal(responseOf(refused.response).status, 403);
+    assert.equal(memberOf(refused.error, 'code'), 'consent_required');
+  }
+  // A key made under the earlier version keeps its access.
+  const used = await updateProfile({
+    headers: bearer,
+    body: { name: 'Program' },
+  });
+  assert.equal(responseOf(used.response).status, 200);
   const accepted = await acceptLegalDocuments({
     headers: owner,
     body: { termsVersion: 't2', privacyVersion: 'p1' },
@@ -389,6 +455,8 @@ await test('a raised version asks for consent again before the application opens
     (await getAccount({ headers: owner })).data?.consentRequired,
     false,
   );
+  const made = await createApiKey({ headers: owner, body: { name: 'After' } });
+  assert.equal(responseOf(made.response).status, 201);
 });
 
 await app.close();

@@ -15,12 +15,23 @@ import type { Logger } from '@notesapp/logging';
 /** How often the job looks at the queue. */
 export const workspaceErasureIntervalMs = 60 * 1000;
 
+/**
+ * A run whose batch failed. The batch failure is already in
+ * `workspace.erasure.failed`, so the error names no workspace and no cause.
+ */
+export class WorkspaceErasureFailedError extends Error {
+  override readonly name = 'WorkspaceErasureFailedError';
+  constructor() {
+    super('An erase batch failed.');
+  }
+}
+
 export function createWorkspaceErasure(
   store: WorkspaceErasureStore,
   logger: Logger,
 ): () => Promise<void> {
-  return () =>
-    runWorkspaceErasure(store, {
+  return async () => {
+    const outcome = await runWorkspaceErasure(store, {
       // An empty queue reports age zero, so the age alert sees the job run.
       queue: (queued, oldestAgeSeconds) => {
         logger.emit('workspace.erasure.queue', { queued, oldestAgeSeconds });
@@ -35,4 +46,7 @@ export function createWorkspaceErasure(
         logger.emit('workspace.erasure.failed', { errorClass, attempts });
       },
     });
+    // The maintenance run then reports a failure and no completion.
+    if (outcome === 'failed') throw new WorkspaceErasureFailedError();
+  };
 }

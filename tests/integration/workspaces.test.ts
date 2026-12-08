@@ -15,6 +15,7 @@
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import pg from 'pg';
 import {
@@ -717,6 +718,108 @@ await test('one import stop call does either the open uploads or the pending ses
     assert.equal(await stop(), 0);
   } finally {
     await session.close();
+  }
+});
+
+await test('an erase batch finds the open imports among many closed ones by an index', async () => {
+  const accountId = randomUUID();
+  const doomed = randomUUID();
+  const kept = randomUUID();
+  await seedWorkspace(database, doomed, [{ accountId, role: 'owner' }]);
+  await seedWorkspace(database, kept, [{ accountId, role: 'owner' }]);
+  const session = await openSession(database.migrationUrl);
+  try {
+    // More open uploads than the delete request stops, so the batch reads
+    // the rest through the loop.
+    await session.query(
+      `insert into archive_import_uploads (workspace_id, account_id, import_id, session_id, closed)
+        select $1, $2, gen_random_uuid(), 'session-' || n, n > 100
+        from generate_series(1, 100000) n`,
+      [doomed, accountId],
+    );
+    // The account has open uploads in other workspaces too, so the index of
+    // open uploads by account is not selective for this workspace.
+    await session.query(
+      `insert into archive_import_uploads (workspace_id, account_id, import_id, session_id)
+        select $1, $2, gen_random_uuid(), 'other-' || n from generate_series(1, 20000) n`,
+      [kept, accountId],
+    );
+    await session.query('analyze archive_import_uploads');
+    // The query of the open-upload loop in notesapp_stop_workspace_imports.
+    const plan = await session.query<{ 'QUERY PLAN': string }>(
+      `explain select u.account_id, u.import_id, u.session_id, u.generation
+        from public.archive_import_uploads u
+        where u.workspace_id = $1 and not u.closed
+        order by u.account_id, u.import_id limit $2`,
+      [doomed, defaultWorkspaceErasureOptions.batchRows],
+    );
+    assert.match(
+      plan.map((row) => row['QUERY PLAN']).join('\n'),
+      /Index Scan using archive_import_uploads_workspace_open/,
+    );
+    const removed = await deleteWorkspace(
+      store,
+      memberActor(accountId, doomed),
+      doomed,
+    );
+    assert.equal(removed.ok, true, JSON.stringify(removed));
+    // The store runs the batch under the standard 850 ms statement limit.
+    assert.equal(
+      await store.eraseWorkspaceBatch(
+        doomed,
+        defaultWorkspaceErasureOptions.batchRows,
+      ),
+      false,
+    );
+    const [open] = await session.query<{ total: number }>(
+      'select count(*)::int as total from archive_import_uploads where workspace_id = $1 and not closed',
+      [doomed],
+    );
+    assert.equal(open?.total, 0);
+    for (let round = 0; round < 100; round += 1)
+      if (await store.eraseWorkspaceBatch(doomed, 5000)) break;
+    assert.deepEqual(await survivingWorkspaces([doomed, kept].sort()), [kept]);
+  } finally {
+    await session.query(
+      'delete from archive_import_uploads where workspace_id = $1',
+      [kept],
+    );
+    await session.close();
+  }
+});
+
+await test('migration 0078 refuses an index of its name with another definition', async () => {
+  const source = await readFile(
+    new URL(
+      '../../packages/storage-server/migrations/0078_archive_open_uploads.sql',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  const check = source
+    .split('--> statement-breakpoint')
+    .find((statement) => statement.includes('DO $$'));
+  assert.ok(check);
+  const session = await openSession(database.migrationUrl);
+  const rebuild = (where: string) =>
+    session.query(
+      `drop index archive_import_uploads_workspace_open;
+       create index archive_import_uploads_workspace_open
+         on public.archive_import_uploads (workspace_id, account_id, import_id) where ${where}`,
+    );
+  try {
+    await session.query(check);
+    await rebuild('closed');
+    await assert.rejects(() => session.query(check), /another definition/);
+  } finally {
+    await rebuild('not closed');
+    await session.close();
+  }
+  const verify = await openSession(database.migrationUrl);
+  try {
+    await verify.query(check);
+  } finally {
+    await verify.close();
   }
 });
 

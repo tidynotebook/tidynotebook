@@ -281,6 +281,7 @@ export type {
 } from './files/ports.ts';
 export { isOperationalError, OperationalError } from './files/ports.ts';
 export { commitChangeset, maxFilesPerChangeset } from './files/commit.ts';
+export { isReplayedOutcome, replayedOutcome } from './files/replay.ts';
 export {
   archiveBytesAllowed,
   archiveEntriesAllowed,
@@ -390,6 +391,7 @@ export {
   appearanceChoices,
   createWorkspace,
   defaultSpellCheck,
+  defaultUsageAnalytics,
   deleteWorkspace,
   isThemeFamilyId,
   listWorkspaces,
@@ -422,6 +424,7 @@ export {
   runWorkspaceErasure,
   workspaceErasureBoundMs,
   type WorkspaceErasureOptions,
+  type WorkspaceErasureOutcome,
   type WorkspaceErasureQueue,
   type WorkspaceErasureReport,
   type WorkspaceErasureStore,
@@ -654,6 +657,8 @@ export { legalTemplate } from './identity/legal-templates.ts';
 export {
   acceptLegalDocuments,
   consentMatches,
+  consentPendingKeeps,
+  consentPendingOperations,
   consentRequired,
   maxLegalVersionLength,
   readConsent,
@@ -894,6 +899,7 @@ export {
   countBuckets,
   sizeBucket,
   sizeBuckets,
+  type AnalyticsConsent,
   type AnalyticsFeature,
   type AnalyticsPriority,
   type AnalyticsOwner,
@@ -915,6 +921,7 @@ export {
   analyticsAllows,
   defaultAnalyticsPolicy,
   meetsPriority,
+  readAnalyticsPolicy,
   readDisabledEvents,
   type AnalyticsPolicy,
   type DisabledEventsRead,

@@ -45,11 +45,14 @@ import { registerIdentity, startSession } from './registration.ts';
 import { seedWelcomeNote } from './welcome-note.ts';
 import {
   openRegistration,
+  sendAfterAnswer,
   signUpOpen,
   verifyOpen,
   type OpenRegistrationDependencies,
 } from './open-registration.ts';
 import type { ServedOrigin } from '../served-origins.ts';
+import { analyticsOffRecorder, type Analytics } from '../analytics/recorder.ts';
+import { asksNotToTrack } from '../analytics/privacy.ts';
 
 const jsonMediaType = 'application/json';
 
@@ -90,6 +93,8 @@ export type SetupDependencies = {
     OpenRegistrationDependencies,
     'auth' | 'identity' | 'accounts' | 'newAccount' | 'revokeContinuation'
   >;
+  /** The product analytics recorder. Absent means analytics is off. */
+  readonly analytics?: Analytics;
 };
 
 /** Builds the public operations that make an account. */
@@ -108,6 +113,19 @@ export function createSetupHandlers(
       headers.set(verifiedRegistrationUserHeader, authUserId);
       await auth.api.revokeRegistrationContinuation({ headers });
     },
+  };
+
+  const analytics = dependencies.analytics ?? analyticsOffRecorder;
+  const trial = (dependencies.newAccount.trialSeconds ?? 0) > 0;
+  /** Reports a new account, and its trial when new accounts get one. */
+  const reportMade = (
+    accountId: string,
+    method: 'open' | 'invitation',
+    request: FastifyRequest,
+  ): void => {
+    const context = { accountId, doNotTrack: asksNotToTrack(request.headers) };
+    analytics.capture(context, 'account.signed_up', { method });
+    if (trial) analytics.capture(context, 'trial.started', {});
   };
 
   /** Writes the welcome note into the personal workspace of an account. */
@@ -145,6 +163,13 @@ export function createSetupHandlers(
         // 0141).
         passwordReset: await dependencies.open.mail.available(),
         legalDocuments: await dependencies.open.documents(),
+        analytics:
+          analytics.policy === null
+            ? null
+            : {
+                minPriority: analytics.policy.minPriority,
+                disabledEvents: [...analytics.policy.disabledEvents],
+              },
       },
     }),
 
@@ -254,6 +279,7 @@ export function createSetupHandlers(
       if (documents !== null && consent !== null && actor.ok)
         await identity.account(actor.value, (tx) => tx.recordConsent(consent));
       await welcome(made.value.accountId, request);
+      reportMade(made.value.accountId, 'invitation', request);
       const cookies = await startSession(auth, made.value.email, password);
       if (cookies.length === 0)
         throw new Error('Tidy Notebook: the new account got no session.');
@@ -323,6 +349,12 @@ export function createSetupHandlers(
         },
       );
       if (!taken.ok) throw new DomainProblemError(taken.error);
+      if (taken.value !== null)
+        sendAfterAnswer(reply.raw, open.mail, taken.value, () => {
+          createServerLogger(request.log)
+            .bind(requestLogContext(request))
+            .emit('auth.sign_up_mail_failed', {});
+        });
       if (cookies.length > 0) reply.header('set-cookie', [...cookies]);
       return {
         status: 202,
@@ -354,8 +386,10 @@ export function createSetupHandlers(
         },
       });
       if (!verified.ok) throw new DomainProblemError(verified.error);
-      if (verified.value.created)
+      if (verified.value.created) {
         await welcome(verified.value.accountId, request);
+        reportMade(verified.value.accountId, 'open', request);
+      }
       // Only the use that made the account in the browser of the sign-up
       // continues into a session.
       if (!verified.value.continues)

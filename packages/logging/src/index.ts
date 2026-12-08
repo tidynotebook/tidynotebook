@@ -160,9 +160,29 @@ export type LogEventFields = {
    */
   readonly 'auth.breach_check_unavailable': Record<string, never>;
   readonly 'auth.failed': { readonly source: 'better-auth' };
+  readonly 'auth.sign_up_mail_failed': Record<string, never>;
   /** A welcome note stays pending. No error message or note data is logged. */
   readonly 'welcome_note.failed': { readonly code: string };
   readonly 'welcome_note.refused': { readonly code: string };
+  /**
+   * Product analytics. A record names an event name, a reason and a count,
+   * and never a property value of a dropped event or an account id. The
+   * `log` sink writes each event with its pseudonym and its checked values.
+   */
+  readonly 'analytics.event': {
+    readonly name: string;
+    readonly distinctId: string;
+    readonly properties: Readonly<Record<string, string | number | boolean>>;
+  };
+  readonly 'analytics.dropped': {
+    readonly reason: string;
+    readonly count: number;
+  };
+  readonly 'analytics.sink_failed': {
+    readonly sink: string;
+    readonly cause: string;
+    readonly events: number;
+  };
   readonly 'web.problem': { readonly problemCode: string };
   readonly 'web.notices_unavailable': Record<string, never>;
   /**
@@ -241,8 +261,18 @@ export const logEventCatalog = {
   'auth.warning': { level: 'warn', fields: ['source'] },
   'auth.breach_check_unavailable': { level: 'warn', fields: [] },
   'auth.failed': { level: 'error', fields: ['source'] },
+  'auth.sign_up_mail_failed': { level: 'error', fields: [] },
   'welcome_note.failed': { level: 'error', fields: ['code'] },
   'welcome_note.refused': { level: 'warn', fields: ['code'] },
+  'analytics.event': {
+    level: 'info',
+    fields: ['name', 'distinctId', 'properties'],
+  },
+  'analytics.dropped': { level: 'warn', fields: ['reason', 'count'] },
+  'analytics.sink_failed': {
+    level: 'warn',
+    fields: ['sink', 'cause', 'events'],
+  },
   'web.problem': { level: 'warn', fields: ['problemCode'] },
   'web.notices_unavailable': { level: 'warn', fields: [] },
   'web.render_failed': {

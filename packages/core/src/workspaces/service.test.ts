@@ -9,6 +9,7 @@ import { defaultTaskPreferences } from '../tasks/preferences.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { verifyActor, type Actor, type Role } from '../identity/actor.ts';
+import { emptyInstallationSettings } from '../identity/installation-settings.ts';
 import {
   acceptLegalDocuments,
   readConsent,
@@ -182,6 +183,7 @@ function createFakeStore(): FakeStore {
             themeFamily: 'tokyo-night',
             tasks: defaultTaskPreferences,
             spellCheck: defaultSpellCheck,
+            usageAnalytics: true,
             startView: null,
           },
         ),
@@ -201,6 +203,7 @@ function createFakeStore(): FakeStore {
             themeFamily: 'tokyo-night',
             tasks: defaultTaskPreferences,
             spellCheck: defaultSpellCheck,
+            usageAnalytics: true,
             startView: null,
           }),
           themes: [...(themes.get(actor.accountId) ?? [])],
@@ -231,6 +234,21 @@ function createFakeStore(): FakeStore {
           acceptedAt: '2026-09-27T12:00:00.000Z',
         });
         return Promise.resolve();
+      },
+      lockConsent: () => Promise.resolve(consents.get(actor.accountId) ?? null),
+      installationSettings: () => Promise.resolve(emptyInstallationSettings),
+      replaceConsent: (expected, versions) => {
+        const held = consents.get(actor.accountId) ?? null;
+        if (
+          held?.termsVersion !== expected?.termsVersion ||
+          held?.privacyVersion !== expected?.privacyVersion
+        )
+          return Promise.resolve(false);
+        consents.set(actor.accountId, {
+          ...versions,
+          acceptedAt: '2026-09-27T12:00:00.000Z',
+        });
+        return Promise.resolve(true);
       },
       createWorkspace: (input) => {
         seed(input.workspaceId, [[actor.accountId, 'owner']]);
@@ -448,6 +466,7 @@ await test('an appearance outside the union is rejected', async () => {
     themeFamily: 'nord',
     tasks: defaultTaskPreferences,
     spellCheck: true,
+    usageAnalytics: true,
     startView: null,
   });
 });
@@ -456,6 +475,7 @@ await test('a change keeps every setting that it does not name', async () => {
   const store = createFakeStore();
   const off = await updatePreferences(store, actorFor(alice), {
     spellCheck: false,
+    usageAnalytics: true,
   });
   assert.equal(off.ok, true);
   assert.deepEqual(store.preferences.get(alice), {
@@ -463,6 +483,7 @@ await test('a change keeps every setting that it does not name', async () => {
     themeFamily: 'tokyo-night',
     tasks: defaultTaskPreferences,
     spellCheck: false,
+    usageAnalytics: true,
     startView: null,
   });
   // A theme write that does not know the spell check leaves it off.
@@ -476,10 +497,12 @@ await test('a change keeps every setting that it does not name', async () => {
     themeFamily: 'nord',
     tasks: defaultTaskPreferences,
     spellCheck: false,
+    usageAnalytics: true,
     startView: null,
   });
   const on = await updatePreferences(store, actorFor(alice), {
     spellCheck: true,
+    usageAnalytics: true,
   });
   assert.equal(on.ok, true);
   assert.deepEqual(store.preferences.get(alice), {
@@ -487,6 +510,7 @@ await test('a change keeps every setting that it does not name', async () => {
     themeFamily: 'nord',
     tasks: defaultTaskPreferences,
     spellCheck: true,
+    usageAnalytics: true,
     startView: null,
   });
 });
@@ -515,6 +539,7 @@ await test('a refused member stores no other member', async () => {
   const result = await updatePreferences(store, actorFor(alice), {
     appearance: 'neon',
     spellCheck: false,
+    usageAnalytics: true,
   });
   assert.equal(result.ok, false);
   assert.equal(result.ok ? '' : result.error.code, 'forbidden');
@@ -585,17 +610,19 @@ await test('consent names the current versions and is stored with its time', asy
     terms: { url: 'https://example.test/terms', version: '2' },
     privacy: { url: 'https://example.test/privacy', version: '5' },
   };
+  let shown: LegalDocuments = documents;
+  const current = () => Promise.resolve(shown);
   assert.deepEqual(await readConsent(store, actor), { ok: true, value: null });
   // A page that showed an older version records nothing.
   assert.deepEqual(
-    await acceptLegalDocuments(store, actor, documents, {
+    await acceptLegalDocuments(store, actor, current, {
       termsVersion: '1',
       privacyVersion: '5',
     }),
     { ok: false, error: { code: 'consent_required', fileIds: [] } },
   );
   assert.deepEqual(
-    await acceptLegalDocuments(store, actor, null, {
+    await acceptLegalDocuments(store, actor, () => Promise.resolve(null), {
       termsVersion: '2',
       privacyVersion: '5',
     }),
@@ -603,7 +630,7 @@ await test('consent names the current versions and is stored with its time', asy
   );
   assert.equal(store.consents.size, 0);
   assert.deepEqual(
-    await acceptLegalDocuments(store, actor, documents, {
+    await acceptLegalDocuments(store, actor, current, {
       termsVersion: '2',
       privacyVersion: '5',
     }),
@@ -617,6 +644,81 @@ await test('consent names the current versions and is stored with its time', asy
       acceptedAt: '2026-09-27T12:00:00.000Z',
     },
   });
+  // An accept of the older version that reaches the store after a new
+  // version was accepted keeps the newer consent.
+  shown = { ...documents, terms: { ...documents.terms, version: '3' } };
+  assert.deepEqual(
+    await acceptLegalDocuments(store, actor, current, {
+      termsVersion: '3',
+      privacyVersion: '5',
+    }),
+    { ok: true, value: undefined },
+  );
+  assert.deepEqual(
+    await acceptLegalDocuments(store, actor, current, {
+      termsVersion: '2',
+      privacyVersion: '5',
+    }),
+    { ok: false, error: { code: 'consent_required', fileIds: [] } },
+  );
+  assert.equal(store.consents.get(alice)?.termsVersion, '3');
+});
+
+await test('an accept replaces only the consent that its lock read', async () => {
+  const documents: LegalDocuments = {
+    terms: { url: 'https://example.test/terms', version: '2' },
+    privacy: { url: 'https://example.test/privacy', version: '5' },
+  };
+  const given = { termsVersion: '2', privacyVersion: '5' };
+  const store = createFakeStore();
+  // Another accept changes the consent between the lock and the write.
+  const raced: WorkspaceAdminStore = {
+    ...store,
+    account: (actor, run) =>
+      store.account(actor, (tx) =>
+        run({ ...tx, replaceConsent: () => Promise.resolve(false) }),
+      ),
+  };
+  assert.deepEqual(
+    await acceptLegalDocuments(
+      raced,
+      actorFor(alice),
+      () => Promise.resolve(documents),
+      given,
+    ),
+    { ok: false, error: { code: 'consent_required', fileIds: [] } },
+  );
+});
+
+await test('the second of two first accepts succeeds when the first stored the same versions', async () => {
+  const documents: LegalDocuments = {
+    terms: { url: 'https://example.test/terms', version: '2' },
+    privacy: { url: 'https://example.test/privacy', version: '5' },
+  };
+  const given = { termsVersion: '2', privacyVersion: '5' };
+  const store = createFakeStore();
+  // The insert of this accept loses to another accept of the same versions.
+  const raced: WorkspaceAdminStore = {
+    ...store,
+    account: (actor, run) =>
+      store.account(actor, (tx) =>
+        run({
+          ...tx,
+          replaceConsent: () => Promise.resolve(false),
+          consent: () =>
+            Promise.resolve({ ...given, acceptedAt: '2026-09-27T12:00:00Z' }),
+        }),
+      ),
+  };
+  assert.deepEqual(
+    await acceptLegalDocuments(
+      raced,
+      actorFor(alice),
+      () => Promise.resolve(documents),
+      given,
+    ),
+    { ok: true, value: undefined },
+  );
 });
 
 /** One palette of hex colours, as the contract lets through. */
@@ -745,6 +847,7 @@ await test('a setting names an imported theme only while the account holds it', 
     themeFamily: 'default',
     tasks: defaultTaskPreferences,
     spellCheck: true,
+    usageAnalytics: true,
     startView: null,
   });
   const stale = await updatePreferences(store, actorFor(alice), {

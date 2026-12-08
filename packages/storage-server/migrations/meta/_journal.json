@@ -540,6 +540,20 @@
       "when": 1797030000000,
       "tag": "0076_workspace_erasure",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1797300000000,
+      "tag": "0077_usage_analytics",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797390000000,
+      "tag": "0078_archive_open_uploads",
+      "breakpoints": true
     }
   ]
 }

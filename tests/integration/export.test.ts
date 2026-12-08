@@ -95,6 +95,11 @@ import {
   openSession,
   seedWorkspace,
 } from './support/database.ts';
+import {
+  archiveNotes,
+  archivePlanById,
+  archivePlanByPath,
+} from '../../packages/storage-server/dist/archive-queries.js';
 import { importArchive } from './support/import.ts';
 import { readArchive, storedArchive } from './support/zip.ts';
 import {
@@ -3108,6 +3113,170 @@ await test('a workspace export can read a note batch for more than one second', 
       ?.toString(),
     '# Bulk\n',
   );
+});
+
+type PlanNode = {
+  readonly 'Node Type'?: string;
+  readonly 'Relation Name'?: string;
+  readonly 'Index Cond'?: string;
+  readonly 'Recheck Cond'?: string;
+  readonly 'Join Filter'?: string;
+  readonly Plans?: readonly PlanNode[];
+};
+
+/** Every node of an EXPLAIN (FORMAT JSON) plan tree. */
+function planNodes(node: PlanNode): PlanNode[] {
+  return [node, ...(node.Plans ?? []).flatMap(planNodes)];
+}
+
+await test('the export statements look up each revision and content by its full key when the statistics do not know the workspace', async (t) => {
+  // Task T-139. After autoanalyze saw only another workspace, the planner
+  // estimated one row for a new workspace, compared the content digest in a
+  // join filter, and read every content row of the workspace for each file.
+  // An export of 1101 notes then passed the bulk read limit and answered 503.
+  const owner = new pg.Pool({
+    connectionString: database.migrationUrl,
+    max: 1,
+  });
+  const runtime = new pg.Pool({
+    connectionString: database.runtimeUrl,
+    max: 1,
+  });
+  const tables = ['files', 'revisions', 'contents'];
+  t.after(async () => {
+    try {
+      for (const table of tables)
+        await owner.query(`ALTER TABLE ${table} RESET (autovacuum_enabled)`);
+      await owner.query(`ANALYZE ${tables.join(', ')}`);
+    } finally {
+      await Promise.all([owner.end(), runtime.end()]);
+    }
+  });
+  // PostgreSQL plans with the real size of each table, so the tables need
+  // enough rows that a key lookup is cheaper than a scan of the table.
+  const seeded = await createWorkspace({
+    headers: browser(cookie),
+    body: { name: 'Plan statistics' },
+  });
+  const known = seeded.data?.workspaceId ?? '';
+  assert.match(known, /^[0-9a-f-]{36}$/);
+  const expectedHeads: Record<string, null> = {};
+  const revisions = Array.from({ length: maxFilesPerChangeset }, (_, index) => {
+    const fileId = randomUUID();
+    expectedHeads[fileId] = null;
+    return {
+      id: randomUUID(),
+      fileId,
+      parents: [],
+      path: `plan-${String(index)}.md`,
+      deleted: false,
+      content: workspaceText(`# Plan ${String(index)}\n`, 1),
+      clientTime: '2026-12-08T00:00:00.000Z',
+      message: null,
+      restoredFrom: null,
+    };
+  });
+  const mutationId = randomUUID();
+  const accepted = await commitChangeset(
+    content,
+    memberActor(account.data?.accountId ?? '', known),
+    {
+      workspaceId: known,
+      mutationId,
+      deviceId: 'integration-seed',
+      expectedHeads,
+      revisions,
+    },
+    `plan-seed-${mutationId}`,
+  );
+  assert.equal(accepted.ok, true, JSON.stringify(accepted));
+  // Autoanalyze must not replace the statistics below before the plans.
+  for (const table of tables)
+    await owner.query(`ALTER TABLE ${table} SET (autovacuum_enabled = false)`);
+  const unknown = randomUUID();
+  for (const table of tables) {
+    const relation = await owner.query<{ restored: boolean }>(
+      `SELECT pg_restore_relation_stats('schemaname', 'public', 'relname', $1::text,
+         'reltuples', 1000000::real, 'relpages', 20000::integer) AS restored`,
+      [table],
+    );
+    assert.equal(relation.rows[0]?.restored, true, table);
+    const attribute = await owner.query<{ restored: boolean }>(
+      `SELECT pg_restore_attribute_stats('schemaname', 'public', 'relname', $1::text,
+         'attname', 'workspace_id'::text, 'inherited', false, 'null_frac', 0::real,
+         'avg_width', 16::integer, 'n_distinct', 2::real,
+         'most_common_vals', $2::text, 'most_common_freqs', '{0.999999}'::real[]) AS restored`,
+      [table, `{${known}}`],
+    );
+    assert.equal(attribute.rows[0]?.restored, true, table);
+  }
+  const statements = [
+    {
+      name: 'plan by path',
+      text: archivePlanByPath,
+      values: [unknown, null, 1000],
+    },
+    {
+      name: 'plan by ID',
+      text: archivePlanById,
+      values: [unknown, null, 1001],
+    },
+    {
+      name: 'notes',
+      text: archiveNotes,
+      values: [unknown, [randomUUID(), randomUUID()]],
+    },
+  ];
+  const client = await runtime.connect();
+  try {
+    await client.query("SET plan_cache_mode = 'force_custom_plan'");
+    for (const { name, text, values } of statements) {
+      await client.query(`PREPARE archive_statement AS ${text}`);
+      const literals = values.map((value) =>
+        value === null
+          ? 'NULL'
+          : `'${Array.isArray(value) ? `{${value.join(',')}}` : String(value)}'`,
+      );
+      const { rows } = await client.query<{
+        'QUERY PLAN': { Plan: PlanNode }[];
+      }>(
+        `EXPLAIN (FORMAT JSON) EXECUTE archive_statement(${literals.join(', ')})`,
+      );
+      await client.query('DEALLOCATE archive_statement');
+      const plan = rows[0]?.['QUERY PLAN'][0]?.Plan;
+      assert.ok(plan, `${name}: no plan`);
+      const nodes = planNodes(plan);
+      const report = JSON.stringify(plan);
+      assert.deepEqual(
+        nodes.filter((node) => node['Join Filter'] !== undefined),
+        [],
+        `${name}: ${report}`,
+      );
+      for (const [relation, key] of [
+        ['revisions', /\bid = /],
+        ['contents', /\bdigest = /],
+      ] as const) {
+        const scans = nodes.filter(
+          (node) => node['Relation Name'] === relation,
+        );
+        assert.ok(scans.length > 0, `${name}: no ${relation} scan: ${report}`);
+        for (const scan of scans) {
+          // An index scan states the key in its index condition, and a
+          // bitmap heap scan in the condition that its index scan gave.
+          const condition = scan['Index Cond'] ?? scan['Recheck Cond'] ?? '';
+          assert.match(
+            scan['Node Type'] ?? '',
+            /^(?:Index Scan|Index Only Scan|Bitmap Heap Scan)$/,
+            `${name}: ${report}`,
+          );
+          assert.match(condition, /workspace_id = /, `${name}: ${report}`);
+          assert.match(condition, key, `${name}: ${report}`);
+        }
+      }
+    }
+  } finally {
+    client.release();
+  }
 });
 
 // Teardown

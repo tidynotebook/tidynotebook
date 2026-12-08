@@ -129,6 +129,8 @@ export type NoticeGateway = {
   readonly close: () => Promise<void>;
   /** The number of open streams. */
   readonly streamCount: () => number;
+  /** Checks the access of every open stream now. */
+  readonly recheckAll: () => void;
 };
 
 /** One open stream. */
@@ -514,6 +516,15 @@ export function createNoticeGateway(options: {
     });
   };
 
+  const recheckAll = (): void => {
+    for (const stream of streams) {
+      queueBatch(stream);
+      enqueue(stream, async () => {
+        await options.live?.recheck(stream.live);
+      });
+    }
+  };
+
   const onHint = (hint: GatewayHint): void => {
     if (hint.kind === 'workspace') {
       options.live?.refreshWorkspace?.(hint.workspaceId);
@@ -602,14 +613,7 @@ export function createNoticeGateway(options: {
           stream.socket.ping();
         }
       });
-      every(bounds.accessCheckMs, () => {
-        for (const stream of streams) {
-          queueBatch(stream);
-          enqueue(stream, async () => {
-            await options.live?.recheck(stream.live);
-          });
-        }
-      });
+      every(bounds.accessCheckMs, recheckAll);
     },
 
     offered: () =>
@@ -695,6 +699,8 @@ export function createNoticeGateway(options: {
     },
 
     drain,
+
+    recheckAll,
 
     close: async () => {
       await drain();

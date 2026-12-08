@@ -31,6 +31,7 @@ import {
   readHeadForWrite,
   readMutationReceipt,
   requestDigest,
+  replayedOutcome,
 } from '@notesapp/core';
 import { requireActor } from '../auth/actor.ts';
 import { mebibyte } from '../config.ts';
@@ -376,7 +377,7 @@ export function createAttachmentHandlers(
             fileIds: [fileId],
           });
         }
-        return answerAccepted(reply, receipt.outcome, 200);
+        return answerAccepted(reply, replayedOutcome(receipt.outcome), 200);
       }
 
       const headResult = await readHeadForWrite(

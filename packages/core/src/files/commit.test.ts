@@ -12,6 +12,7 @@ import test from 'node:test';
 import { verifyActor, type Actor, type Role } from '../identity/actor.ts';
 import { commitChangeset, maxFilesPerChangeset } from './commit.ts';
 import { contentDigest } from './digest.ts';
+import { isReplayedOutcome } from './replay.ts';
 import type {
   AcceptedChangeset,
   AcceptedInput,
@@ -524,6 +525,7 @@ await test('a replay with the same digest returns the stored outcome after the h
   const outcome = accepted(
     await commitChangeset(store, actor, input, 'digest-1'),
   );
+  assert.equal(isReplayedOutcome(outcome), false);
 
   // Another device advances the head before the retry arrives.
   const second = await revision({
@@ -544,6 +546,8 @@ await test('a replay with the same digest returns the stored outcome after the h
     await commitChangeset(store, actor, input, 'digest-1'),
   );
   assert.deepEqual(replay, outcome);
+  // The replay is marked, so a caller can act on new commits alone.
+  assert.equal(isReplayedOutcome(replay), true);
   // The replay wrote nothing: the head still names the newer revision.
   assert.equal(state.files.get(fileId)?.headRevisionId, second.id);
   assert.equal(state.accepted.length, 2);
