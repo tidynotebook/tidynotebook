@@ -272,6 +272,7 @@ export function openAttachmentStore(
 ): AttachmentStoreHandle {
   const pool = openPool({
     connectionString: databaseUrl,
+    poolName: 'attachments',
     max: options.poolSize ?? poolSizes.attachments,
     // Every pool of this server takes the same bound, for the reason stated
     // beside `defaultConnectionTimeoutMs`.
@@ -282,6 +283,7 @@ export function openAttachmentStore(
   });
   const archiveControl = openPool({
     connectionString: databaseUrl,
+    poolName: 'archiveControl',
     max: poolSizes.archiveControl,
     idleTimeoutMillis: 1000,
     connectionTimeoutMillis: defaultConnectionTimeoutMs,

@@ -902,7 +902,8 @@ await test('a note outside the scope is not a page of this link', async () => {
 
 await test('no log record of a reader request holds a part of the address', () => {
   const lines = logs.lines.join('\n');
-  assert.ok(lines.includes('/published/[redacted]'));
+  // A record names the route template, never the path of the request.
+  assert.ok(lines.includes('/published/:token'));
   assert.ok(!lines.includes(folder.token));
   assert.ok(!lines.includes(dayOneId));
   assert.ok(!lines.includes(pictureRevision));

@@ -98,6 +98,7 @@ import {
   openObjectStore,
   openNotificationWork,
   openWorkspaceStore,
+  setPoolObserver,
   type ListenerSchedule,
   type ObjectStoreSettings,
 } from '@notesapp/storage-server';
@@ -126,11 +127,7 @@ import {
   servesBrowserAssets,
   statFile,
 } from './plugins/static-assets.ts';
-import {
-  attachRequestLogging,
-  problemInstance,
-  redactUrl,
-} from './request-log.ts';
+import { attachRequestLogging, problemInstance } from './request-log.ts';
 import { createAttachmentCleanup } from './jobs/attachment-cleanup.ts';
 import {
   createObjectCleanup,
@@ -142,6 +139,13 @@ import { createAccountRemoval } from './jobs/account-removal.ts';
 import { createTrialExpiry } from './jobs/trials.ts';
 import { createSyncCleanup } from './jobs/sync-cleanup.ts';
 import { createServerLogger, errorName } from './logging.ts';
+import {
+  attachLogContext,
+  requestChildLogger,
+  requestLogContext,
+  setProcessLogContext,
+  withJobContext,
+} from './log-context.ts';
 import {
   linkPreviewBlock,
   linkPreviewCardHref,
@@ -409,8 +413,6 @@ export async function createAppWithHandlers(
               }) => ({
                 method:
                   typeof request.method === 'string' ? request.method : '',
-                url:
-                  typeof request.url === 'string' ? redactUrl(request.url) : '',
                 hostname:
                   typeof request.hostname === 'string' ? request.hostname : '',
               }),
@@ -447,6 +449,7 @@ export async function createAppWithHandlers(
       ),
     },
     genReqId: (request) => requestId(request.headers['x-request-id']),
+    childLoggerFactory: requestChildLogger,
     // `./request-log.ts` writes the one request record of this server, so the
     // framework writes none of its own. The top level `disableRequestLogging`
     // option that used to say this is deprecated in Fastify 5 and goes in
@@ -465,7 +468,29 @@ export async function createAppWithHandlers(
   });
   const logger = createServerLogger(app.log);
 
+  setProcessLogContext({
+    release: config.hostedPlanWriterIdentity.buildCommit ?? undefined,
+  });
+  attachLogContext(app);
   attachRequestLogging(app);
+  // Only a fault becomes a record. A query that succeeds writes nothing.
+  setPoolObserver({
+    checkout: (pool, waitMs, outcome) => {
+      if (outcome !== 'ok')
+        logger.emit('database.checkout_failed', {
+          pool,
+          waitMs: Math.round(waitMs),
+          cause: outcome,
+        });
+    },
+    queryStart: (pool) => (fault) => {
+      if (fault !== null)
+        logger.emit('database.query_failed', { pool, kind: fault });
+    },
+  });
+  app.addHook('onClose', async () => {
+    setPoolObserver(null);
+  });
 
   // One hook writes the security headers of every answer, including the ones
   // that the not-found handler, the error handler and a protocol adapter
@@ -655,8 +680,7 @@ export async function createAppWithHandlers(
     // the client never sees in detail would otherwise leave no trace at all.
     // Record server faults and storage outages under the caller's request id.
     if (code === 'internal_error' || code === 'storage_unavailable')
-      logger.bind({ requestId: request.id }).emit('http.request.failed', {
-        operationId: id ?? null,
+      logger.bind(requestLogContext(request)).emit('http.request.failed', {
         errorName: errorName(error),
       });
     if (code === 'storage_unavailable')
@@ -1210,7 +1234,7 @@ async function composeApp(
         personal,
         (code) =>
           createServerLogger(request.log)
-            .bind({ requestId: request.id })
+            .bind(requestLogContext(request))
             .emit(
               code === 'unexpected'
                 ? 'welcome_note.failed'
@@ -1343,13 +1367,20 @@ async function composeApp(
   const runCleanup = async (): Promise<void> => {
     for (const job of jobs) {
       if (cleanupStopped) return;
-      try {
-        await coordination.runExclusive(job.name, async () => {
-          if (!cleanupStopped) await job.run();
-        });
-      } catch {
-        logger.emit('maintenance.failed', { job: job.name });
-      }
+      await withJobContext(job.name, async () => {
+        const started = performance.now();
+        try {
+          await coordination.runExclusive(job.name, async () => {
+            if (!cleanupStopped) await job.run();
+          });
+          logger.emit('maintenance.completed', {
+            job: job.name,
+            durationMs: Math.round(performance.now() - started),
+          });
+        } catch {
+          logger.emit('maintenance.failed', { job: job.name });
+        }
+      });
     }
   };
   const cleanupTimer = setInterval(

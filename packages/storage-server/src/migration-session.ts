@@ -8,6 +8,7 @@ export async function withMigrationSession<T>(
   if (typeof database !== 'string') return run(database);
   const pool = openPool({
     connectionString: database,
+    poolName: 'migration',
     max: 1,
     connectionTimeoutMillis: 10_000,
     useQueryDeadlines: false,
