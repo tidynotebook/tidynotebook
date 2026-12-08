@@ -78,11 +78,8 @@ import {
   openSession,
 } from './support/database.ts';
 import { firstSave } from './support/documents.ts';
-import {
-  setupDiagnostics,
-  setupRequest,
-  signInForSetup,
-} from './support/session.ts';
+import { setupRequest, signInForSetup } from './support/session.ts';
+import { archiveDiagnostics } from './support/archive-diagnostics.ts';
 import { startTestServer } from './support/server.ts';
 import { readArchive, storedArchive } from './support/zip.ts';
 
@@ -102,6 +99,8 @@ function readProperty(value: unknown, key: string): unknown {
 await using cleanup = new AsyncDisposableStack();
 const database = await createDisposableDatabase();
 cleanup.defer(() => database.destroy());
+const diagnostics = archiveDiagnostics(database.migrationUrl);
+cleanup.defer(() => diagnostics.close());
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-import-parts-'));
 cleanup.defer(() => rm(storageRoot, { recursive: true, force: true }));
 
@@ -137,7 +136,7 @@ const environment: Record<string, string> = {
   NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
   NOTESAPP_STORAGE_ROOT: storageRoot,
   NOTESAPP_AUTH_SECRET: 'import-parts-test-secret-0123456789abcdef',
-  NOTESAPP_LOG_LEVEL: setupDiagnostics ? 'warn' : 'silent',
+  NOTESAPP_LOG_LEVEL: 'warn',
   NOTESAPP_MAX_BODY_BYTES: '1048576',
   NOTESAPP_MAX_HEADER_BYTES: '16384',
   NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
@@ -164,10 +163,13 @@ const server = await startTestServer({
       store: identity,
       content,
       attachments,
-      archiveJobs: coordinatedArchiveJobs(coordination),
+      archiveJobs: coordinatedArchiveJobs(
+        diagnostics.coordination(coordination),
+      ),
     }),
   identity: adapter.resolver,
   protocols: [createAuthProtocol(config, auth.auth)],
+  logStream: diagnostics.logStream,
 });
 cleanup.defer(() => server.close());
 configureClient(server.baseUrl, undefined);
@@ -1106,14 +1108,24 @@ await test('scheduled cleanup queues unrecorded orphan and expired uploads befor
     join(storageRoot, 'tmp'),
     coordination,
   );
-  await cleanup(now);
+  const cleanupRun = await cleanup(now);
+  const removed = new Set(
+    remove.mock.calls
+      .map((call) => call.arguments[0])
+      .filter((key) => key === orphan || key === expired || key === fresh),
+  );
   assert.deepEqual(
-    new Set(
-      remove.mock.calls
-        .map((call) => call.arguments[0])
-        .filter((key) => key === orphan || key === expired || key === fresh),
-    ),
+    removed,
     new Set([orphan, expired]),
+    removed.size === 2 && removed.has(orphan) && removed.has(expired)
+      ? undefined
+      : await diagnostics.report('scheduled cleanup removals', {
+          cleanupRun,
+          orphan,
+          expired,
+          fresh,
+          removed: [...removed],
+        }),
   );
   assert.equal(await files.listParts(expired), null);
   assert.equal((await files.listParts(fresh))?.length, 1);
@@ -2414,8 +2426,13 @@ for (const operation of ['start', 'abort'] as const) {
       try {
         await Promise.race([
           deleting.promise,
-          pending.then(() =>
-            assert.fail('The import request ended before deleting the intake.'),
+          pending.then(async (answer) =>
+            assert.fail(
+              `The import request ended before deleting the intake. ${await diagnostics.report(
+                `successor during ${operation}`,
+                { status: answer.response?.status, error: answer.error },
+              )}`,
+            ),
           ),
         ]);
         await admin.query(
@@ -2978,7 +2995,14 @@ await test('resumed and uninterrupted imports produce the same paths and file by
       headers,
       path: { workspaceId: scope },
     });
-    assert.equal(responseOf(exported.response).status, 200);
+    const status = responseOf(exported.response).status;
+    assert.equal(
+      status,
+      200,
+      status === 200
+        ? undefined
+        : await diagnostics.report('resumed parity export', exported.error),
+    );
     assert.ok(exported.data);
     return readArchive(Buffer.from(await exported.data.arrayBuffer()));
   };
@@ -3759,7 +3783,18 @@ await test('a throttled attempt delete leaves the saved result and the cleanup j
 for (const failure of ['S3 503', 'S3 RequestTimeout', 'stream reset']) {
   await test(`the same import can retry after a ${failure}`, async (t) => {
     const archive = storedArchive([[`${failure}.md`, '# Retry\n']]);
-    const importId = (await start(archive.length)).data?.importId ?? '';
+    const started = await start(archive.length);
+    const importId = started.data?.importId ?? '';
+    assert.notEqual(
+      importId,
+      '',
+      importId === ''
+        ? await diagnostics.report(`retry after ${failure} start`, {
+            status: started.response?.status,
+            error: started.error,
+          })
+        : undefined,
+    );
     const path = { workspaceId, importId };
     const key = importKey(workspaceId, accountId, importId);
     assert.equal((await part(importId, 1, archive)).error, undefined);
