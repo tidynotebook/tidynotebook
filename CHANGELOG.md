@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- Export a workspace right after its first large import. When the database statistics did not yet hold the workspace, the export could take longer than its database limit and answer `503 storage_unavailable`. ([PR 882](https://github.com/tidynotebook/tidynotebook/pull/882))
+
 ## 0.35.14 - 2026-12-08
 
 ### Added
