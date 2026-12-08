@@ -61,9 +61,13 @@ export const historyVersions = `SELECT r.id, r.file_id AS "fileId", r.path, r.de
       OR NOT EXISTS (
         SELECT 1
         FROM revision_parents AS edge
-        JOIN revisions AS prior
-          ON prior.workspace_id = edge.workspace_id
-          AND prior.id = edge.parent_id
+        CROSS JOIN LATERAL (
+          SELECT prior.file_id, prior.content_digest, prior.path, prior.deleted
+          FROM revisions AS prior
+          WHERE prior.workspace_id = edge.workspace_id
+            AND prior.id = edge.parent_id
+          LIMIT 1
+        ) AS prior
         WHERE edge.workspace_id = r.workspace_id
           AND edge.child_id = r.id
           AND edge.ordinal = 0
