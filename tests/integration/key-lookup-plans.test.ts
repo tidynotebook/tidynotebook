@@ -31,7 +31,10 @@ import {
   snapshotRevisionBatch,
   syncFeed,
 } from '../../packages/storage-server/dist/key-lookup-queries.js';
-import { publicationNotes } from '../../packages/storage-server/dist/workspace-store/publications-repository.js';
+import {
+  publicationAttachmentHeads,
+  publicationNotes,
+} from '../../packages/storage-server/dist/workspace-store/publications-repository.js';
 
 const database = await createDisposableDatabase();
 const content = openWorkspaceStore(
@@ -82,6 +85,20 @@ await test('the note list of a folder link looks up each head and its text by ke
   );
 });
 
+await test('the attachments of a published note look up each head by key', async () => {
+  await assertKeyLookups(
+    client,
+    'publication attachment heads',
+    publicationAttachmentHeads,
+    [
+      unknown,
+      Array.from({ length: 200 }, (_, index) => `a-${String(index)}.png`),
+      1000,
+    ],
+    [revisionKey],
+  );
+});
+
 await test('the source notes of moved links look up each head and its text by key', async () => {
   await assertKeyLookups(
     client,
@@ -98,7 +115,7 @@ await test('the history of a file looks up the content of each version by key', 
     'history versions',
     historyVersions,
     [unknown, randomUUID(), randomUUID(), 51],
-    [contentKey],
+    [contentKey, ['revisions', /\bid = /, 'prior']],
   );
 });
 

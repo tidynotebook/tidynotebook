@@ -21,7 +21,7 @@
  * The function answers no token digest and no password digest, so neither can
  * travel with the answer.
  */
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   OperationalError,
   maxListedFiles,
@@ -33,7 +33,7 @@ import {
   type ReadingTicket,
 } from '@notesapp/core';
 import { extractAttachmentRefs } from '@notesapp/markdown';
-import { files, readingTickets, revisions } from '../schema.ts';
+import { readingTickets } from '../schema.ts';
 import { isUuid } from './errors.ts';
 import {
   isSecretDigest,
@@ -73,6 +73,23 @@ export const publicationNotes = `SELECT f.id AS "fileId", f.path, f.deleted, r.i
     AND ($4::uuid IS NULL OR f.id = $4::uuid)
   ORDER BY f.path
   LIMIT $5`;
+
+/**
+ * The head revision of each live attachment of these paths in the workspace
+ * $1. The head lookup is a LATERAL subquery on the full key, as in the note
+ * query. The integration tests check the plan of this exact text.
+ */
+export const publicationAttachmentHeads = `SELECT f.path, r.id AS "revisionId"
+  FROM files f
+  CROSS JOIN LATERAL (
+    SELECT r.id FROM revisions r
+    WHERE r.workspace_id = f.workspace_id AND r.id = f.head_revision_id
+    LIMIT 1
+  ) r
+  WHERE f.workspace_id = $1 AND f.kind = 'attachment' AND NOT f.deleted
+    AND f.head_revision_id IS NOT NULL
+    AND f.path = ANY($2::text[])
+  LIMIT $3`;
 
 /** One note row of the scoped query, before it becomes a domain record. */
 type ScopedNoteRow = {
@@ -178,26 +195,14 @@ export function publicationsRepository(
     readonly { readonly path: string; readonly revisionId: string }[]
   > => {
     if (paths.length === 0) return [];
-    const rows = await db
-      .select({ path: files.path, revisionId: revisions.id })
-      .from(files)
-      .innerJoin(
-        revisions,
-        and(
-          eq(revisions.workspaceId, files.workspaceId),
-          eq(revisions.id, files.headRevisionId),
-        ),
-      )
-      .where(
-        and(
-          eq(files.workspaceId, open.link.workspaceId),
-          eq(files.kind, 'attachment'),
-          eq(files.deleted, false),
-          isNotNull(files.headRevisionId),
-          inArray(files.path, [...paths]),
-        ),
-      )
-      .limit(maxListedFiles);
+    const { rows } = await session.client.query<{
+      path: string;
+      revisionId: string;
+    }>(publicationAttachmentHeads, [
+      open.link.workspaceId,
+      [...paths],
+      maxListedFiles,
+    ]);
     return rows;
   };
 

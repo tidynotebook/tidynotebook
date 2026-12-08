@@ -13,6 +13,7 @@ import type pg from 'pg';
 type PlanNode = {
   readonly 'Node Type'?: string;
   readonly 'Relation Name'?: string;
+  readonly Alias?: string;
   readonly 'Index Cond'?: string;
   readonly 'Recheck Cond'?: string;
   readonly 'Join Filter'?: string;
@@ -62,8 +63,15 @@ export async function skewStatistics(
   };
 }
 
-/** A looked-up table and the key column that its index condition must name. */
-export type KeyLookup = readonly [relation: string, key: RegExp];
+/**
+ * A looked-up table, the key column that its index condition must name, and
+ * optionally the alias that picks one of several scans of the table.
+ */
+export type KeyLookup = readonly [
+  relation: string,
+  key: RegExp,
+  alias?: string,
+];
 
 /** A value of a planned statement, written as an SQL literal. */
 export type PlanValue = string | number | boolean | null | readonly string[];
@@ -106,9 +114,16 @@ export async function assertKeyLookups(
     [],
     `${name}: ${report}`,
   );
-  for (const [relation, key] of lookups) {
-    const scans = nodes.filter((node) => node['Relation Name'] === relation);
-    assert.ok(scans.length > 0, `${name}: no ${relation} scan: ${report}`);
+  for (const [relation, key, alias] of lookups) {
+    const scans = nodes.filter(
+      (node) =>
+        node['Relation Name'] === relation &&
+        (alias === undefined || node.Alias === alias),
+    );
+    assert.ok(
+      scans.length > 0,
+      `${name}: no ${alias ?? relation} scan: ${report}`,
+    );
     for (const scan of scans) {
       // An index scan states the key in its index condition, and a bitmap
       // heap scan in the condition that its index scan gave.

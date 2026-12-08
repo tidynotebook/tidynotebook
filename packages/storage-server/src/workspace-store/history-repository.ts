@@ -22,11 +22,21 @@ import {
   revisions,
 } from '../schema.ts';
 import { assertUuid } from './errors.ts';
+import pg from 'pg';
 import type { RepositoryContext } from './context.ts';
 import {
   historyVersions,
   snapshotRevisionBatch,
 } from '../key-lookup-queries.ts';
+
+/** Leaves each timestamp with time zone as its text, as Drizzle reads it. */
+function timestampAsText(
+  oid: number,
+  format?: 'text' | 'binary',
+): (value: string) => unknown {
+  if (oid === pg.types.builtins.TIMESTAMPTZ) return (value) => value;
+  return pg.types.getTypeParser(oid, format);
+}
 
 /** Builds the history slice of the port over one open transaction. */
 export function historyRepository(
@@ -236,22 +246,34 @@ export function historyRepository(
         page.cursor !== null && page.cursor !== '' ? page.cursor : null;
       if (cursor !== null) assertUuid(cursor, 'the cursor');
 
-      const { rows } = await client.query<{
+      const result = await client.query<{
         id: string;
         fileId: string;
         path: string;
         deleted: boolean;
         contentDigest: string;
         actorAccountId: string;
-        clientTime: Date;
-        serverTime: Date;
+        clientTime: string;
+        serverTime: string;
         message: string | null;
         restoredFrom: string | null;
         merged: boolean;
         size: string;
         markdown: string | null;
         objectId: string | null;
-      }>(historyVersions, [workspaceId, fileId, cursor, limit + 1]);
+      }>({
+        text: historyVersions,
+        values: [workspaceId, fileId, cursor, limit + 1],
+        types: { getTypeParser: timestampAsText },
+      });
+      // The read of one revision goes through Drizzle, which parses the text
+      // with Date. The parser of pg reads a year below 100 differently, so
+      // both reads use the Drizzle conversion and answer the same instant.
+      const rows = result.rows.map((row) => ({
+        ...row,
+        clientTime: new Date(row.clientTime),
+        serverTime: new Date(row.serverTime),
+      }));
 
       const wanted = rows.slice(0, limit);
       const revIds = wanted.map((r) => r.id);
