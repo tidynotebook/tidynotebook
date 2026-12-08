@@ -37,6 +37,7 @@ export function openLiveRelay(
 ): LiveRelay {
   const pool = openPool({
     connectionString: databaseUrl,
+    poolName: 'liveRelay',
     max: poolSizes.liveRelay,
     connectionTimeoutMillis: 5000,
     application_name: 'notesapp-live-relay',

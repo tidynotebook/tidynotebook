@@ -33,6 +33,7 @@ import {
 import { readProperty } from '../values.ts';
 import { requireWriteOrigin } from './actor.ts';
 import { createServerLogger } from '../logging.ts';
+import { requestLogContext } from '../log-context.ts';
 import { toRequestHeaders, type NotesappAuth } from './better-auth.ts';
 import {
   pendingRegistrationUserHeader,
@@ -122,7 +123,7 @@ export function createSetupHandlers(
         membership.workspaceId,
         (code) =>
           createServerLogger(request.log)
-            .bind({ requestId: request.id })
+            .bind(requestLogContext(request))
             .emit(
               code === 'unexpected'
                 ? 'welcome_note.failed'
@@ -292,7 +293,7 @@ export function createSetupHandlers(
         ]);
       const failure = () =>
         createServerLogger(request.log)
-          .bind({ requestId: request.id })
+          .bind(requestLogContext(request))
           .emit('auth.failed', { source: 'better-auth' });
       let cookies: readonly string[] = [];
       const taken = await signUpOpen(
@@ -346,7 +347,7 @@ export function createSetupHandlers(
             // Without the answer the browser counts as another one, which
             // asks for a new password and makes nothing that it should not.
             createServerLogger(request.log)
-              .bind({ requestId: request.id })
+              .bind(requestLogContext(request))
               .emit('auth.failed', { source: 'better-auth' });
             return false;
           }
@@ -373,7 +374,7 @@ export function createSetupHandlers(
           }),
         () =>
           createServerLogger(request.log)
-            .bind({ requestId: request.id })
+            .bind(requestLogContext(request))
             .emit('auth.failed', { source: 'better-auth' }),
       );
       if (continuation !== null && continuation.cookies.length > 0)

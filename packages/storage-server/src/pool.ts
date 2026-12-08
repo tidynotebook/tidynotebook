@@ -17,6 +17,7 @@
  * closed. Every pool of this server comes from here, so no pool can forget
  * either rule.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
 import { parseIntoClientConfig } from 'pg-connection-string';
 import {
@@ -28,6 +29,18 @@ import {
   type DatabaseWorkload,
   type ServerQueryLimits,
 } from './database-workloads.ts';
+import {
+  checkoutOutcome,
+  poolObserver,
+  queryFaultKind,
+  queryVerb,
+  recordCheckout,
+  trackPool,
+  untrackPool,
+  type CheckoutOutcome,
+  type PoolName,
+  type QueryFaultKind,
+} from './pool-observer.ts';
 
 const connectionFailures = new WeakSet<Error>();
 const checkoutFailures = new WeakSet<Error>();
@@ -54,11 +67,15 @@ const fallbackStatementLimits = new WeakMap<pg.ClientBase, number>();
 type DeadlineClientConfig = pg.ClientConfig & {
   readonly usePoolTimeouts?: boolean;
   readonly useQueryDeadlines?: boolean;
+  readonly poolName?: PoolName;
 };
 
 // pg-pool awaits this hook before it checks out the client.
 type DatabasePoolConfig = Omit<pg.PoolConfig, 'onConnect'> &
-  Pick<DeadlineClientConfig, 'usePoolTimeouts' | 'useQueryDeadlines'> & {
+  Pick<
+    DeadlineClientConfig,
+    'usePoolTimeouts' | 'useQueryDeadlines' | 'poolName'
+  > & {
     readonly onConnect?: (client: pg.ClientBase) => void | Promise<void>;
   };
 
@@ -221,10 +238,16 @@ async function readSessionLimits(client: pg.ClientBase): Promise<void> {
 class DeadlineClient extends pg.Client {
   readonly #configuredTimeoutMs: number | undefined;
   readonly #useQueryDeadlines: boolean;
+  readonly #poolName: PoolName;
 
   constructor(config: DeadlineClientConfig = {}) {
-    const { connectionString, usePoolTimeouts, useQueryDeadlines, ...options } =
-      config;
+    const {
+      connectionString,
+      usePoolTimeouts,
+      useQueryDeadlines,
+      poolName,
+      ...options
+    } = config;
     const parsed = connectionString
       ? parseIntoClientConfig(connectionString)
       : {};
@@ -240,6 +263,7 @@ class DeadlineClient extends pg.Client {
         : {}),
     };
     super(clientOptions);
+    this.#poolName = poolName ?? 'other';
     this.#useQueryDeadlines = useQueryDeadlines !== false;
     const configuredTimeout = Number(query_timeout);
     this.#configuredTimeoutMs =
@@ -336,6 +360,19 @@ class DeadlineClient extends pg.Client {
     cleanup: DeadlineCleanup | undefined,
   ): void {
     let expired = false;
+    // The driver answers on the socket of the connection, so its callback
+    // runs in the context of the request that opened the connection. The
+    // report runs in the context of the request that sent this query.
+    const inCaller = AsyncLocalStorage.snapshot();
+    const started = poolObserver().queryStart(
+      this.#poolName,
+      queryVerb(args[0]),
+    );
+    const ended = (fault: QueryFaultKind | null): void => {
+      inCaller(() => {
+        started(fault);
+      });
+    };
     const cancel =
       timeoutMs === 0
         ? undefined
@@ -347,6 +384,7 @@ class DeadlineClient extends pg.Client {
             connectionFailures.add(error);
             disconnectedClients.add(this);
             this.#recordQueryFailure(error);
+            ended('client_deadline');
             if (cleanup !== undefined) {
               void cleanup(() => this.end()).then(
                 () => done(error),
@@ -369,14 +407,25 @@ class DeadlineClient extends pg.Client {
           cancel?.();
           if (expired) return;
           this.#recordQueryFailure(error);
+          ended(this.#faultOf(error));
           done(error, result);
         },
       ]);
     } catch (error) {
       cancel?.();
       this.#recordQueryFailure(error);
+      ended(this.#faultOf(error));
       throw error;
     }
+  }
+
+  #faultOf(error: unknown): ReturnType<typeof queryFaultKind> | null {
+    if (error === null || error === undefined) return null;
+    return queryFaultKind(
+      error,
+      error instanceof Error && connectionFailures.has(error),
+      false,
+    );
   }
 
   #recordQueryFailure(error: unknown): void {
@@ -431,6 +480,8 @@ type ClientConnectCallback = Parameters<pg.Client['connect']>[0];
  */
 class ClosingPool extends pg.Pool {
   readonly #open = new Set<pg.PoolClient>();
+  readonly #name: PoolName;
+  readonly #max: number;
 
   constructor(config: DatabasePoolConfig) {
     const options: DatabasePoolConfig = {
@@ -456,6 +507,9 @@ class ClosingPool extends pg.Pool {
       },
     };
     super(options);
+    this.#name = config.poolName ?? 'other';
+    this.#max = config.max ?? 10;
+    trackPool(this, this.#name, this.#max);
     // The pool has already dropped the client, and the next checkout opens a
     // new one. A query that needs the database reports its own failure, so
     // nothing is lost here.
@@ -481,14 +535,38 @@ class ClosingPool extends pg.Pool {
   override connect(): Promise<pg.PoolClient>;
   override connect(callback: ConnectCallback): void;
   override connect(callback?: ConnectCallback): Promise<pg.PoolClient> | void {
-    if (callback === undefined)
-      return super.connect().catch((error: unknown) => {
-        if (error instanceof Error) checkoutFailures.add(error);
-        throw error;
+    const started = performance.now();
+    const queued = this.idleCount === 0 && this.totalCount >= this.#max;
+    // A queued checkout ends when another request releases its client, so
+    // the report goes back to the context of this caller.
+    const inCaller = AsyncLocalStorage.snapshot();
+    const report = (outcome: CheckoutOutcome): void => {
+      const waitMs = performance.now() - started;
+      recordCheckout(this.#name, waitMs, outcome, queued);
+      inCaller(() => {
+        poolObserver().checkout(this.#name, waitMs, outcome);
       });
+    };
+    if (callback === undefined)
+      return super.connect().then(
+        (client) => {
+          report('ok');
+          return client;
+        },
+        (error: unknown) => {
+          report(checkoutOutcome(error));
+          if (error instanceof Error) checkoutFailures.add(error);
+          throw error;
+        },
+      );
+    // `pool.query()` checks out through this callback and runs its query in
+    // it, so the callback also runs in the context of this caller.
     super.connect((error, client, release) => {
-      if (error instanceof Error) checkoutFailures.add(error);
-      callback(error, client, release);
+      inCaller(() => {
+        report(error instanceof Error ? checkoutOutcome(error) : 'ok');
+        if (error instanceof Error) checkoutFailures.add(error);
+        callback(error, client, release);
+      });
     });
   }
 
@@ -508,6 +586,7 @@ class ClosingPool extends pg.Pool {
   override end(): Promise<void>;
   override end(callback: () => void): void;
   override end(callback?: () => void): Promise<void> | void {
+    untrackPool(this);
     const ended = super.end().then(() => this.#closed());
     if (callback === undefined) return ended;
     void ended.then(callback, callback);

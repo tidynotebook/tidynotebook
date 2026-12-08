@@ -41,6 +41,7 @@ import {
   ResponseContractError,
 } from './problem.ts';
 import { createServerLogger } from '../logging.ts';
+import { requestLogContext } from '../log-context.ts';
 import { attemptAddress } from './attempt-store.ts';
 import { compressAnswer } from './compression.ts';
 import { isUpgrade, mountSocketRoute, type StreamSocket } from './websocket.ts';
@@ -357,9 +358,8 @@ function rejectResponse(
   // The rejected body is never logged, so the failure cannot leak the content
   // that the contract refused.
   createServerLogger(request.log)
-    .bind({ requestId: request.id })
+    .bind({ ...requestLogContext(request), operationId: detail.operationId })
     .emit('http.response.rejected', {
-      operationId: detail.operationId,
       statusCode: detail.status,
       mediaType: detail.mediaType,
       reason: detail.reason,

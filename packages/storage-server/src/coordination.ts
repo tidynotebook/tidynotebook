@@ -474,11 +474,13 @@ export function openCoordination(
   const archiveInactivityCleanup = options.archiveInactivityCleanup === true;
   const pool = openPool({
     connectionString: databaseUrl,
+    poolName: 'coordination',
     max: options.poolSize ?? poolSizes.coordination,
     connectionTimeoutMillis: defaultConnectionTimeoutMs,
   });
   const importLocks = openPool({
     connectionString: databaseUrl,
+    poolName: 'importLocks',
     max: options.poolSize ?? poolSizes.importLocks,
     connectionTimeoutMillis: defaultConnectionTimeoutMs,
     idleTimeoutMillis: 1000,

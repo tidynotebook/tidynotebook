@@ -152,6 +152,13 @@ import {
   type ArchiveEntry,
   type ArchiveSource,
 } from './unzip.ts';
+import type { ImportCleanupStep } from '@notesapp/logging';
+import { createServerLogger } from '../logging.ts';
+
+/** Writes one failed cleanup step of an import as a typed record. */
+function cleanupFailed(request: FastifyRequest, step: ImportCleanupStep): void {
+  createServerLogger(request.log).emit('import.cleanup_failed', { step });
+}
 
 /**
  * The most bytes of Markdown that one changeset of an import holds.
@@ -1362,9 +1369,7 @@ export function createImportHandlers(
       await withImportStorage(() => run(lease));
     } finally {
       await lease.release().catch(() => {
-        request.log.warn(
-          'The server could not release the import reservation.',
-        );
+        cleanupFailed(request, 'release_reservation');
       });
     }
   }
@@ -1424,9 +1429,7 @@ export function createImportHandlers(
                 jobs,
                 multipartDelayMs,
                 () => {
-                  request.log.warn(
-                    'The server could not finish archive storage cleanup.',
-                  );
+                  cleanupFailed(request, 'storage_cleanup');
                 },
               );
               let sessionId: string | null = null;
@@ -1465,9 +1468,7 @@ export function createImportHandlers(
                     },
                   )
                   .catch(() => {
-                    request.log.warn(
-                      'The server could not remove the unconfirmed import upload.',
-                    );
+                    cleanupFailed(request, 'remove_unconfirmed_upload');
                   });
               } else if (queued)
                 await jobs.finishArchiveDelete(entry).catch(() => undefined);
@@ -1680,14 +1681,12 @@ export function createImportHandlers(
             },
           );
         } catch {
-          request.log.warn('The server could not remove an import object.');
+          cleanupFailed(request, 'remove_object');
         }
       };
       const acknowledge = (entry: ArchiveDelete) =>
         jobs.finishArchiveDelete(entry).catch(() => {
-          request.log.warn(
-            'The server could not confirm removal of an import object.',
-          );
+          cleanupFailed(request, 'confirm_object_removal');
         });
       let startedCopy = false;
       let copySettled = false;
@@ -1822,9 +1821,7 @@ export function createImportHandlers(
           };
         } finally {
           await handle.close().catch(() => {
-            request.log.warn(
-              'The server could not close the import scratch file.',
-            );
+            cleanupFailed(request, 'close_scratch_file');
           });
         }
       } catch (error) {
@@ -1876,14 +1873,12 @@ export function createImportHandlers(
             multipartDelayMs,
             committed ? 'completed' : 'retire',
           ).catch(() => {
-            request.log.warn('The server could not remove the closed import.');
+            cleanupFailed(request, 'remove_closed_import');
           });
         };
         await Promise.allSettled([removeAttempt(), removeIntake()]);
         const released = lease.release().catch(() => {
-          request.log.warn(
-            'The server could not release the import reservation.',
-          );
+          cleanupFailed(request, 'release_reservation');
         });
         // If PostgreSQL cannot answer, the reservation still expires on its own.
         if (!lease.signal.aborted) await released;

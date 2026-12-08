@@ -528,6 +528,7 @@ export function openIdentityStore(
   let taskZones: ReadonlyMap<string, string> | undefined;
   const pool = openPool({
     connectionString: databaseUrl,
+    poolName: 'identity',
     max: options.poolSize ?? poolSizes.identity,
     // Every pool of this server takes the same bound. A pool with no bound
     // waits for a free slot and for the connection itself without end, so one

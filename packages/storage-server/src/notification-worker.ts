@@ -14,6 +14,7 @@ export function openNotificationWork(
 ) {
   const pool = openPool({
     connectionString: notificationWorkerUrl(runtimeUrl),
+    poolName: 'notifications',
     max: poolSizes.notifications,
     connectionTimeoutMillis: 1_000,
     statement_timeout: databaseWorkloads.notifications.statementTimeoutMs,
