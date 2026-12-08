@@ -204,7 +204,8 @@ function forward(record: LogRecord): void {
     ...contextAttributes(record),
     ...fields,
   });
-  const routeGroup = String(record['routeGroup'] ?? 'unmatched');
+  const group = record['routeGroup'];
+  const routeGroup = typeof group === 'string' ? group : 'unmatched';
   switch (event) {
     case 'http.request.completed': {
       const status = record['statusCode'];
