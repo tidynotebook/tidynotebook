@@ -737,6 +737,13 @@ await test('an erase batch finds the open imports among many closed ones by an i
         from generate_series(1, 100000) n`,
       [doomed, accountId],
     );
+    // The account has open uploads in other workspaces too, so the index of
+    // open uploads by account is not selective for this workspace.
+    await session.query(
+      `insert into archive_import_uploads (workspace_id, account_id, import_id, session_id)
+        select $1, $2, gen_random_uuid(), 'other-' || n from generate_series(1, 20000) n`,
+      [kept, accountId],
+    );
     await session.query('analyze archive_import_uploads');
     // The query of the open-upload loop in notesapp_stop_workspace_imports.
     const plan = await session.query<{ 'QUERY PLAN': string }>(
@@ -773,6 +780,10 @@ await test('an erase batch finds the open imports among many closed ones by an i
       if (await store.eraseWorkspaceBatch(doomed, 5000)) break;
     assert.deepEqual(await survivingWorkspaces([doomed, kept].sort()), [kept]);
   } finally {
+    await session.query(
+      'delete from archive_import_uploads where workspace_id = $1',
+      [kept],
+    );
     await session.close();
   }
 });
