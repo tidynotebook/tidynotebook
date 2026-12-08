@@ -277,17 +277,20 @@ export function documentContentPolicy(
   filePath: string,
   relativePath: string,
   stats: Stats,
+  widgetOrigins: readonly string[] = [],
 ): string {
-  const cached = documentPolicies.get(filePath);
+  const key = [filePath, ...widgetOrigins].join(' ');
+  const cached = documentPolicies.get(key);
   if (cached !== undefined && cached.mtimeMs === stats.mtimeMs)
     return cached.policy;
   const policy =
     relativePath === 'index.html'
       ? appShellContentPolicy(
           inlineScriptHashes(readFileSync(filePath, 'utf8')),
+          widgetOrigins,
         )
       : framedDocumentContentPolicy;
-  documentPolicies.set(filePath, { policy, mtimeMs: stats.mtimeMs });
+  documentPolicies.set(key, { policy, mtimeMs: stats.mtimeMs });
   return policy;
 }
 
@@ -446,6 +449,8 @@ export type StaticFileRequest = {
   readonly filePath: string;
   /** Path of the same file inside the built directory, with `/` separators. */
   readonly relativePath: string;
+  /** The widget origins of the shell policy. See `appShellContentPolicy`. */
+  readonly widgetOrigins?: readonly string[];
 };
 
 /**
@@ -491,7 +496,12 @@ export function sendStaticFile(
   if (contentType.startsWith('text/html'))
     reply.header(
       'content-security-policy',
-      documentContentPolicy(target.filePath, target.relativePath, identity),
+      documentContentPolicy(
+        target.filePath,
+        target.relativePath,
+        identity,
+        target.widgetOrigins,
+      ),
     );
   if (
     target.relativePath === 'favicon.svg' ||
@@ -575,6 +585,7 @@ export function prepareApplicationShell(
   html: string,
   placeholder: string,
   block: string,
+  widgetOrigins: readonly string[] = [],
 ): ApplicationShell {
   const parts = html.split(placeholder);
   if (parts.length !== 2)
@@ -596,7 +607,7 @@ export function prepareApplicationShell(
       ),
       gzip: shellRepresentation(gzipSync(identity, { level: 9 })),
     },
-    policy: appShellContentPolicy(inlineScriptHashes(filled)),
+    policy: appShellContentPolicy(inlineScriptHashes(filled), widgetOrigins),
   };
 }
 
