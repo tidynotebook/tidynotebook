@@ -23,6 +23,7 @@ import {
   replaceDocumentText,
 } from '@notesapp/note-document';
 import {
+  consentAwareNoticeAccess,
   createLiveCluster,
   liveBounds,
   createLiveRelaySeal,
@@ -62,12 +63,19 @@ const store: CollaborationStore = {
     );
   },
 };
-const noticeAccess = async (sessionId: string, accountId: string) => {
-  accessReads += 1;
-  return sessionId === accountId
-    ? (await identity.memberships(accountId)).map((entry) => entry.workspaceId)
-    : null;
-};
+/** The accounts that have not accepted the current legal documents. */
+const consentPending = new Set<string>();
+const noticeAccess = consentAwareNoticeAccess(
+  async (sessionId: string, accountId: string) => {
+    accessReads += 1;
+    return sessionId === accountId
+      ? (await identity.memberships(accountId)).map(
+          (entry) => entry.workspaceId,
+        )
+      : null;
+  },
+  (accountId) => Promise.resolve(consentPending.has(accountId)),
+);
 const first = createLiveCluster({
   databaseUrl: db.runtimeUrl,
   seal,
@@ -528,6 +536,29 @@ try {
           frame['reason'] === 'invalid_update',
       ),
     );
+  });
+
+  await test('an account that needs consent leaves its live rooms and joins none', async () => {
+    const reader = connection(viewerId, 'Consent pending');
+    const joined = () =>
+      reader.output.filter((frame) => frame['kind'] === 'noteJoined').length;
+    await first.handle(reader, 'joinNote', room(4000));
+    assert.equal(joined(), 1);
+    consentPending.add(viewerId);
+    try {
+      // A new version of the documents reaches the room at its access check.
+      await first.recheck(reader);
+      assert.ok(
+        reader.output.some(
+          (frame) =>
+            frame['kind'] === 'noteAccess' && frame['access'] === 'removed',
+        ),
+      );
+      await first.handle(reader, 'joinNote', room(4001));
+      assert.equal(joined(), 1);
+    } finally {
+      consentPending.delete(viewerId);
+    }
   });
 } finally {
   await Promise.all([first.close(), second.close()]);

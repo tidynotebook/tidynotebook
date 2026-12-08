@@ -5,6 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   configureClient,
   createApiKey,
@@ -123,7 +124,13 @@ for (const scenario of [
       },
     });
     assert.equal(signedUp.error, undefined);
-    const message = sent.find((entry) => entry.to === email);
+    // The message leaves after the answer.
+    const deadline = Date.now() + 5000;
+    let message = sent.find((entry) => entry.to === email);
+    while (message === undefined && Date.now() < deadline) {
+      await delay(10);
+      message = sent.find((entry) => entry.to === email);
+    }
     const link = message?.text
       .split('\n')
       .find((line) => line.startsWith(`${origin.origin}/verify#`));

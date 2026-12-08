@@ -220,6 +220,41 @@ export type ConsentAccess = {
   accepted(actor: Actor): Promise<ConsentVersions | null>;
 };
 
+/** Whether an account has not accepted the current legal documents (0120). */
+export async function accountNeedsConsent(
+  access: ConsentAccess,
+  accountId: string,
+): Promise<boolean> {
+  const documents = await access.documents();
+  if (documents === null) return false;
+  const actor = verifyActor(accountId, []);
+  if (!actor.ok) return true;
+  return consentRequired(documents, await access.accepted(actor.value));
+}
+
+/** The workspaces that a session reads, or `null` when it ended. */
+type NoticeAccess = (
+  sessionId: string,
+  accountId: string,
+) => Promise<readonly string[] | null>;
+
+/**
+ * The access of the live rooms (record 0120). The notice stream stays open
+ * for an account that needs consent, but such an account reads no note in a
+ * live room and sends no edit there. The periodic access check of the
+ * gateway ends the rooms of a session after a new version.
+ */
+export function consentAwareNoticeAccess(
+  noticeAccess: NoticeAccess,
+  needsConsent: (accountId: string) => Promise<boolean>,
+): NoticeAccess {
+  return async (sessionId, accountId) => {
+    const readable = await noticeAccess(sessionId, accountId);
+    if (readable === null) return null;
+    return (await needsConsent(accountId)) ? [] : readable;
+  };
+}
+
 /** The bearer token of an `Authorization` header, or `null`. */
 export function bearerToken(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -244,6 +279,12 @@ export function sameSecret(presented: string, secret: string): boolean {
 export type IdentityAdapter = {
   /** The verified actor of a request, or `null` when there is none. */
   resolveActor(request: FastifyRequest): Promise<ResolvedActor | null>;
+  /**
+   * The actor of the session cookie alone, whatever else the request
+   * carries. The identity library reads only this credential, so a check
+   * before one of its routes reads it too.
+   */
+  resolveSession(request: FastifyRequest): Promise<ResolvedActor | null>;
   /** The hook that `registerOperations` runs before a guarded operation. */
   resolver: IdentityResolver;
   /**
@@ -501,9 +542,7 @@ export function createIdentityAdapter(
       consentPendingKeeps(operationId)
     )
       return;
-    const documents = await access.documents();
-    if (documents === null) return;
-    if (consentRequired(documents, await access.accepted(resolved.actor)))
+    if (await accountNeedsConsent(access, resolved.actor.accountId))
       throw new ConsentRequiredError();
   }
 
@@ -586,7 +625,12 @@ export function createIdentityAdapter(
     });
   };
 
-  return { resolveActor, resolver, refuseWithoutConsent };
+  return {
+    resolveActor,
+    resolveSession: fromSession,
+    resolver,
+    refuseWithoutConsent,
+  };
 }
 
 export function readableAreas(request: FastifyRequest) {

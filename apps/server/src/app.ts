@@ -65,9 +65,12 @@ import {
   createAuthProtocol,
 } from './auth/better-auth.ts';
 import {
+  accountNeedsConsent,
+  consentAwareNoticeAccess,
   createIdentityAdapter,
   refuseLocked,
   requestActor,
+  type ConsentAccess,
 } from './auth/actor.ts';
 import {
   createNotificationJobs,
@@ -1088,10 +1091,19 @@ async function composeApp(
     logger: laterLogger(noticeLog),
   });
   opened.push(() => analytics.close());
+  // The consent of an account to the current legal documents (record 0120).
+  const consent: ConsentAccess = {
+    documents: async () => (await settings.legal()).documents,
+    accepted: async (actor) => unwrapDomain(await readConsent(identity, actor)),
+  };
   const authOptions: AuthOptions = {
     mail: strangerMail,
     allowSignUp: true,
     sessionAllowed: sessionAllowedBy(identity),
+    consentPending: async (authUserId) => {
+      const served = await identity.sessionStanding(authUserId);
+      return served === null || accountNeedsConsent(consent, served.accountId);
+    },
     onSessionStarted: signInReporter(analytics, identity),
     log: (record) => sink.write?.(record),
     onBreachUnavailable: () => sink.breachUnavailable?.(),
@@ -1106,8 +1118,10 @@ async function composeApp(
   // once the instance exists, as the sinks above are.
   const liveCluster = createLiveCluster({
     store: identity,
-    noticeAccess: (sessionId, accountId) =>
-      identity.noticeAccess(sessionId, accountId),
+    noticeAccess: consentAwareNoticeAccess(
+      (sessionId, accountId) => identity.noticeAccess(sessionId, accountId),
+      (accountId) => accountNeedsConsent(consent, accountId),
+    ),
     databaseUrl: config.databaseUrl,
     seal: createLiveRelaySeal(config.authSecret),
   });
@@ -1159,11 +1173,7 @@ async function composeApp(
       windowMs: config.rateLimit.windowSeconds * 1000,
       max: config.rateLimit.max,
     },
-    consent: {
-      documents: async () => (await settings.legal()).documents,
-      accepted: async (actor) =>
-        unwrapDomain(await readConsent(identity, actor)),
-    },
+    consent,
   });
   const app: FastifyInstance = await createAppWithHandlers(config, {
     handlers: {
@@ -1315,7 +1325,7 @@ async function composeApp(
             (lockedAccountKeeps(id) && consentPendingKeeps(id))
           )
             return;
-          const resolved = await adapter.resolveActor(request);
+          const resolved = await adapter.resolveSession(request);
           if (resolved === null) return;
           refuseLocked(resolved.standing, id);
           await adapter.refuseWithoutConsent(resolved, id);

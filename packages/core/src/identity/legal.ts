@@ -119,18 +119,26 @@ export function readConsent(
  * Stores the consent of an account to the current documents.
  *
  * The versions that the person saw must be the current ones, so a page that
- * showed an older version cannot record consent to a newer one.
+ * showed an older version cannot record consent to a newer one. The current
+ * documents are read after the consent of the account is locked, and the
+ * write replaces only the consent that the lock read. An accept that read
+ * the documents before a new version therefore never replaces a consent to
+ * that new version.
  */
 export function acceptLegalDocuments(
   store: WorkspaceAdminStore,
   actor: Actor,
-  documents: LegalDocuments | null,
+  documents: () => Promise<LegalDocuments | null>,
   given: ConsentVersions,
 ): Promise<Result<void>> {
-  if (documents === null || !consentMatches(documents, given))
-    return Promise.resolve(fail('consent_required'));
   return store.account(actor, async (tx) => {
-    await tx.recordConsent(given);
-    return ok(undefined);
+    const held = await tx.lockConsent();
+    const current = await documents();
+    if (current === null || !consentMatches(current, given))
+      return fail('consent_required');
+    if (held !== null && consentMatches(current, held)) return ok(undefined);
+    return (await tx.replaceConsent(held, given))
+      ? ok(undefined)
+      : fail('consent_required');
   });
 }

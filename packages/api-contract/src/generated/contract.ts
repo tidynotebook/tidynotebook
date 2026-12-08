@@ -27384,9 +27384,10 @@ export const operations: readonly OperationEntry[] = [
           },
           "name": {
             "type": "string",
-            "description": "The display name of the new account.",
+            "description": "The display name of the new account. The storage cannot hold the NUL character, so the contract refuses it for every address.",
             "minLength": 1,
-            "maxLength": 256
+            "maxLength": 256,
+            "pattern": "^[^\\u0000]*$"
           },
           "proof": {
             "allOf": [

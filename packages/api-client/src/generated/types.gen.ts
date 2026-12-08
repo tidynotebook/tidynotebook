@@ -3235,7 +3235,7 @@ export type SignUpInput = {
      */
     password: unknown;
     /**
-     * The display name of the new account.
+     * The display name of the new account. The storage cannot hold the NUL character, so the contract refuses it for every address.
      */
     name?: string;
     /**
@@ -5033,7 +5033,7 @@ export type SignUpInputWritable = {
      */
     password: Password;
     /**
-     * The display name of the new account.
+     * The display name of the new account. The storage cannot hold the NUL character, so the contract refuses it for every address.
      */
     name?: string;
     /**

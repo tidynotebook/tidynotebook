@@ -14,6 +14,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   acceptLegalDocuments,
   configureClient,
@@ -194,10 +195,16 @@ async function signUpWithConsent(email: string, password: string) {
     },
   });
   assert.equal(responseOf(taken.response).status, 202);
-  const link = sent
-    .filter((message) => message.to === email)
-    .flatMap((message) => message.text.split('\n'))
-    .find((line) => line.includes('/verify#'));
+  // The message leaves after the answer.
+  const deadline = Date.now() + 5000;
+  let link: string | undefined;
+  while (link === undefined && Date.now() < deadline) {
+    link = sent
+      .filter((message) => message.to === email)
+      .flatMap((message) => message.text.split('\n'))
+      .find((line) => line.includes('/verify#'));
+    if (link === undefined) await delay(10);
+  }
   return {
     browser: cookieHeader(responseOf(taken.response).headers.getSetCookie()),
     token: new URL(link ?? 'http://x/').hash.slice(1),

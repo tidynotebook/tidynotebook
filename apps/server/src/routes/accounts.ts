@@ -338,15 +338,10 @@ export function createAccountHandlers(
       // A refusal names its own code, so the page can say that a version
       // changed while the person read it.
       unwrapDomain(
-        await acceptLegalDocuments(
-          store,
-          resolved.actor,
-          await legalDocuments(),
-          {
-            termsVersion: readString(request.body, 'termsVersion'),
-            privacyVersion: readString(request.body, 'privacyVersion'),
-          },
-        ),
+        await acceptLegalDocuments(store, resolved.actor, legalDocuments, {
+          termsVersion: readString(request.body, 'termsVersion'),
+          privacyVersion: readString(request.body, 'privacyVersion'),
+        }),
       );
       return {
         status: 200,

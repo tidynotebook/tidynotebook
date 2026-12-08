@@ -18,13 +18,15 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
-- Refuse a browser session that has not accepted the current terms and privacy notice with `403 consent_required`, except to read the account, accept, export, sign out, end sessions and access, open the billing portal or delete the account. API keys and connected apps that exist keep their access. A new key or app needs consent first. ([PR 877](https://github.com/tidynotebook/tidynotebook/pull/877))
+- Refuse a browser session that has not accepted the current terms and privacy notice with `403 consent_required`, except to read the account, accept, export, sign out, end sessions and access, open the billing portal or delete the account. API keys and connected apps that exist keep their access. A new key or app needs consent first. Until then, an OAuth authorization issues no code and opens the application, and the account cannot join or edit a live note. ([PR 877](https://github.com/tidynotebook/tidynotebook/pull/877))
 
 ### Fixed
 
 - Answer a workspace delete or an account removal at once, also for a large workspace. The workspace, its invitations, its published links and the access of its members, API keys and connected apps end in the request. A background job then erases the rows in small batches within 24 hours. ([PR 867](https://github.com/tidynotebook/tidynotebook/pull/867))
-- Refuse at sign-up an address that sign-in would refuse, and leave no half-made account when the password write fails. ([PR 877](https://github.com/tidynotebook/tidynotebook/pull/877))
-- Give the sign-up continuation cookie to every loopback host that the Host check accepts. ([PR 877](https://github.com/tidynotebook/tidynotebook/pull/877))
+- Refuse at sign-up an address that sign-in would refuse, and leave no half-made account when the password write fails. An address with no dot in its host, such as `x@localhost`, gets `400` from the contract for every address. ([PR 877](https://github.com/tidynotebook/tidynotebook/pull/877))
+- Send the message of a sign-up after the answer, so a mail server that fails or is slow changes neither the status nor the time of the answer. Refuse a display name with the NUL character in the contract. Keep the link of a pending sign-up when its replacement fails. ([PR 877](https://github.com/tidynotebook/tidynotebook/pull/877))
+- Check the expiry of a verification link again after the wait for the address lock. Never replace a consent to a newer version with an accept of an older one. ([PR 877](https://github.com/tidynotebook/tidynotebook/pull/877))
+- Give the sign-up continuation cookie to every loopback host that the Host check accepts, also with a final dot, such as `localhost.`. ([PR 877](https://github.com/tidynotebook/tidynotebook/pull/877))
 - Start a repeat rule on the date that is typed beside it, such as `today 20:15 every day`. Before, the date stayed in the task name.
 - Keep a word with `'s`, such as `tomorrow's`, in the task name.
 - Read `this Friday` as `Friday`. Before, `this` stayed in the task name.

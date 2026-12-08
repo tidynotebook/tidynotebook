@@ -39,7 +39,8 @@ const proofPattern = /^[A-Za-z0-9_-]{43}$/;
  * refused a host that the server does not serve, so both read one name.
  */
 function loopbackHost(host: string | null | undefined): boolean {
-  const name = hostName(host ?? undefined);
+  // A fully qualified name ends with a dot, and it names the same host.
+  const name = hostName(host ?? undefined).replace(/\.$/, '');
   return (
     name === 'localhost' ||
     name.endsWith('.localhost') ||

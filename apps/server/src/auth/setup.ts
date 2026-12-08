@@ -45,6 +45,7 @@ import { registerIdentity, startSession } from './registration.ts';
 import { seedWelcomeNote } from './welcome-note.ts';
 import {
   openRegistration,
+  sendAfterAnswer,
   signUpOpen,
   verifyOpen,
   type OpenRegistrationDependencies,
@@ -348,6 +349,12 @@ export function createSetupHandlers(
         },
       );
       if (!taken.ok) throw new DomainProblemError(taken.error);
+      if (taken.value !== null)
+        sendAfterAnswer(open.mail, taken.value, () => {
+          createServerLogger(request.log)
+            .bind(requestLogContext(request))
+            .emit('auth.sign_up_mail_failed', {});
+        });
       if (cookies.length > 0) reply.header('set-cookie', [...cookies]);
       return {
         status: 202,

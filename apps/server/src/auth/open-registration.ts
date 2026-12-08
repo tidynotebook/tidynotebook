@@ -19,8 +19,9 @@
  * learns nothing about an address. A pending address is replaced with its
  * password, so a person who signed up first with the address of another
  * person keeps nothing. An address that already signs in gets a message to its
- * owner. Each branch hashes one password and sends one message, so the time of
- * the answer does not show the branch. A password of the wrong length and a
+ * owner. Each branch hashes one password and sends one message after the
+ * answer, so neither the time nor the status of the answer shows the branch
+ * or depends on the mail server. A password of the wrong length and a
  * leaked password are refused before the address is read, so these refusals
  * are the same for every address as well.
  *
@@ -140,16 +141,6 @@ export function verificationLink(origin: string, token: string): string {
   return `${origin}/verify#${token}`;
 }
 
-/** Sends one message, when the installation has a transport. */
-async function send(
-  dependencies: OpenRegistrationDependencies,
-  message: MailMessage,
-): Promise<void> {
-  const transport = await dependencies.mail.current();
-  if (transport === null) return;
-  await transport.send(message);
-}
-
 /**
  * Stores the browser proof of one sign-up (0239). It gets the new identity
  * user, or `null` for every other accepted sign-up, which stores a proof that
@@ -163,12 +154,16 @@ export type IssueProof = (authUserId: string | null) => Promise<void>;
  * a refusal only for a closed policy, a used proof of work or a leaked
  * password. The caller checks the length of the password before, so that
  * refusal is the same for every address too.
+ *
+ * The success holds the one message of the sign-up, or `null`. The caller
+ * sends it after the answer, so neither the status nor the time of the
+ * answer depends on the mail server.
  */
 export async function signUpOpen(
   dependencies: OpenRegistrationDependencies,
   input: SignUpInput,
   issueProof: IssueProof,
-): Promise<Result<null>> {
+): Promise<Result<MailMessage | null>> {
   if (!(await openRegistration(dependencies.identity, dependencies.mail)))
     return fail('registration_closed');
   const refusal = await dependencies.challenges.check(
@@ -215,31 +210,25 @@ export async function signUpOpen(
         await issueProof(null);
         return { kind: 'notify' };
       }
-      if (action === 'replace' && existing !== null)
-        await context.internalAdapter
-          .deleteUser(existing.user.id)
-          .catch(rethrowAuthError);
       const made = await createIdentityUser(
         auth,
         email,
         input.name ?? email,
         hash,
+        action === 'replace' && existing !== null ? existing.user.id : null,
       );
       await issueProof(made);
       return { kind: 'made', id: made };
     },
   );
-  if (outcome.kind === 'notify') {
-    await send(
-      dependencies,
+  if (outcome.kind === 'notify')
+    return ok(
       signUpAttemptMessage({
         to: email,
         origin: dependencies.origin,
         supportUrl: dependencies.mail.supportUrl ?? null,
       }),
     );
-    return ok(null);
-  }
   const authUserId = outcome.id;
   const expiresAt = new Date(
     dependencies.clock().getTime() + dependencies.pendingHours * 3_600_000,
@@ -249,8 +238,7 @@ export async function signUpOpen(
     expiresAt,
     documents === null ? null : input.consent,
   );
-  await send(
-    dependencies,
+  return ok(
     verificationMessage({
       supportUrl: dependencies.mail.supportUrl ?? null,
       to: email,
@@ -259,7 +247,21 @@ export async function signUpOpen(
       lifetimeHours: dependencies.pendingHours,
     }),
   );
-  return ok(null);
+}
+
+/**
+ * Sends the message of a sign-up after its answer. A failure reaches only
+ * `failed`, because the person who signed up already has the common answer.
+ */
+export function sendAfterAnswer(
+  mail: Mailer,
+  message: MailMessage,
+  failed: (error: unknown) => void,
+): void {
+  void (async () => {
+    const transport = await mail.current();
+    await transport?.send(message);
+  })().catch(failed);
 }
 
 /**
@@ -272,11 +274,14 @@ async function createIdentityUser(
   email: string,
   name: string,
   hash: string,
+  replaced: string | null,
 ): Promise<string> {
   const context = await auth.$context;
-  // The user and its password are one write, so no failure leaves a user
-  // that could never finish.
+  // The removal of a replaced pending user, the new user and its password
+  // are one write. No failure leaves a user that could never finish, and a
+  // failure keeps the link of the replaced user.
   const user = await runWithTransaction(context.adapter, async () => {
+    if (replaced !== null) await context.internalAdapter.deleteUser(replaced);
     const made = await context.internalAdapter.createUser(
       { email, name, emailVerified: false },
       { method: 'email-password' },
@@ -368,6 +373,9 @@ export async function verifyOpen(
   return dependencies.serialize(registrationKey(address), async () => {
     // Read again under the lock: another verification can have made the
     // account, and a sign-up can have replaced the identity user.
+    // The link can expire while this request waits for the lock.
+    if (dependencies.tokens.read(token, dependencies.clock()) === null)
+      return fail('verification_invalid');
     const user = await context.internalAdapter
       .findUserById(authUserId)
       .catch(rethrowAuthError);

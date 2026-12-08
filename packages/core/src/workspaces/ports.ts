@@ -228,6 +228,19 @@ export type AccountTransaction = {
   /** Stores the consent of the account to two versions, with the time. */
   recordConsent(versions: ConsentVersions): Promise<void>;
   /**
+   * The consent of the account, locked until the transaction ends, so two
+   * accepts of one account run one after the other.
+   */
+  lockConsent(): Promise<ConsentRecord | null>;
+  /**
+   * Replaces the consent only while the account still holds `expected`, and
+   * answers whether it did. `null` expects no consent yet.
+   */
+  replaceConsent(
+    expected: ConsentVersions | null,
+    versions: ConsentVersions,
+  ): Promise<boolean>;
+  /**
    * Creates a workspace whose only member is the account, as its owner.
    *
    * The call takes the same workspace lock as every other write of that
