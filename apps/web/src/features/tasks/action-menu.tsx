@@ -13,6 +13,7 @@ export function TaskActionMenu({
   row,
   copy,
   trash,
+  edit,
   sourceAction,
   reportLink,
 }: {
@@ -22,6 +23,7 @@ export function TaskActionMenu({
   row?: boolean;
   copy: () => void;
   trash: () => void;
+  edit?: (() => void) | undefined;
   /** Opens the source link form, for a task without a link it can show. */
   sourceAction?: { label: string; run: () => void } | undefined;
   reportLink: (message: string) => void;
@@ -34,6 +36,15 @@ export function TaskActionMenu({
       phoneSheet
       sheetTitle="Task actions"
       items={[
+        ...(edit && !readOnly
+          ? [
+              {
+                id: 'edit',
+                label: 'Edit',
+                onSelect: edit,
+              },
+            ]
+          : []),
         {
           id: 'link',
           label: 'Copy link to task',

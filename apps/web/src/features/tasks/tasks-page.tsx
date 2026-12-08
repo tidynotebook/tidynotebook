@@ -74,8 +74,11 @@ import {
   type CompletionFeedback,
 } from './completion-feedback.ts';
 import { TaskCompletionToast } from './completion-toast.tsx';
+import type { RowDraft, TaskInlineEditor } from './editor.tsx';
+import type { EditAnchor, keepEditedRow } from './edit-anchor.ts';
+const editorModule = () => import('./editor.tsx');
 const TaskComposer = lazy(async () => ({
-  default: (await import('./editor.tsx')).TaskComposer,
+  default: (await editorModule()).TaskComposer,
 }));
 const TaskDetails = lazy(async () => ({
   default: (await import('./details.tsx')).TaskDetails,
@@ -104,6 +107,10 @@ function TaskRowMotion({
     </div>
   );
 }
+
+/** The key of an open row in the edit anchor; a completion is never edited. */
+const editRowKey = ({ task, completion }: TaskRow) =>
+  completion ? '' : task.workspaceId + task.id;
 
 export function TasksView() {
   const params = useParams(),
@@ -214,6 +221,13 @@ function TaskListContent({
     addButton.current?.focus();
   }, [adding]);
   const detailOpener = useRef<HTMLElement | null>(null);
+  const [editingRow, setEditingRow] = useState<string | null>(null);
+  const [editStart, setEditStart] = useState<{
+    anchor: EditAnchor<TaskRow> | null;
+    keep: typeof keepEditedRow;
+    Editor: typeof TaskInlineEditor;
+  } | null>(null);
+  const rowDraft = useRef<{ key: string; draft: RowDraft } | null>(null);
   const completionContext = useMemo<TaskCompletionContext>(
     () => ({ intent: null, flush: null }),
     [location.key],
@@ -339,6 +353,10 @@ function TaskListContent({
       : listRows(tasksDuringCompletion(knownTasks, feedback.attempts));
   const today = floatingTimeAt(now, view.zone).date;
   const groups = groupTaskRows(list.id, rows, now, view.zone, view.zoneOf);
+  const shownGroups =
+    editStart?.anchor?.key === editingRow
+      ? editStart.keep(groups, editStart.anchor, editRowKey)
+      : groups;
   const openGroups =
     rows === openRows
       ? null
@@ -563,8 +581,18 @@ function TaskListContent({
       setQuery(next, { replace: true });
     }
   };
+  const editorBase = view.store && {
+    accountId,
+    deviceId: view.store.deviceId,
+    self: {
+      accountId,
+      name: view.account?.name || view.account?.email || 'Me',
+      timeZone: view.zone,
+    },
+    zone: view.zone,
+  };
   const editor =
-    adding && !readOnly && view.store ? (
+    adding && !readOnly && editorBase ? (
       <Suspense
         fallback={
           <LoadingState shape="list" rows={2} label="Loading task editor" />
@@ -583,14 +611,7 @@ function TaskListContent({
               : []
           }
           created={() => resetEditor((k) => k + 1)}
-          accountId={accountId}
-          deviceId={view.store.deviceId}
-          self={{
-            accountId,
-            name: view.account?.name || view.account?.email || 'Me',
-            timeZone: view.zone,
-          }}
-          zone={view.zone}
+          {...editorBase}
           initialDate={list.id === 'today' ? today : ''}
           close={closeAdd}
           save={saveNewTask}
@@ -667,6 +688,32 @@ function TaskListContent({
           state: { taskDetailsOpenedHere: true },
           replace: !!requestedTask,
         });
+    },
+    opensSheet: () => !!side.drawer,
+    edit(task: Task) {
+      const key = task.workspaceId + task.id;
+      // An open edit stays until Save or Cancel, so its draft is not lost.
+      // An edit whose editor went away, such as after a role change, ends.
+      const open = document.getElementById('task-edit-title');
+      if (open && editingRow !== key) {
+        open.focus();
+        return;
+      }
+      // The editor code loads when an edit starts, so the list screen stays small.
+      editorModule().then(
+        (editor) => {
+          setEditStart({
+            anchor: editor.editAnchor(groups, key, editRowKey),
+            keep: editor.keepEditedRow,
+            Editor: editor.TaskInlineEditor,
+          });
+          setEditingRow(key);
+        },
+        () =>
+          setFailure(
+            'The task editor could not load. Check the connection and try again.',
+          ),
+      );
     },
     copy: copyTask,
     trash: trashTask,
@@ -900,9 +947,12 @@ function TaskListContent({
       {view.loading && (
         <LoadingState shape="list" rows={4} label="Loading tasks" />
       )}
-      {groups.length > 0 && (
-        <Stack gap={0} data-task-groups={groups[0]?.[0] ? 'sections' : 'rows'}>
-          {groups.map(([group, items]) => {
+      {shownGroups.length > 0 && (
+        <Stack
+          gap={0}
+          data-task-groups={shownGroups[0]?.[0] ? 'sections' : 'rows'}
+        >
+          {shownGroups.map(([group, items]) => {
             const motionOf = ({ task }: TaskRow) => {
               if (completedList) return undefined;
               const attempt = feedback.attempts.get(taskKey(task));
@@ -947,6 +997,46 @@ function TaskListContent({
                   const { task, completion } = item;
                   const phase = motionOf(item);
                   const leaving = phase === 'leaving';
+                  const rowKey = task.workspaceId + task.id;
+                  if (
+                    !completion &&
+                    editingRow === rowKey &&
+                    editorBase &&
+                    editStart &&
+                    !taskReadOnly(task)
+                  ) {
+                    return (
+                      <editStart.Editor
+                        key={rowKey}
+                        {...editorBase}
+                        workspaceId={task.workspaceId}
+                        close={() =>
+                          setEditingRow((current) =>
+                            current === rowKey ? null : current,
+                          )
+                        }
+                        task={task}
+                        taskZone={view.zoneOf(task)}
+                        drafts={rowDraft}
+                        write={(command, revision) =>
+                          update(task, command, revision)
+                        }
+                        destinationOf={(moved) =>
+                          taskDestination(
+                            moved,
+                            list.id,
+                            scope.all ? null : workspaceId,
+                            accountId,
+                            Date.now(),
+                            view.zoneOf,
+                          )
+                        }
+                        moved={(label) =>
+                          setChangeMessage({ text: `Moved to ${label}.` })
+                        }
+                      />
+                    );
+                  }
                   return (
                     <TaskRowMotion
                       key={task.workspaceId + (completion?.id ?? task.id)}
