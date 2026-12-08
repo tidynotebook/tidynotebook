@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
+  acceptLegalDocuments,
   configureClient,
   createInvitation,
   createOwner,
@@ -123,6 +124,23 @@ const owner = {
   ...origin,
   cookie: cookieHeader(responseOf(created.response).headers.getSetCookie()),
 };
+
+/**
+ * The owner accepts the documents that apply now. A session needs consent
+ * to the current versions before any setting (record 0120).
+ */
+async function acceptCurrent(): Promise<void> {
+  const documents = (await getSetupStatus()).data?.legalDocuments;
+  assert.ok(documents);
+  const accepted = await acceptLegalDocuments({
+    headers: owner,
+    body: {
+      termsVersion: documents.terms.version,
+      privacyVersion: documents.privacy.version,
+    },
+  });
+  assert.equal(responseOf(accepted.response).status, 200);
+}
 
 /** The stored row, read as the database owner. */
 async function storedRow(): Promise<Record<string, unknown>> {
@@ -350,6 +368,11 @@ await test('a document is served at once and both apply together', async () => {
     (await getAccount({ headers: owner })).data?.consentRequired,
     true,
   );
+  // The administrator also accepts the documents before any other setting.
+  const unaccepted = await getInstallation({ headers: owner });
+  assert.equal(responseOf(unaccepted.response).status, 403);
+  assert.equal(memberOf(unaccepted.error, 'code'), 'consent_required');
+  await acceptCurrent();
   // A changed text renders again at its next read.
   await updateLegalDocument({
     headers: owner,
@@ -360,11 +383,13 @@ await test('a document is served at once and both apply together', async () => {
   const changed = (await legalPage('terms')).body;
   assert.match(changed, /Run by Other Ltd\./);
   assert.match(changed, /<span>Version t2<\/span>/);
+  await acceptCurrent();
   await updateLegalDocument({
     headers: owner,
     path: { document: 'terms' },
     body: { kind: 'text', text: '# Terms\n\nRun by Other Ltd.', version: 't1' },
   });
+  await acceptCurrent();
 });
 
 await test('a part that open registration needs cannot go while it is open', async () => {
@@ -532,6 +557,7 @@ await test('the environment wins and locks each group it sets', async () => {
       },
     },
   );
+  await acceptCurrent();
   const installation = await getInstallation({ headers: owner });
   assert.equal(installation.data?.mail.source, 'environment');
   assert.equal(installation.data?.legalDocuments.source, 'environment');
@@ -570,6 +596,7 @@ await test('the environment names the registration policy, wins and locks it', a
     },
     { send: () => Promise.resolve() },
   );
+  await acceptCurrent();
   // The start wrote the policy into the row, so the SQL gate of a sign-up
   // reads it too.
   assert.equal((await storedRow())['registration_policy'], 'open');
@@ -588,6 +615,7 @@ await test('the environment names the registration policy, wins and locks it', a
   // With no variable the setting unlocks, and the row keeps the last policy.
   await current.served.close();
   current = await serve();
+  await acceptCurrent();
   const unlocked = await getInstallation({ headers: owner });
   assert.equal(unlocked.data?.registrationPolicy, 'open');
   assert.equal(unlocked.data?.registrationPolicySource, 'application');

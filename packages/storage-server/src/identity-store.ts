@@ -898,6 +898,62 @@ export function openIdentityStore(
         );
       },
 
+      installationSettings(): Promise<StoredInstallationSettings> {
+        return readInstallationSettings(client);
+      },
+
+      async lockConsent(): Promise<ConsentRecord | null> {
+        const rows = await client.query<{
+          terms_version: string;
+          privacy_version: string;
+          accepted_at: Date;
+        }>(
+          `select terms_version, privacy_version, accepted_at
+             from account_consents where account_id = $1 for update`,
+          [accountId],
+        );
+        const row = rows.rows[0];
+        return row === undefined
+          ? null
+          : {
+              termsVersion: row.terms_version,
+              privacyVersion: row.privacy_version,
+              acceptedAt: isoOf(row.accepted_at),
+            };
+      },
+
+      async replaceConsent(
+        expected: ConsentVersions | null,
+        versions: ConsentVersions,
+      ): Promise<boolean> {
+        const rows =
+          expected === null
+            ? await client.query(
+                `insert into account_consents
+                   (account_id, terms_version, privacy_version, accepted_at)
+                   values ($1, $2, $3, now())
+                 on conflict (account_id) do nothing
+                 returning account_id`,
+                [accountId, versions.termsVersion, versions.privacyVersion],
+              )
+            : await client.query(
+                `update account_consents
+                    set terms_version = $2, privacy_version = $3,
+                        accepted_at = now()
+                  where account_id = $1 and terms_version = $4
+                    and privacy_version = $5
+                  returning account_id`,
+                [
+                  accountId,
+                  versions.termsVersion,
+                  versions.privacyVersion,
+                  expected.termsVersion,
+                  expected.privacyVersion,
+                ],
+              );
+        return rows.rows.length === 1;
+      },
+
       async themes(): Promise<readonly ImportedTheme[]> {
         const rows = await client.query<{
           id: string;

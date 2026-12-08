@@ -89,6 +89,8 @@ export type AdministrationDependencies = {
     authUserId: string,
     password: string,
   ) => Promise<boolean>;
+  /** Tells the process that a legal document changed. */
+  readonly legalChanged?: () => void;
 };
 
 /** The largest byte count that a JSON number carries without loss. */
@@ -137,7 +139,7 @@ function invitationBody(
 export function createAdministrationHandlers(
   dependencies: AdministrationDependencies,
 ): HandlerMap {
-  const { store, settings } = dependencies;
+  const { store, settings, legalChanged } = dependencies;
   const environment = settings.environment;
 
   /**
@@ -362,6 +364,7 @@ export function createAdministrationHandlers(
           environment,
         ),
       );
+      legalChanged?.();
       return changed(resolved.actor, stored);
     },
 
@@ -376,6 +379,7 @@ export function createAdministrationHandlers(
           environment,
         ),
       );
+      legalChanged?.();
       return changed(resolved.actor, stored);
     },
 

@@ -12,6 +12,7 @@ import {
 import { setSessionCookie } from 'better-auth/cookies';
 import type { BetterAuthPlugin } from 'better-auth';
 import type { GenericEndpointContext } from '@better-auth/core';
+import { hostName } from '../plugins/host.ts';
 
 export const registrationContinuationSeconds = 15 * 60;
 
@@ -34,22 +35,17 @@ const proofPattern = /^[A-Za-z0-9_-]{43}$/;
 
 /**
  * Whether the host of a request names this computer, which no other host
- * reaches. The Host check of the server already refused a host that it does
- * not serve, so this reads a served host.
+ * reaches. It reads the host with the parser of the Host check, which already
+ * refused a host that the server does not serve, so both read one name.
  */
 function loopbackHost(host: string | null | undefined): boolean {
-  if (!host) return false;
-  let hostname: string;
-  try {
-    hostname = new URL(`http://${host}`).hostname;
-  } catch {
-    return false;
-  }
+  // A fully qualified name ends with a dot, and it names the same host.
+  const name = hostName(host ?? undefined).replace(/\.$/, '');
   return (
-    hostname === 'localhost' ||
-    hostname.endsWith('.localhost') ||
-    hostname === '[::1]' ||
-    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname)
+    name === 'localhost' ||
+    name.endsWith('.localhost') ||
+    name === '[::1]' ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(name)
   );
 }
 

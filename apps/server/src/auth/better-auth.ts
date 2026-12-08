@@ -246,6 +246,14 @@ export type AuthOptions = {
    */
   readonly sessionAllowed: (authUserId: string) => Promise<boolean>;
   /**
+   * Whether the account of an identity user has not accepted the current
+   * legal documents (record 0120). The authorization of an OAuth client
+   * then sends the browser to the application, which asks for consent, and
+   * issues no code. It runs inside the provider on the session that the
+   * provider reads, also when a sign-in or a continue resumes the request.
+   */
+  readonly consentPending?: (authUserId: string) => Promise<boolean>;
+  /**
    * Hears each session that a person started with a request of their own.
    * A session that a server operation starts, such as the one after a
    * registration, has no request, so it is not reported.
@@ -566,6 +574,17 @@ function buildAuth(
                   ]),
                 ),
                 storeTokens: { hash: (token) => secretDigest.digest(token) },
+                ...(options.consentPending === undefined
+                  ? {}
+                  : {
+                      postLogin: {
+                        page: '/',
+                        // Consent is stored with no reference, as before.
+                        consentReferenceId: () => undefined,
+                        shouldRedirect: ({ user }) =>
+                          options.consentPending?.(user.id) ?? false,
+                      },
+                    }),
                 // A token request reads persisted CIMD metadata. It performs no fetch.
                 ...(tokenRequest
                   ? {
@@ -1157,6 +1176,22 @@ export function createAuthProtocol(
                     JSON.stringify({ error: 'invalid_request' }),
                     {
                       status: 400,
+                      headers: { 'content-type': 'application/json' },
+                    },
+                  );
+                // The terms can change while this approval waits for the
+                // lock, and the provider skips its own check for the signed
+                // consent page. So the consent is read here, under the lock,
+                // right before the code (record 0120).
+                if (
+                  consentFields.get('accept') === 'true' &&
+                  (await oauth.options.consentPending?.(session.user.id)) ===
+                    true
+                )
+                  return new Response(
+                    JSON.stringify({ error: 'access_denied' }),
+                    {
+                      status: 403,
                       headers: { 'content-type': 'application/json' },
                     },
                   );

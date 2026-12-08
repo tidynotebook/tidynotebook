@@ -27,7 +27,9 @@ import type { ReaderRefusalCause, UsageMeter } from '@notesapp/core';
 import {
   applyEnvironmentPolicy,
   createUsageMeter,
+  consentPendingKeeps,
   lockedAccountKeeps,
+  readConsent,
 } from '@notesapp/core';
 import type { OperationId } from '@notesapp/api-contract';
 import {
@@ -63,10 +65,14 @@ import {
   createAuthProtocol,
 } from './auth/better-auth.ts';
 import {
+  accountNeedsConsent,
+  consentAwareNoticeAccess,
   createIdentityAdapter,
   refuseLocked,
   requestActor,
+  type ConsentAccess,
 } from './auth/actor.ts';
+import { openConsentWatch } from './auth/consent-watch.ts';
 import {
   createNotificationJobs,
   startNotificationJobs,
@@ -107,6 +113,7 @@ import {
   createProblem,
   problemMediaType,
   storageRetryAfterSeconds,
+  unwrapDomain,
   AttemptsExceededError,
 } from './plugins/problem.ts';
 import {
@@ -1086,10 +1093,24 @@ async function composeApp(
     logger: laterLogger(noticeLog),
   });
   opened.push(() => analytics.close());
+  // The consent of an account to the current legal documents (record 0120).
+  const consent: ConsentAccess = {
+    documents: async () => (await settings.legal()).documents,
+    accepted: async (actor) => unwrapDomain(await readConsent(identity, actor)),
+  };
+  const consentWatch = openConsentWatch({
+    documents: () => consent.documents(),
+    intervalMs: 2000,
+  });
+  opened.push(() => Promise.resolve(consentWatch.close()));
   const authOptions: AuthOptions = {
     mail: strangerMail,
     allowSignUp: true,
     sessionAllowed: sessionAllowedBy(identity),
+    consentPending: async (authUserId) => {
+      const served = await identity.sessionStanding(authUserId);
+      return served === null || accountNeedsConsent(consent, served.accountId);
+    },
     onSessionStarted: signInReporter(analytics, identity),
     log: (record) => sink.write?.(record),
     onBreachUnavailable: () => sink.breachUnavailable?.(),
@@ -1104,8 +1125,11 @@ async function composeApp(
   // once the instance exists, as the sinks above are.
   const liveCluster = createLiveCluster({
     store: identity,
-    noticeAccess: (sessionId, accountId) =>
-      identity.noticeAccess(sessionId, accountId),
+    consentKey: consentWatch.key,
+    noticeAccess: consentAwareNoticeAccess(
+      (sessionId, accountId) => identity.noticeAccess(sessionId, accountId),
+      (accountId) => accountNeedsConsent(consent, accountId),
+    ),
     databaseUrl: config.databaseUrl,
     seal: createLiveRelaySeal(config.authSecret),
   });
@@ -1144,6 +1168,7 @@ async function composeApp(
     },
   });
   opened.push(() => gateway.close());
+  consentWatch.onChange(gateway.recheckAll);
   const adapter = createIdentityAdapter({
     auth: auth.auth,
     identity,
@@ -1157,6 +1182,7 @@ async function composeApp(
       windowMs: config.rateLimit.windowSeconds * 1000,
       max: config.rateLimit.max,
     },
+    consent,
   });
   const app: FastifyInstance = await createAppWithHandlers(config, {
     handlers: {
@@ -1169,6 +1195,7 @@ async function composeApp(
         settings,
         verifyPassword: (authUserId, password) =>
           passwordMatches(auth.auth, authUserId, password),
+        legalChanged: () => void consentWatch.refresh(),
         content,
         attachments,
         operator: identity,
@@ -1295,16 +1322,23 @@ async function composeApp(
         onToolCalled: toolCallListener(analytics),
         ...(options?.mcpTools === undefined ? {} : { tools: options.mcpTools }),
       }),
-      // A locked account keeps the identity operations of the library and
-      // not the change of its profile (record 0201).
+      // A locked account, and an account that needs consent, keep the
+      // identity operations of the library and not the change of the profile
+      // or a new agent grant (records 0120, 0201).
       createAuthProtocol(
         config,
         auth.auth,
         async (request) => {
           const id = request.routeOptions.config.operationId;
-          if (id === undefined || lockedAccountKeeps(id)) return;
-          const resolved = await adapter.resolveActor(request);
-          if (resolved !== null) refuseLocked(resolved.standing, id);
+          if (
+            id === undefined ||
+            (lockedAccountKeeps(id) && consentPendingKeeps(id))
+          )
+            return;
+          const resolved = await adapter.resolveSession(request);
+          if (resolved === null) return;
+          refuseLocked(resolved.standing, id);
+          await adapter.refuseWithoutConsent(resolved, id);
         },
         { pool: authPool, options: authOptions },
       ),
@@ -1513,6 +1547,7 @@ async function composeApp(
     await closeWithLastWrite(
       async () => {
         cleanupStopped = true;
+        consentWatch.close();
         clearInterval(cleanupTimer);
         clearInterval(erasureTimer);
         await Promise.all([
