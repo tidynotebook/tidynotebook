@@ -517,6 +517,21 @@ await test('a marked row states one mark for a choice and for a route', () => {
   assert.ok(rowClassName().includes('hover:bg-hover hover:text-strong'));
 });
 
+await test('a steady row keeps its weight and its other classes', () => {
+  for (const options of [
+    {},
+    { selected: true },
+    { current: true },
+    { selected: true, danger: true },
+  ]) {
+    const plain = rowClassName(options);
+    const steady = rowClassName({ ...options, steadyWeight: true });
+    assert.equal(steady, plain.replace('text-label', 'text-body'));
+    assert.ok(!steady.split(' ').includes('text-label'));
+  }
+  assert.ok(rowClassName({ selected: true }).split(' ').includes('text-label'));
+});
+
 await test('a row that only holds actions promises none of its own', () => {
   const container = rowClassName({ interactive: false });
   assert.ok(!container.includes('cursor-pointer'), 'the pointer');

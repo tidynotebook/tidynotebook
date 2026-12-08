@@ -55,7 +55,7 @@ import {
 } from './icons.tsx';
 
 /** The label above a field, and the label beside a checkbox. */
-const fieldLabelClassName = 'block text-label text-strong';
+export const fieldLabelClassName = 'block text-label text-strong';
 
 /** A named value against a maximum, with no state or callback. */
 export function Meter({
@@ -876,6 +876,7 @@ export function Switch({
     />
   );
 }
+/** Two or more `Segment`s of equal width that choose one mode. */
 export function SegmentedControl({
   children,
   label,
@@ -884,16 +885,39 @@ export function SegmentedControl({
   readonly label: string;
 }): ReactNode {
   return (
-    <Inline
+    <div
       role="group"
       aria-label={label}
-      gap={1}
-      pad={1}
-      wrap
-      className="rounded-lg bg-hover"
+      className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-hover p-1"
     >
       {children}
-    </Inline>
+    </div>
+  );
+}
+
+/** One choice of a `SegmentedControl`. */
+export function Segment({
+  pressed,
+  disabled,
+  onClick,
+  children,
+}: {
+  readonly pressed: boolean;
+  readonly disabled?: boolean;
+  readonly onClick: () => void;
+  readonly children: string;
+}): ReactNode {
+  return (
+    <Button
+      variant="ghost"
+      size="segment"
+      className="w-full aria-pressed:bg-active aria-pressed:text-strong aria-pressed:inset-ring-1 aria-pressed:inset-ring-edge-line aria-pressed:hover:bg-active"
+      disabled={disabled}
+      ariaPressed={pressed}
+      onClick={onClick}
+    >
+      <span className="truncate">{children}</span>
+    </Button>
   );
 }
 

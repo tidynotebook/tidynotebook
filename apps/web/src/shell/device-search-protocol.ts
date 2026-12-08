@@ -1,0 +1,62 @@
+import type { SearchHit } from '@notesapp/core';
+import type { LocalChange, LocalSearchFile } from '@notesapp/sync';
+
+/** A change to the notes that the worker holds. */
+export type DeviceSearchSync = {
+  readonly type: 'sync';
+  /** True when the notes replace every note that the worker holds. */
+  readonly reset: boolean;
+  readonly upserts: readonly LocalSearchFile[];
+  /** Notes that are no longer searchable, such as a deleted note. */
+  readonly removes: readonly string[];
+};
+
+/** One query over the notes that the worker holds. */
+export type DeviceSearchQuery = {
+  readonly type: 'query';
+  readonly id: number;
+  readonly query: string;
+};
+
+export type DeviceSearchMessage = DeviceSearchSync | DeviceSearchQuery;
+
+export type DeviceSearchReply = {
+  readonly type: 'hits';
+  readonly id: number;
+  readonly hits: readonly SearchHit[];
+  /** False when the warm up had not parsed every note, so a hit can lack. */
+  readonly complete: boolean;
+};
+
+/**
+ * The worker parsed every note after it answered a query before the end of
+ * its warm up, so a query again finds the notes that the answer skipped.
+ */
+export type DeviceSearchWarmed = { readonly type: 'warmed' };
+
+export type DeviceSearchOutput = DeviceSearchReply | DeviceSearchWarmed;
+
+/**
+ * What one committed change of the device makes stale in the worker.
+ *
+ * A change of one note, its draft, its editor work, its save or its
+ * accepted file, makes that note stale, and a read of that note brings it.
+ * A change with no note, or a reset, makes every note stale. A task, a
+ * review, a conflict or a cursor changes no text, and neither does a queue
+ * change with no note, which is the queue of task answers.
+ */
+export function staleness(
+  change: Pick<LocalChange, 'kind' | 'fileId'>,
+): 'none' | 'note' | 'all' {
+  if (change.kind === 'reset') return 'all';
+  if (
+    change.kind !== 'draft' &&
+    change.kind !== 'document' &&
+    change.kind !== 'queue' &&
+    change.kind !== 'file' &&
+    change.kind !== 'purge'
+  )
+    return 'none';
+  if (change.fileId !== null) return 'note';
+  return change.kind === 'queue' ? 'none' : 'all';
+}

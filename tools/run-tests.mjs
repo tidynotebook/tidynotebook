@@ -27,6 +27,29 @@ const integrationSeconds = new Map([
   ['welcome-note.test.ts', 5],
 ]);
 
+/**
+ * Files that restart PostgreSQL, terminate its backends or hold many
+ * connections, and files whose module setup cannot survive that load. The
+ * pools of a test give up on a new connection after 1000 ms, so a setup
+ * sign-in on the same runner as these files can fail with no session.
+ */
+const databaseDisruptors = new Set([
+  'concurrent-migrations.test.ts',
+  'database-restart.test.ts',
+  'pool.test.ts',
+]);
+const disruptionSensitive = new Set(['import-parts.test.ts']);
+
+/** Whether two files must run in different shards when the count allows it.
+ * @param {string} left
+ * @param {string} right */
+function keptApart(left, right) {
+  return (
+    (databaseDisruptors.has(left) && disruptionSensitive.has(right)) ||
+    (disruptionSensitive.has(left) && databaseDisruptors.has(right))
+  );
+}
+
 /** Assign the longest files first. Short and new files share the same default
  * weight so the schedule can include them without a timing entry.
  * @param {string[]} files
@@ -57,7 +80,11 @@ export function selectedTests(files, shard) {
     }),
   );
   for (const { file, seconds } of ordered) {
-    const next = schedule.reduce((best, item) =>
+    const name = basename(file);
+    const apart = schedule.filter(
+      (item) => !item.files.some((other) => keptApart(name, basename(other))),
+    );
+    const next = (apart.length > 0 ? apart : schedule).reduce((best, item) =>
       item.seconds < best.seconds ? item : best,
     );
     next.files.push(file);

@@ -45,8 +45,16 @@ the app shows where to find it.
 ## Change a task
 
 Open its details to change the deadline or repeat rule. For a reminder, select
-**Add reminder**. Choose **Before the deadline** for a task that has a deadline
+**Add reminder**. Choose **Before deadline** for a task that has a deadline
 time, or **At a time** for one occurrence. You can add more than one reminder.
+Press **Escape** or select the close button to close the details.
+
+An app that creates a task through the API or MCP can attach a link to the
+place the task came from, such as an email or an issue. The details show it as
+**Source**. Select it to open the link in a new tab, or use the edit button to
+change or remove it. To add a link yourself, select **Add source link** in the
+task actions. If the link is not a web address, the details do not show it, and
+the item is **Edit source link**.
 
 Use **Move to Trash** in the task actions to remove a task from your lists.
 You can restore it from **Trash**. You can add, change, and complete tasks
@@ -57,6 +65,12 @@ server when you connect again.
 
 In **Settings**, open **Notifications** and select **Add channel**. Choose a
 service and enter a name for the channel.
+
+If no channel is on, a task of yours with a reminder shows a hint with
+**Add a channel**. The **Automatic reminder** setting shows the same hint.
+Select the close button to hide a hint on this browser. If the browser blocks
+notifications from the site, **Add this browser** says so. Allow
+notifications in the site settings of the browser.
 
 - **Bark**. Copy the device key from Bark on your iPhone. The default server is
   `https://api.day.app`. Use another HTTPS address for your own Bark server.

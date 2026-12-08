@@ -31,7 +31,6 @@ import {
   getPushKey,
   createApiKey,
   getAccount,
-  signInWithPassword,
   updatePreferences,
 } from '@notesapp/api-client';
 import { defaultSpellCheck, defaultTaskPreferences } from '@notesapp/core';
@@ -61,18 +60,12 @@ import {
   testIdentityPassword,
 } from './support/database.ts';
 import { startTestServer } from './support/server.ts';
+import { signInForSetup } from './support/session.ts';
 
 function responseOf(response: Response | undefined): Response {
   if (response === undefined)
     throw new Error('The generated client returned no HTTP response.');
   return response;
-}
-
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((value) => (value.split(';')[0] ?? '').trim())
-    .filter((value) => value !== '' && !value.endsWith('='))
-    .join('; ');
 }
 
 const database = await createDisposableDatabase();
@@ -125,13 +118,7 @@ configureClient(server.baseUrl, undefined);
 const email = 'preferences-owner@notes.invalid';
 const password = 'owner-password-123456';
 await bootstrapOwner({ config, email, name: 'Settings Owner', password });
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: { email, password },
-});
-const cookie = cookieHeader(
-  responseOf(signedIn.response).headers.getSetCookie(),
-);
+const cookie = await signInForSetup({ email, password });
 const headers = { origin: 'http://127.0.0.1', cookie };
 
 /** The settings that the account answers now. */
@@ -147,6 +134,7 @@ await test('an account that never chose has its spelling checked', async () => {
     appearance: 'system',
     themeFamily: 'default',
     spellCheck: true,
+    startView: null,
     themes: [],
     tasks: defaultTaskPreferences,
   });
@@ -162,6 +150,7 @@ await test('a write keeps every setting that it does not name', async () => {
     appearance: 'system',
     themeFamily: 'default',
     spellCheck: false,
+    startView: null,
     themes: [],
     tasks: defaultTaskPreferences,
   });
@@ -176,6 +165,7 @@ await test('a write keeps every setting that it does not name', async () => {
     appearance: 'dark',
     themeFamily: 'ink',
     spellCheck: false,
+    startView: null,
     themes: [],
     tasks: defaultTaskPreferences,
   });
@@ -186,6 +176,7 @@ await test('a write keeps every setting that it does not name', async () => {
     appearance: 'dark',
     themeFamily: 'ink',
     spellCheck: true,
+    startView: null,
     themes: [],
     tasks: defaultTaskPreferences,
   });
@@ -203,9 +194,22 @@ await test('a refused write changes nothing', async () => {
     appearance: 'dark',
     themeFamily: 'ink',
     spellCheck: true,
+    startView: null,
     themes: [],
     tasks: defaultTaskPreferences,
   });
+});
+
+await test('a start view is stored and survives other writes', async () => {
+  const chosen = await updatePreferences({
+    headers,
+    body: { startView: 'daily-note' },
+  });
+  assert.equal(chosen.error, undefined, JSON.stringify(chosen.error));
+  assert.equal(chosen.data?.startView, 'daily-note');
+  await updatePreferences({ headers, body: { spellCheck: true } });
+  const account = await getAccount({ headers });
+  assert.equal(account.data?.preferences.startView, 'daily-note');
 });
 
 await test('a stale device report cannot replace a manual zone or queue another schedule change', async () => {

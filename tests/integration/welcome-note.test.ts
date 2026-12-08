@@ -129,7 +129,10 @@ for (const scenario of [
       .find((line) => line.startsWith(`${origin.origin}/verify#`));
     assert.ok(link);
     const token = new URL(link).hash.slice(1);
-    const verified = await verifyAddress({ headers: origin, body: { token } });
+    const verified = await verifyAddress({
+      headers: origin,
+      body: { token, password },
+    });
     assert.equal(verified.error, undefined);
     const signedIn = await signInWithPassword({
       headers: origin,

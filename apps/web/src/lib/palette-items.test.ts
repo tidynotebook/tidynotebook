@@ -13,6 +13,7 @@ import {
   rankNotes,
   rankTasks,
   searchContent,
+  shownHits,
   type PaletteAction,
   type PaletteChoice,
   type PaletteHit,
@@ -306,8 +307,10 @@ await test('the marked row is always a row of the list', () => {
 });
 
 await test('an unselected suggestion does not become the default action', () => {
-  assert.equal(activeRowIndex(-1, 1, false), -1);
-  assert.equal(activeRowIndex(0, 1, false), 0);
+  assert.equal(activeRowIndex(-1, 1, -1), -1);
+  assert.equal(activeRowIndex(0, 1, -1), 0);
+  // A suggestion above the notes leaves the mark on the first note.
+  assert.equal(activeRowIndex(-1, 3, 1), 1);
 });
 
 await test('a note row names the note once and its folder once', () => {
@@ -382,4 +385,61 @@ await test('the hits of the server stay when the search of this device fails', a
     hits: [],
     offline: true,
   });
+});
+
+await test('a newer device answer replaces the early device hits before the server hits', () => {
+  const hit = (fileId: string): PaletteHit => ({
+    fileId,
+    path: `${fileId}.md`,
+    excerpt: excerpt('', fileId, ''),
+  });
+  const early = Array.from({ length: 12 }, (_, index) =>
+    hit(`early-${String(index)}`),
+  );
+  const server = [hit('server')];
+  const first = mergeHits(server, early);
+  const known = new Set([...early, hit('best')].map((match) => match.fileId));
+  assert.deepEqual(shownHits(first, null, server, known), first);
+  // The full answer ranks a note that the early answer skipped first, and
+  // finds only one of the early notes.
+  const full = [hit('best'), hit('early-0')];
+  assert.deepEqual(
+    shownHits(first, full, server, known).map((match) => match.fileId),
+    ['server', 'best', 'early-0'],
+  );
+});
+
+await test('a newer device answer shows before the server answers', () => {
+  // The first device answer had no hit, so nothing showed early, and the
+  // server is still on its way when the warm up finds a hit.
+  const found: PaletteHit = {
+    fileId: 'warm',
+    path: 'warm.md',
+    excerpt: excerpt('', 'warm', ''),
+  };
+  const known = new Set(['warm']);
+  assert.deepEqual(shownHits([], null, [], known), []);
+  assert.deepEqual(shownHits([], [found], [], known), [found]);
+});
+
+await test('a device hit shows once the note list holds its note', () => {
+  const fresh: PaletteHit = {
+    fileId: 'new',
+    path: 'new.md',
+    excerpt: excerpt('', 'new', ''),
+  };
+  const server: PaletteHit = {
+    fileId: 'synced-elsewhere',
+    path: 'synced.md',
+    excerpt: excerpt('', 'new', ''),
+  };
+  // A new note reached the device search before the list, and the server
+  // names a note that this list does not hold yet.
+  assert.deepEqual(shownHits([fresh, server], null, [server], new Set()), [
+    server,
+  ]);
+  assert.deepEqual(
+    shownHits([fresh, server], null, [server], new Set(['new'])),
+    [fresh, server],
+  );
 });

@@ -45,7 +45,6 @@ import {
   getReadiness,
   listFiles,
   sendWorkspaceImportPart,
-  signInWithPassword,
   startWorkspaceImport,
   uploadAttachment,
 } from '@notesapp/api-client';
@@ -67,6 +66,7 @@ import {
   openFileObjectStore,
   provisionAccounts,
   provisionWorkspace,
+  requiredSchemaVersion,
   runMigrations,
   testAuthPassword,
   testRuntimePassword,
@@ -82,19 +82,12 @@ import {
   type TestBucket,
 } from './support/object-store.ts';
 import { storedArchive } from './support/zip.ts';
+import { signInForSetup } from './support/session.ts';
 
 function responseOf(response: Response | undefined): Response {
   if (response === undefined)
     throw new Error('The generated client returned no HTTP response.');
   return response;
-}
-
-/** Turns the Set-Cookie values of an answer into a Cookie request header. */
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((entry) => (entry.split(';')[0] ?? '').trim())
-    .filter((entry) => entry !== '' && !entry.endsWith('='))
-    .join('; ');
 }
 
 const earlier = await migrationsBefore('0070_archive_job_fence');
@@ -195,14 +188,13 @@ await runMigrations({
 
 const filesystem = await instance(environment(sharedRoot, {}));
 
-const signedIn = await signInWithPassword({
-  baseUrl: filesystem.baseUrl,
-  headers: { origin: 'http://127.0.0.1' },
-  body: { email: ownerEmail, password: ownerPassword },
-});
 const headers = {
   origin: 'http://127.0.0.1',
-  cookie: cookieHeader(responseOf(signedIn.response).headers.getSetCookie()),
+  cookie: await signInForSetup({
+    email: ownerEmail,
+    password: ownerPassword,
+    baseUrl: filesystem.baseUrl,
+  }),
 };
 
 async function makeMultipartRetryDue(key: string): Promise<void> {
@@ -1491,7 +1483,7 @@ await test('a deleted workspace scan resumes for a former member and keeps other
 // Set NOTESAPP_TEST_ROLLOUT_NETWORK to the network of the local Compose test stack.
 const rolloutNetwork = process.env.NOTESAPP_TEST_ROLLOUT_NETWORK;
 await test(
-  'the v0.35.10 image serves archive requests on schema 73',
+  'the v0.35.10 image serves archive requests on the current schema',
   {
     skip:
       rolloutNetwork === undefined
@@ -1591,7 +1583,7 @@ await test(
     try {
       assert.deepEqual(
         await schema.query('select notesapp_schema_version() as version'),
-        [{ version: 73 }],
+        [{ version: requiredSchemaVersion }],
       );
     } finally {
       await schema.close();
