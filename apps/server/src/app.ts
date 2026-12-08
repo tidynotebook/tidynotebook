@@ -601,8 +601,9 @@ export async function createAppWithHandlers(
     const decide = createEdgeGate(gate);
     app.addHook('onRequest', async (request, reply) => {
       const id = request.routeOptions.config.operationId;
+      const listener = onOperatorListener(request.raw) ? 'operator' : 'public';
       const decision = decide({
-        listener: onOperatorListener(request.raw) ? 'operator' : 'public',
+        listener,
         proof: request.headers[edgeProofHeader],
         operation: gateOperation(id),
         delegated: inToolDelegation(),
@@ -615,6 +616,10 @@ export async function createAppWithHandlers(
         reply.callNotFound();
         return reply;
       }
+      logger.emit('edge.proof_refused', {
+        listener,
+        route: request.routeOptions.url ?? 'unmatched',
+      });
       const status = contractStatus(id, 400);
       if (await answerProtocolError(request, reply, status)) return;
       await reply
@@ -1187,6 +1192,9 @@ async function composeApp(
   // it. The session hook asks the account store before every new session, so
   // only an enabled account gets one (record 0111).
   const attempts = databaseAttemptCounter(coordination);
+  // The notice gateway, analytics and the mail budgets write to the instance
+  // log, which exists only after the app is built.
+  const noticeLog: { logger?: ReturnType<typeof createServerLogger> } = {};
   // Every message that a person with no session can cause goes through this
   // one transport, so each counts against the budget of its address. The count
   // is shared by every server process (records 0121 and 0141).
@@ -1200,6 +1208,7 @@ async function composeApp(
           Date.now(),
         )
       ).current <= config.rateLimit.routes.addressMail.max,
+    () => noticeLog.logger?.emit('mail.budget_exhausted', { scope: 'address' }),
   );
   const signUpMail =
     config.accounts.planLimits == null
@@ -1209,12 +1218,13 @@ async function composeApp(
           async () =>
             (await attempts.count('hosted-signup-mail', 86_400_000, Date.now()))
               .current <= 60,
+          () =>
+            noticeLog.logger?.emit('mail.budget_exhausted', {
+              scope: 'signup_day',
+            }),
         );
   const authPool = createAuthPool(config);
   opened.push(() => authPool.end());
-  // The notice gateway and analytics write to the instance log, which
-  // exists only after the app is built.
-  const noticeLog: { logger?: ReturnType<typeof createServerLogger> } = {};
   const analytics = createAnalytics(config.analytics, {
     allowed: (accountIds, read) =>
       identity.usageAnalyticsAllowedAccounts(accountIds, read),

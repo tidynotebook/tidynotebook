@@ -71,21 +71,30 @@ await test('a budgeted transport sends while the address has budget', async () =
   };
   const asked: string[] = [];
   let left = 2;
-  const transport = budgetedTransport(inner, (address) => {
-    asked.push(address);
-    left -= 1;
-    return Promise.resolve(left >= 0);
-  });
+  let dropped = 0;
+  const transport = budgetedTransport(
+    inner,
+    (address) => {
+      asked.push(address);
+      left -= 1;
+      return Promise.resolve(left >= 0);
+    },
+    () => {
+      dropped += 1;
+    },
+  );
   assert.equal(await transport.available(), true);
   for (let attempt = 0; attempt < 3; attempt += 1)
     await transport.send(message);
   // The third message is over the budget, and it goes nowhere in silence.
   assert.equal(sent.length, 2);
+  assert.equal(dropped, 1);
   assert.deepEqual(asked, ['a@example.com', 'a@example.com', 'a@example.com']);
   // The transport of one operation keeps the budget too.
   const taken = await transport.current();
   await taken?.send(message);
   assert.equal(sent.length, 2);
+  assert.equal(dropped, 2);
   const none = budgetedTransport(noMailer, () => Promise.resolve(true));
   assert.equal(await none.current(), null);
   assert.equal(await none.available(), false);

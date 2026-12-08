@@ -267,12 +267,16 @@ export function createMailTransport(
 export function budgetedTransport(
   mailer: Mailer,
   mayMail: (address: string) => Promise<boolean>,
+  dropped: () => void = () => {},
 ): Mailer {
   /** One transport under the budget of each address. */
   const budgeted = (transport: MailTransport): MailTransport => ({
     supportUrl: transport.supportUrl ?? null,
     async send(message: MailMessage): Promise<void> {
-      if (!(await mayMail(message.to))) return;
+      if (!(await mayMail(message.to))) {
+        dropped();
+        return;
+      }
       await transport.send(message);
     },
   });
