@@ -10,6 +10,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Fixed
 
 - Export a workspace right after its first large import. When the database statistics did not yet hold the workspace, the export could take longer than its database limit and answer `503 storage_unavailable`. ([PR 882](https://github.com/tidynotebook/tidynotebook/pull/882))
+- Keep published link pages, file history, snapshots and the sync feed fast for a workspace that the database statistics do not hold yet, for example right after a large import. ([PR 884](https://github.com/tidynotebook/tidynotebook/pull/884))
 
 ## 0.35.14 - 2026-12-08
 

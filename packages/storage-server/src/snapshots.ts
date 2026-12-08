@@ -26,6 +26,7 @@ import {
   type SyncChange,
   type SyncChangeFeed,
 } from '@notesapp/core';
+import { syncFeed } from './key-lookup-queries.ts';
 
 const snapshotFiles = `from files
   where workspace_id=$1 and not deleted and head_revision_id is not null`;
@@ -324,33 +325,11 @@ export async function readSyncChanges(
     document_epoch: number | null;
     document_bytes: Buffer | null;
     document_current_epoch: number | null;
-  }>(
-    `select c.cursor,
-            c.entity_kind, c.payload,
-            c.entity_id,
-            c.revision_id,
-            c.deleted,
-            r.path,
-            f.kind as file_kind,
-            r.content_digest,
-            r.document_update,
-            r.document_vector,
-            r.document_epoch,
-            d.bytes as document_bytes,
-            d.epoch as document_current_epoch
-      from sync_changes c
-      left join revisions r
-        on r.workspace_id = c.workspace_id and r.id = c.revision_id
-      left join files f
-        on f.workspace_id = c.workspace_id and f.id = c.entity_id
-      left join note_documents d
-        on d.workspace_id = c.workspace_id and d.file_id = c.entity_id
-      where c.workspace_id = $1 and ${visible}
-        and c.cursor > $2::bigint
-        and c.cursor <= $3::bigint
-      order by c.cursor asc, c.entity_kind asc, c.entity_id asc`,
-    [input.workspaceId, input.afterCursor, lastCursor ?? input.afterCursor],
-  );
+  }>(syncFeed(visible), [
+    input.workspaceId,
+    input.afterCursor,
+    lastCursor ?? input.afterCursor,
+  ]);
   const cursor = await highWater(client, input.workspaceId);
   const oldest = await client.query<{ oldest: string | null }>(
     'select min(cursor) as oldest from sync_changes where workspace_id = $1',

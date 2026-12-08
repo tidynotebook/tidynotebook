@@ -5,7 +5,7 @@
  * owners, one revision record, whether a revision is on the accepted history
  * of a file, and one page of history for a file.
  */
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import {
   maxPageSize,
   snapshotRevisionBatchBytes,
@@ -22,7 +22,21 @@ import {
   revisions,
 } from '../schema.ts';
 import { assertUuid } from './errors.ts';
+import pg from 'pg';
 import type { RepositoryContext } from './context.ts';
+import {
+  historyVersions,
+  snapshotRevisionBatch,
+} from '../key-lookup-queries.ts';
+
+/** Leaves each timestamp with time zone as its text, as Drizzle reads it. */
+function timestampAsText(
+  oid: number,
+  format?: 'text' | 'binary',
+): (value: string) => unknown {
+  if (oid === pg.types.builtins.TIMESTAMPTZ) return (value) => value;
+  return pg.types.getTypeParser(oid, format);
+}
 
 /** Builds the history slice of the port over one open transaction. */
 export function historyRepository(
@@ -178,33 +192,11 @@ export function historyRepository(
         epoch: number | null;
         server_time: Date;
         batch_count: string;
-      }>(
-        `with sized as (
-           select q.ordinality, r.id as revision_id, r.file_id, r.path,
-                  r.deleted, r.content_digest as digest, c.kind, c.markdown,
-                  d.bytes as document, r.document_epoch as epoch, r.server_time,
-                  sum(case when c.kind = 'markdown' then c.size else 0 end
-                      + coalesce(octet_length(d.bytes), 0))
-                    over (order by q.ordinality) as body_bytes
-             from unnest($2::uuid[]) with ordinality q(id, ordinality)
-             left join revisions r on r.workspace_id = $1 and r.id = q.id
-             left join contents c
-               on c.workspace_id = r.workspace_id and c.digest = r.content_digest
-             left join files f
-               on f.workspace_id = r.workspace_id and f.id = r.file_id
-             left join note_documents d
-               on d.workspace_id = f.workspace_id and d.file_id = f.id
-              and f.head_revision_id = r.id
-         ), batch as (
-           select sized.*, count(*) over () as batch_count
-             from sized
-            where ordinality = 1 or body_bytes <= $3
-         )
-         select revision_id, file_id, path, deleted, digest, kind, markdown,
-                document, epoch, server_time, batch_count
-           from batch where kind is not null order by ordinality`,
-        [workspaceId, revisionIds, snapshotRevisionBatchBytes],
-      );
+      }>(snapshotRevisionBatch, [
+        workspaceId,
+        revisionIds,
+        snapshotRevisionBatchBytes,
+      ]);
       if (result.rows.length !== Number(result.rows[0]?.batch_count))
         return null;
       return result.rows.map((row) => ({
@@ -250,70 +242,38 @@ export function historyRepository(
       assertUuid(fileId, 'the file');
       const limit = Math.max(1, Math.min(page.limit, maxPageSize));
 
-      let cursorCondition = sql`true`;
-      if (page.cursor !== null && page.cursor !== '') {
-        assertUuid(page.cursor, 'the cursor');
-        cursorCondition = sql`(${revisions.serverTime}, ${revisions.id}) < (
-          SELECT r_cur.server_time, r_cur.id FROM ${revisions} r_cur
-          WHERE r_cur.workspace_id = ${workspaceId}::uuid AND r_cur.id = ${page.cursor}::uuid
-        )`;
-      }
+      const cursor =
+        page.cursor !== null && page.cursor !== '' ? page.cursor : null;
+      if (cursor !== null) assertUuid(cursor, 'the cursor');
 
-      const rows = await db
-        .select({
-          id: revisions.id,
-          fileId: revisions.fileId,
-          path: revisions.path,
-          deleted: revisions.deleted,
-          contentDigest: revisions.contentDigest,
-          actorAccountId: revisions.actorAccountId,
-          clientTime: revisions.clientTime,
-          serverTime: revisions.serverTime,
-          message: revisions.message,
-          restoredFrom: revisions.restoredFrom,
-          merged: revisions.merged,
-          size: contents.size,
-          markdown: contents.markdown,
-          objectId: contents.objectId,
-        })
-        .from(revisions)
-        .innerJoin(
-          contents,
-          and(
-            eq(contents.workspaceId, revisions.workspaceId),
-            eq(contents.digest, revisions.contentDigest),
-          ),
-        )
-        .where(
-          and(
-            eq(revisions.workspaceId, workspaceId),
-            eq(revisions.fileId, fileId),
-            cursorCondition,
-            // Keep the checkpoint ID for receipts and the document feed.
-            // History lists a version only when the file changes.
-            sql`(
-              ${revisions.documentEpoch} is null
-              or ${revisions.message} is not null
-              or ${revisions.restoredFrom} is not null
-              or not exists (
-                select 1
-                from ${revisionParents} as edge
-                join ${revisions} as prior
-                  on prior.workspace_id = edge.workspace_id
-                  and prior.id = edge.parent_id
-                where edge.workspace_id = ${revisions.workspaceId}
-                  and edge.child_id = ${revisions.id}
-                  and edge.ordinal = 0
-                  and prior.file_id = ${revisions.fileId}
-                  and prior.content_digest = ${revisions.contentDigest}
-                  and prior.path = ${revisions.path}
-                  and prior.deleted = ${revisions.deleted}
-              )
-            )`,
-          ),
-        )
-        .orderBy(sql`${revisions.serverTime} DESC`, sql`${revisions.id} DESC`)
-        .limit(limit + 1);
+      const result = await client.query<{
+        id: string;
+        fileId: string;
+        path: string;
+        deleted: boolean;
+        contentDigest: string;
+        actorAccountId: string;
+        clientTime: string;
+        serverTime: string;
+        message: string | null;
+        restoredFrom: string | null;
+        merged: boolean;
+        size: string;
+        markdown: string | null;
+        objectId: string | null;
+      }>({
+        text: historyVersions,
+        values: [workspaceId, fileId, cursor, limit + 1],
+        types: { getTypeParser: timestampAsText },
+      });
+      // The read of one revision goes through Drizzle, which parses the text
+      // with Date. The parser of pg reads a year below 100 differently, so
+      // both reads use the Drizzle conversion and answer the same instant.
+      const rows = result.rows.map((row) => ({
+        ...row,
+        clientTime: new Date(row.clientTime),
+        serverTime: new Date(row.serverTime),
+      }));
 
       const wanted = rows.slice(0, limit);
       const revIds = wanted.map((r) => r.id);
