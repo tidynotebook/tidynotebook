@@ -248,6 +248,13 @@ export type ServerConfig = {
     readonly max: number;
     /** The maximum of the first-party ingest in one window. */
     readonly ingestMax: number;
+    /**
+     * The limits of single routes. An unset limit of a route takes the
+     * window and the maximum above, so an installation that sets none keeps
+     * one limit. The mail limit of one address keeps 3 messages in an hour,
+     * and the account limit of a sign-in is off until its maximum is set.
+     */
+    readonly routes: RouteLimits;
   };
   /**
    * Mail transport of local password recovery, or `null`.
@@ -458,6 +465,16 @@ export const optionalVariables = [
   'NOTESAPP_RATE_LIMIT_WINDOW_S',
   'NOTESAPP_RATE_LIMIT_MAX',
   'NOTESAPP_INGEST_RATE_LIMIT_MAX',
+  'NOTESAPP_SIGNUP_RATE_LIMIT_MAX',
+  'NOTESAPP_SIGNUP_RATE_LIMIT_WINDOW_S',
+  'NOTESAPP_SIGNIN_RATE_LIMIT_MAX',
+  'NOTESAPP_SIGNIN_RATE_LIMIT_WINDOW_S',
+  'NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_MAX',
+  'NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S',
+  'NOTESAPP_PASSWORD_RESET_RATE_LIMIT_MAX',
+  'NOTESAPP_PASSWORD_RESET_RATE_LIMIT_WINDOW_S',
+  'NOTESAPP_ADDRESS_MAIL_LIMIT_MAX',
+  'NOTESAPP_ADDRESS_MAIL_LIMIT_WINDOW_S',
   'NOTESAPP_SHUTDOWN_GRACE_MS',
   'NOTESAPP_SHUTDOWN_DEADLINE_MS',
   'NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS',
@@ -755,6 +772,16 @@ const configSchema: SchemaObject = {
     NOTESAPP_RATE_LIMIT_WINDOW_S: positiveInteger,
     NOTESAPP_RATE_LIMIT_MAX: positiveInteger,
     NOTESAPP_INGEST_RATE_LIMIT_MAX: positiveInteger,
+    NOTESAPP_SIGNUP_RATE_LIMIT_MAX: positiveInteger,
+    NOTESAPP_SIGNUP_RATE_LIMIT_WINDOW_S: positiveInteger,
+    NOTESAPP_SIGNIN_RATE_LIMIT_MAX: positiveInteger,
+    NOTESAPP_SIGNIN_RATE_LIMIT_WINDOW_S: positiveInteger,
+    NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_MAX: positiveInteger,
+    NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S: positiveInteger,
+    NOTESAPP_PASSWORD_RESET_RATE_LIMIT_MAX: positiveInteger,
+    NOTESAPP_PASSWORD_RESET_RATE_LIMIT_WINDOW_S: positiveInteger,
+    NOTESAPP_ADDRESS_MAIL_LIMIT_MAX: positiveInteger,
+    NOTESAPP_ADDRESS_MAIL_LIMIT_WINDOW_S: positiveInteger,
     NOTESAPP_SHUTDOWN_GRACE_MS: wholeNumber,
     NOTESAPP_SHUTDOWN_DEADLINE_MS: positiveInteger,
     NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS: positiveInteger,
@@ -1029,6 +1056,16 @@ export function loadServerConfig(
     served.origins.map((entry) => entry.origin),
   );
   if (!analytics.ok) throw new ConfigError([...analytics.issues]);
+  const rateLimit: RouteLimit = {
+    windowSeconds:
+      raw.NOTESAPP_RATE_LIMIT_WINDOW_S === undefined
+        ? 60
+        : Number(raw.NOTESAPP_RATE_LIMIT_WINDOW_S),
+    max:
+      raw.NOTESAPP_RATE_LIMIT_MAX === undefined
+        ? 100
+        : Number(raw.NOTESAPP_RATE_LIMIT_MAX),
+  };
   const legal = readLegalDocuments(raw, canonical);
   const registrationPolicy = readRegistrationPolicy(
     raw,
@@ -1069,14 +1106,8 @@ export function loadServerConfig(
       uploadIdleTimeoutMs,
     },
     rateLimit: {
-      windowSeconds:
-        raw.NOTESAPP_RATE_LIMIT_WINDOW_S === undefined
-          ? 60
-          : Number(raw.NOTESAPP_RATE_LIMIT_WINDOW_S),
-      max:
-        raw.NOTESAPP_RATE_LIMIT_MAX === undefined
-          ? 100
-          : Number(raw.NOTESAPP_RATE_LIMIT_MAX),
+      ...rateLimit,
+      routes: readRouteLimits(raw, rateLimit),
       // A client sends one batch each ten seconds, so 30 in a minute leaves
       // room for a few tabs of one address.
       ingestMax:
@@ -1112,6 +1143,88 @@ export function loadServerConfig(
     usageCaps: readUsageCaps(raw),
     analytics: analytics.config,
     ...legal,
+  };
+}
+
+/** One attempt limit: a maximum count in a window of seconds. */
+export type RouteLimit = {
+  readonly windowSeconds: number;
+  readonly max: number;
+};
+
+/** The attempt limits of single routes that a stranger can reach. */
+export type RouteLimits = {
+  /** A sign-up, its challenge and its verification, by client address. */
+  readonly signUp: RouteLimit;
+  /** A sign-in, by client address. */
+  readonly signIn: RouteLimit;
+  /**
+   * A sign-in, by the address of the account that it names, from every
+   * client address together. `null` sets no such limit, which is the
+   * default, because no such limit was there before.
+   */
+  readonly signInAccount: RouteLimit | null;
+  /** A request for a password reset message, by client address. */
+  readonly passwordReset: RouteLimit;
+  /**
+   * The messages that a person with no session causes to one address: a
+   * verification link, a repeated sign-up and a password reset (record
+   * 0141).
+   */
+  readonly addressMail: RouteLimit;
+};
+
+/** The settings of each route limit, as `[maximum, window]`. */
+export const routeLimitVariables = {
+  signUp: [
+    'NOTESAPP_SIGNUP_RATE_LIMIT_MAX',
+    'NOTESAPP_SIGNUP_RATE_LIMIT_WINDOW_S',
+  ],
+  signIn: [
+    'NOTESAPP_SIGNIN_RATE_LIMIT_MAX',
+    'NOTESAPP_SIGNIN_RATE_LIMIT_WINDOW_S',
+  ],
+  signInAccount: [
+    'NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_MAX',
+    'NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S',
+  ],
+  passwordReset: [
+    'NOTESAPP_PASSWORD_RESET_RATE_LIMIT_MAX',
+    'NOTESAPP_PASSWORD_RESET_RATE_LIMIT_WINDOW_S',
+  ],
+  addressMail: [
+    'NOTESAPP_ADDRESS_MAIL_LIMIT_MAX',
+    'NOTESAPP_ADDRESS_MAIL_LIMIT_WINDOW_S',
+  ],
+} as const satisfies Record<keyof RouteLimits, readonly [string, string]>;
+
+/** How many messages one address takes in an hour by default (record 0141). */
+const defaultAddressMail: RouteLimit = { windowSeconds: 60 * 60, max: 3 };
+
+/** Reads the route limits. An unset value takes the value of `fallback`. */
+function readRouteLimits(
+  raw: Readonly<Record<string, string | undefined>>,
+  fallback: RouteLimit,
+): RouteLimits {
+  const limit = (
+    [maxName, windowName]: readonly [string, string],
+    base: RouteLimit,
+  ): RouteLimit => ({
+    max: raw[maxName] === undefined ? base.max : Number(raw[maxName]),
+    windowSeconds:
+      raw[windowName] === undefined
+        ? base.windowSeconds
+        : Number(raw[windowName]),
+  });
+  return {
+    signUp: limit(routeLimitVariables.signUp, fallback),
+    signIn: limit(routeLimitVariables.signIn, fallback),
+    signInAccount:
+      raw[routeLimitVariables.signInAccount[0]] === undefined
+        ? null
+        : limit(routeLimitVariables.signInAccount, fallback),
+    passwordReset: limit(routeLimitVariables.passwordReset, fallback),
+    addressMail: limit(routeLimitVariables.addressMail, defaultAddressMail),
   };
 }
 
