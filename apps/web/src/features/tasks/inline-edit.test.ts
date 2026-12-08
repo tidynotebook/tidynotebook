@@ -57,6 +57,15 @@ await test('an unchanged row sends no edit', () => {
     taskEditFields(task, { ...same, title: ' Take a walk ' }),
     undefined,
   );
+  const spaced = { ...task, title: '  Take a walk  ' };
+  assert.deepEqual(
+    taskEditFields(spaced, {
+      ...same,
+      title: spaced.title,
+      description: 'Park',
+    }),
+    { description: 'Park' },
+  );
 });
 
 await test('the edit holds only the changed fields', () => {
@@ -174,5 +183,11 @@ await test('a typed weekday with a kept time that passed moves on a week', () =>
 await test('a saved word stays title text when a new word shares its letters', () => {
   const parsed = typedParts(parse, 'Call together today', 'Call today');
   assert.equal(parsed.title, 'Call together today');
+  assert.deepEqual(parsed.parts, []);
+});
+
+await test('a saved word stays title text when punctuation is added beside it', () => {
+  const parsed = typedParts(parse, 'Call today!', 'Call today');
+  assert.equal(parsed.title, 'Call today!');
   assert.deepEqual(parsed.parts, []);
 });

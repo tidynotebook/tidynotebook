@@ -700,14 +700,20 @@ function TaskListContent({
         return;
       }
       // The editor code loads when an edit starts, so the list screen stays small.
-      void editorModule().then((editor) => {
-        setEditStart({
-          anchor: editor.editAnchor(groups, key, editRowKey),
-          keep: editor.keepEditedRow,
-          Editor: editor.TaskInlineEditor,
-        });
-        setEditingRow(key);
-      });
+      editorModule().then(
+        (editor) => {
+          setEditStart({
+            anchor: editor.editAnchor(groups, key, editRowKey),
+            keep: editor.keepEditedRow,
+            Editor: editor.TaskInlineEditor,
+          });
+          setEditingRow(key);
+        },
+        () =>
+          setFailure(
+            'The task editor could not load. Check the connection and try again.',
+          ),
+      );
     },
     copy: copyTask,
     trash: trashTask,

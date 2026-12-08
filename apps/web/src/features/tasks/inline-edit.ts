@@ -46,7 +46,9 @@ export function taskEditFields(
   const assigneeId = next.assigneeId || null;
   const repeat = task.repeat ? writableRepeat(task.repeat) : null;
   const fields: Partial<TaskRowFields> = {
-    ...(title && title !== task.title ? { title } : {}),
+    ...(next.title !== task.title && title && title !== task.title
+      ? { title }
+      : {}),
     ...(next.description !== task.description
       ? { description: next.description }
       : {}),
@@ -70,12 +72,18 @@ const alignLimit = 250_000;
 
 type Token = { readonly text: string; readonly start: number };
 
-/** The words and the spaces of a line, in order. */
+/**
+ * The words, the spaces and the punctuation of a line, in order. Punctuation
+ * is its own token, so `today` stays the same word in `today!`.
+ */
 function tokens(line: string): Token[] {
-  return Array.from(line.matchAll(/\s+|\S+/g), (match) => ({
-    text: match[0],
-    start: match.index,
-  }));
+  return Array.from(
+    line.matchAll(/\s+|[\p{L}\p{N}_']+|[^\s\p{L}\p{N}_']+/gu),
+    (match) => ({
+      text: match[0],
+      start: match.index,
+    }),
+  );
 }
 
 /**
