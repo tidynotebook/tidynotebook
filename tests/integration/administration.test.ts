@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
-import type { AddressInfo } from 'node:net';
+import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -36,6 +36,7 @@ import {
   createAuth,
   createAuthPool,
   inviteAccount,
+  inviteAccountCommand,
   loadServerConfig,
   promoteAccount,
   registerIdentity,
@@ -494,6 +495,25 @@ await test('the operator invites by mail or prints the link, and promotes', asyn
   });
   assert.equal(read.data?.email, mailed.email);
 
+  // The shell flag prints the link and sends no mail, also with a transport.
+  const forced = await inviteAccount({
+    config,
+    email: `forced-${randomUUID()}@notes.invalid`,
+    mail: {
+      send: (message) => {
+        sent.push(message);
+        return Promise.resolve();
+      },
+    },
+    printLink: true,
+  });
+  assert.equal(sent.length, 1);
+  const forcedRead = await readInvitation({
+    headers: origin,
+    body: { invitation: tokenOf(forced.link) },
+  });
+  assert.equal(forcedRead.data?.email, forced.email);
+
   const printed = await inviteAccount({
     config,
     email: `printed-${randomUUID()}@notes.invalid`,
@@ -517,6 +537,52 @@ await test('the operator invites by mail or prints the link, and promotes', asyn
   } finally {
     await identity.close();
   }
+});
+
+await test('the shell command with --print-link prints one link and opens no mail connection', async () => {
+  // A mail server that counts its connections. The command must not open one.
+  let connections = 0;
+  const smtp = createServer((socket) => {
+    connections += 1;
+    socket.destroy();
+  });
+  await new Promise<void>((resolve) => smtp.listen(0, '127.0.0.1', resolve));
+  const smtpAddress = smtp.address();
+  assert.ok(smtpAddress !== null && typeof smtpAddress === 'object');
+  const output: string[] = [];
+  const email = `command-${randomUUID()}@notes.invalid`;
+  try {
+    await inviteAccountCommand(
+      ['--email', email, '--print-link'],
+      {
+        ...environment,
+        NOTESAPP_SMTP_URL: `smtp://127.0.0.1:${String(smtpAddress.port)}/?logger=true&debug=true`,
+        NOTESAPP_MAIL_FROM: 'Tidy Notebook <notes@notes.invalid>',
+      },
+      (text) => output.push(text),
+    );
+    await assert.rejects(
+      inviteAccountCommand(
+        ['--email', `other-${randomUUID()}@notes.invalid`, '--print-link=true'],
+        environment,
+        (text) => output.push(text),
+      ),
+      /does not take --print-link/,
+    );
+  } finally {
+    await new Promise<void>((resolve) => smtp.close(() => resolve()));
+  }
+  assert.equal(connections, 0);
+  assert.equal(output.length, 1);
+  const links = (output[0] ?? '')
+    .split('\n')
+    .filter((line) => /^https?:/.test(line));
+  assert.equal(links.length, 1);
+  const registered = await registerAccount({
+    headers: origin,
+    body: { invitation: tokenOf(links[0]), password: 'command-password-12345' },
+  });
+  assert.equal(responseOf(registered.response).status, 201);
 });
 
 await test('an administrator sets the controls of an account with the revision it read', async () => {

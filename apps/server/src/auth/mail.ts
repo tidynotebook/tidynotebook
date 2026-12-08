@@ -211,6 +211,20 @@ export function envelopeOf(
   };
 }
 
+// The options of an SMTP URL that make the transport library write the
+// conversation, with each message body, to standard output.
+const smtpLogOptions = ['logger', 'debug', 'transactionLog'] as const;
+
+/**
+ * The SMTP URL without its logging options. The library lets an option of
+ * the URL win over an option of the code, so the URL itself loses them.
+ */
+export function quietSmtpUrl(smtpUrl: string): string {
+  const url = new URL(smtpUrl);
+  for (const option of smtpLogOptions) url.searchParams.delete(option);
+  return url.href;
+}
+
 /**
  * Builds the transport that the environment names, or `null` when it names
  * none. The fields build the transport of the application settings, and the
@@ -222,13 +236,16 @@ export function envelopeOf(
 export function createMailTransport(
   mail: MailConfig | null,
   supportUrl: string | null = null,
+  options: { readonly quiet?: boolean } = {},
 ): MailTransport | null {
   if (mail === null) return null;
   if (mail.kind === 'fields') {
     const transport = connectMailTransport(mail.fields);
     return { supportUrl, send: (message) => transport.send(message) };
   }
-  const transport = createTransport(mail.smtpUrl);
+  const transport = createTransport(
+    options.quiet === true ? quietSmtpUrl(mail.smtpUrl) : mail.smtpUrl,
+  );
   return {
     supportUrl,
     async send(message: MailMessage): Promise<void> {
