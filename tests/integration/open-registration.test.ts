@@ -263,13 +263,16 @@ await test('address verification can finish after an auth database write fails',
       return Reflect.apply(query, this, args);
     },
   );
-  const result = await verifyAddress({ headers: origin, body: { token } });
+  const result = await verifyAddress({
+    headers: origin,
+    body: { token, password },
+  });
   assert.equal(failed, true);
   assert.equal(responseOf(result.response).status, 503);
   assert.equal(problemCode(result.error), 'storage_unavailable');
   stopped.mock.restore();
   assert.deepEqual(
-    (await verifyAddress({ headers: origin, body: { token } })).data,
+    (await verifyAddress({ headers: origin, body: { token, password } })).data,
     { email },
   );
   assert.equal(await signsIn(email, password), true);
@@ -314,7 +317,7 @@ await test('sign-up keeps the first verification link if the continuation proof 
   stopped.mock.restore();
   const verified = await verifyAddress({
     headers: origin,
-    body: { token: lastToken(email) },
+    body: { token: lastToken(email), password },
   });
   assert.deepEqual(verified.data, { email });
   assert.equal(await signsIn(email, password), true);
@@ -447,9 +450,23 @@ await test('a pending account cannot sign in, and its link makes the account', a
   // The refusal names what the person can do: open the link of the message.
   assert.equal(responseOf(pending.response).status, 403);
   assert.equal(problemCode(pending.error), 'address_unverified');
-  const verified = await verifyAddress({
+  // Another browser than the sign-up sets a new password first.
+  const asked = await verifyAddress({
     headers: origin,
     body: { token: lastToken(email) },
+  });
+  assert.equal(responseOf(asked.response).status, 409);
+  assert.equal(problemCode(asked.error), 'verification_password_required');
+  assert.equal(
+    responseOf(
+      (await signInWithPassword({ headers: origin, body: { email, password } }))
+        .response,
+    ).status,
+    403,
+  );
+  const verified = await verifyAddress({
+    headers: origin,
+    body: { token: lastToken(email), password },
   });
   assert.equal(verified.error, undefined, JSON.stringify(verified.error));
   assert.deepEqual(verified.data, { email });
@@ -513,11 +530,90 @@ await test('a second sign-up for a pending address replaces it and its password'
   assert.equal(problemCode(stale.error), 'verification_invalid');
   const verified = await verifyAddress({
     headers: origin,
-    body: { token: ownerToken },
+    body: { token: ownerToken, password: 'owner-of-address-12345' },
   });
   assert.equal(responseOf(verified.response).status, 200);
   assert.equal(await signsIn(email, 'stranger-password-1234'), false);
   assert.equal(await signsIn(email, 'owner-of-address-12345'), true);
+});
+
+await test('a link opened in another browser sets the password of the account', async () => {
+  const email = `other-browser-${randomUUID()}@notes.invalid`;
+  const signUpPassword = 'sign-up-chosen-password-123';
+  const linkPassword = 'link-chosen-password-1234567';
+  await signUp(email, signUpPassword);
+  const token = lastToken(email);
+  const asked = await verifyAddress({ headers: origin, body: { token } });
+  assert.equal(responseOf(asked.response).status, 409);
+  assert.equal(problemCode(asked.error), 'verification_password_required');
+  const verified = await verifyAddress({
+    headers: origin,
+    body: { token, password: linkPassword },
+  });
+  assert.deepEqual(verified.data, { email });
+  assert.equal(await signsIn(email, signUpPassword), false);
+  assert.equal(await signsIn(email, linkPassword), true);
+});
+
+await test('a password that sign-in would refuse as too long is asked again', async () => {
+  const email = `long-${randomUUID()}@notes.invalid`;
+  await signUp(email, 'sign-up-chosen-password-123');
+  const token = lastToken(email);
+  // 300 characters outside the basic plane: 300 code points, 600 UTF-16 units.
+  const asked = await verifyAddress({
+    headers: origin,
+    body: { token, password: '\u{1F600}'.repeat(300) },
+  });
+  assert.equal(responseOf(asked.response).status, 409);
+  assert.equal(problemCode(asked.error), 'verification_password_required');
+  // The handler, not the contract, refuses a password of the wrong length, so
+  // every length gets the same answer as no password.
+  for (const password of ['a'.repeat(14), 'a'.repeat(513), 'a'.repeat(5000)]) {
+    const refused = await verifyAddress({
+      headers: origin,
+      body: { token, password },
+    });
+    assert.equal(responseOf(refused.response).status, 409);
+    assert.equal(problemCode(refused.error), 'verification_password_required');
+  }
+  const verified = await verifyAddress({
+    headers: origin,
+    body: { token, password: 'link-chosen-password-1234567' },
+  });
+  assert.deepEqual(verified.data, { email });
+});
+
+await test('a sign-up password of the wrong length gets one answer for every address', async () => {
+  const known = `long-known-${randomUUID()}@notes.invalid`;
+  await signUp(known, 'sign-up-chosen-password-123');
+  assert.deepEqual(
+    (
+      await verifyAddress({
+        headers: origin,
+        body: {
+          token: lastToken(known),
+          password: 'link-chosen-password-1234567',
+        },
+      })
+    ).data,
+    { email: known },
+  );
+  const fresh = `long-new-${randomUUID()}@notes.invalid`;
+  const before = sent.length;
+  // 300 characters outside the basic plane pass the contract and are too long
+  // for the library.
+  const answers = await Promise.all(
+    [known, fresh].map(async (email) => {
+      const taken = await signUp(email, '\u{1F600}'.repeat(300));
+      return {
+        status: responseOf(taken.response).status,
+        code: problemCode(taken.error),
+      };
+    }),
+  );
+  assert.deepEqual(answers[0], answers[1]);
+  assert.equal(answers[0]?.status, 400);
+  assert.equal(sent.length, before);
 });
 
 await test('a used challenge makes no second account, and a forged one none', async () => {
@@ -664,7 +760,7 @@ await test('the open policy opens with no published origin', async () => {
   assert.equal(responseOf(asked.response).status, 202);
   const verified = await verifyAddress({
     headers: origin,
-    body: { token: lastToken(email) },
+    body: { token: lastToken(email), password },
   });
   assert.deepEqual(verified.data, { email });
   assert.equal(await signsIn(email, password), true);
@@ -774,6 +870,20 @@ async function sessionCount(email: string): Promise<number> {
   }
 }
 
+/** The browser proofs that name the identity user of one address. */
+async function continuationProofs(email: string): Promise<number> {
+  const db = await openSession(database.migrationUrl);
+  try {
+    const result = await db.query<{ count: string }>(
+      "select count(*)::text as count from auth_verification v join auth_user u on u.id = v.value where v.identifier like 'notesapp-registration:%' and u.email = $1",
+      [email],
+    );
+    return Number(result[0]?.count ?? '-1');
+  } finally {
+    await db.close();
+  }
+}
+
 await test('the signup browser continues once after verification without storing its password', async () => {
   await setPolicy('open');
   const email = `continue-${randomUUID()}@notes.invalid`;
@@ -811,7 +921,7 @@ await test('the signup browser continues once after verification without storing
   assert.equal(await signsIn(email, 'continue-password-123456'), true);
 });
 
-await test('concurrent continuation consumes one proof and creates exactly one session', async () => {
+await test('after another device sets the password, the sign-up browser gets no session', async () => {
   const email = `concurrent-${randomUUID()}@notes.invalid`;
   const signup = await signUpForContinuation(email, 'continue-password-123456');
   const browser = {
@@ -819,8 +929,12 @@ await test('concurrent continuation consumes one proof and creates exactly one s
     cookie: cookieHeader(responseOf(signup.response).headers.getSetCookie()),
   };
   const token = lastToken(email);
-  // A link on another device proves the address but creates no session there.
-  const otherDevice = await verifyAddress({ headers: origin, body: { token } });
+  // A link on another device sets a new password, proves the address and
+  // creates no session there.
+  const otherDevice = await verifyAddress({
+    headers: origin,
+    body: { token, password: 'continue-password-123456' },
+  });
   assert.deepEqual(otherDevice.data, { email });
   assert.equal(await sessionCount(email), 0);
   const results = await Promise.all([
@@ -828,11 +942,131 @@ await test('concurrent continuation consumes one proof and creates exactly one s
     verifyAddress({ headers: browser, body: { token } }),
   ]);
   assert.ok(results.every((result) => result.response?.status === 200));
-  assert.equal(
-    results.filter((result) => result.data?.signedIn === true).length,
-    1,
+  assert.ok(results.every((result) => result.data?.signedIn !== true));
+  assert.equal(await sessionCount(email), 0);
+  // The verification removed the proof of the sign-up browser.
+  const db = await openSession(database.migrationUrl);
+  try {
+    const left = await db.query<{ count: string }>(
+      "select count(*)::text as count from auth_verification where identifier like 'notesapp-registration:%' and value = (select id from auth_user where email = $1)",
+      [email],
+    );
+    assert.equal(left[0]?.count, '0');
+  } finally {
+    await db.close();
+  }
+});
+
+/** Holds the registration lock of one address until `release` runs. */
+async function holdAddressLock(email: string) {
+  const client = new pg.Client({ connectionString: database.migrationUrl });
+  await client.connect();
+  const key = `registration:${createHash('sha256').update(email.toLowerCase()).digest('hex')}`;
+  await client.query(
+    "select pg_advisory_lock(hashtext('notesapp:address-registration'), hashtext($1))",
+    [key],
   );
-  assert.equal(await sessionCount(email), 1);
+  return {
+    /** Waits until another session waits for an advisory lock. */
+    waited: async () => {
+      for (let round = 0; round < 200; round += 1) {
+        const result = await client.query<{ waiting: string }>(
+          "select count(*)::text as waiting from pg_locks where locktype = 'advisory' and not granted",
+        );
+        if (Number(result.rows[0]?.waiting ?? '0') > 0) return;
+        await delay(25);
+      }
+      throw new Error('No request waited for the address lock.');
+    },
+    release: async () => {
+      await client.end();
+    },
+  };
+}
+
+await test('a proof that expires while verification waits for the lock asks for a password', async () => {
+  const email = `paused-${randomUUID()}@notes.invalid`;
+  const signup = await signUpForContinuation(email, 'paused-password-123456');
+  const browser = {
+    ...origin,
+    cookie: cookieHeader(responseOf(signup.response).headers.getSetCookie()),
+  };
+  const token = lastToken(email);
+  const lock = await holdAddressLock(email);
+  let verification;
+  try {
+    verification = verifyAddress({ headers: browser, body: { token } });
+    await lock.waited();
+    const db = await openSession(database.migrationUrl);
+    try {
+      await db.query(
+        "update auth_verification set expires_at = now() - interval '1 second' where identifier like 'notesapp-registration:%' and value = (select id from auth_user where email = $1)",
+        [email],
+      );
+    } finally {
+      await db.close();
+    }
+  } finally {
+    await lock.release();
+  }
+  const answered = await verification;
+  assert.equal(responseOf(answered.response).status, 409);
+  assert.equal(problemCode(answered.error), 'verification_password_required');
+  assert.equal(await sessionCount(email), 0);
+  assert.equal(await signsIn(email, 'paused-password-123456'), false);
+});
+
+await test('a verification in the sign-up browser and one in another browser at once keep one password', async () => {
+  for (let round = 0; round < 4; round += 1) {
+    const email = `race-${String(round)}-${randomUUID()}@notes.invalid`;
+    const signUpPassword = 'sign-up-chosen-password-123';
+    const linkPassword = 'link-chosen-password-1234567';
+    const signup = await signUpForContinuation(email, signUpPassword);
+    const browser = {
+      ...origin,
+      cookie: cookieHeader(responseOf(signup.response).headers.getSetCookie()),
+    };
+    const token = lastToken(email);
+    const [own, other] = await Promise.all([
+      verifyAddress({ headers: browser, body: { token } }),
+      verifyAddress({
+        headers: origin,
+        body: { token, password: linkPassword },
+      }),
+    ]);
+    assert.equal(own.response?.status, 200);
+    assert.equal(other.response?.status, 200);
+    const ownWon = own.data?.signedIn === true;
+    // The later request changes nothing: one password signs in.
+    assert.equal(await signsIn(email, signUpPassword), ownWon);
+    assert.equal(await signsIn(email, linkPassword), !ownWon);
+  }
+});
+
+await test('a sign-up for the address during its verification keeps the account whole', async () => {
+  for (let round = 0; round < 4; round += 1) {
+    const email = `race-signup-${String(round)}-${randomUUID()}@notes.invalid`;
+    await signUpForContinuation(email, 'sign-up-chosen-password-123');
+    const token = lastToken(email);
+    const linkPassword = 'link-chosen-password-1234567';
+    const [verified] = await Promise.all([
+      verifyAddress({
+        headers: origin,
+        body: { token, password: linkPassword },
+      }),
+      signUpForContinuation(email, 'second-sign-up-password-12'),
+    ]);
+    if (verified.response?.status === 200) {
+      // The verification won, so the account exists and the second sign-up
+      // only sent a message to the address.
+      assert.equal(await signsIn(email, linkPassword), true);
+      assert.equal(await signsIn(email, 'second-sign-up-password-12'), false);
+    } else {
+      // The second sign-up won and replaced the pending identity first.
+      assert.equal(problemCode(verified.error), 'verification_invalid');
+      assert.equal(await signsIn(email, linkPassword), false);
+    }
+  }
 });
 
 await test('concurrent first verification also creates only one session', async () => {
@@ -864,11 +1098,12 @@ await test('continuation is bound to the exact identity and a foreign link canno
     cookie: cookieHeader(responseOf(signup.response).headers.getSetCookie()),
   };
   await signUpForContinuation(second, 'continue-password-123456');
+  // The proof of another sign-up does not count as this browser.
   const foreign = await verifyAddress({
     headers: browser,
     body: { token: lastToken(second) },
   });
-  assert.deepEqual(foreign.data, { email: second });
+  assert.equal(problemCode(foreign.error), 'verification_password_required');
   assert.equal(await sessionCount(second), 0);
   const own = await verifyAddress({
     headers: browser,
@@ -877,7 +1112,7 @@ await test('continuation is bound to the exact identity and a foreign link canno
   assert.deepEqual(own.data, { email: first, signedIn: true });
 });
 
-await test('an expired proof still verifies the address and requires password sign-in', async () => {
+await test('an expired proof asks for a new password and requires password sign-in', async () => {
   const email = `expired-proof-${randomUUID()}@notes.invalid`;
   const signup = await signUpForContinuation(email, 'continue-password-123456');
   const browser = {
@@ -893,12 +1128,19 @@ await test('an expired proof still verifies the address and requires password si
   } finally {
     await db.close();
   }
-  const verified = await verifyAddress({
+  const asked = await verifyAddress({
     headers: browser,
     body: { token: lastToken(email) },
   });
+  assert.equal(problemCode(asked.error), 'verification_password_required');
+  const verified = await verifyAddress({
+    headers: browser,
+    body: { token: lastToken(email), password: 'new-password-after-expiry' },
+  });
   assert.deepEqual(verified.data, { email });
   assert.equal(await sessionCount(email), 0);
+  assert.equal(await signsIn(email, 'new-password-after-expiry'), true);
+  assert.equal(await signsIn(email, 'continue-password-123456'), false);
 });
 
 await test('verification never replaces an existing session and consumes the unused proof', async () => {
@@ -930,21 +1172,42 @@ await test('the normal disabled-account session hook also refuses automatic cont
     cookie: cookieHeader(responseOf(signup.response).headers.getSetCookie()),
   };
   const token = lastToken(email);
-  assert.deepEqual(
-    (await verifyAddress({ headers: origin, body: { token } })).data,
-    { email },
-  );
+  // The account is disabled as the verification makes it, so the browser of
+  // the sign-up reaches the session step with a disabled account.
   const db = await openSession(database.migrationUrl);
   try {
-    await db.query(
-      "update accounts set state = 'disabled' where id = (select account_id from account_identities where auth_user_id = (select id from auth_user where email = $1))",
-      [email],
-    );
+    await db.query(`
+      create function disable_new_account() returns trigger
+      language plpgsql as $$
+      begin
+        new.state := 'disabled';
+        return new;
+      end;
+      $$;
+    `);
+    await db.query(`
+      create trigger disable_new_account before insert on accounts
+      for each row execute function disable_new_account();
+    `);
   } finally {
     await db.close();
   }
-  const verified = await verifyAddress({ headers: browser, body: { token } });
+  let verified;
+  try {
+    verified = await verifyAddress({ headers: browser, body: { token } });
+  } finally {
+    const cleanup = await openSession(database.migrationUrl);
+    try {
+      await cleanup.query('drop trigger disable_new_account on accounts');
+      await cleanup.query('drop function disable_new_account()');
+    } finally {
+      await cleanup.close();
+    }
+  }
   assert.deepEqual(verified.data, { email });
+  // The proof is used up, so the continuation reached the session step, and
+  // the session hook refused the disabled account there.
+  assert.equal(await continuationProofs(email), 0);
   assert.equal(await sessionCount(email), 0);
   const replay = await verifyAddress({ headers: browser, body: { token } });
   assert.deepEqual(replay.data, { email });
@@ -973,7 +1236,7 @@ await test('replacement and forged browser proofs cannot continue a different pe
     headers: oldBrowser,
     body: { token },
   });
-  assert.deepEqual(wrongProof.data, { email });
+  assert.equal(problemCode(wrongProof.error), 'verification_password_required');
   assert.equal(await sessionCount(email), 0);
   const proof = cookieHeader(
     responseOf(replacement.response).headers.getSetCookie(),
@@ -982,7 +1245,7 @@ await test('replacement and forged browser proofs cannot continue a different pe
     headers: { ...origin, cookie: proof.replace(/=.+$/, '=' + 'A'.repeat(43)) },
     body: { token },
   });
-  assert.deepEqual(forged.data, { email });
+  assert.equal(problemCode(forged.error), 'verification_password_required');
   assert.equal(await sessionCount(email), 0);
   const foreign = await verifyAddress({
     headers: { origin: 'https://foreign.example.test', cookie: proof },
@@ -1028,7 +1291,12 @@ await test('a known-account signup keeps equal cookie treatment but grants no co
   await signUpForContinuation(email, 'continue-password-123456');
   const token = lastToken(email);
   assert.deepEqual(
-    (await verifyAddress({ headers: origin, body: { token } })).data,
+    (
+      await verifyAddress({
+        headers: origin,
+        body: { token, password: 'continue-password-123456' },
+      })
+    ).data,
     { email },
   );
   const known = await signUpForContinuation(email, 'other-password-1234567');
@@ -1053,20 +1321,99 @@ await test('production continuation cookies are secure and internal calls have n
     { mail: null, allowSignUp: false, sessionAllowed: async () => false },
   );
   try {
+    const userId = randomUUID();
     const response = await secure.auth.api.beginRegistrationContinuation({
+      headers: new Headers({ 'x-notesapp-pending-registration-user': userId }),
       asResponse: true,
     });
     const cookie = response.headers.getSetCookie().at(0) ?? '';
+    // The prefix binds the cookie to this exact host, so a sibling host
+    // cannot plant a proof.
+    assert.match(cookie, /^__Host-/);
+    assert.match(cookie, /; Path=\/(;|$)/i);
+    assert.doesNotMatch(cookie, /; Domain=/i);
     assert.match(cookie, /; Secure/i);
     assert.match(cookie, /; HttpOnly/i);
     assert.match(cookie, /; SameSite=Lax/i);
     assert.match(cookie, /Max-Age=900/i);
+    const [name = '', value = ''] = (cookie.split(';')[0] ?? '').split('=');
+    const check = async (cookieName: string) =>
+      secure.auth.api.checkRegistrationContinuation({
+        headers: new Headers({
+          cookie: `${cookieName}=${value}`,
+          'x-notesapp-verified-registration-user': userId,
+        }),
+      });
+    assert.deepEqual(await check(name), { matches: true });
+    // A proof under the older cookie name counts as absent.
+    assert.deepEqual(await check(name.replace(/^__Host-/, '__Secure-')), {
+      matches: false,
+    });
   } finally {
     await secure.close();
   }
+  // The canonical origin is a loopback address, and a named host serves the
+  // same installation over plain HTTP. The host of the request decides.
+  const plain = await createAuth(
+    loadServerConfig({
+      ...environment(database.runtimeUrl, database.authUrl, storageRoot),
+      NOTESAPP_ORIGIN: 'http://127.0.0.1',
+    }),
+    { mail: null, allowSignUp: false, sessionAllowed: async () => false },
+  );
+  try {
+    const userId = randomUUID();
+    const begin = (host: string | null) =>
+      plain.auth.api.beginRegistrationContinuation({
+        headers: new Headers({
+          'x-notesapp-pending-registration-user': userId,
+          ...(host === null ? {} : { host }),
+        }),
+        asResponse: true,
+      });
+    for (const host of [
+      'notes.example.test',
+      'notes.example.test:8080',
+      null,
+    ]) {
+      const response = await begin(host);
+      // A named host over plain HTTP keeps no proof, so a link asks for a
+      // password there.
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.headers.getSetCookie(), [], String(host));
+    }
+    const local = await begin('127.0.0.1:8080');
+    const cookie = local.headers.getSetCookie().at(0) ?? '';
+    assert.match(cookie, /^notesapp\.registration_continuation=/);
+    const pair = cookie.split(';')[0] ?? '';
+    const check = (host: string) =>
+      plain.auth.api.checkRegistrationContinuation({
+        headers: new Headers({
+          cookie: pair,
+          host,
+          'x-notesapp-verified-registration-user': userId,
+        }),
+      });
+    assert.deepEqual(await check('127.0.0.1:8080'), { matches: true });
+    assert.deepEqual(await check('notes.example.test'), { matches: false });
+    assert.deepEqual(
+      await plain.auth.api.completeRegistrationContinuation({
+        headers: new Headers({
+          cookie: pair,
+          host: 'notes.example.test',
+          'x-notesapp-verified-registration-user': userId,
+        }),
+      }),
+      { signedIn: false },
+    );
+  } finally {
+    await plain.close();
+  }
   for (const path of [
     'beginRegistrationContinuation',
+    'checkRegistrationContinuation',
     'completeRegistrationContinuation',
+    'revokeRegistrationContinuation',
   ]) {
     const response = await app.inject({
       method: 'POST',
@@ -1128,7 +1475,7 @@ await test('signup still returns accepted when optional proof storage fails', as
   }
   const verified = await verifyAddress({
     headers: origin,
-    body: { token: lastToken(email) },
+    body: { token: lastToken(email), password },
   });
   assert.equal(verified.response?.status, 200);
   assert.deepEqual(verified.data, { email });

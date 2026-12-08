@@ -76,6 +76,8 @@ import type {
   StoredMailSettings,
   WorkspaceAdminStore,
   WorkspaceAdminTransaction,
+  WorkspaceErasureQueue,
+  WorkspaceErasureStore,
   WorkspaceIcon,
   WorkspaceSummary,
   AnalyticsConsent,
@@ -424,7 +426,8 @@ export type IdentityStoreHandle = CollaborationStore &
   RegistrationStore &
   OperatorStore &
   HostedPlanStore &
-  RemovalStore & {
+  RemovalStore &
+  WorkspaceErasureStore & {
     /** The account of a Better Auth user, or `null` when none is linked. */
     accountOf(authUserId: string): Promise<string | null>;
     /**
@@ -555,6 +558,7 @@ export function openIdentityStore(
   let taskZones: ReadonlyMap<string, string> | undefined;
   const pool = openPool({
     connectionString: databaseUrl,
+    poolName: 'identity',
     max: options.poolSize ?? poolSizes.identity,
     // Every pool of this server takes the same bound. A pool with no bound
     // waits for a free slot and for the connection itself without end, so one
@@ -2080,6 +2084,50 @@ export function openIdentityStore(
         if (seen.rowCount === 0)
           throw new WorkspaceUnavailableError(workspaceId);
         return run(workspaceTransaction(client, actor.accountId, workspaceId));
+      });
+    },
+
+    async erasureQueue(): Promise<WorkspaceErasureQueue> {
+      return inTransaction(null, null, async (client) => {
+        const rows = await client.query<{
+          next_workspace_id: string | null;
+          queued: number;
+          oldest_requested_at: Date | null;
+        }>('select * from notesapp_workspace_erasure_queue()');
+        const row = rows.rows[0];
+        return {
+          nextWorkspaceId: row?.next_workspace_id ?? null,
+          queued: row?.queued ?? 0,
+          oldestRequestedAt: row?.oldest_requested_at ?? null,
+        };
+      });
+    },
+
+    async eraseWorkspaceBatch(
+      workspaceId: string,
+      limit: number,
+    ): Promise<boolean> {
+      assertUuid(workspaceId, 'the workspace');
+      // A batch runs under the standard limit, so no erase statement holds
+      // its locks longer than a standard request.
+      return inTransaction(null, null, async (client) => {
+        await setQueryWorkload(client, 'standard');
+        const rows = await client.query<{ done: boolean }>(
+          'select notesapp_erase_workspace_batch($1, $2) as done',
+          [workspaceId, limit],
+        );
+        return rows.rows[0]?.done === true;
+      });
+    },
+
+    async noteErasureFailure(workspaceId: string): Promise<number> {
+      assertUuid(workspaceId, 'the workspace');
+      return inTransaction(null, null, async (client) => {
+        const rows = await client.query<{ attempts: number | null }>(
+          'select notesapp_note_workspace_erasure_failure($1) as attempts',
+          [workspaceId],
+        );
+        return rows.rows[0]?.attempts ?? 0;
       });
     },
 

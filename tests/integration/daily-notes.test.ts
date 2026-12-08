@@ -32,7 +32,6 @@ import {
   getDailyNoteSettings,
   listWorkspaces,
   purgeFiles,
-  signInWithPassword,
   updateDailyNoteSettings,
 } from '@notesapp/api-client';
 import {
@@ -63,24 +62,19 @@ import {
 import {
   changeset,
   createDisposableDatabase,
+  eraseQueuedWorkspaces,
   memberActor,
   openSession,
   revision,
   seedWorkspace,
 } from './support/database.ts';
 import { startTestServer } from './support/server.ts';
+import { signInForSetup } from './support/session.ts';
 
 function responseOf(response: Response | undefined): Response {
   if (response === undefined)
     throw new Error('The generated client returned no HTTP response.');
   return response;
-}
-
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((value) => (value.split(';')[0] ?? '').trim())
-    .filter((value) => value !== '' && !value.endsWith('='))
-    .join('; ');
 }
 
 /** Reads one property of an unknown value without asserting its shape. */
@@ -139,13 +133,7 @@ configureClient(server.baseUrl, undefined);
 const email = 'daily-owner@notes.invalid';
 const password = 'owner-password-123456';
 await bootstrapOwner({ config, email, name: 'Daily Owner', password });
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: { email, password },
-});
-const cookie = cookieHeader(
-  responseOf(signedIn.response).headers.getSetCookie(),
-);
+const cookie = await signInForSetup({ email, password });
 const headers = { origin: 'http://127.0.0.1', cookie };
 useDocumentHeaders(headers);
 const workspaces = await listWorkspaces({ headers });
@@ -418,6 +406,8 @@ await test('a member who leaves takes their settings, and the workspace takes th
 
   const removed = await deleteWorkspace(identity, aliceActor, shared);
   assert.equal(removed.ok, true, JSON.stringify(removed));
+  // The settings go with the memberships, which the erase removes.
+  await eraseQueuedWorkspaces(database.migrationUrl);
   assert.deepEqual(await rowsOf(shared), []);
 });
 

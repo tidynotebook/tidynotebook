@@ -734,6 +734,35 @@ try {
     assert.equal(remaining[0]?.personal, true);
     assert.equal(remaining[0]?.welcomePending, true);
   });
+
+  await test('a workspace delete ends its pending invitations at the request', async () => {
+    const doomed = randomUUID();
+    await seedWorkspace(db, doomed, [{ accountId: ownerId, role: 'owner' }]);
+    const doomedOwner = memberActor(ownerId, doomed);
+    const pending = await invite(doomedOwner, 'guest@example.test', doomed);
+    assert.equal(pending.outcome, 'created');
+    assert.ok('invitationId' in pending);
+
+    assert.deepEqual(await deleteWorkspace(identity, doomedOwner, doomed), {
+      ok: true,
+      value: undefined,
+    });
+
+    // The rows of the workspace still wait for the erase job, but the
+    // invitation is gone and its acceptance makes no membership.
+    assert.equal(
+      await identity.collaboration(guest, null, (tx) =>
+        tx.answerInvite(pending.invitationId, true),
+      ),
+      null,
+    );
+    assert.equal(
+      (await identity.memberships(guestId)).some(
+        (entry) => entry.workspaceId === doomed,
+      ),
+      false,
+    );
+  });
 } finally {
   await identity.close();
   await db.destroy();

@@ -48,19 +48,12 @@ import {
   listHistory,
   listPublishedLinks,
   listWorkspaces,
-  signInWithPassword,
   unlockPublishedLink,
 } from '@notesapp/api-client';
 import { operations, type OperationEntry } from '@notesapp/api-contract';
 import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
 import { createDisposableDatabase } from './support/database.ts';
-
-/** The HTTP response of a generated call, or a clear test failure. */
-function responseOf(response: Response | undefined): Response {
-  if (response === undefined)
-    throw new Error('The generated client returned no HTTP response.');
-  return response;
-}
+import { signInForSetup } from './support/session.ts';
 
 /** Reads one property of an unknown value without asserting its shape. */
 function readProperty(value: unknown, key: string): unknown {
@@ -73,14 +66,6 @@ function problemCodeOf(body: string): string {
   const parsed: unknown = JSON.parse(body);
   const code = readProperty(parsed, 'code');
   return typeof code === 'string' ? code : '';
-}
-
-/** Turns the Set-Cookie values of an answer into a Cookie request header. */
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((entry) => (entry.split(';')[0] ?? '').trim())
-    .filter((entry) => entry !== '' && !entry.endsWith('='))
-    .join('; ');
 }
 
 const database = await createDisposableDatabase();
@@ -118,14 +103,10 @@ if (address === null || typeof address === 'string')
   throw new Error('The test server did not bind a TCP port.');
 configureClient(`http://127.0.0.1:${String(address.port)}`, undefined);
 
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: { email: ownerEmail, password: ownerPassword },
+const cookie = await signInForSetup({
+  email: ownerEmail,
+  password: ownerPassword,
 });
-const cookie = cookieHeader(
-  responseOf(signedIn.response).headers.getSetCookie(),
-);
-assert.ok(cookie.length > 0, 'the test needs a session cookie');
 
 /** The headers of the browser of the owner. A write also names the origin. */
 function owner(): Record<string, string> {

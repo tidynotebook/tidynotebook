@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { problemInstance, redactPath, redactUrl } from './request-log.ts';
+import { Writable } from 'node:stream';
+import Fastify from 'fastify';
+import { attachLogContext, requestChildLogger } from './log-context.ts';
+import {
+  attachRequestLogging,
+  problemInstance,
+  redactPath,
+  redactUrl,
+} from './request-log.ts';
 
 await test('redactUrl removes a password reset token from the path', () => {
   const token = 'live-reset-token';
@@ -82,4 +90,56 @@ await test('a problem body repeats no secret and no marker', () => {
     problemInstance('/api/workspaces/123/search?q=private'),
     '/api/workspaces/123/search',
   );
+});
+
+await test('a request record names the route template and a safe request id', async () => {
+  const lines: string[] = [];
+  const stream = new Writable({
+    write(chunk: Buffer, _encoding, callback) {
+      lines.push(chunk.toString('utf8'));
+      callback();
+    },
+  });
+  const app = Fastify({
+    logger: { level: 'info', stream },
+    genReqId: (request) => {
+      const supplied = request.headers['x-request-id'];
+      return typeof supplied === 'string' ? supplied : 'generated';
+    },
+    childLoggerFactory: requestChildLogger,
+  });
+  attachLogContext(app);
+  attachRequestLogging(app);
+  app.get('/api/workspaces/:workspaceId/notes/:path', async (request) => {
+    request.log.warn({ event: 'route.note' }, 'route note');
+    return {};
+  });
+  const uuid = '123e4567-e89b-12d3-a456-426614174000';
+  try {
+    await app.inject({
+      url: '/api/workspaces/ws-1/notes/person%40example.com%20my%20diary',
+      headers: { 'x-request-id': 'my.secret.diary' },
+    });
+    await app.inject({
+      url: '/no/route/person%40example.com',
+      headers: { 'x-request-id': uuid },
+    });
+  } finally {
+    await app.close();
+  }
+  const routeRecord = lines.find((line) => line.includes('route.note')) ?? '';
+  assert.equal(routeRecord.includes('my.secret'), false, routeRecord);
+  assert.match(routeRecord, /"reqId":"[0-9a-f-]{36}"/);
+  const records = lines
+    .flatMap((line) => line.split('\n'))
+    .filter((line) => line.includes('http.request.completed'))
+    .map((line): unknown => JSON.parse(line));
+  const all = JSON.stringify(records);
+  for (const secret of ['example.com', 'diary', 'my.secret'])
+    assert.equal(all.includes(secret), false, `logged: ${secret}`);
+  assert.match(all, /"url":"\/api\/workspaces\/:workspaceId\/notes\/:path"/);
+  assert.match(all, /"url":"unmatched"/);
+  assert.equal(all.includes(uuid), true);
+  const routeId = /"reqId":"([0-9a-f-]{36})"/.exec(routeRecord)?.[1] ?? '';
+  assert.equal(all.includes(routeId), true, 'one id for each request');
 });

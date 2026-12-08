@@ -255,6 +255,18 @@ once. Send it to the person yourself.
 docker compose exec app node server/dist/cli/invite-account.js --email person@example.com
 ```
 
+To get the link also when the installation has a mail server, add
+`--print-link`. The command then sends no mail and prints the link once:
+
+```bash
+docker compose exec app node server/dist/cli/invite-account.js --email person@example.com --print-link
+```
+
+The link lets anyone create the account, so treat it as a password. Copy it
+from the terminal into a private message. Do not put it in a shell command, a
+script, a session recording or the log of a job. The command refuses an
+option that it does not know, so a misspelled flag never sends mail.
+
 ### Make an account an administrator
 
 Use this command when no administrator can sign in any more. It makes the
@@ -400,9 +412,10 @@ container. A serving container that starts before the migrations are complete
 does not report ready, so the platform sends it no traffic. It reports ready
 when the migrations are complete, with no restart.
 
-Each serving replica can open up to 42 PostgreSQL connections. Four of
-these slots are for import start locks. A connection in this pool closes
-after one second idle. One slot is for stopping timed-out export cursors.
+Each serving replica can open up to 44 PostgreSQL connections. Four of
+these slots are for import start locks, and two are for account
+registration locks. A connection in these pools closes after one second
+idle. One slot is for stopping timed-out export cursors.
 Archive deletions renew their claims in PostgreSQL and return the database
 connection before each storage operation.
 
@@ -571,12 +584,70 @@ Each request log holds the request ID, the method, the address with secrets
 removed, the status and the duration. It holds no header, cookie, credential,
 request body, note text, search text or query value.
 
+Every record also holds the context of its request or job, when it is known:
+
+| Field         | What it holds                                                                  |
+| ------------- | ------------------------------------------------------------------------------ |
+| `requestId`   | The request ID.                                                                |
+| `accountId`   | The identifier of the signed-in account. It is not the email address.          |
+| `workspaceId` | The identifier of the workspace that the address names.                        |
+| `operationId` | The name of the API operation.                                                 |
+| `routeGroup`  | The group of the route, such as `api_read`, `sync`, `mcp`, `auth` or `health`. |
+| `clientKind`  | How the caller connected: `web`, `api_key`, `mcp`, `operator` or `job`.        |
+| `jobName`     | The name of the maintenance job that wrote the record.                         |
+| `release`     | The source commit of the image.                                                |
+| `traceId`     | The trace of the request, when a telemetry SDK is active.                      |
+
+A field with a value of the wrong form is left out. The server replaces an
+email address, a bearer token, a JSON web token or a long secret in any text
+field with `[redacted]`.
+
+A failed database query writes `database.query_failed` with the pool and the
+kind of fault, such as `statement_timeout` or `lock_timeout`. It holds no SQL
+text. A failed connection checkout writes `database.checkout_failed`.
+
 Both Compose services use the `json-file` driver with rotation.
 `NOTESAPP_LOG_MAX_SIZE` and `NOTESAPP_LOG_MAX_FILE` in `.env` set the size of
 one file and the number of files that are kept.
 
 This release serves no metrics route. Watch the readiness result, the
 container log, and the age of the newest backup archive.
+
+## Telemetry
+
+The server sends nothing to a telemetry service until you set
+`NOTESAPP_SENTRY_DSN`. With a DSN, the server sends these items to that Sentry
+project:
+
+- Each internal server error, with the error type and the stack. The error
+  message is removed, because it can hold note text.
+- A share of the request traces, with the route, the duration and the
+  database query statements. A statement with a literal value keeps only its
+  first keyword. Health checks send no trace.
+- The log records at `info` level and above, with the context fields of
+  [Logs](#logs). A successful request record stays in the container log only.
+- Metrics: the duration of each request by route group, the counts of each
+  connection pool, database faults, and the duration and failures of each
+  maintenance job.
+- A check-in of each hourly maintenance run.
+
+No item holds a header, a cookie, a request body, a query value, an email
+address, a client address, a tool argument or note text. A request is named
+by its route template, such as `/api/workspaces/:workspaceId`, and never by
+the path that the client sent. The user of an item is the account identifier
+only.
+
+One server process sends at most 20 errors to Sentry in one hour and 150 in
+one day. The container log keeps every error. With one process, a fault that
+never stops uses at most 4,500 errors in a month of 30 days, which is under the
+5,000 errors of the free Sentry plan. Each replica has its own limit, so N
+replicas can send up to N × 4,500 errors in a month. With more than one
+replica, use a Sentry plan with a larger error quota, or turn on spike
+protection and accept that Sentry drops the rest. Each export has a 5-second deadline, and a stop ends within 2 seconds and drops the
+exports that are still pending.
+
+The server makes its own trace sampling decision. A trace header from a
+client does not change it. The health and readiness probes are never traced.
 
 ### Reminder delivery diagnostics
 

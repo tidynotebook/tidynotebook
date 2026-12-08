@@ -93,6 +93,7 @@ export {
   fieldClassName,
   inlineFieldClassName,
   inlineTextAreaClassName,
+  inlineTaskEditBleed,
   inlineTaskEditTarget,
   railBadgeClassName,
   selectClassName,
@@ -311,7 +312,12 @@ export {
   historyButtonVisualClassName,
 } from './control-classes.ts';
 export { UndoIcon, RedoIcon } from './icons.tsx';
-export { SectionAddAction, SegmentedControl, Switch } from './controls.tsx';
+export {
+  SectionAddAction,
+  Segment,
+  SegmentedControl,
+  Switch,
+} from './controls.tsx';
 
 export { FieldPopover } from './field-popover.tsx';
 

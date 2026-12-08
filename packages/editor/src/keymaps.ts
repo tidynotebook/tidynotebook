@@ -1565,6 +1565,7 @@ export const shortcuts: readonly EditorShortcut[] = [
     description: 'Find and replace in this note',
   },
   { keys: 'Escape', description: 'Close the find panel or the dialog' },
+  { keys: 'F2', description: 'Edit the focused task in the list' },
   { keys: 'Cmd or Ctrl + B', description: 'Bold' },
   { keys: 'Cmd or Ctrl + I', description: 'Italic' },
   { keys: 'Cmd or Ctrl + E', description: 'Inline code' },

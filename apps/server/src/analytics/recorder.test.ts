@@ -66,7 +66,7 @@ function harness(
       ),
     logger: createLogger(
       { write: (record) => logs.push(record) },
-      () => 'time',
+      { now: () => 'time' },
     ),
     now: () => new Date('2026-12-08T10:15:00.000Z'),
     flushIntervalMs: 60_000,

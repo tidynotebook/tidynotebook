@@ -310,7 +310,7 @@ await test('a storage failure returns 503 and records only the failed check and 
   const time = '2026-01-01T00:00:00Z';
   const logger = createLogger(
     { write: (record) => records.push(record) },
-    () => time,
+    { now: () => time },
   );
   const answer = await readinessAnswer(
     [

@@ -9,18 +9,53 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
-- Choose what opens first in **Settings > General > Open first**: **Today in Tasks**, **Today's daily note** or **All notes**. The choice belongs to the account. The API accepts it as `startView` in the account preferences.
+- Edit a task in the list: press **F2**, select **Edit** in its actions, or double-click it on a wide screen. Natural language input sets the deadline, priority, assignee and repeat rule, as for a new task.
+- Close the task details beside the list with a click on an empty part of the list.
+
+### Fixed
+
+- Answer a workspace delete or an account removal at once, also for a large workspace. The workspace, its invitations, its published links and the access of its members, API keys and connected apps end in the request. A background job then erases the rows in small batches within 24 hours. ([PR 867](https://github.com/tidynotebook/tidynotebook/pull/867))
+- Start a repeat rule on the date that is typed beside it, such as `today 20:15 every day`. Before, the date stayed in the task name.
+- Keep a word with `'s`, such as `tomorrow's`, in the task name.
+- Read `this Friday` as `Friday`. Before, `this` stayed in the task name.
+
+### Operator changes
+
+- Apply migration `0076` to reach schema 77 before starting the new Core replicas. The migration adds the workspace erase queue and two indexes: `files_head_revision_idx` on `files (workspace_id, head_revision_id) WHERE head_revision_id IS NOT NULL`, and `tasks_assignee_idx` on `tasks (workspace_id, assignee_id) WHERE assignee_id IS NOT NULL`. A plain build blocks writes to these tables while it runs and counts against the migration statement timeout. On a large installation, build both indexes first with `CREATE INDEX CONCURRENTLY` and the same names and definitions. The migration keeps an existing valid index and stops with an error on an invalid one. A deleted workspace keeps its membership rows until the erase removes its tasks, but every access, seat and usage check treats it as gone from the request on. During the rollout, an older replica still answers a delete and queues the workspace, and a new replica erases it. Each replica runs the erase job each minute under a coordination lock. Each run emits `workspace.erasure.queue` with the queue size and age, also when the queue is empty (age 0) and when a queue read fails (the last state that the run read), as the metric `workspace_erasure_queue_age_seconds`. A workspace stays in the queue until its stored attachments, import uploads and multipart sessions are deleted too. `workspace.erasure.overdue` reports a queued workspace older than 24 hours. Alert on `workspace.erasure.overdue` and on a missing `workspace.erasure.queue` event. To roll back, redeploy the previous image and leave the database on schema 77. The previous image still queues a delete, but it does not erase the queue and does not emit the queue event, so the missing-event alert fires. Keep a rollback shorter than 24 hours, or erase the rows with the database owner role: run `select notesapp_erase_workspace_batch(next_workspace_id, 1000) from notesapp_workspace_erasure_queue() where next_workspace_id is not null` until it returns no row. The object cleanup jobs then delete the stored objects. The erase is complete when `select queued from notesapp_workspace_erasure_queue()` returns 0. ([PR 867](https://github.com/tidynotebook/tidynotebook/pull/867))
+
+## 0.35.13 - 2026-12-08
+
+### Added
+
+- Show a hint with **Add a channel** in the task details and beside **Automatic reminder** when a reminder has no notification channel that is on. The hint links to the guide, and you can close it. ([PR 862](https://github.com/tidynotebook/tidynotebook/pull/862))
+- Say in the Notifications settings when the browser blocks notifications from the site. ([PR 862](https://github.com/tidynotebook/tidynotebook/pull/862))
+- Choose what opens first in **Settings > General > Open first**: **Today in Tasks**, **Today's daily note** or **All notes**. The choice belongs to the account. The API accepts it as `startView` in the account preferences. ([PR 861](https://github.com/tidynotebook/tidynotebook/pull/861))
 - Give each workspace a mark: one or two letters from its name on a colour from the theme. Owners and admins can set other letters, an emoji, or another colour in **Edit workspace**. The workspace switcher shows a search field when the account has six or more workspaces. ([PR 856](https://github.com/tidynotebook/tidynotebook/pull/856))
+- List the product usage events, and the data that each event can hold, in the new **Product analytics** operator guide. Product analytics is off by default, and a self-hosted installation sends no usage data. ([PR 858](https://github.com/tidynotebook/tidynotebook/pull/858))
 
 ### Changed
 
-- Move **Time zone** from the Tasks settings to the new **General** page, next to **Open first**.
-- Remove the **Open today's note when the app opens** switch from the Daily notes settings. **Open first** replaces it. An account that has not chosen a start view keeps the stored switch value of each workspace.
+- Show the source link of a task as a **Source** row in the task details, with the site name and an external link icon. Edit or remove the link with its edit button, or add one with **Add source link** in the task actions. ([PR 853](https://github.com/tidynotebook/tidynotebook/pull/853))
+- Remove the item count beside the page title of task lists and **All notes**, and beside task section headings. ([PR 853](https://github.com/tidynotebook/tidynotebook/pull/853))
+- Move **Time zone** from the Tasks settings to the new **General** page, next to **Open first**. ([PR 861](https://github.com/tidynotebook/tidynotebook/pull/861))
+- Remove the **Open today's note when the app opens** switch from the Daily notes settings. **Open first** replaces it. An account that has not chosen a start view keeps the stored switch value of each workspace. ([PR 861](https://github.com/tidynotebook/tidynotebook/pull/861))
+- A verification link that opens in a different browser than the sign-up asks for the password of the account. The browser of the sign-up then signs in with that password. ([PR 873](https://github.com/tidynotebook/tidynotebook/pull/873))
+- After a verification link opens in a different browser, the first sign-in asks the person to accept the current terms and privacy notice. ([PR 873](https://github.com/tidynotebook/tidynotebook/pull/873))
+
+### Fixed
+
+- Tidy the **Add reminder** popover: the two modes have equal width, each choice shows the time the reminder fires, the Custom fields share one row, and the buttons are compact. ([PR 862](https://github.com/tidynotebook/tidynotebook/pull/862))
+- Draw the edges of the sidebar and the side region with the line colour, so they stay visible on light themes such as Gruvbox. ([PR 853](https://github.com/tidynotebook/tidynotebook/pull/853))
+- Pad the hover background of the task name and description in the task details. ([PR 853](https://github.com/tidynotebook/tidynotebook/pull/853))
+- Close the docked task details with **Escape**. ([PR 853](https://github.com/tidynotebook/tidynotebook/pull/853))
 
 ### Operator changes
 
 - Apply migration `0074` to reach schema 75 before starting the new Core replicas. The migration adds two nullable columns to `workspaces` and changes no existing row. Core v0.35.12 can continue to serve on schema 75 during the rollout. To roll back, redeploy the v0.35.12 image and leave the database on schema 75. ([PR 856](https://github.com/tidynotebook/tidynotebook/pull/856))
-- Apply migration `0075` to reach schema 76 before starting the new Core replicas. The migration adds a nullable `start_view` column to `account_preferences`. The previous Core can continue to serve on schema 76 during the rollout and leaves the column unchanged. To roll back, redeploy the previous image and leave the database on schema 76.
+- Apply migration `0075` to reach schema 76 before starting the new Core replicas. The migration adds a nullable `start_view` column to `account_preferences`. The previous Core can continue to serve on schema 76 during the rollout and leaves the column unchanged. To roll back, redeploy the previous image and leave the database on schema 76. ([PR 861](https://github.com/tidynotebook/tidynotebook/pull/861))
+- Do not run this version beside an older one for the verification step. An older server does not ask for the password, and an older page cannot show the new password step. Update every server, then reload open sign-up pages. ([PR 873](https://github.com/tidynotebook/tidynotebook/pull/873))
+- An installation that serves a host name over plain HTTP always asks for the password at a verification link. Serve it over HTTPS to let the browser of the sign-up continue without the password step. A loopback address such as `localhost` keeps the direct step. ([PR 873](https://github.com/tidynotebook/tidynotebook/pull/873))
+- Each serving replica can now open up to 44 PostgreSQL connections, 2 more than before. Make sure that `max_connections` of the database allows this for every replica. ([PR 873](https://github.com/tidynotebook/tidynotebook/pull/873))
 
 ## 0.35.12 - 2026-12-08
 

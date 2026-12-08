@@ -11,6 +11,7 @@ import {
 } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
 import type { BetterAuthPlugin } from 'better-auth';
+import type { GenericEndpointContext } from '@better-auth/core';
 
 export const registrationContinuationSeconds = 15 * 60;
 
@@ -24,6 +25,59 @@ function identifierOf(proof: string): string {
   return `notesapp-registration:${createHash('sha256').update(proof).digest('hex')}`;
 }
 
+/** The record that names the proof of one pending user, so it can be revoked. */
+function userIndexOf(userId: string): string {
+  return `notesapp-registration-user:${createHash('sha256').update(userId).digest('hex')}`;
+}
+
+const proofPattern = /^[A-Za-z0-9_-]{43}$/;
+
+/**
+ * Whether the host of a request names this computer, which no other host
+ * reaches. The Host check of the server already refused a host that it does
+ * not serve, so this reads a served host.
+ */
+function loopbackHost(host: string | null | undefined): boolean {
+  if (!host) return false;
+  let hostname: string;
+  try {
+    hostname = new URL(`http://${host}`).hostname;
+  } catch {
+    return false;
+  }
+  return (
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname === '[::1]' ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname)
+  );
+}
+
+/**
+ * The cookie of the proof, or `null` when this origin cannot keep one safe.
+ * Over HTTPS it has the `__Host-` prefix, so the browser takes it only from
+ * this exact host, with `Path=/` and no `Domain`, and a sibling host cannot
+ * plant one. A cookie of an older name counts as absent. A request to a named
+ * host over plain HTTP gets no cookie, so a link always asks for a password
+ * there, also when the canonical origin is a loopback address. A request to a
+ * loopback host keeps the cookie for a local installation.
+ */
+function continuationCookie(ctx: GenericEndpointContext) {
+  const made = ctx.context.createAuthCookie('registration_continuation', {
+    maxAge: registrationContinuationSeconds,
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+  });
+  const { domain: _domain, ...attributes } = made.attributes;
+  const secure = attributes.secure === true;
+  if (!secure && !loopbackHost(ctx.headers?.get('host'))) return null;
+  return {
+    name: secure ? `__Host-${made.name.replace(/^__Secure-/, '')}` : made.name,
+    attributes: { ...attributes, path: '/' },
+  };
+}
+
 /** No URL is assigned to these endpoints, so only the server API can call them. */
 export function registrationContinuationPlugin() {
   return {
@@ -33,42 +87,62 @@ export function registrationContinuationPlugin() {
         { method: 'POST' },
         async (ctx) => {
           const proof = randomBytes(32).toString('base64url');
-          const cookie = ctx.context.createAuthCookie(
-            'registration_continuation',
-            {
-              maxAge: registrationContinuationSeconds,
-              httpOnly: true,
-              sameSite: 'lax',
-              path: '/',
-            },
+          const cookie = continuationCookie(ctx);
+          const userId = ctx.headers?.get(pendingRegistrationUserHeader) ?? '';
+          const expiresAt = new Date(
+            Date.now() + registrationContinuationSeconds * 1000,
           );
           // Every accepted signup, including a known address, does the same
           // storage and cookie work. The public answer cannot expose existence.
+          // An empty user names a proof that no verification matches.
           await ctx.context.internalAdapter.createVerificationValue({
             identifier: identifierOf(proof),
-            value: ctx.headers?.get(pendingRegistrationUserHeader) ?? '',
-            expiresAt: new Date(
-              Date.now() + registrationContinuationSeconds * 1000,
-            ),
+            value: userId,
+            expiresAt,
           });
-          ctx.setCookie(cookie.name, proof, cookie.attributes);
+          await ctx.context.internalAdapter.createVerificationValue({
+            identifier: userIndexOf(
+              userId === '' ? randomBytes(32).toString('base64url') : userId,
+            ),
+            value: identifierOf(proof),
+            expiresAt,
+          });
+          if (cookie !== null)
+            ctx.setCookie(cookie.name, proof, cookie.attributes);
           return ctx.json({ accepted: true });
+        },
+      ),
+      // Answers whether this browser started the signup of one pending user.
+      // It changes nothing, so the later completion still consumes the proof.
+      checkRegistrationContinuation: createAuthEndpoint(
+        { method: 'POST' },
+        async (ctx) => {
+          const cookie = continuationCookie(ctx);
+          if (cookie === null) return ctx.json({ matches: false });
+          const proof = ctx.getCookie(cookie.name);
+          const userId = ctx.headers?.get(verifiedRegistrationUserHeader);
+          if (!proof || !proofPattern.test(proof) || !userId)
+            return ctx.json({ matches: false });
+          const pending =
+            await ctx.context.internalAdapter.findVerificationValue(
+              identifierOf(proof),
+            );
+          return ctx.json({
+            matches:
+              pending !== null &&
+              pending.expiresAt.getTime() > Date.now() &&
+              pending.value === userId,
+          });
         },
       ),
       completeRegistrationContinuation: createAuthEndpoint(
         { method: 'POST' },
         async (ctx) => {
-          const cookie = ctx.context.createAuthCookie(
-            'registration_continuation',
-            {
-              httpOnly: true,
-              sameSite: 'lax',
-              path: '/',
-            },
-          );
+          const cookie = continuationCookie(ctx);
+          if (cookie === null) return ctx.json({ signedIn: false });
           const proof = ctx.getCookie(cookie.name);
           const userId = ctx.headers?.get(verifiedRegistrationUserHeader);
-          if (!proof || !/^[A-Za-z0-9_-]{43}$/.test(proof) || !userId)
+          if (!proof || !proofPattern.test(proof) || !userId)
             return ctx.json({ signedIn: false });
           const identifier = identifierOf(proof);
           const pending =
@@ -111,6 +185,27 @@ export function registrationContinuationPlugin() {
           if (session === null) return ctx.json({ signedIn: false });
           await setSessionCookie(ctx, { session, user });
           return ctx.json({ signedIn: true });
+        },
+      ),
+      // Removes the proof of one pending user, wherever its browser is. A
+      // verification that sets a new password calls it, so the browser of the
+      // sign-up cannot use its proof later.
+      revokeRegistrationContinuation: createAuthEndpoint(
+        { method: 'POST' },
+        async (ctx) => {
+          const userId = ctx.headers?.get(verifiedRegistrationUserHeader);
+          if (!userId) return ctx.json({ revoked: false });
+          const index = userIndexOf(userId);
+          const entry =
+            await ctx.context.internalAdapter.findVerificationValue(index);
+          if (entry !== null)
+            await ctx.context.internalAdapter.deleteVerificationByIdentifier(
+              entry.value,
+            );
+          await ctx.context.internalAdapter.deleteVerificationByIdentifier(
+            index,
+          );
+          return ctx.json({ revoked: entry !== null });
         },
       ),
     },
