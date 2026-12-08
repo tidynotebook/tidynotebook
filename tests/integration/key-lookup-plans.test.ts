@@ -115,7 +115,7 @@ await test('the history of a file looks up the content of each version by key', 
     'history versions',
     historyVersions,
     [unknown, randomUUID(), randomUUID(), 51],
-    [contentKey, ['revisions', /\bid = /, 'prior']],
+    [contentKey, ['revisions', /\bid = /, 'parent']],
   );
 });
 
