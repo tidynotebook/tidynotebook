@@ -644,6 +644,8 @@ export { legalTemplate } from './identity/legal-templates.ts';
 export {
   acceptLegalDocuments,
   consentMatches,
+  consentPendingKeeps,
+  consentPendingOperations,
   consentRequired,
   maxLegalVersionLength,
   readConsent,

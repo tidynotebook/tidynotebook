@@ -12,7 +12,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Edit a task in the list: press **F2**, select **Edit** in its actions, or double-click it on a wide screen. Natural language input sets the deadline, priority, assignee and repeat rule, as for a new task.
 - Close the task details beside the list with a click on an empty part of the list.
 
+### Changed
+
+- Refuse a browser session that has not accepted the current terms and privacy notice with `403 consent_required`, except to read the account, accept, export, sign out, end sessions and access, open the billing portal or delete the account. API keys and connected apps that exist keep their access. A new key or app needs consent first.
+
 ### Fixed
+
+- Refuse at sign-up an address that sign-in would refuse, and leave no half-made account when the password write fails.
+- Give the sign-up continuation cookie to every loopback host that the Host check accepts.
 
 - Start a repeat rule on the date that is typed beside it, such as `today 20:15 every day`. Before, the date stayed in the task name.
 - Keep a word with `'s`, such as `tomorrow's`, in the task name.

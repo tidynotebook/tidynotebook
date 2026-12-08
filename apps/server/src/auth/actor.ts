@@ -18,8 +18,19 @@ import {
   type OperationId,
 } from '@notesapp/api-contract';
 import type { FastifyRequest } from 'fastify';
-import type { Actor, ControlStanding } from '@notesapp/core';
-import { lockedAccountKeeps, sessionGrants, verifyActor } from '@notesapp/core';
+import type {
+  Actor,
+  ConsentVersions,
+  ControlStanding,
+  LegalDocuments,
+} from '@notesapp/core';
+import {
+  consentPendingKeeps,
+  consentRequired,
+  lockedAccountKeeps,
+  sessionGrants,
+  verifyActor,
+} from '@notesapp/core';
 import type {
   IdentityStoreHandle,
   OAuthTokenIdentity,
@@ -28,6 +39,7 @@ import type { IdentityResolver } from '../plugins/register.ts';
 import {
   AccountLockedError,
   AttemptsExceededError,
+  ConsentRequiredError,
   ForbiddenError,
   OperatorOffError,
   OriginRequiredError,
@@ -196,6 +208,16 @@ export type IdentityDependencies = {
   readonly servedOrigins: readonly ServedOrigin[];
   /** The operator API, or nothing for a composition that serves none. */
   readonly operator?: OperatorAccess;
+  /** The legal documents and the consent of an account (record 0120). */
+  readonly consent?: ConsentAccess;
+};
+
+/** What the consent check of a session reads (record 0120). */
+export type ConsentAccess = {
+  /** The documents that apply now, or `null` when the installation has none. */
+  documents(): Promise<LegalDocuments | null>;
+  /** The versions that an account accepted, or `null` when none. */
+  accepted(actor: Actor): Promise<ConsentVersions | null>;
 };
 
 /** The bearer token of an `Authorization` header, or `null`. */
@@ -224,6 +246,14 @@ export type IdentityAdapter = {
   resolveActor(request: FastifyRequest): Promise<ResolvedActor | null>;
   /** The hook that `registerOperations` runs before a guarded operation. */
   resolver: IdentityResolver;
+  /**
+   * Refuses an operation of a session whose account has not accepted the
+   * current legal documents, unless the list of `packages/core` names it.
+   */
+  refuseWithoutConsent(
+    resolved: ResolvedActor,
+    operationId: string,
+  ): Promise<void>;
 };
 
 /** The account call that resolves a session. */
@@ -459,6 +489,24 @@ export function createIdentityAdapter(
     throw new UnauthenticatedError('This operation needs the operator token.');
   }
 
+  async function refuseWithoutConsent(
+    resolved: ResolvedActor,
+    operationId: string,
+  ): Promise<void> {
+    const access = dependencies.consent;
+    // A personal key and an agent grant keep their access (record 0120).
+    if (
+      access === undefined ||
+      resolved.sessionId === null ||
+      consentPendingKeeps(operationId)
+    )
+      return;
+    const documents = await access.documents();
+    if (documents === null) return;
+    if (consentRequired(documents, await access.accepted(resolved.actor)))
+      throw new ConsentRequiredError();
+  }
+
   const resolver: IdentityResolver = async (request, operation) => {
     const schemes = operation.security.flatMap((requirement) =>
       Object.keys(requirement),
@@ -530,6 +578,7 @@ export function createIdentityAdapter(
     if (resolved.sessionId !== null)
       requireWriteOrigin(dependencies.servedOrigins, request);
     refuseLocked(resolved.standing, operation.id);
+    await refuseWithoutConsent(resolved, operation.id);
     actors.set(request, resolved);
     addRequestLogContext(request, {
       accountId: resolved.actor.accountId,
@@ -537,7 +586,7 @@ export function createIdentityAdapter(
     });
   };
 
-  return { resolveActor, resolver };
+  return { resolveActor, resolver, refuseWithoutConsent };
 }
 
 export function readableAreas(request: FastifyRequest) {

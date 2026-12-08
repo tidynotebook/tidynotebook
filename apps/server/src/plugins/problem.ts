@@ -827,6 +827,21 @@ export class AccountLockedError extends Error {
   }
 }
 
+/**
+ * The account of the session has not accepted the current legal documents,
+ * and the operation is not one that it keeps until it does (record 0120).
+ * The list of `packages/core` decides. A refused consent of a sign-up is the
+ * domain code at 409, and this is the session refusal at 403.
+ */
+export class ConsentRequiredError extends Error {
+  constructor() {
+    super(
+      'The terms or the privacy notice changed. Accept them before you continue.',
+    );
+    this.name = 'ConsentRequiredError';
+  }
+}
+
 /** The detail of each limit of the month that refuses a request. */
 const usageDetails: Readonly<Record<UsageLimit, string>> = {
   downloads:
@@ -1082,6 +1097,13 @@ export function classifyError(error: unknown): {
       status: 423,
       code: 'account_locked',
       detail: domainTitles.account_locked,
+      issues: [],
+    };
+  if (error instanceof ConsentRequiredError)
+    return {
+      status: 403,
+      code: 'consent_required',
+      detail: error.message,
       issues: [],
     };
   if (error instanceof AccountLockedError)

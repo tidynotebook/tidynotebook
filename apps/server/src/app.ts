@@ -27,7 +27,9 @@ import type { ReaderRefusalCause, UsageMeter } from '@notesapp/core';
 import {
   applyEnvironmentPolicy,
   createUsageMeter,
+  consentPendingKeeps,
   lockedAccountKeeps,
+  readConsent,
 } from '@notesapp/core';
 import type { OperationId } from '@notesapp/api-contract';
 import {
@@ -107,6 +109,7 @@ import {
   createProblem,
   problemMediaType,
   storageRetryAfterSeconds,
+  unwrapDomain,
   AttemptsExceededError,
 } from './plugins/problem.ts';
 import {
@@ -1128,6 +1131,11 @@ async function composeApp(
       windowMs: config.rateLimit.windowSeconds * 1000,
       max: config.rateLimit.max,
     },
+    consent: {
+      documents: async () => (await settings.legal()).documents,
+      accepted: async (actor) =>
+        unwrapDomain(await readConsent(identity, actor)),
+    },
   });
   const app: FastifyInstance = await createAppWithHandlers(config, {
     handlers: {
@@ -1262,16 +1270,23 @@ async function composeApp(
         app: () => app,
         ...(options?.mcpTools === undefined ? {} : { tools: options.mcpTools }),
       }),
-      // A locked account keeps the identity operations of the library and
-      // not the change of its profile (record 0201).
+      // A locked account, and an account that needs consent, keep the
+      // identity operations of the library and not the change of the profile
+      // or a new agent grant (records 0120, 0201).
       createAuthProtocol(
         config,
         auth.auth,
         async (request) => {
           const id = request.routeOptions.config.operationId;
-          if (id === undefined || lockedAccountKeeps(id)) return;
+          if (
+            id === undefined ||
+            (lockedAccountKeeps(id) && consentPendingKeeps(id))
+          )
+            return;
           const resolved = await adapter.resolveActor(request);
-          if (resolved !== null) refuseLocked(resolved.standing, id);
+          if (resolved === null) return;
+          refuseLocked(resolved.standing, id);
+          await adapter.refuseWithoutConsent(resolved, id);
         },
         { pool: authPool, options: authOptions },
       ),

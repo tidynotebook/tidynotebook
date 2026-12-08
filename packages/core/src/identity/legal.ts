@@ -63,6 +63,50 @@ export function consentRequired(
   return !consentMatches(documents, accepted);
 }
 
+/**
+ * The operations that a session keeps while its account needs consent
+ * (record 0120).
+ *
+ * A person who does not accept a new version can still read the documents,
+ * accept them, take the notes out, end the access of keys and agents, close
+ * the paid plan and remove the account. Every other operation that a session
+ * reaches answers `consent_required`. A personal key and an agent grant keep
+ * their access, because the person accepted the documents that applied when
+ * they made them. A new key or grant needs a session, so it needs consent
+ * first. `apps/server/src/auth/consent-operations.test.ts` holds the list to
+ * the contract.
+ */
+export const consentPendingOperations = [
+  'signInWithPassword',
+  'signOut',
+  'getAuthSession',
+  'requestPasswordReset',
+  'resetPassword',
+  'listSessions',
+  'revokeSession',
+  'revokeOtherSessions',
+  'listApiKeys',
+  'revokeApiKey',
+  'listConnectedApps',
+  'revokeConnectedApp',
+  'verifyAddress',
+  'acceptLegalDocuments',
+  'getAccount',
+  'listWorkspaces',
+  'inspectWorkspaceExport',
+  'exportWorkspace',
+  'openAccountPortal',
+  // The notice stream, so the open application sees the consent of another
+  // tab, and does not open the stream again and again.
+  'openSyncNotices',
+  'removeOwnAccount',
+] as const;
+
+/** Whether a session keeps one operation while its account needs consent. */
+export function consentPendingKeeps(operationId: string): boolean {
+  return consentPendingOperations.some((kept) => kept === operationId);
+}
+
 /** The versions that an account accepted, or `null` when none. */
 export function readConsent(
   store: WorkspaceAdminStore,

@@ -17,6 +17,7 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import {
+  acceptLegalDocuments,
   configureClient,
   createOwner,
   getAccount,
@@ -734,6 +735,12 @@ await test('the open policy opens with no published origin', async () => {
     });
     assert.equal(responseOf(stored.response).status, 200);
   }
+  // The administrator accepts the documents before any other setting.
+  const accepted = await acceptLegalDocuments({
+    headers: owner,
+    body: { termsVersion: 't1', privacyVersion: 'p1' },
+  });
+  assert.equal(responseOf(accepted.response).status, 200);
   const opened = await updateInstallation({
     headers: owner,
     body: { registrationPolicy: 'open' },

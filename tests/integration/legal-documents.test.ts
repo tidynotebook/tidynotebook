@@ -17,6 +17,7 @@ import test from 'node:test';
 import {
   acceptLegalDocuments,
   configureClient,
+  createApiKey,
   createInvitation,
   createOwner,
   getAccount,
@@ -26,6 +27,7 @@ import {
   signInWithPassword,
   signUpAccount,
   updateInstallation,
+  updateProfile,
   verifyAddress,
 } from '@notesapp/api-client';
 import { leadingZeroBits, proofInput } from '@notesapp/core';
@@ -376,10 +378,30 @@ await test('the server serves a document from its file, and only that one', asyn
 });
 
 await test('a raised version asks for consent again before the application opens', async () => {
+  const key = await createApiKey({
+    headers: owner,
+    body: { name: 'Before the new terms' },
+  });
+  assert.ok(key.data, JSON.stringify(key.error));
+  const bearer = { authorization: `Bearer ${key.data.token}` };
   await app.close();
   app = await serve('t2');
   const account = await getAccount({ headers: owner });
   assert.equal(account.data?.consentRequired, true);
+  // The session keeps only the list of record 0120 until it accepts.
+  for (const refused of [
+    await createApiKey({ headers: owner, body: { name: 'After' } }),
+    await updateProfile({ headers: owner, body: { name: 'Owner' } }),
+  ]) {
+    assert.equal(responseOf(refused.response).status, 403);
+    assert.equal(memberOf(refused.error, 'code'), 'consent_required');
+  }
+  // A key made under the earlier version keeps its access.
+  const used = await updateProfile({
+    headers: bearer,
+    body: { name: 'Program' },
+  });
+  assert.equal(responseOf(used.response).status, 200);
   const accepted = await acceptLegalDocuments({
     headers: owner,
     body: { termsVersion: 't2', privacyVersion: 'p1' },
@@ -389,6 +411,8 @@ await test('a raised version asks for consent again before the application opens
     (await getAccount({ headers: owner })).data?.consentRequired,
     false,
   );
+  const made = await createApiKey({ headers: owner, body: { name: 'After' } });
+  assert.equal(responseOf(made.response).status, 201);
 });
 
 await app.close();
