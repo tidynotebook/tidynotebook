@@ -112,5 +112,17 @@
     "file": "sigstore-verify.txt",
     "repository": "https://github.com/sigstore/sigstore-js",
     "license": "Apache-2.0"
+  },
+  "@oxc-parser/binding-linux-arm64-gnu": {
+    "versions": ["0.152.0"],
+    "file": "oxc.txt",
+    "repository": "https://github.com/oxc-project/oxc",
+    "license": "MIT"
+  },
+  "@oxc-parser/binding-linux-x64-gnu": {
+    "versions": ["0.152.0"],
+    "file": "oxc.txt",
+    "repository": "https://github.com/oxc-project/oxc",
+    "license": "MIT"
   }
 }

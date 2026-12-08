@@ -875,6 +875,30 @@ await test('an unexpected server error is logged with the failure', async () => 
   }
 });
 
+await test('a refused client request writes no error record', async () => {
+  // A client error is an answer, not a fault. An error record for each one
+  // would hide the real faults and use the error budget of the platform.
+  const recorder = new LogRecorder();
+  const server = await startTestServer({
+    environment: { NOTESAPP_LOG_LEVEL: 'error' },
+    logStream: recorder,
+  });
+  try {
+    const answer = await server.app.inject({
+      method: 'GET',
+      url: '/api/workspaces/00000000-0000-4000-8000-000000000000/publications',
+      headers: { host: '127.0.0.1' },
+    });
+    assert.equal(answer.statusCode, 401);
+    assert.deepEqual(
+      recorder.records().filter((record) => record.level === 50),
+      [],
+    );
+  } finally {
+    await server.close();
+  }
+});
+
 await test('only adaptive icon SVG responses permit their inline colour style', async () => {
   const directory = await writeBuild();
   const server = await startTestServer({ webDist: directory });

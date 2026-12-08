@@ -10,6 +10,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { trace } from '@opentelemetry/api';
 import {
+  contextAttributes,
   parseLogContext,
   type LogContext,
   type RouteGroup,
@@ -80,7 +81,12 @@ export function addLogContext(fields: LogContext): void {
     if (!(name in store)) Reflect.set(store, name, value);
 }
 
-/** Adds fields to the context of one request. */
+/**
+ * Adds fields to the context of one request.
+ *
+ * The active span gets the same fields as attributes, so a trace search by
+ * account or by workspace uses the names of a log search.
+ */
 export function addRequestLogContext(
   request: FastifyRequest,
   fields: LogContext,
@@ -90,6 +96,7 @@ export function addRequestLogContext(
   const parsed = parseLogContext(fields);
   for (const [name, value] of Object.entries(parsed))
     if (!(name in store)) Reflect.set(store, name, value);
+  trace.getActiveSpan()?.setAttributes(contextAttributes(store));
 }
 
 /** Runs one job in a context of its own. */

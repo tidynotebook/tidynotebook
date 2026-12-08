@@ -613,6 +613,42 @@ one file and the number of files that are kept.
 This release serves no metrics route. Watch the readiness result, the
 container log, and the age of the newest backup archive.
 
+## Telemetry
+
+The server sends nothing to a telemetry service until you set
+`NOTESAPP_SENTRY_DSN`. With a DSN, the server sends these items to that Sentry
+project:
+
+- Each internal server error, with the error type and the stack. The error
+  message is removed, because it can hold note text.
+- A share of the request traces, with the route, the duration and the
+  database query statements. A statement with a literal value keeps only its
+  first keyword. Health checks send no trace.
+- The log records at `info` level and above, with the context fields of
+  [Logs](#logs). A successful request record stays in the container log only.
+- Metrics: the duration of each request by route group, the counts of each
+  connection pool, database faults, and the duration and failures of each
+  maintenance job.
+- A check-in of each hourly maintenance run.
+
+No item holds a header, a cookie, a request body, a query value, an email
+address, a client address, a tool argument or note text. A request is named
+by its route template, such as `/api/workspaces/:workspaceId`, and never by
+the path that the client sent. The user of an item is the account identifier
+only.
+
+One server process sends at most 20 errors to Sentry in one hour and 150 in
+one day. The container log keeps every error. With one process, a fault that
+never stops uses at most 4,500 errors in a month of 30 days, which is under the
+5,000 errors of the free Sentry plan. Each replica has its own limit, so N
+replicas can send up to N × 4,500 errors in a month. With more than one
+replica, use a Sentry plan with a larger error quota, or turn on spike
+protection and accept that Sentry drops the rest. Each export has a 5-second deadline, and a stop ends within 2 seconds and drops the
+exports that are still pending.
+
+The server makes its own trace sampling decision. A trace header from a
+client does not change it. The health and readiness probes are never traced.
+
 ### Reminder delivery diagnostics
 
 The server commits the reminder schedule with the task write. Workers claim

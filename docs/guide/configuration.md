@@ -334,6 +334,18 @@ shows. See [Open sign-up](operations.md#open-sign-up).
 
 See [Logs](operations.md#logs).
 
+## Telemetry
+
+The server sends no telemetry by default. When `NOTESAPP_SENTRY_DSN` holds a
+value, the server loads the Sentry SDK and sends errors, request traces, log
+records and metrics to that Sentry project. See [Telemetry](operations.md#telemetry).
+
+| Setting                              | What it does                                                                                           |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `NOTESAPP_SENTRY_DSN`                | The DSN of the Sentry project. Leave it empty to send nothing.                                         |
+| `NOTESAPP_SENTRY_ENVIRONMENT`        | The environment name of each item, such as `production`. It needs the DSN.                             |
+| `NOTESAPP_SENTRY_TRACES_SAMPLE_RATE` | The share of request traces that the server keeps, from 0 to 1. The default is 0.05. It needs the DSN. |
+
 ## The migration
 
 The `migrate` command of the image applies the migrations and stops. It reads
