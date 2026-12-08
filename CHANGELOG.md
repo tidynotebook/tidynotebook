@@ -11,37 +11,46 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - Edit a task in the list: press **F2**, select **Edit** in its actions, or double-click it on a wide screen. Natural language input sets the deadline, priority, assignee and repeat rule, as for a new task.
 - Close the task details beside the list with a click on an empty part of the list.
-- Show a hint with **Add a channel** in the task details and beside **Automatic reminder** when a reminder has no notification channel that is on. The hint links to the guide, and you can close it.
-- Say in the Notifications settings when the browser blocks notifications from the site.
-- Choose what opens first in **Settings > General > Open first**: **Today in Tasks**, **Today's daily note** or **All notes**. The choice belongs to the account. The API accepts it as `startView` in the account preferences.
-- Give each workspace a mark: one or two letters from its name on a colour from the theme. Owners and admins can set other letters, an emoji, or another colour in **Edit workspace**. The workspace switcher shows a search field when the account has six or more workspaces. ([PR 856](https://github.com/tidynotebook/tidynotebook/pull/856))
-
-### Changed
-
-- Show the source link of a task as a **Source** row in the task details, with the site name and an external link icon. Edit or remove the link with its edit button, or add one with **Add source link** in the task actions.
-- Remove the item count beside the page title of task lists and **All notes**, and beside task section headings.
-- Move **Time zone** from the Tasks settings to the new **General** page, next to **Open first**.
-- Remove the **Open today's note when the app opens** switch from the Daily notes settings. **Open first** replaces it. An account that has not chosen a start view keeps the stored switch value of each workspace.
-- A verification link that opens in a different browser than the sign-up asks for the password of the account. The browser of the sign-up then signs in with that password.
-- After a verification link opens in a different browser, the first sign-in asks the person to accept the current terms and privacy notice.
 
 ### Fixed
 
-- Tidy the **Add reminder** popover: the two modes have equal width, each choice shows the time the reminder fires, the Custom fields share one row, and the buttons are compact.
-- Draw the edges of the sidebar and the side region with the line colour, so they stay visible on light themes such as Gruvbox.
-- Pad the hover background of the task name and description in the task details.
-- Close the docked task details with **Escape**.
 - Start a repeat rule on the date that is typed beside it, such as `today 20:15 every day`. Before, the date stayed in the task name.
 - Keep a word with `'s`, such as `tomorrow's`, in the task name.
 - Read `this Friday` as `Friday`. Before, `this` stayed in the task name.
 
+## 0.35.13 - 2026-12-08
+
+### Added
+
+- Show a hint with **Add a channel** in the task details and beside **Automatic reminder** when a reminder has no notification channel that is on. The hint links to the guide, and you can close it. ([PR 862](https://github.com/tidynotebook/tidynotebook/pull/862))
+- Say in the Notifications settings when the browser blocks notifications from the site. ([PR 862](https://github.com/tidynotebook/tidynotebook/pull/862))
+- Choose what opens first in **Settings > General > Open first**: **Today in Tasks**, **Today's daily note** or **All notes**. The choice belongs to the account. The API accepts it as `startView` in the account preferences. ([PR 861](https://github.com/tidynotebook/tidynotebook/pull/861))
+- Give each workspace a mark: one or two letters from its name on a colour from the theme. Owners and admins can set other letters, an emoji, or another colour in **Edit workspace**. The workspace switcher shows a search field when the account has six or more workspaces. ([PR 856](https://github.com/tidynotebook/tidynotebook/pull/856))
+- List the product usage events, and the data that each event can hold, in the new **Product analytics** operator guide. Product analytics is off by default, and a self-hosted installation sends no usage data. ([PR 858](https://github.com/tidynotebook/tidynotebook/pull/858))
+
+### Changed
+
+- Show the source link of a task as a **Source** row in the task details, with the site name and an external link icon. Edit or remove the link with its edit button, or add one with **Add source link** in the task actions. ([PR 853](https://github.com/tidynotebook/tidynotebook/pull/853))
+- Remove the item count beside the page title of task lists and **All notes**, and beside task section headings. ([PR 853](https://github.com/tidynotebook/tidynotebook/pull/853))
+- Move **Time zone** from the Tasks settings to the new **General** page, next to **Open first**. ([PR 861](https://github.com/tidynotebook/tidynotebook/pull/861))
+- Remove the **Open today's note when the app opens** switch from the Daily notes settings. **Open first** replaces it. An account that has not chosen a start view keeps the stored switch value of each workspace. ([PR 861](https://github.com/tidynotebook/tidynotebook/pull/861))
+- A verification link that opens in a different browser than the sign-up asks for the password of the account. The browser of the sign-up then signs in with that password. ([PR 873](https://github.com/tidynotebook/tidynotebook/pull/873))
+- After a verification link opens in a different browser, the first sign-in asks the person to accept the current terms and privacy notice. ([PR 873](https://github.com/tidynotebook/tidynotebook/pull/873))
+
+### Fixed
+
+- Tidy the **Add reminder** popover: the two modes have equal width, each choice shows the time the reminder fires, the Custom fields share one row, and the buttons are compact. ([PR 862](https://github.com/tidynotebook/tidynotebook/pull/862))
+- Draw the edges of the sidebar and the side region with the line colour, so they stay visible on light themes such as Gruvbox. ([PR 853](https://github.com/tidynotebook/tidynotebook/pull/853))
+- Pad the hover background of the task name and description in the task details. ([PR 853](https://github.com/tidynotebook/tidynotebook/pull/853))
+- Close the docked task details with **Escape**. ([PR 853](https://github.com/tidynotebook/tidynotebook/pull/853))
+
 ### Operator changes
 
 - Apply migration `0074` to reach schema 75 before starting the new Core replicas. The migration adds two nullable columns to `workspaces` and changes no existing row. Core v0.35.12 can continue to serve on schema 75 during the rollout. To roll back, redeploy the v0.35.12 image and leave the database on schema 75. ([PR 856](https://github.com/tidynotebook/tidynotebook/pull/856))
-- Apply migration `0075` to reach schema 76 before starting the new Core replicas. The migration adds a nullable `start_view` column to `account_preferences`. The previous Core can continue to serve on schema 76 during the rollout and leaves the column unchanged. To roll back, redeploy the previous image and leave the database on schema 76.
-- Do not run this version beside an older one for the verification step. An older server does not ask for the password, and an older page cannot show the new password step. Update every server, then reload open sign-up pages.
-- An installation that serves a host name over plain HTTP always asks for the password at a verification link. Serve it over HTTPS to let the browser of the sign-up continue without the password step. A loopback address such as `localhost` keeps the direct step.
-- Each serving replica can now open up to 44 PostgreSQL connections, 2 more than before. Make sure that `max_connections` of the database allows this for every replica.
+- Apply migration `0075` to reach schema 76 before starting the new Core replicas. The migration adds a nullable `start_view` column to `account_preferences`. The previous Core can continue to serve on schema 76 during the rollout and leaves the column unchanged. To roll back, redeploy the previous image and leave the database on schema 76. ([PR 861](https://github.com/tidynotebook/tidynotebook/pull/861))
+- Do not run this version beside an older one for the verification step. An older server does not ask for the password, and an older page cannot show the new password step. Update every server, then reload open sign-up pages. ([PR 873](https://github.com/tidynotebook/tidynotebook/pull/873))
+- An installation that serves a host name over plain HTTP always asks for the password at a verification link. Serve it over HTTPS to let the browser of the sign-up continue without the password step. A loopback address such as `localhost` keeps the direct step. ([PR 873](https://github.com/tidynotebook/tidynotebook/pull/873))
+- Each serving replica can now open up to 44 PostgreSQL connections, 2 more than before. Make sure that `max_connections` of the database allows this for every replica. ([PR 873](https://github.com/tidynotebook/tidynotebook/pull/873))
 
 ## 0.35.12 - 2026-12-08
 

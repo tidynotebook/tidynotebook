@@ -47,6 +47,7 @@ import {
 import {
   deferHintsSetting,
   openSyncListener,
+  provisionWorkspace,
   syncHintsSetting,
   syncListenerName,
   type SyncHint,
@@ -658,36 +659,55 @@ await test('a workspace outside the account is refused, and a lost one is silent
     generation: 1,
     reason: 'forbidden',
   });
-  const made = await createWorkspace({
-    headers: owner,
-    body: { name: 'Lost' },
-  });
-  const lost = made.data?.workspaceId ?? '';
+  // Provisioned workspaces write no feed change, so no hint of their
+  // creation can reach the stream later than the checks below.
+  const kept = randomUUID();
+  const lost = randomUUID();
+  for (const workspace of [
+    { workspaceId: kept, name: 'Kept' },
+    { workspaceId: lost, name: 'Lost' },
+  ])
+    await provisionWorkspace(database.migrationUrl, {
+      ...workspace,
+      members: [{ accountId, role: 'owner' }],
+    });
   stream.send({
     kind: 'subscribe',
     generation: 2,
-    workspaceIds: [workspaceId, lost],
+    workspaceIds: [kept, lost],
   });
-  await stream.waitFor((m) => m.kind === 'subscribed');
+  await stream.waitFor((m) => m.kind === 'subscribed' && m.generation === 2);
   // The account loses the workspace, and a late hint for it still arrives.
+  const beforeLoss = stream.messages.length;
   const removed = await deleteWorkspace({
     headers: owner,
     path: { workspaceId: lost },
   });
   assert.equal(removed.error, undefined, JSON.stringify(removed.error));
+  // PostgreSQL delivers the two hints in commit order, so the notice of the
+  // kept workspace comes after the gateway queued its work for the lost one.
   const session = await openSession(database.migrationUrl);
   try {
-    await session.query("select pg_notify('notesapp_sync', $1)", [`w:${lost}`]);
+    for (const id of [lost, kept])
+      await session.query("select pg_notify('notesapp_sync', $1)", [`w:${id}`]);
   } finally {
     await session.close();
   }
-  await newNote('lost/after.md');
   await stream.waitFor(
-    (m) => m.kind === 'changed' && m.workspaceId === workspaceId,
+    (m) =>
+      m.kind === 'changed' &&
+      m.workspaceId === kept &&
+      stream.messages.indexOf(m) >= beforeLoss,
   );
-  assert.equal(
-    stream.messages.some((m) => m.kind === 'changed' && m.workspaceId === lost),
-    false,
+  // The gateway answers a subscription after every batch queued before it,
+  // so its reply follows each frame that the late hint could cause.
+  stream.send({ kind: 'subscribe', generation: 3, workspaceIds: [kept] });
+  await stream.waitFor((m) => m.kind === 'subscribed' && m.generation === 3);
+  assert.deepEqual(
+    stream.messages
+      .slice(beforeLoss)
+      .flatMap((m) => (m.kind === 'changed' ? [m.workspaceId] : [])),
+    [kept],
   );
   stream.close();
   await stream.closed;
