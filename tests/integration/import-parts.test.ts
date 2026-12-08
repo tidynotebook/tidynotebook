@@ -1493,11 +1493,11 @@ await test(
           if ([stale, recent, retry].includes(upload.key)) yield upload;
       },
     );
-    t.mock.method(objects, 'lastUploadActivity', async () => {
+    const activity = t.mock.method(objects, 'lastUploadActivity', async () => {
       throw new Error('Activity read failed.');
     });
     let failListing = true;
-    t.mock.method(
+    const partActivity = t.mock.method(
       objects,
       'lastUploadPartActivity',
       async (key: string, signal: AbortSignal) => {
@@ -1512,11 +1512,37 @@ await test(
       coordination,
     );
     try {
+      const sweeps: unknown[] = [];
       for (let sweep = 0; sweep < 2; sweep += 1)
-        await cleanup(new Date(now.getTime() + sweep * hour));
+        sweeps.push(await cleanup(new Date(now.getTime() + sweep * hour)));
       assert.equal((await files.listParts(stale))?.length, 2);
-      await cleanup(new Date(now.getTime() + 2 * hour));
-      assert.equal(await files.listParts(stale), null);
+      sweeps.push(await cleanup(new Date(now.getTime() + 2 * hour)));
+      const staleParts = await files.listParts(stale);
+      const named = (key: unknown) =>
+        key === stale
+          ? 'stale'
+          : key === recent
+            ? 'recent'
+            : key === retry
+              ? 'retry'
+              : 'other';
+      assert.equal(
+        staleParts,
+        null,
+        staleParts === null
+          ? undefined
+          : await diagnostics.report('stale upload cleanup', {
+              sweeps,
+              staleParts: staleParts.length,
+              activityCalls: activity.mock.calls.map((call) =>
+                named(call.arguments[0]),
+              ),
+              partActivityCalls: partActivity.mock.calls.map((call) => ({
+                key: named(call.arguments[0]),
+                failed: call.error !== undefined,
+              })),
+            }),
+      );
       assert.equal((await files.listParts(recent))?.length, 2);
       assert.equal((await files.listParts(retry))?.length, 2);
       failListing = false;
