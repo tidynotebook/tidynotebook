@@ -11,14 +11,17 @@ import type pg from 'pg';
 import { canonicalDomains, canonicalProviders } from '@notesapp/core';
 import { operational } from './workspace-store/errors.ts';
 
+/** One identity user and the address that it signs in with. */
+export type AddressUser = { readonly id: string; readonly email: string };
+
 /**
- * The ids of the identity users whose address has the canonical form
- * `canonical`, which `canonicalEmail` made.
+ * The identity users whose address has the canonical form `canonical`,
+ * which `canonicalEmail` made.
  */
 export async function canonicalAddressUsers(
   pool: pg.Pool,
   canonical: string,
-): Promise<readonly string[]> {
+): Promise<readonly AddressUser[]> {
   const at = canonical.lastIndexOf('@');
   const domain = canonical.slice(at + 1);
   const rule = canonicalProviders[domain];
@@ -30,13 +33,13 @@ export async function canonicalAddressUsers(
         ? `replace(split_part(split_part(email, '@', 1), '+', 1), '.', '')`
         : `split_part(split_part(email, '@', 1), '+', 1)`;
   try {
-    const rows = await pool.query<{ id: string }>(
-      `select id from auth_user
+    const rows = await pool.query<{ id: string; email: string }>(
+      `select id, email from auth_user
        where split_part(email, '@', 2) = any($1::text[])
          and ${mailbox} = $2`,
       [canonicalDomains(domain), canonical.slice(0, at)],
     );
-    return rows.rows.map((row) => row.id);
+    return rows.rows.map((row) => ({ id: row.id, email: row.email }));
   } catch (error) {
     throw operational(error);
   }

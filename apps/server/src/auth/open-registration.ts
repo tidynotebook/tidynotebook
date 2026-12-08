@@ -25,6 +25,16 @@
  * leaked password are refused before the address is read, so these refusals
  * are the same for every address as well.
  *
+ * **One account for each mailbox.** Some providers deliver many spellings of
+ * one address to one mailbox (`canonicalEmail` of `@notesapp/core`). A
+ * sign-up for a new address whose canonical form is the one of an address
+ * that an account signs in with makes no account. It ends in the same
+ * success, and the message goes to the address of the account, which is the
+ * same mailbox. Existing accounts keep their addresses, and a pending sign-up
+ * of another spelling does not count, so nobody can hold a mailbox with a
+ * sign-up that they never finish. The lock is the lock of the written
+ * address, so two spellings that sign up at the same moment can both pass.
+ *
  * **One proof of work for each sign-up.** A sign-up carries the solution of
  * one challenge of this server (record 0115). The proof is checked before the
  * address is read, and a challenge counts once.
@@ -114,6 +124,11 @@ export type OpenRegistrationDependencies = {
   readonly tokens: VerificationTokens;
   /** Whether the breach service lists a new password (record 0116). */
   readonly breached: (password: string) => Promise<boolean>;
+  /**
+   * The address of an account whose canonical form is the one of `email`,
+   * other than `email` itself, or `null` for none.
+   */
+  readonly canonicalOwner: (email: string) => Promise<string | null>;
   /** The challenges of the proof of work (record 0115). */
   readonly challenges: SignUpChallenges;
   /** Marks one challenge used, and answers whether this was the first use. */
@@ -195,7 +210,8 @@ export async function signUpOpen(
   const outcome = await dependencies.serialize(
     registrationKey(email),
     async (): Promise<
-      { readonly kind: 'notify' } | { readonly kind: 'made'; id: string }
+      | { readonly kind: 'notify'; readonly to: string }
+      | { readonly kind: 'made'; id: string }
     > => {
       const existing = await context.internalAdapter
         .findUserByEmail(email)
@@ -205,11 +221,13 @@ export async function signUpOpen(
           ? null
           : { linked: (await identity.accountOf(existing.user.id)) !== null },
       );
-      if (action === 'notify') {
+      const owner =
+        action === 'notify' ? email : await dependencies.canonicalOwner(email);
+      if (owner !== null) {
         // The same work as a new sign-up: one proof, and one message after
         // the lock.
         await issueProof(null);
-        return { kind: 'notify' };
+        return { kind: 'notify', to: owner };
       }
       const made = await createIdentityUser(
         auth,
@@ -225,7 +243,7 @@ export async function signUpOpen(
   if (outcome.kind === 'notify')
     return ok(
       signUpAttemptMessage({
-        to: email,
+        to: outcome.to,
         origin: dependencies.origin,
         supportUrl: dependencies.mail.supportUrl ?? null,
       }),
