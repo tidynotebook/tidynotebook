@@ -1179,6 +1179,22 @@ export function createAuthProtocol(
                       headers: { 'content-type': 'application/json' },
                     },
                   );
+                // The terms can change while this approval waits for the
+                // lock, and the provider skips its own check for the signed
+                // consent page. So the consent is read here, under the lock,
+                // right before the code (record 0120).
+                if (
+                  consentFields.get('accept') === 'true' &&
+                  (await oauth.options.consentPending?.(session.user.id)) ===
+                    true
+                )
+                  return new Response(
+                    JSON.stringify({ error: 'access_denied' }),
+                    {
+                      status: 403,
+                      headers: { 'content-type': 'application/json' },
+                    },
+                  );
                 if (!(await oauthConsentClientExists(client, consentClient)))
                   return new Response(
                     JSON.stringify({ error: 'invalid_client' }),

@@ -22,6 +22,7 @@ import type { ApiKeyRecord, NewApiKey } from '../identity/api-keys.ts';
 import type { InstallationRole } from '../identity/installation.ts';
 import type { AccountControls } from '../identity/controls.ts';
 import type { ConsentRecord, ConsentVersions } from '../identity/legal.ts';
+import type { StoredInstallationSettings } from '../identity/installation-settings.ts';
 
 /** The three appearance choices that an account can store. */
 export type AppearanceChoice = 'system' | 'light' | 'dark';
@@ -232,6 +233,11 @@ export type AccountTransaction = {
    * accepts of one account run one after the other.
    */
   lockConsent(): Promise<ConsentRecord | null>;
+  /**
+   * The stored settings of the installation, read on the connection of this
+   * transaction, so a check inside it takes no second connection.
+   */
+  installationSettings(): Promise<StoredInstallationSettings>;
   /**
    * Replaces the consent only while the account still holds `expected`, and
    * answers whether it did. `null` expects no consent yet.

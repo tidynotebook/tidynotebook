@@ -350,7 +350,7 @@ export function createSetupHandlers(
       );
       if (!taken.ok) throw new DomainProblemError(taken.error);
       if (taken.value !== null)
-        sendAfterAnswer(open.mail, taken.value, () => {
+        sendAfterAnswer(reply.raw, open.mail, taken.value, () => {
           createServerLogger(request.log)
             .bind(requestLogContext(request))
             .emit('auth.sign_up_mail_failed', {});

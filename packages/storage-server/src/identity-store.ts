@@ -898,6 +898,10 @@ export function openIdentityStore(
         );
       },
 
+      installationSettings(): Promise<StoredInstallationSettings> {
+        return readInstallationSettings(client);
+      },
+
       async lockConsent(): Promise<ConsentRecord | null> {
         const rows = await client.query<{
           terms_version: string;

@@ -40,6 +40,7 @@ export function createLiveCluster(input: {
   readonly databaseUrl: string;
   readonly seal: Seal;
   readonly store: CollaborationStore;
+  readonly consentKey?: () => string;
   readonly noticeAccess: (
     sessionId: string,
     accountId: string,

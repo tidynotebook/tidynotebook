@@ -264,6 +264,43 @@ await test('a link opened in another browser asks for consent at the first sign-
   assert.deepEqual(await storedConsent(account?.accountId ?? ''), []);
 });
 
+await test('more first accepts at once than the pool has connections all succeed', async () => {
+  const email = `consent-burst-${randomUUID()}@notes.invalid`;
+  const password = 'consent-burst-password-12345';
+  const { token } = await signUpWithConsent(email, 'consent-burst-sign-up-1');
+  const verified = await verifyAddress({
+    headers: origin,
+    body: { token, password },
+  });
+  assert.equal(responseOf(verified.response).status, 200);
+  const signed = await signInWithPassword({
+    headers: origin,
+    body: { email, password },
+  });
+  const headers = {
+    ...origin,
+    cookie: cookieHeader(responseOf(signed.response).headers.getSetCookie()),
+  };
+  // The identity pool has 10 connections. Each accept uses one of them.
+  const answers = await Promise.all(
+    Array.from({ length: 15 }, () =>
+      acceptLegalDocuments({
+        headers,
+        body: { termsVersion: 't1', privacyVersion: 'p1' },
+      }),
+    ),
+  );
+  assert.deepEqual(
+    answers.map((answer) => responseOf(answer.response).status),
+    Array.from({ length: 15 }, () => 200),
+  );
+  const account = await getAccount({ headers });
+  assert.equal(account.data?.consentRequired, false);
+  assert.deepEqual(await storedConsent(account.data?.accountId ?? ''), [
+    { terms_version: 't1', privacy_version: 'p1' },
+  ]);
+});
+
 await test('an invited person accepts the documents, and the account keeps it', async () => {
   const email = `invited-${randomUUID()}@notes.invalid`;
   const invited = await createInvitation({ headers: owner, body: { email } });

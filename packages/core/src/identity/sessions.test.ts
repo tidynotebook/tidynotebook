@@ -80,6 +80,7 @@ function storeWith(sessions: SessionRecord[]): WorkspaceAdminStore & {
         openHandoff: fail,
         recordConsent: fail,
         lockConsent: fail,
+        installationSettings: fail,
         replaceConsent: fail,
         createWorkspace: fail,
         lockWorkspace: fail,

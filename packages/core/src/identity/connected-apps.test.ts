@@ -59,6 +59,7 @@ function fixture(): {
         openHandoff: fail,
         recordConsent: fail,
         lockConsent: fail,
+        installationSettings: fail,
         replaceConsent: fail,
         createWorkspace: fail,
         lockWorkspace: fail,

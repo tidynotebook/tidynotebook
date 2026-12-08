@@ -26,7 +26,8 @@ import {
   oauthAcceptedScope,
   oauthRequest,
 } from '../../apps/web/src/lib/oauth-consent.ts';
-import { createDisposableDatabase } from './support/database.ts';
+import { setTimeout as delay } from 'node:timers/promises';
+import { createDisposableDatabase, openSession } from './support/database.ts';
 import { testEnvironment } from './support/server.ts';
 
 const database = await createDisposableDatabase();
@@ -201,6 +202,53 @@ try {
     assert.equal(direct.statusCode, 302, direct.body);
     assert.equal(location(direct).origin, new URL(callback).origin);
     assert.ok(location(direct).searchParams.get('code'));
+  });
+
+  await test('an approval that waits for the OAuth lock checks consent again under it', async () => {
+    const late = await register();
+    const asked = oauthRequest(location(await authorize(late, true)).search);
+    assert.ok(asked);
+    const holder = await openSession(database.migrationUrl);
+    try {
+      const [user] = await holder.query<{ id: string; account: string }>(
+        'select id, public.notesapp_oauth_account(id)::text as account from auth_user where email = $1',
+        [email],
+      );
+      assert.ok(user);
+      await holder.query('begin');
+      await holder.query('select notesapp_oauth_lock_pair($1, $2)', [
+        late,
+        user.id,
+      ]);
+      // The terms change while the approval waits: its consent goes.
+      await holder.query('delete from account_consents where account_id = $1', [
+        user.account,
+      ]);
+      const approval = giveOAuthConsent({
+        headers: session,
+        body: {
+          accept: true,
+          oauth_query: asked.query,
+          scope: oauthAcceptedScope(asked, { notes: 'read', tasks: 'none' }),
+        },
+      });
+      const deadline = Date.now() + 4000;
+      for (;;) {
+        const [waiting] = await holder.query<{ count: number }>(
+          "select count(*)::int as count from pg_locks where locktype = 'advisory' and not granted",
+        );
+        if ((waiting?.count ?? 0) > 0) break;
+        assert.ok(Date.now() < deadline, 'The approval did not wait.');
+        await delay(10);
+      }
+      await holder.query('commit');
+      const answer = await approval;
+      assert.equal(answer.response?.status, 403);
+      assert.deepEqual(answer.error, { error: 'access_denied' });
+    } finally {
+      await holder.query('rollback').catch(() => {});
+      await holder.close();
+    }
   });
 } finally {
   await app.close();

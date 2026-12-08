@@ -10,6 +10,7 @@
 import { fail, ok, type Result } from '../files/model.ts';
 import type { Actor } from './actor.ts';
 import type { WorkspaceAdminStore } from '../workspaces/ports.ts';
+import type { StoredInstallationSettings } from './installation-settings.ts';
 
 /** One document: where a person reads it and its current version. */
 export type LegalDocument = {
@@ -128,16 +129,25 @@ export function readConsent(
 export function acceptLegalDocuments(
   store: WorkspaceAdminStore,
   actor: Actor,
-  documents: () => Promise<LegalDocuments | null>,
+  /** The documents of the settings that the transaction read. */
+  documents: (
+    stored: StoredInstallationSettings,
+  ) => Promise<LegalDocuments | null>,
   given: ConsentVersions,
 ): Promise<Result<void>> {
   return store.account(actor, async (tx) => {
     const held = await tx.lockConsent();
-    const current = await documents();
+    // The settings come through this transaction, so an accept holds one
+    // connection and many accepts at once cannot use up the pool.
+    const current = await documents(await tx.installationSettings());
     if (current === null || !consentMatches(current, given))
       return fail('consent_required');
     if (held !== null && consentMatches(current, held)) return ok(undefined);
-    return (await tx.replaceConsent(held, given))
+    if (await tx.replaceConsent(held, given)) return ok(undefined);
+    // Two first accepts of one account race on the insert. The one that
+    // loses still succeeds when the other stored the same versions.
+    const stored = await tx.consent();
+    return stored !== null && consentMatches(current, stored)
       ? ok(undefined)
       : fail('consent_required');
   });

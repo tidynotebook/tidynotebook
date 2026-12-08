@@ -9,6 +9,7 @@ import { defaultTaskPreferences } from '../tasks/preferences.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { verifyActor, type Actor, type Role } from '../identity/actor.ts';
+import { emptyInstallationSettings } from '../identity/installation-settings.ts';
 import {
   acceptLegalDocuments,
   readConsent,
@@ -235,6 +236,7 @@ function createFakeStore(): FakeStore {
         return Promise.resolve();
       },
       lockConsent: () => Promise.resolve(consents.get(actor.accountId) ?? null),
+      installationSettings: () => Promise.resolve(emptyInstallationSettings),
       replaceConsent: (expected, versions) => {
         const held = consents.get(actor.accountId) ?? null;
         if (
@@ -685,6 +687,37 @@ await test('an accept replaces only the consent that its lock read', async () =>
       given,
     ),
     { ok: false, error: { code: 'consent_required', fileIds: [] } },
+  );
+});
+
+await test('the second of two first accepts succeeds when the first stored the same versions', async () => {
+  const documents: LegalDocuments = {
+    terms: { url: 'https://example.test/terms', version: '2' },
+    privacy: { url: 'https://example.test/privacy', version: '5' },
+  };
+  const given = { termsVersion: '2', privacyVersion: '5' };
+  const store = createFakeStore();
+  // The insert of this accept loses to another accept of the same versions.
+  const raced: WorkspaceAdminStore = {
+    ...store,
+    account: (actor, run) =>
+      store.account(actor, (tx) =>
+        run({
+          ...tx,
+          replaceConsent: () => Promise.resolve(false),
+          consent: () =>
+            Promise.resolve({ ...given, acceptedAt: '2026-09-27T12:00:00Z' }),
+        }),
+      ),
+  };
+  assert.deepEqual(
+    await acceptLegalDocuments(
+      raced,
+      actorFor(alice),
+      () => Promise.resolve(documents),
+      given,
+    ),
+    { ok: true, value: undefined },
   );
 });
 

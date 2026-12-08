@@ -42,6 +42,7 @@
  * (record 0141).
  */
 import { randomUUID } from 'node:crypto';
+import type { EventEmitter } from 'node:events';
 import { runWithTransaction } from '@better-auth/core/context';
 import type {
   ConsentVersions,
@@ -249,19 +250,31 @@ export async function signUpOpen(
   );
 }
 
+/** The response of a request, which says when it is sent or closed. */
+export type SentResponse = Pick<EventEmitter, 'once'>;
+
 /**
- * Sends the message of a sign-up after its answer. A failure reaches only
- * `failed`, because the person who signed up already has the common answer.
+ * Sends the message of a sign-up once its answer is sent, or once the
+ * connection closes. A failure reaches only `failed`, because the person who
+ * signed up already has the common answer.
  */
 export function sendAfterAnswer(
+  response: SentResponse,
   mail: Mailer,
   message: MailMessage,
   failed: (error: unknown) => void,
 ): void {
-  void (async () => {
-    const transport = await mail.current();
-    await transport?.send(message);
-  })().catch(failed);
+  let started = false;
+  const start = (): void => {
+    if (started) return;
+    started = true;
+    void (async () => {
+      const transport = await mail.current();
+      await transport?.send(message);
+    })().catch(failed);
+  };
+  response.once('finish', start);
+  response.once('close', start);
 }
 
 /**

@@ -209,6 +209,8 @@ export type HandlerDependencies = {
     authUserId: string,
     password: string,
   ) => Promise<boolean>;
+  /** Tells the process that a legal document changed. */
+  readonly legalChanged?: () => void;
   /** The workspace content store of the deployment. */
   readonly content?: WorkspaceStore;
   /** The attachment store of the deployment. */
@@ -300,7 +302,7 @@ export function createHandlers(
   const analytics = dependencies.analytics ?? analyticsOffRecorder;
   const accountHandlers = createAccountHandlers(
     store,
-    async () => (await settings.legal()).documents,
+    async (stored) => (await settings.legal(stored)).documents,
     config.accountPortal,
     usage,
     config.mcpOrigin !== null,
@@ -392,6 +394,9 @@ export function createHandlers(
       openAddress: (sealed) => seal.open(sealed),
       verifyPassword:
         dependencies.verifyPassword ?? (() => Promise.resolve(false)),
+      ...(dependencies.legalChanged === undefined
+        ? {}
+        : { legalChanged: dependencies.legalChanged }),
     }),
     ...createPublicationHandlers(
       published === undefined

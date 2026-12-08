@@ -40,6 +40,7 @@ type Peer = LiveNote & {
   readonly colorSlot: number;
   sequence: number;
   awareness: AwarenessEntry | null;
+  consentKey: string;
 };
 type Room = {
   readonly key: string;
@@ -151,7 +152,9 @@ export function createLiveRooms(input: {
   readonly store: CollaborationStore;
   readonly onRoomEmpty?: (key: string) => void;
   readonly remotePresence?: () => readonly OpenNotePresence[];
-
+  /** The legal documents that are current now. A peer that was admitted
+   * under other documents stops at its next message. */
+  readonly consentKey?: () => string;
   readonly noticeAccess: (
     sessionId: string,
     accountId: string,
@@ -303,7 +306,10 @@ export function createLiveRooms(input: {
     void presence(peer.workspaceId).catch(() => {});
   }
 
+  const consentKey = (): string => input.consentKey?.() ?? '';
+
   async function currentPeer(peer: Peer): Promise<boolean> {
+    const admittedKey = consentKey();
     const current = await read(peer.connection, peer, {
       knownHead: peer.room.head,
       bindIfWritable: peer.role === 'viewer',
@@ -328,6 +334,7 @@ export function createLiveRooms(input: {
       removePeer(peer);
       return false;
     }
+    peer.consentKey = admittedKey;
     const role = current.writable ? current.role : 'viewer';
     if (peer.role !== role) {
       peer.role = role;
@@ -431,6 +438,7 @@ export function createLiveRooms(input: {
     if (rooms.size >= liveBounds.roomsPerProcess && room === undefined)
       return stop(connection, note.roomId, 'capacity');
     const knownHead = room?.head;
+    const admittedKey = consentKey();
     const current = await read(connection, note, {
       bind: true,
       ...(knownHead === undefined ? {} : { knownHead }),
@@ -480,6 +488,7 @@ export function createLiveRooms(input: {
         role: current.writable ? current.role : 'viewer',
         sequence: 0,
         awareness: null,
+        consentKey: admittedKey,
       };
       target.members.add(peer);
       const entries = peers.get(connection) ?? new Map<string, Peer>();
@@ -539,6 +548,11 @@ export function createLiveRooms(input: {
       const bytes = Buffer.from(payload, 'base64');
       await serial(peer.room, async () => {
         if (!peer.room.members.has(peer)) return;
+        if (peer.consentKey !== consentKey()) {
+          stop(connection, roomId, 'forbidden');
+          removePeer(peer);
+          return;
+        }
         if (kind === 'sendNoteAwareness') {
           const decoded =
             bytes.byteLength <= liveBounds.awarenessBytes

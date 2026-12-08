@@ -106,7 +106,7 @@ exist, each person accepts them:
   delete the account. Every other request gets a `403` answer with the code
   `consent_required`. The open application still gets its change notices, but
   it cannot join or edit a note together with others. A person who is in such
-  a note leaves it within a minute after a new version.
+  a note leaves it within a few seconds after a new version.
 - API keys and connected apps that a person made before the new version keep
   their access. To make a new API key or connect a new app, the person must
   accept the current version first. An app that asks for access again in that

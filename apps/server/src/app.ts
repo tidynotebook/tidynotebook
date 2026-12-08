@@ -72,6 +72,7 @@ import {
   requestActor,
   type ConsentAccess,
 } from './auth/actor.ts';
+import { openConsentWatch } from './auth/consent-watch.ts';
 import {
   createNotificationJobs,
   startNotificationJobs,
@@ -1096,6 +1097,11 @@ async function composeApp(
     documents: async () => (await settings.legal()).documents,
     accepted: async (actor) => unwrapDomain(await readConsent(identity, actor)),
   };
+  const consentWatch = await openConsentWatch({
+    documents: () => consent.documents(),
+    intervalMs: 2000,
+  });
+  opened.push(() => Promise.resolve(consentWatch.close()));
   const authOptions: AuthOptions = {
     mail: strangerMail,
     allowSignUp: true,
@@ -1118,6 +1124,7 @@ async function composeApp(
   // once the instance exists, as the sinks above are.
   const liveCluster = createLiveCluster({
     store: identity,
+    consentKey: consentWatch.key,
     noticeAccess: consentAwareNoticeAccess(
       (sessionId, accountId) => identity.noticeAccess(sessionId, accountId),
       (accountId) => accountNeedsConsent(consent, accountId),
@@ -1160,6 +1167,7 @@ async function composeApp(
     },
   });
   opened.push(() => gateway.close());
+  consentWatch.onChange(gateway.recheckAll);
   const adapter = createIdentityAdapter({
     auth: auth.auth,
     identity,
@@ -1186,6 +1194,7 @@ async function composeApp(
         settings,
         verifyPassword: (authUserId, password) =>
           passwordMatches(auth.auth, authUserId, password),
+        legalChanged: () => void consentWatch.refresh(),
         content,
         attachments,
         operator: identity,
