@@ -135,7 +135,6 @@ await test('the actual command palette exposes its list and keeps its interactio
         open,
         onOpenChange: setOpen,
         workspaceId: 'synthetic',
-        workspaceName: 'Synthetic workspace',
         notes: items,
         actions,
         store: null,
@@ -335,6 +334,66 @@ await test('the actual command palette exposes its list and keeps its interactio
       },
     );
     await t.test(
+      'actions come before the notes, with six at most for an empty query',
+      async () => {
+        const many = Array.from({ length: 9 }, (_, index): PaletteAction => ({
+          id: `action-${String(index)}`,
+          label: `Synthetic action ${String(index)}`,
+          icon: 'open',
+          run: () => {},
+        }));
+        const crowd: readonly PaletteNote[] = Array.from(
+          { length: 40 },
+          (_, index) => ({
+            fileId: `synthetic-${String(index)}`,
+            path: `Synthetic note ${String(index)}.md`,
+            updatedAt: '2026-01-01',
+          }),
+        );
+        await render(crowd, () => many);
+        await open();
+        const ids = () => options().map((row) => row.id);
+        assert.deepEqual(ids().slice(0, 7), [
+          ...many.slice(0, 6).map((action) => `palette-action-${action.id}`),
+          'palette-note-synthetic-0',
+        ]);
+        const labels = [
+          ...document.querySelectorAll(
+            '#command-palette-list > li[role="presentation"]',
+          ),
+        ].map((item) => item.textContent);
+        assert.deepEqual(labels, ['Actions', 'Notes']);
+        await search('Synthetic');
+        assert.deepEqual(
+          ids().slice(0, 9),
+          many.map((action) => `palette-action-${action.id}`),
+        );
+        assert.ok(ids().length > 9, 'the notes follow the actions');
+        await act(async () => fixture.answer('Synthetic'));
+      },
+    );
+    await t.test(
+      'a suggested task above the notes leaves the mark on the first note',
+      async () => {
+        await render(notes, () => [
+          {
+            id: 'add-task',
+            label: 'Add task',
+            icon: 'new-note',
+            run: () => {},
+          },
+        ]);
+        await open();
+        await search('Alpha');
+        assert.equal(options()[0]?.id, 'palette-action-add-task');
+        assert.equal(
+          field().getAttribute('aria-activedescendant'),
+          'palette-note-alpha',
+        );
+        await act(async () => fixture.answer('Alpha'));
+      },
+    );
+    await t.test(
       'empty list has no popup or active descendant and Enter does nothing',
       async () => {
         await render([]);
@@ -376,7 +435,7 @@ await test('the actual command palette exposes its list and keeps its interactio
       },
     );
     await t.test(
-      'an unmatched query shows an empty message above the optional task',
+      'an unmatched query shows an empty message below the actions',
       async () => {
         await render([], () => [
           {
@@ -397,7 +456,7 @@ await test('the actual command palette exposes its list and keeps its interactio
         listState(1, false);
         assert.match(
           document.body.textContent ?? '',
-          /No notes or tasks match.*Actions.*Add task/,
+          /Actions.*Add task.*No notes or tasks match/,
         );
         await key('Enter');
         listState(1, false);
@@ -598,6 +657,37 @@ await test('the actual command palette exposes its list and keeps its interactio
         assert.equal(
           container.querySelector('#route')?.textContent,
           '/w/synthetic/notes/alpha',
+        );
+      },
+    );
+    await t.test(
+      'an Enter before the list follows the field runs a row of the field',
+      async () => {
+        await render();
+        await open();
+        const input = field();
+        const setter = Object.getOwnPropertyDescriptor(
+          browser.HTMLInputElement.prototype,
+          'value',
+        )?.set?.bind(input);
+        assert.ok(setter);
+        // The key and Enter land in one turn, before the deferred list of
+        // the new query renders.
+        await act(async () => {
+          setter('Beta');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(
+            new KeyboardEvent('keydown', {
+              key: 'Enter',
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        });
+        assert.equal(document.querySelector('[role="dialog"]'), null);
+        assert.equal(
+          container.querySelector('#route')?.textContent,
+          '/w/synthetic/notes/beta',
         );
       },
     );

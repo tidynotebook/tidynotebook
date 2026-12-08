@@ -289,7 +289,6 @@ export function NotesHomeView(): ReactNode {
       <Stack gap={4} as="div" ref={keepOffset}>
         <PageHeader
           title="All notes"
-          count={files.loading || unavailable ? undefined : total}
           actions={
             unavailable || showNewNoteInHeader(files.loading, total)
               ? actions

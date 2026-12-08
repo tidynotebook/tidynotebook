@@ -156,12 +156,14 @@ export function useOpenSettings(): (
   return useCallback(
     (page = '', from?: HTMLElement | null, anchor?: string): void => {
       const active = document.activeElement;
-      opener =
-        from ??
-        (active instanceof HTMLElement && active !== document.body
-          ? active
-          : null);
       const open = settingsValueOf(location.search) !== null;
+      // A section change keeps the control that first opened Settings.
+      if (!open)
+        opener =
+          from ??
+          (active instanceof HTMLElement && active !== document.body
+            ? active
+            : null);
       void navigate(
         {
           pathname: location.pathname,

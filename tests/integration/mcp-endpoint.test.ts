@@ -15,7 +15,6 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import {
   configureClient,
-  signInWithPassword,
   registerOAuthClient,
   giveOAuthConsent,
   exchangeOAuthToken,
@@ -82,6 +81,7 @@ import {
   completeTestHandlers,
   testEnvironment,
 } from './support/server.ts';
+import { signInForSetup } from './support/session.ts';
 
 const database = await createDisposableDatabase();
 const root = await mkdtemp(join(tmpdir(), 'notesapp-mcp-'));
@@ -176,15 +176,11 @@ await app.listen({ host: '127.0.0.1', port: 0 });
 const address = app.server.address();
 assert.ok(address && typeof address !== 'string');
 configureClient(`http://127.0.0.1:${address.port}`, undefined);
-const signedIn = await signInWithPassword({
-  headers: { origin: config.origin },
-  body: { email: 'mcp@notes.invalid', password: 'mcp-owner-safe-password' },
+const cookie = await signInForSetup({
+  email: 'mcp@notes.invalid',
+  password: 'mcp-owner-safe-password',
+  origin: config.origin,
 });
-assert.equal(signedIn.response?.status, 200);
-const cookie = signedIn.response.headers
-  .getSetCookie()
-  .map((value) => value.split(';')[0])
-  .join('; ');
 const resource = `${config.mcpOrigin}/mcp`;
 const verifier = 'a'.repeat(43);
 const challenge = createHash('sha256').update(verifier).digest('base64url');

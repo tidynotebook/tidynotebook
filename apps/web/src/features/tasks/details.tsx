@@ -1,5 +1,12 @@
 import { taskMemberName } from '../../lib/task-member-name.ts';
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import {
   floatingTimeAt,
@@ -26,6 +33,13 @@ import { TaskCheck } from './task-facts.tsx';
 import { dayLabel } from './date-labels.ts';
 import { TaskRepeatChoice } from './repeat-fields.tsx';
 import { TaskReminders } from './reminders.tsx';
+import { TaskSource } from './source.tsx';
+import { sourceAddress } from './source-link.ts';
+import { useReminderReach } from '../../pwa/channel-attention.ts';
+import {
+  SetupHint,
+  reminderChannelsGuide,
+} from '../setup-hints/setup-hint.tsx';
 import { useSession } from '../../app.tsx';
 import { TaskDetailText } from './detail-text.tsx';
 import { TaskDeadline } from './deadline.tsx';
@@ -152,7 +166,23 @@ export function TaskDetails({
       });
     else close();
   });
+  const closeDetails = useEffectEvent(() => close());
+  useEffect(() => {
+    if (phone || overlay) return;
+    function escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      const target = event.target;
+      if (
+        target === document.body ||
+        (target instanceof Element && target.closest('main, #frame-side'))
+      )
+        closeDetails();
+    }
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [phone, overlay]);
   const { account } = useSession();
+  const reachable = useReminderReach(accountId);
   const minutes = account?.preferences.tasks?.automaticReminderMinutes;
   const automaticMinutes =
     task.assigneeId === accountId
@@ -214,15 +244,29 @@ export function TaskDetails({
         : dayLabel(finished))
     : 'Completed';
   const [linkMessage, setLinkMessage] = useState('');
+  const [sourceEdit, requestSourceEdit] = useState(0);
+  const actionsBox = useRef<HTMLSpanElement>(null);
   const actions = (
-    <TaskActionMenu
-      task={task}
-      list={list}
-      readOnly={readOnly}
-      copy={copy}
-      trash={trash}
-      reportLink={setLinkMessage}
-    />
+    <span ref={actionsBox} className="contents">
+      <TaskActionMenu
+        task={task}
+        list={list}
+        readOnly={readOnly}
+        copy={copy}
+        trash={trash}
+        sourceAction={
+          sourceAddress(task.source?.url)
+            ? undefined
+            : {
+                label: task.source?.url
+                  ? 'Edit source link'
+                  : 'Add source link',
+                run: () => requestSourceEdit((count) => count + 1),
+              }
+        }
+        reportLink={setLinkMessage}
+      />
+    </span>
   );
   const completionAction = !readOnly && (!done || completion) && (
     <Button full onClick={() => void complete(completion)}>
@@ -258,7 +302,7 @@ export function TaskDetails({
       {phone && <DialogHeaderAction>{actions}</DialogHeaderAction>}
       {linkMessage && <Notice message={linkMessage} />}
       <Stack gap={1}>
-        <Inline gap={2} align="start">
+        <Inline gap={3} align="start">
           {(!phone || done || checking) && (
             <TaskCheck
               task={task}
@@ -336,8 +380,29 @@ export function TaskDetails({
               }}
             />
           )}
+          <TaskSource
+            url={task.source?.url ?? null}
+            readOnly={readOnly}
+            editRequest={sourceEdit}
+            save={(url) => edit({ source: { url } })}
+            fallbackFocus={() =>
+              actionsBox.current?.querySelector('button')?.focus()
+            }
+          />
         </Stack>
       </fieldset>
+      {!done &&
+        !readOnly &&
+        reachable === false &&
+        task.assigneeId === accountId &&
+        task.reminders.length > 0 && (
+          <SetupHint
+            id="reminder-channel"
+            message="No notification channel is on, so reminders cannot reach you."
+            settings={{ page: 'notifications', label: 'Add a channel' }}
+            docs={reminderChannelsGuide}
+          />
+        )}
       <span className="text-secondary text-muted">
         Added by{' '}
         {task.createdBy === accountId
@@ -354,11 +419,6 @@ export function TaskDetails({
         .
       </span>
       {!phone && done && completionAction}
-      {task.source?.url && /^https?:\/\//i.test(task.source.url) && (
-        <a href={task.source.url} target="_blank" rel="noreferrer">
-          Open source
-        </a>
-      )}
     </Stack>
   );
   return phone ? (

@@ -23,6 +23,7 @@ import type {
   WorkspaceAdminTransaction,
   WorkspaceSummary,
 } from './ports.ts';
+import type { WorkspaceIcon } from './icon.ts';
 import {
   customThemeLimit,
   deleteTheme,
@@ -40,10 +41,12 @@ import {
   themeFamilyMaximumLength,
   updatePreferences,
   updateWorkspace,
+  updateWorkspaceIcon,
 } from './service.ts';
 
 const alice = '11111111-1111-4111-8111-111111111111';
 const bob = '22222222-2222-4222-8222-222222222222';
+const carol = '33333333-3333-4333-8333-333333333333';
 const space = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const other = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
@@ -65,6 +68,7 @@ function actorFor(accountId: string, ...workspaceIds: string[]): Actor {
 type Space = {
   name: string;
   personal: boolean;
+  icon: WorkspaceIcon;
   members: Map<string, Role>;
   changes: { accountId: string; removed: boolean }[];
   destroyed: boolean;
@@ -109,6 +113,7 @@ function createFakeStore(): FakeStore {
     spaces.set(id, {
       name: `workspace ${id.slice(0, 4)}`,
       personal: false,
+      icon: { text: null, color: null },
       members: new Map(members.map(([account, role]) => [account, role])),
       changes: [],
       destroyed: false,
@@ -177,6 +182,7 @@ function createFakeStore(): FakeStore {
             themeFamily: 'tokyo-night',
             tasks: defaultTaskPreferences,
             spellCheck: defaultSpellCheck,
+            startView: null,
           },
         ),
       savePreferences: (value: Preferences) => {
@@ -195,6 +201,7 @@ function createFakeStore(): FakeStore {
             themeFamily: 'tokyo-night',
             tasks: defaultTaskPreferences,
             spellCheck: defaultSpellCheck,
+            startView: null,
           }),
           themes: [...(themes.get(actor.accountId) ?? [])],
         });
@@ -251,13 +258,21 @@ function createFakeStore(): FakeStore {
     const value = space(workspaceId);
     const tx: WorkspaceAdminTransaction = {
       describe: () =>
-        Promise.resolve({ name: value.name, personal: value.personal }),
+        Promise.resolve({
+          name: value.name,
+          personal: value.personal,
+          icon: value.icon,
+        }),
       role: (accountId: string) =>
         Promise.resolve(value.members.get(accountId) ?? null),
       accountWorkspaceCount: () =>
         Promise.resolve(memberships(actor.accountId).length),
       rename: (name: string) => {
         value.name = name;
+        return Promise.resolve();
+      },
+      setIcon: (icon) => {
+        value.icon = icon;
         return Promise.resolve();
       },
       destroy: () => {
@@ -315,6 +330,27 @@ await test('the owner renames a workspace', async () => {
   );
   assert.equal(result.ok, true);
   assert.equal(store.space(space).name, 'renamed');
+});
+
+await test('an owner or an admin stores the mark, and an editor cannot', async () => {
+  const store = createFakeStore();
+  store.seed(space, [
+    [alice, 'owner'],
+    [bob, 'admin'],
+    [carol, 'editor'],
+  ]);
+  const icon = { text: 'ME', color: 'rose' } as const;
+  const denied = await updateWorkspaceIcon(store, actorFor(carol), space, icon);
+  assert.equal(denied.ok ? '' : denied.error.code, 'forbidden');
+  assert.deepEqual(store.space(space).icon, { text: null, color: null });
+  const stored = await updateWorkspaceIcon(store, actorFor(bob), space, icon);
+  assert.equal(stored.ok ? stored.value.icon : null, store.space(space).icon);
+  assert.deepEqual(store.space(space).icon, icon);
+  const cleared = await updateWorkspaceIcon(store, actorFor(alice), space, {
+    text: null,
+    color: null,
+  });
+  assert.equal(cleared.ok ? cleared.value.icon : null, undefined);
 });
 
 await test('only the owner deletes a workspace', async () => {
@@ -412,6 +448,7 @@ await test('an appearance outside the union is rejected', async () => {
     themeFamily: 'nord',
     tasks: defaultTaskPreferences,
     spellCheck: true,
+    startView: null,
   });
 });
 
@@ -426,6 +463,7 @@ await test('a change keeps every setting that it does not name', async () => {
     themeFamily: 'tokyo-night',
     tasks: defaultTaskPreferences,
     spellCheck: false,
+    startView: null,
   });
   // A theme write that does not know the spell check leaves it off.
   const theme = await updatePreferences(store, actorFor(alice), {
@@ -438,6 +476,7 @@ await test('a change keeps every setting that it does not name', async () => {
     themeFamily: 'nord',
     tasks: defaultTaskPreferences,
     spellCheck: false,
+    startView: null,
   });
   const on = await updatePreferences(store, actorFor(alice), {
     spellCheck: true,
@@ -448,7 +487,27 @@ await test('a change keeps every setting that it does not name', async () => {
     themeFamily: 'nord',
     tasks: defaultTaskPreferences,
     spellCheck: true,
+    startView: null,
   });
+});
+
+await test('a start view is stored and an unknown one is refused', async () => {
+  const store = createFakeStore();
+  const bad = await updatePreferences(store, actorFor(alice), {
+    startView: 'calendar',
+  });
+  assert.equal(bad.ok ? '' : bad.error.code, 'forbidden');
+  assert.equal(store.preferences.get(alice), undefined);
+  const chosen = await updatePreferences(store, actorFor(alice), {
+    startView: 'daily-note',
+  });
+  assert.equal(chosen.ok, true);
+  assert.equal(store.preferences.get(alice)?.startView, 'daily-note');
+  const theme = await updatePreferences(store, actorFor(alice), {
+    appearance: 'dark',
+  });
+  assert.equal(theme.ok, true);
+  assert.equal(store.preferences.get(alice)?.startView, 'daily-note');
 });
 
 await test('a refused member stores no other member', async () => {
@@ -686,6 +745,7 @@ await test('a setting names an imported theme only while the account holds it', 
     themeFamily: 'default',
     tasks: defaultTaskPreferences,
     spellCheck: true,
+    startView: null,
   });
   const stale = await updatePreferences(store, actorFor(alice), {
     appearance: 'dark',

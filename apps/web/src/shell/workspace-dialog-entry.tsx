@@ -5,11 +5,11 @@ export const NewWorkspaceDialog = deferredDialog(
   }),
   'New workspace',
 );
-export const RenameWorkspaceDialog = deferredDialog(
+export const EditWorkspaceDialog = deferredDialog(
   async () => ({
-    default: (await import('./workspace-dialogs.tsx')).RenameWorkspaceDialog,
+    default: (await import('./workspace-dialogs.tsx')).EditWorkspaceDialog,
   }),
-  'Rename workspace',
+  'Edit workspace',
 );
 export const DeleteWorkspaceDialog = deferredDialog(
   async () => ({

@@ -4609,7 +4609,7 @@
       "post": {
         "operationId": "verifyAddress",
         "summary": "Prove the address of a pending account and make the account.",
-        "description": "Takes the token of a verification link. A valid token marks the address verified and makes the account. A matching short-lived browser continuation proof can start one session after verification. Existing sessions are never replaced. Without that proof the person signs in with a password. Existing verification links remain valid and idempotent until expiry. An expired, a replaced and an unknown token all take one refusal. The token travels in the body, so it reaches no address log.",
+        "description": "Takes the token of a verification link. A valid token marks the address verified and makes the account. A matching short-lived browser continuation proof can start one session after verification. Existing sessions are never replaced. Without that proof the first use must give a password, which becomes the password of the account. The person then signs in with that password. Existing verification links remain valid and idempotent until expiry. An expired, a replaced and an unknown token all take one refusal. The token travels in the body, so it reaches no address log.",
         "tags": [
           "auth"
         ],
@@ -4626,6 +4626,9 @@
           },
           "403": {
             "$ref": "#/components/responses/VerificationUnavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/VerificationPasswordRequired"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
@@ -6465,6 +6468,59 @@
           },
           "422": {
             "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/icon": {
+      "put": {
+        "operationId": "updateWorkspaceIcon",
+        "summary": "Set the mark of a workspace.",
+        "description": "Replaces the custom mark of a workspace: its letters and its colour. A null member clears that part, so the default shows again. An owner or an administrator of that workspace may do this. Text that is not one or two letters or digits, or one emoji, is refused as a bad request.",
+        "tags": [
+          "workspaces"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/WorkspaceIcon"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Workspace"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
           },
           "423": {
             "$ref": "#/components/responses/AccountLocked"
@@ -10693,6 +10749,17 @@
           }
         }
       },
+      "WorkspaceIcon": {
+        "description": "The custom mark to give the workspace.",
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceIcon"
+            }
+          }
+        }
+      },
       "CreateFile": {
         "description": "The identifiers, the path, and the first content of a new file.",
         "required": true,
@@ -11962,6 +12029,16 @@
       },
       "VerificationUnavailable": {
         "description": "The verification link opens nothing. The code is verification_invalid for a token that expired, that a later sign-up replaced, or that never existed. The answer does not say which. The code is registration_closed when the installation stopped open registration after the sign-up.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "VerificationPasswordRequired": {
+        "description": "The link opened in another browser than the sign-up, and the request gave no new password. The code is verification_password_required. The person sets a new password, which replaces the password of the sign-up, and sends the link again with it. The link stays valid.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -13553,7 +13630,7 @@
       },
       "AddressVerificationInput": {
         "type": "object",
-        "description": "The token that a verification link carries in its fragment.",
+        "description": "The token that a verification link carries in its fragment, and a new password when the link opens in another browser than the sign-up.",
         "additionalProperties": false,
         "required": [
           "token"
@@ -13565,6 +13642,11 @@
             "minLength": 1,
             "maxLength": 512,
             "pattern": "^[A-Za-z0-9_.-]+$"
+          },
+          "password": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "A new password for the account. It replaces the password of the sign-up. A browser that did not start the sign-up must give it. A password outside the bounds of a new password gets the same answer as no password."
           }
         }
       },
@@ -18206,6 +18288,18 @@
               "$ref": "#/components/schemas/ImportedTheme"
             }
           },
+          "startView": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StartView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true,
+            "description": "The stored start view of the account. Null means no choice yet: the client opens the daily note when the old daily note setting of the workspace asks for it, and Today otherwise."
+          },
           "tasks": {
             "allOf": [
               {
@@ -18242,6 +18336,14 @@
           "spellCheck": {
             "type": "boolean",
             "description": "Whether the editor checks the spelling of a note."
+          },
+          "startView": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StartView"
+              }
+            ],
+            "description": "The start view to store."
           },
           "tasks": {
             "oneOf": [
@@ -19964,6 +20066,15 @@
             "maximum": 500
           }
         }
+      },
+      "StartView": {
+        "type": "string",
+        "description": "The page that opens when the app opens. The value tasks opens Today, daily-note opens the daily note of today, and notes opens All notes.",
+        "enum": [
+          "tasks",
+          "daily-note",
+          "notes"
+        ]
       },
       "StartWorkspaceImportInput": {
         "type": "object",
@@ -22266,6 +22377,15 @@
             "minimum": 1,
             "readOnly": true,
             "description": "Current number of members."
+          },
+          "icon": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceIcon"
+              }
+            ],
+            "readOnly": true,
+            "description": "The custom mark of the workspace. The answer leaves it out when the workspace uses the default mark, and a reader then draws the default."
           }
         }
       },
@@ -22546,6 +22666,54 @@
             "maxLength": 64
           }
         }
+      },
+      "WorkspaceIcon": {
+        "type": "object",
+        "description": "The custom mark of a workspace. A null member uses the default: the monogram of the workspace name, and a colour that the workspace identifier gives.",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "color"
+        ],
+        "properties": {
+          "text": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One or two letters or digits, or one emoji. The server trims the text and stores it in upper case. Null shows the monogram of the name."
+          },
+          "color": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceIconColor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Colour of the mark. Null shows the default colour."
+          }
+        }
+      },
+      "WorkspaceIconColor": {
+        "type": "string",
+        "description": "Colour of a workspace mark. Each value is a colour token of the theme, with a light and a dark value. `neutral` is the plain surface colour.",
+        "enum": [
+          "neutral",
+          "violet",
+          "blue",
+          "amber",
+          "rose",
+          "green",
+          "indigo"
+        ]
       },
       "WorkspaceImportPart": {
         "type": "string",

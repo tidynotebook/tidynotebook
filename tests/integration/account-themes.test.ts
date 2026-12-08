@@ -28,7 +28,6 @@ import {
   deleteTheme,
   getAccount,
   importTheme,
-  signInWithPassword,
   updatePreferences,
 } from '@notesapp/api-client';
 import {
@@ -63,6 +62,7 @@ import {
 } from '@notesapp/ui';
 import { createDisposableDatabase } from './support/database.ts';
 import { startTestServer } from './support/server.ts';
+import { signInForSetup } from './support/session.ts';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../..');
 
@@ -70,13 +70,6 @@ function responseOf(response: Response | undefined): Response {
   if (response === undefined)
     throw new Error('The generated client returned no HTTP response.');
   return response;
-}
-
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((value) => (value.split(';')[0] ?? '').trim())
-    .filter((value) => value !== '' && !value.endsWith('='))
-    .join('; ');
 }
 
 const database = await createDisposableDatabase();
@@ -129,13 +122,7 @@ configureClient(server.baseUrl, undefined);
 const email = 'themes-owner@notes.invalid';
 const password = 'owner-password-123456';
 await bootstrapOwner({ config, email, name: 'Theme Owner', password });
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: { email, password },
-});
-const cookie = cookieHeader(
-  responseOf(signedIn.response).headers.getSetCookie(),
-);
+const cookie = await signInForSetup({ email, password });
 const headers = { origin: 'http://127.0.0.1', cookie };
 
 /** The theme file of one registered family, read by the client reader. */

@@ -572,7 +572,7 @@ try {
       if (phone)
         await page.getByRole('button', { name: 'Open navigation' }).click();
       await page.getByRole('button', { name: /Workspace: / }).click();
-      await page.getByText('Rename workspace', { exact: true }).waitFor();
+      await page.getByText('Edit workspace', { exact: true }).waitFor();
       await page
         .getByRole('menuitemradio', {
           name: `${fixture.workspaceName} Owner`,

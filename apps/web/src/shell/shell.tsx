@@ -99,6 +99,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
 } from 'react';
 import {
@@ -160,6 +161,7 @@ import {
 } from '../features/templates/templates.tsx';
 import { templatePalettePick } from '../lib/templates.ts';
 import { SidebarCalendar } from '../features/daily-notes/calendar-entry.tsx';
+import { useNow } from './now.ts';
 import { dailyNoteDate, type PublicationScope } from '@notesapp/core';
 import { PublishDialog } from '../features/publishing/publish-dialog-entry.tsx';
 import { publishedLinksTitle } from '../features/publishing/published-links-title.ts';
@@ -238,7 +240,7 @@ import { notFoundTitle } from './not-found.tsx';
 import {
   DeleteWorkspaceDialog,
   NewWorkspaceDialog,
-  RenameWorkspaceDialog,
+  EditWorkspaceDialog,
   RequireCurrentWorkspace,
   WorkspaceSwitcher,
 } from './workspaces.tsx';
@@ -951,8 +953,8 @@ function Sidebar({
                 <LoadingState shape="list" rows={3} label="Loading calendar" />
               }
             >
-              <SidebarCalendar
-                today={today()}
+              <TodayCalendar
+                zone={session.account?.preferences.tasks?.timeZone}
                 openNoteDate={
                   openNotePath === null || layout === null
                     ? null
@@ -985,6 +987,18 @@ function Sidebar({
 export { loadLegacySettings } from './settings-modal.tsx';
 
 /** The application frame. */
+
+/** The sidebar calendar, with a today that follows the clock past midnight. */
+function TodayCalendar({
+  zone,
+  ...props
+}: Omit<ComponentProps<typeof SidebarCalendar>, 'today'> & {
+  readonly zone: string | null | undefined;
+}): ReactNode {
+  useNow(60_000);
+  return <SidebarCalendar {...props} today={today(zone)} />;
+}
+
 export function Shell(): ReactNode {
   const params = useParams();
   const workspaceId =
@@ -1219,6 +1233,7 @@ function ShellFrame({
   // dialog sits here and has to show the folder it made.
   const folders = useOpenFolders(workspaceId);
   const session = useSession();
+  const accountZone = session.account?.preferences.tasks?.timeZone;
   const store = useLocalStore();
   const theme = useTheme();
   const files = useFiles();
@@ -1354,6 +1369,12 @@ function ShellFrame({
     const onKeyDown = (event: KeyboardEvent): void => {
       const key = event.key.toLowerCase();
       if (!event.metaKey && !event.ctrlKey) return;
+      // The modifier goes down before the letter, so the palette code loads
+      // while the person reaches for P and the first open does not wait.
+      if (key === 'control' || key === 'meta') {
+        void loadCommandPalette();
+        return;
+      }
       if (key === 'p' || key === 'o') {
         event.preventDefault();
         openPalette();
@@ -1580,7 +1601,7 @@ function ShellFrame({
               label: "Open today's note",
               keywords: 'daily journal day date today',
               icon: 'today' as const,
-              run: () => daily.open(today()),
+              run: () => daily.open(today(accountZone)),
             },
           ]),
       ...(sideControls
@@ -1814,6 +1835,7 @@ function ShellFrame({
       },
     ],
     [
+      accountZone,
       cycleTheme,
       daily.open,
       files.limitNotice,
@@ -2218,7 +2240,6 @@ function ShellFrame({
               open={paletteOpen}
               onOpenChange={setPaletteOpen}
               workspaceId={workspaceId}
-              workspaceName={openWorkspace?.name ?? 'This workspace'}
               notes={files.notes}
               store={store.store}
               accountId={accountId}
@@ -2245,12 +2266,12 @@ function ShellFrame({
                   setDrawerOpen(false);
                 }}
               />
-              <RenameWorkspaceDialog
+              <EditWorkspaceDialog
                 open={workspaceDialog === 'rename'}
                 onClose={() => setWorkspaceDialog(null)}
                 workspace={openWorkspace}
                 workspaces={allWorkspaces}
-                onRenamed={workspace.reload}
+                onSaved={workspace.reload}
               />
               <DeleteWorkspaceDialog
                 open={workspaceDialog === 'delete'}
