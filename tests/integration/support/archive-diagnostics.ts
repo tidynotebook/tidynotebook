@@ -36,7 +36,7 @@ export type ArchiveDiagnostics = {
 export function archiveDiagnostics(migrationUrl: string): ArchiveDiagnostics {
   const admin = new pg.Pool({ connectionString: migrationUrl, max: 1 });
   const logStream = new LogRecorder();
-  const releases: Release[] = [];
+  const releases: Promise<Release>[] = [];
   const startedAt = performance.now();
 
   async function jobRowExists(id: string): Promise<boolean | 'unknown'> {
@@ -61,28 +61,44 @@ export function archiveDiagnostics(migrationUrl: string): ArchiveDiagnostics {
 
   return {
     logStream,
-    coordination: (handle) => ({
-      ...handle,
-      async releaseArchiveJob(id: string) {
-        const releaseStart = performance.now();
-        try {
-          await handle.releaseArchiveJob(id);
-          releases.push({
-            id,
-            ms: Math.round(performance.now() - releaseStart),
-            stayed: await jobRowExists(id),
-          });
-        } catch (error) {
-          releases.push({
-            id,
-            ms: Math.round(performance.now() - releaseStart),
-            stayed: await jobRowExists(id),
-            error: String(error),
-          });
-          throw error;
-        }
-      },
-    }),
+    // A proxy reads each method at call time, so a test that mocks a method
+    // of the handle still reaches the archive jobs. The row check runs after
+    // the release returns and does not delay its caller.
+    coordination: (handle) =>
+      new Proxy(handle, {
+        get(target, property, receiver) {
+          if (property !== 'releaseArchiveJob')
+            return Reflect.get(target, property, receiver);
+          return async (id: string) => {
+            const releaseStart = performance.now();
+            const record = (error?: unknown) => {
+              const ms = Math.round(performance.now() - releaseStart);
+              releases.push(
+                jobRowExists(id).then((stayed) => ({
+                  id,
+                  ms,
+                  stayed,
+                  ...(error === undefined
+                    ? {}
+                    : {
+                        error:
+                          error instanceof Error
+                            ? error.message
+                            : JSON.stringify(error),
+                      }),
+                })),
+              );
+            };
+            try {
+              await target.releaseArchiveJob(id);
+              record();
+            } catch (error) {
+              record(error);
+              throw error;
+            }
+          };
+        },
+      }),
     async report(label, answer) {
       const warnings = logStream.lines
         .filter((line) => /"level":(?:[4-9]\d)/.test(line))
@@ -105,7 +121,7 @@ export function archiveDiagnostics(migrationUrl: string): ArchiveDiagnostics {
            where datname = current_database() and pid <> pg_backend_pid()
              and state <> 'idle'`,
         ),
-        releases: releases.slice(-8),
+        releases: await Promise.all(releases.slice(-8)),
         warnings,
       });
     },
