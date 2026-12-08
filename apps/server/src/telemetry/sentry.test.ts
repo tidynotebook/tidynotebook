@@ -10,7 +10,7 @@ import Fastify from 'fastify';
 import { createServerLogger } from '../logging.ts';
 import { attachLogContext, addRequestLogContext } from '../log-context.ts';
 import { telemetry } from '../telemetry.ts';
-import { startSentry } from './sentry.ts';
+import { forgetCapturedRequestHeader, startSentry } from './sentry.ts';
 
 const sent: string[] = [];
 
@@ -201,4 +201,24 @@ await test('a span status and the probes send no text and no trace', async () =>
   );
   for (const probe of ['/health', '/ready', '/api/health', '/api/ready'])
     assert.equal(all.includes(`GET ${probe}"`), false, `traced: ${probe}`);
+});
+
+await test('a removed header leaves the request copy of the SDK', () => {
+  Sentry.withIsolationScope((scope) => {
+    scope.setSDKProcessingMetadata({
+      normalizedRequest: {
+        method: 'GET',
+        headers: { 'x-edge-proof': 'edge-secret', accept: 'text/html' },
+      },
+    });
+    forgetCapturedRequestHeader('x-edge-proof');
+    forgetCapturedRequestHeader('x-absent');
+    assert.deepEqual(
+      scope.getScopeData().sdkProcessingMetadata.normalizedRequest,
+      {
+        method: 'GET',
+        headers: { accept: 'text/html' },
+      },
+    );
+  });
 });

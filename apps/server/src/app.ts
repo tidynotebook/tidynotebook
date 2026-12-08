@@ -593,6 +593,7 @@ export async function createAppWithHandlers(
         delegated: inToolDelegation(),
       });
       removeEdgeProof(request.headers, request.raw);
+      telemetry().forgetRequestHeader(edgeProofHeader);
       if (!decision.trusted) markUntrusted(request.raw);
       if (decision.action === 'pass') return;
       if (decision.action === 'hide') {
