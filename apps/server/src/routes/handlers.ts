@@ -7,6 +7,12 @@ import type { PublicFooterOptions } from '@notesapp/ui/public-footer';
  * handler never has to repeat the contract shape. The body of each handler
  * lives in the file of its area, and this file only assembles the map.
  */
+import { analyticsOffRecorder, type Analytics } from '../analytics/recorder.ts';
+import { createIngestHandlers } from './ingest.ts';
+import {
+  AttemptCounters,
+  type AttemptCounter,
+} from '../plugins/attempt-store.ts';
 import type {
   HostedPlanStore,
   InstallationStore,
@@ -254,6 +260,13 @@ export type HandlerDependencies = {
   readonly usage?: UsageMeter;
   readonly channelProviders?: ChannelProviders;
   readonly recordNotificationReceipt?: (id: string) => Promise<void>;
+  /**
+   * The product analytics recorder. A server with analytics off leaves it
+   * out, and the ingest operation answers 404.
+   */
+  readonly analytics?: Analytics;
+  /** The attempt counter that every replica shares, for per-account limits. */
+  readonly attempts?: AttemptCounter;
 };
 
 /**
@@ -284,19 +297,28 @@ export function createHandlers(
   const lifecycle = dependencies.lifecycle ?? runningLifecycle;
   const published = dependencies.publications;
   const usage = dependencies.usage ?? unmeteredUsage();
+  const analytics = dependencies.analytics ?? analyticsOffRecorder;
+  const accountHandlers = createAccountHandlers(
+    store,
+    async () => (await settings.legal()).documents,
+    config.accountPortal,
+    usage,
+    config.mcpOrigin !== null,
+    config.hostedPlanDisplay ? dependencies.hostedPlans : undefined,
+  );
   // A report keeps the address of its link sealed with a key of this server
   // (record 0123). The address names the published origin when there is one.
   const seal = createAddressSeal(config.authSecret);
   const readerOrigin = publishedOrigin(config.servedOrigins) ?? config.origin;
   return {
-    ...createAccountHandlers(
-      store,
-      async () => (await settings.legal()).documents,
-      config.accountPortal,
-      usage,
-      config.mcpOrigin !== null,
-      config.hostedPlanDisplay ? dependencies.hostedPlans : undefined,
-    ),
+    ...accountHandlers,
+    ...createIngestHandlers({
+      analytics,
+      attempts: dependencies.attempts ?? new AttemptCounters(),
+      windowMs: config.rateLimit.windowSeconds * 1000,
+      addressMax: config.rateLimit.ingestMax,
+      accountMax: config.rateLimit.ingestMax,
+    }),
     ...createOperatorHandlers({
       store: dependencies.operator ?? missingOperatorStore(),
       identity: config.hostedPlanWriterIdentity,

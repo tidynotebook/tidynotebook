@@ -25,9 +25,11 @@ import {
   markdownContent,
   normalizePath,
   readFile,
+  isReplayedOutcome,
   readHeadForWrite,
   readMutationReceipt,
   readRevision,
+  replayedOutcome,
   requestDigest,
   restoreFile,
   tombstoneContent,
@@ -461,6 +463,11 @@ export function missingWorkspaceStore(): WorkspaceStore {
  * somewhere else can make it stale, and the next conditional write then answers
  * 412, which is the documented way to notice it.
  */
+/** The `replayed` mark of an answer built from `outcome`. */
+export function replayMark(outcome: unknown): { readonly replayed?: true } {
+  return isReplayedOutcome(outcome) ? { replayed: true } : {};
+}
+
 export function answerAccepted(
   reply: FastifyReply,
   accepted: AcceptedChangeset,
@@ -477,6 +484,7 @@ export function answerAccepted(
       revision: acceptedRevisionBody(revision),
       accepted: acceptedBody(accepted),
     },
+    ...replayMark(accepted),
   };
 }
 
@@ -514,7 +522,11 @@ export function createFileHandlers(store: WorkspaceStore): HandlerMap {
     if (receipt === null) return null;
     if (receipt.digest !== input.digest || receipt.outcome === null)
       refuse('mutation_reused', [input.fileId]);
-    return answerAccepted(reply, receipt.outcome, input.status);
+    return answerAccepted(
+      reply,
+      replayedOutcome(receipt.outcome),
+      input.status,
+    );
   }
 
   /**
@@ -908,6 +920,7 @@ export function createFileHandlers(store: WorkspaceStore): HandlerMap {
         status: 200,
         mediaType: jsonMediaType,
         body: acceptedBody(accepted),
+        ...replayMark(accepted),
       };
     },
   };

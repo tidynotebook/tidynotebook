@@ -138,3 +138,16 @@ export function sizeBucket(bytes: number): SizeBucket {
   if (bytes < 10_000_000) return '<10MB';
   return '10MB+';
 }
+
+/**
+ * The current consent period of an account that allows analytics. A period
+ * starts each time the account turns analytics on. `since` is that start in
+ * milliseconds, or null for the period that ran from the start of the
+ * account, and a server event must be captured in the period. `period` is a
+ * random id of the period that no other account or period shares, and a
+ * browser sends the id that it saw with each event.
+ */
+export type AnalyticsConsent = {
+  readonly since: number | null;
+  readonly period: string;
+};

@@ -1630,7 +1630,12 @@ export function createImportHandlers(
       async function savedOrNotFound(): Promise<HandlerResult> {
         const { result } = await importStatus();
         if (result)
-          return { status: 200, mediaType: 'application/json', body: result };
+          return {
+            status: 200,
+            mediaType: 'application/json',
+            body: result,
+            replayed: true,
+          };
         throw noImport();
       }
       const initialStatus = await importStatus();
@@ -1639,6 +1644,7 @@ export function createImportHandlers(
           status: 200,
           mediaType: 'application/json',
           body: initialStatus.result,
+          replayed: true,
         };
       if (initialStatus.upload?.closed) return savedOrNotFound();
       const key = importKey(workspaceId, actor.accountId, importId);
@@ -1696,7 +1702,12 @@ export function createImportHandlers(
       try {
         const { result: saved, upload } = await importStatus();
         if (saved)
-          return { status: 200, mediaType: 'application/json', body: saved };
+          return {
+            status: 200,
+            mediaType: 'application/json',
+            body: saved,
+            replayed: true,
+          };
         if (upload?.closed) throw noImport();
         lease.assertHeld();
         const useIntake = archiveIntakeV2 || upload !== null;
@@ -1828,7 +1839,12 @@ export function createImportHandlers(
         if (error instanceof NotFoundError) {
           const { result } = await importStatus();
           if (result)
-            return { status: 200, mediaType: 'application/json', body: result };
+            return {
+              status: 200,
+              mediaType: 'application/json',
+              body: result,
+              replayed: true,
+            };
         }
         if (error instanceof ArchiveCommitUnknownError) throw error;
         const failure = importStorageFailure(
