@@ -7,6 +7,21 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.37.0 - 2026-12-09
+
+### Added
+
+- Add the section **Usage analytics** to the **Profile** page of Settings, with the switch **Send usage analytics**. The section shows only when the server sends usage events. The switch writes the existing account preference `usageAnalytics`. The section states what an event does not contain, and that the server sends no usage events for a browser that sends Do Not Track or Global Privacy Control. ([PR 899](https://github.com/tidynotebook/tidynotebook/pull/899))
+- Add the optional setting `NOTESAPP_ANALYTICS_ENVIRONMENT`, for example `staging`. The PostHog sink adds it to each event as the property `environment`, so one project can keep the events of two deployments apart. With the PostHog sink, a wrong value stops startup. Other sinks ignore it. ([PR 900](https://github.com/tidynotebook/tidynotebook/pull/900))
+
+### Changed
+
+- Update dependencies to their latest releases: pnpm 12.26.0 (also in the Dockerfile), vite 8.4.2, nodemailer 10.6.4, @sentry/node 11.24.0, @aws-sdk/client-s3 3.1186.0, prettier 3.10.2, oxlint 1.97.0 and others. ([PR 890](https://github.com/tidynotebook/tidynotebook/pull/890))
+
+### Operator changes
+
+- `NOTESAPP_ANALYTICS_ENVIRONMENT` is optional. An installation that does not set it sends the same events as before. `docker/compose.analytics-posthog.yaml` passes it. To roll back, remove the setting. ([PR 900](https://github.com/tidynotebook/tidynotebook/pull/900))
+
 ## 0.36.0 - 2026-12-09
 
 ### Added
