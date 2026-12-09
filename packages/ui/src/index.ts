@@ -354,6 +354,7 @@ export {
 export {
   Stack,
   ActionGroup,
+  CheckboxStack,
   Inline,
   Inset,
   Grid,

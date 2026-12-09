@@ -9,7 +9,9 @@ title and its description, 8 px for related items and for the actions of one
 group, 12 px for the fields of a form, and the card inset between sections. A
 parent sets the space between its children with a gap, and a component has no
 positive outer margin. A larger pointer target takes back its padding with an
-equal negative margin, so it does not add to the layout. A primary and a
+equal negative margin, so it does not add to the layout. Checkboxes that stand
+one above the other are 24 px apart under a coarse pointer, so their touch
+targets do not overlap. A primary and a
 secondary action are one `ActionGroup`, the last group of a card or a form.
 
 `tools/check-design-rules.mjs` enforces these rules in `pnpm lint` with no

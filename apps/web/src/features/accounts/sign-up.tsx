@@ -3,6 +3,7 @@ import { useAuthValidationFocus } from './auth-validation-focus.ts';
 import { normalizeEmail } from '@notesapp/core';
 import {
   ActionGroup,
+  CheckboxStack,
   Form,
   Inset,
   Stack,
@@ -238,39 +239,41 @@ function SignUpForm({
             error={fieldError}
             onChange={setPassword}
           />
-          <Inset as="div">
-            <Checkbox
-              id="signup-reveal"
-              label="Show the password"
-              checked={reveal}
-              onChange={setReveal}
-            />
-          </Inset>
-          {documents === null ? null : (
+          <CheckboxStack>
             <Inset as="div">
-              <Stack gap={2}>
-                <Checkbox
-                  id="signup-consent"
-                  label={<ConsentLabel documents={documents} />}
-                  checked={accepted}
-                  onChange={setAccepted}
-                  invalid={consentError !== ''}
-                  describedBy={
-                    consentError === '' ? undefined : 'signup-consent-error'
-                  }
-                />
-                {consentError === '' ? null : (
-                  <p
-                    id="signup-consent-error"
-                    className="m-0 text-secondary text-danger"
-                    role="alert"
-                  >
-                    {consentError}
-                  </p>
-                )}
-              </Stack>
+              <Checkbox
+                id="signup-reveal"
+                label="Show the password"
+                checked={reveal}
+                onChange={setReveal}
+              />
             </Inset>
-          )}
+            {documents === null ? null : (
+              <Inset as="div">
+                <Stack gap={2}>
+                  <Checkbox
+                    id="signup-consent"
+                    label={<ConsentLabel documents={documents} />}
+                    checked={accepted}
+                    onChange={setAccepted}
+                    invalid={consentError !== ''}
+                    describedBy={
+                      consentError === '' ? undefined : 'signup-consent-error'
+                    }
+                  />
+                  {consentError === '' ? null : (
+                    <p
+                      id="signup-consent-error"
+                      className="m-0 text-secondary text-danger"
+                      role="alert"
+                    >
+                      {consentError}
+                    </p>
+                  )}
+                </Stack>
+              </Inset>
+            )}
+          </CheckboxStack>
           {turnstileSiteKey === null ? null : (
             <TurnstileWidget
               siteKey={turnstileSiteKey}

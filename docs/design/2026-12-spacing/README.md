@@ -55,7 +55,7 @@ Every distance is a step of the Tailwind spacing scale, where one step is
 | Step | px  | Use                                             |
 | ---- | --- | ----------------------------------------------- |
 | 0    | 0   | No space                                        |
-| 0.5  | 2   | Hairline step inside a compact control          |
+| 0.5  | 2   | Tight icon and text pair only (see below)       |
 | 1    | 4   | Tight: a title and its description              |
 | 2    | 8   | Related: a label and its field, an action group |
 | 3    | 12  | Field: two fields of a form                     |
@@ -69,6 +69,14 @@ Every distance is a step of the Tailwind spacing scale, where one step is
 
 The 2 px step and the page steps match Carbon (`$spacing-01`, `$spacing-08`,
 `$spacing-10`, `$spacing-11`).
+
+The 2 px step is only for a tight pair of an icon and its text, or of a title
+and a short line under it, inside one control or one row. It never separates
+two controls, two rows or two groups. Some older uses do not follow this
+limit yet: the 2 px gap between the rows of the sidebar tree, the folder tree
+and the task navigation, and the 2 px inset of some compact controls and
+badges. The lint does not check the role of the step, so a later change moves
+these uses to the related step or to a named token.
 
 A value that cannot sit on the scale is a named `--spacing-*` token in
 `apps/web/src/tailwind.css`, with the reason in a comment directly above it.
@@ -116,6 +124,10 @@ the parent gap alone sets the space around it. The checkbox label uses `py-1`
 and `-my-1` (a 28 px target) for a fine pointer, and `py-touch-row` and
 `-my-touch-row` (a 44 px target) for a coarse pointer.
 
+Two or more checkboxes that stand one above the other go in a
+`CheckboxStack`. Its gap is the field gap (12 px) for a fine pointer and
+24 px for a coarse pointer, so two 44 px touch targets do not overlap.
+
 ### S5. An action group
 
 A primary and a secondary action are one group. `ActionGroup` stacks them with
@@ -162,6 +174,8 @@ The scale check of the props of a layout primitive is the TypeScript type
   "Send link".
 - The checkbox label takes back its padding (S4). This changes every checkbox
   row: sign-in, sign-up, invitation and password reset.
+- The 2 checkboxes of sign-up and invitation stand in a `CheckboxStack`, 24 px
+  apart under a coarse pointer.
 - A list row uses 8 px block padding (36 px row) instead of 9 px, so it
   matches the coarse list row of `spacing.ts`.
 - A code span uses 4 px inline padding and the 1 px hairline block padding,
@@ -172,11 +186,9 @@ The scale check of the props of a layout primitive is the TypeScript type
 - The command palette draws a group edge inside a wrapper with top padding,
   and the format toolbar puts its end space on its frame.
 
-## Open questions
+## Decisions on the open questions
 
-1. Under a coarse pointer, two checkbox rows 12 px apart have 44 px targets
-   that overlap by 12 px. Each target still keeps 32 px of its own, more than
-   the 24 px of WCAG 2.5.8. Do we want a 24 px field gap between two checkbox
-   rows on a phone instead?
-2. The 2 px step is half of the base step. Carbon and Atlassian keep it. Keep
-   it, or replace its uses with 4 px?
+1. Stacked checkboxes use a 24 px gap under a coarse pointer, so their 44 px
+   targets do not overlap. A fine pointer keeps the field gap (S4).
+2. The 2 px step stays, as in Carbon (`$spacing-01`), only for a tight icon and
+   text pair (S1).

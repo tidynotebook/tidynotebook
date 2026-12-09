@@ -2,6 +2,7 @@ import { joinedWorkspaceState } from '../../shell/workspace-invites.ts';
 import {
   Form,
   ActionGroup,
+  CheckboxStack,
   Stack,
   Inset,
   Button,
@@ -280,24 +281,26 @@ export function AcceptForm({
             required
             onChange={setConfirmation}
           />
-          <Inset as="div">
-            <Checkbox
-              id="invite-reveal"
-              label="Show the password"
-              checked={reveal}
-              onChange={setReveal}
-            />
-          </Inset>
-          {documents === null ? null : (
+          <CheckboxStack>
             <Inset as="div">
               <Checkbox
-                id="invite-consent"
-                label={<ConsentLabel documents={documents} />}
-                checked={accepted}
-                onChange={setAccepted}
+                id="invite-reveal"
+                label="Show the password"
+                checked={reveal}
+                onChange={setReveal}
               />
             </Inset>
-          )}
+            {documents === null ? null : (
+              <Inset as="div">
+                <Checkbox
+                  id="invite-consent"
+                  label={<ConsentLabel documents={documents} />}
+                  checked={accepted}
+                  onChange={setAccepted}
+                />
+              </Inset>
+            )}
+          </CheckboxStack>
           {error === '' ? null : <Notice tone="problem" message={error} />}
         </Stack>
         <ActionGroup>
