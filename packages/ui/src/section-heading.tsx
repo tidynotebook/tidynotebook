@@ -35,7 +35,7 @@ export function SectionHeading({
   );
 }
 const pillTones = {
-  neutral: 'bg-hover text-muted',
+  neutral: 'bg-hover text-muted row-hover-text',
   accent: 'bg-accent-surface text-strong',
   success: 'bg-success-surface text-strong',
   danger: 'bg-danger-surface text-strong',

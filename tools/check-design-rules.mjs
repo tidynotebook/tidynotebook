@@ -46,6 +46,10 @@
  * - `faded-control`: an opacity utility between none and all, outside
  *   `packages/ui/src/motion.ts`. A faded control makes a colour that no
  *   contrast rule holds, so a disabled control takes the muted text instead.
+ * - `muted-on-hover`: a resting `bg-hover` fill with `text-muted` and no
+ *   `row-hover-text`. Inside a raised card or an overlay, `bg-hover` is a
+ *   darker fill, and only the derived muted text of `row-hover-text` keeps
+ *   4.5 to 1 on it.
  * - `raw-motion`: a transition, a duration, or an easing utility outside
  *   `packages/ui/src/motion.ts`, which is the one motion scale of decision
  *   0054.
@@ -244,6 +248,9 @@ const colourFilter =
 const fadedOpacity = /(?:^|[\s:])(opacity-(?:[1-9]\d?|0\.\d+))(?![\w-])/;
 const motionUtility =
   /(?:^|[\s:])((?:transition(?:-[a-z]+)?|duration-[a-z0-9]+|ease-[a-z]+))(?![\w-])/g;
+const restingHover = /(?:^|\s)bg-hover(?![\w-])/;
+const restingMuted = /(?:^|\s)text-muted(?![\w-])/;
+const rowHoverText = /(?:^|\s)row-hover-text(?![\w-])/;
 const markdownSuffix = /\.md\b/;
 /** A `<style>` element, as a document or a string of markup writes one. */
 const styleElement = /<style\b/i;
@@ -384,6 +391,14 @@ export const textRules = {
     const found = fadedOpacity.exec(checked);
     return found
       ? `Opacity utility ${found[1]} makes a colour that no contrast rule holds. A disabled control takes text-muted.`
+      : null;
+  },
+  /** @param {string} text @returns {string | null} */
+  'muted-on-hover'(text) {
+    return restingHover.test(text) &&
+      restingMuted.test(text) &&
+      !rowHoverText.test(text)
+      ? 'Muted text on a bg-hover fill takes row-hover-text, so it keeps its contrast in a raised card and an overlay.'
       : null;
   },
   /** @param {string} text @param {string} path @returns {string | null} */
