@@ -27,9 +27,15 @@ export const firstScreenCeilingBytes = Math.floor(0.62 * 1024 * 1024);
 // 2026-12-10: 256 more bytes. Approved 2026-12-10 by the orchestrator for the
 // owner: neutral Pill AA contrast (core PR 915). The build measures 320809
 // bytes, leaving 215 bytes at 321024. Measurement and ceiling stay unchanged.
+// 2026-12-10: the start files merge the static imports of the entry
+// into one application chunk and one library chunk, so fewer files are each
+// compressed alone. The same code measures 301788 bytes for Notes and
+// 307268 bytes for Tasks (was 320809). The budget goes down to 308224, the
+// next KiB with a margin of about 1 KiB (956 bytes). Measurement and ceiling
+// stay unchanged.
 export const firstScreenBudgetBytes = Math.min(
   firstScreenCeilingBytes,
-  321_024,
+  308_224,
 );
 export function withinFirstScreenBudget(bytes: number): boolean {
   return (
