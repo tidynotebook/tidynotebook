@@ -3,10 +3,10 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
-  "packageManager": "pnpm@12.25.1",
+  "packageManager": "pnpm@12.26.0",
   "engines": {
     "node": "26.14.0",
-    "pnpm": "12.25.1"
+    "pnpm": "12.26.0"
   },
   "scripts": {
     "versions:check": "node tools/check-versions.mjs",
@@ -71,15 +71,15 @@
     "@types/react-dom": "catalog:",
     "@types/ws": "catalog:",
     "agent-browser": "0.45.0",
-    "fake-indexeddb": "6.2.8",
+    "fake-indexeddb": "6.2.9",
     "fastify": "catalog:",
     "happy-dom": "21.0.4",
-    "oxc-parser": "0.161.0",
-    "oxlint": "1.96.0",
+    "oxc-parser": "0.162.0",
+    "oxlint": "1.97.0",
     "oxlint-tsgolint": "7.0.2009",
     "pg": "catalog:",
     "playwright-core": "1.65.2",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-router": "catalog:",
