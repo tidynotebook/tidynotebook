@@ -55,6 +55,21 @@ import {
 const editorEngine =
   /[\\/]node_modules[\\/](?:@codemirror[\\/](?:autocomplete|commands|lang-markdown|lang-yaml|language|search|state|view)|style-mod|w3c-keyname|crelt)[\\/]/;
 
+/**
+ * Matches the script modules of the application and the workspace packages.
+ * A stylesheet stays with the entry, so the build keeps the name `main` for
+ * the stylesheet of the application, and a published page, which takes every
+ * stylesheet in the order of its name, keeps the same cascade.
+ */
+const startModule =
+  /[\\/](?:apps[\\/]web[\\/]src|packages[\\/][^\\/]+[\\/]dist)[\\/][^?]*\.(?:js|tsx?)$/;
+
+/** Matches the script modules of the libraries. */
+const startLibrary = /[\\/]node_modules[\\/][^?]*\.[cm]?js$/;
+
+/** The module that `index.html` loads, which keeps the `main` chunk. */
+const entryModule = '/src/main.tsx';
+
 /** The built location of the diagram frame, matching the development path. */
 const framePath = 'src/diagram/frame.html';
 
@@ -484,6 +499,24 @@ export default defineConfig(({ command }) => ({
             {
               name: 'ui-frame',
               test: /\/packages\/ui\/dist\/(?:controls|control-classes|layout|layout-classes|primitives|frame-classes|frame-side|icons|motion|loading|notice|menu|dialog|application-content|typography|overlay-position)\.js$/,
+            },
+            // Every start loads the static imports of the entry, so one file
+            // for the libraries and one for the application code cost no
+            // route more bytes. Each file is compressed alone, and the many
+            // small files of the automatic split cost about 13 KiB of gzip.
+            // The entry stays in `main`, and no library imports application
+            // code, so the start files import no chunk that imports them.
+            {
+              name: 'start-libraries',
+              tags: ['$initial'],
+              test: startLibrary,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'start',
+              tags: ['$initial'],
+              test: (id) => startModule.test(id) && !id.endsWith(entryModule),
+              includeDependenciesRecursively: false,
             },
           ],
         },
