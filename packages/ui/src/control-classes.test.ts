@@ -889,6 +889,14 @@ await test('a checkbox takes back the padding of its larger target', () => {
   }
 });
 
+await test('a checkbox row adds no descender space under it', () => {
+  // An inline-level label in a block wrapper sits on a line box. On the
+  // baseline, the descender space of that line adds 3 px under the row.
+  const label = checkboxClassNames().label.split(' ');
+  assert.ok(label.includes('inline-flex'));
+  assert.ok(label.includes('align-top'));
+});
+
 await test('a menu is a raised card with the menu radius and the overlay step', () => {
   const surface = menuSurfaceClassName().split(' ');
   for (const part of [
