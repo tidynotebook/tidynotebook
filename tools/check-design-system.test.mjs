@@ -142,3 +142,103 @@ await test('template spacing reads raw text while general rules read cooked text
   const raw = scanFile('apps/web/src/example.ts', 'const x = `p-5`;');
   assert.ok(raw.spacing.some((i) => i.rule === 'feature-spacing'));
 });
+await test('every scanned source keeps spacing on the scale', () => {
+  const rules = (/** @type {string} */ path, /** @type {string} */ source) =>
+    inspectDesignSource(path, source).map((i) => i.rule);
+  assert.deepEqual(
+    rules('apps/docs/src/example.ts', 'const x="gap-1.5 pl-5";'),
+    ['spacing-scale', 'spacing-scale'],
+  );
+  assert.deepEqual(
+    rules('apps/docs/src/example.ts', 'const x="gap-2 pt-20 [&_h2]:mt-10";'),
+    [],
+  );
+  assert.deepEqual(
+    rules('packages/editor/src/example.ts', 'const x="px-px";'),
+    ['spacing-scale'],
+  );
+  assert.deepEqual(
+    rules(
+      'packages/editor/src/example.ts',
+      "const x={padding:'1px 4px', margin:'0px', paddingBlock:'calc(var(--spacing) * 1.5)', paddingInline:'var(--spacing)'};",
+    ),
+    ['spacing-scale', 'spacing-scale', 'spacing-scale'],
+  );
+});
+await test('a component has no outer margin outside rendered Markdown', () => {
+  const rules = (/** @type {string} */ path, /** @type {string} */ source) =>
+    inspectDesignSource(path, source).map((i) => i.rule);
+  assert.deepEqual(rules('packages/ui/src/example.ts', 'const x="mt-2";'), [
+    'outer-margin',
+  ]);
+  assert.deepEqual(rules('apps/docs/src/example.ts', 'const x="mb-6";'), [
+    'outer-margin',
+  ]);
+  assert.deepEqual(
+    rules(
+      'apps/docs/src/example.ts',
+      'const x="m-0 mx-auto -mx-2 [&_p]:my-4 content-pre:my-0 [&>:last-child]:mb-0!";',
+    ),
+    [],
+  );
+  assert.deepEqual(rules('apps/docs/src/example.ts', 'const x="p-5!";'), [
+    'spacing-scale',
+  ]);
+});
+await test('a gap container takes no child margin', () => {
+  const issues = inspectDesignSource(
+    'packages/ui/src/example.tsx',
+    'const x=<div className="flex gap-2"><span className="-mx-2"/></div>;const y=<Stack gap={2}><span className="-ms-1"/></Stack>;',
+  ).filter((i) => i.rule === 'gap-and-margin');
+  assert.equal(issues.length, 2);
+});
+await test('two actions in a row form one action group', () => {
+  const rules = (/** @type {string} */ source) =>
+    inspectDesignSource('apps/web/src/example.tsx', source)
+      .map((i) => i.rule)
+      .filter((rule) => rule === 'action-group');
+  assert.deepEqual(
+    rules(
+      'const x=<Stack><Button>A</Button><Link className={buttonClassName({})} to="/">B</Link></Stack>;',
+    ),
+    ['action-group'],
+  );
+  assert.deepEqual(
+    rules(
+      'const x=<Stack><ActionGroup><Button>A</Button><Button>B</Button></ActionGroup><DialogFooter><Button>A</Button><Button>B</Button></DialogFooter></Stack>;',
+    ),
+    [],
+  );
+  assert.deepEqual(
+    rules(
+      'const x=<AuthFrame><Form><Button type="submit">A</Button></Form><Link className={buttonClassName({})} to="/">B</Link></AuthFrame>;',
+    ),
+    ['action-group'],
+  );
+});
+await test('a spacing token off the grid states its reason', async () => {
+  const { spacingStandardCss } = await import('./check-design-rules.mjs');
+  /** @type {string[]} */
+  const found = [];
+  spacingStandardCss(
+    'apps/web/src/tailwind.css',
+    [
+      '@theme {',
+      '  --spacing-a: 2.75rem;',
+      '  --spacing-b: calc(1.5 * var(--spacing));',
+      '  /* An optical offset. */',
+      '  --spacing-c: 1px;',
+      '  --spacing-d: calc(var(--spacing-a) - 2 * var(--spacing));',
+      '  --spacing-e: 0.5625rem;',
+      '}',
+      '.x { padding: 6px; margin-block: 1em; gap: --spacing(5); }',
+    ].join('\n'),
+    (rule, match) => found.push(`${rule} ${match}`),
+  );
+  assert.deepEqual(found, [
+    'spacing-scale padding: 6px',
+    'spacing-scale gap: --spacing(5)',
+    'spacing-token-reason spacing-b',
+    'spacing-token-reason spacing-e',
+  ]);
+});
