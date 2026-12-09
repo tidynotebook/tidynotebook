@@ -7,6 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.38.1 - 2026-12-09
+
+### Fixed
+
+- The scheduled archive cleanup no longer skips the old import uploads of a workspace. Each sweep recorded its uploads at the same time, and a record could miss the workspace lock that the record before it still held. The cleanup then did not check that upload in that sweep. The sweep now records its uploads one at a time. ([PR 907](https://github.com/tidynotebook/tidynotebook/pull/907))
+
 ## 0.38.0 - 2026-12-09
 
 ### Added
