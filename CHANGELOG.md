@@ -7,6 +7,19 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.38.0 - 2026-12-09
+
+### Added
+
+- Add the shortcut Cmd or Ctrl + Shift + \\, a command palette entry and a header button at all widths to show or hide the task side panel. ([PR 903](https://github.com/tidynotebook/tidynotebook/pull/903))
+- Add the primitives `ActionGroup` and `CheckboxStack` to `@notesapp/ui`, and lint rules in `pnpm lint` that refuse spacing off the 4 px scale, a positive outer margin on a component, a child margin in a gap container and two actions outside an action container. ([PR 902](https://github.com/tidynotebook/tidynotebook/pull/902))
+
+### Changed
+
+- A click on a task opens its editor in the row, and the task side panel no longer covers it. The panel shows only the repeat rule, the reminders and the source link. The panel stays open when the free width is wide, opens for one screen at a medium width, and is a half-height sheet on a phone. The row editor saves a picker change at once and text on blur or after a short pause, with no Save or Cancel. Repeat is set in the panel; typed repeat words in quick add still work. ([PR 903](https://github.com/tidynotebook/tidynotebook/pull/903))
+- Remove the task details dialog on phones and the title and description fields of the task side panel. ([PR 903](https://github.com/tidynotebook/tidynotebook/pull/903))
+- Put all spacing on one 4 px scale with proximity tiers: 4 px for a title and its description, 8 px for related items, 12 px between fields and 16 or 24 px between sections. Actions in a row stand 8 px apart in one group. Stacked checkboxes on a touch screen stand 24 px apart, so their touch targets do not overlap. Note list rows are 2 px shorter with a fine pointer. ([PR 902](https://github.com/tidynotebook/tidynotebook/pull/902))
+
 ## 0.37.0 - 2026-12-09
 
 ### Added
