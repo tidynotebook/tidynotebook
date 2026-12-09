@@ -961,8 +961,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/api-contract
       '@redocly/cli':
-        specifier: 2.86.0
-        version: 2.86.0
+        specifier: 2.88.0
+        version: 2.88.0
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -2434,8 +2434,8 @@ packages:
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
 
-  '@redocly/cli@2.86.0':
-    resolution: {integrity: sha512-Nqe9BVBCpPgA+QS6DlSHEhKeuspq0nwgsR5PqWcqOYCBOJW07oM0q+ds33mH4Y+JqKa/ieYyBrjcgLKIYMuDWA==}
+  '@redocly/cli@2.88.0':
+    resolution: {integrity: sha512-Rto7RP7xsSkF9sYgnk8guexZ0e+nhKv9nwe04t4mIffQkxz9Dv4X1fgxwdk4FGTdassBrD2Hr+aFHvor74YfFg==}
     engines: {node: '>=22.12.0 || >=20.19.0 <21.0.0', npm: '>=10'}
     hasBin: true
 
@@ -6211,7 +6211,7 @@ snapshots:
 
   '@pinojs/redact@0.4.0': {}
 
-  '@redocly/cli@2.86.0': {}
+  '@redocly/cli@2.88.0': {}
 
   '@remix-run/route-pattern@0.22.1': {}
 
