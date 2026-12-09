@@ -89,6 +89,8 @@ export const postHogEuHost = 'https://eu.i.posthog.com';
 
 export type PostHogOptions = {
   readonly projectKey: string;
+  /** Marks each event with the deployment that sent it. */
+  readonly environment?: string;
   readonly post?: JsonPost;
   readonly timeoutMs?: number;
 };
@@ -116,6 +118,9 @@ export function postHogSink(options: PostHogOptions): AnalyticsSink {
             distinct_id: event.distinctId,
             $geoip_disable: true,
             $lib: 'tidynotebook-server',
+            ...(options.environment === undefined
+              ? {}
+              : { environment: options.environment }),
           },
         })),
       });

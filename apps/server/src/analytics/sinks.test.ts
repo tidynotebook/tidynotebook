@@ -43,6 +43,38 @@ await test('the PostHog sink posts one batch with GeoIP off', async () => {
   ]);
 });
 
+await test('the PostHog sink marks each event with the environment it names', async () => {
+  const bodies: unknown[] = [];
+  const sink = postHogSink({
+    projectKey: 'phc_test',
+    environment: 'staging',
+    post: (_url, body) => {
+      bodies.push(JSON.parse(body));
+      return Promise.resolve(200);
+    },
+  });
+  await sink.send([event]);
+  assert.deepEqual(bodies, [
+    {
+      api_key: 'phc_test',
+      batch: [
+        {
+          event: 'account.signed_in',
+          uuid: event.uuid,
+          timestamp: event.timestamp,
+          properties: {
+            feature: 'account',
+            distinct_id: 'pseudonym',
+            $geoip_disable: true,
+            $lib: 'tidynotebook-server',
+            environment: 'staging',
+          },
+        },
+      ],
+    },
+  ]);
+});
+
 await test('a failed answer says whether the batch can be sent again', async () => {
   const cases: readonly [number, boolean][] = [
     [429, true],

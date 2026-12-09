@@ -25,6 +25,9 @@ export function createAnalytics(
       ? logSink(dependencies.logger)
       : postHogSink({
           projectKey: config.projectKey,
+          ...(config.environment === undefined
+            ? {}
+            : { environment: config.environment }),
           ...(dependencies.post === undefined
             ? {}
             : { post: dependencies.post }),

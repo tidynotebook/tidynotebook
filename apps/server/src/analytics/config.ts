@@ -34,9 +34,17 @@ export type AnalyticsConfig =
       readonly policy: AnalyticsPolicy;
       readonly idKey: string;
       readonly projectKey: string;
+      /** The name that marks each event of this deployment, when set. */
+      readonly environment?: string;
     };
 
 export const analyticsOff: AnalyticsConfig = Object.freeze({ sink: 'off' });
+
+/**
+ * The name of a deployment, such as `staging`. Each event of the PostHog sink
+ * holds it, so one project can keep the events of two deployments apart.
+ */
+const environmentPattern = /^[a-z][a-z0-9-]{0,31}$/;
 
 /** A pseudonym key shorter than this can be guessed by a search. */
 export const minAnalyticsIdKeyLength = 32;
@@ -49,6 +57,7 @@ export const analyticsVariables = [
   'NOTESAPP_ANALYTICS_HOSTED_ORIGIN',
   'NOTESAPP_ANALYTICS_POSTHOG_KEY',
   'NOTESAPP_ANALYTICS_ID_KEY',
+  'NOTESAPP_ANALYTICS_ENVIRONMENT',
 ] as const;
 
 export type AnalyticsEnvironment = Partial<
@@ -69,6 +78,7 @@ export const analyticsSchemaProperties = {
   // describes it.
   NOTESAPP_ANALYTICS_POSTHOG_KEY: { type: 'string' },
   NOTESAPP_ANALYTICS_ID_KEY: { type: 'string' },
+  NOTESAPP_ANALYTICS_ENVIRONMENT: { type: 'string', maxLength: 1024 },
 } as const;
 
 export type AnalyticsRead =
@@ -125,6 +135,7 @@ export function readAnalyticsConfig(
       `${sources.idKey}: analytics needs a pseudonym key of ${String(minAnalyticsIdKeyLength)} to 512 characters with no space, so no account id leaves the server.`,
     );
   let projectKey: string | undefined;
+  let environment = '';
   if (sink === 'posthog') {
     if (raw.NOTESAPP_ANALYTICS_HOSTED !== 'true')
       issues.push(
@@ -147,6 +158,11 @@ export function readAnalyticsConfig(
       issues.push(
         `${sources.projectKey}: the PostHog sink needs the project API key, up to 256 characters with no space.`,
       );
+    environment = raw.NOTESAPP_ANALYTICS_ENVIRONMENT ?? '';
+    if (environment !== '' && !environmentPattern.test(environment))
+      issues.push(
+        'NOTESAPP_ANALYTICS_ENVIRONMENT: use 1 to 32 lowercase letters, digits and hyphens that start with a letter, such as staging, or leave it empty.',
+      );
   }
   if (issues.length > 0 || idKey === undefined || !disabled.ok)
     return { ok: false, issues };
@@ -156,5 +172,14 @@ export function readAnalyticsConfig(
   };
   if (sink === 'log') return { ok: true, config: { sink, policy, idKey } };
   if (projectKey === undefined) return { ok: false, issues };
-  return { ok: true, config: { sink, policy, idKey, projectKey } };
+  return {
+    ok: true,
+    config: {
+      sink,
+      policy,
+      idKey,
+      projectKey,
+      ...(environment === '' ? {} : { environment }),
+    },
+  };
 }

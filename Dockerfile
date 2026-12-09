@@ -5,7 +5,7 @@ FROM node:26.14.0-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c4423
 FROM base AS builder
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN npm install -g --ignore-scripts pnpm@12.25.1
+RUN npm install -g --ignore-scripts pnpm@12.26.0
 WORKDIR /app
 COPY pnpm-lock.yaml pnpm-workspace.yaml .npmrc .pnpmfile.cjs ./
 COPY patches ./patches

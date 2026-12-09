@@ -114,11 +114,13 @@ await test('the modal groups its sections as the wireframe does, with no Sign ou
     ['start-view', 'task-time-zone'],
   );
   assert.equal(settingsPageForAnchor('#task-time-zone-heading'), 'general');
-  // Delete account is in the Danger zone of Account.
+  // Delete account is in the Danger zone of Account, after the choice of
+  // usage analytics.
   assert.deepEqual(
     settingsPages.find((page) => page.path === 'account')?.sections,
-    ['profile', 'account', 'remove-account'],
+    ['profile', 'account', 'usage-analytics', 'remove-account'],
   );
+  assert.equal(settingsPageForAnchor('#usage-analytics-heading'), 'account');
   for (const page of settingsPages) {
     if (page.path === 'mail')
       assert.equal(

@@ -41,6 +41,9 @@ event and answers for its meaning: `core`, `web` or `billing`.
    this sink. The hosted service
    adds `docker/compose.analytics-posthog.yaml` and puts the project API key
    in the file `analytics_posthog_key`.
+   Optional: set `NOTESAPP_ANALYTICS_ENVIRONMENT` to a name such as
+   `staging`. The PostHog sink adds it to each event as the property
+   `environment`, so one project can keep two deployments apart.
 4. Optional: set `NOTESAPP_ANALYTICS_MIN_PRIORITY` or
    `NOTESAPP_ANALYTICS_DISABLED_EVENTS` to send fewer events.
 5. Restart the server.
