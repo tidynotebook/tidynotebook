@@ -7,6 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.38.4 - 2026-12-10
+
+### Changed
+
+- The first screen of the web app now downloads about 13.5 KB less compressed JavaScript. The build put the modules that every start loads into many small files, and each file was compressed alone. The build now puts these modules into one file for the application and one file for the libraries. The app loads the same code and shows the same screens. The first-screen budget of the build is now 308,224 gzip bytes (was 321,024). ([PR 918](https://github.com/tidynotebook/tidynotebook/pull/918))
+
 ## 0.38.3 - 2026-12-10
 
 ### Fixed
