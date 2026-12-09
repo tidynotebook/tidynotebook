@@ -62,13 +62,17 @@ keyboard test needs at least one note and a folder in the workspace.
 
 Use a signed-in agent-browser session and a disposable workspace.
 `task-input.ts` checks the task composer, keyboard input and saved dates
-and priorities. `ntfy-settings.ts` checks topic suggestions, saving a
-channel, editing it and restoring focus.
+and priorities. `task-side-panel.ts` checks the task side panel at 1280,
+1000, 820 and 390 px: the bands, the stored choice in the wide band only,
+the order of Escape, focus after More details and after a mark, a deep link,
+a touch tap and the deletion of the selected task. `ntfy-settings.ts` checks
+topic suggestions, saving a channel, editing it and restoring focus.
 
 ```sh
 export BROWSER_TEST_SESSION=task-review
 export TASK_WORKSPACE_ID=workspace-id
 node tests/browser/task-input.ts
+node tests/browser/task-side-panel.ts
 node tests/browser/ntfy-settings.ts
 ```
 

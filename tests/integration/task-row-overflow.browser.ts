@@ -130,7 +130,7 @@ await test('long task text stays in the list column', async (t) => {
       const main = document.querySelector('main');
       const row = main.querySelector('[data-task-row]');
       const list = row.closest('section');
-      const text = row.querySelector('[data-task-list-row]').firstElementChild;
+      const text = row.children[1];
       const [title, description] = text.children;
       const source = Array.from(text.querySelectorAll('span')).find(
         node => node.textContent === ${JSON.stringify(hostname)}

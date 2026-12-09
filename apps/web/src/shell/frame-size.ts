@@ -57,3 +57,64 @@ export function framePlacement(
     frame - (drawer || leftHidden ? 0 : left) - right < measureWithGutters;
   return { drawer, overlay };
 }
+
+/**
+ * How the side panel shows at the width of the frame. `wide` docks it beside
+ * the page and the left sidebar as they are. `medium` docks it only when a
+ * person opens it, and the left sidebar steps aside while it is open. `sheet`
+ * opens it as a sheet over the lower part of the page.
+ */
+export type SideBand = 'wide' | 'medium' | 'sheet';
+
+/** The narrowest column that a task list keeps, with its gutters. */
+export const taskListMinimum = 520;
+
+/**
+ * The band of the side panel. The free main width counts the left sidebar as
+ * it is, open or hidden. A frame whose left sidebar is a drawer is short, so
+ * it is never wide.
+ */
+export function sideBand(
+  frame: number,
+  minimum: number,
+  left: number,
+  right: number,
+  leftHidden: boolean,
+  drawer: boolean,
+): SideBand {
+  if (!drawer && frame - (leftHidden ? 0 : left) - right >= minimum)
+    return 'wide';
+  if (frame - right >= minimum) return 'medium';
+  return 'sheet';
+}
+
+/**
+ * Whether the side panel shows. Only the wide band reads the device
+ * preference. A shorter band starts collapsed and shows the panel only while
+ * a person has opened it on this screen.
+ */
+export function sidePanelShown(
+  band: SideBand,
+  saved: PanelSize,
+  openedHere: boolean,
+): boolean {
+  return band === 'wide' ? !saved.collapsed : openedHere;
+}
+
+/**
+ * The result of the show or hide control. The wide band stores the choice on
+ * the device. A shorter band changes the open state of this screen only, so a
+ * short window never opens the panel by surprise later.
+ */
+export function toggleSidePanel(
+  band: SideBand,
+  saved: PanelSize,
+  openedHere: boolean,
+): { readonly store: PanelSize | null; readonly openedHere: boolean } {
+  if (band === 'wide')
+    return {
+      store: { ...saved, collapsed: !saved.collapsed },
+      openedHere: false,
+    };
+  return { store: null, openedHere: !openedHere };
+}

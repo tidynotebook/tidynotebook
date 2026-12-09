@@ -68,7 +68,7 @@ export function FrameSeparator({
       tabIndex={0}
       aria-orientation="vertical"
       aria-controls={controls}
-      aria-label={edge === 'left' ? 'Sidebar width' : 'Side region width'}
+      aria-label={edge === 'left' ? 'Sidebar width' : 'Side panel width'}
       aria-valuemin={limits.min}
       aria-valuemax={limits.max}
       aria-valuenow={size.width}

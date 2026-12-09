@@ -1,4 +1,4 @@
-import type { MouseEventHandler } from 'react';
+import type { MouseEvent, MouseEventHandler, ReactNode } from 'react';
 import {
   BellIcon,
   CalendarIcon,
@@ -9,6 +9,7 @@ import {
   PriorityMark,
   taskBoxClassName,
   taskCheckTargetClassName,
+  taskMarkClassName,
 } from '@notesapp/ui';
 import {
   taskDueState,
@@ -111,6 +112,98 @@ export function repeatLabel(rule: RepeatRule, compact = false) {
   }
 }
 
+/** A field that only the side panel edits. */
+export type TaskPanelField = 'repeat' | 'reminders' | 'source';
+
+/** The id of the side panel field that a mark moves the focus to. */
+export function taskPanelFieldId(field: TaskPanelField) {
+  return 'task-panel-' + field;
+}
+
+/**
+ * The mark of a side panel field in a row or in the editor. With `open` it is
+ * a button that shows the field in the side panel, else it is text.
+ */
+function PanelMark({
+  field,
+  label,
+  open,
+  children,
+}: {
+  field: TaskPanelField;
+  label: string;
+  open: ((field: TaskPanelField, opener: HTMLElement) => void) | undefined;
+  children: ReactNode;
+}) {
+  if (!open)
+    return (
+      <Inline as="span" gap={1} aria-label={label} className="min-w-0">
+        {children}
+      </Inline>
+    );
+  return (
+    <button
+      type="button"
+      aria-label={label + '. Show in the side panel'}
+      className={taskMarkClassName()}
+      onClick={(event: MouseEvent<HTMLButtonElement>) =>
+        open(field, event.currentTarget)
+      }
+    >
+      {children}
+    </button>
+  );
+}
+
+/** The marks of the fields that only the side panel edits. */
+export function TaskPanelMarks({
+  task,
+  open,
+}: {
+  task: Pick<Task, 'reminders' | 'repeat' | 'source'>;
+  open?: ((field: TaskPanelField, opener: HTMLElement) => void) | undefined;
+}) {
+  const source = sourceAddress(task.source?.url);
+  return (
+    <>
+      {!!task.reminders.length && (
+        <PanelMark
+          field="reminders"
+          open={open}
+          label={
+            task.reminders.length === 1
+              ? '1 reminder'
+              : String(task.reminders.length) + ' reminders'
+          }
+        >
+          <BellIcon className="size-icon-property shrink-0" />
+          {task.reminders.length}
+        </PanelMark>
+      )}
+      {task.repeat && (
+        <PanelMark
+          field="repeat"
+          open={open}
+          label={'Repeat, ' + repeatLabel(task.repeat)}
+        >
+          <RepeatIcon className="size-icon-property shrink-0" />
+          {repeatLabel(task.repeat)}
+        </PanelMark>
+      )}
+      {source && (
+        <PanelMark
+          field="source"
+          open={open}
+          label={'Source, ' + sourceHost(source)}
+        >
+          <LinkIcon className="size-icon-property shrink-0" />
+          <span className="truncate">{sourceHost(source)}</span>
+        </PanelMark>
+      )}
+    </>
+  );
+}
+
 export function TaskFacts({
   task,
   now,
@@ -119,7 +212,10 @@ export function TaskFacts({
   overdueGroup,
   workspace,
   completion,
+  openPanel,
 }: {
+  openPanel?:
+    ((field: TaskPanelField, opener: HTMLElement) => void) | undefined;
   task: Task;
   now: number;
   zone: string;
@@ -130,7 +226,6 @@ export function TaskFacts({
 }) {
   const due = completion ? completion.due : task.due;
   const state = completion ? undefined : taskDueState(task, now, zone);
-  const source = sourceAddress(task.source?.url);
   return (
     <Inline gap={2} wrap className="text-secondary text-muted">
       {task.priority !== 4 && (
@@ -157,32 +252,7 @@ export function TaskFacts({
           </span>
         </Inline>
       )}
-      {!!task.reminders.length && (
-        <Inline
-          as="span"
-          gap={1}
-          aria-label={
-            task.reminders.length === 1
-              ? '1 reminder'
-              : String(task.reminders.length) + ' reminders'
-          }
-        >
-          <BellIcon className="size-icon-property shrink-0" />
-          {task.reminders.length}
-        </Inline>
-      )}
-      {task.repeat && (
-        <Inline as="span" gap={1}>
-          <RepeatIcon className="size-icon-property shrink-0" />
-          {repeatLabel(task.repeat)}
-        </Inline>
-      )}
-      {source && (
-        <Inline as="span" gap={1} className="min-w-0">
-          <LinkIcon className="size-icon-property shrink-0" />
-          <span className="truncate">{sourceHost(source)}</span>
-        </Inline>
-      )}
+      <TaskPanelMarks task={task} open={openPanel} />
       {workspace && <span className="min-w-0 truncate">{workspace}</span>}
     </Inline>
   );

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement, useState } from 'react';
 
-await test('the source link form returns focus to the row or to the task actions', async () => {
+await test('the source link form returns focus to its edit or add button', async () => {
   const browser = new Window({ url: 'http://localhost/' });
   const values = {
     window: browser,
@@ -68,7 +68,6 @@ await test('the source link form returns focus to the row or to the task actions
     assert.ok(found, name);
     return found;
   }
-  const actions = () => document.getElementById('actions');
   let escapesOutside = 0;
   const countEscape = (event: KeyboardEvent) => {
     if (event.key === 'Escape') escapesOutside += 1;
@@ -91,7 +90,7 @@ await test('the source link form returns focus to the row or to the task actions
     assert.equal(document.activeElement, container.querySelector('input'));
     await act(async () => button('Cancel').click());
     assert.equal(container.querySelector('input'), null);
-    assert.equal(document.activeElement, actions());
+    assert.equal(document.activeElement, button('Add source link'));
 
     await render(null, 2);
     const input = container.querySelector('input');
@@ -101,12 +100,12 @@ await test('the source link form returns focus to the row or to the task actions
     assert.ok(input.closest('[data-dialog-escape="local"]'));
     await escape(input);
     assert.equal(container.querySelector('input'), null);
-    assert.equal(document.activeElement, actions());
+    assert.equal(document.activeElement, button('Add source link'));
 
     await render(null, 3);
     await escape(button('Save'));
     assert.equal(container.querySelector('input'), null);
-    assert.equal(document.activeElement, actions());
+    assert.equal(document.activeElement, button('Add source link'));
     assert.equal(escapesOutside, 0);
 
     await act(async () => root.unmount());
@@ -126,9 +125,9 @@ await test('the source link form returns focus to the row or to the task actions
     await act(async () => button('Edit source link').click());
     await act(async () => button('Remove').click());
     assert.equal(container.querySelector('a'), null);
-    assert.equal(document.activeElement, actions());
+    assert.equal(document.activeElement, button('Add source link'));
     await act(async () => refresh?.());
-    assert.equal(document.activeElement, actions());
+    assert.equal(document.activeElement, button('Add source link'));
     await act(async () => second.unmount());
 
     const third = createRoot(container);
@@ -152,10 +151,10 @@ await test('the source link form returns focus to the row or to the task actions
     });
     await act(async () => button('Save').click());
     assert.equal(container.querySelector('a'), null);
-    assert.equal(document.activeElement, actions());
+    assert.equal(document.activeElement, button('Add source link'));
     await act(async () => refresh?.());
     assert.equal(container.querySelector('a'), null);
-    assert.equal(document.activeElement, actions());
+    assert.equal(document.activeElement, button('Add source link'));
     await act(async () => third.unmount());
   } finally {
     document.removeEventListener('keydown', countEscape);

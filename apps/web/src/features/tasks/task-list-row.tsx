@@ -1,23 +1,30 @@
-import { memo, type RefObject } from 'react';
+import { memo, useRef, type RefObject } from 'react';
 import type { Task, TaskCompletion } from '@notesapp/core';
 import type { TaskDirectoryMember } from '@notesapp/sync';
 import { Inline, Stack, rowClassName } from '@notesapp/ui';
 import { taskMemberName } from '../../lib/task-member-name.ts';
 import { TaskActionMenu } from './action-menu.tsx';
 import { TaskAvatar } from './task-avatar.tsx';
-import { TaskCheck, TaskFacts } from './task-facts.tsx';
+import { TaskCheck, TaskFacts, type TaskPanelField } from './task-facts.tsx';
+import { rowPressOpens } from './row-press.ts';
 
-type RowActions = {
-  focusTarget(button: HTMLElement, direction: number): HTMLButtonElement | null;
+export type RowActions = {
+  focusTarget(row: HTMLElement, direction: number): HTMLElement | null;
   complete(
     task: Task,
     completion: TaskCompletion | undefined,
-    trigger: HTMLButtonElement,
+    trigger: HTMLElement,
   ): Promise<boolean>;
-  open(task: Task, opener: HTMLButtonElement): void;
-  /** Whether the details open as a sheet over the list. */
-  opensSheet(): boolean;
+  /**
+   * Selects the task and opens its editor in the row when it is editable. A
+   * touch opens the editor with no on-screen keyboard.
+   */
+  open(task: Task, row: HTMLElement, touch: boolean): void;
   edit(task: Task): void;
+  /** Selects the task and shows one of its fields in the side panel. */
+  panel(task: Task, field: TaskPanelField, opener: HTMLElement): void;
+  /** Keeps the tab stop of the list on the row that last had the focus. */
+  focused(key: string): void;
   copy(task: Task, opener: Element | null): Promise<void>;
   trash(task: Task, opener: Element | null): Promise<void>;
 };
@@ -30,6 +37,7 @@ export const TaskListRow = memo(function TaskListRow({
   accountId,
   assignee,
   selected,
+  tabStop,
   canComplete,
   checking,
   readOnly,
@@ -47,6 +55,8 @@ export const TaskListRow = memo(function TaskListRow({
   accountId: string;
   assignee: TaskDirectoryMember | undefined;
   selected: boolean;
+  /** Whether the row is the one tab stop of the list. */
+  tabStop: boolean;
   canComplete: boolean;
   checking: boolean;
   readOnly: boolean;
@@ -59,16 +69,23 @@ export const TaskListRow = memo(function TaskListRow({
 }) {
   const assigneeName = taskMemberName(assignee?.name ?? 'Assigned member');
   const editable = !readOnly && !completion && task.state === 'open';
-  function change(trigger: HTMLButtonElement) {
+  const key = task.workspaceId + task.id;
+  const touch = useRef(false);
+  function change(trigger: HTMLElement) {
     if (canComplete) void actions.current.complete(task, completion, trigger);
   }
 
   return (
     <Inline
-      data-task-row={task.workspaceId + task.id}
+      role="listitem"
+      data-task-row={key}
+      data-task-list-row=""
+      id={completion && `task-completion-${completion.id}`}
+      aria-current={selected || undefined}
+      tabIndex={tabStop ? 0 : -1}
       gap={2}
       className={
-        'group/item has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus ' +
+        'group/item cursor-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ' +
         rowClassName({
           density: 'list',
           contentEdge: true,
@@ -76,6 +93,40 @@ export const TaskListRow = memo(function TaskListRow({
           current: selected,
         })
       }
+      onFocus={(event) => {
+        if (event.target === event.currentTarget)
+          actions.current.focused(completion?.id ?? key);
+      }}
+      onPointerDown={(event) => {
+        touch.current = event.pointerType === 'touch';
+      }}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          actions.current
+            .focusTarget(
+              event.currentTarget,
+              event.key === 'ArrowDown' ? 1 : -1,
+            )
+            ?.focus();
+        } else if (event.key === ' ' && !event.repeat) {
+          event.preventDefault();
+          change(event.currentTarget);
+        } else if ((event.key === 'F2' || event.key === 'Enter') && editable) {
+          event.preventDefault();
+          actions.current.edit(task);
+        } else if (event.key === 'Enter') {
+          event.preventDefault();
+          actions.current.open(task, event.currentTarget, false);
+        }
+      }}
+      onClick={(event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!rowPressOpens<Element>(target, event.currentTarget)) return;
+        actions.current.open(task, event.currentTarget, touch.current);
+        touch.current = false;
+      }}
     >
       <TaskCheck
         task={task}
@@ -84,58 +135,30 @@ export const TaskListRow = memo(function TaskListRow({
         disabled={!canComplete}
         change={(event) => change(event.currentTarget)}
       />
-      <button
-        type="button"
-        id={completion && `task-completion-${completion.id}`}
-        data-task-list-row=""
-        className="flex min-w-0 flex-1 self-stretch items-center text-left focus-visible:outline-none"
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            event.preventDefault();
-            actions.current
-              .focusTarget(
-                event.currentTarget,
-                event.key === 'ArrowDown' ? 1 : -1,
-              )
-              ?.focus();
-          } else if (event.key === ' ' && !event.repeat) {
-            event.preventDefault();
-            change(event.currentTarget);
-          } else if (event.key === 'F2' && editable) {
-            event.preventDefault();
-            actions.current.edit(task);
-          }
-        }}
-        onClick={(event) => {
-          if (event.detail > 1) return;
-          actions.current.open(task, event.currentTarget);
-        }}
-        onDoubleClick={() => {
-          // A sheet covers the row on a narrow screen, so edit there is in the actions menu.
-          if (editable && !actions.current.opensSheet())
-            actions.current.edit(task);
-        }}
-      >
-        <Stack gap={0.5} className="min-w-0">
-          <span className="overflow-hidden text-ellipsis text-body text-strong">
-            {task.title}
+      <Stack gap={0.5} className="min-w-0 flex-1 self-stretch justify-center">
+        <span className="overflow-hidden text-ellipsis text-body text-strong">
+          {task.title}
+        </span>
+        {task.description && (
+          <span className="truncate text-secondary text-muted">
+            {task.description}
           </span>
-          {task.description && (
-            <span className="truncate text-secondary text-muted">
-              {task.description}
-            </span>
-          )}
-          <TaskFacts
-            task={task}
-            completion={completion}
-            now={now}
-            zone={zone}
-            displayZone={displayZone}
-            overdueGroup={overdueGroup}
-            workspace={workspace}
-          />
-        </Stack>
-      </button>
+        )}
+        <TaskFacts
+          task={task}
+          completion={completion}
+          now={now}
+          zone={zone}
+          displayZone={displayZone}
+          overdueGroup={overdueGroup}
+          workspace={workspace}
+          openPanel={
+            completion
+              ? undefined
+              : (field, opener) => actions.current.panel(task, field, opener)
+          }
+        />
+      </Stack>
       {task.assigneeId && task.assigneeId !== accountId && (
         <span role="img" aria-label={assigneeName} data-tooltip={assigneeName}>
           <TaskAvatar name={assigneeName} slot={assignee?.colorSlot} />

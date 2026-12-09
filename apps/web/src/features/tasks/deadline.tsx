@@ -1,10 +1,4 @@
-import {
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react';
+import { useId, useRef, useState, type RefObject } from 'react';
 import {
   floatingTimeAt,
   isRepeatRule,
@@ -25,10 +19,8 @@ import {
 } from '@notesapp/ui';
 import { writableRepeat } from './input.ts';
 import { localDateOrder, useTaskParser } from './parser.ts';
-import { repeatLabel } from './task-facts.tsx';
 import { dayLabel, deadlineLabel } from './date-labels.ts';
 import { TaskCalendar } from './task-calendar.tsx';
-import { RepeatFields, repeatPreset } from './repeat-fields.tsx';
 
 type Deadline = { due: TaskDue | null; repeat: TaskRepeat | null };
 const shortWeekday = new Intl.DateTimeFormat(undefined, {
@@ -157,27 +149,7 @@ function DeadlineForm({
     setRule(value.repeat);
     setLine('');
   }
-  const [choosingRepeat, setChoosingRepeat] = useState(false);
-  const [custom, setCustom] = useState(false);
-  const repeatOpener = useRef<HTMLButtonElement>(null);
-  const repeatPanel = useRef<HTMLDivElement>(null);
-  const previousRepeat = useRef(false);
-  useLayoutEffect(() => {
-    if (choosingRepeat) {
-      (
-        repeatPanel.current?.querySelector<HTMLButtonElement>(
-          'button[aria-checked="true"]',
-        ) ?? repeatPanel.current?.querySelector('button')
-      )?.focus();
-    } else if (previousRepeat.current) repeatOpener.current?.focus();
-    previousRepeat.current = choosingRepeat;
-  }, [choosingRepeat]);
-  function changeRepeat(next: TaskRepeat | null) {
-    commitText();
-    if (next && !date) setDate(next.anchor);
-    setRule(next);
-  }
-  const actions = !choosingRepeat && (
+  const actions = (
     <>
       <Button
         variant="ghost"
@@ -200,143 +172,102 @@ function DeadlineForm({
       actions={actions}
       preserveSecondary
     >
-      {choosingRepeat ? (
-        <Stack ref={repeatPanel} gap={2}>
-          <h3 className="text-group">Repeat</h3>
-          <RepeatFields
-            date={date || floatingTimeAt(now, zone).date}
-            rule={value.repeat}
-            custom={custom}
-            setCustom={setCustom}
-            change={changeRepeat}
-            choose={(next) => {
-              changeRepeat(next);
-              setChoosingRepeat(false);
-            }}
-          />
-          <Button size="compact" onClick={() => setChoosingRepeat(false)}>
-            Back to deadline
-          </Button>
-        </Stack>
-      ) : (
-        <Stack
-          gap={2}
-          onKeyDown={(event) => {
-            if (
-              event.key === 'Enter' &&
-              event.target instanceof HTMLInputElement
-            ) {
-              event.preventDefault();
-              if (valid) save(value);
-            }
-          }}
-        >
-          <TextField
-            id={id + '-phrase'}
-            label="Deadline"
-            hideLabel={phone}
-            placeholder="Friday at 9am"
-            value={line}
-            onChange={setLine}
-            error={
-              parser && !validPhrase
-                ? 'Enter a date, time, or repeat rule.'
-                : undefined
-            }
-          />
-          {failed && (
-            <Notice message="Task input could not load. Use the date and time fields." />
-          )}
-          <Stack as="section" aria-label="Quick dates" gap={0}>
-            {['Today', 'Tomorrow', 'Next week'].map((day) => {
-              const candidate = parser
-                ?.parseTaskInput(day, context)
-                .parts.find((part) => part.kind === 'date');
-              const quickDate =
-                candidate?.kind === 'date' ? candidate.value : null;
-              const hint =
-                quickDate === null
-                  ? undefined
-                  : day === 'Next week'
-                    ? dayLabel(quickDate)
-                    : shortWeekday.format(new Date(quickDate + 'T12:00:00Z'));
-              return (
-                <ListRow
-                  key={day}
-                  as="button"
-                  density="menu"
-                  contentEdge
-                  label={<span>{day}</span>}
-                  value={hint}
-                  disabled={!quickDate}
-                  onClick={() => {
-                    if (!quickDate) return;
-                    commitText();
-                    setDate(quickDate);
-                  }}
-                />
-              );
-            })}
-          </Stack>
-          <TaskCalendar
-            now={now}
-            zone={zone}
-            date={date}
-            change={(next) => {
-              commitText();
-              setDate(next);
-            }}
-          />
-          <Inline gap={2} align="end">
-            <div className="min-w-0 flex-1">
-              <TextField
-                id={id + '-time'}
-                label="Time"
-                placeholder="HH:MM"
-                value={time}
-                onChange={(next) => {
+      <Stack
+        gap={2}
+        onKeyDown={(event) => {
+          if (
+            event.key === 'Enter' &&
+            event.target instanceof HTMLInputElement
+          ) {
+            event.preventDefault();
+            if (valid) save(value);
+          }
+        }}
+      >
+        <TextField
+          id={id + '-phrase'}
+          label="Deadline"
+          hideLabel={phone}
+          placeholder="Friday at 9am"
+          value={line}
+          onChange={setLine}
+          error={
+            parser && !validPhrase
+              ? 'Enter a date, time, or repeat rule.'
+              : undefined
+          }
+        />
+        {failed && (
+          <Notice message="Task input could not load. Use the date and time fields." />
+        )}
+        <Stack as="section" aria-label="Quick dates" gap={0}>
+          {['Today', 'Tomorrow', 'Next week'].map((day) => {
+            const candidate = parser
+              ?.parseTaskInput(day, context)
+              .parts.find((part) => part.kind === 'date');
+            const quickDate =
+              candidate?.kind === 'date' ? candidate.value : null;
+            const hint =
+              quickDate === null
+                ? undefined
+                : day === 'Next week'
+                  ? dayLabel(quickDate)
+                  : shortWeekday.format(new Date(quickDate + 'T12:00:00Z'));
+            return (
+              <ListRow
+                key={day}
+                as="button"
+                density="menu"
+                contentEdge
+                label={<span>{day}</span>}
+                value={hint}
+                disabled={!quickDate}
+                onClick={() => {
+                  if (!quickDate) return;
                   commitText();
-                  setTime(next);
+                  setDate(quickDate);
                 }}
               />
-            </div>
-            <Button
-              variant="ghost"
-              disabled={!time}
-              onClick={() => {
-                commitText();
-                setTime('');
-              }}
-            >
-              No time
-            </Button>
-          </Inline>
-          <ListRow
-            as="button"
-            density="menu"
-            contentEdge
-            buttonRef={repeatOpener}
-            label="Repeat"
-            aria-label={
-              'Repeat, ' + (value.repeat ? repeatLabel(value.repeat) : 'None')
-            }
-            value={value.repeat ? repeatLabel(value.repeat) : 'None'}
-            trailing={{ kind: 'value' }}
-            onClick={() => {
-              setCustom(
-                repeatPreset(
-                  value.repeat,
-                  date || floatingTimeAt(now, zone).date,
-                ) === null,
-              );
-              setChoosingRepeat(true);
-            }}
-          />
-          {needsTime && !time && (
-            <Notice message="Remove the reminders that use the deadline time first." />
-          )}
+            );
+          })}
         </Stack>
-      )}
+        <TaskCalendar
+          now={now}
+          zone={zone}
+          date={date}
+          change={(next) => {
+            commitText();
+            setDate(next);
+          }}
+        />
+        <Inline gap={2} align="end">
+          <div className="min-w-0 flex-1">
+            <TextField
+              id={id + '-time'}
+              label="Time"
+              placeholder="HH:MM"
+              value={time}
+              onChange={(next) => {
+                commitText();
+                setTime(next);
+              }}
+            />
+          </div>
+          <Button
+            variant="ghost"
+            disabled={!time}
+            onClick={() => {
+              commitText();
+              setTime('');
+            }}
+          >
+            No time
+          </Button>
+        </Inline>
+        {needsTime && !time && (
+          <Notice message="Remove the reminders that use the deadline time first." />
+        )}
+      </Stack>
     </Picker>
   );
 }

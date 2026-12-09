@@ -73,5 +73,5 @@ export function useFrameSize() {
     right.saved.width,
     left.saved.collapsed,
   );
-  return { frame, measure, left, right, ...placement };
+  return { frame, measure, left, right, bounds, ...placement };
 }

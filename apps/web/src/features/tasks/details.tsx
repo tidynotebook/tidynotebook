@@ -3,8 +3,6 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
-  useRef,
-  useState,
   type RefObject,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -16,44 +14,61 @@ import {
   type TaskMember,
 } from '@notesapp/core';
 import type { UpdateTaskInput } from '@notesapp/api-client';
-import {
-  Button,
-  DialogHeaderAction,
-  DialogBody,
-  DialogFooter,
-  Notice,
-  Inline,
-  Stack,
-  WorkspaceIcon,
-  CloseIcon,
-  IconButton,
-} from '@notesapp/ui';
-import { TaskChoices, TaskFieldRow } from './task-choices.tsx';
-import { TaskCheck } from './task-facts.tsx';
+import { Inline, Inset, Stack, WorkspaceIcon } from '@notesapp/ui';
+import { TaskFieldRow } from './task-choices.tsx';
 import { dayLabel } from './date-labels.ts';
 import { TaskRepeatChoice } from './repeat-fields.tsx';
 import { TaskReminders } from './reminders.tsx';
 import { TaskSource } from './source.tsx';
-import { sourceAddress } from './source-link.ts';
 import { useReminderReach } from '../../pwa/channel-attention.ts';
 import {
   SetupHint,
   reminderChannelsGuide,
 } from '../setup-hints/setup-hint.tsx';
 import { useSession } from '../../app.tsx';
-import { TaskDetailText } from './detail-text.tsx';
-import { TaskDeadline } from './deadline.tsx';
 import { writableRepeat } from './input.ts';
-import { TaskActionMenu, taskPath } from './action-menu.tsx';
+import { taskPath } from './action-menu.tsx';
+import { taskPanelFieldId } from './task-facts.tsx';
+import { panelEscapeTarget } from './panel-escape.ts';
 import {
   taskAfterCompletion,
-  taskRowButton,
+  taskRowElement,
   type TaskCompletionContext,
 } from '../../lib/task-completion-selection.ts';
 import type { TaskRow } from './lists.ts';
 import { useEmptyClickClose } from './details-dismiss.ts';
 type Edit = Extract<UpdateTaskInput['command'], { kind: 'edit' }>['fields'];
 
+const taskDetailsHeadingId = 'task-details-heading';
+
+/** The heading of the docked panel. The sheet header names it on a phone. */
+export function TaskDetailsHeading({ overlay }: { overlay: boolean }) {
+  if (overlay) return null;
+  return (
+    <Inset as="h2" padX={4} padY={3} className="text-label text-strong">
+      <span id={taskDetailsHeadingId}>Task details</span>
+    </Inset>
+  );
+}
+
+/** The side panel when no task is selected. */
+export function TaskDetailsEmpty({ overlay }: { overlay: boolean }) {
+  return (
+    <Stack gap={0}>
+      <TaskDetailsHeading overlay={overlay} />
+      <Stack gap={2} pad={4} className="text-secondary text-muted">
+        <p className="text-body text-strong">No task is selected</p>
+        <p>Select a task to see its repeat rule, reminders and source link.</p>
+        <p>Cmd or Ctrl + Shift + \ shows or hides this panel.</p>
+      </Stack>
+    </Stack>
+  );
+}
+
+/**
+ * The fields of a task that a person does not always need. The title and
+ * the common fields stay in the editor of the row, so no field shows twice.
+ */
 export function TaskDetails({
   task,
   createdAt,
@@ -62,16 +77,12 @@ export function TaskDetails({
   list,
   members,
   write,
-  trash,
   readOnly,
   zone,
   workspaceName,
   accountId,
   selection,
   checking,
-  complete,
-  copy,
-  phone,
   close,
   overlay,
 }: {
@@ -85,7 +96,6 @@ export function TaskDetails({
     command: UpdateTaskInput['command'],
     revision?: number,
   ) => Promise<boolean>;
-  trash: () => void;
   readOnly: boolean;
   zone: string;
   workspaceName: string;
@@ -98,45 +108,20 @@ export function TaskDetails({
     detailOpener: RefObject<HTMLElement | null>;
     addButton: RefObject<HTMLButtonElement | null>;
   };
-  complete: (completion?: TaskCompletion) => Promise<void>;
-  copy: () => void;
-  phone: boolean;
   close: () => void;
   overlay: boolean;
 }) {
-  const panel = useRef<HTMLDivElement>(null);
-  useEmptyClickClose(!phone && !overlay, close);
-  const textWrites = useRef(new Map<string, Promise<boolean>>());
-  const [, refreshText] = useState(0);
+  useEmptyClickClose(!overlay, close);
   const navigate = useNavigate();
   const location = useLocation();
-  function blurText() {
-    const active = document.activeElement;
-    if (
-      active instanceof HTMLTextAreaElement &&
-      panel.current?.contains(active)
-    )
-      active.blur();
-  }
-  useLayoutEffect(() => {
-    const { context } = selection;
-    context.flush = async () => {
-      blurText();
-      const saved = await Promise.all(textWrites.current.values());
-      return saved.every(Boolean);
-    };
-    return () => {
-      context.flush = null;
-    };
-  });
   useLayoutEffect(() => {
     const { context, rows, knownCompletions, detailOpener, addButton } =
       selection;
-    if (!phone && location.state?.focusTaskAfterCompletion === true) {
-      const button = taskRowButton(task);
-      if (button && detailOpener.current !== button) {
-        detailOpener.current = button;
-        if (document.activeElement === document.body) button.focus();
+    if (location.state?.focusTaskAfterCompletion === true) {
+      const row = taskRowElement(task);
+      if (row && detailOpener.current !== row) {
+        detailOpener.current = row;
+        if (document.activeElement === document.body) row.focus();
       }
     }
     const intent = context.intent;
@@ -152,13 +137,10 @@ export function TaskDetails({
       return;
     }
     const active = document.activeElement;
-    blurText();
-    if (textWrites.current.size) return;
     context.intent = null;
-    detailOpener.current = (next && taskRowButton(next)) || addButton.current;
-    if (!phone && (active === document.body || panel.current?.contains(active)))
-      detailOpener.current?.focus();
-    if (next && !phone)
+    detailOpener.current = (next && taskRowElement(next)) || addButton.current;
+    if (active === document.body) detailOpener.current?.focus();
+    if (next)
       void navigate(taskPath(next.workspaceId, list, next.id), {
         replace: true,
         state: {
@@ -169,20 +151,34 @@ export function TaskDetails({
     else close();
   });
   const closeDetails = useEffectEvent(() => close());
+  const taskKey = task.workspaceId + task.id;
   useEffect(() => {
-    if (phone || overlay) return;
+    if (overlay) return;
     function escape(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       const target = event.target;
-      if (
-        target === document.body ||
-        (target instanceof Element && target.closest('main, #frame-side'))
-      )
-        closeDetails();
+      const inPanel =
+        target instanceof Element && target.closest('#frame-side') !== null;
+      const step = panelEscapeTarget({
+        inPanel,
+        inPage:
+          target === document.body ||
+          (target instanceof Element && target.closest('main') !== null),
+        editorOpen: document.getElementById('task-edit-title') !== null,
+      });
+      if (step === 'editor')
+        document.getElementById('task-edit-title')?.focus();
+      else if (step === 'row')
+        document
+          .querySelector<HTMLElement>(
+            `[data-task-row="${CSS.escape(taskKey)}"]`,
+          )
+          ?.focus();
+      else if (step === 'clear') closeDetails();
     }
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
-  }, [phone, overlay]);
+  }, [overlay, taskKey]);
   const { account } = useSession();
   const reachable = useReminderReach(accountId);
   const minutes = account?.preferences.tasks?.automaticReminderMinutes;
@@ -203,25 +199,6 @@ export function TaskDetails({
       },
       revision,
     );
-  function saveText(
-    field: 'title' | 'description',
-    fields: Edit | undefined,
-    revision: number,
-  ) {
-    if (!fields) {
-      if (textWrites.current.delete(field)) refreshText((value) => value + 1);
-      return Promise.resolve(true);
-    }
-    const saving = edit(fields, revision).then((saved) => {
-      if (saved && textWrites.current.get(field) === saving) {
-        textWrites.current.delete(field);
-        refreshText((value) => value + 1);
-      }
-      return saved;
-    });
-    textWrites.current.set(field, saving);
-    return saving;
-  }
   const done = task.state === 'completed';
   const completion = done
     ? Array.from(selection.knownCompletions.values()).find(
@@ -245,190 +222,94 @@ export function TaskDetails({
         ? 'today'
         : dayLabel(finished))
     : 'Completed';
-  const [linkMessage, setLinkMessage] = useState('');
-  const [sourceEdit, requestSourceEdit] = useState(0);
-  const actionsBox = useRef<HTMLSpanElement>(null);
-  const actions = (
-    <span ref={actionsBox} className="contents">
-      <TaskActionMenu
-        task={task}
-        list={list}
-        readOnly={readOnly}
-        copy={copy}
-        trash={trash}
-        sourceAction={
-          sourceAddress(task.source?.url)
-            ? undefined
-            : {
-                label: task.source?.url
-                  ? 'Edit source link'
-                  : 'Add source link',
-                run: () => requestSourceEdit((count) => count + 1),
-              }
-        }
-        reportLink={setLinkMessage}
-      />
-    </span>
-  );
-  const completionAction = !readOnly && (!done || completion) && (
-    <Button full onClick={() => void complete(completion)}>
-      {done || checking ? 'Reopen' : 'Complete'}
-    </Button>
-  );
-  const content = (
-    <Stack
-      ref={panel}
-      gap={3}
-      padX={phone ? 0 : 4}
-      padY={phone ? 0 : 3}
-      className="overflow-x-clip"
-    >
-      {!phone && (
-        <Inline gap={2} justify="between">
-          <Inline gap={1} className="min-w-0 text-secondary text-muted">
+  return (
+    <Stack gap={0} className="overflow-x-clip">
+      <TaskDetailsHeading overlay={overlay} />
+      <Stack gap={3} padX={4} padY={3}>
+        <span className="truncate text-body text-strong">{task.title}</span>
+        <fieldset className="min-w-0" disabled={readOnly}>
+          <legend className="sr-only">Fields of {task.title}</legend>
+          <Stack gap={0}>
+            <div id={taskPanelFieldId('repeat')}>
+              <TaskFieldRow label="Repeat">
+                <TaskRepeatChoice
+                  date={task.due?.date ?? ''}
+                  repeat={task.repeat ? writableRepeat(task.repeat) : null}
+                  disabled={readOnly}
+                  change={(date, repeat) =>
+                    void edit(
+                      task.due || !repeat
+                        ? { repeat }
+                        : { due: { date }, repeat },
+                    )
+                  }
+                />
+              </TaskFieldRow>
+            </div>
+            {!done && (
+              <div id={taskPanelFieldId('reminders')}>
+                <TaskReminders
+                  task={task}
+                  zone={zone}
+                  automaticMinutes={automaticMinutes}
+                  readOnly={readOnly}
+                  write={async (command) => {
+                    await write(command);
+                  }}
+                />
+              </div>
+            )}
+            <div id={taskPanelFieldId('source')}>
+              <TaskSource
+                url={task.source?.url ?? null}
+                readOnly={readOnly}
+                editRequest={0}
+                save={(url) => edit({ source: { url } })}
+                fallbackFocus={() =>
+                  document
+                    .getElementById(taskPanelFieldId('source'))
+                    ?.querySelector<HTMLElement>('button, a')
+                    ?.focus()
+                }
+              />
+            </div>
+          </Stack>
+        </fieldset>
+        {!done &&
+          !readOnly &&
+          reachable === false &&
+          task.assigneeId === accountId &&
+          task.reminders.length > 0 && (
+            <SetupHint
+              id="reminder-channel"
+              message="No notification channel is on, so reminders cannot reach you."
+              settings={{ page: 'notifications', label: 'Add a channel' }}
+              docs={reminderChannelsGuide}
+            />
+          )}
+        <Stack gap={1} className="text-secondary text-muted">
+          <Inline gap={1} className="min-w-0">
             <WorkspaceIcon />
             <span className="truncate">{workspaceName}</span>
           </Inline>
-          <Inline gap={1}>
-            {actions}
-            {!overlay && (
-              <IconButton
-                glyph={<CloseIcon />}
-                label="Close task details"
-                onClick={close}
-              />
-            )}
-          </Inline>
-        </Inline>
-      )}
-      {phone && <DialogHeaderAction>{actions}</DialogHeaderAction>}
-      {linkMessage && <Notice message={linkMessage} />}
-      <Stack gap={1}>
-        <Inline gap={3} align="start">
-          {(!phone || done || checking) && (
-            <TaskCheck
-              task={task}
-              completed={done}
-              checking={checking}
-              disabled={readOnly || (done && !completion)}
-              change={() => void complete(completion)}
-            />
-          )}
-          <TaskDetailText
-            field="title"
-            value={task.title}
-            revision={task.revision}
-            readOnly={readOnly}
-            save={(fields, revision) => saveText('title', fields, revision)}
-          />
-        </Inline>
-        {done && (
-          <span role="status" className="text-secondary text-muted">
-            {stateLabel}
+          {done && <span role="status">{stateLabel}</span>}
+          <span>
+            Added by{' '}
+            {task.createdBy === accountId
+              ? 'you'
+              : taskMemberName(
+                  members.find((m) => m.accountId === task.createdBy)?.name ??
+                    'a former member',
+                )}
+            {created &&
+              ', ' +
+                (addedToday ? 'today' : dayLabel(created.date)) +
+                ' ' +
+                created.time}
+            .
           </span>
-        )}
-        <TaskDetailText
-          field="description"
-          value={task.description}
-          revision={task.revision}
-          readOnly={readOnly}
-          save={(fields, revision) => saveText('description', fields, revision)}
-        />
-      </Stack>
-      <fieldset className="min-w-0" disabled={readOnly}>
-        <Stack gap={0}>
-          <TaskFieldRow label="Deadline">
-            <TaskDeadline
-              row
-              due={task.due}
-              repeat={task.repeat ? writableRepeat(task.repeat) : null}
-              disabled={readOnly}
-              zone={zone}
-              displayZone={displayZone}
-              now={now}
-              needsTime={task.reminders.some((r) => r.kind !== 'absolute')}
-              change={({ due, repeat }) => void edit({ due, repeat })}
-            />
-          </TaskFieldRow>
-          <TaskFieldRow label="Repeat">
-            <TaskRepeatChoice
-              date={task.due?.date ?? ''}
-              repeat={task.repeat ? writableRepeat(task.repeat) : null}
-              disabled={readOnly}
-              change={(date, repeat) =>
-                void edit(
-                  task.due || !repeat ? { repeat } : { due: { date }, repeat },
-                )
-              }
-            />
-          </TaskFieldRow>
-          <TaskChoices
-            priority={task.priority}
-            assignee={task.assigneeId}
-            members={members}
-            accountId={accountId}
-            row
-            setPriority={(priority) => void edit({ priority })}
-            setAssignee={(value) => void edit({ assigneeId: value || null })}
-          />
-          {!done && (
-            <TaskReminders
-              task={task}
-              zone={zone}
-              automaticMinutes={automaticMinutes}
-              readOnly={readOnly}
-              write={async (command) => {
-                await write(command);
-              }}
-            />
-          )}
-          <TaskSource
-            url={task.source?.url ?? null}
-            readOnly={readOnly}
-            editRequest={sourceEdit}
-            save={(url) => edit({ source: { url } })}
-            fallbackFocus={() =>
-              actionsBox.current?.querySelector('button')?.focus()
-            }
-          />
         </Stack>
-      </fieldset>
-      {!done &&
-        !readOnly &&
-        reachable === false &&
-        task.assigneeId === accountId &&
-        task.reminders.length > 0 && (
-          <SetupHint
-            id="reminder-channel"
-            message="No notification channel is on, so reminders cannot reach you."
-            settings={{ page: 'notifications', label: 'Add a channel' }}
-            docs={reminderChannelsGuide}
-          />
-        )}
-      <span className="text-secondary text-muted">
-        Added by{' '}
-        {task.createdBy === accountId
-          ? 'you'
-          : taskMemberName(
-              members.find((m) => m.accountId === task.createdBy)?.name ??
-                'a former member',
-            )}
-        {created &&
-          ', ' +
-            (addedToday ? 'today' : dayLabel(created.date)) +
-            ' ' +
-            created.time}
-        .
-      </span>
-      {!phone && done && completionAction}
+      </Stack>
     </Stack>
-  );
-  return phone ? (
-    <>
-      <DialogBody>{content}</DialogBody>
-      {completionAction && <DialogFooter>{completionAction}</DialogFooter>}
-    </>
-  ) : (
-    content
   );
 }
