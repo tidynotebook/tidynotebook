@@ -10,6 +10,9 @@ await test('a neutral pill keeps its quiet surface and has no tone dot', () => {
   );
   assert.match(markup, /bg-hover/);
   assert.match(markup, /text-muted/);
+  // A raised card and an overlay darken bg-hover. The derived row text keeps
+  // 4.5 to 1 on that fill.
+  assert.match(markup, /row-hover-text/);
   assert.doesNotMatch(markup, /aria-hidden/);
 });
 

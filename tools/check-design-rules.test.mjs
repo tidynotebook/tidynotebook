@@ -473,6 +473,27 @@ await test('a filter that makes a colour fails', () => {
   assert.equal(textRules['colour-filter']('text-strong'), null);
 });
 
+await test('muted text on a resting hover fill takes the derived row text', () => {
+  // The defect this covers: the neutral pill in a raised card set its muted
+  // text on the darker raised hover fill, at 4.37 to 1 in the light palette.
+  assert.notEqual(textRules['muted-on-hover']('bg-hover text-muted'), null);
+  assert.notEqual(
+    textRules['muted-on-hover']('rounded-sm bg-hover px-2 text-muted'),
+    null,
+  );
+  assert.equal(
+    textRules['muted-on-hover']('bg-hover text-muted row-hover-text'),
+    null,
+  );
+  assert.equal(textRules['muted-on-hover']('bg-hover text-strong'), null);
+  // A variant fill or text belongs to a state that sets its own text.
+  assert.equal(
+    textRules['muted-on-hover']('disabled:bg-hover disabled:text-muted'),
+    null,
+  );
+  assert.equal(textRules['muted-on-hover']('hover:bg-hover text-muted'), null);
+});
+
 await test('a control that fades with an opacity fails', () => {
   const screen = 'packages/ui/src/menu.tsx';
   // The defect this covers: a disabled button faded to half of its ink fill
