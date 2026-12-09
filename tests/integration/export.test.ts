@@ -113,6 +113,7 @@ import {
 } from './support/archive-diagnostics.ts';
 import { startTestServer } from './support/server.ts';
 import { signInForSetup } from './support/session.ts';
+import { mockTimers } from './support/timers.ts';
 
 /** The HTTP response of a generated call, or a clear test failure. */
 function responseOf(response: Response | undefined): Response {
@@ -1027,7 +1028,7 @@ await test(
     );
     const accountId = account.data?.accountId;
     assert.ok(accountId);
-    t.mock.timers.enable({ apis: ['setTimeout'] });
+    mockTimers(t, ['setTimeout']);
     const lease = await archiveJobs.reserve(
       accountId,
       0,
@@ -1084,7 +1085,7 @@ await test(
         return Promise.reject(new Error('Database unavailable.'));
       return Promise.resolve(false);
     });
-    t.mock.timers.enable({ apis: ['setTimeout'] });
+    mockTimers(t, ['setTimeout']);
     try {
       const result = await exportWorkspace({
         headers: browser(cookie),
@@ -1160,7 +1161,7 @@ await test(
       await release(id);
       released.resolve();
     });
-    t.mock.timers.enable({ apis: ['setTimeout'] });
+    mockTimers(t, ['setTimeout']);
     const request = get(
       exportWorkspaceAddress({ workspaceId }),
       {
