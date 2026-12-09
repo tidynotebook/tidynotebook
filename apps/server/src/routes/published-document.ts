@@ -201,7 +201,7 @@ const listHeading = 'Notes';
 const listLinkWords = 'All notes';
 
 /** The layout of the one column of a page that shows content. */
-export const pageClasses = `${publicLayout.reading} py-8`;
+export const pageClasses = `${publicLayout.reading} flex flex-col gap-12 py-8`;
 
 /**
  * The layout of a page that shows no content: a link that opens nothing and
@@ -212,12 +212,11 @@ export const pageClasses = `${publicLayout.reading} py-8`;
  * reader meets one short block.
  */
 const gateClasses =
-  'mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-6 py-12 coarse:px-4';
+  'mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-6 py-12 coarse:px-4';
 const lockedGateClasses = `${gateClasses} narrow-coarse:justify-start`;
 
 /** The heading of a page that shows no content, the title of a page. */
-const gateHeadingClasses =
-  'mb-2 mt-0 text-title-page tracking-heading text-strong';
+const gateHeadingClasses = 'm-0 text-title-page tracking-heading text-strong';
 
 /** The one sentence under the heading of a page that shows no content. */
 const gateHintClasses = 'm-0 text-secondary text-muted';
@@ -254,6 +253,10 @@ export const noteBodyClasses = [
   // The note is the product, so its body reads in the strong text colour, as
   // the editor draws it.
   noteProseClassName,
+  // The page gap sets the space under the note, so the last block keeps none.
+  // A code figure sets its margin with a more specific selector, so this
+  // one is important.
+  '[&>:last-child]:mb-0!',
   'text-note text-strong',
   // The heading ramp of the note: one weight, the size of the step states the
   // level, and the two large steps tighten their letters (`headingRules`).
@@ -312,7 +315,7 @@ export const noteBodyClasses = [
   publishedCodeFigureClasses,
   // A code span is a word inside a sentence: the quietest tint and the small
   // radius of a hint, as `.cm-np-code` draws it.
-  '[&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:bg-hover [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.25 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-note-mono',
+  '[&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:bg-hover [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-hairline [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-note-mono',
   // The code colours of record 0159: one class for each token of
   // `packages/markdown/src/code-tokens.ts`, one colour of the syntax group of
   // the theme for each, and a comment that leans.
@@ -338,8 +341,8 @@ export const noteBodyClasses = [
   // cannot fit, as `.cm-np-table` draws it (record 0147). The collapsed edges
   // pass to the rows, and a header cell takes the alignment of its column.
   'content-table-scroll:my-4 content-table-cell:max-w-table-cell content-table-cell:min-w-table-cell-min [&_table]:border-collapse [&_table]:text-note-mono',
-  '[&_th]:border [&_th]:border-edge-line [&_th]:bg-hover [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-start [&_th]:align-top [&_th]:font-note-heading [&_th]:text-strong',
-  '[&_td]:border [&_td]:border-edge-line [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top',
+  '[&_th]:border [&_th]:border-edge-line [&_th]:bg-hover [&_th]:px-3 [&_th]:py-2 [&_th]:text-start [&_th]:align-top [&_th]:font-note-heading [&_th]:text-strong',
+  '[&_td]:border [&_td]:border-edge-line [&_td]:px-3 [&_td]:py-2 [&_td]:align-top',
   '[&_:is(th,td)[align=center]]:text-center [&_:is(th,td)[align=right]]:text-right [&_:is(th,td)[align=left]]:text-left',
 ].join(' ');
 
@@ -351,22 +354,28 @@ export const noteBodyClasses = [
  * name (decision 0015).
  */
 const pageHeadingClasses =
-  'mb-6 text-3xl font-semibold tracking-display text-strong';
+  'm-0 text-3xl font-semibold tracking-display text-strong';
 
 /** The classes of one link that this server writes. */
 export const linkClasses = 'text-accent underline';
 
 /** The classes of the list of a folder link. */
-const listClasses = 'my-4 flex flex-col gap-2 wrap-anywhere';
+const listClasses = 'flex flex-col gap-2 wrap-anywhere';
+
+/** A heading and what it names, one section of a page. */
+const sectionClasses = 'flex flex-col gap-6';
+
+/** The heading of a page and the sentence under it. */
+const headingGroupClasses = 'flex flex-col gap-2';
 
 /** The classes of the report form. */
-const formClasses = 'my-4 flex flex-col gap-4';
+const formClasses = 'flex flex-col gap-4';
 
 /** The classes of the password form, under the words of its page. */
-const passwordFormClasses = 'mt-6 flex flex-col gap-4';
+const passwordFormClasses = 'flex flex-col gap-4';
 
 /** The classes of the password field and its label, as `TextField` sets them. */
-const passwordFieldGroupClasses = 'flex flex-col gap-1.5';
+const passwordFieldGroupClasses = 'flex flex-col gap-2';
 const accessFailureClasses = 'text-secondary text-danger';
 
 /** The classes of the label above the password field. */
@@ -380,7 +389,7 @@ const reasonClasses =
   'flex min-h-11 cursor-pointer items-center gap-2 py-1 text-body text-strong';
 
 /** The classes of the foot of a page, which holds the report link. */
-export const footClasses = 'mt-12 text-secondary text-muted';
+export const footClasses = 'text-secondary text-muted';
 const reportLinkClasses = `${linkClasses} inline-flex items-center coarse:h-touch-target`;
 
 /** Static controls read the same React-free recipes as the application. */
@@ -438,10 +447,13 @@ function mainClassesOf(view: PublishedPageView): string {
 }
 
 /** The heading and the one sentence of a page that shows no content. */
-function gateHeading(heading: string, hint: string): string {
+function gateHeading(heading: string, hint: string, extra = ''): string {
   return [
+    `<div class="${headingGroupClasses}">`,
     `<h1 class="${gateHeadingClasses}">${escapeText(heading)}</h1>`,
     `<p class="${gateHintClasses}">${escapeText(hint)}</p>`,
+    extra,
+    '</div>',
   ].join('\n');
 }
 
@@ -449,9 +461,10 @@ function gateHeading(heading: string, hint: string): string {
 function mainOf(input: PublishedDocumentInput): string {
   const view = input.view;
   if (view.kind === 'unavailable')
-    return (
-      gateHeading(unavailableSentence, unavailableHint) +
-      (input.accessFailed ? accessFailure() : '')
+    return gateHeading(
+      unavailableSentence,
+      unavailableHint,
+      input.accessFailed ? accessFailure() : '',
     );
   if (view.kind === 'locked')
     return passwordForm(input.formAction, input.accessFailed === true);
@@ -461,8 +474,10 @@ function mainOf(input: PublishedDocumentInput): string {
   if (view.kind === 'list') {
     if (view.notes.length === 0)
       return [
+        `<div class="${sectionClasses}">`,
         `<h1 class="${pageHeadingClasses}">${escapeText(listHeading)}</h1>`,
         `<p>${escapeText(emptyListSentence)}</p>`,
+        '</div>',
       ].join('\n');
     const items = view.notes
       .map(
@@ -471,17 +486,19 @@ function mainOf(input: PublishedDocumentInput): string {
       )
       .join('\n');
     return [
+      `<div class="${sectionClasses}">`,
       `<h1 class="${pageHeadingClasses}">${escapeText(listHeading)}</h1>`,
       `<ul class="${listClasses}">`,
       items,
       '</ul>',
+      '</div>',
     ].join('\n');
   }
   const back =
     view.listHref === null
       ? ''
       : `<p><a class="${linkClasses}" href="${escapeAttribute(view.listHref)}">${escapeText(listLinkWords)}</a></p>\n`;
-  return `${back}<article class="${noteBodyClasses}">${view.body}</article>`;
+  return `<div>${back}<article class="${noteBodyClasses}">${view.body}</article></div>`;
 }
 
 /**
@@ -527,10 +544,14 @@ function reportForm(
     )
     .join('\n');
   return [
+    `<div class="${sectionClasses}">`,
+    '<div>',
     backHref === undefined
       ? ''
       : `<a class="${reportLinkClasses}" href="${escapeAttribute(backHref)}">Back to shared page</a>`,
     `<h1 class="${pageHeadingClasses}">${escapeText(reportHeading)}</h1>`,
+    '</div>',
+    `<div class="${formClasses}">`,
     `<p>${escapeText(reportSentence)}</p>`,
     `<form class="${formClasses}" method="post" action="${escapeAttribute(action)}">`,
     `<fieldset class="${reasonGroupClasses}">`,
@@ -541,6 +562,8 @@ function reportForm(
     `<textarea class="${publishedTextAreaClasses}" id="report-note" name="note" rows="4" maxlength="2000"></textarea>`,
     `<button class="${publishedButtonClasses}" type="submit">Send report</button>`,
     '</form>',
+    '</div>',
+    '</div>',
   ].join('\n');
 }
 

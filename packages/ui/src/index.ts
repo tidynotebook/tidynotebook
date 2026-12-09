@@ -353,6 +353,8 @@ export {
 } from './settings-layout.tsx';
 export {
   Stack,
+  ActionGroup,
+  CheckboxStack,
   Inline,
   Inset,
   Grid,

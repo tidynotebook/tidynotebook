@@ -164,11 +164,13 @@
   --spacing-frame-header: var(--spacing-header);
   --spacing-touch-target: 2.75rem;
   --spacing-note-list-marker: calc(4 * var(--spacing));
+  /* The gap between a list marker and its text follows the type, not the layout scale. */
   --spacing-note-list-gap: calc(1.5 * var(--spacing));
   --spacing-note-list-indent: calc(
     var(--spacing-note-list-marker) + var(--spacing-note-list-gap)
   );
   --spacing-note-min-content: 12rem;
+  /* A narrow note gives up its list indent before its text gets narrower than the minimum. */
   --spacing-note-indent: clamp(
     0px,
     100% - var(--spacing-note-min-content),
@@ -185,8 +187,14 @@
     var(--spacing-touch-target) + 3 * var(--spacing)
   );
   --spacing-menu-row: var(--spacing);
+  /* Centers the 1 px sheet rule in the 12 px footer inset, an optical position. */
   --spacing-footer-rule: calc(1.5 * var(--spacing));
-  --spacing-list-row: 0.5625rem;
+  --spacing-list-row: calc(2 * var(--spacing));
+  /*
+   * A 1 px optical offset: it keeps a small label, such as a code span or the
+   * name at a remote caret, and the fill of a find match inside the line box.
+   */
+  --spacing-hairline: 1px;
   --spacing-touch-row: calc(
     (var(--spacing-touch-target) - var(--text-body--line-height)) / 2
   );
@@ -296,6 +304,7 @@
   --height-settings: 38.75rem;
   --height-checkout-frame: 36.25rem;
   --spacing-sheet: 92dvh;
+  /* A size, not a distance: the tallest an inline diagram grows under touch. */
   --spacing-diagram-inline: min(800px, 60dvh);
   --spacing-note-block: calc(var(--spacing) * 2);
   --text-note-mono: 0.9em;
@@ -507,7 +516,7 @@
     0px,
     calc(var(--spacing-note-text-edge) - 2 * var(--spacing))
   );
-  --spacing-note-toolbar-width: calc(100% - 2 * var(--spacing));
+  /* The 20 px drag grip of a block needs its own column beside the text. */
   --spacing-note-text-grip-edge: max(
     calc(var(--spacing) * 5),
     calc((100% - var(--container-note)) / 2)

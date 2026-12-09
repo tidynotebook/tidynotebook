@@ -2,6 +2,8 @@ import { hasEmailProblem } from '../../lib/email-problem.ts';
 import { useAuthValidationFocus } from './auth-validation-focus.ts';
 import { normalizeEmail } from '@notesapp/core';
 import {
+  ActionGroup,
+  CheckboxStack,
   Form,
   Inset,
   Stack,
@@ -151,21 +153,23 @@ function SignUpForm({
           link or use a different address, return to the form. Email limits can
           delay another message.
         </Inset>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setSentTo(null);
-          }}
-        >
-          Change address or send another link
-        </Button>
-        <Link
-          className={buttonClassName({ variant: 'ghost' })}
-          to="/login"
-          state={{ email: sentTo }}
-        >
-          Go to sign in
-        </Link>
+        <ActionGroup>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setSentTo(null);
+            }}
+          >
+            Change address or send another link
+          </Button>
+          <Link
+            className={buttonClassName({ variant: 'ghost' })}
+            to="/login"
+            state={{ email: sentTo }}
+          >
+            Go to sign in
+          </Link>
+        </ActionGroup>
       </AuthFrame>
     );
 
@@ -180,6 +184,7 @@ function SignUpForm({
       )}
       <Form
         noValidate
+        gap={{ fine: 6, coarse: 4 }}
         onSubmit={(event): void => {
           event.preventDefault();
           const form = event.currentTarget;
@@ -211,79 +216,85 @@ function SignUpForm({
           else focusInvalid(form);
         }}
       >
-        <TextField
-          id="signup-email"
-          error={emailError}
-          label="Email address"
-          value={email}
-          inputType="email"
-          autoComplete="email"
-          required
-          autoFocus
-          onChange={setEmail}
-        />
-        <TextField
-          id="signup-password"
-          label="Password"
-          value={password}
-          inputType={reveal ? 'text' : 'password'}
-          autoComplete="new-password"
-          hint={passwordRule}
-          required
-          error={fieldError}
-          onChange={setPassword}
-        />
-        <Inset as="div">
-          <Checkbox
-            id="signup-reveal"
-            label="Show the password"
-            checked={reveal}
-            onChange={setReveal}
+        <Stack gap={3}>
+          <TextField
+            id="signup-email"
+            error={emailError}
+            label="Email address"
+            value={email}
+            inputType="email"
+            autoComplete="email"
+            required
+            autoFocus
+            onChange={setEmail}
           />
-        </Inset>
-        {documents === null ? null : (
-          <Inset as="div">
-            <Stack gap={2}>
+          <TextField
+            id="signup-password"
+            label="Password"
+            value={password}
+            inputType={reveal ? 'text' : 'password'}
+            autoComplete="new-password"
+            hint={passwordRule}
+            required
+            error={fieldError}
+            onChange={setPassword}
+          />
+          <CheckboxStack>
+            <Inset as="div">
               <Checkbox
-                id="signup-consent"
-                label={<ConsentLabel documents={documents} />}
-                checked={accepted}
-                onChange={setAccepted}
-                invalid={consentError !== ''}
-                describedBy={
-                  consentError === '' ? undefined : 'signup-consent-error'
-                }
+                id="signup-reveal"
+                label="Show the password"
+                checked={reveal}
+                onChange={setReveal}
               />
-              {consentError === '' ? null : (
-                <p
-                  id="signup-consent-error"
-                  className="m-0 text-secondary text-danger"
-                  role="alert"
-                >
-                  {consentError}
-                </p>
-              )}
-            </Stack>
-          </Inset>
-        )}
-        {turnstileSiteKey === null ? null : (
-          <TurnstileWidget
-            siteKey={turnstileSiteKey}
-            round={turnstileRound}
-            onToken={setTurnstileToken}
-          />
-        )}
-        {error === '' ? null : <Notice tone="problem" message={error} />}
-        <Button type="submit" disabled={busy !== null} className="w-full">
-          {busy === 'checking'
-            ? 'Checking this browser'
-            : busy === 'sending'
-              ? 'Sending the link'
-              : 'Create account'}
-        </Button>
-        <Link className={buttonClassName({ variant: 'ghost' })} to="/login">
-          I have an account
-        </Link>
+            </Inset>
+            {documents === null ? null : (
+              <Inset as="div">
+                <Stack gap={2}>
+                  <Checkbox
+                    id="signup-consent"
+                    label={<ConsentLabel documents={documents} />}
+                    checked={accepted}
+                    onChange={setAccepted}
+                    invalid={consentError !== ''}
+                    describedBy={
+                      consentError === '' ? undefined : 'signup-consent-error'
+                    }
+                  />
+                  {consentError === '' ? null : (
+                    <p
+                      id="signup-consent-error"
+                      className="m-0 text-secondary text-danger"
+                      role="alert"
+                    >
+                      {consentError}
+                    </p>
+                  )}
+                </Stack>
+              </Inset>
+            )}
+          </CheckboxStack>
+          {turnstileSiteKey === null ? null : (
+            <TurnstileWidget
+              siteKey={turnstileSiteKey}
+              round={turnstileRound}
+              onToken={setTurnstileToken}
+            />
+          )}
+          {error === '' ? null : <Notice tone="problem" message={error} />}
+        </Stack>
+        <ActionGroup>
+          <Button type="submit" disabled={busy !== null} className="w-full">
+            {busy === 'checking'
+              ? 'Checking this browser'
+              : busy === 'sending'
+                ? 'Sending the link'
+                : 'Create account'}
+          </Button>
+          <Link className={buttonClassName({ variant: 'ghost' })} to="/login">
+            I have an account
+          </Link>
+        </ActionGroup>
       </Form>
     </AuthFrame>
   );
@@ -460,6 +471,7 @@ function NewPasswordForm({
 
   return (
     <Form
+      gap={{ fine: 6, coarse: 4 }}
       noValidate
       onSubmit={(event): void => {
         event.preventDefault();
@@ -471,30 +483,34 @@ function NewPasswordForm({
         else focusInvalid(form);
       }}
     >
-      <TextField
-        id="verify-password"
-        label="New password"
-        value={password}
-        inputType={reveal ? 'text' : 'password'}
-        autoComplete="new-password"
-        hint={passwordRule}
-        required
-        autoFocus
-        error={fieldError}
-        onChange={setPassword}
-      />
-      <Inset as="div">
-        <Checkbox
-          id="verify-reveal"
-          label="Show the password"
-          checked={reveal}
-          onChange={setReveal}
+      <Stack gap={3}>
+        <TextField
+          id="verify-password"
+          label="New password"
+          value={password}
+          inputType={reveal ? 'text' : 'password'}
+          autoComplete="new-password"
+          hint={passwordRule}
+          required
+          autoFocus
+          error={fieldError}
+          onChange={setPassword}
         />
-      </Inset>
-      {error === '' ? null : <Notice tone="problem" message={error} />}
-      <Button type="submit" disabled={busy} className="w-full">
-        {busy ? 'Finishing your account' : 'Finish account'}
-      </Button>
+        <Inset as="div">
+          <Checkbox
+            id="verify-reveal"
+            label="Show the password"
+            checked={reveal}
+            onChange={setReveal}
+          />
+        </Inset>
+        {error === '' ? null : <Notice tone="problem" message={error} />}
+      </Stack>
+      <ActionGroup>
+        <Button type="submit" disabled={busy} className="w-full">
+          {busy ? 'Finishing your account' : 'Finish account'}
+        </Button>
+      </ActionGroup>
     </Form>
   );
 }
