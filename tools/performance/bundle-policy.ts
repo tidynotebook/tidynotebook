@@ -24,9 +24,12 @@ export const firstScreenCeilingBytes = Math.floor(0.62 * 1024 * 1024);
 // Local and CI builds measure 318360 bytes, leaving 616 bytes at 318976.
 // 2026-12-03. The owner approved 1792 bytes for task sync and refusal handling.
 // The build measures 320512 bytes for Notes and 320711 bytes for Tasks.
+// 2026-12-10: 256 more bytes. Approved 2026-12-10 by the orchestrator for the
+// owner: neutral Pill AA contrast (core PR 915). The build measures 320809
+// bytes, leaving 215 bytes at 321024. Measurement and ceiling stay unchanged.
 export const firstScreenBudgetBytes = Math.min(
   firstScreenCeilingBytes,
-  320_768,
+  321_024,
 );
 export function withinFirstScreenBudget(bytes: number): boolean {
   return (
