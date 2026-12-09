@@ -14,7 +14,6 @@ import {
 import type {
   CreateTaskInput,
   TaskRepeat,
-  TaskReminder,
   UpdateTaskInput,
 } from '@notesapp/api-client';
 import {
@@ -30,14 +29,14 @@ import {
   controlStripClassName,
   horizontalScrollFadeClassName,
   observeHorizontalScrollEdges,
+  PanelLeftIcon,
 } from '@notesapp/ui';
-import { ReminderButton } from './reminders.tsx';
+import { TaskPanelMarks, type TaskPanelField } from './task-facts.tsx';
 import {
   AssigneeMemberRow,
   moveTaskChoiceFocus,
   TaskChoices,
 } from './task-choices.tsx';
-import { TaskRepeatChoice } from './repeat-fields.tsx';
 import { useTaskDirectory } from './members.tsx';
 import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser, localDateOrder } from './parser.ts';
@@ -73,8 +72,23 @@ type ExistingTask = {
   draft?: {
     read: () => RowDraft | undefined;
     write: (draft: RowDraft) => void;
+    /** Forgets the draft once nothing in it waits to be saved. */
+    discard: () => void;
   };
+  /** Shows a field of the task, or the whole side panel, to the person. */
+  openPanel?:
+    | ((field: TaskPanelField | undefined, opener: HTMLElement) => void)
+    | undefined;
+  /** Whether the editor offers More details: the panel is hidden or a sheet. */
+  moreDetails?: boolean;
+  /** Whether the title takes the focus, so a touch opens no keyboard. */
+  focusTitle?: boolean;
+  /** False once another task, or no task, is selected. */
+  selected?: boolean;
 };
+
+/** The pause in typing after which a text change saves. */
+const textSaveDelay = 1200;
 
 function TaskEditor({
   accountId,
@@ -106,7 +120,7 @@ function TaskEditor({
   // The task as the edit started. Save sends only the fields that the person
   // changed from it, so a change from another device is not overwritten.
   const [kept] = useState(() => existing?.draft?.read());
-  const [original] = useState(kept?.original ?? existing?.task);
+  const [original, setOriginal] = useState(kept?.original ?? existing?.task);
   const [line, setLine] = useState(
       kept?.line ?? original?.title ?? initialTitle,
     ),
@@ -131,17 +145,6 @@ function TaskEditor({
     kept?.repeat,
   );
   const writeDraft = existing?.draft?.write;
-  // A change typed while a save runs keeps the editor open after the save.
-  const draftNow = useRef('');
-  draftNow.current = JSON.stringify([
-    line,
-    description,
-    date,
-    time,
-    assignee,
-    priority,
-    manualRepeat,
-  ]);
   useEffect(() => {
     if (!writeDraft || !original) return;
     writeDraft({
@@ -168,11 +171,9 @@ function TaskEditor({
     manualRepeat,
   ]);
   const [occurrenceId] = useState(generateUUID);
-  const [reminders, setReminders] = useState<TaskReminder[]>([]);
   const [workspace, setWorkspace] = useState(
     original?.workspaceId ?? workspaceId,
   );
-  const [revision] = useState(original?.revision ?? 0);
   const directory = useTaskDirectory();
   const members = directory.get(workspace);
   const people = members?.length ? members : [self];
@@ -191,7 +192,9 @@ function TaskEditor({
           event.target instanceof Element &&
           event.target.closest(
             existing
-              ? '#task-add-notice'
+              ? // The side panel shows more fields of the same task, so work
+                // there, in its pickers or on its sheet scrim keeps the editor.
+                '#task-add-notice, #frame-side, [data-frame-side-scrim], [role="dialog"]'
               : '[aria-controls="task-line"], #task-add-notice',
           )
         )
@@ -334,7 +337,7 @@ function TaskEditor({
   async function add() {
     if (!parsed || !canAdd) return;
     setFailure('');
-    if (existing) return saveChanges(existing, parsed.title, true);
+    if (existing) return finish(true);
     setBusy(true);
     try {
       const body: CreateTaskInput = {
@@ -342,7 +345,7 @@ function TaskEditor({
         deviceId,
         mutationId: generateUUID(),
         occurrenceId,
-        reminders,
+        reminders: [],
         position: generateUUID(),
         title: parsed.title,
         description,
@@ -355,10 +358,6 @@ function TaskEditor({
         setFailure('Set a deadline date.');
         return;
       }
-      if (!timed && reminders.some((r) => r.kind === 'relative')) {
-        setFailure('Set a deadline time for this reminder.');
-        return;
-      }
       await save(workspace, body);
       created();
     } catch {
@@ -367,51 +366,158 @@ function TaskEditor({
       setBusy(false);
     }
   }
-  async function saveChanges(
-    { task, update }: ExistingTask,
-    title: string,
-    restoreFocus: boolean,
-  ) {
-    if ((timed || repeatRule) && !day) {
-      setFailure('Set a deadline date.');
-      return;
-    }
-    if (!timed && task.reminders.some((r) => r.kind !== 'absolute')) {
-      setFailure('Set a deadline time for this reminder.');
-      return;
-    }
-    const base = original ?? task;
-    const fields = taskEditFields(base, {
+  /** The fields that differ from a task, or `undefined` when none do. */
+  function fieldsFrom(base: Task) {
+    return taskEditFields(base, {
       // An untouched title is sent as saved, so a property edit leaves it.
-      title: line === base.title ? base.title : title,
+      // An empty title keeps the saved one.
+      title:
+        line === base.title || !parsed?.title.trim()
+          ? base.title
+          : parsed.title,
       description,
       due,
       priority: level,
       assigneeId: person || null,
       repeat: repeatRule,
     });
+  }
+  const unsaved = useRef<(base: Task) => boolean>(() => false);
+  unsaved.current = (base) => !!parsed && fieldsFrom(base) !== undefined;
+  // Each save starts after the one before it ends and reads the editor as it
+  // is then, so two quick changes never send an old revision twice.
+  const saveQueue = useRef<Promise<boolean>>(Promise.resolve(true));
+  const saveTimer = useRef(0);
+  const saveLatest = useRef<() => Promise<boolean>>(() =>
+    Promise.resolve(true),
+  );
+  saveLatest.current = async () => {
+    if (!existing || !parsed || ambiguous) return !existing;
+    if ((timed || repeatRule) && !day) {
+      setFailure('Set a deadline date.');
+      return false;
+    }
+    if (!timed && existing.task.reminders.some((r) => r.kind !== 'absolute')) {
+      setFailure('Set a deadline time for this reminder.');
+      return false;
+    }
+    const base = original ?? existing.task;
+    const fields = fieldsFrom(base);
     if (!fields) {
-      close(restoreFocus);
-      return;
+      setFailure('');
+      return true;
     }
     setBusy(true);
     try {
-      const sent = draftNow.current;
-      if (await update(fields, revision)) {
-        if (draftNow.current === sent) close(restoreFocus);
-      } else
-        setFailure('The task could not be saved on this device. Try again.');
+      if (await existing.update(fields, base.revision)) {
+        setFailure('');
+        await baseAfter(base.revision);
+        return true;
+      }
+      setFailure('The task could not be saved on this device. Try again.');
+      return false;
     } finally {
       setBusy(false);
     }
+  };
+  // A save ends once the editor has the saved revision as its base, so the
+  // next save compares the fields with what this one saved.
+  const baseWaits = useRef<{ revision: number; done: () => void }[]>([]);
+  const baseRevision = (original ?? existing?.task)?.revision ?? 0;
+  useEffect(() => {
+    baseWaits.current = baseWaits.current.filter((wait) => {
+      if (baseRevision <= wait.revision) return true;
+      wait.done();
+      return false;
+    });
+  }, [baseRevision]);
+  function baseAfter(revision: number) {
+    return new Promise<void>((resolve) => {
+      const timer = window.setTimeout(resolve, 3000);
+      baseWaits.current.push({
+        revision,
+        done: () => {
+          window.clearTimeout(timer);
+          resolve();
+        },
+      });
+    });
+  }
+  function saveNow() {
+    window.clearTimeout(saveTimer.current);
+    saveQueue.current = saveQueue.current.then(() => saveLatest.current());
+    return saveQueue.current;
+  }
+  function saveSoon() {
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => void saveNow(), textSaveDelay);
+  }
+  useEffect(() => () => window.clearTimeout(saveTimer.current), []);
+  // A choice in a picker saves at once. The first run is the mount.
+  const choices = JSON.stringify([
+    date,
+    time,
+    assignee,
+    priority,
+    manualRepeat,
+  ]);
+  const savedChoices = useRef(choices);
+  useEffect(() => {
+    if (!existing || savedChoices.current === choices) return;
+    savedChoices.current = choices;
+    void saveNow();
+  });
+  // A saved change comes back as a new revision. The editor takes it as its
+  // base, and when nothing else waits it shows the task as saved, so a typed
+  // date leaves the title once it is a field.
+  const liveTask = existing?.task;
+  useEffect(() => {
+    if (!liveTask || !original || liveTask.revision <= original.revision)
+      return;
+    const clean = !unsaved.current(liveTask);
+    setOriginal(liveTask);
+    if (!clean) return;
+    setLine(liveTask.title);
+    setDescription(liveTask.description);
+    setDate(null);
+    setTime(null);
+    setAssignee(null);
+    setPriority(null);
+    setRepeat(undefined);
+    setAssigneeChoices([]);
+    savedChoices.current = JSON.stringify([null, null, null, null, undefined]);
+  }, [liveTask, original]);
+  const discardDraft = existing?.draft?.discard;
+  const latestTask = useRef(liveTask);
+  latestTask.current = liveTask;
+  useEffect(
+    () => () => {
+      const task = latestTask.current;
+      if (discardDraft && task && !unsaved.current(task)) discardDraft();
+    },
+    [discardDraft],
+  );
+  function finish(restoreFocus: boolean) {
+    void saveNow().then((saved) => {
+      if (saved) close(restoreFocus);
+    });
   }
   finishOutside.current = () => {
     if (!existing) close(false);
-    else if (!busy && parsed && canAdd) {
-      setFailure('');
-      void saveChanges(existing, parsed.title, false);
-    }
+    else finish(false);
   };
+  // A selection that moves away, such as Back in the browser, closes the
+  // editor the same way as a press outside it. The editor can mount just
+  // before its row is selected, so only a change away from it counts.
+  const selected = existing?.selected;
+  const wasSelected = useRef(false);
+  useEffect(() => {
+    if (selected) wasSelected.current = true;
+    else if (selected === false && wasSelected.current) {
+      wasSelected.current = false;
+      finishOutside.current();
+    }
+  }, [selected]);
   const editor = useRef<HTMLFormElement>(null);
   const placedCaret = useRef(false);
   useEffect(() => {
@@ -419,6 +525,10 @@ function TaskEditor({
     if (!existing || placedCaret.current || !field) return;
     placedCaret.current = true;
     field.setSelectionRange(field.value.length, field.value.length);
+    // A touch opens the editor with no on-screen keyboard. A tap on a field
+    // then puts the caret there.
+    if (existing.focusTitle === false)
+      editor.current?.focus({ preventScroll: true });
   });
   useEffect(() => {
     const root = editor.current;
@@ -498,7 +608,8 @@ function TaskEditor({
         if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
-          if (!busy) close(true);
+          if (existing) finish(true);
+          else if (!busy) close(true);
         }
         if (
           event.key === 'Enter' &&
@@ -508,6 +619,8 @@ function TaskEditor({
           if (!event.repeat) void add();
         }
       }}
+      tabIndex={-1}
+      data-save-failed={(existing && failure) || undefined}
     >
       <Stack gap={0.5} padX={3} padY={1} className="min-w-0 md:basis-full">
         <TaskTitleField
@@ -515,9 +628,22 @@ function TaskEditor({
           field={titleField}
           line={line}
           parts={parts}
-          change={changeTitle}
+          change={(value) => {
+            changeTitle(value);
+            if (existing) saveSoon();
+          }}
           remove={remove}
           memberName={name}
+          autoFocus={existing?.focusTitle ?? true}
+          onBlur={
+            existing
+              ? () => {
+                  if (!line.trim() || !parsed?.title.trim())
+                    setLine(original?.title ?? line);
+                  void saveNow();
+                }
+              : undefined
+          }
         />
         <textarea
           rows={1}
@@ -526,7 +652,11 @@ function TaskEditor({
           enterKeyHint="done"
           value={description}
           className={inlineTextAreaClassName('description')}
-          onChange={(event) => setDescription(event.currentTarget.value)}
+          onChange={(event) => {
+            setDescription(event.currentTarget.value);
+            if (existing) saveSoon();
+          }}
+          onBlur={existing ? () => void saveNow() : undefined}
         />
         {ambiguous && !hideChoices && (
           <Stack gap={1}>
@@ -597,7 +727,7 @@ function TaskEditor({
         >
           <TaskDeadline
             due={due}
-            needsTime={(existing?.task.reminders ?? reminders).some(
+            needsTime={(existing?.task.reminders ?? []).some(
               (r) => r.kind !== 'absolute',
             )}
             repeat={repeatRule}
@@ -610,15 +740,6 @@ function TaskEditor({
               setRepeat(repeat);
             }}
           />
-          <TaskRepeatChoice
-            inLine
-            date={day}
-            repeat={repeatRule}
-            change={(first, rule) => {
-              if (!day) setDate(first);
-              setRepeat(rule);
-            }}
-          />
           <TaskChoices
             priority={level}
             assignee={person}
@@ -626,23 +747,8 @@ function TaskEditor({
             accountId={accountId}
             setPriority={setPriority}
             setAssignee={setAssignee}
-          >
-            {!existing && (
-              <ReminderButton
-                draft={{
-                  reminders,
-                  remove: (id) =>
-                    setReminders((values) => values.filter((r) => r.id !== id)),
-                }}
-                due={due}
-                zone={dueZone}
-                occurrenceId={occurrenceId}
-                save={async (reminder) =>
-                  setReminders((values) => [...values, reminder])
-                }
-              />
-            )}
-          </TaskChoices>
+          />
+
           {!existing && workspaces.length > 0 && (
             <Menu
               trigger="property"
@@ -663,21 +769,42 @@ function TaskEditor({
               {workspaceName}
             </Menu>
           )}
+          {existing?.openPanel && (
+            <TaskPanelMarks task={existing.task} open={existing.openPanel} />
+          )}
         </Inline>
       </div>
-      <Inline
-        gap={2}
-        pad={2}
-        justify="end"
-        className="bg-card-raised max-md:sticky max-md:bottom-0 max-md:z-10 rounded-b-xl md:grow"
-      >
-        <Button variant="ghost" disabled={busy} onClick={() => close(true)}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!canAdd}>
-          {existing ? 'Save' : 'Add task'}
-        </Button>
-      </Inline>
+      {existing ? (
+        existing.moreDetails &&
+        existing.openPanel && (
+          <Inline pad={2} justify="end" className="md:grow">
+            <Button
+              variant="secondary"
+              size="compact"
+              icon={<PanelLeftIcon className="rotate-180" />}
+              onClick={(event) =>
+                existing.openPanel?.(undefined, event.currentTarget)
+              }
+            >
+              More details
+            </Button>
+          </Inline>
+        )
+      ) : (
+        <Inline
+          gap={2}
+          pad={2}
+          justify="end"
+          className="bg-card-raised max-md:sticky max-md:bottom-0 max-md:z-10 rounded-b-xl md:grow"
+        >
+          <Button variant="ghost" disabled={busy} onClick={() => close(true)}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={!canAdd}>
+            Add task
+          </Button>
+        </Inline>
+      )}
     </Card>
   );
 }
@@ -725,6 +852,10 @@ export function TaskInlineEditor({
   destinationOf,
   moved,
   close,
+  openPanel,
+  moreDetails,
+  focusTitle,
+  selected,
   ...props
 }: Omit<
   ComponentProps<typeof TaskEditor>,
@@ -752,6 +883,10 @@ export function TaskInlineEditor({
   /** The list that a saved task moves to, when it leaves this one. */
   destinationOf: (task: Task) => { label: string } | null | undefined;
   moved: (label: string) => void;
+  openPanel: ExistingTask['openPanel'];
+  moreDetails: boolean;
+  focusTitle: boolean;
+  selected: boolean;
 }) {
   const key = task.workspaceId + task.id;
   const left = useRef(false);
@@ -767,7 +902,7 @@ export function TaskInlineEditor({
         const target =
           (!left.current &&
             document.querySelector<HTMLElement>(
-              `[data-task-row="${CSS.escape(key)}"] [data-task-list-row]`,
+              `[data-task-row="${CSS.escape(key)}"]`,
             )) ||
           document.querySelector<HTMLElement>('main h1');
         if (target?.tagName === 'H1') target.tabIndex = -1;
@@ -776,11 +911,18 @@ export function TaskInlineEditor({
       existing={{
         task,
         zone: taskZone,
+        openPanel,
+        moreDetails,
+        focusTitle,
+        selected,
         draft: {
           read: () =>
             drafts.current?.key === key ? drafts.current.draft : undefined,
           write: (draft) => {
             drafts.current = { key, draft };
+          },
+          discard: () => {
+            if (drafts.current?.key === key) drafts.current = null;
           },
         },
         update: async (fields, revision) => {

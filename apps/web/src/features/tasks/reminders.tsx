@@ -1,11 +1,4 @@
-import {
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useId, useRef, useState, type RefObject } from 'react';
 import {
   floatingTimeAt,
   generateUUID,
@@ -71,58 +64,27 @@ type ReminderFields = {
   save: (value: TaskReminder) => Promise<void>;
 };
 
-export function ReminderButton({
-  due,
-  zone,
-  occurrenceId,
-  save,
-  draft,
-}: ReminderFields & {
-  draft?: {
-    reminders: readonly TaskReminder[];
-    remove: (id: string) => void;
-  };
-}) {
+function ReminderButton({ due, zone, occurrenceId, save }: ReminderFields) {
   const id = useId(),
     anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const picker = useRef<HTMLDivElement>(null);
-  const removedIndex = useRef<number | null>(null);
-  const reminders = draft?.reminders ?? [];
-  useLayoutEffect(() => {
-    if (removedIndex.current === null) return;
-    const controls = picker.current?.querySelectorAll<HTMLElement>(
-      'button:enabled, input:enabled, select:enabled',
-    );
-    const next = controls?.[removedIndex.current] ?? controls?.[0];
-    removedIndex.current = null;
-    next?.focus();
-  }, [reminders.length]);
   function close() {
     setOpen(false);
     anchor.current?.focus();
   }
-  const value =
-    reminders.length === 1 && reminders[0]
-      ? reminderLabel(reminders[0], due)
-      : reminders.length
-        ? reminders.length + ' reminders'
-        : 'Reminder';
   return (
     <>
       <Button
         ref={anchor}
         variant="ghost"
-        size={draft ? 'property' : 'field'}
-        icon={draft ? <BellIcon /> : <PlusIcon />}
-        className={draft && !reminders.length ? 'text-muted!' : undefined}
-        label={draft && reminders.length ? 'Reminder, ' + value : undefined}
+        size="field"
+        icon={<PlusIcon />}
         ariaControls={id}
         ariaExpanded={open}
         ariaHasPopup="dialog"
         onClick={() => setOpen(!open)}
       >
-        {draft ? value : 'Add reminder'}
+        Add reminder
       </Button>
       {open && (
         <AddReminder
@@ -133,32 +95,7 @@ export function ReminderButton({
           occurrenceId={occurrenceId}
           save={save}
           close={close}
-          canAdd={reminders.length < 10}
-        >
-          {reminders.length > 0 && (
-            <div ref={picker}>
-              {draft &&
-                reminders.map((reminder, index) => (
-                  <Button
-                    key={reminder.id}
-                    size="compact"
-                    variant="ghost"
-                    onClick={() => {
-                      removedIndex.current = index;
-                      draft.remove(reminder.id);
-                    }}
-                  >
-                    Remove{' '}
-                    {reminder.kind === 'absolute'
-                      ? dayLabel(reminder.date) + ', ' + reminder.time
-                      : reminder.kind === 'relative'
-                        ? offsetLabel(reminder.minutes)
-                        : 'automatic reminder'}
-                  </Button>
-                ))}
-            </div>
-          )}
-        </AddReminder>
+        />
       )}
     </>
   );
@@ -172,14 +109,10 @@ function AddReminder({
   close,
   id,
   anchor,
-  canAdd,
-  children,
 }: ReminderFields & {
   close: () => void;
   id: string;
   anchor: RefObject<HTMLButtonElement | null>;
-  canAdd: boolean;
-  children: ReactNode;
 }) {
   const [kind, setKind] = useState(due?.time ? 'relative' : 'absolute');
   const [offset, setOffset] = useState('60');
@@ -239,129 +172,119 @@ function AddReminder({
       anchor={anchor}
       onClose={close}
       actions={
-        canAdd && (
-          <>
-            <Button variant="secondary" size="compact" onClick={close}>
-              Cancel
-            </Button>
-            <Button
-              size="compact"
-              disabled={!fields || busy}
-              onClick={() => void add()}
-            >
-              Add reminder
-            </Button>
-          </>
-        )
+        <>
+          <Button variant="secondary" size="compact" onClick={close}>
+            Cancel
+          </Button>
+          <Button
+            size="compact"
+            disabled={!fields || busy}
+            onClick={() => void add()}
+          >
+            Add reminder
+          </Button>
+        </>
       }
     >
-      {children}
-      {canAdd && (
-        <Stack gap={2}>
-          <SegmentedControl label="Reminder time">
-            <Segment
-              disabled={!due?.time}
-              pressed={kind === 'relative'}
-              onClick={() => setKind('relative')}
+      <Stack gap={2}>
+        <SegmentedControl label="Reminder time">
+          <Segment
+            disabled={!due?.time}
+            pressed={kind === 'relative'}
+            onClick={() => setKind('relative')}
+          >
+            Before deadline
+          </Segment>
+          <Segment
+            pressed={kind === 'absolute'}
+            onClick={() => setKind('absolute')}
+          >
+            At a time
+          </Segment>
+        </SegmentedControl>
+        {kind === 'relative' ? (
+          <>
+            <Stack
+              gap={0}
+              role="menu"
+              aria-label="Time before the deadline"
+              onKeyDown={(event) =>
+                moveTaskChoiceFocus(event, event.currentTarget)
+              }
             >
-              Before deadline
-            </Segment>
-            <Segment
-              pressed={kind === 'absolute'}
-              onClick={() => setKind('absolute')}
-            >
-              At a time
-            </Segment>
-          </SegmentedControl>
-          {kind === 'relative' ? (
-            <>
-              <Stack
-                gap={0}
-                role="menu"
-                aria-label="Time before the deadline"
-                onKeyDown={(event) =>
-                  moveTaskChoiceFocus(event, event.currentTarget)
-                }
-              >
-                {[
-                  ...[0, 10, 60, 1440].map((value) => ({
-                    id: String(value),
-                    label: offsetLabel(value),
-                    hint: firesAt(value),
-                  })),
-                  {
-                    id: 'custom',
-                    label: 'Custom',
-                    hint:
-                      offset === 'custom' && relativeValid
-                        ? firesAt(Number(minutes))
-                        : null,
-                  },
-                ].map(({ id: value, label, hint }) => (
-                  <ChoiceRow
-                    key={value}
-                    item={{
-                      id: value,
-                      label,
-                      hint: hint ?? undefined,
-                      selected: offset === value,
-                      onSelect: () => setOffset(value),
-                    }}
-                  />
-                ))}
-              </Stack>
-              {offset === 'custom' && (
-                <Grid gap={2} className="grid-cols-2">
-                  <TextField
-                    id={id + '-minutes'}
-                    label="Amount before"
-                    inputType="number"
-                    value={custom}
-                    onChange={setCustom}
-                  />
-                  <SelectField
-                    id={id + '-unit'}
-                    label="Unit"
-                    value={unit}
-                    onChange={setUnit}
-                    options={[
-                      { value: 'minutes', label: 'Minutes' },
-                      { value: 'hours', label: 'Hours' },
-                    ]}
-                  />
-                </Grid>
-              )}
-            </>
-          ) : (
-            <Stack gap={2}>
-              <Inline gap={2} justify="between" className="text-body">
-                <span className="text-label">Date</span>
-                <span aria-live="polite">
-                  {date ? dayLabel(date) : 'Choose a date'}
-                </span>
-              </Inline>
-              <TaskCalendar
-                now={now}
-                zone={zone}
-                date={date}
-                change={setDate}
-              />
-              <TextField
-                id={id + '-time'}
-                label="Time"
-                placeholder="HH:MM"
-                value={time}
-                error={
-                  time.trim() && !absolute
-                    ? 'Enter a 24-hour time, such as 13:30.'
-                    : undefined
-                }
-                onChange={setTime}
-              />
+              {[
+                ...[0, 10, 60, 1440].map((value) => ({
+                  id: String(value),
+                  label: offsetLabel(value),
+                  hint: firesAt(value),
+                })),
+                {
+                  id: 'custom',
+                  label: 'Custom',
+                  hint:
+                    offset === 'custom' && relativeValid
+                      ? firesAt(Number(minutes))
+                      : null,
+                },
+              ].map(({ id: value, label, hint }) => (
+                <ChoiceRow
+                  key={value}
+                  item={{
+                    id: value,
+                    label,
+                    hint: hint ?? undefined,
+                    selected: offset === value,
+                    onSelect: () => setOffset(value),
+                  }}
+                />
+              ))}
             </Stack>
-          )}
-        </Stack>
-      )}
+            {offset === 'custom' && (
+              <Grid gap={2} className="grid-cols-2">
+                <TextField
+                  id={id + '-minutes'}
+                  label="Amount before"
+                  inputType="number"
+                  value={custom}
+                  onChange={setCustom}
+                />
+                <SelectField
+                  id={id + '-unit'}
+                  label="Unit"
+                  value={unit}
+                  onChange={setUnit}
+                  options={[
+                    { value: 'minutes', label: 'Minutes' },
+                    { value: 'hours', label: 'Hours' },
+                  ]}
+                />
+              </Grid>
+            )}
+          </>
+        ) : (
+          <Stack gap={2}>
+            <Inline gap={2} justify="between" className="text-body">
+              <span className="text-label">Date</span>
+              <span aria-live="polite">
+                {date ? dayLabel(date) : 'Choose a date'}
+              </span>
+            </Inline>
+            <TaskCalendar now={now} zone={zone} date={date} change={setDate} />
+            <TextField
+              id={id + '-time'}
+              label="Time"
+              placeholder="HH:MM"
+              value={time}
+              error={
+                time.trim() && !absolute
+                  ? 'Enter a 24-hour time, such as 13:30.'
+                  : undefined
+              }
+              onChange={setTime}
+            />
+          </Stack>
+        )}
+      </Stack>
     </Picker>
   );
 }

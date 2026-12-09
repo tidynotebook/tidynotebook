@@ -6,6 +6,7 @@ import {
   Inline,
   LinkIcon,
   PencilIcon,
+  PlusIcon,
   Stack,
   TextField,
   buttonClassName,
@@ -158,7 +159,23 @@ export function TaskSource({
         </div>
       </TaskFieldRow>
     );
-  if (!address) return null;
+  if (!address)
+    return readOnly ? null : (
+      <TaskFieldRow label="Source">
+        <Button
+          buttonRef={editButton}
+          variant="ghost"
+          size="field"
+          icon={<PlusIcon />}
+          onClick={() => {
+            setError('');
+            setDraft('');
+          }}
+        >
+          Add source link
+        </Button>
+      </TaskFieldRow>
+    );
   const host = sourceHost(address);
   return (
     <TaskFieldRow label="Source">

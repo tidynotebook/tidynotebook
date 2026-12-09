@@ -535,6 +535,15 @@ export function taskCheckTargetClassName(): string {
 }
 
 /**
+ * A mark in a task row that shows one of its fields in the side panel, as
+ * classes. It reads as the metadata text beside it, and grows to the touch
+ * target on coarse pointers.
+ */
+export function taskMarkClassName(): string {
+  return 'inline-flex min-w-0 items-center gap-1 rounded-sm fine-hover:hover:text-strong focus-visible:outline-2 focus-visible:outline-focus coarse:min-h-touch-target';
+}
+
+/**
  * The appearance of one tab of a set of views, as classes.
  *
  * A tab chooses which view of one thing a panel shows, such as the changes

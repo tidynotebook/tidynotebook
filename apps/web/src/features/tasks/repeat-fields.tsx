@@ -37,10 +37,7 @@ const ordinals = [
   ['last', 'Last'],
 ] as const;
 
-export function repeatPreset(
-  rule: TaskRepeat | null,
-  date: string,
-): string | null {
+function repeatPreset(rule: TaskRepeat | null, date: string): string | null {
   if (!rule) return '';
   const anchor = parseCalendarDate(date);
   if (!anchor || rule.interval !== 1 || rule.until !== undefined) return null;

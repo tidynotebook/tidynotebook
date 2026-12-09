@@ -34,6 +34,7 @@ import {
   focusOutline,
   FrameSideTarget,
   frameSideClass,
+  frameSideSheetClass,
   Notice,
   PageBackProvider,
   pageGutter,
@@ -179,6 +180,12 @@ import {
 } from './drawer.ts';
 import { FrameSeparator } from './frame-separator.tsx';
 import { useFrameSize } from './use-frame-size.ts';
+import {
+  sideBand,
+  sidePanelShown,
+  taskListMinimum,
+  toggleSidePanel,
+} from './frame-size.ts';
 import { useTreeDrag } from './tree-drag.ts';
 import type {
   CreatedFolderReveal,
@@ -308,6 +315,7 @@ const pageTitles: PageTitles = {
 
 /** The key line that shows or hides the sidebar, as the table writes it. */
 const sidebarKeys = 'Cmd or Ctrl + \\';
+const sidePanelKeys = 'Cmd or Ctrl + Shift + \\';
 
 /** The key line that opens the command palette. */
 const paletteKeys = 'Cmd or Ctrl + P';
@@ -1114,7 +1122,6 @@ function ShellFrame({
     setSelectedFolder('');
   }, [workspaceId]);
   const geometry = useFrameSize();
-  const displayedSidebar = geometry.left.size;
   const [sideTarget, setSideTarget] = useState<HTMLDivElement | null>(null);
   const [sideAvailable, setSideAvailable] = useState(false);
   useLayoutEffect(() => {
@@ -1129,22 +1136,56 @@ function ShellFrame({
   const sideOpener = useRef<HTMLElement | null>(null);
   const sideCloseButton = useRef<HTMLButtonElement>(null);
   const focusSideOnOpen = useRef(false);
-  const [openOverlayRoute, setOpenOverlayRoute] = useState<string | null>(null);
-  const overlay = geometry.overlay;
-  const sideControls = sideAvailable && (!geometry.drawer || !overlay);
+  const sideFocusField = useRef<string | null>(null);
+  const [sideFocusRequest, requestSideFocus] = useState(0);
+  const band = sideBand(
+    geometry.bounds.frame,
+    framePage === 'tasks' ? taskListMinimum : geometry.bounds.measure,
+    geometry.left.saved.width,
+    geometry.right.saved.width,
+    geometry.drawer || geometry.left.saved.collapsed,
+    geometry.drawer,
+  );
+  const overlay = band === 'sheet';
+  // A task list keeps an open panel while a person selects other tasks in it.
+  const sideScreen =
+    framePage === 'tasks'
+      ? workspaceId + '/tasks/' + (params.list ?? '')
+      : location.pathname;
+  const [sideOpenedOn, setSideOpenedOn] = useState<string | null>(null);
+  const sideOpenedHere = sideOpenedOn === sideScreen;
+  const sideControls = sideAvailable;
   const sideVisible =
     sideControls &&
-    (overlay
-      ? openOverlayRoute === location.key
-      : !geometry.right.size.collapsed);
+    sidePanelShown(band, geometry.right.size, sideOpenedOn === sideScreen);
+  const sheetOpen = overlay && sideVisible;
+  // In the medium band the left sidebar steps aside while the panel is open,
+  // and comes back as it was when the panel closes.
+  const leftStepsAside =
+    band === 'medium' &&
+    sideVisible &&
+    !geometry.drawer &&
+    !geometry.left.size.collapsed;
+  const displayedSidebar = leftStepsAside
+    ? { ...geometry.left.size, collapsed: true }
+    : geometry.left.size;
   useLayoutEffect(() => {
-    setOpenOverlayRoute(null);
+    setSideOpenedOn(null);
     sideOpener.current = null;
     focusSideOnOpen.current = false;
-  }, [location.key, overlay, geometry.drawer]);
-  const toggleRight = geometry.right.toggle;
+  }, [band]);
+  const commitRight = geometry.right.commit;
+  /** Gives the focus back once the page behind the sheet is no longer inert. */
+  const returnSideFocus = useCallback(() => {
+    const opener = sideOpener.current;
+    sideOpener.current = null;
+    window.requestAnimationFrame(() =>
+      (opener?.isConnected ? opener : sideButton.current)?.focus(),
+    );
+  }, []);
   const toggleSide = useCallback(
     (opener?: HTMLElement | null) => {
+      const next = toggleSidePanel(band, geometry.right.size, sideOpenedHere);
       focusSideOnOpen.current = overlay && !sideVisible;
       if (focusSideOnOpen.current) {
         const active = opener ?? document.activeElement;
@@ -1152,56 +1193,86 @@ function ShellFrame({
           active instanceof HTMLElement && active !== document.body
             ? active
             : sideButton.current;
+        requestSideFocus((count) => count + 1);
       }
-      if (overlay) setOpenOverlayRoute(sideVisible ? null : location.key);
-      else toggleRight();
+      if (next.store) commitRight(next.store);
+      else setSideOpenedOn(next.openedHere ? sideScreen : null);
+      if (overlay && sideVisible) returnSideFocus();
     },
-    [location.key, toggleRight, overlay, sideVisible],
+    [
+      band,
+      geometry.right.size,
+      sideOpenedHere,
+      overlay,
+      sideVisible,
+      commitRight,
+      sideScreen,
+      returnSideFocus,
+    ],
   );
   const openSide = useCallback(
-    (opener: HTMLElement) => {
-      if (overlay) {
-        sideOpener.current = opener;
-        focusSideOnOpen.current = true;
-        setOpenOverlayRoute(location.key);
-      } else if (geometry.right.size.collapsed) toggleRight();
+    (opener: HTMLElement, field?: string) => {
+      sideOpener.current = opener;
+      sideFocusField.current = field ?? null;
+      focusSideOnOpen.current = true;
+      requestSideFocus((count) => count + 1);
+      if (band === 'wide') {
+        if (geometry.right.size.collapsed)
+          commitRight({ ...geometry.right.size, collapsed: false });
+      } else setSideOpenedOn(sideScreen);
     },
-    [overlay, location.key, geometry.right.size.collapsed, toggleRight],
+    [band, geometry.right.size, commitRight, sideScreen],
   );
   const sideContext = useMemo(
     () => ({
       element: sideTarget,
       overlay,
       drawer: geometry.drawer,
+      visible: sideVisible,
       open: openSide,
     }),
-    [sideTarget, overlay, geometry.drawer, openSide],
+    [sideTarget, overlay, geometry.drawer, sideVisible, openSide],
   );
   const closeOverlay = useCallback(() => {
-    setOpenOverlayRoute(null);
-    const opener = sideOpener.current;
-    (opener?.isConnected ? opener : sideButton.current)?.focus();
-    sideOpener.current = null;
-    if (params.taskId && params.list) {
-      if (location.state?.taskDetailsOpenedHere === true) void navigate(-1);
-      else
-        void navigate('/w/' + workspaceId + '/tasks/' + params.list, {
-          replace: true,
-        });
-    }
-  }, [params.taskId, params.list, location.state, navigate, workspaceId]);
+    setSideOpenedOn(null);
+    returnSideFocus();
+  }, [returnSideFocus]);
   useEffect(() => {
-    if (!overlay || !sideVisible) return;
-    if (focusSideOnOpen.current) {
-      sideCloseButton.current?.focus();
-      focusSideOnOpen.current = false;
-    }
+    if (!sideVisible || !focusSideOnOpen.current) return;
+    focusSideOnOpen.current = false;
+    const field = sideFocusField.current;
+    sideFocusField.current = null;
+    // The panel content can mount a few frames after it shows, such as the
+    // details of a task that the same press selected.
+    const focusable =
+      'button:not(:disabled), a[href], input:not(:disabled), select, textarea, [tabindex="0"]';
+    let frames = 0;
+    let request = 0;
+    const place = () => {
+      const named = field ? document.getElementById(field) : null;
+      const target =
+        (named?.matches(focusable)
+          ? named
+          : named?.querySelector<HTMLElement>(focusable)) ??
+        (field && frames < 30
+          ? null
+          : overlay
+            ? sideCloseButton.current
+            : sideTarget?.querySelector<HTMLElement>(focusable));
+      if (target) target.focus();
+      else if (frames++ < 30) request = window.requestAnimationFrame(place);
+    };
+    request = window.requestAnimationFrame(place);
+    return () => window.cancelAnimationFrame(request);
+  }, [sideVisible, sideFocusRequest, overlay, sideTarget]);
+  useEffect(() => {
+    if (!sheetOpen) return;
     function escape(event: KeyboardEvent) {
       if (event.key === 'Escape' && !event.defaultPrevented) closeOverlay();
     }
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
-  }, [overlay, sideVisible, closeOverlay]);
+  }, [sheetOpen, closeOverlay]);
   const {
     phoneButton: menuButtonRef,
     desktopButton: desktopMenuButtonRef,
@@ -1217,8 +1288,9 @@ function ShellFrame({
     if (geometry.drawer) {
       if (!drawerOpen) rememberOpener();
       setDrawerOpen((open) => !open);
-    } else toggleLeft();
-  }, [geometry.drawer, toggleLeft, drawerOpen, rememberOpener]);
+    } else if (leftStepsAside) setSideOpenedOn(null);
+    else toggleLeft();
+  }, [geometry.drawer, toggleLeft, drawerOpen, rememberOpener, leftStepsAside]);
   const [storedView, setSidebarView] = useSidebarView();
   const sidebarView =
     framePage === 'tasks' && storedView !== 'calendar'
@@ -1380,6 +1452,11 @@ function ShellFrame({
         openPalette();
         return;
       }
+      if (event.shiftKey && event.code === 'Backslash') {
+        event.preventDefault();
+        if (sideControls) toggleSide();
+        return;
+      }
       if (key === '\\') {
         event.preventDefault();
         toggleSidebar();
@@ -1415,7 +1492,14 @@ function ShellFrame({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keydown', onShortcutsKeyDown, true);
     };
-  }, [toggleSidebar, openPalette, openSettings, openShortcuts]);
+  }, [
+    toggleSidebar,
+    toggleSide,
+    sideControls,
+    openPalette,
+    openSettings,
+    openShortcuts,
+  ]);
 
   const cycleTheme = useCallback((): void => {
     const order = ['system', 'light', 'dark'] as const;
@@ -1608,9 +1692,10 @@ function ShellFrame({
         ? [
             {
               id: 'toggle-side-region',
-              label: 'Show or hide the side region',
-              keywords: 'details outline panel',
+              label: 'Show or hide the side panel',
+              keywords: 'details outline panel region',
               icon: 'sidebar' as const,
+              keys: sidePanelKeys,
               run: toggleSide,
             },
           ]
@@ -1908,7 +1993,7 @@ function ShellFrame({
           */}
           <Inline
             as="header"
-            inert={navigationModal}
+            inert={navigationModal || sheetOpen}
             data-scroll-edge="above"
             data-edge-always=""
             gap={{ fine: 2, coarse: 1 }}
@@ -2000,7 +2085,7 @@ function ShellFrame({
                 variant="ghost"
                 glyph={<PanelLeftIcon className="rotate-180" />}
                 label={
-                  sideVisible ? 'Hide the side region' : 'Show the side region'
+                  sideVisible ? 'Hide the side panel' : 'Show the side panel'
                 }
                 tooltip={sideVisible ? 'Hide side panel' : 'Show side panel'}
                 ariaControls="frame-side"
@@ -2049,7 +2134,10 @@ function ShellFrame({
               geometry.drawer,
             )}
             aria-label="Notes navigation"
-            inert={usesDrawer ? !drawerOpen : displayedSidebar.collapsed}
+            inert={
+              sheetOpen ||
+              (usesDrawer ? !drawerOpen : displayedSidebar.collapsed)
+            }
             aria-modal={navigationModal ? true : undefined}
             role={navigationModal ? 'dialog' : undefined}
             tabIndex={navigationModal ? -1 : undefined}
@@ -2102,7 +2190,7 @@ function ShellFrame({
           </div>
           <ApplicationContent
             id="notes-content"
-            inert={navigationModal}
+            inert={navigationModal || sheetOpen}
             sideRegion={sideVisible && !overlay}
             sidebar={!displayedSidebar.collapsed && !geometry.drawer}
           >
@@ -2190,12 +2278,26 @@ function ShellFrame({
               </FrameSideTarget.Provider>
             </PageBackProvider>
           </ApplicationContent>
+          {sheetOpen && (
+            <div
+              aria-hidden="true"
+              data-frame-side-scrim=""
+              className="fixed inset-0 z-30 bg-scrim/70"
+              onClick={closeOverlay}
+            />
+          )}
           <aside
             id="frame-side"
-            aria-label="Side region"
+            aria-label={
+              framePage === 'tasks'
+                ? 'Task details'
+                : framePage === 'note'
+                  ? 'Outline'
+                  : 'On this page'
+            }
             inert={navigationModal}
             hidden={!sideVisible}
-            className={`${frameSideClass} ${sideVisible ? 'flex' : 'hidden'} ${overlay ? 'shadow-edge-left' : ''}`}
+            className={`${overlay ? frameSideSheetClass : frameSideClass} ${sideVisible ? 'flex' : 'hidden'}`}
           >
             {overlay && (
               <PhoneSheetHeader
@@ -2206,7 +2308,7 @@ function ShellFrame({
                       ? 'Outline'
                       : 'On this page'
                 }
-                closeLabel="Close the side region"
+                closeLabel="Close the side panel"
                 closeRef={sideCloseButton}
                 onClose={closeOverlay}
               />
@@ -2215,22 +2317,33 @@ function ShellFrame({
           </aside>
           {/* A dialog keeps this container inert while a separator mounts. */}
           <div className="contents">
-            {sideControls && !navigationModal && (!overlay || sideVisible) && (
-              <FrameSeparator
-                edge="right"
-                controls="frame-side"
-                {...geometry.right}
-                size={
-                  overlay
-                    ? { ...geometry.right.size, collapsed: false }
-                    : geometry.right.size
-                }
-                commit={(next) => {
-                  geometry.right.commit(next);
-                  if (overlay && next.collapsed) closeOverlay();
-                }}
-              />
-            )}
+            {sideControls &&
+              !navigationModal &&
+              !overlay &&
+              (band === 'wide' || sideVisible) && (
+                <FrameSeparator
+                  edge="right"
+                  controls="frame-side"
+                  {...geometry.right}
+                  size={
+                    band === 'wide'
+                      ? geometry.right.size
+                      : { ...geometry.right.size, collapsed: false }
+                  }
+                  commit={(next) => {
+                    if (band === 'wide') {
+                      geometry.right.commit(next);
+                      return;
+                    }
+                    // Only the width is kept outside the wide band.
+                    geometry.right.commit({
+                      ...next,
+                      collapsed: geometry.right.saved.collapsed,
+                    });
+                    if (next.collapsed) closeOverlay();
+                  }}
+                />
+              )}
           </div>
 
           <DeleteNoticeBar />

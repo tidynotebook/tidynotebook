@@ -4,16 +4,19 @@ import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
 import { createTask } from '@notesapp/core';
 
-await test('a row opens the sheet at once on a narrow screen and edits on a double click on a wide one', async () => {
+await test('a press on a row opens its editor, and a press on its own controls does not', async () => {
   const browser = new Window({ url: 'http://localhost/' });
   const values = {
     window: browser,
     document: browser.document,
     navigator: browser.navigator,
     HTMLElement: browser.HTMLElement,
+    HTMLButtonElement: browser.HTMLButtonElement,
     Element: browser.Element,
     Node: browser.Node,
     MouseEvent: browser.MouseEvent,
+    PointerEvent: browser.PointerEvent,
+    KeyboardEvent: browser.KeyboardEvent,
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const originals = new Map(
@@ -46,15 +49,23 @@ await test('a row opens the sheet at once on a narrow screen and edits on a doub
     },
   );
   assert.equal(created.kind, 'created');
+  const task = {
+    ...created.task,
+    source: { url: 'https://example.com/issue', key: null, clientId: null },
+  };
   const calls: string[] = [];
-  let sheet = true;
   const actions = {
     current: {
       focusTarget: () => null,
-      complete: () => Promise.resolve(true),
-      open: () => calls.push('open'),
-      opensSheet: () => sheet,
+      complete: () => {
+        calls.push('complete');
+        return Promise.resolve(true);
+      },
+      open: (_task: unknown, _row: unknown, touch: boolean) =>
+        calls.push(touch ? 'open by touch' : 'open'),
       edit: () => calls.push('edit'),
+      panel: (_task: unknown, field: string) => calls.push('panel ' + field),
+      focused: (key: string) => calls.push('focused ' + key),
       copy: () => Promise.resolve(),
       trash: () => Promise.resolve(),
     },
@@ -66,13 +77,14 @@ await test('a row opens the sheet at once on a narrow screen and edits on a doub
     await act(async () => {
       root.render(
         createElement(TaskListRow, {
-          task: created.task,
+          task,
           completion: undefined,
           actions,
           list: 'inbox',
           accountId: 'account',
           assignee: undefined,
           selected: false,
+          tabStop: true,
           canComplete: true,
           checking: false,
           readOnly: false,
@@ -85,26 +97,51 @@ await test('a row opens the sheet at once on a narrow screen and edits on a doub
         }),
       );
     });
-    const row = container.querySelector('[data-task-list-row]');
+    const row = container.querySelector<HTMLElement>('[data-task-row]');
     assert.ok(row);
-    const press = (detail: number) =>
+    assert.equal(row.getAttribute('role'), 'listitem');
+    assert.equal(row.tabIndex, 0);
+    assert.equal(row.querySelector('button button'), null);
+    const title = [...row.querySelectorAll('span')].find(
+      (node) => node.textContent === 'Pack the compass',
+    );
+    assert.ok(title);
+    const press = (target: Element, pointerType = 'mouse') =>
       act(async () => {
-        row.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
-        if (detail > 1)
-          row.dispatchEvent(
-            new MouseEvent('dblclick', { bubbles: true, detail }),
-          );
+        target.dispatchEvent(
+          new PointerEvent('pointerdown', { bubbles: true, pointerType }),
+        );
+        target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       });
-    await press(1);
-    assert.deepEqual(calls, ['open']);
-    await press(2);
-    assert.deepEqual(calls, ['open']);
+    const named = (name: string) => {
+      const found = [...row.querySelectorAll('button')].find((button) =>
+        button.getAttribute('aria-label')?.startsWith(name),
+      );
+      assert.ok(found, name);
+      return found;
+    };
 
-    sheet = false;
+    await press(title);
+    await press(title, 'touch');
+    assert.deepEqual(calls, ['open', 'open by touch']);
+
     calls.length = 0;
-    await press(1);
-    await press(2);
-    assert.deepEqual(calls, ['open', 'edit']);
+    await press(named('Complete Pack the compass'));
+    await press(named('Source, example.com'));
+    await press(named('Actions for Pack the compass'));
+    assert.deepEqual(calls, ['complete', 'panel source']);
+
+    calls.length = 0;
+    const key = (name: string) =>
+      act(async () => {
+        row.focus();
+        row.dispatchEvent(
+          new KeyboardEvent('keydown', { key: name, bubbles: true }),
+        );
+      });
+    await key('Enter');
+    await key('F2');
+    assert.deepEqual(calls, ['focused workspacetask', 'edit', 'edit']);
   } finally {
     await act(async () => root.unmount());
     for (const [key, descriptor] of originals)

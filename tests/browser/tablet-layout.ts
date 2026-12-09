@@ -221,7 +221,7 @@ try {
       'button',
       'click',
       '--name',
-      'Show the side region',
+      'Show the side panel',
       '--exact',
     );
   run('wait', `${sideRegion}:not([hidden])`, '--timeout', '10000');

@@ -63,10 +63,7 @@ const initialTop = browser(
   'eval',
   `${followingRow}.getBoundingClientRect().top`,
 );
-browser(
-  'eval',
-  `${openFirst}.closest('[data-task-row]').querySelector('[data-task-list-row]').focus()`,
-);
+browser('eval', `${openFirst}.closest('[data-task-row]').focus()`);
 browser('press', 'Space');
 waitFor(
   `${checkedFirst}?.closest('[data-task-motion]')?.dataset.taskMotion === 'checked'`,
@@ -117,11 +114,7 @@ browser('set', 'device', 'iPhone 12');
 browser('set', 'media', 'dark', 'reduced-motion');
 browser('reload');
 waitFor(`!!${openFirst}`);
-browser('click', `${taskCheck(`Complete ${first}`)} + [data-task-list-row]`);
-waitFor(
-  `Array.from(document.querySelectorAll('[aria-modal="true"] button')).some(button => button.textContent === 'Complete')`,
-);
-browser('find', 'role', 'button', 'click', '--name', 'Complete', '--exact');
+browser('click', taskCheck(`Complete ${first}`));
 waitFor(
   `${checkedFirst}?.closest('[data-task-motion]')?.dataset.taskMotion === 'checked'`,
 );
@@ -132,17 +125,14 @@ assert.equal(
   ),
   '"0s"',
 );
-waitFor(`${find(undoFirst)} && ${find('[data-phone-sheet-footer]')}`);
+waitFor(`!!${find(undoFirst)}`);
 assert.equal(
   browser(
     'eval',
     `(() => {
   const message = ${find('[data-toast-message]')};
-  const undo = ${find(undoFirst)};
-  const footer = ${find('[data-phone-sheet-footer]')};
   return getComputedStyle(message).textOverflow === 'ellipsis' &&
-    message.scrollWidth > message.clientWidth &&
-    undo.getBoundingClientRect().bottom < footer.getBoundingClientRect().top;
+    message.scrollWidth > message.clientWidth;
 })()`,
   ),
   'true',

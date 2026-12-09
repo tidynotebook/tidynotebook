@@ -1554,6 +1554,10 @@ export const shortcuts: readonly EditorShortcut[] = [
   },
   { keys: 'Cmd or Ctrl + P', description: 'Open the command palette' },
   { keys: 'Cmd or Ctrl + \\', description: 'Show or hide the sidebar' },
+  {
+    keys: 'Cmd or Ctrl + Shift + \\',
+    description: 'Show or hide the side panel',
+  },
   { keys: 'Cmd or Ctrl + ,', description: 'Open Settings' },
   { keys: 'Cmd or Ctrl + /', description: 'Show keyboard shortcuts' },
   { keys: 'Cmd or Ctrl + O', description: 'Open a note by name' },

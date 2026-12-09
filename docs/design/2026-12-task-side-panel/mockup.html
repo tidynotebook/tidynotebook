@@ -1,0 +1,855 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Task side panel mockup</title>
+    <!-- Prototype for owner review. Not product code. Tokens copy the Default theme of packages/ui.
+     Open with ?f=<frame id> to show one frame at the full viewport. With no parameter the page lists the frames. -->
+    <style>
+      @font-face {
+        font-family: 'Geist';
+        font-weight: 100 900;
+        src: url('../../../apps/web/public/fonts/geist-latin.woff2')
+          format('woff2');
+      }
+      :root {
+        --bg: #ffffff;
+        --surface: #f7f7f5;
+        --card: #ffffff;
+        --hover: #f0efec;
+        --active: #e8e7e3;
+        --text: #37352f;
+        --strong: #191917;
+        --muted: #67655f;
+        --link: #1a63c4;
+        --fill: #1a1917;
+        --onfill: #ffffff;
+        --ok: #1c6f37;
+        --danger: #c02b3a;
+        --border: #85837d;
+        --subtle: #e6e4e0;
+        --focus: #2563c9;
+        --scrim: rgba(25, 25, 23, 0.42);
+        --p1: #c02b3a;
+        --p2: #b4570a;
+        --p3: #1a63c4;
+        --avatar: #6e56cf;
+        --note: #fff6d6;
+        --noteline: #e7c35a;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.08);
+        --sheetshadow: 0 -8px 32px rgba(0, 0, 0, 0.16);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #191919;
+          --surface: #141414;
+          --card: #222222;
+          --hover: #2b2b2b;
+          --active: #323232;
+          --text: #d0cfcc;
+          --strong: #f5f4f2;
+          --muted: #a5a39e;
+          --link: #6fa8f5;
+          --fill: #ececea;
+          --onfill: #141414;
+          --ok: #59b871;
+          --danger: #f5817d;
+          --border: #807e79;
+          --subtle: #2e2e2e;
+          --focus: #4a90f0;
+          --scrim: rgba(0, 0, 0, 0.6);
+          --p1: #f5817d;
+          --p2: #e8a06a;
+          --p3: #6fa8f5;
+          --avatar: #b9a6f5;
+          --note: #3a3220;
+          --noteline: #8a7432;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.5);
+          --sheetshadow: 0 -8px 32px rgba(0, 0, 0, 0.6);
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.45 'Geist',
+          ui-sans-serif,
+          system-ui,
+          sans-serif;
+      }
+      svg {
+        width: 16px;
+        height: 16px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 0;
+        cursor: pointer;
+      }
+      .app {
+        position: relative;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .header {
+        height: 44px;
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px 0 16px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--subtle);
+        color: var(--muted);
+      }
+      .header .crumb {
+        flex: 1;
+      }
+      .header .search {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--strong);
+        font-weight: 500;
+        margin-right: 6px;
+      }
+      .kbd {
+        font-size: 11px;
+        border: 1px solid var(--subtle);
+        border-radius: 4px;
+        padding: 0 4px;
+        color: var(--muted);
+        background: var(--bg);
+      }
+      .icon-btn {
+        width: 32px;
+        height: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 6px;
+        color: var(--muted);
+      }
+      .icon-btn.on {
+        background: var(--active);
+        color: var(--strong);
+      }
+      .avatar {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--active);
+        color: var(--strong);
+        font-size: 11px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .avatar.sm {
+        width: 16px;
+        height: 16px;
+        font-size: 9px;
+        background: var(--avatar);
+        color: var(--bg);
+      }
+      .body {
+        flex: 1;
+        display: flex;
+        min-height: 0;
+      }
+      .rail {
+        width: 48px;
+        flex: none;
+        background: var(--surface);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding-top: 8px;
+        color: var(--muted);
+      }
+      .rail .icon-btn.on {
+        color: var(--strong);
+      }
+      .nav {
+        width: 256px;
+        flex: none;
+        background: var(--surface);
+        border-right: 1px solid var(--subtle);
+        padding: 8px;
+      }
+      .nav .ws {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px 12px;
+        font-weight: 600;
+        color: var(--strong);
+        border-bottom: 1px solid var(--subtle);
+        margin: 0 -8px 8px;
+        padding-left: 16px;
+      }
+      .ws-mark {
+        width: 20px;
+        height: 20px;
+        border-radius: 4px;
+        background: var(--avatar);
+        color: var(--bg);
+        font-size: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .nav .item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: 6px;
+      }
+      .nav .item .n {
+        margin-left: auto;
+        color: var(--muted);
+      }
+      .nav .item.on {
+        background: var(--active);
+        color: var(--strong);
+      }
+      .nav h4 {
+        margin: 12px 8px 4px;
+        font-size: 12px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .main {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        position: relative;
+      }
+      .page {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 24px 32px;
+      }
+      .narrow .page {
+        padding: 20px 16px;
+      }
+      .page-head {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+      }
+      .page-head h1 {
+        margin: 0;
+        font-size: 20px;
+        color: var(--strong);
+        font-weight: 600;
+      }
+      .page-head .sub {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .page-head .grow {
+        flex: 1;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 12px;
+        border-radius: 6px;
+        font-weight: 500;
+      }
+      .btn.fill {
+        background: var(--fill);
+        color: var(--onfill);
+      }
+      .btn.line {
+        border: 1px solid var(--subtle);
+        color: var(--strong);
+        background: var(--bg);
+      }
+      .btn.ghost {
+        color: var(--strong);
+      }
+      .group {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+        margin: 20px 0 0;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--subtle);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 12px;
+        margin: 4px -12px 0;
+        border-radius: 8px;
+      }
+      .row.sel {
+        background: var(--hover);
+      }
+      .check {
+        width: 16px;
+        height: 16px;
+        border: 1.5px solid var(--border);
+        border-radius: 4px;
+        flex: none;
+      }
+      .row .txt {
+        flex: 1;
+        min-width: 0;
+      }
+      .row .title {
+        color: var(--strong);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .meta {
+        display: flex;
+        gap: 10px;
+        font-size: 12.5px;
+        color: var(--muted);
+        margin-top: 2px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .meta span {
+        display: inline-flex;
+        gap: 4px;
+        align-items: center;
+      }
+      .meta svg {
+        width: 12px;
+        height: 12px;
+      }
+      .meta .due {
+        color: var(--ok);
+      }
+      .prio {
+        display: inline-block;
+        width: 3px;
+        height: 11px;
+        border-radius: 2px;
+      }
+      .mark {
+        border-radius: 4px;
+        padding: 0 2px;
+      }
+      .mark.link {
+        color: var(--link);
+      }
+      .editor {
+        margin: 6px -12px 0;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--card);
+        padding: 12px;
+        box-shadow: var(--shadow);
+      }
+      .editor .row-top {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+      }
+      .editor .check {
+        margin-top: 3px;
+      }
+      .editor .tname {
+        color: var(--strong);
+        font-size: 15px;
+        font-weight: 500;
+      }
+      .caret {
+        display: inline-block;
+        width: 1px;
+        height: 16px;
+        background: var(--strong);
+        vertical-align: -3px;
+        margin-left: 1px;
+      }
+      .editor .desc {
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .chips {
+        display: flex;
+        gap: 6px;
+        margin-top: 12px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 8px;
+        border: 1px solid var(--subtle);
+        border-radius: 6px;
+        color: var(--strong);
+        font-size: 13px;
+      }
+      .chip.more {
+        color: var(--strong);
+        margin-left: auto;
+      }
+      .save-note {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 10px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .focus-ring {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+      .side {
+        width: 288px;
+        flex: none;
+        border-left: 1px solid var(--subtle);
+        background: var(--surface);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .side-head {
+        height: 48px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 8px 0 16px;
+        border-bottom: 1px solid var(--subtle);
+      }
+      .side-head h2 {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--strong);
+        flex: 1;
+      }
+      .side-body {
+        padding: 12px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      .sec h3 {
+        margin: 0 0 6px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .field {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 32px;
+        padding: 0 8px;
+        margin: 0 -8px;
+        border-radius: 6px;
+        color: var(--strong);
+      }
+      .field.box {
+        border: 1px solid var(--subtle);
+        background: var(--bg);
+        margin: 0;
+      }
+      .field .muted {
+        color: var(--muted);
+      }
+      .field .x {
+        margin-left: auto;
+        color: var(--muted);
+      }
+      .add {
+        color: var(--muted);
+      }
+      .facts {
+        font-size: 12.5px;
+        color: var(--muted);
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        border-top: 1px solid var(--subtle);
+        padding-top: 12px;
+      }
+      .empty {
+        padding: 32px 20px;
+        text-align: center;
+        color: var(--muted);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+      .empty .ico {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: var(--active);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--strong);
+      }
+      .empty strong {
+        color: var(--strong);
+        font-weight: 600;
+      }
+      .keys {
+        margin-top: 12px;
+        font-size: 12px;
+        display: grid;
+        grid-template-columns: auto auto;
+        gap: 6px 10px;
+        text-align: left;
+      }
+      .sheet {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: var(--card);
+        border-radius: 14px 14px 0 0;
+        box-shadow: var(--sheetshadow);
+      }
+      .grab {
+        width: 36px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--border);
+        opacity: 0.6;
+        margin: 8px auto 0;
+      }
+      .scrim {
+        position: absolute;
+        inset: 0;
+        background: var(--scrim);
+      }
+      .annot {
+        position: absolute;
+        z-index: 10;
+        background: #ffd84d;
+        color: #191917;
+        font:
+          600 12px/1.3 'Geist',
+          sans-serif;
+        padding: 4px 8px;
+        border-radius: 6px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+        max-width: 260px;
+      }
+      .pin {
+        position: absolute;
+        z-index: 11;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #ffd84d;
+        color: #191917;
+        font:
+          700 11px/20px 'Geist',
+          sans-serif;
+        text-align: center;
+        box-shadow: 0 0 0 2px #191917;
+      }
+      .annot b {
+        display: inline-flex;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #191917;
+        color: #ffd84d;
+        align-items: center;
+        justify-content: center;
+        margin-right: 6px;
+        font-size: 11px;
+      }
+      .editor-body {
+        color: var(--text);
+        line-height: 1.65;
+        font-size: 15px;
+      }
+      .editor-body h1 {
+        font-size: 26px;
+        color: var(--strong);
+        margin: 8px 0 12px;
+      }
+      .editor-body h2 {
+        font-size: 18px;
+        color: var(--strong);
+        margin: 20px 0 6px;
+      }
+      .editor-body p {
+        margin: 0 0 10px;
+      }
+      .outline a {
+        display: block;
+        padding: 4px 8px;
+        margin: 0 -8px;
+        border-radius: 6px;
+        color: var(--text);
+        text-decoration: none;
+      }
+      .outline a.on {
+        background: var(--active);
+        color: var(--strong);
+      }
+      .outline a.l2 {
+        padding-left: 20px;
+      }
+      .gallery {
+        padding: 24px;
+      }
+      .gallery a {
+        display: block;
+        color: var(--link);
+        margin: 4px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      const I = {
+        panelL:
+          '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>',
+        panelR:
+          '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>',
+        menu: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+        search:
+          '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+        tasks:
+          '<svg viewBox="0 0 24 24"><path d="M4 6h2M4 12h2M4 18h2M10 6h10M10 12h10M10 18h10"/></svg>',
+        folder:
+          '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+        cal: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
+        inbox:
+          '<svg viewBox="0 0 24 24"><path d="M4 13h4l2 3h4l2-3h4M5 5h14l1 8v6H4v-6z"/></svg>',
+        check: '<svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>',
+        user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+        sort: '<svg viewBox="0 0 24 24"><path d="M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3"/></svg>',
+        plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+        dots: '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>',
+        repeat:
+          '<svg viewBox="0 0 24 24"><path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4"/></svg>',
+        bell: '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg>',
+        link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>',
+        x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+        chev: '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>',
+        ws: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg>',
+        details:
+          '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg>',
+        cloud:
+          '<svg viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z"/></svg>',
+        trash:
+          '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+      };
+
+      const tasks = [
+        { t: 'Send the invoice to Acme', p: 1, due: 'Today, 17:00', bell: 1 },
+        {
+          t: 'Review the Q1 budget draft',
+          p: 2,
+          due: 'Today',
+          rep: 'Weekly',
+          bell: 1,
+          src: true,
+          d: 'Check the travel line against last year.',
+        },
+        { t: 'Call the dentist about the appointment', p: 3, due: 'Today' },
+        { t: 'Book flights for the offsite', due: 'Today' },
+      ];
+
+      function header({ narrow, sideOn, sideBtn = true }) {
+        return `<div class="header">
+    <span class="icon-btn">${narrow ? I.menu : I.panelL}</span>
+    <span class="crumb">Personal</span>
+    ${narrow ? `<span class="icon-btn">${I.search}</span>` : `<span class="search">${I.search} Search <span class="kbd">Ctrl</span><span class="kbd">P</span></span>`}
+    ${sideBtn ? `<span class="icon-btn ${sideOn ? 'on' : ''}" title="Hide side panel">${I.panelR}</span>` : ''}
+    <span class="avatar">S</span>
+  </div>`;
+      }
+
+      function nav() {
+        return `<div class="rail"><span class="icon-btn on">${I.tasks}</span><span class="icon-btn">${I.folder}</span><span class="icon-btn">${I.cal}</span></div>
+  <div class="nav">
+    <div class="ws"><span class="ws-mark">PR</span> Personal</div>
+    <div class="item">${I.inbox} Inbox <span class="n">0</span></div>
+    <div class="item on">${I.cal} Today <span class="n">4</span></div>
+    <div class="item">${I.cal} Upcoming <span class="n">1</span></div>
+    <div class="item">${I.check} Completed</div>
+    <h4>Assigned</h4>
+    <div class="item">${I.user} Assigned to me <span class="n">5</span></div>
+    <div class="item">${I.user} Assigned to others <span class="n">0</span></div>
+  </div>`;
+      }
+
+      function meta(task, { marksLink } = {}) {
+        const prio = task.p
+          ? `<span><i class="prio" style="background:var(--p${task.p})"></i>P${task.p}</span>`
+          : '';
+        const rep = task.rep
+          ? `<span class="mark ${marksLink ? 'link' : ''}">${I.repeat}${task.rep}</span>`
+          : '';
+        const bell = task.bell
+          ? `<span class="mark ${marksLink ? 'link' : ''}">${I.bell}${task.bell}</span>`
+          : '';
+        const src = task.src
+          ? `<span class="mark ${marksLink ? 'link' : ''}">${I.link}</span>`
+          : '';
+        return `<div class="meta">${prio}<span class="due">${I.cal}${task.due}</span>${rep}${bell}${src}</div>`;
+      }
+
+      function row(task, sel) {
+        return `<div class="row ${sel ? 'sel' : ''}"><span class="check"></span><div class="txt"><div class="title">${task.t}</div>${meta(task)}</div><span class="icon-btn">${I.dots}</span></div>`;
+      }
+
+      function editor(task, { more, moreFocus } = {}) {
+        return `<div class="editor" role="group" aria-label="Edit task">
+    <div class="row-top"><span class="check"></span><div style="flex:1;min-width:0">
+      <div class="tname">${task.t}<span class="caret"></span></div>
+      <div class="desc">${task.d || 'Description'}</div>
+      <div class="chips">
+        <span class="chip">${I.cal} Today</span>
+        <span class="chip"><i class="prio" style="background:var(--p${task.p})"></i> P${task.p}</span>
+        <span class="chip"><span class="avatar sm">S</span> Me</span>
+        ${meta(
+          { rep: task.rep, bell: task.bell, src: task.src },
+          { marksLink: true },
+        )
+          .replace(
+            '<div class="meta">',
+            '<div class="meta" style="margin:0 0 0 4px">',
+          )
+          .replace(/<span class="due">.*?<\/span>/, '')}
+        ${more ? `<span class="chip more ${moreFocus ? 'focus-ring' : ''}">${I.details} More details</span>` : ''}
+      </div>
+    </div></div>
+  </div>`;
+      }
+
+      function taskList({
+        selected = -1,
+        editing = -1,
+        more = false,
+        moreFocus = false,
+      } = {}) {
+        return `<div class="page">
+    <div class="page-head"><div class="grow"><h1>Today</h1><div class="sub">Wednesday 9 December</div></div>
+      <span class="icon-btn">${I.sort}</span><span class="btn fill">${I.plus} Add task</span></div>
+    <div class="group">Today</div>
+    ${tasks.map((t, i) => (i === editing ? editor(t, { more, moreFocus }) : row(t, i === selected))).join('')}
+  </div>`;
+      }
+
+      function sideTask({ sheet = false } = {}) {
+        return `<div class="side-head">${sheet ? '' : ''}<h2>Task details</h2>
+      ${sheet ? `<span class="icon-btn">${I.x}</span>` : `<span class="icon-btn">${I.dots}</span>`}</div>
+    <div class="side-body">
+      <div class="sec"><h3>Repeat</h3><div class="field box">${I.repeat} Every week on Wednesday <span class="x">${I.chev}</span></div></div>
+      <div class="sec"><h3>Reminders</h3>
+        <div class="field">${I.bell} Today, 16:30 <span class="muted">30 minutes before</span><span class="x">${I.x}</span></div>
+        <div class="field add">${I.plus} Add reminder</div></div>
+      <div class="sec"><h3>Source link</h3>
+        <div class="field" style="color:var(--link)">${I.link} budget.example.com/q1 <span class="x">${I.x}</span></div></div>
+      <div class="facts"><span style="display:flex;gap:6px;align-items:center">${I.ws} Personal</span><span>Added by you, today 12:33.</span></div>
+    </div>`;
+      }
+
+      function sideEmpty() {
+        return `<div class="side-head"><h2>Task details</h2></div>
+    <div class="empty"><span class="ico">${I.details}</span><strong>No task is selected</strong>
+      <span>Select a task to see its repeat rule, reminders and source link.</span>
+      <div class="keys"><span class="kbd">Ctrl Shift \\</span><span>Show or hide this panel</span></div></div>`;
+      }
+
+      function pin(n, style) {
+        return `<div class="pin" style="${style}">${n}</div>`;
+      }
+
+      function annot(n, text, style) {
+        return `<div class="annot" style="${style}"><b>${n}</b>${text}</div>`;
+      }
+
+      const frames = {
+        'D1-desktop-no-selection':
+          () => `<div class="app">${header({ sideOn: true })}<div class="body">${nav()}<div class="main">${taskList()}</div><aside class="side">${sideEmpty()}</aside></div>
+    ${pin(1, 'left:982px;top:56px')}${annot(1, 'Side panel stays open on wide screens, also with no task selected.', 'left:336px;top:520px;max-width:600px')}</div>`,
+        'D2-desktop-edit-in-place':
+          () => `<div class="app">${header({ sideOn: true })}<div class="body">${nav()}<div class="main">${taskList({ editing: 1 })}</div><aside class="side">${sideTask()}</aside></div>
+    ${pin(1, 'left:312px;top:244px')}${pin(2, 'left:560px;top:332px')}${pin(3, 'left:982px;top:100px')}
+    ${annot(1, 'Click a task: it opens for edit in place. Title, description, deadline, priority and assignee only.', 'left:336px;top:520px;max-width:600px')}
+    ${annot(2, 'Marks show the panel fields. A click moves focus to that field.', 'left:336px;top:560px;max-width:600px')}
+    ${annot(3, 'Panel: repeat, reminders, source link, facts. No field is in both places.', 'left:336px;top:600px;max-width:600px')}</div>`,
+        'D3-desktop-panel-hidden':
+          () => `<div class="app">${header({ sideOn: false })}<div class="body">${nav()}<div class="main">${taskList({ editing: 1 })}</div></div>
+    ${pin(1, 'left:1196px;top:28px')}${annot(1, 'Hidden by hand with the header button. This device keeps the choice until the person shows the panel again.', 'left:336px;top:520px;max-width:600px')}</div>`,
+        'T1-tablet-collapsed-edit':
+          () => `<div class="app narrow">${header({ narrow: true, sideOn: false })}<div class="body"><div class="main">${taskList({ editing: 1, more: true })}</div></div>
+    ${pin(1, 'left:4px;top:240px')}${pin(2, 'left:736px;top:28px')}${pin(2, 'left:664px;top:326px')}
+    ${annot(1, 'Short width: the panel starts collapsed. Edit in place works the same.', 'left:16px;top:540px;max-width:700px')}
+    ${annot(2, 'Open the panel by hand: More details, the header button, or Ctrl Shift \\.', 'left:16px;top:580px;max-width:700px')}</div>`,
+        'T2-tablet-panel-open':
+          () => `<div class="app narrow">${header({ narrow: true, sideOn: true })}<div class="body"><div class="main">${taskList({ editing: 1 })}</div><aside class="side">${sideTask()}</aside></div>
+    ${pin(1, 'left:520px;top:56px')}${annot(1, 'Opened by hand: the panel docks and the list gets narrower. The panel never covers the task.', 'left:16px;top:560px;max-width:480px')}</div>`,
+        'P1-phone-edit-in-place':
+          () => `<div class="app narrow">${header({ narrow: true, sideOn: false })}<div class="body"><div class="main">${taskList({ editing: 1, more: true })}</div></div>
+    ${pin(1, 'left:300px;top:290px')}${annot(1, 'Phone: edit in place. More details opens the rare fields.', 'left:16px;top:600px;max-width:358px')}</div>`,
+        'P2-phone-more-details':
+          () => `<div class="app narrow">${header({ narrow: true, sideOn: true })}<div class="body"><div class="main">${taskList({ editing: 1, more: true, moreFocus: false })}</div></div>
+    <div class="scrim" style="opacity:.35"></div>
+    <div class="sheet" style="height:52%"><div class="grab"></div>${sideTask({ sheet: true })}</div>
+    ${annot(1, 'Sheet at about half height. The task stays visible above it.', 'left:16px;bottom:16px;max-width:358px')}</div>`,
+        'N1-desktop-note':
+          () => `<div class="app">${header({ sideOn: true })}<div class="body">${nav().replace('Today <span class="n">4</span>', 'Today <span class="n">4</span>')}<div class="main"><div class="page editor-body">
+      <h1>Offsite plan</h1><p>We meet in Lisbon from 12 to 14 March. The goal is to agree the plan for the next two quarters.</p>
+      <h2>Travel</h2><p>Book flights before 20 December. Use the shared card for the hotel.</p>
+      <h2>Agenda</h2><p>Day 1: review. Day 2: planning. Day 3: free time.</p><h2>Budget</h2><p>The limit is 6,000 for the team.</p></div></div>
+      <aside class="side"><div class="side-head"><h2>Outline</h2></div><div class="side-body outline">
+        <div class="sec"><a class="on">Offsite plan</a><a class="l2">Travel</a><a class="l2">Agenda</a><a class="l2">Budget</a></div>
+        <div class="facts"><span>Links to this note</span><span style="color:var(--link)">2026 planning</span><span>214 words</span></div></div></aside></div>
+    ${pin(1, 'left:982px;top:56px')}${annot(1, 'Notes use the same rules: persistent on wide screens, collapsed when short, same button and shortcut.', 'left:336px;top:600px;max-width:600px')}</div>`,
+      };
+
+      const id = new URLSearchParams(location.search).get('f');
+      const root = document.getElementById('root');
+      if (id && frames[id]) root.innerHTML = frames[id]();
+      else
+        root.innerHTML = `<div class="gallery"><h1>Task side panel frames</h1>${Object.keys(
+          frames,
+        )
+          .map((k) => `<a href="?f=${k}">${k}</a>`)
+          .join('')}</div>`;
+    </script>
+  </body>
+</html>

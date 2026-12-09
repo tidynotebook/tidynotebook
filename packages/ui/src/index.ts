@@ -101,6 +101,7 @@ export {
   tabClassName,
   taskBoxClassName,
   taskCheckTargetClassName,
+  taskMarkClassName,
   taskPropertyRowClassName,
   taskTitleMatchClasses,
   textAreaClassName,
@@ -435,6 +436,7 @@ export {
   FrameSide,
   FrameSideTarget,
   frameSideClass,
+  frameSideSheetClass,
   frameSidebarClass,
 } from './frame-side.tsx';
 
