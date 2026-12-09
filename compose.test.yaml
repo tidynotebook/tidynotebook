@@ -18,6 +18,11 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres_test
+    # The data is disposable, so no write waits for the disk. On a CI runner a
+    # flush can stall for seconds, and a commit that waits for it passes the
+    # one second limits of the server and fails a test that is not about the
+    # disk.
+    command: ['postgres', '-c', 'fsync=off']
     volumes:
       - ./tools/test-database/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
     ports:
