@@ -876,6 +876,19 @@ await test('a checkbox draws its box from the theme and its mark from its state'
   );
 });
 
+await test('a checkbox takes back the padding of its larger target', () => {
+  // The parent gap alone sets the space around a checkbox row, so the row
+  // stands as far from a field as two fields stand apart.
+  const label = checkboxClassNames().label.split(' ');
+  for (const [pad, back] of [
+    ['py-1', '-my-1'],
+    ['coarse:py-touch-row', 'coarse:-my-touch-row'],
+  ] as const) {
+    assert.ok(label.includes(pad), pad);
+    assert.ok(label.includes(back), back);
+  }
+});
+
 await test('a menu is a raised card with the menu radius and the overlay step', () => {
   const surface = menuSurfaceClassName().split(' ');
   for (const part of [

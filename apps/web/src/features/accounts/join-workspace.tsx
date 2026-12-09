@@ -15,6 +15,7 @@ import {
   LoadingState,
   Notice,
   Stack,
+  ActionGroup,
   buttonClassName,
 } from '@notesapp/ui';
 import {
@@ -275,18 +276,20 @@ export function JoinWorkspacePage(): ReactNode {
         <Notice
           message={`The invite is for ${invite.email}. You are signed in as ${session.account.email ?? 'another account'}.`}
         />
-        <Button
-          variant="primary"
-          onClick={() => {
-            setSwitching(true);
-            session.signOut();
-          }}
-        >
-          Sign out and continue
-        </Button>
-        <Link className={buttonClassName({ variant: 'secondary' })} to="/">
-          Go to my notes
-        </Link>
+        <ActionGroup>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setSwitching(true);
+              session.signOut();
+            }}
+          >
+            Sign out and continue
+          </Button>
+          <Link className={buttonClassName({ variant: 'secondary' })} to="/">
+            Go to my notes
+          </Link>
+        </ActionGroup>
       </AuthFrame>
     );
 

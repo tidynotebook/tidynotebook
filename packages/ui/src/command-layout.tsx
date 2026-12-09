@@ -25,7 +25,9 @@ export const commandLayoutClasses = {
     'px-2 pb-1 pt-3 narrow-coarse:px-3 text-group text-muted select-none',
   firstGroupLabel:
     'px-2 pb-1 pt-1 narrow-coarse:px-3 text-group text-muted select-none',
-  groupDivider: 'mt-2 border-t border-overlay-edge',
+  /** A later group: the space above the edge, then the label under it. */
+  groupStart: 'pt-2',
+  groupDivider: 'border-t border-overlay-edge',
   message: 'px-4 py-2 text-secondary text-muted',
   footer:
     'flex shrink-0 items-center justify-between gap-3 border-t border-overlay-edge px-4 py-2 text-secondary text-muted',
@@ -99,10 +101,18 @@ export function CommandGroupLabel({
       className={
         first
           ? commandLayoutClasses.firstGroupLabel
-          : `${commandLayoutClasses.groupLabel} ${commandLayoutClasses.groupDivider}`
+          : commandLayoutClasses.groupStart
       }
     >
-      {children}
+      {first ? (
+        children
+      ) : (
+        <div
+          className={`${commandLayoutClasses.groupLabel} ${commandLayoutClasses.groupDivider}`}
+        >
+          {children}
+        </div>
+      )}
     </li>
   );
 }

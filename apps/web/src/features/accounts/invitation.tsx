@@ -1,6 +1,7 @@
 import { joinedWorkspaceState } from '../../shell/workspace-invites.ts';
 import {
   Form,
+  ActionGroup,
   Stack,
   Inset,
   Button,
@@ -233,76 +234,81 @@ export function AcceptForm({
         <Notice message={trialOffer(trialSeconds) ?? ''} />
       )}
       <Form
+        gap={{ fine: 6, coarse: 4 }}
         onSubmit={(event): void => {
           event.preventDefault();
           void submit();
         }}
       >
-        <ReadOnlyField
-          id="invite-address"
-          label="Email address"
-          value={email}
-          plain={workspace !== undefined}
-        />
-        <TextField
-          id="invite-name"
-          label="Your name"
-          value={name}
-          autoComplete="name"
-          hint={
-            workspace === undefined
-              ? 'An administrator of this installation sees it. You can leave it empty.'
-              : 'Members of this workspace can see it. You can leave it empty.'
-          }
-          autoFocus
-          onChange={setName}
-        />
-        <TextField
-          id="invite-password"
-          label="Password"
-          value={password}
-          inputType={reveal ? 'text' : 'password'}
-          autoComplete="new-password"
-          hint={passwordRule}
-          required
-          error={fieldError}
-          onChange={setPassword}
-        />
-        <TextField
-          id="invite-password-again"
-          label="Password again"
-          value={confirmation}
-          inputType={reveal ? 'text' : 'password'}
-          autoComplete="new-password"
-          required
-          onChange={setConfirmation}
-        />
-        <Inset as="div">
-          <Checkbox
-            id="invite-reveal"
-            label="Show the password"
-            checked={reveal}
-            onChange={setReveal}
+        <Stack gap={3}>
+          <ReadOnlyField
+            id="invite-address"
+            label="Email address"
+            value={email}
+            plain={workspace !== undefined}
           />
-        </Inset>
-        {documents === null ? null : (
+          <TextField
+            id="invite-name"
+            label="Your name"
+            value={name}
+            autoComplete="name"
+            hint={
+              workspace === undefined
+                ? 'An administrator of this installation sees it. You can leave it empty.'
+                : 'Members of this workspace can see it. You can leave it empty.'
+            }
+            autoFocus
+            onChange={setName}
+          />
+          <TextField
+            id="invite-password"
+            label="Password"
+            value={password}
+            inputType={reveal ? 'text' : 'password'}
+            autoComplete="new-password"
+            hint={passwordRule}
+            required
+            error={fieldError}
+            onChange={setPassword}
+          />
+          <TextField
+            id="invite-password-again"
+            label="Password again"
+            value={confirmation}
+            inputType={reveal ? 'text' : 'password'}
+            autoComplete="new-password"
+            required
+            onChange={setConfirmation}
+          />
           <Inset as="div">
             <Checkbox
-              id="invite-consent"
-              label={<ConsentLabel documents={documents} />}
-              checked={accepted}
-              onChange={setAccepted}
+              id="invite-reveal"
+              label="Show the password"
+              checked={reveal}
+              onChange={setReveal}
             />
           </Inset>
-        )}
-        {error === '' ? null : <Notice tone="problem" message={error} />}
-        <Button type="submit" disabled={busy} className="w-full">
-          {busy
-            ? 'Making your account'
-            : workspace === undefined
-              ? 'Make account'
-              : 'Create account and join'}
-        </Button>
+          {documents === null ? null : (
+            <Inset as="div">
+              <Checkbox
+                id="invite-consent"
+                label={<ConsentLabel documents={documents} />}
+                checked={accepted}
+                onChange={setAccepted}
+              />
+            </Inset>
+          )}
+          {error === '' ? null : <Notice tone="problem" message={error} />}
+        </Stack>
+        <ActionGroup>
+          <Button type="submit" disabled={busy} className="w-full">
+            {busy
+              ? 'Making your account'
+              : workspace === undefined
+                ? 'Make account'
+                : 'Create account and join'}
+          </Button>
+        </ActionGroup>
       </Form>
     </>
   );

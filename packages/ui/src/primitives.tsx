@@ -193,6 +193,29 @@ export function Inline<T extends Tag = 'div'>({
     children,
   );
 }
+/**
+ * One group of actions, such as a primary and a secondary button.
+ *
+ * Its actions stand the related distance apart (8 px), closer than the
+ * groups around them, so a person reads them as one choice. It is the last
+ * group of its card or form (docs/design/2026-12-spacing).
+ */
+export function ActionGroup<T extends Tag = 'div'>({
+  as,
+  children,
+  className = '',
+  ...rest
+}: FrameProps<T>): ReactNode {
+  return createElement(
+    as ?? 'div',
+    {
+      ...rest,
+      ...compositionData('action-group', { gap: 2 }),
+      className: `flex flex-col items-stretch gap-2 ${className}`,
+    },
+    children,
+  );
+}
 export function Inset<T extends Tag = 'div'>({
   as,
   children,
