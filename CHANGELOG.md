@@ -7,6 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.38.2 - 2026-12-09
+
+### Fixed
+
+- The "Show the password" row on the sign-in, sign-up, password reset, verification and invitation forms no longer adds 3 px of space under it. The checkbox label sat on the baseline of a text line, and the space under that line added to the gap. The label now sits at the top of its line, so the gap under the row is 12 px with a mouse and 24 px on a touch screen, as the spacing standard says. ([PR 912](https://github.com/tidynotebook/tidynotebook/pull/912))
+
 ## 0.38.1 - 2026-12-09
 
 ### Fixed
