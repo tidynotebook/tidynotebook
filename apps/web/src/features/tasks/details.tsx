@@ -57,8 +57,12 @@ export function TaskDetailsEmpty({ overlay }: { overlay: boolean }) {
     <Stack gap={0}>
       <TaskDetailsHeading overlay={overlay} />
       <Stack gap={2} pad={4} className="text-secondary text-muted">
-        <p className="text-body text-strong">No task is selected</p>
-        <p>Select a task to see its repeat rule, reminders and source link.</p>
+        <Stack gap={1}>
+          <p className="text-body text-strong">No task is selected</p>
+          <p>
+            Select a task to see its repeat rule, reminders and source link.
+          </p>
+        </Stack>
         <p>Cmd or Ctrl + Shift + \ shows or hides this panel.</p>
       </Stack>
     </Stack>
