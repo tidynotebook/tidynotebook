@@ -394,6 +394,25 @@ await test('the proof reaches no log, also for a request that cannot be parsed',
   assert.ok(logs.every((line) => !line.includes(secret)));
 });
 
+await test('a refusal of the gate writes one record with no proof', async () => {
+  const wrongProof = `wrong-${randomUUID()}-${randomUUID()}`;
+  const before = logs.length;
+  const refused = await call(publicPort, '/api/account', {
+    ...host,
+    'x-edge-proof': wrongProof,
+  });
+  assert.equal(refused.code, 'edge_proof_required');
+  const records = logs
+    .slice(before)
+    .map((line): Record<string, unknown> => JSON.parse(line))
+    .filter((record) => record.event === 'edge.proof_refused');
+  assert.equal(records.length, 1);
+  assert.equal(records[0]?.listener, 'public');
+  assert.equal(records[0]?.route, '/api/account');
+  assert.equal(records[0]?.level, 40);
+  assert.ok(logs.every((line) => !line.includes(wrongProof)));
+});
+
 await app.close();
 await database.destroy();
 await rm(directory, { recursive: true, force: true });

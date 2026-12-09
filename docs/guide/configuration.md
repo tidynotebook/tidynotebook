@@ -186,6 +186,24 @@ gives each of them a default value.
 The attempt limit counts the attempts of one client at the screens and actions
 that a stranger can reach, such as setup, sign-in and sign-up.
 
+Each route below has a limit of its own. An empty value keeps
+`NOTESAPP_RATE_LIMIT_MAX` in `NOTESAPP_RATE_LIMIT_WINDOW_S`, so an installation
+that sets none keeps one limit. A public installation can set lower values for
+sign-up, sign-in and password reset. Over a limit, the server answers 429.
+
+| Setting                                       | What it does                                                                                                                                                                  |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NOTESAPP_SIGNUP_RATE_LIMIT_MAX`              | How many sign-ups, sign-up checks and verification links one client address, or one IPv6 /64 prefix, sends in one window.                                                     |
+| `NOTESAPP_SIGNUP_RATE_LIMIT_WINDOW_S`         | The window of the sign-up limit, in seconds.                                                                                                                                  |
+| `NOTESAPP_SIGNIN_RATE_LIMIT_MAX`              | How many sign-in attempts one client address makes in one window.                                                                                                             |
+| `NOTESAPP_SIGNIN_RATE_LIMIT_WINDOW_S`         | The window of the sign-in limit, in seconds.                                                                                                                                  |
+| `NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_MAX`      | How many sign-in attempts name one account address in one window, from all client addresses together. Empty sets no such limit.                                               |
+| `NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S` | The window of the account sign-in limit, in seconds. It needs the maximum.                                                                                                    |
+| `NOTESAPP_PASSWORD_RESET_RATE_LIMIT_MAX`      | How many password reset requests one client address makes in one window.                                                                                                      |
+| `NOTESAPP_PASSWORD_RESET_RATE_LIMIT_WINDOW_S` | The window of the password reset limit, in seconds.                                                                                                                           |
+| `NOTESAPP_ADDRESS_MAIL_LIMIT_MAX`             | How many messages that a person with no session causes go to one address in one window: a verification link, a notice of a repeated sign-up and a password reset. Empty is 3. |
+| `NOTESAPP_ADDRESS_MAIL_LIMIT_WINDOW_S`        | The window of the mail limit of one address, in seconds. Empty is 3600.                                                                                                       |
+
 ## Stopping the server
 
 | Setting                         | What it does                                                                                                                                                        |
@@ -364,6 +382,29 @@ secrets directory.
 | `NOTESAPP_ANALYTICS_POSTHOG_KEY_FILE` | The path to a file that holds the project API key, in place of `NOTESAPP_ANALYTICS_POSTHOG_KEY`.                                                                             |
 | `NOTESAPP_ANALYTICS_MIN_PRIORITY`     | `p0`, `p1`, `p2` or `p3`. The server drops events of a lower priority. Empty is `p2`.                                                                                        |
 | `NOTESAPP_ANALYTICS_DISABLED_EVENTS`  | Event names, separated by commas, that the server never sends. An unknown name stops the server at start.                                                                    |
+
+## Sign-up check
+
+The Cloudflare Turnstile check of a sign-up is off by default. With it off,
+the sign-up page loads nothing from Cloudflare. A public installation with open
+registration can turn it on, so a script cannot use the mail budget of the
+installation to stop real sign-ups. With the check on, the sign-up form shows
+the widget, and the server sends its token and the client address to the
+siteverify service of Cloudflare. The server refuses a sign-up without a token
+that passes, and also when the service does not answer. With Compose, add
+`docker/compose.turnstile.yaml` to `COMPOSE_FILE` and put the secret key in
+the file `turnstile_secret_key` in the secrets directory.
+
+| Setting                              | What it does                                                                                                |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `NOTESAPP_SIGNUP_TURNSTILE`          | `on` or `off`. Empty is `off`. `on` needs both keys, or the server does not start.                          |
+| `NOTESAPP_TURNSTILE_SITE_KEY`        | The site key of the Turnstile widget, from the Cloudflare dashboard. The browser gets it.                   |
+| `NOTESAPP_TURNSTILE_SECRET_KEY`      | The secret key of the Turnstile widget. Only the server reads it.                                           |
+| `NOTESAPP_TURNSTILE_SECRET_KEY_FILE` | The path to a file that holds the secret key, in place of `NOTESAPP_TURNSTILE_SECRET_KEY`. Compose sets it. |
+
+Add the host name of each served origin to the widget in the Cloudflare
+dashboard. The content policy of the application then names
+`https://challenges.cloudflare.com` for scripts and frames.
 
 ## Logs
 

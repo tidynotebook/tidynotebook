@@ -225,3 +225,4 @@ export {
 
 export { openNotificationWork } from './notification-worker.ts';
 export { notificationWorkerUrl } from './notification-worker-role.ts';
+export { canonicalAddressUsers, type AddressUser } from './auth-addresses.ts';

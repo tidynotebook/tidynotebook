@@ -3243,6 +3243,10 @@ export type SignUpInput = {
      */
     proof: SignUpProof;
     /**
+     * The token of the Cloudflare Turnstile widget. It is required when the setup state names a Turnstile site key (record 0261), and the server ignores it when the installation has no Turnstile check.
+     */
+    turnstileToken?: string;
+    /**
      * The versions of the legal documents that the person accepts. It is required when the installation names its documents (record 0120).
      */
     consent?: ConsentInput;
@@ -5040,6 +5044,10 @@ export type SignUpInputWritable = {
      * The proof of work of this sign-up (record 0115).
      */
     proof: SignUpProof;
+    /**
+     * The token of the Cloudflare Turnstile widget. It is required when the setup state names a Turnstile site key (record 0261), and the server ignores it when the installation has no Turnstile check.
+     */
+    turnstileToken?: string;
     /**
      * The versions of the legal documents that the person accepts. It is required when the installation names its documents (record 0120).
      */
@@ -10527,6 +10535,10 @@ export type GetSetupStatusResponses = {
          * The terms and the privacy notice, or null when the installation names none (record 0120).
          */
         legalDocuments: LegalDocuments | null;
+        /**
+         * The site key of the Cloudflare Turnstile widget that the sign-up form shows, or null when the installation has no Turnstile check (record 0261).
+         */
+        readonly turnstileSiteKey: string | null;
         /**
          * The product analytics policy that the browser follows, or null when the operator did not turn analytics on.
          */

@@ -52,10 +52,17 @@ await test('a complete environment produces a configuration', () => {
   assert.equal(config.limits.headerBytes, 16384);
   assert.equal(config.limits.requestTimeoutMs, 60000);
   assert.equal(config.limits.uploadIdleTimeoutMs, 10000);
+  const shared = { windowSeconds: 60, max: 100 };
   assert.deepEqual(config.rateLimit, {
-    windowSeconds: 60,
-    max: 100,
+    ...shared,
     ingestMax: 30,
+    routes: {
+      signUp: shared,
+      signIn: shared,
+      signInAccount: null,
+      passwordReset: shared,
+      addressMail: { windowSeconds: 3600, max: 3 },
+    },
   });
   assert.deepEqual(config.analytics, { sink: 'off' });
 });
@@ -82,7 +89,53 @@ await test('the public route rate limit is explicit and configurable', () => {
         NOTESAPP_INGEST_RATE_LIMIT_MAX: '12',
       }),
     ).rateLimit,
-    { windowSeconds: 30, max: 8, ingestMax: 12 },
+    {
+      windowSeconds: 30,
+      max: 8,
+      ingestMax: 12,
+      routes: {
+        signUp: { windowSeconds: 30, max: 8 },
+        signIn: { windowSeconds: 30, max: 8 },
+        signInAccount: null,
+        passwordReset: { windowSeconds: 30, max: 8 },
+        addressMail: { windowSeconds: 3600, max: 3 },
+      },
+    },
+  );
+});
+
+await test('each route limit is configurable and keeps the shared one when unset', () => {
+  const { routes } = loadServerConfig(
+    environment({
+      NOTESAPP_RATE_LIMIT_WINDOW_S: '30',
+      NOTESAPP_RATE_LIMIT_MAX: '8',
+      NOTESAPP_SIGNUP_RATE_LIMIT_MAX: '5',
+      NOTESAPP_SIGNUP_RATE_LIMIT_WINDOW_S: '3600',
+      NOTESAPP_SIGNIN_RATE_LIMIT_MAX: '10',
+      NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_MAX: '6',
+      NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S: '900',
+      NOTESAPP_PASSWORD_RESET_RATE_LIMIT_WINDOW_S: '600',
+      NOTESAPP_ADDRESS_MAIL_LIMIT_MAX: '2',
+    }),
+  ).rateLimit;
+  assert.deepEqual(routes, {
+    signUp: { windowSeconds: 3600, max: 5 },
+    signIn: { windowSeconds: 30, max: 10 },
+    signInAccount: { windowSeconds: 900, max: 6 },
+    passwordReset: { windowSeconds: 600, max: 8 },
+    addressMail: { windowSeconds: 3600, max: 2 },
+  });
+  // A window alone does not turn on the account limit of a sign-in.
+  assert.equal(
+    loadServerConfig(
+      environment({ NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S: '900' }),
+    ).rateLimit.routes.signInAccount,
+    null,
+  );
+  assert.throws(
+    () =>
+      loadServerConfig(environment({ NOTESAPP_SIGNIN_RATE_LIMIT_MAX: '0' })),
+    ConfigError,
   );
 });
 
@@ -668,6 +721,11 @@ await test('every optional setting reaches the container of the Compose file', a
     NOTESAPP_ANALYTICS_HOSTED: 'docker/compose.analytics-posthog.yaml',
     NOTESAPP_ANALYTICS_HOSTED_ORIGIN: 'docker/compose.analytics-posthog.yaml',
     NOTESAPP_ANALYTICS_POSTHOG_KEY: 'docker/compose.analytics-posthog.yaml',
+    // The Turnstile check of a sign-up is off unless an operator adds its
+    // file. The secret key is a secret (record 0261).
+    NOTESAPP_SIGNUP_TURNSTILE: 'docker/compose.turnstile.yaml',
+    NOTESAPP_TURNSTILE_SITE_KEY: 'docker/compose.turnstile.yaml',
+    NOTESAPP_TURNSTILE_SECRET_KEY: 'docker/compose.turnstile.yaml',
   };
   const protectedFile = (name: string): string | undefined =>
     Object.entries(protectedFiles).find(([secret]) => secret === name)?.[1];

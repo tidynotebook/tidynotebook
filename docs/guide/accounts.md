@@ -55,6 +55,14 @@ This is what a new person does:
 
 A sign-up that nobody finishes goes away after a time that the server sets.
 
+Some mail providers send many spellings of one address to one mailbox. For
+Gmail, the dots and a `+` tag do not change the mailbox, and `googlemail.com`
+is `gmail.com`. For Outlook, Hotmail, Live, MSN, iCloud, Fastmail and Proton,
+a `+` tag does not change the mailbox. A sign-up for another spelling of the
+address of an account makes no account. The form shows the usual answer, and
+the message goes to the address of the account. Accounts that exist keep their
+addresses and sign in as before.
+
 The person who runs the server can set this choice in the server environment,
 with `NOTESAPP_REGISTRATION_POLICY`. Then the section shows the choice and
 offers no change. See [Configuration reference](configuration.md#accounts).

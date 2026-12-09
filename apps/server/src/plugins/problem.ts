@@ -95,6 +95,7 @@ export type ProblemCode =
   | 'verification_invalid'
   | 'verification_password_required'
   | 'proof_invalid'
+  | 'human_check_failed'
   | 'consent_required'
   | 'address_unverified'
   | 'account_unavailable'
@@ -214,6 +215,7 @@ const titles: Readonly<Record<ProblemCode, string>> = {
   verification_password_required:
     'Set a password to finish the account in this browser.',
   proof_invalid: 'The proof of work of this sign-up does not count.',
+  human_check_failed: 'The Turnstile check of this sign-up did not pass.',
   consent_required: 'The current legal documents need consent.',
   address_unverified: 'The address of this account is not proved yet.',
   account_unavailable: 'This account cannot sign in.',
@@ -640,6 +642,9 @@ const domainStatus: Readonly<
   },
   // One refusal for a forged, an expired, a reused and a weak proof.
   proof_invalid: { status: 403, code: 'proof_invalid' },
+  // One refusal for an absent, a used, a forged and an unchecked token
+  // (record 0261).
+  human_check_failed: { status: 403, code: 'human_check_failed' },
   // The versions that the person saw are not the current ones, or the
   // sign-up gave no consent (record 0120).
   consent_required: { status: 409, code: 'consent_required' },
@@ -735,6 +740,8 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
   verification_password_required:
     'Set a password to finish your account in this browser.',
   proof_invalid: 'The check of this browser did not finish. Try again.',
+  human_check_failed:
+    'The security check did not pass. Wait until the check above the button shows a tick, then try again.',
   consent_required:
     'The terms or the privacy notice changed. Read them again and accept them.',
   theme_limit:

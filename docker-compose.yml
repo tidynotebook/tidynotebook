@@ -13,7 +13,9 @@
 # else, and both services rotate their logs.
 services:
   postgres:
-    image: postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    # The tag holds the supported major version, so a Dependabot bump moves
+    # only the digest. A major upgrade is a separate task.
+    image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -92,6 +94,19 @@ services:
       NOTESAPP_RATE_LIMIT_WINDOW_S: ${NOTESAPP_RATE_LIMIT_WINDOW_S:-60}
       NOTESAPP_RATE_LIMIT_MAX: ${NOTESAPP_RATE_LIMIT_MAX:-100}
       NOTESAPP_INGEST_RATE_LIMIT_MAX: ${NOTESAPP_INGEST_RATE_LIMIT_MAX:-30}
+      # The limits of single routes. An empty value keeps the limit above, and
+      # the mail limit of one address keeps 3 messages in an hour. The account
+      # limit of a sign-in is off until its maximum has a value.
+      NOTESAPP_SIGNUP_RATE_LIMIT_MAX: ${NOTESAPP_SIGNUP_RATE_LIMIT_MAX:-}
+      NOTESAPP_SIGNUP_RATE_LIMIT_WINDOW_S: ${NOTESAPP_SIGNUP_RATE_LIMIT_WINDOW_S:-}
+      NOTESAPP_SIGNIN_RATE_LIMIT_MAX: ${NOTESAPP_SIGNIN_RATE_LIMIT_MAX:-}
+      NOTESAPP_SIGNIN_RATE_LIMIT_WINDOW_S: ${NOTESAPP_SIGNIN_RATE_LIMIT_WINDOW_S:-}
+      NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_MAX: ${NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_MAX:-}
+      NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S: ${NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S:-}
+      NOTESAPP_PASSWORD_RESET_RATE_LIMIT_MAX: ${NOTESAPP_PASSWORD_RESET_RATE_LIMIT_MAX:-}
+      NOTESAPP_PASSWORD_RESET_RATE_LIMIT_WINDOW_S: ${NOTESAPP_PASSWORD_RESET_RATE_LIMIT_WINDOW_S:-}
+      NOTESAPP_ADDRESS_MAIL_LIMIT_MAX: ${NOTESAPP_ADDRESS_MAIL_LIMIT_MAX:-}
+      NOTESAPP_ADDRESS_MAIL_LIMIT_WINDOW_S: ${NOTESAPP_ADDRESS_MAIL_LIMIT_WINDOW_S:-}
       # The life of one session, in seconds. An empty value keeps the default
       # that apps/server/src/config.ts states.
       NOTESAPP_SESSION_MAX_AGE_S: ${NOTESAPP_SESSION_MAX_AGE_S:-}

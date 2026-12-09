@@ -69,7 +69,8 @@ updates:
           - '*'
 
   - package-ecosystem: docker-compose
-    # docker-compose.yml and compose.test.yaml, which pin PostgreSQL by digest.
+    # docker-compose.yml and compose.test.yaml, which pin PostgreSQL by major
+    # tag and digest.
     directory: /
     schedule:
       interval: monthly
@@ -77,6 +78,11 @@ updates:
     commit-message:
       prefix: build
       include: scope
+    ignore:
+      # The deployment supports PostgreSQL 18. A major upgrade is a separate
+      # task, so each bump stays within the major version of the tag.
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
     groups:
       service-images:
         patterns:

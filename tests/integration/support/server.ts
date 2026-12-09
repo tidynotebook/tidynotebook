@@ -110,6 +110,7 @@ export function completeTestHandlers(handlers: HandlerMap): HandlerMap {
           openRegistration: false,
           passwordReset: false,
           legalDocuments: null,
+          turnstileSiteKey: null,
           analytics: null,
         },
       }),

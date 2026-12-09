@@ -458,6 +458,58 @@ await test('a known and a new address get the same status and body', async () =>
   assert.equal(await signsIn(ownerEmail, 'another-password-12345'), false);
 });
 
+await test('another spelling of the mailbox of an account makes no account', async () => {
+  const id = randomUUID().replaceAll('-', '');
+  const existing = `jane.${id}@gmail.com`;
+  const password = 'canonical-password-12345';
+  assert.equal(
+    responseOf((await signUp(existing, password)).response).status,
+    202,
+  );
+  const verified = await verifyAddress({
+    headers: origin,
+    body: { token: await lastToken(existing), password },
+  });
+  assert.equal(verified.error, undefined, JSON.stringify(verified.error));
+  const before = (await mailsTo(existing)).length;
+  // Gmail ignores the dots and the plus tag, and googlemail is Gmail.
+  const variant = `Jane${id}+trial@googlemail.com`;
+  const fresh = `fresh-${randomUUID()}@notes.invalid`;
+  const taken = await signUp(variant, 'variant-password-123456');
+  const unknown = await signUp(fresh, 'fresh-password-123456');
+  assert.equal(responseOf(taken.response).status, 202);
+  assert.deepEqual(taken.data, unknown.data);
+  // The message goes to the address of the account, which is the same
+  // mailbox, and the spelling of the sign-up gets no link.
+  const notices = await mailsTo(existing);
+  assert.equal(notices.length, before + 1);
+  assert.ok(
+    notices
+      .at(-1)
+      ?.text.includes('Your existing Tidy Notebook account did not change.'),
+  );
+  assert.equal((await mailsTo(variant.toLowerCase())).length, 0);
+  assert.equal(await signsIn(variant, 'variant-password-123456'), false);
+  // The account keeps its address and its password.
+  assert.equal(await signsIn(existing, password), true);
+});
+
+await test('a pending sign-up does not hold the mailbox of another spelling', async () => {
+  const id = randomUUID().replaceAll('-', '');
+  const pending = `p.${id}@gmail.com`;
+  assert.equal(
+    responseOf((await signUp(pending, 'pending-password-123456')).response)
+      .status,
+    202,
+  );
+  const other = `p${id}@gmail.com`;
+  assert.equal(
+    responseOf((await signUp(other, 'other-password-1234567')).response).status,
+    202,
+  );
+  await lastToken(other);
+});
+
 await test('a pending account cannot sign in, and its link makes the account', async () => {
   const email = `pending-${randomUUID()}@notes.invalid`;
   const password = 'pending-password-12345';
@@ -1836,6 +1888,106 @@ await test('the sign-up route reads the request host with the parser of the Host
   } finally {
     await served.close();
   }
+});
+
+await test('a Turnstile check that is on refuses a sign-up without a passing token', async () => {
+  const asked: { response: string; remoteip: string }[] = [];
+  const mailed: MailMessage[] = [];
+  const served = await createApp(
+    loadServerConfig({
+      ...environment(database.runtimeUrl, database.authUrl, storageRoot),
+      NOTESAPP_SIGNUP_TURNSTILE: 'on',
+      NOTESAPP_TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+      NOTESAPP_TURNSTILE_SECRET_KEY: 'turnstile-test-secret',
+    }),
+    {
+      mail: {
+        send: (message) => {
+          mailed.push(message);
+          return Promise.resolve();
+        },
+      },
+      turnstileVerify: (query) => {
+        asked.push({ response: query.response, remoteip: query.remoteip });
+        return Promise.resolve({
+          success: query.response === 'good-token',
+          action: 'signup',
+        });
+      },
+    },
+  );
+  try {
+    const headers = { host: '127.0.0.1', origin: 'http://127.0.0.1' };
+    const status = await served.inject({
+      method: 'GET',
+      url: '/api/setup',
+      headers,
+    });
+    assert.equal(
+      status.json<{ turnstileSiteKey: unknown }>().turnstileSiteKey,
+      '1x00000000000000000000AA',
+    );
+    const signUpWith = async (email: string, token: string | null) => {
+      const issued = await served.inject({
+        method: 'GET',
+        url: '/api/registrations/challenge',
+        headers,
+      });
+      const challenge = issued.json<{
+        challenge: string;
+        value: string;
+        difficulty: number;
+      }>();
+      return served.inject({
+        method: 'POST',
+        url: '/api/registrations/open',
+        headers: { ...headers, 'content-type': 'application/json' },
+        payload: {
+          email,
+          password: 'turnstile-password-12345',
+          proof: {
+            challenge: challenge.challenge,
+            solution: solve(challenge.value, challenge.difficulty),
+          },
+          consent: { termsVersion: 't1', privacyVersion: 'p1' },
+          ...(token === null ? {} : { turnstileToken: token }),
+        },
+      });
+    };
+    const refusedEmail = `turnstile-${randomUUID()}@notes.invalid`;
+    for (const token of [null, 'bad-token']) {
+      const refused = await signUpWith(refusedEmail, token);
+      assert.equal(refused.statusCode, 403, String(token));
+      assert.equal(
+        refused.json<{ code: unknown }>().code,
+        'human_check_failed',
+      );
+    }
+    const acceptedEmail = `turnstile-${randomUUID()}@notes.invalid`;
+    const accepted = await signUpWith(acceptedEmail, 'good-token');
+    assert.equal(accepted.statusCode, 202);
+    // A sign-up without a token asks the service nothing. A token goes with
+    // the client address.
+    assert.deepEqual(
+      asked.map((entry) => entry.response),
+      ['bad-token', 'good-token'],
+    );
+    assert.ok(asked.every((entry) => entry.remoteip !== ''));
+    const deadline = Date.now() + 5000;
+    while (
+      !mailed.some((message) => message.to === acceptedEmail) &&
+      Date.now() < deadline
+    )
+      await delay(10);
+    assert.ok(mailed.some((message) => message.to === acceptedEmail));
+    assert.ok(!mailed.some((message) => message.to === refusedEmail));
+  } finally {
+    await served.close();
+  }
+});
+
+await test('the setup state names no Turnstile site key while the check is off', async () => {
+  assert.equal((await getSetupStatus()).data?.turnstileSiteKey, null);
 });
 
 await app.close();
