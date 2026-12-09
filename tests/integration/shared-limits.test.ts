@@ -26,6 +26,7 @@ import {
   stagingLifetimeMs,
 } from '@notesapp/storage-server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
+import { mockTimers } from './support/timers.ts';
 
 function responseOf(response: Response | undefined): Response {
   if (response === undefined)
@@ -388,7 +389,7 @@ await test(
         ]);
       },
     );
-    t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+    mockTimers(t, ['setInterval', 'setTimeout']);
     const deletes = started.map((entered, index) =>
       jobs.withArchiveDeleteClaim(
         key(index),

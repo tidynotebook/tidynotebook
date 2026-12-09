@@ -84,6 +84,7 @@ import {
   exportCalls,
 } from './support/archive-diagnostics.ts';
 import { startTestServer } from './support/server.ts';
+import { mockTimers } from './support/timers.ts';
 import { readArchive, storedArchive } from './support/zip.ts';
 
 function responseOf(response: Response | undefined): Response {
@@ -2183,7 +2184,7 @@ for (const operation of ['start', 'abort'] as const) {
           await files.abortUpload(key);
         });
       }
-      t.mock.timers.enable({ apis: ['setTimeout'] });
+      mockTimers(t, ['setTimeout']);
       const pending =
         path === undefined
           ? start(10)
@@ -2251,7 +2252,7 @@ await test(
     );
     let now = Math.floor(performance.now());
     t.mock.method(performance, 'now', () => now);
-    t.mock.timers.enable({ apis: ['setTimeout'] });
+    mockTimers(t, ['setTimeout']);
     const lease = await coordinatedArchiveJobs(coordination).reserve(
       accountId,
       0,
@@ -2290,7 +2291,7 @@ await test(
     t.mock.method(objects, 'abortUploadSession', () => {
       throw new Error('The immediate delete failed.');
     });
-    t.mock.timers.enable({ apis: ['setTimeout'] });
+    mockTimers(t, ['setTimeout']);
     const pending = start(10);
     let key: string;
     try {
@@ -2369,7 +2370,7 @@ for (const renewal of ['fails', 'appears to succeed'] as const) {
       t.mock.method(objects, 'abortUploadSession', () => {
         throw new Error('The immediate delete failed.');
       });
-      t.mock.timers.enable({ apis: ['setTimeout'] });
+      mockTimers(t, ['setTimeout']);
       const pending = start(10);
       let key: string;
       try {
@@ -2560,7 +2561,7 @@ for (const result of ['refused', 'pending'] as const) {
           await release(id);
         },
       );
-      t.mock.timers.enable({ apis: ['setTimeout'] });
+      mockTimers(t, ['setTimeout']);
       t.mock.method(performance, 'now', () => 0);
       const completing = completeWorkspaceImport({
         headers,
@@ -3212,7 +3213,7 @@ await test('lease loss during cleanup keeps the committed import successful', as
     assert.equal(leaseSignal?.aborted, true);
     await files.remove(key);
   });
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+  mockTimers(t, ['setTimeout']);
   const answer = await completeWorkspaceImport({
     headers,
     path: { workspaceId, importId },
