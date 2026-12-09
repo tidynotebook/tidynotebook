@@ -15,7 +15,7 @@ const theme = EditorView.theme({
     textOverflow: 'ellipsis',
     marginLeft: 'var(--remote-label-shift, 0px)',
     borderRadius: 'var(--radius-sm)',
-    padding: '1px 4px',
+    padding: 'var(--spacing-hairline) var(--spacing)',
     fontFamily: 'var(--font-sans)',
     fontSize: 'var(--text-secondary)',
     fontWeight: 'var(--text-secondary--font-weight)',

@@ -118,7 +118,7 @@ await test('the row stands on the measure of the note, above a divider', () => {
   assert.ok(!frame.includes('border-b'));
   const column = formatToolbarColumnClassName().split(' ');
   assert.ok(column.includes('w-max'));
-  assert.ok(column.includes('max-w-note-toolbar-width'));
+  assert.ok(column.includes('max-w-full'));
 });
 
 await test('the row stays above the text on a phone', () => {

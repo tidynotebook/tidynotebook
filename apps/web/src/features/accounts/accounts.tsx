@@ -5,6 +5,7 @@ import {
   Form,
   Inline,
   Inset,
+  ActionGroup,
   Stack,
   Button,
   Checkbox,
@@ -627,6 +628,7 @@ export function LoginPage({
       ) : (
         <>
           <Form
+            gap={{ fine: 6, coarse: 4 }}
             noValidate
             aria-label={title}
             aria-describedby={error === '' ? undefined : 'login-form-error'}
@@ -650,61 +652,65 @@ export function LoginPage({
               else focusInvalid(event.currentTarget);
             }}
           >
-            <TextField
-              id="login-email"
-              error={emailError}
-              label="Email address"
-              value={email}
-              inputType="email"
-              autoComplete={setup ? 'email' : 'username'}
-              required
-              autoFocus
-              onChange={setEmail}
-            />
-            <TextField
-              id="login-password"
-              label="Password"
-              value={password}
-              inputType={reveal ? 'text' : 'password'}
-              autoComplete={setup ? 'new-password' : 'current-password'}
-              hint={setup ? passwordRule : undefined}
-              required
-              error={fieldError}
-              onChange={setPassword}
-            />
-            {setup ? (
+            <Stack gap={3}>
               <TextField
-                id="login-password-again"
-                label="Password again"
-                value={confirmation}
-                inputType={reveal ? 'text' : 'password'}
-                autoComplete="new-password"
+                id="login-email"
+                error={emailError}
+                label="Email address"
+                value={email}
+                inputType="email"
+                autoComplete={setup ? 'email' : 'username'}
                 required
-                onChange={setConfirmation}
+                autoFocus
+                onChange={setEmail}
               />
-            ) : null}
-            <Inset as="div">
-              <Checkbox
-                id="login-reveal"
-                label="Show the password"
-                checked={reveal}
-                onChange={setReveal}
+              <TextField
+                id="login-password"
+                label="Password"
+                value={password}
+                inputType={reveal ? 'text' : 'password'}
+                autoComplete={setup ? 'new-password' : 'current-password'}
+                hint={setup ? passwordRule : undefined}
+                required
+                error={fieldError}
+                onChange={setPassword}
               />
-            </Inset>
-            {error === '' ? null : (
-              <div id="login-form-error">
-                <Notice tone="problem" message={error} />
-              </div>
-            )}
-            <Button type="submit" aria-disabled={busy} className="w-full">
-              {busy
-                ? setup
-                  ? 'Creating your account'
-                  : 'Signing in'
-                : setup
-                  ? 'Create account'
-                  : 'Sign in'}
-            </Button>
+              {setup ? (
+                <TextField
+                  id="login-password-again"
+                  label="Password again"
+                  value={confirmation}
+                  inputType={reveal ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  required
+                  onChange={setConfirmation}
+                />
+              ) : null}
+              <Inset as="div">
+                <Checkbox
+                  id="login-reveal"
+                  label="Show the password"
+                  checked={reveal}
+                  onChange={setReveal}
+                />
+              </Inset>
+              {error === '' ? null : (
+                <div id="login-form-error">
+                  <Notice tone="problem" message={error} />
+                </div>
+              )}
+            </Stack>
+            <ActionGroup>
+              <Button type="submit" aria-disabled={busy} className="w-full">
+                {busy
+                  ? setup
+                    ? 'Creating your account'
+                    : 'Signing in'
+                  : setup
+                    ? 'Create account'
+                    : 'Sign in'}
+              </Button>
+            </ActionGroup>
           </Form>
         </>
       )}

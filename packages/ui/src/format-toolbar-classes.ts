@@ -4,14 +4,15 @@ import {
 } from './scroll-classes.ts';
 
 export function formatToolbarFrameClassName(): string {
-  return `flex shrink-0 ${fixedRegionClasses('bottom')}`;
+  // The end padding keeps the last tool clear of the edge of the column.
+  return `flex shrink-0 pe-2 ${fixedRegionClasses('bottom')}`;
 }
 
 export const formatToolbarInsetClassName =
   'basis-note-toolbar-edge coarse:basis-note-toolbar-touch-edge';
 
 export function formatToolbarColumnClassName(): string {
-  return `flex min-w-0 w-max max-w-note-toolbar-width flex-none me-2 ${horizontalScrollFadeClassName('page')}`;
+  return `flex min-w-0 w-max max-w-full flex-none ${horizontalScrollFadeClassName('page')}`;
 }
 
 export function formatToolbarClassName(): string {

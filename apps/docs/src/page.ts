@@ -144,14 +144,23 @@ export const frameClasses = 'relative flex min-h-0 flex-1';
  * with `data-open`.
  */
 export const contentsClasses =
-  'w-68 shrink-0 overflow-y-auto border-r border-edge-subtle bg-surface px-3 py-4 max-md:absolute max-md:inset-0 max-md:z-20 max-md:hidden max-md:w-full max-md:border-r-0 max-md:data-open:block';
+  'flex w-68 shrink-0 flex-col gap-6 overflow-y-auto border-r border-edge-subtle bg-surface px-3 py-4 max-md:absolute max-md:inset-0 max-md:z-20 max-md:hidden max-md:w-full max-md:border-r-0 max-md:data-open:flex';
 
 /** The scroller of the page, which holds the column and the side region. */
 export const mainClasses = 'min-w-0 flex-1 overflow-y-auto';
 
 /** The line above the title: the group of the page and its two actions. */
 export const toolbarClasses =
-  'mb-2 flex min-h-8 flex-wrap items-center justify-between gap-2';
+  'flex min-h-8 flex-wrap items-center justify-between gap-2';
+
+/** The column of a page: the toolbar over the text and what follows it. */
+export const columnStackClasses = 'flex flex-col gap-2';
+
+/** The text of a page over its pager and its foot. */
+export const bodyStackClasses = 'flex flex-col gap-12';
+
+/** The pager over the foot. */
+export const endStackClasses = 'flex flex-col gap-8';
 
 /** The group of the page above its title. */
 export const groupClasses = 'm-0 text-group text-muted';
@@ -167,6 +176,10 @@ export const groupClasses = 'm-0 text-group text-muted';
  */
 export const articleClasses = [
   'text-note',
+  // The page gap sets the space under the text, so the last block keeps none.
+  // A code figure sets its margin with a more specific selector, so this
+  // one is important.
+  '[&>:last-child]:mb-0!',
   '[&_h1]:mb-4 [&_h1]:mt-0 [&_h1]:text-note-h1 [&_h1]:font-note-heading [&_h1]:tracking-display [&_h1]:text-strong',
   '[&_h2]:mb-3 [&_h2]:mt-10 [&_h2]:text-note-h2 [&_h2]:font-note-heading [&_h2]:tracking-heading [&_h2]:text-strong',
   '[&_h3]:mb-2 [&_h3]:mt-8 [&_h3]:text-note-h3 [&_h3]:font-note-heading [&_h3]:tracking-heading [&_h3]:text-strong',
@@ -198,7 +211,7 @@ export const articleClasses = [
 
 /** The links to the previous and the next page under the text. */
 export const pagerClasses =
-  'mt-12 grid grid-cols-1 gap-2 border-t border-edge-line pt-6 sm:grid-cols-2';
+  'grid grid-cols-1 gap-2 border-t border-edge-line pt-6 sm:grid-cols-2';
 
 /** One link of the pager, a row of the recipe that holds two lines. */
 const pagerLinkClasses = rowClassName({
@@ -210,7 +223,7 @@ export const pagerHintClasses = 'text-body text-muted';
 
 /** The foot of a page, which names the source and the licence. */
 export const footClasses =
-  'mt-8 flex flex-wrap gap-x-3 gap-y-1 pb-10 text-body text-muted';
+  'flex flex-wrap gap-x-3 gap-y-1 pb-10 text-body text-muted';
 
 /** A link of the foot. */
 export const footLinkClasses =
@@ -221,11 +234,11 @@ const sideClasses = `${pageSideClassName()} sticky top-0 max-h-96 self-start ove
 
 /** The full screen layer of the search dialog, with the scrim behind it. */
 export const searchDialogClasses =
-  'm-0 h-full max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-scrim/40';
+  'm-0 h-full max-h-none w-full max-w-none bg-transparent px-0 pb-0 pt-20 backdrop:bg-scrim/40';
 
 /** The raised panel of the search dialog, like a dialog of `packages/ui`. */
 export const searchPanelClasses =
-  'mx-auto mt-20 flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-xl border border-edge-subtle bg-card text-ink shadow-modal';
+  'mx-auto flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-xl border border-edge-subtle bg-card text-ink shadow-modal';
 
 /** The field row at the top of the search panel. */
 export const searchFieldRowClasses =
@@ -263,7 +276,10 @@ const codeCopyClasses = buttonClassName({
 
 /** The shell of the page that answers an address with no page. */
 export const emptyStateClasses =
-  'mx-auto flex max-w-sm flex-col items-center gap-2 px-4 py-20 text-center';
+  'mx-auto flex max-w-sm flex-col items-center gap-4 px-4 py-20 text-center';
+
+/** The icon, the title and the sentence of the empty state. */
+export const emptyStateTextClasses = 'flex flex-col items-center gap-2';
 
 /** The keyboard hint of the search button. */
 const searchHint = `<kbd class="${kbdClassName()}">/</kbd>`;
@@ -378,7 +394,7 @@ function header(settings: SiteSettings): string {
   return `<header class="${headerClasses}">
       <button type="button" class="${menu}" data-docs-menu data-docs-close-label="${words.closeContents}" aria-controls="docs-contents" aria-expanded="false" aria-label="${words.openContents}" title="${words.openContents}">${icon(MenuIcon)}</button>
       <a class="${homeLinkClasses}" href="${escapeAttribute(settings.base)}" aria-label="${productName} Docs">${icon(AppMarkIcon)}<span class="whitespace-nowrap">${productName}</span><span class="font-medium text-muted max-sm:sr-only">Docs</span></a>
-      <button type="button" class="${search}" data-docs-search aria-keyshortcuts="/ Control+K Meta+K" aria-label="${words.searchLabel}"><span class="flex items-center gap-1.5">${icon(SearchIcon)}<span>${words.search}</span></span>${searchHint}</button>
+      <button type="button" class="${search}" data-docs-search aria-keyshortcuts="/ Control+K Meta+K" aria-label="${words.searchLabel}"><span class="flex items-center gap-2">${icon(SearchIcon)}<span>${words.search}</span></span>${searchHint}</button>
       <button type="button" class="${searchIconOnly}" data-docs-search aria-label="${words.searchLabel}" title="${words.searchLabel}">${icon(SearchIcon)}</button>
       <a class="${source}" href="${repositoryUrl}" rel="noopener noreferrer" title="GitHub"><span class="max-sm:sr-only">GitHub</span>${icon(ExternalLinkIcon)}</a>
     </header>`;
@@ -393,7 +409,7 @@ function contents(
   const row = (href: string, title: string, here: boolean): string =>
     `<li><a class="${rowClassName({ current: here, className: 'w-full' })}" href="${escapeAttribute(href)}"${here ? ' aria-current="page"' : ''}><span class="min-w-0 flex-1 truncate">${escapeText(title)}</span></a></li>`;
   const sections = groups.map(
-    (group) => `<section class="mt-6">
+    (group) => `<section>
           <h2 class="${pageGroupLabelClassName()} px-2">${escapeText(group.title)}</h2>
           <ul class="${pageListClassName()} mx-0">
             ${group.pages.map((entry) => row(pageHref(settings, slugOf(entry.file)), entry.title, current === entry.file)).join('\n            ')}
@@ -414,7 +430,7 @@ function outline(page: GuidePage, depth: 2 | 3 = 3): string {
   if (headings.length < 2) return `<div class="${pageSideClassName()}"></div>`;
   const rows = headings.map(
     (heading) =>
-      `<li><a class="${rowClassName({ className: `w-full ${heading.depth === 3 ? 'pl-5' : ''}` })}" href="#${escapeAttribute(heading.id)}"><span class="min-w-0 flex-1 truncate">${escapeText(heading.text)}</span></a></li>`,
+      `<li><a class="${rowClassName({ className: `w-full ${heading.depth === 3 ? 'pl-6' : ''}` })}" href="#${escapeAttribute(heading.id)}"><span class="min-w-0 flex-1 truncate">${escapeText(heading.text)}</span></a></li>`,
   );
   return `<aside class="${sideClasses}" aria-label="${words.onThisPage}">
           <h2 class="${pageGroupLabelClassName()} px-2">${words.onThisPage}</h2>
@@ -505,7 +521,7 @@ ${head(
       ${contents(settings, view.groups, page.file)}
       <main id="docs-text" class="${mainClasses}" tabindex="-1">
         <div class="${pageRowClassName()} ${pageGutter}">
-          <div class="${pageColumnClassName()} py-6">
+          <div class="${pageColumnClassName()} ${columnStackClasses} py-6">
             <div class="${toolbarClasses}">
               <p class="${groupClasses}">${escapeText(view.group ?? productName)}</p>
               <div class="flex items-center gap-2">
@@ -513,14 +529,18 @@ ${head(
                 <a class="${ghost}" href="${escapeAttribute(markdown)}">${icon(FileTextIcon)}${words.viewMarkdown}</a>
               </div>
             </div>
+            <div class="${bodyStackClasses}">
             <article class="${articleClasses}" data-pagefind-body>
 ${view.html}
             </article>
+            <div class="${endStackClasses}">
             ${pager(view)}
             <nav aria-label="Page resources" class="${footClasses}">
               <a class="${footLinkClasses}" href="${escapeAttribute(view.sourceHref ?? editHref(page.file))}" rel="noopener noreferrer">${view.sourceHref === undefined ? words.editPage : words.source}</a>
               <a class="${footLinkClasses}" href="${escapeAttribute(`${settings.base}llms.txt`)}">${words.forAgents}</a>
             </nav>
+            </div>
+            </div>
           </div>
           ${outline(page, view.outlineDepth)}
         </div>
@@ -552,10 +572,12 @@ ${head(settings, assets, `${words.missingTitle} | ${siteName}`, words.missingTex
       ${contents(settings, groups, null)}
       <main id="docs-text" class="${mainClasses}" tabindex="-1">
         <div class="${emptyStateClasses}">
+          <div class="${emptyStateTextClasses}">
           <span class="flex text-muted" aria-hidden="true">${renderToStaticMarkup(createElement(SearchIcon, { size: 20 }))}</span>
           <h1 class="m-0 text-title-header text-strong">${words.missingTitle}</h1>
           <p class="m-0 text-body text-muted">${words.missingText}</p>
-          <a class="${action} mt-2" href="${escapeAttribute(settings.base)}">${words.missingAction}</a>
+          </div>
+          <a class="${action}" href="${escapeAttribute(settings.base)}">${words.missingAction}</a>
         </div>
       </main>
     </div>

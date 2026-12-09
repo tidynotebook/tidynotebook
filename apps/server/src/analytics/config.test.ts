@@ -117,6 +117,55 @@ await test('the PostHog sink runs only at the hosted origin it names', () => {
   ]);
 });
 
+await test('the PostHog sink takes an optional environment name and refuses a wrong one', () => {
+  const hosted = {
+    NOTESAPP_ANALYTICS: 'posthog',
+    NOTESAPP_ANALYTICS_HOSTED: 'true',
+    NOTESAPP_ANALYTICS_ID_KEY: idKey,
+    NOTESAPP_ANALYTICS_HOSTED_ORIGIN: origin,
+    NOTESAPP_ANALYTICS_POSTHOG_KEY: 'phc_key',
+  };
+  for (const environment of [undefined, ''] as const) {
+    const read = readAnalyticsConfig(
+      {
+        ...hosted,
+        ...(environment === undefined
+          ? {}
+          : { NOTESAPP_ANALYTICS_ENVIRONMENT: environment }),
+      },
+      sources,
+      [origin],
+    );
+    assert.equal(read.ok && 'environment' in read.config, false);
+  }
+  const named = readAnalyticsConfig(
+    { ...hosted, NOTESAPP_ANALYTICS_ENVIRONMENT: 'staging' },
+    sources,
+    [origin],
+  );
+  assert.equal(
+    named.ok && named.config.sink === 'posthog'
+      ? named.config.environment
+      : null,
+    'staging',
+  );
+  for (const wrong of ['Staging', '1st', 'pre prod', 'a'.repeat(33)])
+    assert.deepEqual(
+      readAnalyticsConfig(
+        { ...hosted, NOTESAPP_ANALYTICS_ENVIRONMENT: wrong },
+        sources,
+        [origin],
+      ),
+      {
+        ok: false,
+        issues: [
+          'NOTESAPP_ANALYTICS_ENVIRONMENT: use 1 to 32 lowercase letters, digits and hyphens that start with a letter, such as staging, or leave it empty.',
+        ],
+      },
+      wrong,
+    );
+});
+
 await test('a self-hosted server keeps the PostHog sink off, even when the origins match', () => {
   for (const hosted of [undefined, 'false'])
     assert.deepEqual(

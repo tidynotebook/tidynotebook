@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { insetClasses, spaceClasses } from '../dist/primitives.js';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import {
+  CheckboxStack,
+  insetClasses,
+  spaceClasses,
+} from '../dist/primitives.js';
 import { listRowClasses } from '../dist/layout.js';
 
 await test('spacing pairs use the larger inset and gap only on narrow touch screens', () => {
@@ -21,4 +27,9 @@ await test('menu and tree rows share the fine and touch row padding', () => {
     assert.ok(classes.includes('py-menu-row'));
     assert.ok(classes.includes('coarse:py-touch-row'));
   }
+});
+
+await test('stacked checkboxes keep their touch targets apart', () => {
+  const html = renderToStaticMarkup(createElement(CheckboxStack, null, 'a'));
+  assert.match(html, /class="flex flex-col gap-3 coarse:gap-6 "/);
 });

@@ -993,7 +993,7 @@ await test('spacing and type roles keep their source scopes', () => {
     'packages/editor/src/example.ts',
     'apps/server/src/routes/legal-document.ts',
   ]) {
-    assert.equal(check({ [path]: 'const x="p-5 text-base";' }).status, 0, path);
+    assert.equal(check({ [path]: 'const x="p-4 text-base";' }).status, 0, path);
   }
 });
 

@@ -1,6 +1,7 @@
 import {
   Form,
   Inset,
+  ActionGroup,
   Stack,
   Button,
   buttonClassName,
@@ -106,32 +107,37 @@ function ForgotPasswordForm({
       }
     >
       <Form
+        gap={{ fine: 6, coarse: 4 }}
         onSubmit={(event): void => {
           event.preventDefault();
           void submit();
         }}
       >
-        <TextField
-          id="forgot-email"
-          label="Email address"
-          value={email}
-          inputType="email"
-          autoComplete="username"
-          required
-          autoFocus
-          onChange={setEmail}
-        />
-        {error === '' ? null : <Notice tone="problem" message={error} />}
-        <Button type="submit" disabled={busy} className="w-full">
-          {busy ? 'Sending the link' : 'Send link'}
-        </Button>
+        <Stack gap={3}>
+          <TextField
+            id="forgot-email"
+            label="Email address"
+            value={email}
+            inputType="email"
+            autoComplete="username"
+            required
+            autoFocus
+            onChange={setEmail}
+          />
+          {error === '' ? null : <Notice tone="problem" message={error} />}
+        </Stack>
+        <ActionGroup>
+          <Button type="submit" disabled={busy} className="w-full">
+            {busy ? 'Sending the link' : 'Send link'}
+          </Button>
+          <Link
+            className={`w-full ${buttonClassName({ variant: 'ghost' })}`}
+            to="/login"
+          >
+            Back to sign in
+          </Link>
+        </ActionGroup>
       </Form>
-      <Link
-        className={`w-full ${buttonClassName({ variant: 'ghost' })}`}
-        to="/login"
-      >
-        Back to sign in
-      </Link>
     </AuthFrame>
   );
 }
@@ -257,51 +263,56 @@ export function ResetPasswordPage(): ReactNode {
       }
     >
       <Form
+        gap={{ fine: 6, coarse: 4 }}
         onSubmit={(event): void => {
           event.preventDefault();
           void submit(event.currentTarget);
         }}
       >
-        <TextField
-          id="reset-password"
-          label="New password"
-          value={password}
-          inputType={reveal ? 'text' : 'password'}
-          autoComplete="new-password"
-          hint={passwordRule}
-          required
-          autoFocus
-          error={
-            fieldError?.field === 'password' ? fieldError.message : undefined
-          }
-          onChange={setPassword}
-        />
-        <TextField
-          id="reset-password-again"
-          label="New password again"
-          value={confirmation}
-          inputType={reveal ? 'text' : 'password'}
-          autoComplete="new-password"
-          required
-          error={
-            fieldError?.field === 'confirmation'
-              ? fieldError.message
-              : undefined
-          }
-          onChange={setConfirmation}
-        />
-        <Inset as="div">
-          <Checkbox
-            id="reset-reveal"
-            label="Show the password"
-            checked={reveal}
-            onChange={setReveal}
+        <Stack gap={3}>
+          <TextField
+            id="reset-password"
+            label="New password"
+            value={password}
+            inputType={reveal ? 'text' : 'password'}
+            autoComplete="new-password"
+            hint={passwordRule}
+            required
+            autoFocus
+            error={
+              fieldError?.field === 'password' ? fieldError.message : undefined
+            }
+            onChange={setPassword}
           />
-        </Inset>
-        {error === '' ? null : <Notice tone="problem" message={error} />}
-        <Button type="submit" disabled={busy} className="w-full">
-          {busy ? 'Saving your password' : 'Save password'}
-        </Button>
+          <TextField
+            id="reset-password-again"
+            label="New password again"
+            value={confirmation}
+            inputType={reveal ? 'text' : 'password'}
+            autoComplete="new-password"
+            required
+            error={
+              fieldError?.field === 'confirmation'
+                ? fieldError.message
+                : undefined
+            }
+            onChange={setConfirmation}
+          />
+          <Inset as="div">
+            <Checkbox
+              id="reset-reveal"
+              label="Show the password"
+              checked={reveal}
+              onChange={setReveal}
+            />
+          </Inset>
+          {error === '' ? null : <Notice tone="problem" message={error} />}
+        </Stack>
+        <ActionGroup>
+          <Button type="submit" disabled={busy} className="w-full">
+            {busy ? 'Saving your password' : 'Save password'}
+          </Button>
+        </ActionGroup>
       </Form>
     </AuthFrame>
   );

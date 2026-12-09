@@ -1,5 +1,6 @@
 import {
   Stack,
+  ActionGroup,
   Inline,
   Grid,
   Inset,
@@ -140,7 +141,7 @@ export function OAuthConsentView({
         ))}
       </Stack>
       {error === '' ? null : <Notice tone="problem" message={error} />}
-      <Stack gap={2}>
+      <ActionGroup>
         {noAccess ? (
           <p id="consent-access-help" className="text-body text-muted">
             Choose access for at least one area.
@@ -166,7 +167,7 @@ export function OAuthConsentView({
         >
           Cancel
         </Button>
-      </Stack>
+      </ActionGroup>
     </AuthFrame>
   );
 }

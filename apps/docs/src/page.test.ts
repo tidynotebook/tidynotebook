@@ -196,7 +196,7 @@ await test('the missing page names what is missing and offers one action', () =>
   assert.match(html, /<h1[^>]*>This page does not exist<\/h1>/);
   assert.match(html, /<meta name="robots" content="noindex">/);
   const primary = buttonClassName({ variant: 'primary' });
-  assert.equal(html.split(`class="${primary} mt-2"`).length - 1, 1);
+  assert.equal(html.split(`class="${primary}"`).length - 1, 1);
   assert.match(html, /href="\/notesapp\/">Open the overview<\/a>/);
   assert.doesNotMatch(html, /aria-current="page"/);
 });
