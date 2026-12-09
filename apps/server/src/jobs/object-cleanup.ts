@@ -368,10 +368,21 @@ async function* listArchiveIntakes(
 
 function createArchiveIntakeSweep(
   objects: ObjectStore,
-  queue: CoordinationHandle['queueExpiredArchiveIntakes'],
+  queueIntakes: CoordinationHandle['queueExpiredArchiveIntakes'],
   shutdown: AbortSignal,
   reportFailure?: () => void,
 ) {
+  // Each record takes the archive job lock and then tries the workspace lock.
+  // PostgreSQL releases the locks of one transaction one at a time, so a record
+  // that waits on the job lock can wake while the workspace lock of the record
+  // before it is still held, and skip its intake. One record at a time keeps
+  // the records of a sweep from skipping each other.
+  let recording: Promise<unknown> = Promise.resolve();
+  const queue: typeof queueIntakes = (...args) => {
+    const recorded = recording.then(() => queueIntakes(...args));
+    recording = recorded.catch(() => undefined);
+    return recorded;
+  };
   let scan = listArchiveIntakes(objects, shutdown);
   let reading: ReturnType<typeof scan.next> | undefined;
   const checking = new Map<

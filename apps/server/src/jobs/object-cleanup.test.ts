@@ -258,6 +258,53 @@ await test('scheduled multipart recovery scans one page per run and resumes from
   assert.equal(finished, true);
 });
 
+await test('the intake sweep sends one record of a workspace at a time', async (t) => {
+  const now = new Date();
+  const old = new Date(now.getTime() - 2 * day);
+  const scope = { workspaceId: randomUUID(), accountId: randomUUID() };
+  const ids = [randomUUID(), randomUUID(), randomUUID()];
+  const { store } = memoryStore(
+    [],
+    ids.map((id) => ({
+      key: importKey(scope.workspaceId, scope.accountId, id),
+      startedAt: old,
+    })),
+  );
+  t.mock.method(store, 'lastUploadActivity', async () => {
+    throw new Error('Activity read failed.');
+  });
+  let open = 0;
+  let mostOpen = 0;
+  const recorded: string[] = [];
+  const run = createObjectCleanup(store, join(tmpdir(), 'notesapp-no-folder'), {
+    async queueExpiredArchiveIntakes(entries) {
+      open += 1;
+      mostOpen = Math.max(mostOpen, open);
+      await nextTurn();
+      recorded.push(...entries.map((entry) => entry.importId));
+      open -= 1;
+      return [];
+    },
+    dueArchiveDeletes: async () => [],
+    withArchiveDeleteClaim: (key, signal, run) =>
+      run({
+        key,
+        owner: 'test',
+        signal,
+        assertHeld: () => signal.throwIfAborted(),
+      }),
+    finishArchiveDelete: async () => undefined,
+    retryArchiveDelete: async () => undefined,
+  });
+  try {
+    await run(now);
+    assert.deepEqual(recorded.toSorted(), ids.toSorted());
+    assert.equal(mostOpen, 1);
+  } finally {
+    await run.close();
+  }
+});
+
 await test('the intake sweep queues entries read before a listing failure', async (t) => {
   const now = new Date();
   const [workspaceId, accountId, importId] = [
