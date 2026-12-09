@@ -44,6 +44,11 @@ export const settingsSections = [
   },
   { key: 'sessions', id: 'sessions-heading', title: 'Devices' },
   {
+    key: 'usage-analytics',
+    id: 'usage-analytics-heading',
+    title: 'Usage analytics',
+  },
+  {
     key: 'remove-account',
     id: 'remove-account-heading',
     title: 'Delete account',
@@ -81,6 +86,7 @@ export const settingsGroups: readonly {
       'api-keys',
       'connected-apps',
       'sessions',
+      'usage-analytics',
     ],
   },
   { title: 'Danger zone', keys: ['remove-account'] },

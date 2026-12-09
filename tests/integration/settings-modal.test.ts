@@ -35,6 +35,9 @@ import {
 import {
   calls,
   setAdministrator,
+  setInstallationAnalytics,
+  preferenceWrites,
+  refusePreferenceWrites,
   setWaiting,
   setSessions,
   sessionWrites,
@@ -154,7 +157,8 @@ const hooks = registerHooks({
       if (
         (parent.endsWith('/api-keys.js') ||
           parent.endsWith('/legal-links.js') ||
-          parent.endsWith('/account-settings.js')) &&
+          parent.endsWith('/account-settings.js') ||
+          parent.endsWith('/usage-analytics-settings.js')) &&
         specifier === '@notesapp/api-client'
       )
         return { url: fixture, shortCircuit: true };
@@ -1513,6 +1517,55 @@ await test('the sidebar has the three groups, the workspace name and no Sign out
       ?.getAttribute('aria-current'),
     'page',
   );
+});
+
+await test('Usage analytics shows only when the installation sends events, and the switch stores the choice', async () => {
+  await show('/w/one/notes/n1?settings=account');
+  assert.equal(dialog()?.querySelector('#usage-analytics-heading'), null);
+
+  setInstallationAnalytics(true);
+  const restore = replaceSessionAccount({});
+  preferenceWrites.length = 0;
+  try {
+    await show('/w/one/notes/n1?settings=account');
+    const modal = dialog();
+    assert.ok(modal);
+    const section = modal
+      .querySelector('#usage-analytics-heading')
+      ?.closest('section');
+    assert.ok(section);
+    assert.match(section.textContent ?? '', /Do Not Track/);
+    assert.match(section.textContent ?? '', /Global Privacy Control/);
+    const usage = section.querySelector<HTMLElement>('[role="switch"]');
+    assert.ok(usage);
+    assert.equal(usage.getAttribute('aria-label'), 'Send usage analytics');
+    assert.equal(usage.getAttribute('aria-checked'), 'true');
+    // The danger zone stays last on the page.
+    const headings = [...modal.querySelectorAll('[id$="-heading"]')].map(
+      (heading) => heading.id,
+    );
+    assert.ok(
+      headings.indexOf('usage-analytics-heading') <
+        headings.indexOf('remove-account-heading'),
+    );
+
+    await click(usage);
+    assert.deepEqual(preferenceWrites, [{ usageAnalytics: false }]);
+    assert.equal(usage.getAttribute('aria-checked'), 'false');
+
+    refusePreferenceWrites(true);
+    await click(usage);
+    assert.deepEqual(preferenceWrites.at(-1), { usageAnalytics: true });
+    assert.equal(usage.getAttribute('aria-checked'), 'false');
+    assert.match(
+      section.textContent ?? '',
+      /Usage analytics did not change\. Try again\./,
+    );
+  } finally {
+    refusePreferenceWrites(false);
+    setInstallationAnalytics(false);
+    restore();
+  }
 });
 
 await test('Delete account stays in Settings and Escape returns to Account', async () => {
