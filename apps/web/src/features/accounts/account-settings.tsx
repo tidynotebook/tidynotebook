@@ -68,6 +68,7 @@ import {
   type SettingsImportOutcome,
 } from './settings-import.tsx';
 import { ConnectedAppSettings } from './connected-apps.tsx';
+import { UsageAnalyticsSettings } from './usage-analytics-settings.tsx';
 /**
  * The Settings modal (issue 517, items 5, 7, 8 and 10).
  *
@@ -1061,6 +1062,7 @@ export function SettingsModal({
           ))}
         </SettingsSection>
       ),
+    'usage-analytics': <UsageAnalyticsSettings />,
     'remove-account': (
       <SettingsSection
         section={settingsSection('remove-account')}

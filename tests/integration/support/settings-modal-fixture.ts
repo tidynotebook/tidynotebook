@@ -13,9 +13,40 @@ export const calls: {
   families: string[];
 } = { signOut: 0, choices: [], families: [] };
 
+let installationAnalytics = false;
+
+/** Turns product analytics of the isolated installation on or off. */
+export function setInstallationAnalytics(enabled: boolean): void {
+  installationAnalytics = enabled;
+}
+
 /** Settings needs no legal documents in this isolated installation. */
 export async function getSetupStatus() {
-  return { data: { legalDocuments: null } };
+  return {
+    data: {
+      legalDocuments: null,
+      analytics: installationAnalytics
+        ? { minPriority: 'p3', disabledEvents: [] }
+        : null,
+    },
+  };
+}
+
+/** The preference bodies that Settings wrote, in order. */
+export const preferenceWrites: Record<string, unknown>[] = [];
+let refusePreferences = false;
+
+/** Makes each later preference write fail, or pass again. */
+export function refusePreferenceWrites(value: boolean): void {
+  refusePreferences = value;
+}
+
+export async function updatePreferences(options: {
+  readonly body: Record<string, unknown>;
+}) {
+  preferenceWrites.push(options.body);
+  if (refusePreferences) return { data: undefined };
+  return { data: { ...account.preferences, ...options.body } };
 }
 
 /** The saves that wait on this device, or a read that fails. */
@@ -33,7 +64,7 @@ const account = {
   accountPortal: false,
   mcpAuthorization: false,
   installationRole: 'member',
-  preferences: { tasks: defaultTaskPreferences },
+  preferences: { tasks: defaultTaskPreferences, usageAnalytics: true },
   storage: { usedBytes: 12_000_000, limitBytes: 5_000_000_000 },
   month: {
     endsAt: '2026-11-01T00:00:00.000Z',
@@ -80,7 +111,10 @@ const session = {
   signOut: () => {
     calls.signOut += 1;
   },
-  adoptPreferences: () => {},
+  adoptPreferences: (preferences: typeof account.preferences) => {
+    if (currentAccount !== null)
+      currentAccount = { ...currentAccount, preferences };
+  },
   adoptProfileName: () => {},
 };
 
@@ -191,7 +225,7 @@ export async function revokeApiKey({
   return { data: { removed: true } };
 }
 
-export { updatePreferences, updateProfile } from '@notesapp/api-client';
+export { updateProfile } from '@notesapp/api-client';
 const currentSession: import('@notesapp/api-client').AccountSession = {
   sessionId: 'current-session',
   current: true,

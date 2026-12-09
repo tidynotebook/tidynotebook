@@ -34,8 +34,8 @@ export const settingsPages = [
     path: 'account',
     title: 'Profile',
     group: 'Security',
-    sections: ['profile', 'account', 'remove-account'],
-    scope: 'Your name and email address.',
+    sections: ['profile', 'account', 'usage-analytics', 'remove-account'],
+    scope: 'Your name, email address and privacy choices.',
   },
   {
     path: 'billing',
