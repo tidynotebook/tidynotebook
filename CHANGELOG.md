@@ -7,9 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.38.3 - 2026-12-10
+
 ### Fixed
 
-- A grey status label, such as a role in the members list, now has enough contrast in a raised card or a menu. Its grey text sat on the darker grey fill of the card at 4.37 to 1 in the light theme. The label now uses the text colour that the theme derives for that fill, at 4.5 to 1 or more in every theme. A design rule stops the same mix.
+- A grey status label, such as a role in the members list, now has enough contrast in a raised card or a menu. Its grey text sat on the darker grey fill of the card at 4.37 to 1 in the light theme. The label now uses the text colour that the theme derives for that fill, at 4.5 to 1 or more in every theme. A design rule stops the same mix. ([PR 915](https://github.com/tidynotebook/tidynotebook/pull/915))
 
 ## 0.38.2 - 2026-12-09
 
