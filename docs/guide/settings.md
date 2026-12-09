@@ -264,6 +264,22 @@ says **This device**.
 
 To sign out of this device, use the avatar menu.
 
+## Usage analytics
+
+This section is in **Profile**. It shows only when the server sends usage
+events. The operator turns this on. A self-hosted server sends no usage
+events until its operator turns them on.
+
+- **Send usage analytics** sends events about which features you use, for
+  example when you make a note. Turn it off to stop all usage events from your
+  account.
+- An event does not contain your notes, titles, file names, email address or
+  network address.
+- When your browser sends Do Not Track or Global Privacy Control, the server
+  sends no usage events for that browser.
+
+The [product analytics guide](analytics.md) lists each event.
+
 ## Sign out
 
 Sign out is not a section of Settings. Select your avatar, then **Sign out**
