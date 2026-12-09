@@ -13,3 +13,4 @@ Migration comments with a relative file path still resolve in this tree.
 | [0259](0259-log-records-carry-a-typed-context.md)           | Log records carry a context    |
 | [0260](0260-optional-sentry-telemetry-is-off-by-default.md) | Optional Sentry telemetry      |
 | [0261](0261-an-optional-turnstile-check-guards-sign-up.md)  | Optional sign-up Turnstile     |
+| [0262](0262-one-spacing-scale-and-proximity-tiers.md)       | One spacing scale              |
