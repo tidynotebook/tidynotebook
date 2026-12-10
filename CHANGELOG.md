@@ -9,7 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
-- The operator API has the operation `recordOperatorAnalyticsEvent`. A billing service sends a `subscription.*` event of the analytics catalog for one account. The server checks the event and the analytics choice of the account, and sends the event with the same pseudonym as the events of the server. A retry with the same key makes one event.
+- The operator API has the operation `recordOperatorAnalyticsEvent`. A billing service sends a `subscription.*` event of the analytics catalog for one account. The server checks the event and the analytics choice of the account, and sends the event with the same pseudonym as the events of the server. A retry with the same key makes one event. ([PR 925](https://github.com/tidynotebook/tidynotebook/pull/925))
 
 ## 0.38.5 - 2026-12-10
 
