@@ -52,9 +52,9 @@ the new tag, as [Upgrade](upgrade.md) states.
 ```bash
 (
   set -euo pipefail
-  tag=v0.38.8
-  commit=72c4a59e9a6f62b8ae54d6f637ae879af8b01eb2
-  image=ghcr.io/tidynotebook/tidynotebook@sha256:59dd921ab20b66463920454553fbd62260ad97fa9eb89a1fd0a2968540a9af1d
+  tag=v0.38.9
+  commit=556b4c5a72523bd56c742e1d28c7b882947c62bc
+  image=ghcr.io/tidynotebook/tidynotebook@sha256:778398fcd44f21fe2e244b6cea559f19ad1399477dde57dbb0fdf559a7808240
   test "$(git rev-parse --verify "$tag^{commit}")" = "$commit"
   test "$(git rev-parse HEAD)" = "$commit"
   settings_file="$(mktemp .env.XXXXXX)"
