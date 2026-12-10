@@ -119,7 +119,7 @@ await test('span attributes keep the listed names only', () => {
       note: { value: 'mail me at a@example.com', type: 'string' },
     }),
     {
-      'db.query.text': `select ${removedMessage}`,
+      'db.query.text': "select * from notes where body = '?'",
       'db.operation.name': 'select',
       'http.route': '/published/:token',
       'account.id': 'account-1',
@@ -180,10 +180,39 @@ await test('a span keeps a template name and the listed attributes', () => {
 await test('a parameterized statement keeps its text', () => {
   const text = 'select id from notes where workspace_id = $1 and id = $2';
   assert.equal(scrubQueryText(text), text);
+});
+
+await test('a quoted literal leaves as a mark, and the statement keeps its shape', () => {
   assert.equal(
-    scrubQueryText("update x set y = 'z'"),
+    scrubQueryText("update x set y = 'my diary' where id = $1"),
+    "update x set y = '?' where id = $1",
+  );
+  assert.equal(
+    scrubQueryText("select 'it''s', E'a\\'b', $tag$secret$tag$, $$x$$"),
+    "select '?', '?', '?', '?'",
+  );
+  const timeouts = scrubQueryText(
+    "select set_config('statement_timeout', $1, $2)",
+  );
+  const context = scrubQueryText(
+    "select set_config('notesapp.account_id', $1, true)",
+  );
+  assert.equal(timeouts, "select set_config('?', $1, $2)");
+  assert.equal(context, "select set_config('?', $1, true)");
+  // Two different statements keep two different texts, so Sentry does not
+  // report them as one query that repeats.
+  assert.notEqual(
+    scrubQueryText("select a from t where k = 'x'"),
+    scrubQueryText("select b from u where k = 'y'"),
+  );
+});
+
+await test('a quote that no literal closes keeps the first keyword only', () => {
+  assert.equal(
+    scrubQueryText("update x set y = 'open"),
     `update ${removedMessage}`,
   );
+  assert.equal(scrubQueryText('select $tag$open'), `select ${removedMessage}`);
 });
 
 await test('a console breadcrumb is dropped', () => {
