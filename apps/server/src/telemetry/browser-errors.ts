@@ -13,31 +13,14 @@
  * request, so that Sentry can name the browser and its legacy browser and
  * web crawler filters apply.
  *
- * The limits below hold for every replica in the shared counter, because a
- * key rate limit of Sentry needs a paid plan and the Developer plan holds
- * 5,000 errors a month for every project of the organization.
+ * Each report counts against the one error budget of the installation
+ * (`error-budget.ts`), with the server faults, because a key rate limit of
+ * Sentry needs a paid plan.
  */
-import type { AttemptCounter } from '../plugins/attempt-store.ts';
 import { telemetry } from '../telemetry.ts';
+import { admitError, type ErrorRefusal } from './error-budget.ts';
 import { scrubEvent, scrubSpanName, type ScrubbableEvent } from './scrub.ts';
 import type { BrowserErrorSettings } from './settings.ts';
-
-/**
- * The reports that leave for Sentry in each window.
- *
- * 60 a day is at most 1,800 in a month of 30 days, so the server and the
- * browser together stay under the monthly quota also when a fault never
- * stops. 10 an hour keeps room for a second fault later in the same day,
- * and 10 an account a day stops one browser in a loop from using the day.
- */
-export const browserErrorLimits = {
-  hour: 10,
-  day: 60,
-  accountDay: 10,
-} as const;
-
-const hourMs = 3_600_000;
-const dayMs = 86_400_000;
 
 /** The longest time that one send to Sentry may take. */
 const sendDeadlineMs = 5_000;
@@ -154,8 +137,8 @@ export function eventEnvelope(
 
 export type BrowserErrorSinkOptions = {
   readonly settings: BrowserErrorSettings;
-  /** The counter that every replica shares. */
-  readonly attempts: AttemptCounter;
+  /** Admits one report against the error budget of the installation. */
+  readonly admit?: (now: number, accountId: string) => Promise<ErrorRefusal>;
   readonly send?: typeof fetch;
   readonly now?: () => number;
 };
@@ -178,6 +161,7 @@ export function createBrowserErrorSink(
   options: BrowserErrorSinkOptions,
 ): BrowserErrorSink {
   const send = options.send ?? fetch;
+  const admit = options.admit ?? admitError;
   const now = options.now ?? Date.now;
   const target = envelopeTarget(options.settings.dsn);
   let pausedUntil = 0;
@@ -218,28 +202,9 @@ export function createBrowserErrorSink(
         dropped('sentry_rate_limit');
         return;
       }
-      const daily = await options.attempts.admit(
-        [
-          { key: 'browser-errors:day', max: browserErrorLimits.day },
-          {
-            key: `browser-errors-account:${report.accountId}`,
-            max: browserErrorLimits.accountDay,
-          },
-        ],
-        dayMs,
-        time,
-      );
-      if (!daily.admitted) {
-        dropped('daily_limit');
-        return;
-      }
-      const hourly = await options.attempts.admit(
-        [{ key: 'browser-errors:hour', max: browserErrorLimits.hour }],
-        hourMs,
-        time,
-      );
-      if (!hourly.admitted) {
-        dropped('hourly_limit');
+      const refusal = await admit(time, report.accountId);
+      if (refusal !== null) {
+        dropped(refusal);
         return;
       }
       void forward(event);

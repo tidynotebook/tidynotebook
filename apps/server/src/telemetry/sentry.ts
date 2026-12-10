@@ -14,6 +14,7 @@ import {
 import type { CheckoutWindow, PoolStats } from '@notesapp/storage-server';
 import type { Telemetry } from '../telemetry.ts';
 import type { SentrySettings } from './settings.ts';
+import { admitError } from './error-budget.ts';
 import {
   scrubAttributes,
   scrubBreadcrumb,
@@ -44,36 +45,6 @@ const exportDeadlineMs = 5_000;
 
 /** The time that the stop gives the pending exports before it drops them. */
 const closeDeadlineMs = 2_000;
-
-/**
- * Counts the error events of one process and refuses those over the limit.
- *
- * The Developer plan holds 5,000 errors a month. A fault that repeats in a
- * loop would use the month in an hour, so the rest of that window stays on
- * stdout only.
- */
-export function createErrorBudget(
-  limit: number,
-  windowMs: number,
-): (now: number) => boolean {
-  let windowStart = Number.NEGATIVE_INFINITY;
-  let used = 0;
-  return (now) => {
-    if (now - windowStart >= windowMs) {
-      windowStart = now;
-      used = 0;
-    }
-    used += 1;
-    return used <= limit;
-  };
-}
-
-// 20 an hour stops a burst. 150 a day keeps one process under 4,500 events
-// in a month of 30 days, also when a fault never stops.
-const withinHourlyBudget = createErrorBudget(20, 3_600_000);
-const withinDailyBudget = createErrorBudget(150, 86_400_000);
-const withinErrorBudget = (now: number): boolean =>
-  withinHourlyBudget(now) && withinDailyBudget(now);
 
 type SamplingContext = {
   readonly name: string;
@@ -463,9 +434,14 @@ export async function startSentry(
       ),
       Sentry.fastifyIntegration({ shouldHandleError: () => false }),
     ],
-    beforeSend: (event) => {
-      if (withinErrorBudget(Date.now())) return scrubEvent(event);
-      Sentry.metrics.count('telemetry.error_dropped', 1);
+    // The server faults and the browser reports share one budget of the
+    // installation (`error-budget.ts`), so the replicas do not multiply it.
+    beforeSend: async (event) => {
+      const refusal = await admitError(Date.now());
+      if (refusal === null) return scrubEvent(event);
+      Sentry.metrics.count('telemetry.error_dropped', 1, {
+        attributes: { reason: refusal },
+      });
       return null;
     },
     beforeBreadcrumb: (crumb) => scrubBreadcrumb(crumb),

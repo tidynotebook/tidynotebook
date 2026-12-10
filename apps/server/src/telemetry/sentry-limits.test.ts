@@ -5,11 +5,8 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import test from 'node:test';
-import {
-  createDeadlineTransport,
-  createErrorBudget,
-  createTracesSampler,
-} from './sentry.ts';
+import { createErrorBudget } from './error-budget.ts';
+import { createDeadlineTransport, createTracesSampler } from './sentry.ts';
 
 await test('a probe is never traced, also when its span has no path', () => {
   const sample = createTracesSampler(1);

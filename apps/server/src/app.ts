@@ -1,4 +1,5 @@
 import type { Socket } from 'node:net';
+import { shareErrorBudget } from './telemetry/error-budget.ts';
 import { createLiveCluster } from './notices/live-cluster.ts';
 import { liveBounds } from './notices/live-bounds.ts';
 import { createCollaborationHandlers } from './routes/collaboration.ts';
@@ -1192,6 +1193,9 @@ async function composeApp(
   // it. The session hook asks the account store before every new session, so
   // only an enabled account gets one (record 0111).
   const attempts = databaseAttemptCounter(coordination);
+  // The Sentry adapter starts before the database, so it counts alone until
+  // here. From now on every replica counts the errors in one budget.
+  shareErrorBudget(attempts);
   // The notice gateway, analytics and the mail budgets write to the instance
   // log, which exists only after the app is built.
   const noticeLog: { logger?: ReturnType<typeof createServerLogger> } = {};

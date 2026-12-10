@@ -22,9 +22,9 @@ Sentry can name the browser and its legacy browser and web crawler filters
 apply. Only a signed-in account can send a report, so a stranger cannot use
 the quota.
 
-Each report counts in the shared counter of the installation: 10 in one
-hour and 60 in one day for the installation, and 10 in one day for one
-account. A key rate limit of Sentry needs a paid plan, and these limits hold
+Each report counts in the one error budget of the installation, which the
+server errors also use: 15 in one hour and 90 in one day, in the counter
+that every replica shares. One account sends at most 10 reports in one day. A key rate limit of Sentry needs a paid plan, and these limits hold
 on every plan. The browser also sends at most 3 reports of one error and 10
 in all from one page, drops a repeat of the last error, and sends nothing
 from an automated browser.

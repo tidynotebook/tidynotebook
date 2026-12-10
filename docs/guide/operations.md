@@ -677,13 +677,14 @@ by its route template, such as `/api/workspaces/:workspaceId`, and never by
 the path that the client sent. The user of an item is the account identifier
 only.
 
-One server process sends at most 20 errors to Sentry in one hour and 150 in
-one day. The container log keeps every error. With one process, a fault that
-never stops uses at most 4,500 errors in a month of 30 days, which is under the
-5,000 errors of the free Sentry plan. Each replica has its own limit, so N
-replicas can send up to N × 4,500 errors in a month. With more than one
-replica, use a Sentry plan with a larger error quota, or turn on spike
-protection and accept that Sentry drops the rest. Each export has a 5-second deadline, and a stop ends within 2 seconds and drops the
+The server errors and the browser reports use one error budget for the
+whole installation: at most 15 errors in one hour and 90 in one day. Every
+replica counts in the same budget, so more replicas do not send more errors.
+A fault that never stops uses at most 2,790 errors in a month of 31 days,
+which keeps more than 2,000 of the 5,000 errors of the free Sentry plan for
+other projects. The container log keeps every error. If the shared counter
+fails, each process counts alone with the same limits until the counter
+works again. Each export has a 5-second deadline, and a stop ends within 2 seconds and drops the
 exports that are still pending.
 
 The server makes its own trace sampling decision. A trace header from a
@@ -706,10 +707,8 @@ message, no query, no request body, no breadcrumb, no client address and no
 note text. Do Not Track and Global Privacy Control do not stop the reports,
 because a report is not tracking. State the reports in your privacy notice.
 
-The server sends at most 10 browser reports in one hour and 60 in one day
-for the whole installation, and 10 in one day for one account. Every
-replica shares these limits. A fault that never stops uses at most 1,800
-errors in a month of 30 days. One page sends at most 3 reports of one error
+The browser reports count in the error budget of the server above, and one
+account sends at most 10 reports in one day. One page sends at most 3 reports of one error
 and 10 in all.
 
 The release of a report is `core@` and the build commit. To resolve a stack

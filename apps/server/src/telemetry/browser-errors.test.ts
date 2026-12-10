@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AttemptCounters } from '../plugins/attempt-store.ts';
 import { errorsKind } from '../routes/ingest.ts';
 import {
   browserErrorEvent,
-  browserErrorLimits,
   createBrowserErrorSink,
   envelopeTarget,
   eventEnvelope,
@@ -146,11 +144,16 @@ await test('the envelope names the project of the DSN', () => {
 
 function harness(status = 200, retryAfter: string | null = null) {
   const sent: string[] = [];
+  const admitted: string[] = [];
+  let refusal: 'daily_limit' | null = null;
   let time = 1_000_000;
   const sink = createBrowserErrorSink({
     settings,
-    attempts: new AttemptCounters(),
     now: () => time,
+    admit: async (_now, accountId) => {
+      admitted.push(accountId);
+      return refusal;
+    },
     send: async (_url, init) => {
       sent.push(typeof init?.body === 'string' ? init.body : '');
       return new Response(null, {
@@ -162,6 +165,10 @@ function harness(status = 200, retryAfter: string | null = null) {
   return {
     sink,
     sent,
+    admitted,
+    refuse: () => {
+      refusal = 'daily_limit';
+    },
     advance: (ms: number) => {
       time += ms;
     },
@@ -170,22 +177,20 @@ function harness(status = 200, retryAfter: string | null = null) {
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-await test('one account sends at most its daily share', async () => {
-  const { sink, sent, advance } = harness();
-  for (let index = 0; index < browserErrorLimits.accountDay + 3; index += 1) {
-    await sink.accept(report(browserEvent));
-    advance(3_600_000 / browserErrorLimits.hour + 1);
-  }
+await test('each report counts in the budget with its account', async () => {
+  const { sink, sent, admitted, refuse } = harness();
+  await sink.accept(report(browserEvent, 'a'));
+  refuse();
+  await sink.accept(report(browserEvent, 'b'));
   await settle();
-  assert.equal(sent.length, browserErrorLimits.accountDay);
+  assert.deepEqual(admitted, ['a', 'b']);
+  assert.equal(sent.length, 1);
 });
 
-await test('the installation sends at most its hourly share', async () => {
-  const { sink, sent } = harness();
-  for (let index = 0; index < browserErrorLimits.hour + 5; index += 1)
-    await sink.accept(report(browserEvent, `account-${String(index)}`));
-  await settle();
-  assert.equal(sent.length, browserErrorLimits.hour);
+await test('a report that is not an error does not use the budget', async () => {
+  const { sink, admitted } = harness();
+  await sink.accept(report({ message: 'x' }));
+  assert.deepEqual(admitted, []);
 });
 
 await test('a 429 of Sentry stops the sends for its wait', async () => {

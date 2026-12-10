@@ -95,7 +95,6 @@ const forwarded: { url: string; auth: string; body: string }[] = [];
 const attempts = new AttemptCounters();
 const sink = createBrowserErrorSink({
   settings: config.browserErrors,
-  attempts,
   send: async (url, init) => {
     forwarded.push({
       url: url instanceof Request ? url.url : url.toString(),

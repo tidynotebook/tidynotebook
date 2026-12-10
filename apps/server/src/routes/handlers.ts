@@ -330,10 +330,7 @@ export function createHandlers(
         dependencies.browserErrors ??
         (config.browserErrors === null
           ? null
-          : createBrowserErrorSink({
-              settings: config.browserErrors,
-              attempts,
-            })),
+          : createBrowserErrorSink({ settings: config.browserErrors })),
       attempts,
       windowMs: config.rateLimit.windowSeconds * 1000,
       addressMax: config.rateLimit.ingestMax,
