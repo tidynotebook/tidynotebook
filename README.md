@@ -31,8 +31,8 @@ server that you control. Export it all as ordinary Markdown files at any time.
   Markdown files with folders and images. Import a zip of Markdown files,
   including an Obsidian vault.
 - **Your AI assistant can help.** A built-in MCP server lets Claude, ChatGPT,
-  Codex and other MCP clients read and write your notes and tasks, with the
-  access that you choose.
+  Codex and other MCP clients search, read and edit your notes and tasks, with
+  the access that you choose.
 
 ![Three tasks typed in plain English. Each one gets its date, time, repeat rule and priority from the text.](docs/assets/demo-tasks.gif)
 

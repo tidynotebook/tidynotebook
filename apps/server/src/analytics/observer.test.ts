@@ -9,6 +9,7 @@ import { createMcpTools } from '../mcp/registry.ts';
 import type { ResolvedActor } from '../auth/actor.ts';
 import {
   analyticsObserver,
+  assistantConnectedReporter,
   clientOf,
   signInReporter,
   toolCallListener,
@@ -330,4 +331,39 @@ await test('the catalog names every tool of the live MCP registry', () => {
     .filter((name) => name !== 'other')
     .toSorted();
   assert.deepEqual(catalog, live);
+});
+
+await test('a new assistant is reported with its provider unless the browser asks not to be tracked', async () => {
+  const { analytics, calls } = fakeAnalytics();
+  const report = assistantConnectedReporter(analytics, {
+    sessionAccount: (authUserId) =>
+      Promise.resolve(authUserId === 'known' ? accountId : null),
+  });
+  report('known', 'claude', new Headers());
+  report('unknown', 'chatgpt', new Headers());
+  report('known', 'other', new Headers({ 'sec-gpc': '1' }));
+  report('known', 'other', new Headers({ dnt: '1' }));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(calls, [
+    {
+      kind: 'capture',
+      context: { accountId },
+      value: {
+        name: 'assistant.connected',
+        properties: { provider: 'claude' },
+      },
+    },
+  ]);
+  const off = fakeAnalytics();
+  const lookups: string[] = [];
+  assistantConnectedReporter(
+    { ...off.analytics, policy: null },
+    {
+      sessionAccount: (authUserId) => {
+        lookups.push(authUserId);
+        return Promise.resolve(accountId);
+      },
+    },
+  )('known', 'claude', new Headers());
+  assert.deepEqual(lookups, []);
 });

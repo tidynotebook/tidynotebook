@@ -120,6 +120,41 @@ export function readGuideIndex(source: string): readonly GuideGroup[] {
   return groups.filter((group) => group.pages.length > 0);
 }
 
+/** The longest meta description that a search result shows in full. */
+const descriptionLimit = 160;
+
+/**
+ * The description of a page for a search result and a link preview.
+ *
+ * The first paragraph names the reader, which tells a search result little.
+ * The summary of the index and the introduction say what the page holds, so
+ * the description takes whole sentences of them up to the limit. A page that
+ * has neither keeps its first paragraph.
+ */
+export function searchDescription(
+  page: GuidePage,
+  groups: readonly GuideGroup[],
+): string {
+  const summary = groups
+    .flatMap((group) => group.pages)
+    .find((entry) => entry.file === page.file)?.summary;
+  const sentences = [summary ?? '', page.introduction]
+    .map((text) => text.trim())
+    .filter((text) => text !== '')
+    .map((text) => {
+      const capital = `${text[0]?.toUpperCase() ?? ''}${text.slice(1)}`;
+      return /[.!?]$/.test(capital) ? capital : `${capital}.`;
+    })
+    .flatMap((text) => text.split(/(?<=[.!?])\s+/));
+  let description = '';
+  for (const sentence of sentences) {
+    const next = description === '' ? sentence : `${description} ${sentence}`;
+    if (description !== '' && next.length > descriptionLimit) break;
+    description = next;
+  }
+  return description === '' ? page.description : description;
+}
+
 /** The files of the site in reading order: the index, then each group. */
 export function readingOrder(groups: readonly GuideGroup[]): readonly string[] {
   return [

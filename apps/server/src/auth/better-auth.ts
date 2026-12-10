@@ -59,6 +59,8 @@ import {
   oauthGrantTypes,
   oauthScopeAllowed,
   oauthConsentScopeAllowed,
+  assistantProviderOf,
+  type AssistantProvider,
   isOperationalError,
   OperationalError,
   normalizeEmail,
@@ -88,6 +90,7 @@ import {
   oauthGrantRoom,
   oauthConsentTransaction,
   oauthConsentClientExists,
+  oauthConsentFacts,
   isOAuthGrantLimit,
   isDatabaseTimeout,
   isDatabaseUnavailable,
@@ -266,6 +269,15 @@ export type AuthOptions = {
    * registration, has no request, so it is not reported.
    */
   readonly onSessionStarted?: (authUserId: string, headers: Headers) => void;
+  /**
+   * Hears each approval that gave a new assistant app access, after the
+   * approval is stored. A repeat approval of the same app is not reported.
+   */
+  readonly onAssistantConnected?: (
+    authUserId: string,
+    provider: AssistantProvider,
+    headers: Headers,
+  ) => void;
   /**
    * Permits sign-up through the internal API of the library.
    *
@@ -1236,6 +1248,9 @@ export function createAuthProtocol(
           ) {
             if (oauth === undefined)
               return oauthFailure('temporarily_unavailable', 503);
+            const approval: { connected: AssistantProvider | null } = {
+              connected: null,
+            };
             response = await oauthConsentTransaction(
               oauth.pool,
               consentClient,
@@ -1297,6 +1312,16 @@ export function createAuthProtocol(
                       headers: { 'content-type': 'application/json' },
                     },
                   );
+                if (consentFields.get('accept') === 'true') {
+                  const facts = await oauthConsentFacts(
+                    client,
+                    consentClient,
+                    session.user.id,
+                  );
+                  approval.connected = facts.existing
+                    ? null
+                    : assistantProviderOf(consentClient, facts.redirectUris);
+                }
                 const scoped = buildAuth(
                   config,
                   oauth.options,
@@ -1309,6 +1334,12 @@ export function createAuthProtocol(
               },
               (answer) => answer.status < 400,
             );
+            if (approval.connected !== null && response.status < 400)
+              oauth.options.onAssistantConnected?.(
+                session.user.id,
+                approval.connected,
+                webRequest.headers,
+              );
           } else if (path.endsWith('/token') || path.endsWith('/revoke')) {
             if (oauth === undefined)
               return oauthFailure('temporarily_unavailable', 503);

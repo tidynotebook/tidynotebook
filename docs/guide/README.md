@@ -44,8 +44,8 @@ For the person who writes the notes.
 - [Spelling](spelling.md) - use the spell check, or turn it off.
 - [Export](export.md) - take every note out as plain Markdown files.
 - [API keys and programs](api.md) - connect a program to your account.
-- [Connect an AI assistant](mcp.md) - choose its access to your notes, and end
-  that access.
+- [Connect an AI assistant](mcp.md) - connect Claude, Codex or another MCP
+  client to your notes and tasks, choose its access, and end that access.
 - [Settings](settings.md) - each section of Settings, and where each
   choice is kept.
 

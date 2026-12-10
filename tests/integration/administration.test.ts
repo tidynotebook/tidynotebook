@@ -40,6 +40,8 @@ import {
   loadServerConfig,
   promoteAccount,
   registerIdentity,
+  analyticsOffRecorder,
+  type Analytics,
   type MailMessage,
 } from '@notesapp/server';
 import { openIdentityStore } from '@notesapp/storage-server';
@@ -537,6 +539,54 @@ await test('the operator invites by mail or prints the link, and promotes', asyn
   } finally {
     await identity.close();
   }
+});
+
+await test('a shell promotion that ends an open trial sends one trial end', async () => {
+  const printed = await inviteAccount({
+    config,
+    email: `trial-${randomUUID()}@notes.invalid`,
+    mail: null,
+  });
+  const registered = await registerAccount({
+    headers: origin,
+    body: {
+      invitation: tokenOf(printed.link),
+      password: 'trial-password-123456',
+    },
+  });
+  assert.equal(responseOf(registered.response).status, 201);
+  const session = await openSession(database.migrationUrl);
+  try {
+    await session.query(
+      "update accounts set trial_ends_at=now() + interval '7 days' where id=(select account_id from account_identities ai join auth_user u on u.id=ai.auth_user_id where u.email=$1)",
+      [printed.email],
+    );
+  } finally {
+    await session.close();
+  }
+  const recorded: Parameters<Analytics['record']>[] = [];
+  const analytics: Analytics = {
+    ...analyticsOffRecorder,
+    record: (...call) => {
+      recorded.push(call);
+    },
+  };
+  const promoted = await promoteAccount({
+    config,
+    email: printed.email,
+    analytics,
+  });
+  await promoteAccount({ config, email: printed.email, analytics });
+  assert.deepEqual(recorded, [
+    [
+      { accountId: promoted },
+      {
+        name: 'trial.ended',
+        properties: { converted: false, cause: 'operator' },
+      },
+      'trial.ended',
+    ],
+  ]);
 });
 
 await test('the shell command with --print-link prints one link and opens no mail connection', async () => {

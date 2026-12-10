@@ -92,7 +92,7 @@ await test('a captured event leaves with a pseudonym and catalog facts', async (
     feature: 'tasks',
     priority: 'p1',
     source: 'server',
-    catalog_version: 1,
+    catalog_version: 2,
   });
   await recorder.close();
 });
@@ -612,6 +612,106 @@ await test('a browser event with the period of another account is not sent', asy
   assert.deepEqual(
     sent.flat().map((event) => event.properties['results']),
     ['1'],
+  );
+  await recorder.close();
+});
+
+await test('a billing event leaves with the core pseudonym, its fact time and a stable id', async () => {
+  const first = harness();
+  const second = harness();
+  const at = new Date('2026-12-08T09:00:00.000Z');
+  const properties = { plan: 'pro', interval: 'year', seats: 3 };
+  for (const { recorder } of [first, second])
+    assert.equal(
+      recorder.recordBilling(
+        alice,
+        'subscription.started',
+        properties,
+        'started:sub_1',
+        at,
+      ),
+      'accepted',
+    );
+  await first.recorder.flush();
+  await second.recorder.flush();
+  const [one] = first.sent.flat();
+  const [two] = second.sent.flat();
+  assert.equal(one?.distinctId, pseudonymOf(idKey, alice));
+  assert.equal(one?.timestamp, at.toISOString());
+  assert.equal(one?.uuid, two?.uuid);
+  assert.deepEqual(one?.properties, {
+    ...properties,
+    feature: 'billing',
+    priority: 'p0',
+    source: 'billing',
+    catalog_version: 2,
+  });
+  await first.recorder.close();
+  await second.recorder.close();
+});
+
+await test('a billing event outside the catalog, its source or its time is dropped', async () => {
+  const { recorder, sent } = harness();
+  const at = new Date('2026-12-08T09:00:00.000Z');
+  assert.equal(
+    recorder.recordBilling(alice, 'account.signed_in', {}, 'k1', at),
+    'dropped',
+  );
+  assert.equal(
+    recorder.recordBilling(
+      alice,
+      'subscription.ended',
+      { plan: 'pro', cause: 'refund', email: 'a@b.c' },
+      'k2',
+      at,
+    ),
+    'dropped',
+  );
+  assert.equal(
+    recorder.recordBilling(
+      alice,
+      'subscription.payment_failed',
+      { plan: 'pro' },
+      'k3',
+      new Date('2026-12-08T11:00:00.000Z'),
+    ),
+    'dropped',
+  );
+  await recorder.flush();
+  assert.equal(sent.flat().length, 0);
+  await recorder.close();
+});
+
+await test('a billing event before the account turned analytics on is not sent', async () => {
+  const consent = switchable();
+  consent.since.set(alice, Date.parse('2026-12-08T09:30:00.000Z'));
+  const { recorder, sent } = harness({ allowed: consent.allowed });
+  recorder.recordBilling(
+    alice,
+    'subscription.cancel_scheduled',
+    { plan: 'standard' },
+    'before',
+    new Date('2026-12-08T09:00:00.000Z'),
+  );
+  recorder.recordBilling(
+    alice,
+    'subscription.cancel_scheduled',
+    { plan: 'standard' },
+    'after',
+    new Date('2026-12-08T10:00:00.000Z'),
+  );
+  consent.refused.add(bob);
+  recorder.recordBilling(
+    bob,
+    'subscription.payment_failed',
+    { plan: 'pro' },
+    'refused',
+    new Date('2026-12-08T10:00:00.000Z'),
+  );
+  await recorder.flush();
+  assert.deepEqual(
+    sent.flat().map((event) => event.timestamp),
+    ['2026-12-08T10:00:00.000Z'],
   );
   await recorder.close();
 });

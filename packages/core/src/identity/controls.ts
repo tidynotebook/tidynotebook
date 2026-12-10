@@ -96,6 +96,22 @@ export type AccountControls = {
 };
 
 /**
+ * Whether a write of the controls ended a trial that the expiry sweep did not
+ * end first. The sweep locks an account whose trial expired and keeps its
+ * trial open, so a locked account with an open trial already had its end.
+ */
+export function controlsEndedTrial(
+  before: Pick<AccountControls, 'standing' | 'trialState'>,
+  after: Pick<AccountControls, 'trialState'>,
+): boolean {
+  return (
+    (before.trialState === 'active' || before.trialState === 'expired') &&
+    before.standing === 'active' &&
+    after.trialState === 'ended'
+  );
+}
+
+/**
  * One change of the controls, as a transport read it.
  *
  * The standing reaches this package from a request body, so it is a text that

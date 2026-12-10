@@ -325,6 +325,7 @@ export function createHandlers(
       store: dependencies.operator ?? missingOperatorStore(),
       identity: config.hostedPlanWriterIdentity,
       clock: () => new Date(),
+      analytics,
     }),
     ...createFileHandlers(dependencies.content ?? missingWorkspaceStore()),
     ...createHistoryHandlers(dependencies.content ?? missingWorkspaceStore()),
@@ -394,6 +395,7 @@ export function createHandlers(
       openAddress: (sealed) => seal.open(sealed),
       verifyPassword:
         dependencies.verifyPassword ?? (() => Promise.resolve(false)),
+      analytics,
       ...(dependencies.legalChanged === undefined
         ? {}
         : { legalChanged: dependencies.legalChanged }),

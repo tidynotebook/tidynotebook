@@ -579,6 +579,7 @@ await test('every operator operation takes the operator token alone', () => {
     'readOperatorAccountSeats',
     'readOperatorHostedPlanWriterCapability',
     'readOperatorTotals',
+    'recordOperatorAnalyticsEvent',
     'redeemAccountHandoff',
     'releaseOperatorHostedPlanWriter',
     'removeOperatorAccount',
