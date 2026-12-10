@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  assistantProviderOf,
   oauthClientIdentity,
   oauthConsentScopeAllowed,
   oauthRedirectAddress,
@@ -120,4 +121,42 @@ await test('only a new grant needs room in the account', () => {
   assert.equal(oauthGrantCountAllowed(maxOAuthGrants, true), true);
   for (const count of [-1, NaN, Infinity, 0.5])
     assert.equal(oauthGrantCountAllowed(count, true), false);
+});
+
+await test('the provider of an assistant comes from its CIMD host or its redirect hosts', () => {
+  assert.equal(
+    assistantProviderOf('https://claude.ai/oauth/mcp-client.json', []),
+    'claude',
+  );
+  assert.equal(
+    assistantProviderOf('https://cimd.chatgpt.com/client.json', []),
+    'chatgpt',
+  );
+  assert.equal(
+    assistantProviderOf('https://notclaude.ai/client.json', [
+      'https://claude.ai/api/mcp/auth_callback',
+    ]),
+    'other',
+  );
+  assert.equal(
+    assistantProviderOf('registered', [
+      'https://claude.ai/api/mcp/auth_callback',
+      'https://claude.com/api/mcp/auth_callback',
+    ]),
+    'claude',
+  );
+  assert.equal(
+    assistantProviderOf('registered', [
+      'https://chatgpt.com/connector_platform_oauth_redirect',
+    ]),
+    'chatgpt',
+  );
+  for (const redirects of [
+    [],
+    ['http://localhost:3000/callback'],
+    ['https://claude.ai/callback', 'https://chatgpt.com/callback'],
+    ['https://claude.ai/callback', 'http://127.0.0.1:9000/callback'],
+    ['com.example.app:/callback'],
+  ])
+    assert.equal(assistantProviderOf('registered', redirects), 'other');
 });

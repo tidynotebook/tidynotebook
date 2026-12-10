@@ -112,3 +112,46 @@ export function oauthRedirectAddress(raw: string): OAuthRedirectAddress {
       /^127\./.test(address.hostname),
   };
 }
+
+/** The assistant providers that product analytics names. */
+export type AssistantProvider = 'claude' | 'chatgpt' | 'other';
+
+const assistantHosts: readonly (readonly [AssistantProvider, string])[] = [
+  ['claude', 'claude.ai'],
+  ['claude', 'claude.com'],
+  ['claude', 'anthropic.com'],
+  ['chatgpt', 'chatgpt.com'],
+  ['chatgpt', 'openai.com'],
+];
+
+function providerOfHost(host: string): AssistantProvider {
+  const name = host.toLowerCase().replace(/:\d+$/, '');
+  for (const [provider, domain] of assistantHosts)
+    if (name === domain || name.endsWith('.' + domain)) return provider;
+  return 'other';
+}
+
+/**
+ * The provider of an assistant app, for product analytics only. A CIMD host
+ * decides. Otherwise every web redirect address must name the same provider,
+ * because only that provider can take the code. The client name is a claim,
+ * so it decides nothing.
+ */
+export function assistantProviderOf(
+  clientId: string,
+  redirectUris: readonly string[],
+): AssistantProvider {
+  const identity = oauthClientIdentity(clientId);
+  if (identity.kind === 'cimd') return providerOfHost(identity.host);
+  const providers = new Set<AssistantProvider>();
+  for (const raw of redirectUris) {
+    const address = oauthRedirectAddress(raw);
+    providers.add(
+      address.kind === 'web' && !address.loopback
+        ? providerOfHost(address.host)
+        : 'other',
+    );
+  }
+  const [only] = providers;
+  return providers.size === 1 && only !== undefined ? only : 'other';
+}
