@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Changed
+
+- Each page of the web app now sends `X-Robots-Tag: noindex, nofollow`, so search engines keep the app out of their results. The server also serves `/robots.txt`, which keeps crawlers out of `/api/` and `/mcp`. Published links keep their own noindex rule.
+
 ### Added
 
 - The server now sends the product analytics event `trial.ended` on each path that ends a trial, once for each trial. The new property `cause` tells the path: `expired` (the hourly trial sweep), `billing` (a hosted plan write), `operator` (an operator controls write or `pnpm account:promote`) or `administrator` (an administrator change, such as a promotion). `converted` is true only for a billing write that keeps the account active. The event names no operator or administrator. The analytics catalog version is now 2. Migration 0079 (schema 80) lets the sweep name the accounts whose trial it ended.
