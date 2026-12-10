@@ -51,7 +51,12 @@ import {
   rowClassName,
   type IconProps,
 } from '@notesapp/ui';
-import { slugOf, type GuideGroup, type GuidePage } from './guide.ts';
+import {
+  searchDescription,
+  slugOf,
+  type GuideGroup,
+  type GuidePage,
+} from './guide.ts';
 import { editHref, markdownHref, pageHref } from './links.ts';
 import {
   absoluteAddress,
@@ -506,7 +511,7 @@ ${head(
   settings,
   view.assets,
   title,
-  page.description,
+  searchDescription(page, view.groups),
   pageHref(settings, page.slug),
   [
     ...canonical,
