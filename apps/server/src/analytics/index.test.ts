@@ -38,8 +38,9 @@ async function sentBodies(appVersion?: string | null): Promise<unknown[]> {
 function firstProperties(bodies: unknown[]): Record<string, unknown> {
   const [body] = bodies;
   assert.ok(typeof body === 'object' && body !== null && 'batch' in body);
-  assert.ok(Array.isArray(body.batch));
-  const [event]: unknown[] = body.batch;
+  const batch: unknown = body.batch;
+  assert.ok(Array.isArray(batch));
+  const event: unknown = batch.at(0);
   assert.ok(typeof event === 'object' && event !== null);
   assert.ok('properties' in event);
   const { properties } = event;
