@@ -17,6 +17,7 @@
  */
 import {
   createIngestTransport,
+  getSetupStatus,
   flushWhenHidden,
   type IngestTransport,
   type PageVisibility,
@@ -25,11 +26,19 @@ import {
   analyticsAllows,
   checkAnalyticsEvent,
   generateUUID,
+  readAnalyticsPolicy,
   type AnalyticsEventOf,
   type AnalyticsPolicy,
   type AnalyticsProperties,
   type AnalyticsValue,
 } from '@notesapp/core';
+import {
+  browserRefusesTracking,
+  browserSignals,
+  type PrivacySignals,
+} from './product-analytics.ts';
+
+export { browserRefusesTracking, type PrivacySignals };
 
 type ClientEvent = AnalyticsEventOf<'client'>;
 
@@ -65,16 +74,6 @@ export const silentAnalytics: AnalyticsClient = Object.freeze({
   setAccountAllows: () => undefined,
   stop: () => undefined,
 });
-
-/** The signals of a browser that asks not to be tracked. */
-export type PrivacySignals = {
-  readonly doNotTrack?: string | null;
-  readonly globalPrivacyControl?: boolean;
-};
-
-export function browserRefusesTracking(signals: PrivacySignals): boolean {
-  return signals.doNotTrack === '1' || signals.globalPrivacyControl === true;
-}
 
 export type AnalyticsClientOptions = {
   /** The policy of the server, or `null` when analytics is off. */
@@ -140,4 +139,22 @@ export function createAnalyticsClient(
       transport.stop();
     },
   };
+}
+
+/**
+ * The client of this page for an account that allows analytics, with the
+ * consent period that its preferences state. The server states its policy
+ * in the setup status, and no policy means a client that sends nothing.
+ */
+export async function startBrowserAnalytics(
+  consentPeriod: string,
+): Promise<AnalyticsClient> {
+  const setup = await getSetupStatus();
+  return createAnalyticsClient({
+    policy: readAnalyticsPolicy(setup.data?.analytics ?? null),
+    accountAllows: true,
+    consentPeriod,
+    signals: browserSignals(),
+    page: document,
+  });
 }

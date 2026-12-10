@@ -22,6 +22,7 @@ import {
   settingsAnswer,
   type MemberSettingsSource,
 } from '../../lib/member-settings.ts';
+import { track } from '../../lib/product-analytics.ts';
 import {
   formatCachedTemplateSettings,
   parseCachedTemplateSettings,
@@ -42,14 +43,18 @@ const templateSettingsSource: MemberSettingsSource<TemplateSettings> = {
       await getTemplateSettings({ path: { workspaceId } }),
       settingsOfAnswer,
     ),
-  write: async (workspaceId, settings) =>
-    settingsAnswer(
+  write: async (workspaceId, settings) => {
+    const answer = settingsAnswer(
       await updateTemplateSettings({
         path: { workspaceId },
         body: settingsOfAnswer(settings),
       }),
       settingsOfAnswer,
-    ),
+    );
+    if (answer.kind !== 'refused')
+      track('settings.changed', { setting: 'templates' });
+    return answer;
+  },
   encode: formatCachedTemplateSettings,
   decode: parseCachedTemplateSettings,
   refusal: (status, error) =>

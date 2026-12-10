@@ -56,6 +56,7 @@ import {
   parseCachedSettings,
   settingsProblem,
 } from '../../lib/daily-note.ts';
+import { openedDaily, track } from '../../lib/product-analytics.ts';
 import {
   settingsAnswer,
   type MemberSettingsSource,
@@ -128,14 +129,18 @@ const dailyNoteSettingsSource: MemberSettingsSource<DailyNoteSettings> = {
       await getDailyNoteSettings({ path: { workspaceId } }),
       settingsOfAnswer,
     ),
-  write: async (workspaceId, settings) =>
-    settingsAnswer(
+  write: async (workspaceId, settings) => {
+    const answer = settingsAnswer(
       await updateDailyNoteSettings({
         path: { workspaceId },
         body: settingsOfAnswer(settings),
       }),
       settingsOfAnswer,
-    ),
+    );
+    if (answer.kind !== 'refused')
+      track('settings.changed', { setting: 'daily_notes' });
+    return answer;
+  },
   encode: formatCachedSettings,
   decode: parseCachedSettings,
   refusal: (status, error) => settingsProblem(status, problemMessage(error)),
@@ -217,6 +222,7 @@ export function DailyNotesProvider({
             );
           }
           if (fileId !== null) {
+            openedDaily(fileId, replace);
             await navigate(`/w/${workspace}/notes/${fileId}`, { replace });
             return;
           }
@@ -261,6 +267,8 @@ export function DailyNotesProvider({
             );
             return;
           }
+          if (templateId !== null && !replace) track('template.applied', {});
+          openedDaily(fileId, replace);
           await navigate(`/w/${workspace}/notes/${fileId}`, { replace });
         } finally {
           opening.current = false;
