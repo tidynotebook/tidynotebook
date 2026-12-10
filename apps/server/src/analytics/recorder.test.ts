@@ -92,7 +92,7 @@ await test('a captured event leaves with a pseudonym and catalog facts', async (
     feature: 'tasks',
     priority: 'p1',
     source: 'server',
-    catalog_version: 1,
+    catalog_version: 2,
   });
   await recorder.close();
 });

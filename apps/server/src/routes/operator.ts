@@ -25,6 +25,7 @@ import {
 } from '@notesapp/core';
 import { secretDigest } from '../auth/publication-secrets.ts';
 import type { Analytics } from '../analytics/recorder.ts';
+import { recordTrialEnded } from '../analytics/trial-end.ts';
 import type { ServerConfig } from '../config.ts';
 import {
   noContent,
@@ -44,7 +45,7 @@ export type OperatorDependencies = {
   readonly store: OperatorStore;
   readonly identity: ServerConfig['hostedPlanWriterIdentity'];
   readonly clock: () => Date;
-  /** Hears a billing write that ended a trial. Absent means analytics is off. */
+  /** Hears a write that ended a trial. Absent means analytics is off. */
   readonly analytics?: Pick<Analytics, 'record'>;
 };
 
@@ -134,17 +135,22 @@ export function createOperatorHandlers(
       ),
     }),
 
-    setOperatorAccountControls: async (request): Promise<HandlerResult> =>
-      accountAnswer(
+    setOperatorAccountControls: async (request): Promise<HandlerResult> => {
+      const accountId = readParameter(request, 'accountId');
+      return accountAnswer(
         unwrapDomain(
           await setOperatorControls(
             store,
-            readParameter(request, 'accountId'),
+            accountId,
             controlsChangeOf(request.body),
             clock(),
+            () => {
+              recordTrialEnded(dependencies.analytics, accountId, 'operator');
+            },
           ),
         ),
-      ),
+      );
+    },
 
     readOperatorHostedPlanWriterCapability:
       async (): Promise<HandlerResult> => ({
@@ -206,10 +212,11 @@ export function createOperatorHandlers(
             Object.keys(controls).length > 1,
             clock(),
             (converted) => {
-              dependencies.analytics?.record(
-                { accountId },
-                { name: 'trial.ended', properties: { converted } },
-                'trial.ended',
+              recordTrialEnded(
+                dependencies.analytics,
+                accountId,
+                'billing',
+                converted,
               );
             },
           ),

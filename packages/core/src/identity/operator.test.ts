@@ -401,3 +401,34 @@ await test('a billing write reports no trial end that the sweep or a write alrea
     assert.deepEqual(write.heard, []);
   }
 });
+
+await test('an operator controls write that ends an open trial reports it once', async () => {
+  let heard = 0;
+  const hear = (): void => {
+    heard += 1;
+  };
+  const written = await setOperatorControls(
+    storeOf(trialAccount),
+    accountId,
+    { revision: trialAccount.controls.revision, limitBytes: 2000n },
+    now,
+    hear,
+  );
+  assert.equal(written.ok, true);
+  assert.equal(heard, 1);
+  await setOperatorControls(
+    storeOf(record),
+    accountId,
+    { revision: record.controls.revision, standing: 'active' },
+    now,
+    hear,
+  );
+  await setOperatorControls(
+    storeOf(trialAccount, { write: 'changed' }),
+    accountId,
+    { revision: trialAccount.controls.revision, standing: 'active' },
+    now,
+    hear,
+  );
+  assert.equal(heard, 1);
+});

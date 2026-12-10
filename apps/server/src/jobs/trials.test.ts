@@ -6,7 +6,7 @@ import { createTrialExpiry } from './trials.ts';
 const first = '00000000-0000-4000-8000-000000000001';
 const second = '00000000-0000-4000-8000-000000000002';
 
-await test('the sweep reports one unconverted trial end for each account it ended', async () => {
+await test('the sweep reports one expired trial end for each account it ended', async () => {
   const recorded: Parameters<Analytics['record']>[] = [];
   const answers: (readonly string[])[] = [[first, second], []];
   const run = createTrialExpiry(
@@ -18,12 +18,18 @@ await test('the sweep reports one unconverted trial end for each account it ende
   assert.deepEqual(recorded, [
     [
       { accountId: first },
-      { name: 'trial.ended', properties: { converted: false } },
+      {
+        name: 'trial.ended',
+        properties: { converted: false, cause: 'expired' },
+      },
       'trial.ended',
     ],
     [
       { accountId: second },
-      { name: 'trial.ended', properties: { converted: false } },
+      {
+        name: 'trial.ended',
+        properties: { converted: false, cause: 'expired' },
+      },
       'trial.ended',
     ],
   ]);

@@ -880,3 +880,52 @@ await test('an administrator reads, closes and acts on a report and a member can
     error: { code: 'not_found', fileIds: [] },
   });
 });
+
+await test('an administrator change that ends an open trial reports it once', async () => {
+  const store = createStore([admin(ada), member(bea)]);
+  const trial = store.accounts.get(bea);
+  assert.ok(trial);
+  store.accounts.set(bea, {
+    ...trial,
+    controls: {
+      ...trial.controls,
+      trialEndsAt: '2030-01-01T00:00:00Z',
+      trialState: 'active',
+    },
+  });
+  let heard = 0;
+  const hear = (): void => {
+    heard += 1;
+  };
+  await updateAccount(store, actorFor(ada), bea, { limitBytes: 42n }, hear);
+  assert.equal(heard, 0);
+  const locked = await updateAccount(
+    store,
+    actorFor(ada),
+    bea,
+    {
+      controls: {
+        revision: store.accounts.get(bea)?.controls.revision ?? 0,
+        standing: 'locked',
+      },
+    },
+    hear,
+  );
+  assert.ok(locked.ok);
+  assert.equal(heard, 1);
+  // The trial is over, so a later change reports nothing.
+  const unlocked = await updateAccount(
+    store,
+    actorFor(ada),
+    bea,
+    {
+      controls: {
+        revision: store.accounts.get(bea)?.controls.revision ?? 0,
+        standing: 'active',
+      },
+    },
+    hear,
+  );
+  assert.ok(unlocked.ok);
+  assert.equal(heard, 1);
+});

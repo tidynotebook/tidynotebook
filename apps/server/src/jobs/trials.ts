@@ -1,5 +1,6 @@
 import type { IdentityStoreHandle } from '@notesapp/storage-server';
 import type { Analytics } from '../analytics/recorder.ts';
+import { recordTrialEnded } from '../analytics/trial-end.ts';
 
 /** Persist trial expiry without blocking other maintenance jobs on failure. */
 export function createTrialExpiry(
@@ -8,13 +9,7 @@ export function createTrialExpiry(
 ): () => Promise<void> {
   return async () => {
     const ended = await store.expireTrialAccounts();
-    // The sweep ends a trial once, and the key makes a repeat of the same
-    // fact one event downstream.
     for (const accountId of ended)
-      analytics.record(
-        { accountId },
-        { name: 'trial.ended', properties: { converted: false } },
-        'trial.ended',
-      );
+      recordTrialEnded(analytics, accountId, 'expired');
   };
 }

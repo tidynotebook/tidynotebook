@@ -214,36 +214,46 @@ export function readOperatorAccount(
  * The change is decided by `applyControlsChange`, as the change of an
  * administrator is. An old revision answers `controls_changed` and writes
  * nothing, and the database checks the revision again in the write.
+ * `onTrialEnded` hears a write that ended an open trial, after the write is
+ * stored.
  */
-export function setOperatorControls(
+export async function setOperatorControls(
   store: OperatorStore,
   accountId: string,
   change: ControlsChange,
   now: Date,
+  onTrialEnded?: () => void,
 ): Promise<Result<OperatorAccountRecord>> {
-  return store.operator(async (tx) => {
-    const month = usageMonth(now);
-    const found = await tx.account(accountId, month);
-    if (found === null) return fail<OperatorAccountRecord>('not_found');
-    const next = applyControlsChange(found.controls, change);
-    if (!next.ok) return fail<OperatorAccountRecord>(next.error.code);
-    if (!controlsFitRole(found.role, next.value))
-      return fail<OperatorAccountRecord>('forbidden');
-    const written = await tx.setControls(
-      accountId,
-      change.revision,
-      next.value,
-    );
-    if (written === 'missing') return fail<OperatorAccountRecord>('not_found');
-    if (written === 'changed')
-      return fail<OperatorAccountRecord>('controls_changed');
-    if (written === 'scheduled_removal_disabled')
-      return fail<OperatorAccountRecord>(written);
-    const after = await tx.account(accountId, month);
-    return after === null
-      ? fail<OperatorAccountRecord>('not_found')
-      : ok(after);
-  });
+  let trialEnded = false;
+  const result = await store.operator<Result<OperatorAccountRecord>>(
+    async (tx) => {
+      trialEnded = false;
+      const month = usageMonth(now);
+      const found = await tx.account(accountId, month);
+      if (found === null) return fail<OperatorAccountRecord>('not_found');
+      const next = applyControlsChange(found.controls, change);
+      if (!next.ok) return fail<OperatorAccountRecord>(next.error.code);
+      if (!controlsFitRole(found.role, next.value))
+        return fail<OperatorAccountRecord>('forbidden');
+      const written = await tx.setControls(
+        accountId,
+        change.revision,
+        next.value,
+      );
+      if (written === 'missing')
+        return fail<OperatorAccountRecord>('not_found');
+      if (written === 'changed')
+        return fail<OperatorAccountRecord>('controls_changed');
+      if (written === 'scheduled_removal_disabled')
+        return fail<OperatorAccountRecord>(written);
+      const after = await tx.account(accountId, month);
+      if (after === null) return fail<OperatorAccountRecord>('not_found');
+      trialEnded = controlsEndedTrial(found.controls, after.controls);
+      return ok(after);
+    },
+  );
+  if (result.ok && trialEnded) onTrialEnded?.();
+  return result;
 }
 
 export function readOperatorHostedPlanWriter(

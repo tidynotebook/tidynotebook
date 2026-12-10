@@ -17,6 +17,7 @@ import { fail, ok, type Result } from '../files/model.ts';
 import type { Actor } from './actor.ts';
 import {
   applyControlsChange,
+  controlsEndedTrial,
   controlsFitRole,
   type ControlsChange,
 } from './controls.ts';
@@ -91,105 +92,118 @@ export type AccountChange = {
  *
  * Every member of the change needs its own action, and the whole change is
  * refused when one of them is not permitted, so a change never lands in part.
+ * `onTrialEnded` hears a change that ended an open trial, such as a new
+ * administrator, after the change is stored.
  */
-export function updateAccount(
+export async function updateAccount(
   store: InstallationStore,
   actor: Actor,
   accountId: string,
   change: AccountChange,
+  onTrialEnded?: () => void,
 ): Promise<Result<AccountRecord>> {
-  return store.installation(actor, async (tx) => {
-    const caller = await tx.standing(actor.accountId);
-    const needed: InstallationAction[] = [];
-    if (change.role !== undefined) needed.push('change-role');
-    if (change.state !== undefined) needed.push('change-state');
-    if (change.limitBytes !== undefined) needed.push('change-limit');
-    if (change.controls !== undefined) needed.push('change-controls');
-    if (needed.length === 0) return fail<AccountRecord>('forbidden');
-    // The storage limit is one control, so one change names it once.
-    if (
-      change.limitBytes !== undefined &&
-      change.controls?.limitBytes !== undefined
-    )
-      return fail<AccountRecord>('forbidden');
-    if (!needed.every((action) => mayAdminister(caller, action)))
-      return fail<AccountRecord>('forbidden');
-    const role =
-      change.role === undefined
-        ? undefined
-        : installationRoles.find((known) => known === change.role);
-    const state =
-      change.state === undefined
-        ? undefined
-        : accountStates.find((known) => known === change.state);
-    if (change.role !== undefined && role === undefined)
-      return fail<AccountRecord>('forbidden');
-    if (change.state !== undefined && state === undefined)
-      return fail<AccountRecord>('forbidden');
-    if (
-      change.limitBytes !== undefined &&
-      (change.limitBytes < 1n || change.limitBytes > maxAccountLimitBytes)
-    )
-      return fail<AccountRecord>('forbidden');
-    const target = await tx.standing(accountId);
-    if (target === null) return fail<AccountRecord>('not_found');
-    const after: AccountStanding = {
-      accountId,
-      role: role ?? target.role,
-      state: state ?? target.state,
-    };
-    if (leavesNoAdministrator(target, after, await tx.enabledAdministrators()))
-      return fail<AccountRecord>('last_administrator');
-    // The controls are decided before anything is written, under the lock of
-    // the installation, so a change never lands in part.
-    const current = (await tx.accounts()).find(
-      (record) => record.accountId === accountId,
-    );
-    if (current === undefined) return fail<AccountRecord>('not_found');
-    let controls = current.controls;
-    if (change.controls !== undefined) {
-      const next = applyControlsChange(current.controls, change.controls);
-      if (!next.ok) return fail<AccountRecord>(next.error.code);
-      controls = next.value;
-    }
-    // An administrator is never locked, so a locked account becomes one only
-    // once it is active (record 0201).
-    if (!controlsFitRole(after.role, controls))
-      return fail<AccountRecord>('forbidden');
-    // The database holds that an administrator is active at every write, so
-    // the writes go in the order that never shows a locked administrator: a
-    // demotion writes the role before the controls, and a promotion writes
-    // the controls, which activate the account, before the role.
-    const roleChanges = role !== undefined && role !== target.role;
-    const demotion = roleChanges && role === 'member';
-    if (demotion) await tx.setRole(accountId, role);
-    if (change.controls !== undefined) {
-      // The revision was checked under the lock of the installation above. A
-      // change of the role raises it, so the write names the one after it.
-      const revision = demotion
-        ? ((await tx.accounts()).find(
-            (record) => record.accountId === accountId,
-          )?.controls.revision ?? change.controls.revision)
-        : change.controls.revision;
-      const written = await tx.setControls(accountId, revision, controls);
-      if (written === 'missing') return fail<AccountRecord>('not_found');
-      if (written === 'changed') return fail<AccountRecord>('controls_changed');
-      if (written === 'scheduled_removal_disabled')
-        return fail<AccountRecord>(written);
-    }
-    if (roleChanges && !demotion && role !== undefined)
-      await tx.setRole(accountId, role);
-    if (state !== undefined && state !== target.state)
-      await tx.setState(accountId, state);
-    if (change.limitBytes !== undefined)
-      await tx.setLimit(accountId, change.limitBytes);
-    const changed = (await tx.accounts()).find(
-      (record) => record.accountId === accountId,
-    );
-    return changed === undefined
-      ? fail<AccountRecord>('not_found')
-      : ok(changed);
-  });
+  let trialEnded = false;
+  const result = await store.installation<Result<AccountRecord>>(
+    actor,
+    async (tx) => {
+      trialEnded = false;
+      const caller = await tx.standing(actor.accountId);
+      const needed: InstallationAction[] = [];
+      if (change.role !== undefined) needed.push('change-role');
+      if (change.state !== undefined) needed.push('change-state');
+      if (change.limitBytes !== undefined) needed.push('change-limit');
+      if (change.controls !== undefined) needed.push('change-controls');
+      if (needed.length === 0) return fail<AccountRecord>('forbidden');
+      // The storage limit is one control, so one change names it once.
+      if (
+        change.limitBytes !== undefined &&
+        change.controls?.limitBytes !== undefined
+      )
+        return fail<AccountRecord>('forbidden');
+      if (!needed.every((action) => mayAdminister(caller, action)))
+        return fail<AccountRecord>('forbidden');
+      const role =
+        change.role === undefined
+          ? undefined
+          : installationRoles.find((known) => known === change.role);
+      const state =
+        change.state === undefined
+          ? undefined
+          : accountStates.find((known) => known === change.state);
+      if (change.role !== undefined && role === undefined)
+        return fail<AccountRecord>('forbidden');
+      if (change.state !== undefined && state === undefined)
+        return fail<AccountRecord>('forbidden');
+      if (
+        change.limitBytes !== undefined &&
+        (change.limitBytes < 1n || change.limitBytes > maxAccountLimitBytes)
+      )
+        return fail<AccountRecord>('forbidden');
+      const target = await tx.standing(accountId);
+      if (target === null) return fail<AccountRecord>('not_found');
+      const after: AccountStanding = {
+        accountId,
+        role: role ?? target.role,
+        state: state ?? target.state,
+      };
+      if (
+        leavesNoAdministrator(target, after, await tx.enabledAdministrators())
+      )
+        return fail<AccountRecord>('last_administrator');
+      // The controls are decided before anything is written, under the lock of
+      // the installation, so a change never lands in part.
+      const current = (await tx.accounts()).find(
+        (record) => record.accountId === accountId,
+      );
+      if (current === undefined) return fail<AccountRecord>('not_found');
+      let controls = current.controls;
+      if (change.controls !== undefined) {
+        const next = applyControlsChange(current.controls, change.controls);
+        if (!next.ok) return fail<AccountRecord>(next.error.code);
+        controls = next.value;
+      }
+      // An administrator is never locked, so a locked account becomes one only
+      // once it is active (record 0201).
+      if (!controlsFitRole(after.role, controls))
+        return fail<AccountRecord>('forbidden');
+      // The database holds that an administrator is active at every write, so
+      // the writes go in the order that never shows a locked administrator: a
+      // demotion writes the role before the controls, and a promotion writes
+      // the controls, which activate the account, before the role.
+      const roleChanges = role !== undefined && role !== target.role;
+      const demotion = roleChanges && role === 'member';
+      if (demotion) await tx.setRole(accountId, role);
+      if (change.controls !== undefined) {
+        // The revision was checked under the lock of the installation above. A
+        // change of the role raises it, so the write names the one after it.
+        const revision = demotion
+          ? ((await tx.accounts()).find(
+              (record) => record.accountId === accountId,
+            )?.controls.revision ?? change.controls.revision)
+          : change.controls.revision;
+        const written = await tx.setControls(accountId, revision, controls);
+        if (written === 'missing') return fail<AccountRecord>('not_found');
+        if (written === 'changed')
+          return fail<AccountRecord>('controls_changed');
+        if (written === 'scheduled_removal_disabled')
+          return fail<AccountRecord>(written);
+      }
+      if (roleChanges && !demotion && role !== undefined)
+        await tx.setRole(accountId, role);
+      if (state !== undefined && state !== target.state)
+        await tx.setState(accountId, state);
+      if (change.limitBytes !== undefined)
+        await tx.setLimit(accountId, change.limitBytes);
+      const changed = (await tx.accounts()).find(
+        (record) => record.accountId === accountId,
+      );
+      if (changed === undefined) return fail<AccountRecord>('not_found');
+      trialEnded = controlsEndedTrial(current.controls, changed.controls);
+      return ok(changed);
+    },
+  );
+  if (result.ok && trialEnded) onTrialEnded?.();
+  return result;
 }
 
 /** Removes the account of a target and keeps its tombstone. */
