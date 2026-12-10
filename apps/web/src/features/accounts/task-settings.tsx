@@ -13,6 +13,7 @@ import {
   SetupHint,
   reminderChannelsGuide,
 } from '../setup-hints/setup-hint.tsx';
+import { track } from '../../lib/product-analytics.ts';
 
 const reminders = [
   { value: 'off', label: 'Off', minutes: null },
@@ -40,6 +41,7 @@ export function TaskSettings() {
       const result = await updatePreferences({ body: { tasks } });
       if (!result.data) throw new Error();
       session.adoptPreferences(result.data);
+      track('settings.changed', { setting: 'other' });
       setEdit(false);
     } catch {
       setProblem('The task settings did not change. Try again.');

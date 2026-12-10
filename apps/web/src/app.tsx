@@ -1,4 +1,10 @@
 import type { WorkspaceRecoveryNotice } from './lib/workspace-recovery.ts';
+import {
+  browserRefusesTracking,
+  browserSignals,
+  connectAnalytics,
+  track,
+} from './lib/product-analytics.ts';
 /**
  * Application composition of the notesapp web client.
  *
@@ -307,6 +313,29 @@ export function useSyncSession(): SyncSession {
 /** Reads the current session value. */
 export function useSession(): SessionValue {
   return useContext(SessionContext);
+}
+
+/**
+ * Starts product analytics for the signed-in account while it allows them,
+ * and stops it when the account, its choice or its consent period changes.
+ */
+function useProductAnalytics(
+  accountId: string | null,
+  allows: boolean,
+  period: string | undefined,
+): void {
+  useEffect(() => {
+    if (
+      accountId === null ||
+      !allows ||
+      period === undefined ||
+      browserRefusesTracking(browserSignals())
+    )
+      return;
+    return connectAnalytics(async () =>
+      (await import('./lib/analytics.ts')).startBrowserAnalytics(period),
+    );
+  }, [accountId, allows, period]);
 }
 
 /** Loads the account once and reloads it whenever `generation` changes. */
@@ -1162,6 +1191,7 @@ function useThemeLoader(stored: Preferences | null): ThemeValue {
     (next: AppearanceChoice) => {
       setChoiceState(next);
       publish(next, familyId);
+      track('settings.changed', { setting: 'appearance' });
     },
     [publish, familyId],
   );
@@ -1171,6 +1201,7 @@ function useThemeLoader(stored: Preferences | null): ThemeValue {
       const known = familyAmong(families, next).id;
       setFamilyState(known);
       publish(choice, known);
+      track('settings.changed', { setting: 'theme_family' });
     },
     [publish, choice, families],
   );
@@ -1614,6 +1645,13 @@ export function AppProviders({
   const storeValue = useStoreLoader(origin);
   const [generation, setGeneration] = useState(0);
   const session = useSessionLoader(generation, initialAccount);
+  useProductAnalytics(
+    session.status === 'signed-in'
+      ? (session.account?.accountId ?? null)
+      : null,
+    session.account?.preferences.usageAnalytics === true,
+    session.account?.preferences.usageAnalyticsPeriod,
+  );
   const theme = useThemeLoader(session.account?.preferences ?? null);
   const [workspaceGeneration, setWorkspaceGeneration] = useState(0);
   const {

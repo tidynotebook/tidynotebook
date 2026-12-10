@@ -44,6 +44,7 @@ import {
 } from './service-channel-settings.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { SettingMessage, SettingsSection } from './settings-section.tsx';
+import { track } from '../../lib/product-analytics.ts';
 
 const blockedHelp =
   'This browser blocks notifications from this site. Allow them in the site settings of the browser.';
@@ -160,6 +161,7 @@ export function NotificationSettings() {
         body,
       });
       if (!updated.data) throw new Error('The channel did not change.');
+      track('settings.changed', { setting: 'notifications' });
     }
     return (
       <Stack key={c.id} gap={2}>
@@ -257,6 +259,7 @@ export function NotificationSettings() {
                       ).data
                     )
                       throw new Error('The channel was not removed.');
+                    track('settings.changed', { setting: 'notifications' });
                     setEdit(null);
                   })
                 }
@@ -407,6 +410,7 @@ export function NotificationPrivacy() {
       });
       if (!result.data) throw new Error();
       adoptPreferences(result.data);
+      track('settings.changed', { setting: 'notifications' });
     } catch {
       setProblem('The lock screen setting did not change.');
     } finally {

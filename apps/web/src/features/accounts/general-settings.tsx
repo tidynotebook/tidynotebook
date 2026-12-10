@@ -11,6 +11,7 @@ import { SettingChoiceRow, SettingsSection } from './settings-section.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { useDailyNotes } from '../daily-notes/daily-notes.tsx';
 import { effectiveStartView } from '../../lib/daily-note.ts';
+import { track } from '../../lib/product-analytics.ts';
 
 const tasksView = { value: 'tasks', label: 'Today in Tasks' } as const;
 const startViews: readonly { value: StartView; label: string }[] = [
@@ -64,6 +65,7 @@ export function GeneralSettings() {
       const result = await updatePreferences({ body });
       if (!result.data) throw new Error();
       session.adoptPreferences(result.data);
+      track('settings.changed', { setting: 'other' });
       setEdit(null);
     } catch {
       setProblem('The setting did not change. Try again.');

@@ -156,6 +156,7 @@ import {
 } from '../features/daily-notes/daily-notes.tsx';
 
 import { daysWithNotes } from '../lib/daily-note.ts';
+import { track, viewChanged, viewOfPath } from '../lib/product-analytics.ts';
 import {
   TemplatesProvider,
   useTemplates,
@@ -241,7 +242,7 @@ import {
   type PageTitles,
 } from '../lib/breadcrumb.ts';
 import { useRoutePage } from './route-page.ts';
-import { settingsTitle } from '../lib/settings-address.ts';
+import { settingsTitle, settingsValueOf } from '../lib/settings-address.ts';
 import { BackLink } from './back-link.tsx';
 import { notFoundTitle } from './not-found.tsx';
 import {
@@ -1059,6 +1060,13 @@ function ShellFrame({
   const [paletteFailed, setPaletteFailed] = useState(false);
   const paletteOwner = useRef<object | null>(null);
   useEffect(() => {
+    viewChanged(
+      settingsValueOf(location.search) === null
+        ? viewOfPath(location.pathname)
+        : 'settings',
+    );
+  }, [location.pathname, location.search]);
+  useEffect(() => {
     const owner = {};
     paletteOwner.current = owner;
     return () => {
@@ -1077,6 +1085,7 @@ function ShellFrame({
       }
       setPaletteView({ view: loaded.value });
       setPaletteOpen(true);
+      track('ui.view_changed', { view: 'search' });
     });
   }, []);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);

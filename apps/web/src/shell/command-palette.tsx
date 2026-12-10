@@ -74,6 +74,7 @@ import {
 } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { searchFiles as searchRemote } from '@notesapp/api-client';
+import { countBucket } from '@notesapp/core';
 import type { LocalStore } from '@notesapp/sync';
 
 import { actionIcon, emptyStateIcon } from './action-icons.tsx';
@@ -100,6 +101,7 @@ import {
   startContentSearch,
   type ContentSearchAnswer,
 } from '../lib/content-search-state.ts';
+import { track } from '../lib/product-analytics.ts';
 
 /**
  * The search of the device reads the plain text of each note through the
@@ -683,6 +685,23 @@ function PaletteDialog({
   const rows = useMemo(
     () => buildRows(listQuery, content.hits),
     [buildRows, listQuery, content.hits],
+  );
+
+  // The notes that the last finished search of this open found. The palette
+  // reports one search when it closes, not one for each key, and never the
+  // query itself.
+  const found = useRef<number | null>(null);
+  useEffect(() => {
+    if (step !== null || listQuery.trim() === '') found.current = null;
+    else if (!content.pending)
+      found.current = rows.filter((row) => row.kind === 'note').length;
+  }, [step, listQuery, content.pending, rows]);
+  useEffect(
+    () => () => {
+      if (found.current !== null)
+        track('search.performed', { results: countBucket(found.current) });
+    },
+    [],
   );
 
   useEffect(() => {

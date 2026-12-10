@@ -11,6 +11,7 @@
  */
 import { useCallback, type RefObject } from 'react';
 import { fillTemplate } from '@notesapp/core';
+import { track } from '../../lib/product-analytics.ts';
 import { insertText, type EditorView } from '@notesapp/editor';
 import type { LocalStore } from '@notesapp/sync';
 import { readNoteText } from '../../shell/note-text.ts';
@@ -63,6 +64,7 @@ export function useInsertTemplate({
           view,
           fillTemplate(text, templateContextAt(new Date(), title)),
         );
+        track('template.applied', {});
       })();
     },
     [store, accountId, workspaceId, viewRef, pathRef, setNotice],

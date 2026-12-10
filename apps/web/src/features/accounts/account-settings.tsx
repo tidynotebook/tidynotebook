@@ -163,6 +163,7 @@ import { settingsTitle } from '../../lib/settings-address.ts';
 import { RemoveOwnAccountDialog } from './remove-account-dialog.tsx';
 import { useOpenPortal } from './open-portal.ts';
 import { portalHome } from '../../lib/portal.ts';
+import { track } from '../../lib/product-analytics.ts';
 
 const AdministrationSettings = lazy(async () => ({
   default: (await import('./administration.tsx')).AdministrationSettings,
@@ -223,7 +224,10 @@ function SpellCheckSettings(): ReactNode {
         if (current !== lastChange.current) return;
         if (result.data === undefined)
           setProblem('The spell check did not change. Try again.');
-        else session.adoptPreferences(result.data);
+        else {
+          session.adoptPreferences(result.data);
+          track('settings.changed', { setting: 'spell_check' });
+        }
       } catch {
         if (current === lastChange.current)
           setProblem('The spell check did not change. Try again.');

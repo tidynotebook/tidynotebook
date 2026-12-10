@@ -12,7 +12,10 @@ import { Notice, Switch } from '@notesapp/ui';
 import { getSetupStatus, updatePreferences } from '@notesapp/api-client';
 
 import { useSession } from '../../app.tsx';
-import { browserRefusesTracking } from '../../lib/analytics.ts';
+import {
+  browserRefusesTracking,
+  browserSignals,
+} from '../../lib/product-analytics.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { SettingsSection } from './settings-section.tsx';
 
@@ -31,18 +34,6 @@ function useInstallationAnalytics(): boolean {
     };
   }, []);
   return enabled;
-}
-
-function browserSendsPrivacySignal(): boolean {
-  if (typeof navigator === 'undefined') return false;
-  const globalPrivacyControl: unknown = Reflect.get(
-    navigator,
-    'globalPrivacyControl',
-  );
-  return browserRefusesTracking({
-    doNotTrack: navigator.doNotTrack,
-    globalPrivacyControl: globalPrivacyControl === true,
-  });
 }
 
 export function UsageAnalyticsSettings(): ReactNode {
@@ -86,7 +77,7 @@ export function UsageAnalyticsSettings(): ReactNode {
       <Notice
         tone="info"
         message={`An event does not contain your notes, titles, file names, email address or network address. ${
-          browserSendsPrivacySignal()
+          browserRefusesTracking(browserSignals())
             ? 'This browser sends Do Not Track or Global Privacy Control, so the server sends no usage events for it.'
             : 'When a browser sends Do Not Track or Global Privacy Control, the server sends no usage events for it.'
         }`}
