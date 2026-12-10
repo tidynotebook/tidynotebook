@@ -179,9 +179,20 @@ export const commitDeadlineMs = 5_000;
 /** A successful COMMIT that takes longer than this is reported as slow. */
 export const slowCommitMs = 1_000;
 
-/** The client deadline of one query input, from the deadline of its statements. */
-export function queryDeadlineMs(statementsMs: number, input: unknown): number {
-  if (statementsMs === 0 || !endsWithCommit(input)) return statementsMs;
+/**
+ * The client deadline of one query input, from the deadline of its statements.
+ *
+ * A query with a deadline cleanup keeps the short deadline. The COMMIT that
+ * persists a held cursor runs the cursor query with no statement_timeout, so
+ * the client deadline and its cleanup are the only stop of that work.
+ */
+export function queryDeadlineMs(
+  statementsMs: number,
+  input: unknown,
+  hasCleanup: boolean,
+): number {
+  if (statementsMs === 0 || hasCleanup || !endsWithCommit(input))
+    return statementsMs;
   return Math.max(statementsMs, commitDeadlineMs);
 }
 
@@ -345,6 +356,7 @@ class DeadlineClient extends pg.Client {
               },
             ) * statementCount,
             input,
+            cleanup !== undefined,
           )
         : 0;
       const callback = args.at(-1);
