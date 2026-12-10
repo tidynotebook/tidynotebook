@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- The command `server/dist/cli/analytics-pseudonym.js --account <account ID>` prints the analytics pseudonym of one account, so an operator can find the product events of that account. It reads the pseudonym key and does not open the database. ([PR 922](https://github.com/tidynotebook/tidynotebook/pull/922))
+
 ## 0.38.4 - 2026-12-10
 
 ### Changed
