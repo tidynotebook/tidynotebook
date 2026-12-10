@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { renderMarkdown } from '@notesapp/markdown';
 import {
+  searchDescription,
   indexProblems,
   readGuideIndex,
   readGuidePage,
@@ -163,4 +164,41 @@ await test('a nested heading counts toward the identifiers', async () => {
   const html = await renderMarkdown(source);
   for (const heading of page.headings)
     assert.ok(html.includes(`id="${heading.id}"`), heading.id);
+});
+
+await test('a search description says what the page holds, within the limit', () => {
+  const groups = readGuideIndex(
+    [
+      '# Guide',
+      '',
+      '## Writing notes',
+      '',
+      '- [Tasks](tasks.md) - set deadlines, repeat tasks, and check what is due.',
+    ].join('\n'),
+  );
+  const intro = (text: string) =>
+    readGuidePage(
+      'tasks.md',
+      `# Tasks\n\nThis page is for the person who plans work.\n\n${text}\n`,
+    );
+  assert.equal(
+    searchDescription(
+      intro('Tasks live in notes. Each task has a box.'),
+      groups,
+    ),
+    'Set deadlines, repeat tasks, and check what is due. Tasks live in notes. Each task has a box.',
+  );
+  const long = intro(`${'A long sentence about tasks '.repeat(5).trim()}.`);
+  assert.equal(
+    searchDescription(long, groups),
+    'Set deadlines, repeat tasks, and check what is due.',
+  );
+  const other = readGuidePage(
+    'other.md',
+    '# Other\n\nThis page is for the operator.\n',
+  );
+  assert.equal(
+    searchDescription(other, groups),
+    'This page is for the operator.',
+  );
 });

@@ -1,5 +1,5 @@
 /**
- * The one error budget of the installation for Sentry (record 0263).
+ * The one error budget of the installation for Sentry (record 0264).
  *
  * The server faults and the browser reports count against the same keys of
  * the counter that every replica shares, so the number of replicas does not

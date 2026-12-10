@@ -1,4 +1,4 @@
-# 0263. Browser error reports go through the ingest
+# 0264. Browser error reports go through the ingest
 
 The web application can report its uncaught errors and the errors that a
 route boundary holds to the browser project of Sentry. The reports are off

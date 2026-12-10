@@ -1,5 +1,5 @@
 /**
- * The browser error reports of the web application (record 0263).
+ * The browser error reports of the web application (record 0264).
  *
  * The browser sends each report in an `errors` batch to the first-party
  * ingest, and this module sends it on to the browser project of Sentry. So

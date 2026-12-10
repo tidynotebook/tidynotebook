@@ -60,6 +60,8 @@ import {
 import { readProperty } from '../values.ts';
 import { readParameter, readString } from './accounts.ts';
 import { controlsBody, controlsChangeOf } from './account-controls.ts';
+import type { Analytics } from '../analytics/recorder.ts';
+import { recordTrialEnded } from '../analytics/trial-end.ts';
 
 /** Media type of every answer in this module. */
 const jsonMediaType = 'application/json';
@@ -91,6 +93,8 @@ export type AdministrationDependencies = {
   ) => Promise<boolean>;
   /** Tells the process that a legal document changed. */
   readonly legalChanged?: () => void;
+  /** Hears a change that ended a trial. Absent means analytics is off. */
+  readonly analytics?: Pick<Analytics, 'record'>;
 };
 
 /** The largest byte count that a JSON number carries without loss. */
@@ -518,11 +522,12 @@ export function createAdministrationHandlers(
       const state = readProperty(request.body, 'state');
       const limit = readProperty(request.body, 'limitBytes');
       const controls = readProperty(request.body, 'controls');
+      const accountId = readParameter(request, 'accountId');
       const changed = unwrapDomain(
         await updateAccount(
           store,
           resolved.actor,
-          readParameter(request, 'accountId'),
+          accountId,
           {
             role: typeof role === 'string' ? role : undefined,
             state: typeof state === 'string' ? state : undefined,
@@ -532,6 +537,13 @@ export function createAdministrationHandlers(
                 : undefined,
             controls:
               controls === undefined ? undefined : controlsChangeOf(controls),
+          },
+          () => {
+            recordTrialEnded(
+              dependencies.analytics,
+              accountId,
+              'administrator',
+            );
           },
         ),
       );

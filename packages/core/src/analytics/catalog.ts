@@ -13,7 +13,7 @@ import {
   type PropertiesOf,
 } from './model.ts';
 
-export const analyticsCatalogVersion = 1;
+export const analyticsCatalogVersion = 2;
 
 const paidPlans = { kind: 'enum', values: ['standard', 'pro'] } as const;
 const intervals = { kind: 'enum', values: ['month', 'year'] } as const;
@@ -79,8 +79,15 @@ export const analyticsCatalog = {
     priority: 'p0',
     source: 'server',
     owner: 'core',
-    description: 'A timed trial ended.',
-    properties: { converted: flag },
+    description:
+      'A timed trial ended. `converted` is true only when a billing write ended it and the account stays active.',
+    properties: {
+      converted: flag,
+      cause: {
+        kind: 'enum',
+        values: ['expired', 'billing', 'operator', 'administrator'],
+      },
+    },
   },
   'subscription.started': {
     feature: 'billing',

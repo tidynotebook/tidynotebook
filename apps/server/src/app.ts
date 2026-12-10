@@ -180,6 +180,7 @@ import {
 } from './log-context.ts';
 import {
   analyticsOperationObserver,
+  assistantConnectedReporter,
   signInReporter,
   toolCallListener,
 } from './analytics/observer.ts';
@@ -1229,12 +1230,15 @@ async function composeApp(
         );
   const authPool = createAuthPool(config);
   opened.push(() => authPool.end());
-  const analytics = createAnalytics(config.analytics, {
-    allowed: (accountIds, read) =>
-      identity.usageAnalyticsAllowedAccounts(accountIds, read),
-    logger: laterLogger(noticeLog),
-    appVersion: config.hostedPlanWriterIdentity.buildCommit,
-  });
+  // A test passes its own recorder to read the events of the composition.
+  const analytics =
+    options?.analytics ??
+    createAnalytics(config.analytics, {
+      allowed: (accountIds, read) =>
+        identity.usageAnalyticsAllowedAccounts(accountIds, read),
+      logger: laterLogger(noticeLog),
+      appVersion: config.hostedPlanWriterIdentity.buildCommit,
+    });
   opened.push(() => analytics.close());
   // The consent of an account to the current legal documents (record 0120).
   const consent: ConsentAccess = {
@@ -1255,6 +1259,7 @@ async function composeApp(
       return served === null || accountNeedsConsent(consent, served.accountId);
     },
     onSessionStarted: signInReporter(analytics, identity),
+    onAssistantConnected: assistantConnectedReporter(analytics, identity),
     log: (record) => sink.write?.(record),
     onBreachUnavailable: () => sink.breachUnavailable?.(),
     attempts,
@@ -1589,7 +1594,7 @@ async function composeApp(
   ];
   if (!config.disableScheduledAccountRemoval) {
     jobs.push(
-      { name: 'trials', run: createTrialExpiry(identity) },
+      { name: 'trials', run: createTrialExpiry(identity, analytics) },
       { name: 'removals', run: removeAccounts },
     );
   }

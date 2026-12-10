@@ -698,7 +698,7 @@ project. With a DSN, a signed-in browser loads the error reporter after the
 first paint and sends each uncaught error, and each error that a page
 boundary shows, to `POST /api/ingest` of this server. The browser never
 connects to Sentry. The server sends each report to the project of the DSN.
-See [record 0263](../decisions/0263-browser-error-reports-go-through-the-ingest.md).
+See [record 0264](../decisions/0264-browser-error-reports-go-through-the-ingest.md).
 
 A report holds the error type, the stack, the page path as a template such
 as `/w/:id/notes/:id`, the user agent, the release and the environment. The

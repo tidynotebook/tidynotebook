@@ -88,7 +88,7 @@ await test('a page states its title, its reader and its alternates', () => {
   assert.match(html, /<title>Self-hosting \| Tidy Notebook docs<\/title>/);
   assert.match(
     html,
-    /<meta name="description" content="This page is for the person who runs the server\.">/,
+    /<meta name="description" content="The production installation\.">/,
   );
   assert.match(
     html,

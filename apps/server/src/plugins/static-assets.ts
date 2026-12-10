@@ -49,6 +49,7 @@ export function mimeTypeFor(filePath: string): string {
   if (filePath.endsWith('.json')) return 'application/json; charset=utf-8';
   if (filePath.endsWith('.webmanifest'))
     return 'application/manifest+json; charset=utf-8';
+  if (filePath.endsWith('.txt')) return 'text/plain; charset=utf-8';
   if (filePath.endsWith('.svg')) return 'image/svg+xml';
   if (filePath.endsWith('.png')) return 'image/png';
   if (filePath.endsWith('.ico')) return 'image/x-icon';
@@ -494,15 +495,17 @@ export function sendStaticFile(
     .header('vary', 'Accept-Encoding');
   if (encoding !== null) reply.header('content-encoding', encoding);
   if (contentType.startsWith('text/html'))
-    reply.header(
-      'content-security-policy',
-      documentContentPolicy(
-        target.filePath,
-        target.relativePath,
-        identity,
-        target.widgetOrigins,
-      ),
-    );
+    reply
+      .header('x-robots-tag', appDocumentRobots)
+      .header(
+        'content-security-policy',
+        documentContentPolicy(
+          target.filePath,
+          target.relativePath,
+          identity,
+          target.widgetOrigins,
+        ),
+      );
   if (
     target.relativePath === 'favicon.svg' ||
     adaptiveIconPath.test(target.relativePath)
@@ -531,6 +534,14 @@ export function sendStaticFile(
     .header('content-length', String(bodyStats.size))
     .send(createReadStream(bodyPath));
 }
+
+/**
+ * The robots rule of every document of the web build. The application holds
+ * private notes behind sign-in, so no page of it belongs in a search index.
+ * `robots.txt` lets a crawler read the pages, because a crawler that may not
+ * read a page never sees this rule and can still list its address.
+ */
+export const appDocumentRobots = 'noindex, nofollow';
 
 /** One prepared representation of the application shell. */
 type ShellRepresentation = {
@@ -633,7 +644,8 @@ export function sendApplicationShell(
     .header('cache-control', cacheControlFor('index.html'))
     .header('etag', body.tag)
     .header('vary', 'Accept-Encoding')
-    .header('content-security-policy', shell.policy);
+    .header('content-security-policy', shell.policy)
+    .header('x-robots-tag', appDocumentRobots);
   if (encoding !== null) reply.header('content-encoding', encoding);
   if (matchesEntityTag(request.headers['if-none-match'], body.tag))
     return reply.status(304).send();

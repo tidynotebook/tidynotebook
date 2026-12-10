@@ -11,6 +11,7 @@ import {
   redeemHandoff,
   removeOperatorAccount,
   setOperatorControls,
+  setOperatorHostedPlan,
   usageMonth,
   type AccountEvent,
   type OperatorAccountRecord,
@@ -97,6 +98,16 @@ function storeOf(
               controls: { ...next, revision: revision + 1 },
             };
           }
+          return Promise.resolve(outcome);
+        },
+        setHostedPlan: (_id, revision, _display, next) => {
+          calls.push(`plan ${String(revision)}`);
+          const outcome = answers.write ?? 'written';
+          if (outcome === 'written' && current !== null && next !== null)
+            current = {
+              ...current,
+              controls: { ...next, revision: revision + 1 },
+            };
           return Promise.resolve(outcome);
         },
         remove: () => Promise.resolve(answers.removal ?? 'removed'),
@@ -325,4 +336,99 @@ await test('the portal opens only when the installation names one', async () => 
     { ok: true, value: 'https://billing.example.test/start?token=abc' },
   );
   assert.deepEqual(opened, [digest]);
+});
+
+const trialAccount: OperatorAccountRecord = {
+  ...record,
+  controls: {
+    ...controls,
+    standing: 'active',
+    removalAt: null,
+    trialEndsAt: '2026-10-10T00:00:00.000Z',
+    trialState: 'active',
+  },
+};
+
+function writePlan(
+  account: OperatorAccountRecord,
+  standing: 'active' | 'locked',
+  answers: { readonly write?: ControlsWrite } = {},
+) {
+  const heard: boolean[] = [];
+  const result = setOperatorHostedPlan(
+    storeOf(account, answers),
+    accountId,
+    { revision: account.controls.revision, standing },
+    { sourceRevision: 1, plan: { name: 'standard' } },
+    true,
+    now,
+    (converted) => heard.push(converted),
+  );
+  return { result, heard };
+}
+
+await test('a billing write that ends an open trial reports its end once', async () => {
+  const active = writePlan(trialAccount, 'active');
+  assert.equal((await active.result).ok, true);
+  assert.deepEqual(active.heard, [true]);
+  const locked = writePlan(trialAccount, 'locked');
+  assert.deepEqual([(await locked.result).ok, locked.heard], [true, [false]]);
+});
+
+await test('a billing write reports no trial end that the sweep or a write already had', async () => {
+  const swept = writePlan(
+    {
+      ...trialAccount,
+      controls: {
+        ...trialAccount.controls,
+        standing: 'locked',
+        trialState: 'expired',
+      },
+    },
+    'active',
+  );
+  const ended = writePlan(
+    {
+      ...trialAccount,
+      controls: { ...trialAccount.controls, trialState: 'ended' },
+    },
+    'active',
+  );
+  const none = writePlan(record, 'active');
+  const stale = writePlan(trialAccount, 'active', { write: 'changed' });
+  for (const write of [swept, ended, none, stale]) {
+    await write.result;
+    assert.deepEqual(write.heard, []);
+  }
+});
+
+await test('an operator controls write that ends an open trial reports it once', async () => {
+  let heard = 0;
+  const hear = (): void => {
+    heard += 1;
+  };
+  const written = await setOperatorControls(
+    storeOf(trialAccount),
+    accountId,
+    { revision: trialAccount.controls.revision, limitBytes: 2000n },
+    now,
+    hear,
+  );
+  assert.equal(written.ok, true);
+  assert.equal(heard, 1);
+  await setOperatorControls(
+    storeOf(record),
+    accountId,
+    { revision: record.controls.revision, standing: 'active' },
+    now,
+    hear,
+  );
+  await setOperatorControls(
+    storeOf(trialAccount, { write: 'changed' }),
+    accountId,
+    { revision: trialAccount.controls.revision, standing: 'active' },
+    now,
+    hear,
+  );
+  assert.equal(heard, 1);
 });

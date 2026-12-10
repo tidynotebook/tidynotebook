@@ -9395,6 +9395,89 @@ export type ReadOperatorAccountResponses = {
 
 export type ReadOperatorAccountResponse = ReadOperatorAccountResponses[keyof ReadOperatorAccountResponses];
 
+export type RecordOperatorAnalyticsEventData = {
+    body: {
+        /**
+         * A key that names the billing fact once, such as the event name, the subscription and the period. The same key always gives the same outgoing event id.
+         */
+        key: string;
+        /**
+         * When the billing fact happened. The server drops an event more than ten minutes ahead of its clock.
+         */
+        at: string;
+        /**
+         * The catalog name of the event.
+         */
+        name: string;
+        /**
+         * The catalog properties of the event.
+         */
+        properties: {
+            [key: string]: string | number | boolean;
+        };
+    };
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the account that the operation acts on.
+         */
+        accountId: Uuid;
+    };
+    query?: never;
+    url: '/api/operator/accounts/{accountId}/analytics-events';
+};
+
+export type RecordOperatorAnalyticsEventErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The installation names no operator token, so the operator API is off (record 0190). The code is operator_off.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193). The code names the cause: rate_limited, archive_job_running or download_limit. Nothing changed.
+     */
+    429: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type RecordOperatorAnalyticsEventError = RecordOperatorAnalyticsEventErrors[keyof RecordOperatorAnalyticsEventErrors];
+
+export type RecordOperatorAnalyticsEventResponses = {
+    /**
+     * The server took the request. The event can still be dropped by the checks above, and the answer does not say so.
+     */
+    204: void;
+};
+
+export type RecordOperatorAnalyticsEventResponse = RecordOperatorAnalyticsEventResponses[keyof RecordOperatorAnalyticsEventResponses];
+
 export type SetOperatorAccountControlsData = {
     /**
      * The change of the controls and the revision that it read.

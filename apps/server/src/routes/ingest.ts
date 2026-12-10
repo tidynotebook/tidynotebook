@@ -22,7 +22,7 @@
  * Do Not Track and Global Privacy Control stop the analytics kind only. An
  * error report is not tracking: it holds no content and no network address,
  * it goes to a processor of the operator, and it serves the repair of the
- * service (record 0263).
+ * service (record 0264).
  */
 import { requireSessionActor } from '../auth/actor.ts';
 import type { Analytics, CaptureContext } from '../analytics/recorder.ts';

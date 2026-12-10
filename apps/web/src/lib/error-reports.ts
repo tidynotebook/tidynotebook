@@ -1,5 +1,5 @@
 /**
- * The browser error reporter (record 0263), which loads after the first
+ * The browser error reporter (record 0264), which loads after the first
  * paint only when the server says that the reports are on.
  *
  * It uses the Sentry browser client with an explicit list of integrations:

@@ -142,7 +142,7 @@ const socketFiles = new Set([
 // These files connect maintained protocols or cache static application assets.
 // They remain subject to imports, dependency direction, and package cycle checks.
 // The Sentry adapter posts envelopes with its own deadline (record 0260), and
-// so does the sink of the browser error reports (record 0263).
+// so does the sink of the browser error reports (record 0264).
 const protocolFiles = new Set([
   'apps/server/src/auth/better-auth.ts',
   'apps/server/src/mcp/protocol.ts',

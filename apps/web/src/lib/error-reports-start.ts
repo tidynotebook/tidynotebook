@@ -1,5 +1,5 @@
 /**
- * The start of the browser error reports (record 0263).
+ * The start of the browser error reports (record 0264).
  *
  * This module is part of the first screen, so it holds only a small buffer.
  * It keeps the first errors of the page until the reporter loads, and it

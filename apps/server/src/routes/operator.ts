@@ -23,7 +23,9 @@ import {
   type OperatorAccountRecord,
   type OperatorStore,
 } from '@notesapp/core';
+import type { Analytics } from '../analytics/recorder.ts';
 import { secretDigest } from '../auth/publication-secrets.ts';
+import { recordTrialEnded } from '../analytics/trial-end.ts';
 import type { ServerConfig } from '../config.ts';
 import {
   noContent,
@@ -43,6 +45,7 @@ export type OperatorDependencies = {
   readonly store: OperatorStore;
   readonly identity: ServerConfig['hostedPlanWriterIdentity'];
   readonly clock: () => Date;
+  readonly analytics: Pick<Analytics, 'record' | 'recordBilling'>;
 };
 
 /** The public shape of one account for the operator. */
@@ -131,17 +134,22 @@ export function createOperatorHandlers(
       ),
     }),
 
-    setOperatorAccountControls: async (request): Promise<HandlerResult> =>
-      accountAnswer(
+    setOperatorAccountControls: async (request): Promise<HandlerResult> => {
+      const accountId = readParameter(request, 'accountId');
+      return accountAnswer(
         unwrapDomain(
           await setOperatorControls(
             store,
-            readParameter(request, 'accountId'),
+            accountId,
             controlsChangeOf(request.body),
             clock(),
+            () => {
+              recordTrialEnded(dependencies.analytics, accountId, 'operator');
+            },
           ),
         ),
-      ),
+      );
+    },
 
     readOperatorHostedPlanWriterCapability:
       async (): Promise<HandlerResult> => ({
@@ -188,11 +196,12 @@ export function createOperatorHandlers(
         throw new RequestContractError('body', [
           { path: '/', message: 'name the source and controls revisions' },
         ]);
+      const accountId = readParameter(request, 'accountId');
       return accountAnswer(
         unwrapDomain(
           await setOperatorHostedPlan(
             store,
-            readParameter(request, 'accountId'),
+            accountId,
             controlsChangeOf(controls),
             {
               sourceRevision,
@@ -201,6 +210,14 @@ export function createOperatorHandlers(
             },
             Object.keys(controls).length > 1,
             clock(),
+            (converted) => {
+              recordTrialEnded(
+                dependencies.analytics,
+                accountId,
+                'billing',
+                converted,
+              );
+            },
           ),
         ),
       );
@@ -253,6 +270,26 @@ export function createOperatorHandlers(
           cursor: page.cursor,
         },
       };
+    },
+
+    recordOperatorAnalyticsEvent: (request): Promise<HandlerResult> => {
+      const name = readString(request.body, 'name');
+      const key = readString(request.body, 'key');
+      const at = new Date(readString(request.body, 'at'));
+      if (Number.isNaN(at.getTime()))
+        throw new RequestContractError('body', [
+          { path: '/at', message: 'name the time of the billing fact' },
+        ]);
+      // The answer is the same when the recorder drops the event, so the
+      // billing service cannot learn the analytics choice of an account.
+      dependencies.analytics.recordBilling(
+        readParameter(request, 'accountId'),
+        name,
+        readProperty(request.body, 'properties'),
+        key,
+        at,
+      );
+      return Promise.resolve(noContent(204));
     },
 
     redeemAccountHandoff: async (request): Promise<HandlerResult> => {
