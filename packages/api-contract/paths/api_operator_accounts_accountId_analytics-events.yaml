@@ -7,7 +7,7 @@ post:
     event against the catalog and the policy of the installation, and the
     analytics recorder reads the choice of the account before it sends the
     event. The `key` names the billing fact once, so a retry of the same fact
-    makes one event in the analytics service. The answer is 202 for each
+    makes one event in the analytics service. The answer is 204 for each
     valid request, also when the server drops the event, so it does not tell
     the choice of the account.
   tags:
@@ -61,7 +61,7 @@ post:
                   - type: integer
                   - type: boolean
   responses:
-    '202':
+    '204':
       description: >-
         The server took the request. The event can still be dropped by the
         checks above, and the answer does not say so.

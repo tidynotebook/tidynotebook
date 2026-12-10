@@ -666,7 +666,7 @@ await test('the operator removes an account and the removal is an event', async 
   );
 });
 
-await test('a billing analytics event answers 202 and a malformed one answers 400', async () => {
+await test('a billing analytics event answers 204 and a malformed one answers 400', async () => {
   const someone = await member();
   const accepted = await recordOperatorAnalyticsEvent({
     headers: operator,
@@ -678,7 +678,7 @@ await test('a billing analytics event answers 202 and a malformed one answers 40
       properties: { plan: 'pro', interval: 'year', seats: 2 },
     },
   });
-  assert.equal(responseOf(accepted.response).status, 202);
+  assert.equal(responseOf(accepted.response).status, 204);
   // An event that the catalog does not hold gets the same answer, so the
   // answer never tells the analytics choice of the account.
   const dropped = await recordOperatorAnalyticsEvent({
@@ -691,7 +691,7 @@ await test('a billing analytics event answers 202 and a malformed one answers 40
       properties: {},
     },
   });
-  assert.equal(responseOf(dropped.response).status, 202);
+  assert.equal(responseOf(dropped.response).status, 204);
   const malformed = await recordOperatorAnalyticsEvent({
     headers: operator,
     path: { accountId: someone.accountId },

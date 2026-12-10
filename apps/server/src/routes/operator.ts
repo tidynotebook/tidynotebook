@@ -274,7 +274,7 @@ export function createOperatorHandlers(
         key,
         at,
       );
-      return Promise.resolve(noContent(202));
+      return Promise.resolve(noContent(204));
     },
 
     redeemAccountHandoff: async (request): Promise<HandlerResult> => {

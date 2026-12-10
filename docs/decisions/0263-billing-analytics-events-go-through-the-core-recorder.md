@@ -18,6 +18,6 @@ the analytics service. The fact time is the capture time for the consent
 check, so an account that turned analytics on after the fact sends nothing
 about it.
 
-The answer is 202 for each valid request, also when the server drops the
+The answer is 204 for each valid request, also when the server drops the
 event, so the billing service cannot learn the analytics choice of an
 account.

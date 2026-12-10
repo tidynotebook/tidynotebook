@@ -9454,8 +9454,10 @@ export type RecordOperatorAnalyticsEventResponses = {
     /**
      * The server took the request. The event can still be dropped by the checks above, and the answer does not say so.
      */
-    202: unknown;
+    204: void;
 };
+
+export type RecordOperatorAnalyticsEventResponse = RecordOperatorAnalyticsEventResponses[keyof RecordOperatorAnalyticsEventResponses];
 
 export type SetOperatorAccountControlsData = {
     /**

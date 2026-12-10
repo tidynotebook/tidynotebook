@@ -22470,7 +22470,7 @@ export const operations: readonly OperationEntry[] = [
       }
     ],
     "noContent": [
-      202
+      204
     ]
   },
   {
