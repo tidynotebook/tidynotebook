@@ -1064,7 +1064,7 @@ export const readOperatorAccount = <ThrowOnError extends boolean = false>(option
 /**
  * Record one billing analytics event of one account.
  *
- * The billing service of the operator sends one event of the analytics catalog whose source is billing (record 0263). The server checks the event against the catalog and the policy of the installation, and the analytics recorder reads the choice of the account before it sends the event. The `key` names the billing fact once, so a retry of the same fact makes one event in the analytics service. The answer is 204 for each valid request, also when the server drops the event, so it does not tell the choice of the account.
+ * The billing service of the operator sends one event of the analytics catalog whose source is billing (record 0263). The server checks the event against the catalog and the policy of the installation, and the analytics recorder reads the choice of the account before it sends the event. The `key` names the billing fact once, so a retry of the same fact gets the same event id, and the analytics service removes the copy later. The answer is 204 for each valid request, also when the server drops the event, so it does not tell the choice of the account.
  */
 export const recordOperatorAnalyticsEvent = <ThrowOnError extends boolean = false>(options: Options<RecordOperatorAnalyticsEventData, ThrowOnError>): RequestResult<RecordOperatorAnalyticsEventResponses, RecordOperatorAnalyticsEventErrors, ThrowOnError> => (options.client ?? client).post<RecordOperatorAnalyticsEventResponses, RecordOperatorAnalyticsEventErrors, ThrowOnError>({
     security: [{

@@ -13,8 +13,10 @@ the pseudonym or the key of the analytics service, and it does not need to
 read the choice of the account.
 
 The request names a key of the billing fact and its time. The recorder makes
-the outgoing id from the key, so a retry of the same fact makes one event in
-the analytics service. The fact time is the capture time for the consent
+the outgoing id from the key, so a retry of the same fact gets the same id.
+The analytics service removes a copy with the same id later, so a report can
+show two copies for a short time. A sink without ids, such as the log sink,
+writes each copy. The fact time is the capture time for the consent
 check, so an account that turned analytics on after the fact sends nothing
 about it.
 

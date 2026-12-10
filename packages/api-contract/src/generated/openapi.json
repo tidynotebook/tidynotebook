@@ -3902,7 +3902,7 @@
       "post": {
         "operationId": "recordOperatorAnalyticsEvent",
         "summary": "Record one billing analytics event of one account.",
-        "description": "The billing service of the operator sends one event of the analytics catalog whose source is billing (record 0263). The server checks the event against the catalog and the policy of the installation, and the analytics recorder reads the choice of the account before it sends the event. The `key` names the billing fact once, so a retry of the same fact makes one event in the analytics service. The answer is 204 for each valid request, also when the server drops the event, so it does not tell the choice of the account.",
+        "description": "The billing service of the operator sends one event of the analytics catalog whose source is billing (record 0263). The server checks the event against the catalog and the policy of the installation, and the analytics recorder reads the choice of the account before it sends the event. The `key` names the billing fact once, so a retry of the same fact gets the same event id, and the analytics service removes the copy later. The answer is 204 for each valid request, also when the server drops the event, so it does not tell the choice of the account.",
         "tags": [
           "operator"
         ],
