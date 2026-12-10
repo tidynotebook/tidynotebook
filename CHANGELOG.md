@@ -7,9 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.38.10 - 2026-12-11
+
 ### Fixed
 
-- The logs and spans that the optional Sentry adapter sends now keep the release attribute `sentry.release` as `core@` and the build commit. The scrubber replaced the 40-character commit as a possible secret, so Sentry showed `core@[redacted]` and a log search by release found nothing. Any other value of the attribute is still redacted. Error events kept their release before this change.
+- The logs and spans that the optional Sentry adapter sends now keep the release attribute `sentry.release` as `core@` and the build commit. The scrubber replaced the 40-character commit as a possible secret, so Sentry showed `core@[redacted]` and a log search by release found nothing. Any other value of the attribute is still redacted. Error events kept their release before this change. ([PR 950](https://github.com/tidynotebook/tidynotebook/pull/950))
 
 ## 0.38.9 - 2026-12-10
 
