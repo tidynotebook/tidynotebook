@@ -11,6 +11,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - The server now sends the product analytics event `trial.ended` on each path that ends a trial, once for each trial. The new property `cause` tells the path: `expired` (the hourly trial sweep), `billing` (a hosted plan write), `operator` (an operator controls write or `pnpm account:promote`) or `administrator` (an administrator change, such as a promotion). `converted` is true only for a billing write that keeps the account active. The event names no operator or administrator. The analytics catalog version is now 2. Migration 0079 (schema 80) lets the sweep name the accounts whose trial it ended.
 - The server now sends the product analytics event `assistant.connected` when a person gives a new assistant app access through the MCP authorization. The `provider` is `claude` or `chatgpt` only when the client identity or all of its redirect addresses belong to that provider, and `other` in all other cases. A repeat approval of the same app sends no event.
+- The operator API has the operation `recordOperatorAnalyticsEvent`. A billing service sends a `subscription.*` event of the analytics catalog for one account. The server checks the event and the analytics choice of the account, and sends the event with the same pseudonym as the events of the server. A retry with the same key gets the same event id, so the analytics service removes the copy later. ([PR 925](https://github.com/tidynotebook/tidynotebook/pull/925))
 
 ## 0.38.5 - 2026-12-10
 

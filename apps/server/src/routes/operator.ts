@@ -23,8 +23,8 @@ import {
   type OperatorAccountRecord,
   type OperatorStore,
 } from '@notesapp/core';
-import { secretDigest } from '../auth/publication-secrets.ts';
 import type { Analytics } from '../analytics/recorder.ts';
+import { secretDigest } from '../auth/publication-secrets.ts';
 import { recordTrialEnded } from '../analytics/trial-end.ts';
 import type { ServerConfig } from '../config.ts';
 import {
@@ -45,8 +45,7 @@ export type OperatorDependencies = {
   readonly store: OperatorStore;
   readonly identity: ServerConfig['hostedPlanWriterIdentity'];
   readonly clock: () => Date;
-  /** Hears a write that ended a trial. Absent means analytics is off. */
-  readonly analytics?: Pick<Analytics, 'record'>;
+  readonly analytics: Pick<Analytics, 'record' | 'recordBilling'>;
 };
 
 /** The public shape of one account for the operator. */
@@ -271,6 +270,26 @@ export function createOperatorHandlers(
           cursor: page.cursor,
         },
       };
+    },
+
+    recordOperatorAnalyticsEvent: (request): Promise<HandlerResult> => {
+      const name = readString(request.body, 'name');
+      const key = readString(request.body, 'key');
+      const at = new Date(readString(request.body, 'at'));
+      if (Number.isNaN(at.getTime()))
+        throw new RequestContractError('body', [
+          { path: '/at', message: 'name the time of the billing fact' },
+        ]);
+      // The answer is the same when the recorder drops the event, so the
+      // billing service cannot learn the analytics choice of an account.
+      dependencies.analytics.recordBilling(
+        readParameter(request, 'accountId'),
+        name,
+        readProperty(request.body, 'properties'),
+        key,
+        at,
+      );
+      return Promise.resolve(noContent(204));
     },
 
     redeemAccountHandoff: async (request): Promise<HandlerResult> => {
