@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- The server now waits up to 5 seconds for a database `COMMIT`. All other statements keep their deadline of about 1 second, and the server timeouts do not change. PostgreSQL cannot stop a `COMMIT` that waits for the disk, so a slow disk made the server close the connection and report `client_deadline` for a write that the database finished. A `COMMIT` that takes more than 1 second now writes the warning `database.commit_slow` with the pool, the verb and the duration.
+
 ## 0.38.7 - 2026-12-10
 
 ### Fixed

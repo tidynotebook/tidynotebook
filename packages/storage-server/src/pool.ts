@@ -32,6 +32,7 @@ import {
 } from './database-workloads.ts';
 import {
   checkoutOutcome,
+  endsWithCommit,
   poolObserver,
   queryFaultKind,
   queryVerb,
@@ -167,6 +168,21 @@ async function applyQueryLimits(
   await writeDatabaseTimeouts(client, limits, local);
   const scopedLimits = local ? transactionLimits : checkoutLimits;
   scopedLimits.set(client, { ...scopedLimits.get(client), ...limits });
+}
+
+/**
+ * PostgreSQL does not cancel a COMMIT that waits for the WAL flush, so a slow
+ * disk makes the client deadline end a COMMIT that the server finishes. A
+ * COMMIT gets this longer client deadline. The server timeouts stay the same.
+ */
+export const commitDeadlineMs = 5_000;
+/** A successful COMMIT that takes longer than this is reported as slow. */
+export const slowCommitMs = 1_000;
+
+/** The client deadline of one query input, from the deadline of its statements. */
+export function queryDeadlineMs(statementsMs: number, input: unknown): number {
+  if (statementsMs === 0 || !endsWithCommit(input)) return statementsMs;
+  return Math.max(statementsMs, commitDeadlineMs);
 }
 
 const batchSizes = new WeakMap<object, number>();
@@ -319,14 +335,17 @@ class DeadlineClient extends pg.Client {
           ? deadlineCleanups.get(input)
           : undefined;
       const timeoutMs = this.#useQueryDeadlines
-        ? clientQueryDeadline(
-            this.#configuredTimeoutMs ?? defaultQueryTimeoutMs,
-            {
-              ...sessionLimits.get(this),
-              ...checkoutLimits.get(this),
-              ...transactionLimits.get(this),
-            },
-          ) * statementCount
+        ? queryDeadlineMs(
+            clientQueryDeadline(
+              this.#configuredTimeoutMs ?? defaultQueryTimeoutMs,
+              {
+                ...sessionLimits.get(this),
+                ...checkoutLimits.get(this),
+                ...transactionLimits.get(this),
+              },
+            ) * statementCount,
+            input,
+          )
         : 0;
       const callback = args.at(-1);
       if (typeof callback === 'function') {
@@ -365,13 +384,17 @@ class DeadlineClient extends pg.Client {
     // runs in the context of the request that opened the connection. The
     // report runs in the context of the request that sent this query.
     const inCaller = AsyncLocalStorage.snapshot();
-    const started = poolObserver().queryStart(
-      this.#poolName,
-      queryVerb(args[0]),
-    );
+    const observer = poolObserver();
+    const commit = endsWithCommit(args[0]);
+    const verb = commit ? 'commit' : queryVerb(args[0]);
+    const startedAt = performance.now();
+    const started = observer.queryStart(this.#poolName, verb);
     const ended = (fault: QueryFaultKind | null): void => {
+      const durationMs = performance.now() - startedAt;
       inCaller(() => {
         started(fault);
+        if (fault === null && commit && durationMs > slowCommitMs)
+          observer.slowCommit?.(this.#poolName, verb, durationMs);
       });
     };
     const cancel =

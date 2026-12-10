@@ -5,6 +5,7 @@ import test from 'node:test';
 import { openPool } from './pool.ts';
 import {
   checkoutOutcome,
+  endsWithCommit,
   poolStats,
   queryFaultKind,
   queryVerb,
@@ -20,6 +21,14 @@ await test('a query reports its first keyword and never its text', () => {
   );
   assert.equal(queryVerb('vacuum notes'), 'other');
   assert.equal(queryVerb(42), 'other');
+});
+
+await test('a COMMIT or a batch that ends with one is a commit', () => {
+  assert.equal(endsWithCommit('commit'), true);
+  assert.equal(endsWithCommit({ text: 'select 1; COMMIT;' }), true);
+  assert.equal(endsWithCommit('commit; select 1'), false);
+  assert.equal(endsWithCommit('select committed from notes'), false);
+  assert.equal(endsWithCommit(42), false);
 });
 
 await test('a fault kind names the SQLSTATE class of an alert', () => {

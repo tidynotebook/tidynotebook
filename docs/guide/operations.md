@@ -646,6 +646,13 @@ A failed database query writes `database.query_failed` with the pool and the
 kind of fault, such as `statement_timeout` or `lock_timeout`. It holds no SQL
 text. A failed connection checkout writes `database.checkout_failed`.
 
+The client waits at most 5 seconds for a `COMMIT`, and the server timeouts
+stay the same. PostgreSQL cannot stop a `COMMIT` that waits for the disk, so
+a shorter wait would close a connection that the server still uses. A
+`COMMIT` that succeeds after more than 1 second writes the warning
+`database.commit_slow` with the pool, the verb and `durationMs`. Many of these
+warnings tell you that the storage of the database is slow.
+
 Both Compose services use the `json-file` driver with rotation.
 `NOTESAPP_LOG_MAX_SIZE` and `NOTESAPP_LOG_MAX_FILE` in `.env` set the size of
 one file and the number of files that are kept.
