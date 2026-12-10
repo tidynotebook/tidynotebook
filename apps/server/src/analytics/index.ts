@@ -13,6 +13,8 @@ export type AnalyticsDependencies = {
   readonly allowed: ConsentRead;
   readonly logger: Logger;
   readonly post?: JsonPost;
+  /** The build commit of the server. Each event names it as `app_version`. */
+  readonly appVersion?: string | null;
 };
 
 export function createAnalytics(
@@ -38,6 +40,7 @@ export function createAnalytics(
     sink,
     allowed: dependencies.allowed,
     logger: dependencies.logger,
+    appVersion: dependencies.appVersion ?? null,
   });
 }
 

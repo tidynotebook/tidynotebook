@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- Each product analytics event now names the build commit of the server as `app_version`, so a report can split events by release. The value is the same as the Sentry release. ([PR 921](https://github.com/tidynotebook/tidynotebook/pull/921))
+
 ## 0.38.4 - 2026-12-10
 
 ### Changed
