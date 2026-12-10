@@ -49,6 +49,7 @@ await test('an error, a log and a metric leave the process scrubbed', async () =
     logger.emit('database.query_failed', {
       pool: 'content',
       kind: 'statement_timeout',
+      verb: 'commit',
     });
     logger.emit('database.checkout_failed', {
       pool: 'identity',
@@ -89,6 +90,7 @@ await test('an error, a log and a metric leave the process scrubbed', async () =
   assert.match(all, /"type":"Error"/);
   assert.match(all, /database\.query_failed/);
   assert.match(all, /db\.query\.fault/);
+  assert.match(all, /"verb":\{"value":"commit"/);
   assert.match(all, /db\.checkout\.failure/);
   assert.match(all, /queue_timeout/);
   assert.match(all, /account-1/);

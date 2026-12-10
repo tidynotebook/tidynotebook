@@ -7,6 +7,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Changed
+
+- The log record `database.query_failed` and the Sentry metric `db.query.fault` now name the first keyword of the failed statement as `verb`, such as `select` or `commit`. An operator can now see whether a query or a commit passed its time limit. The record still holds no other SQL text. ([PR 943](https://github.com/tidynotebook/tidynotebook/pull/943))
+
+### Fixed
+
+- Sentry no longer reports a false "N+1 Query" for `POST /api/workspaces/:workspaceId/changesets`. Before, the server changed each SQL statement with a quoted literal to `select [removed]` before it sent the statement to Sentry. Different statements then had the same text, and Sentry counted them as one query that repeats. Now the server replaces only each quoted literal with `'?'`, so each statement keeps its own text and no value leaves the process. ([PR 943](https://github.com/tidynotebook/tidynotebook/pull/943))
+
 ## 0.38.7 - 2026-12-10
 
 ### Fixed

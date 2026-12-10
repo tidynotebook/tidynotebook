@@ -642,9 +642,10 @@ A field with a value of the wrong form is left out. The server replaces an
 email address, a bearer token, a JSON web token or a long secret in any text
 field with `[redacted]`.
 
-A failed database query writes `database.query_failed` with the pool and the
-kind of fault, such as `statement_timeout` or `lock_timeout`. It holds no SQL
-text. A failed connection checkout writes `database.checkout_failed`.
+A failed database query writes `database.query_failed` with the pool, the
+kind of fault, such as `statement_timeout` or `lock_timeout`, and the first
+keyword of the statement as `verb`, such as `select` or `commit`. It holds
+no other SQL text. A failed connection checkout writes `database.checkout_failed`.
 
 Both Compose services use the `json-file` driver with rotation.
 `NOTESAPP_LOG_MAX_SIZE` and `NOTESAPP_LOG_MAX_FILE` in `.env` set the size of

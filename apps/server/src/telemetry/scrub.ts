@@ -107,14 +107,23 @@ function statusCode(status: unknown): string {
     : 'internal_error';
 }
 
+// A quoted literal: a standard string, an escape string or a dollar-quoted
+// string. A `$` that a digit follows is a parameter, never a tag.
+const quotedLiteral =
+  /[eE]'(?:[^'\\]|\\.|'')*'|'(?:[^']|'')*'|\$([A-Za-z_][A-Za-z0-9_]*)?\$[\s\S]*?\$\1\$/g;
+
 /**
- * One SQL text, kept only when it holds no literal.
+ * One SQL text, with each quoted literal replaced by `'?'`.
  *
- * The server writes parameterized SQL, so its text is code and holds no
- * value. A statement with a quoted literal keeps its first keyword only.
+ * The server writes parameterized SQL, so its text is code. A quoted literal
+ * can hold a value, so it leaves as `'?'`. The statement keeps its shape, so
+ * Sentry does not group two different statements as one repeated query. A
+ * text with a quote that no literal closes keeps its first keyword only.
  */
 export function scrubQueryText(text: string): string {
-  if (!/['$]/.test(text.replace(/\$\d+/g, ''))) return text;
+  const masked = text.replace(quotedLiteral, "'?'");
+  if (!/['$]/.test(masked.replaceAll("'?'", '').replace(/\$\d+/g, '')))
+    return masked;
   const verb = /^\s*([a-z]+)/i.exec(text)?.[1]?.toLowerCase() ?? 'query';
   return `${verb} ${removedMessage}`;
 }
