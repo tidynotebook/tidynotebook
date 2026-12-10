@@ -2,6 +2,8 @@
 
 Status: approved by the owner on 2026-12-09, with the decisions and review fixes below. Tracker: T-152.
 
+Change on 2026-12-10: at the owner's request, a single click on a row now only selects the task, and a double click opens the editor. On touch, a tap selects and a double tap opens the editor. This replaces the one-click edit in "2. Edit flow". See [PR 940](https://github.com/tidynotebook/tidynotebook/pull/940).
+
 ## Problem
 
 Owner feedback:
