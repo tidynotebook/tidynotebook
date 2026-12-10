@@ -10,6 +10,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Added
 
 - The web app now sends the product events `search.performed`, `daily_note.opened`, `template.applied`, `settings.changed` and `ui.view_changed` to the first-party ingest endpoint. It sends them only when the account allows usage analytics, the Settings switch is on, and the browser does not send Do Not Track or Global Privacy Control. The events do not contain note text, titles or search text. The analytics client loads after the first screen, in a separate file. ([PR 933](https://github.com/tidynotebook/tidynotebook/pull/933))
+- The operator API has the operation `recordOperatorAnalyticsEvent`. A billing service sends a `subscription.*` event of the analytics catalog for one account. The server checks the event and the analytics choice of the account, and sends the event with the same pseudonym as the events of the server. A retry with the same key gets the same event id, so the analytics service removes the copy later. ([PR 925](https://github.com/tidynotebook/tidynotebook/pull/925))
 
 ## 0.38.5 - 2026-12-10
 
