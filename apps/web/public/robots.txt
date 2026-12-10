@@ -1,0 +1,5 @@
+# Pages of the app send X-Robots-Tag: noindex, so a crawler can read them and
+# keep them out of search results. Published links send noindex too.
+User-agent: *
+Disallow: /api/
+Disallow: /mcp

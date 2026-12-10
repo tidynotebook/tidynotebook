@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Changed
+
+- Each page of the web app now sends `X-Robots-Tag: noindex, nofollow`, so search engines keep the app out of their results. The server also serves `/robots.txt`, which keeps crawlers out of `/api/` and `/mcp`. Published links keep their own noindex rule.
+
 ### Added
 
 - The operator API has the operation `recordOperatorAnalyticsEvent`. A billing service sends a `subscription.*` event of the analytics catalog for one account. The server checks the event and the analytics choice of the account, and sends the event with the same pseudonym as the events of the server. A retry with the same key gets the same event id, so the analytics service removes the copy later. ([PR 925](https://github.com/tidynotebook/tidynotebook/pull/925))
