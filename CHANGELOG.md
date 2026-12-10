@@ -17,6 +17,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The server now sends the product analytics event `assistant.connected` when a person gives a new assistant app access through the MCP authorization. The `provider` is `claude` or `chatgpt` only when the client identity or all of its redirect addresses belong to that provider, and `other` in all other cases. A repeat approval of the same app sends no event.
 - The operator API has the operation `recordOperatorAnalyticsEvent`. A billing service sends a `subscription.*` event of the analytics catalog for one account. The server checks the event and the analytics choice of the account, and sends the event with the same pseudonym as the events of the server. A retry with the same key gets the same event id, so the analytics service removes the copy later. ([PR 925](https://github.com/tidynotebook/tidynotebook/pull/925))
 
+### Changed
+
+- Each page of the guide now gives search engines and link previews a description of what the page holds, from the summary of the guide index and the introduction of the page. Before, each description named only the reader of the page. ([PR 927](https://github.com/tidynotebook/tidynotebook/pull/927))
+
 ## 0.38.5 - 2026-12-10
 
 ### Added

@@ -1,8 +1,9 @@
 # Tidy Notebook
 
-Tidy Notebook is an open source Markdown notes application. Write notes,
-organize them in folders, and keep them on a server that you control.
-You can invite other people. Each account has its own notes.
+Self-hosted Markdown notes and tasks in one app. Tidy Notebook is open source.
+Write notes, plan with tasks, and keep them on a server that you control.
+Connect an AI assistant through its MCP server. You can invite other people.
+Each account has its own notes.
 
 [Product website](https://tidynotebook.com) · [User guide](https://docs.tidynotebook.com) · [Releases](https://github.com/tidynotebook/tidynotebook/releases)
 
@@ -14,6 +15,10 @@ You can invite other people. Each account has its own notes.
   Use tables, task lists, footnotes, math, and Mermaid diagrams.
 - **Organize and find notes.** Keep notes in folders and separate workspaces.
   Search by name and content.
+- **Plan with tasks.** Set deadlines, repeat tasks, and check what is due.
+- **Connect an AI assistant.** The MCP server lets Claude, Codex, ChatGPT or
+  another MCP client search, read and edit notes and tasks with the access
+  that you choose. See [Connect an AI assistant](docs/guide/mcp.md).
 - **Keep your history.** Save versions to the server and restore an earlier
   version. Restore notes from Trash.
 - **Work offline.** Open and edit notes on your device. The application sends
