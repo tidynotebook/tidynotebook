@@ -90,6 +90,19 @@ export type Analytics = {
     /** The consent period that the browser saw, from its preferences. */
     consentPeriod: string,
   ): IngestOutcome;
+  /**
+   * Checks and queues one event that the billing service of the operator
+   * sent (record 0263). The key names the billing fact once, so a retry of
+   * the same fact on any replica gets the same outgoing id. `at` is the time
+   * of the fact, and the consent of the account must cover that time.
+   */
+  recordBilling(
+    accountId: string,
+    name: string,
+    properties: unknown,
+    key: string,
+    at: Date,
+  ): IngestOutcome;
   /** Queues `account.active` once per account and UTC day in this process. */
   markActive(context: CaptureContext, client: ActiveClient): void;
   flush(): Promise<void>;
@@ -103,6 +116,7 @@ export const analyticsOffRecorder: Analytics = Object.freeze({
   capture: () => undefined,
   record: () => undefined,
   ingest: () => 'dropped',
+  recordBilling: () => 'dropped',
   markActive: () => undefined,
   flush: () => Promise.resolve(),
   close: () => Promise.resolve(),
@@ -220,6 +234,7 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
     uuid: string,
     timestamp: string,
     consentPeriod: string | null = null,
+    capturedMs: number = now().getTime(),
   ): IngestOutcome {
     if (closed) return 'dropped';
     if (context.doNotTrack === true) return 'dropped';
@@ -233,7 +248,7 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
       event,
       uuid,
       timestamp,
-      capturedMs: now().getTime(),
+      capturedMs,
       consentPeriod,
     });
     if (queue.length >= batchSize) void flush();
@@ -438,6 +453,26 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
         ),
         happenedAt,
         consentPeriod,
+      );
+    },
+    recordBilling(accountId, name, properties, key, at): IngestOutcome {
+      const event = checked(name, properties, 'billing');
+      if (event === null) return 'dropped';
+      const happened = at.getTime();
+      if (
+        !Number.isFinite(happened) ||
+        happened > now().getTime() + clientClockSkewMs
+      )
+        return 'dropped';
+      // The fact time stands for the capture time, so an account that turned
+      // analytics on after the fact sends nothing about it.
+      return enqueue(
+        { accountId },
+        event,
+        stableEventId(options.idKey, `billing:${accountId}:${key}`),
+        at.toISOString(),
+        null,
+        happened,
       );
     },
     markActive(context, client): void {
