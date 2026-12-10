@@ -316,6 +316,16 @@ account out everywhere.
 docker compose exec app node server/dist/cli/recover-account.js --email person@example.com
 ```
 
+### Find the analytics events of an account
+
+Use this command when product analytics is on and you must find the events of
+one account. It prints the pseudonym that the analytics service shows as the
+distinct id. See [Product analytics](analytics.md#find-the-events-of-one-account).
+
+```bash
+docker compose exec app node server/dist/cli/analytics-pseudonym.js --account 00000000-0000-4000-8000-000000000000
+```
+
 ### Make the first account without a browser
 
 The setup steps in [Self-hosting](self-hosting.md#create-the-first-account)
