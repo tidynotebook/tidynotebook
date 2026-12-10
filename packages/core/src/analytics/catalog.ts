@@ -148,9 +148,9 @@ export const analyticsCatalog = {
   'checkout.opened': {
     feature: 'billing',
     priority: 'p1',
-    source: 'client',
-    owner: 'web',
-    description: 'A person opened the checkout in the web application.',
+    source: 'billing',
+    owner: 'billing',
+    description: 'The billing service opened a checkout for a person.',
     properties: { plan: paidPlans, interval: intervals },
   },
   'account.active': {

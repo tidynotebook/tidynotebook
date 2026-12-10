@@ -9,6 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- The analytics event `checkout.opened` now has the source `billing` and the owner `billing`. The hosted billing service sends it through `recordOperatorAnalyticsEvent` when it opens a checkout. The web app never sent it, so no report changes. The properties stay `plan` and `interval`.
 - The first screen of Tasks now downloads about 1.4 KB less compressed JavaScript. The toast for a task change message, such as "Moved to Inbox.", now loads with the first message. The first-screen measurement of Tasks is 306,652 gzip bytes (was 308,086). The budget stays at 308,224. ([PR 936](https://github.com/tidynotebook/tidynotebook/pull/936))
 - Each page of the web app now sends `X-Robots-Tag: noindex, nofollow`, so search engines keep the app out of their results. The server also serves `/robots.txt`, which keeps crawlers out of `/api/` and `/mcp`. Published links keep their own noindex rule.
 
