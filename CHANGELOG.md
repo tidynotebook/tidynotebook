@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.38.9 - 2026-12-10
+
 ### Fixed
 
 - A task reminder no longer arrives two times on each device when two reminders of the task have the same time. A task with a due time gets the automatic reminder of the account, so a task with the automatic reminder at the due time and a reminder 0 minutes before it had two schedules, and each one sent its own push. The schedule now keeps one reminder for each time of a task occurrence: a reminder that already sent its alert first, then an absolute reminder. Migration 0080 (schema 81) computes again each task that has two open schedules at one time. A new task with a relative reminder at the automatic offset of the account also gets no automatic reminder. ([PR 946](https://github.com/tidynotebook/tidynotebook/pull/946))
