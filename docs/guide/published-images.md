@@ -2,7 +2,8 @@
 
 This page is for the person who runs the server.
 
-Use the official stable image for an installation. The shell commands below
+Use the official stable image for an installation. To choose a release and
+plan upgrades, read [Which version to run](which-version.md). The shell commands below
 select the release. A digest fixes the image bytes, so a later pull cannot
 change them. The public image needs no login.
 
