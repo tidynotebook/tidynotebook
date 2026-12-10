@@ -34,6 +34,7 @@ import {
   readOperatorAccountSeats,
   readOperatorHostedPlanWriterCapability,
   readOperatorTotals,
+  recordOperatorAnalyticsEvent,
   redeemAccountHandoff,
   registerAccount,
   releaseOperatorHostedPlanWriter,
@@ -202,6 +203,17 @@ await test('an installation with no token file answers operator_off', async () =
     }),
     readOperatorTotals({ baseUrl: offUrl, headers: operator }),
     listOperatorAccountEvents({ baseUrl: offUrl, headers: operator }),
+    recordOperatorAnalyticsEvent({
+      baseUrl: offUrl,
+      headers: operator,
+      path: { accountId: someone.accountId },
+      body: {
+        key: 'started:sub_1',
+        at: '2026-12-08T09:00:00.000Z',
+        name: 'subscription.payment_failed',
+        properties: { plan: 'pro' },
+      },
+    }),
     redeemAccountHandoff({
       baseUrl: offUrl,
       headers: operator,
@@ -652,6 +664,55 @@ await test('the operator removes an account and the removal is an event', async 
     events.data?.events.map((event) => [event.accountId, event.kind]),
     [[someone.accountId, 'removed']],
   );
+});
+
+await test('a billing analytics event answers 202 and a malformed one answers 400', async () => {
+  const someone = await member();
+  const accepted = await recordOperatorAnalyticsEvent({
+    headers: operator,
+    path: { accountId: someone.accountId },
+    body: {
+      key: 'started:sub_1',
+      at: '2026-12-08T09:00:00.000Z',
+      name: 'subscription.started',
+      properties: { plan: 'pro', interval: 'year', seats: 2 },
+    },
+  });
+  assert.equal(responseOf(accepted.response).status, 202);
+  // An event that the catalog does not hold gets the same answer, so the
+  // answer never tells the analytics choice of the account.
+  const dropped = await recordOperatorAnalyticsEvent({
+    headers: operator,
+    path: { accountId: someone.accountId },
+    body: {
+      key: 'other',
+      at: '2026-12-08T09:00:00.000Z',
+      name: 'account.signed_in',
+      properties: {},
+    },
+  });
+  assert.equal(responseOf(dropped.response).status, 202);
+  const malformed = await recordOperatorAnalyticsEvent({
+    headers: operator,
+    path: { accountId: someone.accountId },
+    body: {
+      key: 'has spaces',
+      at: 'yesterday',
+      name: 'subscription.started',
+      properties: { email: 'person@notes.invalid' },
+    },
+  });
+  assert.equal(responseOf(malformed.response).status, 400);
+  const anonymous = await recordOperatorAnalyticsEvent({
+    path: { accountId: someone.accountId },
+    body: {
+      key: 'started:sub_1',
+      at: '2026-12-08T09:00:00.000Z',
+      name: 'subscription.started',
+      properties: { plan: 'pro', interval: 'year', seats: 2 },
+    },
+  });
+  assert.equal(responseOf(anonymous.response).status, 401);
 });
 
 await test('the totals of a month read zero until a count is written', async () => {

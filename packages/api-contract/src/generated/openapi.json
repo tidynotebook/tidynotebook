@@ -3898,6 +3898,119 @@
         }
       }
     },
+    "/api/operator/accounts/{accountId}/analytics-events": {
+      "post": {
+        "operationId": "recordOperatorAnalyticsEvent",
+        "summary": "Record one billing analytics event of one account.",
+        "description": "The billing service of the operator sends one event of the analytics catalog whose source is billing (record 0263). The server checks the event against the catalog and the policy of the installation, and the analytics recorder reads the choice of the account before it sends the event. The `key` names the billing fact once, so a retry of the same fact makes one event in the analytics service. The answer is 202 for each valid request, also when the server drops the event, so it does not tell the choice of the account.",
+        "tags": [
+          "operator"
+        ],
+        "security": [
+          {
+            "operatorToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/AccountId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "key",
+                  "at",
+                  "name",
+                  "properties"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[A-Za-z0-9_.:-]+$",
+                    "description": "A key that names the billing fact once, such as the event name, the subscription and the period. The same key always gives the same outgoing event id."
+                  },
+                  "at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "maxLength": 40,
+                    "description": "When the billing fact happened. The server drops an event more than ten minutes ahead of its clock."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The catalog name of the event.",
+                    "maxLength": 64,
+                    "pattern": "^[a-z_]+\\.[a-z_]+$"
+                  },
+                  "properties": {
+                    "type": "object",
+                    "description": "The catalog properties of the event.",
+                    "maxProperties": 16,
+                    "propertyNames": {
+                      "maxLength": 32,
+                      "pattern": "^[a-z_]+$"
+                    },
+                    "additionalProperties": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 32
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The server took the request. The event can still be dropped by the checks above, and the answer does not say so."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/OperatorOff"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/operator/accounts/{accountId}/controls": {
       "patch": {
         "operationId": "setOperatorAccountControls",
