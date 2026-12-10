@@ -98,8 +98,8 @@ Both editions run the same code.
 
 ## Documentation
 
-The [user guide](docs/guide/README.md) covers writing notes and running a
-server. It is also at [docs.tidynotebook.com](https://docs.tidynotebook.com).
+The user guide in [docs/guide/](docs/guide/README.md) covers writing notes
+and running a server. It is also at [docs.tidynotebook.com](https://docs.tidynotebook.com).
 
 - [Getting started](docs/guide/getting-started.md) to write your first note.
 - [Tasks](docs/guide/tasks.md), [Daily notes](docs/guide/daily-notes.md) and
