@@ -420,13 +420,16 @@ See [Logs](operations.md#logs).
 
 The server sends no telemetry by default. When `NOTESAPP_SENTRY_DSN` holds a
 value, the server loads the Sentry SDK and sends errors, request traces, log
-records and metrics to that Sentry project. See [Telemetry](operations.md#telemetry).
+records and metrics to that Sentry project. When `NOTESAPP_SENTRY_WEB_DSN`
+holds a value, the server takes the error reports of the browser and sends
+them to that Sentry project. See [Telemetry](operations.md#telemetry).
 
-| Setting                              | What it does                                                                                           |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `NOTESAPP_SENTRY_DSN`                | The DSN of the Sentry project. Leave it empty to send nothing.                                         |
-| `NOTESAPP_SENTRY_ENVIRONMENT`        | The environment name of each item, such as `production`. It needs the DSN.                             |
-| `NOTESAPP_SENTRY_TRACES_SAMPLE_RATE` | The share of request traces that the server keeps, from 0 to 1. The default is 0.05. It needs the DSN. |
+| Setting                              | What it does                                                                                                         |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `NOTESAPP_SENTRY_DSN`                | The DSN of the Sentry project of the server. Leave it empty to send nothing.                                         |
+| `NOTESAPP_SENTRY_WEB_DSN`            | The DSN of the Sentry project of the browser error reports. Leave it empty to send no browser report.                |
+| `NOTESAPP_SENTRY_ENVIRONMENT`        | The environment name of each item, such as `production`. It needs one of the two DSNs.                               |
+| `NOTESAPP_SENTRY_TRACES_SAMPLE_RATE` | The share of request traces that the server keeps, from 0 to 1. The default is 0.05. It needs `NOTESAPP_SENTRY_DSN`. |
 
 ## The migration
 

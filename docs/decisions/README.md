@@ -15,3 +15,4 @@ Migration comments with a relative file path still resolve in this tree.
 | [0261](0261-an-optional-turnstile-check-guards-sign-up.md)            | Optional sign-up Turnstile     |
 | [0262](0262-one-spacing-scale-and-proximity-tiers.md)                 | One spacing scale              |
 | [0263](0263-billing-analytics-events-go-through-the-core-recorder.md) | Billing analytics events       |
+| [0264](0264-browser-error-reports-go-through-the-ingest.md)           | Browser error reports          |

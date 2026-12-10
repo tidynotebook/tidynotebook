@@ -18,9 +18,15 @@
  *
  * The analytics recorder then checks each event against the catalog and
  * drops what fails, so the answer never says which item passed.
+ *
+ * Do Not Track and Global Privacy Control stop the analytics kind only. An
+ * error report is not tracking: it holds no content and no network address,
+ * it goes to a processor of the operator, and it serves the repair of the
+ * service (record 0264).
  */
 import { requireSessionActor } from '../auth/actor.ts';
 import type { Analytics, CaptureContext } from '../analytics/recorder.ts';
+import type { BrowserErrorSink } from '../telemetry/browser-errors.ts';
 import { asksNotToTrack } from '../analytics/privacy.ts';
 import {
   attemptAddress,
@@ -30,18 +36,32 @@ import { noContent, type HandlerMap } from '../plugins/register.ts';
 import { AttemptsExceededError, NotFoundError } from '../plugins/problem.ts';
 import { readProperty } from '../values.ts';
 
+/** What a kind may read of the request of a batch. */
+export type IngestRequest = {
+  readonly userAgent: string | undefined;
+};
+
 /** How one kind of batch takes its items. */
 export type IngestKind = {
   /** Whether the operator turned this kind on. */
   readonly enabled: () => boolean;
+  /** Whether Do Not Track and Global Privacy Control stop the batch. */
+  readonly honorsPrivacySignals: boolean;
   /** The items of a valid batch of this kind. */
   readonly items: (body: unknown) => readonly unknown[];
   /** Takes one item that passed the shared bounds. */
-  readonly accept: (context: CaptureContext, item: unknown, id: string) => void;
+  readonly accept: (
+    context: CaptureContext,
+    item: unknown,
+    id: string,
+    request: IngestRequest,
+  ) => void | Promise<void>;
 };
 
 export type IngestDependencies = {
   readonly analytics: Analytics;
+  /** The sink of the browser error reports, or `null` when they are off. */
+  readonly browserErrors?: BrowserErrorSink | null;
   /** The counter that every replica shares. */
   readonly attempts: AttemptCounter;
   readonly windowMs: number;
@@ -61,6 +81,7 @@ function arrayOf(value: unknown): readonly unknown[] {
 export function analyticsKind(analytics: Analytics): IngestKind {
   return {
     enabled: () => analytics.policy !== null,
+    honorsPrivacySignals: true,
     items: (body) => arrayOf(readProperty(body, 'events')),
     accept: (context, item, id) => {
       const name = readProperty(item, 'name');
@@ -80,6 +101,23 @@ export function analyticsKind(analytics: Analytics): IngestKind {
         at,
         consent,
       );
+    },
+  };
+}
+
+export function errorsKind(sink: BrowserErrorSink | null): IngestKind {
+  return {
+    enabled: () => sink !== null,
+    honorsPrivacySignals: false,
+    items: (body) => arrayOf(readProperty(body, 'events')),
+    accept: async (context, item, id, request) => {
+      if (sink === null) return;
+      await sink.accept({
+        accountId: context.accountId,
+        id,
+        event: readProperty(item, 'event'),
+        userAgent: request.userAgent,
+      });
     },
   };
 }
@@ -106,6 +144,7 @@ export function createIngestHandlers(
 ): Pick<HandlerMap, 'ingestClientBatch'> {
   const kinds: Readonly<Record<string, IngestKind>> = {
     analytics: analyticsKind(dependencies.analytics),
+    errors: errorsKind(dependencies.browserErrors ?? null),
   };
   const now = dependencies.now ?? Date.now;
   const seen = recentKeys(dependencies.seenLimit ?? 100_000);
@@ -143,12 +182,14 @@ export function createIngestHandlers(
         doNotTrack: asksNotToTrack(request.headers),
       };
       // A refused batch keeps nothing, not even its ids.
-      if (context.doNotTrack) return noContent(202);
+      if (context.doNotTrack && kind.honorsPrivacySignals)
+        return noContent(202);
+      const userAgent = request.headers['user-agent'];
       for (const item of kind.items(request.body)) {
         const id = readProperty(item, 'id');
         if (typeof id !== 'string') continue;
         if (!seen.add(`${String(kindName)}:${accountId}:${id}`)) continue;
-        kind.accept(context, item, id);
+        await kind.accept(context, item, id, { userAgent });
       }
       return noContent(202);
     },

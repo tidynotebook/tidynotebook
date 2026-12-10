@@ -14059,7 +14059,8 @@ export const operations: readonly OperationEntry[] = [
             "newAccountTrialSeconds",
             "legalDocuments",
             "analytics",
-            "turnstileSiteKey"
+            "turnstileSiteKey",
+            "errorReports"
           ],
           "properties": {
             "newAccountTrialSeconds": {
@@ -14167,6 +14168,11 @@ export const operations: readonly OperationEntry[] = [
                 }
               ],
               "description": "The product analytics policy that the browser follows, or null when the operator did not turn analytics on."
+            },
+            "errorReports": {
+              "type": "boolean",
+              "readOnly": true,
+              "description": "Whether the browser sends its error reports to this server in `errors` ingest batches. It is true only when the operator set `NOTESAPP_SENTRY_WEB_DSN`."
             }
           }
         }
@@ -15555,62 +15561,106 @@ export const operations: readonly OperationEntry[] = [
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "description": "A batch of product analytics events from the analytics catalog. The server checks each event against the catalog and drops what fails.",
-        "additionalProperties": false,
-        "required": [
-          "kind",
-          "events"
-        ],
-        "properties": {
-          "kind": {
-            "type": "string",
-            "const": "analytics"
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A batch of product analytics events from the analytics catalog. The server checks each event against the catalog and drops what fails.",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "events"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "analytics"
+              },
+              "events": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "at",
+                    "consent",
+                    "name",
+                    "properties"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A random id that the client gives the event once. The server drops a repeat of an id, and a repeat on another replica gets the same outgoing id."
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "maxLength": 40,
+                      "description": "When the event happened, which the client gives with the id and keeps for every retry, so a replay on a later day carries the same time. The server sends this time unchanged, and drops an event older than one day or more than ten minutes ahead."
+                    },
+                    "consent": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The `usageAnalyticsPeriod` of the preferences that the client saw when it recorded the event. The server drops the event when it is not the current period of the signed-in account."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The catalog name of the event.",
+                      "maxLength": 64,
+                      "pattern": "^[a-z_]+\\.[a-z_]+$"
+                    },
+                    "properties": {
+                      "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared207"
+                    }
+                  }
+                }
+              }
+            }
           },
-          "events": {
-            "type": "array",
-            "minItems": 1,
-            "maxItems": 50,
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "id",
-                "at",
-                "consent",
-                "name",
-                "properties"
-              ],
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "A random id that the client gives the event once. The server drops a repeat of an id, and a repeat on another replica gets the same outgoing id."
-                },
-                "at": {
-                  "type": "string",
-                  "format": "date-time",
-                  "maxLength": 40,
-                  "description": "When the event happened, which the client gives with the id and keeps for every retry, so a replay on a later day carries the same time. The server sends this time unchanged, and drops an event older than one day or more than ten minutes ahead."
-                },
-                "consent": {
-                  "type": "string",
-                  "format": "uuid",
-                  "description": "The `usageAnalyticsPeriod` of the preferences that the client saw when it recorded the event. The server drops the event when it is not the current period of the signed-in account."
-                },
-                "name": {
-                  "type": "string",
-                  "description": "The catalog name of the event.",
-                  "maxLength": 64,
-                  "pattern": "^[a-z_]+\\.[a-z_]+$"
-                },
-                "properties": {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared207"
+          {
+            "type": "object",
+            "description": "A batch of browser error reports of the web application. The server keeps a closed list of the fields of each report, drops the message of each error, adds the account and the release itself, and sends the report to the error tracker of the installation within its daily limits.",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "events"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "errors"
+              },
+              "events": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 10,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "event"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "A random id that the client gives the report once. The server drops a repeat of an id and sends the report under this id, so a replay to another replica makes one report downstream."
+                    },
+                    "event": {
+                      "type": "object",
+                      "maxProperties": 32,
+                      "description": "One error event of the browser error SDK. The server reads only the fields that it keeps and drops every other one."
+                    }
+                  }
                 }
               }
             }
           }
-        }
+        ]
       },
       "bodyMediaType": "application/json"
     },

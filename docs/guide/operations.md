@@ -677,17 +677,47 @@ by its route template, such as `/api/workspaces/:workspaceId`, and never by
 the path that the client sent. The user of an item is the account identifier
 only.
 
-One server process sends at most 20 errors to Sentry in one hour and 150 in
-one day. The container log keeps every error. With one process, a fault that
-never stops uses at most 4,500 errors in a month of 30 days, which is under the
-5,000 errors of the free Sentry plan. Each replica has its own limit, so N
-replicas can send up to N × 4,500 errors in a month. With more than one
-replica, use a Sentry plan with a larger error quota, or turn on spike
-protection and accept that Sentry drops the rest. Each export has a 5-second deadline, and a stop ends within 2 seconds and drops the
+The server errors and the browser reports use one error budget for the
+whole installation: at most 15 errors in one hour and 90 in one day. Every
+replica counts in the same budget, so more replicas do not send more errors.
+A fault that never stops uses at most 2,790 errors in a month of 31 days,
+which keeps more than 2,000 of the 5,000 errors of the free Sentry plan for
+other projects. The container log keeps every error. If the shared counter
+fails, each process counts alone with the same limits until the counter
+works again. Each export has a 5-second deadline, and a stop ends within 2 seconds and drops the
 exports that are still pending.
 
 The server makes its own trace sampling decision. A trace header from a
 client does not change it. The health and readiness probes are never traced.
+
+### Browser error reports
+
+The browser sends no error report until you set `NOTESAPP_SENTRY_WEB_DSN`.
+Use a Sentry project of its own for the browser, such as a JavaScript
+project. With a DSN, a signed-in browser loads the error reporter after the
+first paint and sends each uncaught error, and each error that a page
+boundary shows, to `POST /api/ingest` of this server. The browser never
+connects to Sentry. The server sends each report to the project of the DSN.
+See [record 0264](../decisions/0264-browser-error-reports-go-through-the-ingest.md).
+
+A report holds the error type, the stack, the page path as a template such
+as `/w/:id/notes/:id`, the user agent, the release and the environment. The
+user of a report is the account identifier only. A report holds no error
+message, no query, no request body, no breadcrumb, no client address and no
+note text. Do Not Track and Global Privacy Control do not stop the reports,
+because a report is not tracking. State the reports in your privacy notice.
+
+The browser reports count in the error budget of the server above, and one
+account sends at most 10 reports in one day. One page sends at most 3 reports of one error
+and 10 in all.
+
+The release of a report is `core@` and the build commit. To resolve a stack
+to the source, upload the hidden source maps of the image to the browser
+project for that release before the image serves. The server does not serve
+them. `tools/upload-source-maps.mjs` copies the maps out of an image and
+uploads them with the Sentry CLI. It reads `SENTRY_AUTH_TOKEN`,
+`AMD64_DIGEST`, `SOURCE_SHA`, and optionally `SENTRY_ORG`, `SENTRY_PROJECT`
+and `SENTRY_URL`.
 
 ### Reminder delivery diagnostics
 

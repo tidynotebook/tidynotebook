@@ -10,6 +10,10 @@ import type { PublicFooterOptions } from '@notesapp/ui/public-footer';
 import { analyticsOffRecorder, type Analytics } from '../analytics/recorder.ts';
 import { createIngestHandlers } from './ingest.ts';
 import {
+  createBrowserErrorSink,
+  type BrowserErrorSink,
+} from '../telemetry/browser-errors.ts';
+import {
   AttemptCounters,
   type AttemptCounter,
 } from '../plugins/attempt-store.ts';
@@ -269,6 +273,11 @@ export type HandlerDependencies = {
   readonly analytics?: Analytics;
   /** The attempt counter that every replica shares, for per-account limits. */
   readonly attempts?: AttemptCounter;
+  /**
+   * The sink of the browser error reports. Absent means the sink of
+   * `config.browserErrors`, which is none when the reports are off.
+   */
+  readonly browserErrors?: BrowserErrorSink;
 };
 
 /**
@@ -312,11 +321,17 @@ export function createHandlers(
   // (record 0123). The address names the published origin when there is one.
   const seal = createAddressSeal(config.authSecret);
   const readerOrigin = publishedOrigin(config.servedOrigins) ?? config.origin;
+  const attempts = dependencies.attempts ?? new AttemptCounters();
   return {
     ...accountHandlers,
     ...createIngestHandlers({
       analytics,
-      attempts: dependencies.attempts ?? new AttemptCounters(),
+      browserErrors:
+        dependencies.browserErrors ??
+        (config.browserErrors === null
+          ? null
+          : createBrowserErrorSink({ settings: config.browserErrors })),
+      attempts,
       windowMs: config.rateLimit.windowSeconds * 1000,
       addressMax: config.rateLimit.ingestMax,
       accountMax: config.rateLimit.ingestMax,

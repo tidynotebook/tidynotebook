@@ -1,0 +1,213 @@
+/**
+ * The browser error reports of the web application (record 0264).
+ *
+ * The browser sends each report in an `errors` batch to the first-party
+ * ingest, and this module sends it on to the browser project of Sentry. So
+ * the browser never connects to Sentry, the network address of the person
+ * never reaches it, and the content policy of the shell keeps
+ * `connect-src 'self'`.
+ *
+ * The browser is not trusted. A report keeps only the fields of the server
+ * scrubbing, loses every error message, and gets the account, the release
+ * and the environment from this server. The user agent comes from the
+ * request, so that Sentry can name the browser and its legacy browser and
+ * web crawler filters apply.
+ *
+ * Each report counts against the one error budget of the installation
+ * (`error-budget.ts`), with the server faults, because a key rate limit of
+ * Sentry needs a paid plan.
+ */
+import { telemetry } from '../telemetry.ts';
+import { admitError, type ErrorRefusal } from './error-budget.ts';
+import { scrubEvent, scrubSpanName, type ScrubbableEvent } from './scrub.ts';
+import type { BrowserErrorSettings } from './settings.ts';
+
+/** The longest time that one send to Sentry may take. */
+const sendDeadlineMs = 5_000;
+
+/** The longest user agent that a report keeps. */
+const maxUserAgentLength = 256;
+
+/** One report of the browser, as the ingest took it. */
+export type BrowserErrorReport = {
+  readonly accountId: string;
+  /** The id of the ingest item, a UUID. */
+  readonly id: string;
+  readonly event: unknown;
+  readonly userAgent: string | undefined;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function record(value: unknown): Record<string, unknown> | null {
+  return isRecord(value) ? value : null;
+}
+
+/** The path of the page of a report, if it is a template. */
+function pageRoute(event: Record<string, unknown>): string | undefined {
+  const url = record(event['request'])?.['url'];
+  if (typeof url !== 'string') return undefined;
+  let path: string;
+  try {
+    path = new URL(url, 'http://localhost').pathname;
+  } catch {
+    return undefined;
+  }
+  const route = scrubSpanName(path);
+  return route.startsWith('/') ? route : undefined;
+}
+
+/**
+ * One report of the browser, reduced to the kept fields, with the account,
+ * the release and the environment of this server.
+ */
+export function browserErrorEvent(
+  report: BrowserErrorReport,
+  settings: BrowserErrorSettings,
+): Record<string, unknown> | null {
+  const raw = record(report.event);
+  if (raw === null) return null;
+  const exception = record(raw['exception']);
+  if (!Array.isArray(exception?.['values'])) return null;
+  const route = pageRoute(raw);
+  const event: ScrubbableEvent & Record<string, unknown> = {
+    ...raw,
+    event_id: report.id.replaceAll('-', ''),
+    platform: 'javascript',
+    level: 'error',
+    tags: route === undefined ? {} : { 'http.route': route },
+    request: {},
+    user: { id: report.accountId },
+    contexts: {},
+  };
+  delete event['environment'];
+  delete event['release'];
+  delete event['dist'];
+  const scrubbed: Record<string, unknown> = scrubEvent(event);
+  if (route === undefined) delete scrubbed['request'];
+  const userAgent = report.userAgent?.slice(0, maxUserAgentLength);
+  if (userAgent !== undefined && userAgent !== '')
+    scrubbed['request'] = {
+      ...record(scrubbed['request']),
+      headers: { 'User-Agent': userAgent },
+    };
+  return {
+    ...scrubbed,
+    ...(settings.environment === null
+      ? {}
+      : { environment: settings.environment }),
+    ...(settings.release === null
+      ? {}
+      : { release: `core@${settings.release}` }),
+  };
+}
+
+/** The address and the auth header of the envelope endpoint of one DSN. */
+export function envelopeTarget(dsn: string): {
+  readonly url: string;
+  readonly auth: string;
+} {
+  const parsed = new URL(dsn);
+  const project = parsed.pathname.slice(1);
+  return {
+    url: `${parsed.origin}/api/${project}/envelope/`,
+    auth: `Sentry sentry_version=7, sentry_key=${parsed.username}, sentry_client=notesapp-ingest/1`,
+  };
+}
+
+/** One event as the body of a Sentry envelope. */
+export function eventEnvelope(
+  dsn: string,
+  event: Record<string, unknown>,
+  now: number,
+): string {
+  const header = {
+    event_id: event['event_id'],
+    sent_at: new Date(now).toISOString(),
+    dsn,
+  };
+  return [
+    JSON.stringify(header),
+    JSON.stringify({ type: 'event' }),
+    JSON.stringify(event),
+  ].join('\n');
+}
+
+export type BrowserErrorSinkOptions = {
+  readonly settings: BrowserErrorSettings;
+  /** Admits one report against the error budget of the installation. */
+  readonly admit?: (now: number, accountId: string) => Promise<ErrorRefusal>;
+  readonly send?: typeof fetch;
+  readonly now?: () => number;
+};
+
+export type BrowserErrorSink = {
+  /** Sends one report within the limits. It never rejects. */
+  readonly accept: (report: BrowserErrorReport) => Promise<void>;
+};
+
+function dropped(reason: string): void {
+  telemetry().count('telemetry.browser_error_dropped', 1, { reason });
+}
+
+/**
+ * The sink of the browser reports. A send does not hold the answer of the
+ * ingest, and a 429 of Sentry stops each send of this process for the time
+ * that its `Retry-After` names.
+ */
+export function createBrowserErrorSink(
+  options: BrowserErrorSinkOptions,
+): BrowserErrorSink {
+  const send = options.send ?? fetch;
+  const admit = options.admit ?? admitError;
+  const now = options.now ?? Date.now;
+  const target = envelopeTarget(options.settings.dsn);
+  let pausedUntil = 0;
+
+  async function forward(event: Record<string, unknown>): Promise<void> {
+    try {
+      const response = await send(target.url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-sentry-envelope',
+          'x-sentry-auth': target.auth,
+        },
+        body: eventEnvelope(options.settings.dsn, event, now()),
+        signal: AbortSignal.timeout(sendDeadlineMs),
+      });
+      await response.body?.cancel();
+      if (response.status === 429) {
+        const seconds = Number(response.headers.get('retry-after'));
+        pausedUntil =
+          now() +
+          (Number.isFinite(seconds) && seconds > 0 ? seconds : 60) * 1000;
+        dropped('sentry_rate_limit');
+      } else if (!response.ok) dropped('sentry_refused');
+    } catch {
+      dropped('sentry_unreachable');
+    }
+  }
+
+  return {
+    accept: async (report) => {
+      const event = browserErrorEvent(report, options.settings);
+      if (event === null) {
+        dropped('invalid');
+        return;
+      }
+      const time = now();
+      if (time < pausedUntil) {
+        dropped('sentry_rate_limit');
+        return;
+      }
+      const refusal = await admit(time, report.accountId);
+      if (refusal !== null) {
+        dropped(refusal);
+        return;
+      }
+      void forward(event);
+    },
+  };
+}

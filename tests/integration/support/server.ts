@@ -112,6 +112,7 @@ export function completeTestHandlers(handlers: HandlerMap): HandlerMap {
           legalDocuments: null,
           turnstileSiteKey: null,
           analytics: null,
+          errorReports: false,
         },
       }),
     createOwner: () =>

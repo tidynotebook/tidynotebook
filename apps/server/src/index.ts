@@ -234,6 +234,10 @@ export type { AnalyticsSink, OutgoingEvent } from './analytics/sinks.ts';
 export { pseudonymOf } from './analytics/pseudonym.ts';
 export { signInReporter } from './analytics/observer.ts';
 export {
+  createBrowserErrorSink,
+  type BrowserErrorSink,
+} from './telemetry/browser-errors.ts';
+export {
   AttemptCounters,
   databaseAttemptCounter,
 } from './plugins/attempt-store.ts';

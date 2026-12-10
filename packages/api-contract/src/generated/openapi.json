@@ -3153,7 +3153,7 @@
       "post": {
         "operationId": "ingestClientBatch",
         "summary": "Send one batch of first-party client data of the signed in account.",
-        "description": "The web application sends typed batches here. The `kind` of a batch names its type, and each kind has its own checks and its own sink. An `analytics` batch holds product analytics events: the server checks each event against the analytics catalog, drops an event that the catalog does not hold, that the installation turned off, or that the account or the browser refused, and sends the rest to the sink of the installation. The operation answers 404 when the operator did not turn on the kind of the batch.",
+        "description": "The web application sends typed batches here. The `kind` of a batch names its type, and each kind has its own checks and its own sink. An `analytics` batch holds product analytics events: the server checks each event against the analytics catalog, drops an event that the catalog does not hold, that the installation turned off, or that the account or the browser refused, and sends the rest to the sink of the installation. An `errors` batch holds browser error reports: the server keeps a closed list of fields of each report and sends it to the error tracker of the installation within a daily limit. The operation answers 404 when the operator did not turn on the kind of the batch.",
         "tags": [
           "accounts"
         ],
@@ -3170,11 +3170,18 @@
         ],
         "requestBody": {
           "required": true,
-          "description": "One typed batch. `analytics` is the only kind now. A new kind becomes one more member of a `oneOf` that `kind` tells apart.",
+          "description": "One typed batch. `kind` tells the members of the `oneOf` apart, and a new kind becomes one more member.",
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AnalyticsBatch"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AnalyticsBatch"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ErrorReportBatch"
+                  }
+                ]
               }
             }
           }
@@ -5023,7 +5030,8 @@
                     "newAccountTrialSeconds",
                     "legalDocuments",
                     "analytics",
-                    "turnstileSiteKey"
+                    "turnstileSiteKey",
+                    "errorReports"
                   ],
                   "properties": {
                     "newAccountTrialSeconds": {
@@ -5089,6 +5097,11 @@
                         }
                       ],
                       "description": "The product analytics policy that the browser follows, or null when the operator did not turn analytics on."
+                    },
+                    "errorReports": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Whether the browser sends its error reports to this server in `errors` ingest batches. It is true only when the operator set `NOTESAPP_SENTRY_WEB_DSN`."
                     }
                   }
                 }
@@ -15343,6 +15356,46 @@
         "minLength": 1,
         "maxLength": 1024,
         "pattern": "^(?:\\*|(?:W/)?\"[^\"]*\"(?:[ \\t]*,[ \\t]*(?:W/)?\"[^\"]*\")*)$"
+      },
+      "ErrorReportBatch": {
+        "type": "object",
+        "description": "A batch of browser error reports of the web application. The server keeps a closed list of the fields of each report, drops the message of each error, adds the account and the release itself, and sends the report to the error tracker of the installation within its daily limits.",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "events"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "errors"
+          },
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "event"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A random id that the client gives the report once. The server drops a repeat of an id and sends the report under this id, so a replay to another replica makes one report downstream."
+                },
+                "event": {
+                  "type": "object",
+                  "maxProperties": 32,
+                  "description": "One error event of the browser error SDK. The server reads only the fields that it keeps and drops every other one."
+                }
+              }
+            }
+          }
+        }
       },
       "ExpectedHeads": {
         "type": "object",

@@ -761,7 +761,7 @@ export const getHealth = <ThrowOnError extends boolean = false>(options?: Option
 /**
  * Send one batch of first-party client data of the signed in account.
  *
- * The web application sends typed batches here. The `kind` of a batch names its type, and each kind has its own checks and its own sink. An `analytics` batch holds product analytics events: the server checks each event against the analytics catalog, drops an event that the catalog does not hold, that the installation turned off, or that the account or the browser refused, and sends the rest to the sink of the installation. The operation answers 404 when the operator did not turn on the kind of the batch.
+ * The web application sends typed batches here. The `kind` of a batch names its type, and each kind has its own checks and its own sink. An `analytics` batch holds product analytics events: the server checks each event against the analytics catalog, drops an event that the catalog does not hold, that the installation turned off, or that the account or the browser refused, and sends the rest to the sink of the installation. An `errors` batch holds browser error reports: the server keeps a closed list of fields of each report and sends it to the error tracker of the installation within a daily limit. The operation answers 404 when the operator did not turn on the kind of the batch.
  */
 export const ingestClientBatch = <ThrowOnError extends boolean = false>(options: Options<IngestClientBatchData, ThrowOnError>): RequestResult<IngestClientBatchResponses, IngestClientBatchErrors, ThrowOnError> => (options.client ?? client).post<IngestClientBatchResponses, IngestClientBatchErrors, ThrowOnError>({
     security: [{
