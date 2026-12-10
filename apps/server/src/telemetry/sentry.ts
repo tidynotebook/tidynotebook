@@ -208,6 +208,7 @@ function forward(record: LogRecord): void {
         attributes: {
           pool: String(record['pool']),
           kind: String(record['kind']),
+          verb: String(record['verb']),
         },
       });
       break;

@@ -81,6 +81,8 @@ export type LogEventFields = {
   readonly 'database.query_failed': {
     readonly pool: string;
     readonly kind: string;
+    /** The first keyword of the statement, such as `select` or `commit`. */
+    readonly verb: string;
   };
   /**
    * One checkout of a pooled connection failed after this wait. The cause
@@ -254,7 +256,10 @@ export const logEventCatalog = {
     fields: ['errorClass', 'attempts'],
   },
   'maintenance.completed': { level: 'info', fields: ['job', 'durationMs'] },
-  'database.query_failed': { level: 'warn', fields: ['pool', 'kind'] },
+  'database.query_failed': {
+    level: 'warn',
+    fields: ['pool', 'kind', 'verb'],
+  },
   'database.commit_slow': {
     level: 'warn',
     fields: ['pool', 'verb', 'durationMs'],

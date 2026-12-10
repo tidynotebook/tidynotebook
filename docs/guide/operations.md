@@ -642,9 +642,10 @@ A field with a value of the wrong form is left out. The server replaces an
 email address, a bearer token, a JSON web token or a long secret in any text
 field with `[redacted]`.
 
-A failed database query writes `database.query_failed` with the pool and the
-kind of fault, such as `statement_timeout` or `lock_timeout`. It holds no SQL
-text. A failed connection checkout writes `database.checkout_failed`.
+A failed database query writes `database.query_failed` with the pool, the
+kind of fault, such as `statement_timeout` or `lock_timeout`, and the first
+keyword of the statement as `verb`, such as `select` or `commit`. It holds
+no other SQL text. A failed connection checkout writes `database.checkout_failed`.
 
 The client waits at most 5 seconds for a `COMMIT`, and the server timeouts
 stay the same. PostgreSQL cannot stop a `COMMIT` that waits for the disk, so

@@ -571,9 +571,13 @@ export async function createAppWithHandlers(
           cause: outcome,
         });
     },
-    queryStart: (pool) => (fault) => {
+    queryStart: (pool, verb) => (fault) => {
       if (fault !== null)
-        logger.emit('database.query_failed', { pool, kind: fault });
+        logger.emit('database.query_failed', {
+          pool,
+          kind: fault,
+          verb,
+        });
     },
   });
   app.addHook('onClose', async () => {
