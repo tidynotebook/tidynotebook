@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- A click on a task in the Tasks list selects the task again, and a double click opens its editor in the row. Enter and F2 still open the editor, and Edit in the task menu stays. On a touch screen, a tap selects the task and a double tap opens the editor with no on-screen keyboard. Since 0.38.0, a single click opened the editor. (PR_LINK)
+
 ## 0.38.6 - 2026-12-10
 
 ### Added

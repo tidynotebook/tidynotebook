@@ -37,6 +37,11 @@ function press(selector: string) {
   browser('click', selector);
 }
 
+function edit(selector: string) {
+  browser('scrollintoview', selector);
+  browser('dblclick', selector);
+}
+
 function evaluate(script: string): unknown {
   return JSON.parse(browser('eval', script));
 }
@@ -107,8 +112,14 @@ assert.notEqual(stored(), before);
 browser('click', 'header [aria-controls="frame-side"]');
 waitFor(frame('open'));
 
-// A click on a row opens the editor in place and keeps the row selected.
+// A click on a row selects it with no editor. A double click opens the
+// editor in place and keeps the row selected.
 press(rowSelector(titles[0]) + ' span.text-body');
+waitFor(
+  `document.querySelector(${JSON.stringify(rowSelector(titles[0]))})?.getAttribute('aria-current') === 'true'`,
+);
+assert.equal(browser('get', 'count', rowEditor), '0');
+edit(rowSelector(titles[0]) + ' span.text-body');
 browser('wait', rowTitle);
 assert.equal(browser('get', 'value', rowTitle), titles[0]);
 assert.equal(browser('get', 'count', panel + ' textarea'), '0');
@@ -139,7 +150,7 @@ browser('press', 'Escape');
 waitFor(focusIn(rowSelector(titles[1])));
 
 // A band change keeps the editor and its draft.
-press(rowSelector(titles[0]) + ' span.text-body');
+edit(rowSelector(titles[0]) + ' span.text-body');
 browser('wait', rowTitle);
 const draft = titles[0] + ' draft';
 browser('fill', rowTitle, draft);
@@ -208,17 +219,24 @@ browser('press', 'Escape');
 waitFor(frame('hidden'));
 waitFor(focusIn('header [aria-controls="frame-side"]'));
 
-// On a phone a touch tap opens the editor with no keyboard. More details
-// opens the sheet over the inert editor, and Escape returns to the button.
+// On a phone a touch tap selects the row, and a double tap opens the editor
+// with no keyboard. More details opens the sheet over the inert editor, and
+// Escape returns to the button.
 browser('set', 'viewport', '390', '844');
 browser('open', today);
 browser('wait', rowSelector(titles[0]));
-evaluate(`(() => {
+const tap = `(() => {
   const text = document.querySelector(${JSON.stringify(rowSelector(titles[0]) + ' span.text-body')});
   text.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
   text.click();
   return true;
-})()`);
+})()`;
+evaluate(tap);
+waitFor(
+  `document.querySelector(${JSON.stringify(rowSelector(titles[0]))})?.getAttribute('aria-current') === 'true'`,
+);
+assert.equal(browser('get', 'count', rowEditor), '0');
+evaluate(tap);
 browser('wait', rowEditor);
 waitFor(`document.activeElement?.matches(${JSON.stringify(rowEditor)})`);
 browser('find', 'role', 'button', 'click', '--name', 'More details');
@@ -241,7 +259,7 @@ waitFor(`!document.querySelector('${rowEditor}')`);
 browser('set', 'viewport', '1280', '800');
 browser('open', today);
 browser('wait', rowSelector(titles[0]));
-press(rowSelector(titles[0]) + ' span.text-body');
+edit(rowSelector(titles[0]) + ' span.text-body');
 browser('wait', rowTitle);
 browser('press', 'Escape');
 waitFor(`!document.querySelector('${rowEditor}')`);

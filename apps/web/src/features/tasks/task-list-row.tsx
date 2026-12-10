@@ -6,7 +6,11 @@ import { taskMemberName } from '../../lib/task-member-name.ts';
 import { TaskActionMenu } from './action-menu.tsx';
 import { TaskAvatar } from './task-avatar.tsx';
 import { TaskCheck, TaskFacts, type TaskPanelField } from './task-facts.tsx';
-import { rowPressOpens } from './row-press.ts';
+import {
+  rowClickEdits,
+  rowDoubleClickEdits,
+  rowPressOpens,
+} from './row-press.ts';
 
 export type RowActions = {
   focusTarget(row: HTMLElement, direction: number): HTMLElement | null;
@@ -15,12 +19,13 @@ export type RowActions = {
     completion: TaskCompletion | undefined,
     trigger: HTMLElement,
   ): Promise<boolean>;
+  /** Selects the task. */
+  select(task: Task, row: HTMLElement): void;
   /**
-   * Selects the task and opens its editor in the row when it is editable. A
-   * touch opens the editor with no on-screen keyboard.
+   * Selects the task and opens its editor in the row. With `focusTitle`
+   * false, the editor opens with no on-screen keyboard.
    */
-  open(task: Task, row: HTMLElement, touch: boolean): void;
-  edit(task: Task): void;
+  edit(task: Task, focusTitle?: boolean): void;
   /** Selects the task and shows one of its fields in the side panel. */
   panel(task: Task, field: TaskPanelField, opener: HTMLElement): void;
   /** Keeps the tab stop of the list on the row that last had the focus. */
@@ -71,6 +76,7 @@ export const TaskListRow = memo(function TaskListRow({
   const editable = !readOnly && !completion && task.state === 'open';
   const key = task.workspaceId + task.id;
   const touch = useRef(false);
+  const lastTap = useRef(-Infinity);
   function change(trigger: HTMLElement) {
     if (canComplete) void actions.current.complete(task, completion, trigger);
   }
@@ -85,7 +91,7 @@ export const TaskListRow = memo(function TaskListRow({
       tabIndex={tabStop ? 0 : -1}
       gap={2}
       className={
-        'group/item cursor-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ' +
+        'group/item cursor-default touch-manipulation focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ' +
         rowClassName({
           density: 'list',
           contentEdge: true,
@@ -118,14 +124,26 @@ export const TaskListRow = memo(function TaskListRow({
           actions.current.edit(task);
         } else if (event.key === 'Enter') {
           event.preventDefault();
-          actions.current.open(task, event.currentTarget, false);
+          actions.current.select(task, event.currentTarget);
         }
       }}
       onClick={(event) => {
         const target = event.target instanceof Element ? event.target : null;
         if (!rowPressOpens<Element>(target, event.currentTarget)) return;
-        actions.current.open(task, event.currentTarget, touch.current);
-        touch.current = false;
+        const edits = rowClickEdits(
+          touch.current,
+          event.timeStamp - lastTap.current,
+          editable,
+        );
+        lastTap.current = touch.current && !edits ? event.timeStamp : -Infinity;
+        if (edits) actions.current.edit(task, false);
+        else actions.current.select(task, event.currentTarget);
+      }}
+      onDoubleClick={(event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!rowPressOpens<Element>(target, event.currentTarget)) return;
+        if (rowDoubleClickEdits(touch.current, editable))
+          actions.current.edit(task);
       }}
     >
       <TaskCheck
