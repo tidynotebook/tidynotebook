@@ -554,8 +554,15 @@ export async function createAppWithHandlers(
   });
   attachLogContext(app);
   attachRequestLogging(app);
-  // Only a fault becomes a record. A query that succeeds writes nothing.
+  // Only a fault or a slow COMMIT becomes a record.
   setPoolObserver({
+    slowCommit: (pool, verb, durationMs) => {
+      logger.emit('database.commit_slow', {
+        pool,
+        verb,
+        durationMs: Math.round(durationMs),
+      });
+    },
     checkout: (pool, waitMs, outcome) => {
       if (outcome !== 'ok')
         logger.emit('database.checkout_failed', {

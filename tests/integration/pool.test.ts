@@ -765,4 +765,43 @@ await test('a queued pool query runs and reports in the context of its caller', 
   }
 });
 
+await test('a slow COMMIT finishes after the deadline of other statements and is reported', async () => {
+  const faults: string[] = [];
+  const slow: { pool: string; verb: string; durationMs: number }[] = [];
+  setPoolObserver({
+    checkout: () => {},
+    queryStart: () => (fault) => {
+      if (fault !== null) faults.push(fault);
+    },
+    slowCommit: (pool, verb, durationMs) => {
+      slow.push({ pool, verb, durationMs });
+    },
+  });
+  const pool = openPool({
+    connectionString: database.runtimeUrl,
+    poolName: 'identity',
+    max: 1,
+  });
+  try {
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      // The client deadline does not know this server limit, so the batch
+      // below keeps the standard client deadline of about one second.
+      await client.query("set local statement_timeout = '4s'");
+      await client.query({ text: 'select pg_sleep(2.5); commit' });
+    } finally {
+      client.release();
+    }
+    assert.deepEqual(faults, []);
+    assert.equal(slow.length, 1);
+    assert.equal(slow[0]?.pool, 'identity');
+    assert.equal(slow[0]?.verb, 'commit');
+    assert.ok((slow[0]?.durationMs ?? 0) > 2_000);
+  } finally {
+    setPoolObserver(null);
+    await pool.end();
+  }
+});
+
 await database.destroy();

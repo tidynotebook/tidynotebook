@@ -95,6 +95,16 @@ export type PoolObserver = {
     pool: PoolName,
     verb: QueryVerb,
   ) => (fault: QueryFaultKind | null) => void;
+  /**
+   * One COMMIT succeeded, but took more than `slowCommitMs`. The client
+   * waits longer for a COMMIT than for other statements, so this report
+   * shows the storage latency that does not become a fault.
+   */
+  readonly slowCommit?: (
+    pool: PoolName,
+    verb: QueryVerb,
+    durationMs: number,
+  ) => void;
 };
 
 const noop: PoolObserver = {
@@ -226,18 +236,26 @@ const verbs: readonly QueryVerb[] = [
   'lock',
 ];
 
+function queryText(input: unknown): string {
+  return typeof input === 'string'
+    ? input
+    : input !== null &&
+        typeof input === 'object' &&
+        'text' in input &&
+        typeof input.text === 'string'
+      ? input.text
+      : '';
+}
+
 /** The first keyword of one query input, read without keeping the text. */
 export function queryVerb(input: unknown): QueryVerb {
-  const text =
-    typeof input === 'string'
-      ? input
-      : input !== null &&
-          typeof input === 'object' &&
-          'text' in input &&
-          typeof input.text === 'string'
-        ? input.text
-        : '';
+  const text = queryText(input);
   const match = /^\s*([a-z]+)/i.exec(text);
   const word = match?.[1]?.toLowerCase();
   return verbs.find((verb) => verb === word) ?? 'other';
+}
+
+/** True when one query input is a COMMIT, or a batch that ends with one. */
+export function endsWithCommit(input: unknown): boolean {
+  return /(?:^|;)\s*commit\s*;?\s*$/i.test(queryText(input));
 }
