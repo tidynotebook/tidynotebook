@@ -729,16 +729,13 @@ function TaskListContent({
   const rowActions: RowActions = {
     focusTarget: rowFocusTarget,
     complete,
-    open(task, row, touch) {
-      select(task, row);
-      if (!taskReadOnly(task) && task.state === 'open') edit(task, !touch);
-    },
-    edit(task) {
+    select,
+    edit(task, focusTitle) {
       const row = document.querySelector<HTMLElement>(
         `[data-task-row="${CSS.escape(task.workspaceId + task.id)}"]`,
       );
       if (row) select(task, row);
-      edit(task);
+      edit(task, focusTitle);
     },
     panel(task, field, opener) {
       select(task, opener);

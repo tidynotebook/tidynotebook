@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { rowPressOpens } from './row-press.ts';
+import {
+  doubleTapMs,
+  rowClickEdits,
+  rowDoubleClickEdits,
+  rowPressOpens,
+} from './row-press.ts';
 
 type Fake = { closest(selector: string): unknown };
 
@@ -29,4 +34,25 @@ await test('a press in a portal outside the row keeps it closed', () => {
   const { self, row } = element([], false);
   assert.equal(rowPressOpens(self, row), false);
   assert.equal(rowPressOpens(null, row), false);
+});
+
+await test('a mouse click selects and does not edit', () => {
+  assert.equal(rowClickEdits(false, 0, true), false);
+  assert.equal(rowClickEdits(false, Infinity, true), false);
+});
+
+await test('a mouse double click edits an editable task only', () => {
+  assert.equal(rowDoubleClickEdits(false, true), true);
+  assert.equal(rowDoubleClickEdits(false, false), false);
+});
+
+await test('a single tap selects and a quick second tap edits', () => {
+  assert.equal(rowClickEdits(true, Infinity, true), false);
+  assert.equal(rowClickEdits(true, doubleTapMs + 1, true), false);
+  assert.equal(rowClickEdits(true, doubleTapMs, true), true);
+  assert.equal(rowClickEdits(true, 100, false), false);
+});
+
+await test('a touch double click does not edit a second time', () => {
+  assert.equal(rowDoubleClickEdits(true, true), false);
 });
