@@ -160,6 +160,7 @@ async function nextChange(
       role,
       member,
       automaticId,
+      automaticMinutes: preferences?.automatic_minutes ?? null,
       accountId: actor.accountId,
       workspaceId,
       grantId: request.grantId,

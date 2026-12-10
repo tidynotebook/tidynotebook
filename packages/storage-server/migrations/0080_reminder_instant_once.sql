@@ -61,21 +61,14 @@ BEGIN
       AND (d.state IN ('pending','claimed','retry') OR (d.state='accepted' AND d.receipt_retry_at IS NOT NULL));
 END $$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION public.notesapp_compute_task_schedule(uuid,uuid,boolean,timestamptz) FROM PUBLIC;
---> statement-breakpoint
 -- Compute again each task that already has two open schedules at one instant.
-DO $$
-DECLARE duplicate record;
-BEGIN
-  FOR duplicate IN SELECT DISTINCT s.workspace_id, s.task_id FROM public.reminder_schedule s
-    WHERE s.state IN ('pending','planned')
-    GROUP BY s.workspace_id, s.task_id, s.occurrence_id, s.instant HAVING count(*) > 1
-    ORDER BY s.workspace_id, s.task_id
-  LOOP
-    PERFORM pg_advisory_xact_lock(hashtext(duplicate.workspace_id::text)::bigint);
-    PERFORM public.notesapp_compute_task_schedule(duplicate.workspace_id, duplicate.task_id, true, now());
-  END LOOP;
-END $$;
+-- The workspace lock comes first, as in compute_schedules().
+SELECT pg_advisory_xact_lock(hashtext(duplicate.workspace_id::text)::bigint),
+  public.notesapp_compute_task_schedule(duplicate.workspace_id, duplicate.task_id, true, now())
+FROM (SELECT DISTINCT s.workspace_id, s.task_id FROM public.reminder_schedule s
+  WHERE s.state IN ('pending','planned')
+  GROUP BY s.workspace_id, s.task_id, s.occurrence_id, s.instant HAVING count(*) > 1
+  ORDER BY s.workspace_id, s.task_id) duplicate;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_schema_version() RETURNS integer
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$ SELECT 81; $$;

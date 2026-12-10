@@ -25,6 +25,7 @@ export function createTask(
     readonly role: Role;
     readonly member: (id: string) => boolean;
     readonly automaticId: string | null;
+    readonly automaticMinutes?: number | null;
   },
 ) {
   if (!actionsForRole(context.role).includes('write'))
@@ -36,10 +37,15 @@ export function createTask(
     )
   )
     return { kind: 'refused', reason: 'invalid' } as const;
+  // A relative reminder at the automatic offset already alerts at that time.
   if (
     command.due?.time &&
     context.automaticId &&
-    !reminders.some((r) => r.kind === 'automatic')
+    !reminders.some(
+      (r) =>
+        r.kind === 'automatic' ||
+        (r.kind === 'relative' && r.minutes === context.automaticMinutes),
+    )
   )
     reminders.push({ kind: 'automatic', id: context.automaticId });
   const task: Task = {

@@ -416,3 +416,28 @@ await test('a relative reminder subtracts elapsed minutes across the clock chang
     null,
   );
 });
+
+await test('a new task with a reminder at the automatic offset gets no automatic reminder', () => {
+  const at = { kind: 'relative' as const, id: 'at-due', minutes: 10 };
+  const create = (minutes: number) =>
+    createTask(
+      {
+        id: 'task',
+        occurrenceId: original,
+        title: 'Watch test',
+        position: 'a',
+        due: { date: '2026-12-10', time: '13:40' },
+        reminders: [{ ...at, minutes }],
+      },
+      { ...ctx, automaticMinutes: 10 },
+    );
+  const same = create(10);
+  assert.ok(same.kind === 'created');
+  assert.deepEqual(same.task.reminders, [at]);
+  const other = create(0);
+  assert.ok(other.kind === 'created');
+  assert.deepEqual(other.task.reminders, [
+    { ...at, minutes: 0 },
+    { id: ctx.automaticId, kind: 'automatic' },
+  ]);
+});

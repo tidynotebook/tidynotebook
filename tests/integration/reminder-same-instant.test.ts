@@ -228,4 +228,12 @@ await test('the upgrade keeps one open schedule for each instant of a task', asy
     (await openSchedules(duplicated)).map((schedule) => schedule.state),
     ['pending'],
   );
+  assert.deepEqual(
+    await sql.query(
+      `select has_function_privilege($1,'public.notesapp_compute_task_schedule(uuid,uuid,boolean,timestamptz)','EXECUTE') as runtime,
+        has_function_privilege('notesapp_worker','public.notesapp_compute_task_schedule(uuid,uuid,boolean,timestamptz)','EXECUTE') as worker`,
+      [decodeURIComponent(new URL(db.runtimeUrl).username)],
+    ),
+    [{ runtime: false, worker: false }],
+  );
 });
