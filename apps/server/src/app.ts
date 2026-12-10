@@ -1229,6 +1229,7 @@ async function composeApp(
     allowed: (accountIds, read) =>
       identity.usageAnalyticsAllowedAccounts(accountIds, read),
     logger: laterLogger(noticeLog),
+    appVersion: config.hostedPlanWriterIdentity.buildCommit,
   });
   opened.push(() => analytics.close());
   // The consent of an account to the current legal documents (record 0120).
