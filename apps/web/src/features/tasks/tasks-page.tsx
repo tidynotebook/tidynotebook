@@ -44,7 +44,6 @@ import {
   SectionHeading,
   Stack,
   TaskListIcon,
-  Toast,
 } from '@notesapp/ui';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useNow } from '../../shell/now.ts';
@@ -78,6 +77,11 @@ import type { EditAnchor, keepEditedRow } from './edit-anchor.ts';
 const editorModule = () => import('./editor.tsx');
 const TaskComposer = lazy(async () => ({
   default: (await editorModule()).TaskComposer,
+}));
+// A change message is rare, so the toast loads with the first one and stays
+// off the first screen of Tasks.
+const ChangeToast = lazy(async () => ({
+  default: (await import('./change-toast.ts')).ChangeToast,
 }));
 const TaskDetails = lazy(async () => ({
   default: (await import('./details.tsx')).TaskDetails,
@@ -931,10 +935,12 @@ function TaskListContent({
       />
       {editor}
       {changeMessage && (
-        <Toast
-          message={changeMessage.text}
-          onDismiss={() => setChangeMessage(null)}
-        />
+        <Suspense fallback={null}>
+          <ChangeToast
+            message={changeMessage.text}
+            onDismiss={() => setChangeMessage(null)}
+          />
+        </Suspense>
       )}
       {requestedTask && !localTask && verified && !selected && (
         <Notice
