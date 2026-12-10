@@ -9,7 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
-- Each page of the guide now gives search engines and link previews a description of what the page holds, from the summary of the guide index and the introduction of the page. Before, each description named only the reader of the page.
+- Each page of the guide now gives search engines and link previews a description of what the page holds, from the summary of the guide index and the introduction of the page. Before, each description named only the reader of the page. ([PR 927](https://github.com/tidynotebook/tidynotebook/pull/927))
 
 ## 0.38.5 - 2026-12-10
 
