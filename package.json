@@ -27,7 +27,6 @@
     "account:recover": "node apps/server/src/cli/recover-account.ts",
     "account:invite": "node apps/server/src/cli/invite-account.ts",
     "account:promote": "node apps/server/src/cli/promote-account.ts",
-    "analytics:pseudonym": "node apps/server/src/cli/analytics-pseudonym.ts",
     "start": "node apps/server/dist/main.js",
     "docs:build": "pnpm build",
     "docs:serve": "node apps/docs/src/serve.ts",
