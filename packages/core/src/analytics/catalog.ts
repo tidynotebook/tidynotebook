@@ -150,7 +150,8 @@ export const analyticsCatalog = {
     priority: 'p1',
     source: 'billing',
     owner: 'billing',
-    description: 'The billing service opened a checkout for a person.',
+    description:
+      'The billing service opened a checkout for a person. Billing does not send it when the browser sends Do Not Track or Global Privacy Control.',
     properties: { plan: paidPlans, interval: intervals },
   },
   'account.active': {
