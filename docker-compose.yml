@@ -77,8 +77,10 @@ services:
       NOTESAPP_MCP_ORIGIN: ${NOTESAPP_MCP_ORIGIN:-}
       NOTESAPP_LOG_LEVEL: ${NOTESAPP_LOG_LEVEL:-info}
       # An empty DSN keeps the optional Sentry adapter off, and the entry point
-      # then never loads it. The other two settings need the DSN.
+      # then never loads it. The trace rate needs the DSN. An empty web DSN
+      # keeps the browser error reports off. The environment needs one DSN.
       NOTESAPP_SENTRY_DSN: ${NOTESAPP_SENTRY_DSN:-}
+      NOTESAPP_SENTRY_WEB_DSN: ${NOTESAPP_SENTRY_WEB_DSN:-}
       NOTESAPP_SENTRY_ENVIRONMENT: ${NOTESAPP_SENTRY_ENVIRONMENT:-}
       NOTESAPP_SENTRY_TRACES_SAMPLE_RATE: ${NOTESAPP_SENTRY_TRACES_SAMPLE_RATE:-}
       NOTESAPP_MAX_BODY_BYTES: ${NOTESAPP_MAX_BODY_BYTES:-1048576}

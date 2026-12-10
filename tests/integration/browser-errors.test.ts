@@ -98,9 +98,9 @@ const sink = createBrowserErrorSink({
   attempts,
   send: async (url, init) => {
     forwarded.push({
-      url: String(url),
+      url: url instanceof Request ? url.url : url.toString(),
       auth: new Headers(init?.headers).get('x-sentry-auth') ?? '',
-      body: String(init?.body),
+      body: typeof init?.body === 'string' ? init.body : '',
     });
     return new Response(null, { status: 200 });
   },
@@ -185,16 +185,15 @@ await test('a report reaches the tracker with the kept fields only', async () =>
   assert.match(sent?.auth ?? '', /sentry_key=webkey/);
   const lines = (sent?.body ?? '').split('\n');
   assert.equal(lines.length, 3);
-  const event = JSON.parse(lines[2] ?? '{}');
-  assert.equal(event.event_id, item.id.replaceAll('-', ''));
-  assert.deepEqual(event.user, { id: accountId });
-  assert.equal(event.release, `core@${commit}`);
-  assert.equal(event.environment, 'test');
-  assert.equal(event.exception.values[0].value, '[removed]');
-  assert.equal(
-    event.request.headers['User-Agent'],
-    'Mozilla/5.0 Firefox/150.0',
-  );
+  const event: unknown = JSON.parse(lines[2] ?? '{}');
+  assert.partialDeepStrictEqual(event, {
+    event_id: item.id.replaceAll('-', ''),
+    user: { id: accountId },
+    release: `core@${commit}`,
+    environment: 'test',
+    exception: { values: [{ value: '[removed]' }] },
+    request: { headers: { 'User-Agent': 'Mozilla/5.0 Firefox/150.0' } },
+  });
   for (const secret of ['note text', email, 'secret', 'abc123'])
     assert.ok(!(sent?.body ?? '').includes(secret), secret);
 });

@@ -152,7 +152,7 @@ function harness(status = 200, retryAfter: string | null = null) {
     attempts: new AttemptCounters(),
     now: () => time,
     send: async (_url, init) => {
-      sent.push(String(init?.body));
+      sent.push(typeof init?.body === 'string' ? init.body : '');
       return new Response(null, {
         status,
         headers: retryAfter === null ? {} : { 'retry-after': retryAfter },
