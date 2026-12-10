@@ -729,7 +729,11 @@ and `SENTRY_URL`.
 
 ### Reminder delivery diagnostics
 
-The server commits the reminder schedule with the task write. Workers claim
+The server commits the reminder schedule with the task write. When two
+reminders of a task occurrence have the same time, for example an automatic
+reminder at the due time and a reminder 0 minutes before it, the schedule
+keeps one of them. A reminder that already sent its alert stays first, then an
+absolute reminder. Each device gets one alert for each time. Workers claim
 due deliveries with a 60-second lease. Each send has a 20-second timeout. A
 worker can take over after a lease expires. The attempt log marks an unfinished
 send as uncertain, because the provider might have received it.
