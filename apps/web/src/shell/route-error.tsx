@@ -15,7 +15,8 @@ import {
  * `lib/route-error.ts` decides the words, the second action and the log
  * fields, so this component only draws them: the title, one sentence, Reload
  * as the one primary action, and a link to the notes of the workspace when
- * that is another page. The failure goes to the log once for each error.
+ * that is another page. The failure goes to the log and to the error reports
+ * once for each error.
  */
 import { Component, useEffect, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
@@ -27,6 +28,7 @@ import {
   routeErrorScreen,
   type RouteErrorScope,
 } from '../lib/route-error.ts';
+import { reportCaughtError } from '../lib/error-reports-start.ts';
 import { webLogger } from '../logging.ts';
 import { useDocumentTitle } from './document-title.ts';
 import { StartupScreen } from './startup-screen.ts';
@@ -102,6 +104,7 @@ function RouteError({
 
   useEffect(() => {
     webLogger.emit('web.render_failed', routeErrorLog(scope, error));
+    reportCaughtError(error);
   }, [scope, error]);
 
   const actions = (

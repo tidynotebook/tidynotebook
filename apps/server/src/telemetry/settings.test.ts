@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
-import { readSentrySettings, SentrySettingsError } from './settings.ts';
+import {
+  readBrowserErrorSettings,
+  readSentrySettings,
+  SentrySettingsError,
+} from './settings.ts';
 
 const dsn = 'https://public@o1.ingest.de.sentry.io/42';
 
@@ -16,7 +20,34 @@ await test('a setting without a DSN is refused', () => {
     (error: unknown) =>
       error instanceof SentrySettingsError &&
       error.issues[0] ===
-        'NOTESAPP_SENTRY_ENVIRONMENT: set NOTESAPP_SENTRY_DSN too.',
+        'NOTESAPP_SENTRY_ENVIRONMENT: set NOTESAPP_SENTRY_DSN or NOTESAPP_SENTRY_WEB_DSN too.',
+  );
+});
+
+await test('the browser DSN alone names the environment of its reports', () => {
+  const settings = {
+    NOTESAPP_SENTRY_WEB_DSN: dsn,
+    NOTESAPP_SENTRY_ENVIRONMENT: 'staging',
+    NOTESAPP_BUILD_COMMIT: 'b'.repeat(40),
+  };
+  assert.equal(readSentrySettings(settings), null);
+  assert.deepEqual(readBrowserErrorSettings(settings), {
+    dsn,
+    environment: 'staging',
+    release: 'b'.repeat(40),
+  });
+  assert.equal(readBrowserErrorSettings({ NOTESAPP_SENTRY_WEB_DSN: '' }), null);
+});
+
+await test('a browser DSN that names no project is refused', () => {
+  assert.throws(
+    () =>
+      readBrowserErrorSettings({
+        NOTESAPP_SENTRY_WEB_DSN: 'https://public@o1.ingest.de.sentry.io/web',
+      }),
+    (error: unknown) =>
+      error instanceof SentrySettingsError &&
+      error.issues[0]?.startsWith('NOTESAPP_SENTRY_WEB_DSN:') === true,
   );
 });
 

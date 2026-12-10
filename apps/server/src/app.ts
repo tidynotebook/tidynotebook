@@ -1400,6 +1400,7 @@ async function composeApp(
         newAccount: config.accounts,
         analytics,
         turnstileSiteKey: config.turnstile?.siteKey ?? null,
+        errorReports: config.browserErrors !== null,
         open: {
           mail: signUpMail,
           origin: config.origin,

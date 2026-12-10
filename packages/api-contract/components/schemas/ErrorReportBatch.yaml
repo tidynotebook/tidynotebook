@@ -1,0 +1,38 @@
+type: object
+description: >-
+  A batch of browser error reports of the web application. The server keeps
+  a closed list of the fields of each report, drops the message of each
+  error, adds the account and the release itself, and sends the report to
+  the error tracker of the installation within its daily limits.
+additionalProperties: false
+required:
+  - kind
+  - events
+properties:
+  kind:
+    type: string
+    const: errors
+  events:
+    type: array
+    minItems: 1
+    maxItems: 10
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - event
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: >-
+            A random id that the client gives the report once. The server
+            drops a repeat of an id and sends the report under this id, so
+            a replay to another replica makes one report downstream.
+        event:
+          type: object
+          maxProperties: 32
+          description: >-
+            One error event of the browser error SDK. The server reads only
+            the fields that it keeps and drops every other one.

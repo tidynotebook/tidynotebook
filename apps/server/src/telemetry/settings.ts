@@ -19,7 +19,15 @@ export const sentryVariables = [
   'NOTESAPP_SENTRY_DSN',
   'NOTESAPP_SENTRY_ENVIRONMENT',
   'NOTESAPP_SENTRY_TRACES_SAMPLE_RATE',
+  'NOTESAPP_SENTRY_WEB_DSN',
 ] as const;
+
+/** The settings of the browser error reports, when the operator set a DSN. */
+export type BrowserErrorSettings = {
+  readonly dsn: string;
+  readonly environment: string | null;
+  readonly release: string | null;
+};
 
 /** The share of request traces that the adapter keeps by default. */
 export const defaultTracesSampleRate = 0.05;
@@ -67,26 +75,23 @@ export function readSentrySettings(
   const dsn = environment['NOTESAPP_SENTRY_DSN'];
   const name = environment['NOTESAPP_SENTRY_ENVIRONMENT'];
   const rate = environment['NOTESAPP_SENTRY_TRACES_SAMPLE_RATE'];
-  const commit = environment['NOTESAPP_BUILD_COMMIT'];
   const issues: string[] = [];
   if (!set(dsn)) {
-    for (const [variable, value] of [
-      ['NOTESAPP_SENTRY_ENVIRONMENT', name],
-      ['NOTESAPP_SENTRY_TRACES_SAMPLE_RATE', rate],
-    ] as const)
-      if (set(value)) issues.push(`${variable}: set NOTESAPP_SENTRY_DSN too.`);
+    if (set(name) && !set(environment['NOTESAPP_SENTRY_WEB_DSN']))
+      issues.push(
+        'NOTESAPP_SENTRY_ENVIRONMENT: set NOTESAPP_SENTRY_DSN or NOTESAPP_SENTRY_WEB_DSN too.',
+      );
+    if (set(rate))
+      issues.push(
+        'NOTESAPP_SENTRY_TRACES_SAMPLE_RATE: set NOTESAPP_SENTRY_DSN too.',
+      );
     if (issues.length > 0) throw new SentrySettingsError(issues);
     return null;
   }
   const parsedDsn = readDsn(dsn);
-  if (parsedDsn === null)
-    issues.push(
-      'NOTESAPP_SENTRY_DSN: name the DSN of a Sentry project, such as https://key@o1.ingest.de.sentry.io/2.',
-    );
-  if (set(name) && !/^[a-z0-9][a-z0-9-]{0,31}$/.test(name))
-    issues.push(
-      'NOTESAPP_SENTRY_ENVIRONMENT: use up to 32 lowercase letters, digits and hyphens.',
-    );
+  if (parsedDsn === null) issues.push(dsnIssue('NOTESAPP_SENTRY_DSN'));
+  const environmentIssue = readEnvironmentName(name);
+  if (environmentIssue !== null) issues.push(environmentIssue);
   const sampleRate = set(rate) ? Number(rate) : defaultTracesSampleRate;
   // Compose passes an unset variable as an empty value, so an empty rate is
   // the default rate.
@@ -100,6 +105,51 @@ export function readSentrySettings(
     dsn: parsedDsn,
     environment: set(name) ? name : null,
     tracesSampleRate: sampleRate,
-    release: set(commit) && /^[a-f0-9]{40}$/.test(commit) ? commit : null,
+    release: buildRelease(environment),
+  };
+}
+
+function dsnIssue(variable: string): string {
+  return `${variable}: name the DSN of a Sentry project, such as https://key@o1.ingest.de.sentry.io/2.`;
+}
+
+function readEnvironmentName(name: string | undefined): string | null {
+  return set(name) && !/^[a-z0-9][a-z0-9-]{0,31}$/.test(name)
+    ? 'NOTESAPP_SENTRY_ENVIRONMENT: use up to 32 lowercase letters, digits and hyphens.'
+    : null;
+}
+
+/** The commit of the build, which names the release of both adapters. */
+function buildRelease(
+  environment: Readonly<Record<string, string | undefined>>,
+): string | null {
+  const commit = environment['NOTESAPP_BUILD_COMMIT'];
+  return set(commit) && /^[a-f0-9]{40}$/.test(commit) ? commit : null;
+}
+
+/**
+ * Reads the settings of the browser error reports, or `null` when
+ * `NOTESAPP_SENTRY_WEB_DSN` is empty.
+ *
+ * The browser project has its own DSN, so the browser reports can be on
+ * while the server sends nothing, and the other way around.
+ */
+export function readBrowserErrorSettings(
+  environment: Readonly<Record<string, string | undefined>>,
+): BrowserErrorSettings | null {
+  const dsn = environment['NOTESAPP_SENTRY_WEB_DSN'];
+  if (!set(dsn)) return null;
+  const name = environment['NOTESAPP_SENTRY_ENVIRONMENT'];
+  const parsedDsn = readDsn(dsn);
+  const issues = [
+    ...(parsedDsn === null ? [dsnIssue('NOTESAPP_SENTRY_WEB_DSN')] : []),
+    ...[readEnvironmentName(name)].filter((issue) => issue !== null),
+  ];
+  if (issues.length > 0 || parsedDsn === null)
+    throw new SentrySettingsError(issues);
+  return {
+    dsn: parsedDsn,
+    environment: set(name) ? name : null,
+    release: buildRelease(environment),
   };
 }

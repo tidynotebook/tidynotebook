@@ -21,6 +21,7 @@ get:
               - legalDocuments
               - analytics
               - turnstileSiteKey
+              - errorReports
             properties:
               newAccountTrialSeconds:
                 oneOf:
@@ -73,6 +74,13 @@ get:
                 description: >-
                   The product analytics policy that the browser follows, or
                   null when the operator did not turn analytics on.
+              errorReports:
+                type: boolean
+                readOnly: true
+                description: >-
+                  Whether the browser sends its error reports to this server
+                  in `errors` ingest batches. It is true only when the
+                  operator set `NOTESAPP_SENTRY_WEB_DSN`.
     '400':
       $ref: '../components/responses/BadRequest.yaml'
     '429':

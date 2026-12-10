@@ -1230,6 +1230,25 @@ export type EmptyTaskTrashInput = {
 export type EntityTagCondition = string;
 
 /**
+ * A batch of browser error reports of the web application. The server keeps a closed list of the fields of each report, drops the message of each error, adds the account and the release itself, and sends the report to the error tracker of the installation within its daily limits.
+ */
+export type ErrorReportBatch = {
+    kind: 'errors';
+    events: Array<{
+        /**
+         * A random id that the client gives the report once. The server drops a repeat of an id and sends the report under this id, so a replay to another replica makes one report downstream.
+         */
+        id: string;
+        /**
+         * One error event of the browser error SDK. The server reads only the fields that it keeps and drops every other one.
+         */
+        event: {
+            [key: string]: unknown;
+        };
+    }>;
+};
+
+/**
  * The accepted head that the client saw for each file of the changeset, keyed by file identifier. The value null states that the file must not exist in accepted state, which is the precondition of a new file. Every file that the changeset changes needs an entry, and an entry for a file that it does not change is refused. The limit below is a coarse bound that protects the parser; the rule that a changeset may change at most 1000 files is applied by the workspace and answers 422.
  */
 export type ExpectedHeads = {
@@ -8423,9 +8442,9 @@ export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
 
 export type IngestClientBatchData = {
     /**
-     * One typed batch. `analytics` is the only kind now. A new kind becomes one more member of a `oneOf` that `kind` tells apart.
+     * One typed batch. `kind` tells the members of the `oneOf` apart, and a new kind becomes one more member.
      */
-    body: AnalyticsBatch;
+    body: AnalyticsBatch | ErrorReportBatch;
     headers?: {
         /**
          * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
@@ -10543,6 +10562,10 @@ export type GetSetupStatusResponses = {
          * The product analytics policy that the browser follows, or null when the operator did not turn analytics on.
          */
         analytics: AnalyticsPolicy | null;
+        /**
+         * Whether the browser sends its error reports to this server in `errors` ingest batches. It is true only when the operator set `NOTESAPP_SENTRY_WEB_DSN`.
+         */
+        readonly errorReports: boolean;
     };
 };
 

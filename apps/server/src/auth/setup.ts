@@ -100,6 +100,8 @@ export type SetupDependencies = {
    * has no Turnstile check (record 0261).
    */
   readonly turnstileSiteKey: string | null;
+  /** Whether the browser sends its error reports to the ingest. */
+  readonly errorReports: boolean;
 };
 
 /** Builds the public operations that make an account. */
@@ -169,6 +171,7 @@ export function createSetupHandlers(
         passwordReset: await dependencies.open.mail.available(),
         legalDocuments: await dependencies.open.documents(),
         turnstileSiteKey: dependencies.turnstileSiteKey,
+        errorReports: dependencies.errorReports,
         analytics:
           analytics.policy === null
             ? null

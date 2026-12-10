@@ -7,9 +7,11 @@ post:
     `analytics` batch holds product analytics events: the server checks each
     event against the analytics catalog, drops an event that the catalog does
     not hold, that the installation turned off, or that the account or the
-    browser refused, and sends the rest to the sink of the installation. The
-    operation answers 404 when the operator did not turn on the kind of the
-    batch.
+    browser refused, and sends the rest to the sink of the installation. An
+    `errors` batch holds browser error reports: the server keeps a closed
+    list of fields of each report and sends it to the error tracker of the
+    installation within a daily limit. The operation answers 404 when the
+    operator did not turn on the kind of the batch.
   tags:
     - accounts
   security:
@@ -21,12 +23,14 @@ post:
   requestBody:
     required: true
     description: >-
-      One typed batch. `analytics` is the only kind now. A new kind becomes
-      one more member of a `oneOf` that `kind` tells apart.
+      One typed batch. `kind` tells the members of the `oneOf` apart, and a
+      new kind becomes one more member.
     content:
       application/json:
         schema:
-          $ref: '../components/schemas/AnalyticsBatch.yaml'
+          oneOf:
+            - $ref: '../components/schemas/AnalyticsBatch.yaml'
+            - $ref: '../components/schemas/ErrorReportBatch.yaml'
   responses:
     '202':
       description: >-

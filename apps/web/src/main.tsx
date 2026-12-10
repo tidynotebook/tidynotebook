@@ -16,12 +16,19 @@ import { registerServiceWorker } from './pwa/lifecycle.ts';
 import { startSyncTab } from './pwa/sync-tab.ts';
 import './tailwind.css';
 import { removeRetiredWritingTips } from './lib/retired-writing-tips.ts';
+import { scheduleErrorReports } from './lib/error-reports-start.ts';
 
 trackFocusInput(document);
 installTooltips();
 removeRetiredWritingTips();
 configureClient(window.location.origin, undefined);
 const initialAccount = getAccount();
+scheduleErrorReports(
+  initialAccount.then(
+    ({ data }) => data !== undefined,
+    () => false,
+  ),
+);
 registerServiceWorker();
 
 const root = document.getElementById('root');

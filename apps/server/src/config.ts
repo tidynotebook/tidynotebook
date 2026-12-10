@@ -7,8 +7,10 @@
  * falling back to a default that a deployment did not choose.
  */
 import {
+  readBrowserErrorSettings,
   readSentrySettings,
   SentrySettingsError,
+  type BrowserErrorSettings,
   sentryVariables,
 } from './telemetry/settings.ts';
 import {
@@ -302,6 +304,12 @@ export type ServerConfig = {
    * (record 0261). It is off unless `NOTESAPP_SIGNUP_TURNSTILE` is `on`.
    */
   readonly turnstile: TurnstileConfig | null;
+  /**
+   * The browser error reports, or `null` when `NOTESAPP_SENTRY_WEB_DSN` is
+   * empty. The browser sends each report to the ingest of this server, which
+   * sends it on to this DSN.
+   */
+  readonly browserErrors: BrowserErrorSettings | null;
   readonly disableScheduledAccountRemoval: boolean;
   /**
    * The terms and the privacy notice of the installation, or `null` for
@@ -930,8 +938,10 @@ export function loadServerConfig(
   // The adapter read these settings before the server loaded. Reading them
   // again keeps one refusal for a wrong value, also in a process that did
   // not preload the adapter.
+  let browserErrors: BrowserErrorSettings | null;
   try {
     readSentrySettings(environment);
+    browserErrors = readBrowserErrorSettings(environment);
   } catch (error) {
     if (error instanceof SentrySettingsError)
       throw new ConfigError(error.issues);
@@ -1145,6 +1155,7 @@ export function loadServerConfig(
       raw.NOTESAPP_DISABLE_SCHEDULED_ACCOUNT_REMOVAL === 'true',
     breachCheck: raw.NOTESAPP_BREACH_CHECK !== 'off',
     turnstile: turnstile.config,
+    browserErrors,
     operatorToken,
     hostedPlanWriterIdentity: {
       replicaId: hostedWriterIdentifier(environment['RAILWAY_REPLICA_ID']),

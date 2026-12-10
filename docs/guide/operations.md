@@ -689,6 +689,37 @@ exports that are still pending.
 The server makes its own trace sampling decision. A trace header from a
 client does not change it. The health and readiness probes are never traced.
 
+### Browser error reports
+
+The browser sends no error report until you set `NOTESAPP_SENTRY_WEB_DSN`.
+Use a Sentry project of its own for the browser, such as a JavaScript
+project. With a DSN, a signed-in browser loads the error reporter after the
+first paint and sends each uncaught error, and each error that a page
+boundary shows, to `POST /api/ingest` of this server. The browser never
+connects to Sentry. The server sends each report to the project of the DSN.
+See [record 0263](../decisions/0263-browser-error-reports-go-through-the-ingest.md).
+
+A report holds the error type, the stack, the page path as a template such
+as `/w/:id/notes/:id`, the user agent, the release and the environment. The
+user of a report is the account identifier only. A report holds no error
+message, no query, no request body, no breadcrumb, no client address and no
+note text. Do Not Track and Global Privacy Control do not stop the reports,
+because a report is not tracking. State the reports in your privacy notice.
+
+The server sends at most 10 browser reports in one hour and 60 in one day
+for the whole installation, and 10 in one day for one account. Every
+replica shares these limits. A fault that never stops uses at most 1,800
+errors in a month of 30 days. One page sends at most 3 reports of one error
+and 10 in all.
+
+The release of a report is `core@` and the build commit. To resolve a stack
+to the source, upload the hidden source maps of the image to the browser
+project for that release before the image serves. The server does not serve
+them. `tools/upload-source-maps.mjs` copies the maps out of an image and
+uploads them with the Sentry CLI. It reads `SENTRY_AUTH_TOKEN`,
+`AMD64_DIGEST`, `SOURCE_SHA`, and optionally `SENTRY_ORG`, `SENTRY_PROJECT`
+and `SENTRY_URL`.
+
 ### Reminder delivery diagnostics
 
 The server commits the reminder schedule with the task write. Workers claim
