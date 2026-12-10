@@ -184,9 +184,15 @@ export function scrubSpanName(
   return redactText(name);
 }
 
+// The release is `core@` and the 40-character build commit. The
+// long-secret rule of `redactText` would replace the commit, so a value of
+// exactly this form stays, and any other value is redacted as usual.
+const releaseValue = /^core@[0-9a-f]{40}$/;
+
 function scrubAttribute(name: string, value: unknown): unknown {
   if (typeof value !== 'string') return value;
   if (name === 'http.route') return value;
+  if (name === 'sentry.release' && releaseValue.test(value)) return value;
   if (name === 'url') return templatePath(value) ?? removedMessage;
   if (name === 'sentry.segment.name') return scrubSpanName(value);
   if (queryTextAttributes.has(name)) return scrubQueryText(value);

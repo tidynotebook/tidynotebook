@@ -99,6 +99,23 @@ await test('an event without a route keeps the method of its request only', () =
   );
 });
 
+await test('the release attribute keeps its build commit', () => {
+  const release = `core@${'0123456789abcdef'.repeat(2)}01234567`;
+  assert.deepEqual(scrubAttributes({ 'sentry.release': release }), {
+    'sentry.release': release,
+  });
+  assert.deepEqual(
+    scrubAttributes({
+      'sentry.release': { value: release, type: 'string' },
+    }),
+    { 'sentry.release': { value: release, type: 'string' } },
+  );
+  assert.deepEqual(
+    scrubAttributes({ 'sentry.release': `${release} ${'a'.repeat(40)}` }),
+    { 'sentry.release': 'core@[redacted] [redacted]' },
+  );
+});
+
 await test('span attributes keep the listed names only', () => {
   assert.deepEqual(
     scrubAttributes({
