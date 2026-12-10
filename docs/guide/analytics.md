@@ -67,6 +67,25 @@ Each account has a setting that stops all of its events. A browser that
 sends Do Not Track or Global Privacy Control sends no event either. The
 server checks both before it sends an event.
 
+## Find the events of one account
+
+An event names its account by a pseudonym, never by the account id. The
+pseudonym is the HMAC-SHA256 of `account:` and the account id, with the
+pseudonym key, in base64url. The analytics service shows it as the distinct
+id. To find the events of one account, get its pseudonym inside the
+application container:
+
+```bash
+docker compose exec app node server/dist/cli/analytics-pseudonym.js --account 00000000-0000-4000-8000-000000000000
+```
+
+The command reads the pseudonym key and does not open the database. It cannot
+turn a pseudonym back into an account. A new pseudonym key gives each account
+a new pseudonym, so events from before a key change have the old one.
+
+The server log names the account id itself as `account.id`, and an error
+report names it as the user id. Search them with the account id.
+
 ## Events
 
 The source `billing` is the hosted billing service. A self-hosted

@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- The command `server/dist/cli/analytics-pseudonym.js --account <account ID>` prints the analytics pseudonym of one account, so an operator can find the product events of that account. It reads the pseudonym key and does not open the database. ([PR 922](https://github.com/tidynotebook/tidynotebook/pull/922))
+
 ### Fixed
 
 - Each product analytics event now names the build commit of the server as `app_version`, so a report can split events by release. The value is the same as the Sentry release. ([PR 921](https://github.com/tidynotebook/tidynotebook/pull/921))
