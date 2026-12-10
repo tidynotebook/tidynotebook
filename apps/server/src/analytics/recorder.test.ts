@@ -92,7 +92,7 @@ await test('a captured event leaves with a pseudonym and catalog facts', async (
     feature: 'tasks',
     priority: 'p1',
     source: 'server',
-    catalog_version: 1,
+    catalog_version: 2,
   });
   await recorder.close();
 });
@@ -644,7 +644,7 @@ await test('a billing event leaves with the core pseudonym, its fact time and a 
     feature: 'billing',
     priority: 'p0',
     source: 'billing',
-    catalog_version: 1,
+    catalog_version: 2,
   });
   await first.recorder.close();
   await second.recorder.close();

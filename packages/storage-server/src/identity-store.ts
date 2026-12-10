@@ -454,6 +454,11 @@ export type IdentityStoreHandle = CollaborationStore &
     /** Persist expired trials without a session. Repeated runs change nothing. */
     expireTrials(): Promise<number>;
     /**
+     * Ends each trial that expired, as `expireTrials` does, and answers the
+     * accounts whose trial this call ended.
+     */
+    expireTrialAccounts(): Promise<readonly string[]>;
+    /**
      * The workspaces that one notice stream may still hear about, or `null`
      * when its session ended or expired, or no longer serves an enabled
      * account (record 0129). Nothing caches the answer.
@@ -1913,11 +1918,15 @@ export function openIdentityStore(
     },
 
     async expireTrials(): Promise<number> {
+      return (await this.expireTrialAccounts()).length;
+    },
+
+    async expireTrialAccounts(): Promise<readonly string[]> {
       return asOperator(async (client) => {
-        const result = await client.query<{ expired: number }>(
-          'select notesapp_expire_account_trials() as expired',
+        const result = await client.query<{ ended: string[] | null }>(
+          'select notesapp_expire_account_trials_listed() as ended',
         );
-        return result.rows[0]?.expired ?? 0;
+        return result.rows[0]?.ended ?? [];
       });
     },
 

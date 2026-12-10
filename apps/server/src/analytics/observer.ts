@@ -4,7 +4,7 @@
  */
 import type { FastifyRequest } from 'fastify';
 import type { OperationId } from '@notesapp/api-contract';
-import { analyticsToolNames } from '@notesapp/core';
+import { analyticsToolNames, type AssistantProvider } from '@notesapp/core';
 import { requestActor, type ResolvedActor } from '../auth/actor.ts';
 import type { HandlerResult, OperationObserver } from '../plugins/register.ts';
 import type { ToolCallListener } from '../mcp/protocol.ts';
@@ -144,6 +144,25 @@ export function signInReporter(
       (accountId) => {
         if (accountId !== null)
           analytics.capture({ accountId }, 'account.signed_in', {});
+      },
+      () => undefined,
+    );
+  };
+}
+
+/** Reports `assistant.connected` for a new approval of an assistant app. */
+export function assistantConnectedReporter(
+  analytics: Analytics,
+  identity: { sessionAccount(authUserId: string): Promise<string | null> },
+): (authUserId: string, provider: AssistantProvider, headers: Headers) => void {
+  return (authUserId, provider, headers) => {
+    if (analytics.policy === null || asksNotToTrack(headers)) return;
+    identity.sessionAccount(authUserId).then(
+      (accountId) => {
+        if (accountId !== null)
+          analytics.capture({ accountId }, 'assistant.connected', {
+            provider,
+          });
       },
       () => undefined,
     );

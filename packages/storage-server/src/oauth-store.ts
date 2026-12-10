@@ -90,6 +90,34 @@ export async function oauthGrantRoom(
   return row !== undefined && oauthGrantCountAllowed(row.count, row.existing);
 }
 
+/**
+ * Whether the person already gave this client consent, and the redirect
+ * addresses that the client registered. The consent transaction reads it
+ * under its lock, so two approvals of one new pair see one new pair.
+ */
+export async function oauthConsentFacts(
+  client: pg.PoolClient,
+  clientId: string,
+  userId: string,
+): Promise<{
+  readonly existing: boolean;
+  readonly redirectUris: readonly string[];
+}> {
+  const rows = await client.query<{
+    existing: boolean;
+    redirect_uris: string[] | null;
+  }>(
+    `select exists(select 1 from auth_oauth_consent where client_id = $1 and user_id = $2) as existing,
+      (select redirect_uris from auth_oauth_client where client_id = $1) as redirect_uris`,
+    [clientId, userId],
+  );
+  const row = rows.rows[0];
+  return {
+    existing: row?.existing === true,
+    redirectUris: row?.redirect_uris ?? [],
+  };
+}
+
 /** Consent uses stored client metadata. It never fetches a missing client. */
 export async function oauthConsentClientExists(
   client: pg.PoolClient,

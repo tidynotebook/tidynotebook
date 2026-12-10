@@ -395,6 +395,7 @@ export function createHandlers(
       openAddress: (sealed) => seal.open(sealed),
       verifyPassword:
         dependencies.verifyPassword ?? (() => Promise.resolve(false)),
+      analytics,
       ...(dependencies.legalChanged === undefined
         ? {}
         : { legalChanged: dependencies.legalChanged }),

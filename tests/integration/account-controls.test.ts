@@ -998,7 +998,10 @@ for (const ground of ['open', 'invitation'] as const) {
       } finally {
         await member.close();
       }
-      assert.equal(await identity.expireTrials(), 1);
+      assert.deepEqual(await identity.expireTrialAccounts(), [
+        request.accountId,
+      ]);
+      assert.deepEqual(await identity.expireTrialAccounts(), []);
       assert.equal(await identity.expireTrials(), 0);
       const expired = await storedControls(request.accountId);
       assert.equal(expired.standing, 'locked');

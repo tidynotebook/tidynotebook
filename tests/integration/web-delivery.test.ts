@@ -83,6 +83,8 @@ function shellOf(origin: string): string {
 }
 
 /** Writes a build directory that looks like the emitted one. */
+const robotsBody = 'User-agent: *\nDisallow: /api/\n';
+
 async function writeBuild(): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), 'notesapp-web-dist-'));
   await mkdir(join(directory, 'assets'), { recursive: true });
@@ -107,6 +109,7 @@ async function writeBuild(): Promise<string> {
     'utf8',
   );
   await writeFile(join(directory, 'service-worker.js'), workerBody, 'utf8');
+  await writeFile(join(directory, 'robots.txt'), robotsBody, 'utf8');
   // The build writes a hidden source map next to each chunk. It reaches the
   // image, so the server must refuse to serve it.
   await writeFile(
@@ -209,6 +212,7 @@ await test('the shell names its inline script by hash and forbids inline script'
     assert.match(policy, /frame-ancestors 'none'/);
     assert.equal(answer.headers['cache-control'], 'no-cache');
     assert.equal(answer.headers['x-frame-options'], 'DENY');
+    assert.equal(answer.headers['x-robots-tag'], 'noindex, nofollow');
   } finally {
     await server.close();
     await rm(directory, { recursive: true, force: true });
@@ -424,6 +428,26 @@ await test('the framed diagram document may be framed by the shell only', async 
     assert.match(policy, /^sandbox allow-scripts; /);
     assert.match(policy, /script-src 'self' 'unsafe-inline'/);
     assert.equal(answer.headers['x-frame-options'], 'SAMEORIGIN');
+  } finally {
+    await server.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+await test('robots.txt is plain text and the shell is not indexed', async () => {
+  const directory = await writeBuild();
+  const server = await startTestServer({ webDist: directory });
+  try {
+    const robots = await server.app.inject({
+      method: 'GET',
+      url: '/robots.txt',
+    });
+    assert.equal(robots.statusCode, 200);
+    assert.equal(robots.headers['content-type'], 'text/plain; charset=utf-8');
+    assert.equal(robots.body, robotsBody);
+    assert.equal(robots.headers['x-robots-tag'], undefined);
+    const login = await server.app.inject({ method: 'GET', url: '/login' });
+    assert.equal(login.headers['x-robots-tag'], 'noindex, nofollow');
   } finally {
     await server.close();
     await rm(directory, { recursive: true, force: true });

@@ -7,23 +7,74 @@
  * enabled administrator again, from a shell.
  */
 import process from 'node:process';
-import { openIdentityStore } from '@notesapp/storage-server';
+import { controlsEndedTrial, usageMonth } from '@notesapp/core';
+import { createLogger } from '@notesapp/logging';
+import {
+  openIdentityStore,
+  type IdentityStoreHandle,
+} from '@notesapp/storage-server';
+import { createAnalytics } from '../analytics/index.ts';
+import type { Analytics } from '../analytics/recorder.ts';
+import { recordTrialEnded } from '../analytics/trial-end.ts';
 import type { ServerConfig } from '../config.ts';
 import { loadProtectedEnvironment, loadServerConfig } from '../config.ts';
 import { readArgument } from './prompt.ts';
 
-/** Makes the account of one address an enabled administrator. */
+/** The trial facts of the account of one address, or `null`. */
+function trialOf(identity: IdentityStoreHandle, email: string) {
+  return identity.operator(async (tx) => {
+    const accountId = await tx.findAccount(email);
+    if (accountId === null) return null;
+    return (await tx.account(accountId, usageMonth(new Date())))?.controls;
+  });
+}
+
+/** The recorder of the configuration. Its log records go to stderr. */
+function cliAnalytics(
+  config: ServerConfig,
+  identity: IdentityStoreHandle,
+): Analytics {
+  return createAnalytics(config.analytics, {
+    allowed: (accountIds, read) =>
+      identity.usageAnalyticsAllowedAccounts(accountIds, read),
+    logger: createLogger({
+      write: (record) => {
+        process.stderr.write(`${JSON.stringify(record)}\n`);
+      },
+    }),
+    appVersion: config.hostedPlanWriterIdentity.buildCommit,
+  });
+}
+
+/**
+ * Makes the account of one address an enabled administrator. A promotion
+ * ends an open trial, so it sends `trial.ended` before the command stops.
+ */
 export async function promoteAccount(input: {
   readonly config: ServerConfig;
   readonly email: string;
+  /** A test passes its own recorder. */
+  readonly analytics?: Analytics;
 }): Promise<string> {
   const identity = openIdentityStore(input.config.databaseUrl, { poolSize: 1 });
+  const analytics = input.analytics ?? cliAnalytics(input.config, identity);
   try {
+    const before = await trialOf(identity, input.email);
     const promoted = await identity.operatorPromote(input.email);
     if (promoted === null)
       throw new Error('Tidy Notebook: no account uses that address.');
+    const after = await trialOf(identity, input.email);
+    if (
+      before !== null &&
+      before !== undefined &&
+      after !== null &&
+      after !== undefined &&
+      controlsEndedTrial(before, after)
+    )
+      recordTrialEnded(analytics, promoted, 'operator');
     return promoted;
   } finally {
+    await analytics.close();
     await identity.close();
   }
 }
