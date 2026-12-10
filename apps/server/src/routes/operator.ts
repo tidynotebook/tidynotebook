@@ -24,6 +24,7 @@ import {
   type OperatorStore,
 } from '@notesapp/core';
 import { secretDigest } from '../auth/publication-secrets.ts';
+import type { Analytics } from '../analytics/recorder.ts';
 import type { ServerConfig } from '../config.ts';
 import {
   noContent,
@@ -43,6 +44,8 @@ export type OperatorDependencies = {
   readonly store: OperatorStore;
   readonly identity: ServerConfig['hostedPlanWriterIdentity'];
   readonly clock: () => Date;
+  /** Hears a billing write that ended a trial. Absent means analytics is off. */
+  readonly analytics?: Pick<Analytics, 'record'>;
 };
 
 /** The public shape of one account for the operator. */
@@ -188,11 +191,12 @@ export function createOperatorHandlers(
         throw new RequestContractError('body', [
           { path: '/', message: 'name the source and controls revisions' },
         ]);
+      const accountId = readParameter(request, 'accountId');
       return accountAnswer(
         unwrapDomain(
           await setOperatorHostedPlan(
             store,
-            readParameter(request, 'accountId'),
+            accountId,
             controlsChangeOf(controls),
             {
               sourceRevision,
@@ -201,6 +205,13 @@ export function createOperatorHandlers(
             },
             Object.keys(controls).length > 1,
             clock(),
+            (converted) => {
+              dependencies.analytics?.record(
+                { accountId },
+                { name: 'trial.ended', properties: { converted } },
+                'trial.ended',
+              );
+            },
           ),
         ),
       );

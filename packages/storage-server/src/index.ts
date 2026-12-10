@@ -203,6 +203,7 @@ export {
   oauthConsentTransaction,
   oauthConsentClientExists,
   oauthGrantRoom,
+  oauthConsentFacts,
   isOAuthGrantLimit,
   oauthStatementTimeoutMs,
   resolveOAuthToken,

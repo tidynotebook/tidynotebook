@@ -14,6 +14,7 @@ import { fail, ok, type Result } from '../files/model.ts';
 import type { Actor } from './actor.ts';
 import {
   applyControlsChange,
+  controlsEndedTrial,
   controlsFitRole,
   type AccountControls,
   type ControlsChange,
@@ -277,42 +278,57 @@ export function releaseOperatorHostedPlanWriter(
   });
 }
 
-export function setOperatorHostedPlan(
+/**
+ * Writes the plan that the billing service shows, and its controls when the
+ * change names them. `onTrialEnded` hears a write that ended an open trial,
+ * after the write is stored, with whether the account stays active.
+ */
+export async function setOperatorHostedPlan(
   store: OperatorStore,
   accountId: string,
   change: ControlsChange,
   display: HostedPlanWrite,
   changesControls: boolean,
   now: Date,
+  onTrialEnded?: (converted: boolean) => void,
 ): Promise<Result<OperatorAccountRecord>> {
-  return store.operator(async (tx) => {
-    if ((await tx.acceptsHostedPlanWriter?.(display.writerEpoch)) === false)
-      return fail('hosted_plan_writer_fenced');
-    const month = usageMonth(now);
-    const found = await tx.account(accountId, month);
-    if (found === null || tx.setHostedPlan === undefined)
-      return fail('not_found');
-    if (found.role !== 'member' || found.state !== 'enabled')
-      return fail('forbidden');
-    if (found.controls.revision !== change.revision)
-      return fail('controls_changed');
-    const next = changesControls
-      ? applyControlsChange(found.controls, change)
-      : ok(null);
-    if (!next.ok) return fail(next.error.code);
-    const written = await tx.setHostedPlan(
-      accountId,
-      change.revision,
-      display,
-      next.value,
-    );
-    if (written === 'missing') return fail('not_found');
-    if (written === 'writer_fenced') return fail('hosted_plan_writer_fenced');
-    if (written === 'changed') return fail('controls_changed');
-    if (written === 'scheduled_removal_disabled') return fail(written);
-    const after = await tx.account(accountId, month);
-    return after === null ? fail('not_found') : ok(after);
-  });
+  let trialEnded = false;
+  const result = await store.operator<Result<OperatorAccountRecord>>(
+    async (tx) => {
+      trialEnded = false;
+      if ((await tx.acceptsHostedPlanWriter?.(display.writerEpoch)) === false)
+        return fail('hosted_plan_writer_fenced');
+      const month = usageMonth(now);
+      const found = await tx.account(accountId, month);
+      if (found === null || tx.setHostedPlan === undefined)
+        return fail('not_found');
+      if (found.role !== 'member' || found.state !== 'enabled')
+        return fail('forbidden');
+      if (found.controls.revision !== change.revision)
+        return fail('controls_changed');
+      const next = changesControls
+        ? applyControlsChange(found.controls, change)
+        : ok(null);
+      if (!next.ok) return fail(next.error.code);
+      const written = await tx.setHostedPlan(
+        accountId,
+        change.revision,
+        display,
+        next.value,
+      );
+      if (written === 'missing') return fail('not_found');
+      if (written === 'writer_fenced') return fail('hosted_plan_writer_fenced');
+      if (written === 'changed') return fail('controls_changed');
+      if (written === 'scheduled_removal_disabled') return fail(written);
+      const after = await tx.account(accountId, month);
+      if (after === null) return fail<OperatorAccountRecord>('not_found');
+      trialEnded = controlsEndedTrial(found.controls, after.controls);
+      return ok(after);
+    },
+  );
+  if (result.ok && trialEnded)
+    onTrialEnded?.(result.value.controls.standing === 'active');
+  return result;
 }
 
 /** Removes one account through the removal of record 0111. */

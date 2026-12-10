@@ -18,13 +18,18 @@ import {
   serveMcp,
   type ConnectedApp,
 } from '@notesapp/api-client';
-import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
+import {
+  analyticsOffRecorder,
+  bootstrapOwner,
+  createApp,
+  loadServerConfig,
+} from '@notesapp/server';
 import {
   openPool,
   resolveOAuthToken,
   oauthRequestTransaction,
 } from '@notesapp/storage-server';
-import { maxOAuthGrants } from '@notesapp/core';
+import { defaultAnalyticsPolicy, maxOAuthGrants } from '@notesapp/core';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 import { testEnvironment } from './support/server.ts';
 import { signInForSetup } from './support/session.ts';
@@ -53,9 +58,18 @@ await bootstrapOwner({
   name: 'Apps owner',
   password: 'connected-apps-owner-password',
 });
+const connectedEvents: { accountId: string; properties: unknown }[] = [];
 const app = await createApp(config, {
   oauthFetch: () => {
     throw new Error('Consent must use stored client metadata.');
+  },
+  analytics: {
+    ...analyticsOffRecorder,
+    policy: defaultAnalyticsPolicy,
+    capture: (context, name, properties) => {
+      if (name === 'assistant.connected')
+        connectedEvents.push({ accountId: context.accountId, properties });
+    },
   },
 });
 const replica = await createApp(config);
@@ -825,6 +839,22 @@ await test('MCP off hides Settings and answers 404 before authentication', async
     configureClient(baseUrl, undefined);
     await off.close();
   }
+});
+
+await test('a first approval of an app reports one connected assistant, and a repeat approval none', async () => {
+  const person = await newPerson();
+  const clientId = await newClient();
+  connectedEvents.length = 0;
+  await connect(person, clientId);
+  await connect(person, clientId);
+  for (
+    const giveUp = Date.now() + 5_000;
+    connectedEvents.length === 0 && Date.now() < giveUp;
+  )
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(connectedEvents, [
+    { accountId: person.accountId, properties: { provider: 'other' } },
+  ]);
 });
 
 await test('the served Settings bundle includes the connected app controls', async () => {

@@ -103,6 +103,7 @@ export {
 } from './identity/locked.ts';
 export {
   applyControlsChange,
+  controlsEndedTrial,
   controlsFitRole,
   accountPlanMessages,
   controlStandings,
@@ -717,6 +718,7 @@ export type {
 } from './usage/meter.ts';
 export { createUsageMeter, maxKeptSubjects } from './usage/meter.ts';
 export {
+  assistantProviderOf,
   maxOAuthClients,
   maxOAuthGrants,
   oauthGrantCountAllowed,
@@ -735,6 +737,7 @@ export {
   oauthUnusedClientDays,
 } from './identity/oauth.ts';
 export type {
+  AssistantProvider,
   OAuthClientIdentity,
   OAuthRedirectAddress,
 } from './identity/oauth.ts';

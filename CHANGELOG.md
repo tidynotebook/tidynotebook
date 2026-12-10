@@ -7,6 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- The server now sends the product analytics event `trial.ended`. The hourly trial sweep sends it with `converted` false for each trial that it ends. A billing write that ends an open trial sends it with `converted` true when the account stays active. Migration 0079 (schema 80) lets the sweep name the accounts whose trial it ended.
+- The server now sends the product analytics event `assistant.connected` when a person gives a new assistant app access through the MCP authorization. The `provider` is `claude` or `chatgpt` only when the client identity or all of its redirect addresses belong to that provider, and `other` in all other cases. A repeat approval of the same app sends no event.
+
 ## 0.38.5 - 2026-12-10
 
 ### Added
