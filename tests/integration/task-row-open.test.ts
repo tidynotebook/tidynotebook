@@ -4,7 +4,7 @@ import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
 import { createTask } from '@notesapp/core';
 
-await test('a press on a row opens its editor, and a press on its own controls does not', async () => {
+await test('a click on a row selects it, a double click or a double tap edits it, and a press on its own controls does neither', async () => {
   const browser = new Window({ url: 'http://localhost/' });
   const values = {
     window: browser,
@@ -61,9 +61,9 @@ await test('a press on a row opens its editor, and a press on its own controls d
         calls.push('complete');
         return Promise.resolve(true);
       },
-      open: (_task: unknown, _row: unknown, touch: boolean) =>
-        calls.push(touch ? 'open by touch' : 'open'),
-      edit: () => calls.push('edit'),
+      select: () => calls.push('select'),
+      edit: (_task: unknown, focusTitle?: boolean) =>
+        calls.push(focusTitle === false ? 'edit with no keyboard' : 'edit'),
       panel: (_task: unknown, field: string) => calls.push('panel ' + field),
       focused: (key: string) => calls.push('focused ' + key),
       copy: () => Promise.resolve(),
@@ -113,6 +113,20 @@ await test('a press on a row opens its editor, and a press on its own controls d
         );
         target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       });
+    const doublePress = (target: Element, pointerType = 'mouse') =>
+      act(async () => {
+        for (const detail of [1, 2]) {
+          target.dispatchEvent(
+            new PointerEvent('pointerdown', { bubbles: true, pointerType }),
+          );
+          target.dispatchEvent(
+            new MouseEvent('click', { bubbles: true, detail }),
+          );
+        }
+        target.dispatchEvent(
+          new MouseEvent('dblclick', { bubbles: true, detail: 2 }),
+        );
+      });
     const named = (name: string) => {
       const found = [...row.querySelectorAll('button')].find((button) =>
         button.getAttribute('aria-label')?.startsWith(name),
@@ -122,13 +136,25 @@ await test('a press on a row opens its editor, and a press on its own controls d
     };
 
     await press(title);
-    await press(title, 'touch');
-    assert.deepEqual(calls, ['open', 'open by touch']);
+    assert.deepEqual(calls, ['select']);
+
+    calls.length = 0;
+    await doublePress(title);
+    assert.deepEqual(calls, ['select', 'select', 'edit']);
+
+    calls.length = 0;
+    await doublePress(title, 'touch');
+    assert.deepEqual(calls, ['select', 'edit with no keyboard']);
 
     calls.length = 0;
     await press(named('Complete Pack the compass'));
     await press(named('Source, example.com'));
     await press(named('Actions for Pack the compass'));
+    await act(async () => {
+      named('Actions for Pack the compass').dispatchEvent(
+        new MouseEvent('dblclick', { bubbles: true, detail: 2 }),
+      );
+    });
     assert.deepEqual(calls, ['complete', 'panel source']);
 
     calls.length = 0;

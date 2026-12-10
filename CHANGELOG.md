@@ -15,6 +15,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - Sentry no longer reports a false "N+1 Query" for `POST /api/workspaces/:workspaceId/changesets`. Before, the server changed each SQL statement with a quoted literal to `select [removed]` before it sent the statement to Sentry. Different statements then had the same text, and Sentry counted them as one query that repeats. Now the server replaces only each quoted literal with `'?'`, so each statement keeps its own text and no value leaves the process. ([PR 943](https://github.com/tidynotebook/tidynotebook/pull/943))
 
+## 0.38.7 - 2026-12-10
+
+### Fixed
+
+- A click on a task in the Tasks list selects the task again, and a double click opens its editor in the row. Enter and F2 still open the editor, and Edit in the task menu stays. On a touch screen, a tap selects the task and a double tap opens the editor with no on-screen keyboard. Since 0.38.0, a single click opened the editor. ([PR 940](https://github.com/tidynotebook/tidynotebook/pull/940))
+
 ## 0.38.6 - 2026-12-10
 
 ### Added
