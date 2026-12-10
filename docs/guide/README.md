@@ -58,6 +58,8 @@ For the person who runs the server. If you are new, do the pages in this order.
   step.
 - [Server operations](operations.md) - set up a reverse proxy, mail, open
   sign-up and object storage, and run the server day to day.
+- [Which version to run](which-version.md) - the stable release, the image
+  tags, and how often to upgrade.
 - [Published images](published-images.md) - choose an official image by its
   fixed digest.
 - [Configuration reference](configuration.md) - look up a setting by name.
