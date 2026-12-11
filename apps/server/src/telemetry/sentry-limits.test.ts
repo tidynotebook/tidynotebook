@@ -138,3 +138,124 @@ await test('the stop cancels an export that has not ended', async () => {
     server.close();
   }
 });
+
+type ExportOutcome = {
+  readonly bodies: readonly string[];
+  readonly dropped: readonly string[];
+  readonly delivered: boolean;
+};
+
+/** Sends one batch of three logs to an endpoint that gives these answers. */
+async function exportLogs(
+  answers: readonly (number | 'reset')[],
+): Promise<ExportOutcome> {
+  const bodies: string[] = [];
+  const server = createServer((request, response) => {
+    const chunks: Buffer[] = [];
+    request.on('data', (chunk: Buffer) => chunks.push(chunk));
+    request.on('end', () => {
+      bodies.push(Buffer.concat(chunks).toString());
+      const answer = answers[bodies.length - 1] ?? 200;
+      if (answer === 'reset') request.socket.destroy();
+      else response.writeHead(answer).end();
+    });
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const dropped: string[] = [];
+  try {
+    const address = server.address();
+    assert.ok(address !== null && typeof address === 'object');
+    const transport = createDeadlineTransport(
+      2000,
+      new AbortController().signal,
+      10,
+    )({
+      url: `http://127.0.0.1:${String(address.port)}/api/42/envelope/`,
+      recordDroppedEvent: (reason, category, count) => {
+        dropped.push(`${reason} ${category} ${String(count)}`);
+      },
+    });
+    const delivered = await transport
+      .send([
+        {},
+        [
+          [
+            {
+              type: 'log',
+              item_count: 3,
+              content_type: 'application/vnd.sentry.items.log+json',
+            },
+            {
+              items: [
+                { timestamp: 0, level: 'warn', body: 'database.query_failed' },
+                { timestamp: 0, level: 'error', body: 'http.request.failed' },
+                { timestamp: 0, level: 'info', body: 'http.request.completed' },
+              ],
+            },
+          ],
+        ],
+      ])
+      .then(
+        () => true,
+        () => false,
+      );
+    return { bodies, dropped, delivered };
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
+await test('an export that Sentry takes is sent once', async () => {
+  const outcome = await exportLogs([200]);
+  assert.equal(outcome.bodies.length, 1);
+  assert.deepEqual(outcome.dropped, []);
+  assert.equal(outcome.delivered, true);
+});
+
+await test('a transient answer gets one more attempt with the same batch', async () => {
+  for (const status of [408, 500, 502, 503]) {
+    const outcome = await exportLogs([status, 200]);
+    assert.equal(outcome.bodies.length, 2, String(status));
+    assert.equal(outcome.bodies[1], outcome.bodies[0]);
+    assert.deepEqual(outcome.dropped, [], String(status));
+    assert.equal(outcome.delivered, true, String(status));
+  }
+});
+
+await test('a closed connection gets one more attempt', async () => {
+  const outcome = await exportLogs(['reset', 200]);
+  assert.equal(outcome.bodies.length, 2);
+  assert.deepEqual(outcome.dropped, []);
+  assert.equal(outcome.delivered, true);
+
+  const twice = await exportLogs(['reset', 503, 200]);
+  assert.equal(twice.bodies.length, 2);
+  assert.deepEqual(twice.dropped, ['network_error log_item 3']);
+  assert.equal(twice.delivered, false);
+});
+
+await test('a batch that Sentry still refuses counts as lost, not as sent', async () => {
+  const transient = await exportLogs([502, 502]);
+  assert.equal(transient.bodies.length, 2);
+  assert.deepEqual(transient.dropped, ['network_error log_item 3']);
+  assert.equal(transient.delivered, false);
+
+  const refused = await exportLogs([400]);
+  assert.equal(refused.bodies.length, 1);
+  assert.deepEqual(refused.dropped, ['network_error log_item 3']);
+  assert.equal(refused.delivered, false);
+});
+
+await test('the SDK keeps its own handling of 413 and 429', async () => {
+  const tooLarge = await exportLogs([413]);
+  assert.equal(tooLarge.bodies.length, 1);
+  assert.deepEqual(tooLarge.dropped, ['send_error log_item 3']);
+
+  const limited = await exportLogs([429]);
+  assert.equal(limited.bodies.length, 1);
+  assert.deepEqual(limited.dropped, []);
+  assert.equal(limited.delivered, true);
+});
