@@ -75,6 +75,7 @@ services:
       NOTESAPP_PUBLISHED_ORIGIN: ${NOTESAPP_PUBLISHED_ORIGIN:-}
       # Empty keeps MCP authorization off. The application origin is the issuer.
       NOTESAPP_MCP_ORIGIN: ${NOTESAPP_MCP_ORIGIN:-}
+      NOTESAPP_OPENAI_APPS_CHALLENGE: ${NOTESAPP_OPENAI_APPS_CHALLENGE:-}
       NOTESAPP_LOG_LEVEL: ${NOTESAPP_LOG_LEVEL:-info}
       # An empty DSN keeps the optional Sentry adapter off, and the entry point
       # then never loads it. The trace rate needs the DSN. An empty web DSN

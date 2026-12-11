@@ -26,6 +26,60 @@ const environment = {
   NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
 };
 
+await test('the OpenAI challenge serves exact bytes only on the MCP host', async () => {
+  const url = '/.well-known/openai-apps-challenge';
+  const token = 'test-OpenAI_challenge';
+  for (const setting of [undefined, token]) {
+    const app = Fastify();
+    const config = loadServerConfig({
+      ...environment,
+      NOTESAPP_MCP_ORIGIN: 'https://mcp.notes.invalid',
+      NOTESAPP_OPENAI_APPS_CHALLENGE: setting,
+    });
+    const protocol = createMcpProtocol({
+      config,
+      app: () => app,
+      identity: {
+        oauthTokenIdentity: () => assert.fail('The challenge is public.'),
+      },
+      attempts: {
+        count: () => assert.fail('The challenge does not count grant calls.'),
+        read: () => assert.fail('The challenge does not read grant counters.'),
+        admit: () => assert.fail('The challenge does not admit grant calls.'),
+      },
+    });
+    const route = protocol.routes.find((route) => route.path === url);
+    assert.equal(route?.method, 'GET');
+    app.get(url, async (request, reply) => {
+      const answer = await protocol.handle(request);
+      for (const [key, value] of answer.headers) reply.header(key, value);
+      return reply
+        .code(answer.status)
+        .type(answer.mediaType)
+        .send(answer.bytes === null ? answer.body : Buffer.from(answer.bytes));
+    });
+    try {
+      const mcp = await app.inject({
+        url,
+        headers: { host: 'mcp.notes.invalid' },
+      });
+      const application = await app.inject({
+        url,
+        headers: { host: '127.0.0.1' },
+      });
+      assert.equal(application.statusCode, 404);
+      assert.equal(mcp.headers['cache-control'], 'no-store');
+      assert.equal(mcp.statusCode, setting === undefined ? 404 : 200);
+      if (setting !== undefined) {
+        assert.equal(mcp.headers['content-type'], 'text/plain');
+        assert.equal(mcp.body, token);
+      }
+    } finally {
+      await app.close();
+    }
+  }
+});
+
 await test('Bearer discovery and token refusal have distinct challenges', async () => {
   const app = Fastify();
   const config = loadServerConfig({

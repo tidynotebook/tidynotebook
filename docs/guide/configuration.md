@@ -476,3 +476,9 @@ the full MCP origin with no path or query. Empty keeps all OAuth routes off.
 The application origin issues the grants and serves its OAuth metadata.
 It can use the application origin or a separate host.
 It cannot use the host of `NOTESAPP_PUBLISHED_ORIGIN`.
+
+`NOTESAPP_OPENAI_APPS_CHALLENGE` is the optional public token from the OpenAI
+plugin submission portal. Set it to serve the exact token as plain text at
+`/.well-known/openai-apps-challenge` on the host of `NOTESAPP_MCP_ORIGIN`.
+Leave it empty to return 404. The token can contain letters, digits, underscores
+and hyphens, up to 1024 characters.

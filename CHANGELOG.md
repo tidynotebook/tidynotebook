@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- Serve the OpenAI plugin domain verification token on the MCP host when an operator sets `NOTESAPP_OPENAI_APPS_CHALLENGE`.
+
 ## 0.38.16 - 2026-12-11
 
 ### Changed
