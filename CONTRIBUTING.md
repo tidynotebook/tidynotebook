@@ -39,6 +39,15 @@ pnpm exec prettier --write tools/mcp-tool-contract-changes.json
 node tools/check-mcp-contract.mjs
 ```
 
+## Project rules
+
+Write each project rule that a tool can check as an oxlint rule or as a
+`tools/check-*.mjs` script with a test. Put explanations for people in
+`docs/`, the README or this file. The root `AGENTS.md` holds only the few
+guidelines that no tool can check. `node tools/check-agent-files.mjs` refuses
+other instruction files for coding tools, such as `CLAUDE.md`, `.claude/`,
+`.cursor/` or a nested `AGENTS.md`.
+
 ## Review and merge
 
 CodeRabbit posts review comments. Automatic approvals and requests for
