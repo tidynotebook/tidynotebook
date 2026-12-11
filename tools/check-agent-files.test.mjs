@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import {
   agentPathReason,
   agentTextLine,
+  referenceInLine,
   allowedMarkdownPath,
   reviewerPromptLine,
   rootLineLimit,
@@ -130,15 +131,48 @@ await test('the root AGENTS.md stays short and links nowhere', () => {
 });
 
 await test('a CodeRabbit configuration holds no prose instructions', () => {
-  assert.equal(reviewerPromptLine('reviews:\n  profile: chill\n'), null);
-  assert.equal(
-    reviewerPromptLine('reviews:\n  path_instructions:\n    - path: "**"\n'),
-    2,
-  );
-  assert.equal(
-    reviewerPromptLine('    - path: "**"\n      instructions: Be strict.\n'),
-    2,
-  );
+  for (const text of [
+    'reviews:\n  profile: chill\n',
+    '# path_instructions: are off\nreviews:\n  profile: chill\n',
+    'reviews:\n  request_changes_workflow: false # no instructions: here\n',
+    'reviews: { profile: chill, auto_review: { enabled: true } }\n',
+  ])
+    assert.equal(reviewerPromptLine(text), null, text);
+  for (const [text, line] of [
+    ['reviews:\n  path_instructions:\n    - path: "**"\n', 2],
+    ['    - path: "**"\n      instructions: Be strict.\n', 2],
+    ['reviews:\n  "path_instructions":\n', 2],
+    ["reviews:\n  'instructions': Be strict.\n", 2],
+    ['reviews: { path_instructions: [{ path: "**", instructions: x }] }\n', 1],
+    ['{"reviews":{"path_instructions":[]}}\n', 1],
+    ['tone_instructions: Be kind.\n', 1],
+    ['reviews: {\n  instructions: x\n}\n', 2],
+  ])
+    assert.equal(reviewerPromptLine(String(text)), line, String(text));
+});
+
+await test('the root AGENTS.md names no other document', () => {
+  for (const line of [
+    'Only the owner merges changes.',
+    'Run `pnpm verify` once at the end.',
+    'This AGENTS.md stays short.',
+  ])
+    assert.ok(!referenceInLine(line), line);
+  for (const line of [
+    'Read [the rules](docs/rules.md).',
+    'Read [the rules][rules].',
+    'Read [the rules][].',
+    '[rules]: https://example.test/rules',
+    'See <https://example.test/rules>.',
+    'See <docs/rules>.',
+    'See https://example.test/rules.',
+    'See docs/AGENTS.md.',
+    'See `docs/guide` first.',
+    'Follow ./RULES first.',
+    'Follow CLAUDE.md.',
+    'Read notes.txt.',
+  ])
+    assert.ok(referenceInLine(line), line);
 });
 
 await test('a clean tree passes', () => {

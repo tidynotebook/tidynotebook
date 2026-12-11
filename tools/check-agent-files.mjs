@@ -137,6 +137,28 @@ export function agentTextLine(text) {
   return index === -1 ? null : index + 1;
 }
 
+/** Forms that point a reader of the root `AGENTS.md` to another place. */
+const references = [
+  /\]\s*[([]/,
+  /^\s*\[[^\]]+\]:/,
+  /<[^>\s]+[/:.@][^>\s]*>/,
+  /\b(?:https?|ftp|file):\/\/|\bwww\./i,
+  /[\w.-]+\/[\w.-]|(?:^|\s)\.{0,2}\/\w/,
+  /\b[\w.-]+\.(?:md|mdx|markdown|txt|rst|adoc)\b/i,
+];
+
+/**
+ * Whether one line of the root `AGENTS.md` links or names another document:
+ * an inline, reference or auto link, a link definition, an address, a path
+ * or a document file name. The file may name itself.
+ *
+ * @param {string} line
+ */
+export function referenceInLine(line) {
+  const rest = line.replace(/(?<![\w./-])AGENTS\.md\b/g, '');
+  return references.some((pattern) => pattern.test(rest));
+}
+
 /**
  * The problems of the root `AGENTS.md`.
  *
@@ -152,7 +174,7 @@ export function rootProblems(text) {
       `AGENTS.md: ${String(lines.length)} lines. Keep it to ${String(rootLineLimit)} lines of guidelines that no tool can express.`,
     );
   lines.forEach((line, index) => {
-    if (/\]\(|[\w./-]+\.md\b/.test(line.replace(/\bAGENTS\.md\b/g, '')))
+    if (referenceInLine(line))
       problems.push(
         `AGENTS.md:${String(index + 1)}: a link or a reference to another document. Write the guideline here, or move the text to the docs for people.`,
       );
@@ -161,16 +183,30 @@ export function rootProblems(text) {
 }
 
 /**
+ * A mapping key that holds prose for the reviewer, such as `instructions`,
+ * `path_instructions` or `tone_instructions`, quoted or not, in block or in
+ * flow style.
+ */
+const reviewerKeys = [
+  /(?:^|[\s{[,?-])(["'])[\w-]*instructions\1\s*:/i,
+  /(?:^|[\s{[,?-])[\w-]*instructions\s*:(?=\s|$|[,}\]])/i,
+];
+
+/**
  * The first line of a CodeRabbit configuration that gives the reviewer prose
- * instructions, or `null`.
+ * instructions, or `null`. A comment is left out, so a key that is only named
+ * in a comment passes.
  *
  * @param {string} text
  * @returns {number | null}
  */
 export function reviewerPromptLine(text) {
-  const index = text
+  const lines = text
     .split('\n')
-    .findIndex((line) => /^\s*-?\s*(?:path_)?instructions\s*:/.test(line));
+    .map((line) => line.replace(/(?:^|\s)#.*$/, ''));
+  const index = lines.findIndex((line) =>
+    reviewerKeys.some((pattern) => pattern.test(line)),
+  );
   return index === -1 ? null : index + 1;
 }
 
