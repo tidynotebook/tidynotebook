@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.38.11 - 2026-12-11
+
 ### Fixed
 
 - The server now gives a database write a client deadline of at least 5 seconds, as it does for a `COMMIT` since 0.38.8. A write is an `INSERT`, `UPDATE`, `DELETE` or `MERGE`, or a call of a `notesapp_` database function that is not in the read-only list of the stable functions. A write with a deadline cleanup, such as the `COMMIT` of a held export cursor, keeps its short deadline. A write outside a transaction commits inside its own statement, so a slow disk made the server end it after about 1 second and report `client_deadline` with the verb `select` or `insert`. Reads keep their deadline of about 1 second, and the server timeouts do not change. A slow write other than a `COMMIT` now writes the warning `database.write_slow` with the pool, the verb and the duration. ([PR 953](https://github.com/tidynotebook/tidynotebook/pull/953))
