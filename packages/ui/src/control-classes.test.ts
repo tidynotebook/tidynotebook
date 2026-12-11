@@ -44,8 +44,8 @@ import {
   tabClassName,
   taskBoxClassName,
   taskCheckTargetClassName,
-  taskFactsClassName,
   taskMarkClassName,
+  taskRowEndClassName,
   textAreaClassName,
   type ButtonSize,
   type ButtonVariant,
@@ -872,10 +872,14 @@ await test('task facts that wrap stay one text line apart under touch', () => {
   assert.ok(mark.includes('relative'));
   assert.ok(mark.includes('coarse:before:h-touch-target'));
 
+  // The box and the actions stay on the title line, and under touch the row
+  // padding holds their touch target.
+  assert.ok(taskRowEndClassName().split(' ').includes('self-start'));
   assert.ok(
-    taskFactsClassName(true).split(' ').includes('coarse:min-h-touch-target'),
+    rowClassName({ density: 'task' })
+      .split(' ')
+      .includes('coarse:py-touch-row'),
   );
-  assert.ok(!taskFactsClassName(false).includes('min-h'));
 });
 
 await test('a checkbox draws its box from the theme and its mark from its state', () => {

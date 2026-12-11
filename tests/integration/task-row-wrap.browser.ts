@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import {
   configureClient,
   createTask,
+  getAccount,
   listWorkspaces,
   signInWithPassword,
 } from '@notesapp/api-client';
@@ -62,32 +63,57 @@ await test('wrapped task facts stay close and the box stays on the title line', 
     .filter((value) => value && !value.endsWith('='));
   assert.ok(cookies.length);
   const headers = { origin, cookie: cookies.join('; ') };
+  const account = await getAccount({ headers });
+  assert.ok(account.data);
+  const { accountId } = account.data;
   const workspaces = await listWorkspaces({ headers });
   const workspaceId = workspaces.data?.workspaces[0]?.workspaceId;
   assert.ok(workspaceId);
 
-  const due = { date: '2020-12-10', time: '09:00' };
-  const created = await createTask({
-    headers,
-    path: { workspaceId },
-    body: {
-      mutationId: randomUUID(),
-      deviceId: 'task-wrap-test',
-      id: randomUUID(),
-      occurrenceId: randomUUID(),
-      position: randomUUID(),
-      title: 'Wash clothes',
-      due,
-      priority: 2,
-      reminders: [{ kind: 'relative', id: randomUUID(), minutes: 15 }],
-      repeat: {
-        pattern: { frequency: 'daily' },
-        interval: 2,
-        anchor: due.date,
+  async function add(body: {
+    title: string;
+    priority: 1 | 2 | 3 | 4;
+    due: { date: string; time?: string } | null;
+    every?: number;
+  }) {
+    const created = await createTask({
+      headers,
+      path: { workspaceId },
+      body: {
+        mutationId: randomUUID(),
+        deviceId: 'task-wrap-test',
+        id: randomUUID(),
+        occurrenceId: randomUUID(),
+        position: randomUUID(),
+        title: body.title,
+        due: body.due,
+        priority: body.priority,
+        assigneeId: accountId,
+        ...(body.due &&
+          body.every && {
+            reminders: [{ kind: 'relative', id: randomUUID(), minutes: 15 }],
+            repeat: {
+              pattern: { frequency: 'daily' },
+              interval: body.every,
+              anchor: body.due.date,
+            },
+          }),
       },
-    },
+    });
+    assert.equal(created.data?.kind, 'applied', JSON.stringify(created.error));
+  }
+  await add({
+    title: 'Wash clothes',
+    priority: 2,
+    due: { date: '2020-12-10', time: '09:00' },
+    every: 2,
   });
-  assert.equal(created.data?.kind, 'applied', JSON.stringify(created.error));
+  await add({
+    title: 'Water plants',
+    priority: 3,
+    due: { date: '2099-01-05' },
+  });
+  await add({ title: 'Call the plumber', priority: 4, due: null });
 
   t.after(async () => {
     await browser('close');
@@ -108,7 +134,7 @@ await test('wrapped task facts stay close and the box stays on the title line', 
       '--http-only',
     );
   }
-  await browser('open', `${origin}/w/${workspaceId}/tasks/today`);
+  await browser('open', `${origin}/w/${workspaceId}/tasks/assigned-to-me`);
   try {
     await browser('wait', '--timeout', '8000', '[data-task-list-row]');
   } catch (error) {
@@ -117,37 +143,72 @@ await test('wrapped task facts stay close and the box stays on the title line', 
   const layout = await browser(
     'eval',
     `(() => {
-      const row = document.querySelector('main [data-task-row]');
-      const box = row.querySelector('button').firstElementChild.getBoundingClientRect();
-      const title = row.children[1].firstElementChild.getBoundingClientRect();
-      const line = parseFloat(getComputedStyle(row.children[1].firstElementChild).lineHeight);
-      const priority = Array.from(row.querySelectorAll('span')).find(
-        node => node.textContent === 'P2'
-      ).getBoundingClientRect();
-      const repeat = row.querySelector('button[aria-label^="Repeat"]').getBoundingClientRect();
+      const rows = {};
+      for (const row of document.querySelectorAll('main [data-task-row]')) {
+        const frame = row.getBoundingClientRect();
+        const [text] = Array.from(row.children).filter(node => node.matches('[data-ui-layout="stack"]'));
+        const title = text.firstElementChild;
+        const titleTop = title.getBoundingClientRect().top;
+        const titleCenter = titleTop + parseFloat(getComputedStyle(title).lineHeight) / 2;
+        const facts = text.children[1];
+        const items = facts ? Array.from(facts.children).map(node => node.getBoundingClientRect()) : [];
+        const tops = [...new Set(items.map(item => Math.round(item.top)))].sort((a, b) => a - b);
+        const center = rect => rect.top + rect.height / 2;
+        const box = row.querySelector('button').firstElementChild.getBoundingClientRect();
+        const targets = [row.querySelector('button'), row.querySelector('button[aria-label^="Actions for"]')]
+          .map(node => node.getBoundingClientRect());
+        const menu = row.querySelector('button[aria-label^="Actions for"] svg').getBoundingClientRect();
+        rows[title.textContent] = {
+          lines: tops.length,
+          factsGap: tops.length ? Math.round(tops[0] - titleTop) : null,
+          lineStep: tops.length > 1 ? tops[1] - tops[0] : null,
+          box: Math.round(Math.abs(center(box) - titleCenter)),
+          menu: Math.round(Math.abs(center(menu) - titleCenter)),
+          inside: targets.every(rect => rect.top >= frame.top - 0.5 && rect.bottom <= frame.bottom + 0.5),
+        };
+      }
       return {
         coarse: matchMedia('(pointer: coarse)').matches,
-        wrapped: repeat.top > priority.bottom,
-        lineStep: Math.round(repeat.top + repeat.height / 2 - (priority.top + priority.height / 2)),
-        boxOffset: Math.round(Math.abs(box.top + box.height / 2 - (title.top + line / 2))),
+        rows,
       };
     })()`,
   );
-  const measured: {
-    coarse: boolean;
-    wrapped: boolean;
-    lineStep: number;
-    boxOffset: number;
-  } = JSON.parse(layout);
-  const { coarse, wrapped, lineStep, boxOffset } = measured;
-  assert.ok(coarse, 'The phone has a coarse pointer');
-  assert.ok(wrapped, 'The facts wrap to a second line at 390 px');
+  type Row = {
+    lines: number;
+    factsGap: number | null;
+    lineStep: number | null;
+    box: number;
+    menu: number;
+    inside: boolean;
+  };
+  const measured: { coarse: boolean; rows: Record<string, Row> } =
+    JSON.parse(layout);
+  assert.ok(measured.coarse, 'The phone has a coarse pointer');
+  const wrapped = measured.rows['Wash clothes'];
+  const oneLine = measured.rows['Water plants'];
+  const plain = measured.rows['Call the plumber'];
+  assert.ok(wrapped && oneLine && plain, layout);
+  assert.equal(wrapped.lines, 2, 'The facts wrap at 390 px');
+  assert.equal(oneLine.lines, 1, 'The short facts stay on one line');
+  assert.equal(plain.lines, 0, 'The plain task has no facts');
   assert.ok(
-    lineStep <= 28,
-    `The second line of facts is ${lineStep} px below the first`,
+    wrapped.lineStep !== null && wrapped.lineStep <= 28,
+    `The second line of facts is ${String(wrapped.lineStep)} px below the first`,
   );
-  assert.ok(
-    boxOffset <= 2,
-    `The task box is ${boxOffset} px off the title line`,
+  assert.equal(
+    oneLine.factsGap,
+    wrapped.factsGap,
+    'The facts start at the same distance from the title in every row',
   );
+  for (const [title, row] of Object.entries(measured.rows)) {
+    assert.ok(
+      row.box <= 2,
+      `${title}: the box is ${row.box} px off the title line`,
+    );
+    assert.ok(
+      row.menu <= 2,
+      `${title}: the actions are ${row.menu} px off the title line`,
+    );
+    assert.ok(row.inside, `${title}: a touch target goes past the row`);
+  }
 });

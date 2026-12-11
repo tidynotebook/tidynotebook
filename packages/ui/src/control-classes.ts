@@ -409,6 +409,12 @@ export const rowPadding = {
   menu: 'py-menu-row coarse:py-touch-row',
   list: 'py-list-row coarse:py-menu-row',
   pageLink: 'py-list-row coarse:py-touch-row',
+  /*
+   * A task row puts its box, its actions and the touch area of its marks on
+   * the line of the text beside them, so under touch its padding holds the
+   * part of each touch target that goes past that line.
+   */
+  task: 'py-list-row coarse:py-touch-row',
 } as const;
 
 export function rowClassName(
@@ -536,12 +542,12 @@ export function taskCheckTargetClassName(): string {
 }
 
 /**
- * The line of facts under the title of a task row, as classes. With marks
- * that show a field in the side panel, one line keeps the height of their
- * touch target on coarse pointers.
+ * A slot at the end of a task row, such as its actions, as classes. It has
+ * the height of the title line, so its control stays on that line, the way
+ * the task box does.
  */
-export function taskFactsClassName(marks: boolean): string {
-  return `content-center text-secondary text-muted${marks ? ' coarse:min-h-touch-target' : ''}`;
+export function taskRowEndClassName(): string {
+  return 'flex h-5 shrink-0 items-center self-start';
 }
 
 /**
