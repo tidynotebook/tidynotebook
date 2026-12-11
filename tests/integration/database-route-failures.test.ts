@@ -171,11 +171,14 @@ await test(
     const email = 'route-faults@notes.invalid';
     const password = 'route-fault-test-password-123456';
     const operator = 'route-fault-operator-token-0123456789abcd';
+    const challengePath = '/.well-known/openai-apps-challenge';
+    const challengeToken = 'test-openai-challenge';
     const config = loadServerConfig({
       ...testEnvironment(root),
       NOTESAPP_DATABASE_URL: database.runtimeUrl,
       NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
       NOTESAPP_MCP_ORIGIN: 'https://mcp.notes.invalid',
+      NOTESAPP_OPENAI_APPS_CHALLENGE: challengeToken,
       NOTESAPP_OPERATOR_TOKEN: operator,
       NOTESAPP_RATE_LIMIT_MAX: '2000',
       NOTESAPP_BREACH_CHECK: 'off',
@@ -259,6 +262,7 @@ await test(
         routes.push({ method: route.method, path: route.path });
     }
     routes.push({ method: 'GET', path: '/health/reminders' });
+    routes.push({ method: 'GET', path: challengePath });
     const routerPath = (path: string) => path.replaceAll(/\{(\w+)\}/g, ':$1');
     for (const route of [...routes]) {
       if (
@@ -297,6 +301,7 @@ await test(
         'The response describes configured MCP metadata.',
       '/.well-known/oauth-protected-resource/mcp':
         'The response describes configured MCP metadata.',
+      [challengePath]: 'The response reads the configured public token.',
     };
 
     const values: Readonly<Record<string, Readonly<Record<string, unknown>>>> =
@@ -366,6 +371,7 @@ await test(
       if (operation?.security.some((entry) => 'operatorToken' in entry))
         headers.authorization = `Bearer ${operator}x`;
       if (path === '/mcp') headers.authorization = `Bearer ${token}`;
+      if (path === challengePath) headers.host = 'mcp.notes.invalid';
       if (name === 'openSyncNotices')
         Object.assign(headers, {
           connection: 'upgrade',
@@ -494,6 +500,14 @@ await test(
         );
         if (excluded !== undefined) {
           assert.equal(fault.hit, false, label);
+          if (route.path === challengePath) {
+            assert.equal(result.statusCode, 200, label);
+            assert.equal(
+              result.body,
+              route.method === 'GET' ? challengeToken : '',
+              label,
+            );
+          }
           untested.add(`${label}: ${excluded}`);
           passed = false;
           continue;
