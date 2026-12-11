@@ -8,6 +8,8 @@
         "com.openai": {
           "auth": {
             "type": "oauth",
+            "authorizationUrl": "https://app.tidynotebook.com/api/auth/oauth2/authorize",
+            "tokenUrl": "https://app.tidynotebook.com/api/auth/oauth2/token",
             "client": { "mode": "cimd" },
             "baseScopes": ["notes:read"],
             "defaultScopes": ["notes:write", "offline_access"]

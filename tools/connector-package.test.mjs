@@ -14,6 +14,25 @@ await test('the committed Claude package uses the shared connector metadata', ()
   execFileSync(process.execPath, [script, '--check']);
 });
 
+await test('the OpenAI package declares the production OAuth endpoints', async () => {
+  const manifest = JSON.parse(
+    await readFile(
+      new URL('../integrations/tidy-notebook/mcp.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  const { auth } =
+    manifest.mcpServers['tidy-notebook'].extensions['com.openai'];
+  assert.equal(
+    auth.authorizationUrl,
+    'https://app.tidynotebook.com/api/auth/oauth2/authorize',
+  );
+  assert.equal(
+    auth.tokenUrl,
+    'https://app.tidynotebook.com/api/auth/oauth2/token',
+  );
+});
+
 await test('both local clients use the requested address and the same skill and icons', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'notesapp-plugin-'));
   const output = join(directory, 'tidy-notebook');
