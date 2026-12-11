@@ -56,13 +56,29 @@ try {
   const assets = join(work, 'assets');
   const maps = readdirSync(assets).filter((name) => name.endsWith('.map'));
   assert.ok(maps.length > 0, 'The image holds no source map.');
-  // The CLI prefers a stored personal login over SENTRY_AUTH_TOKEN, so the
-  // upload forces the token of the environment.
+  // The CLI gets only the named variables. An inherited SENTRY_HOST or a
+  // Sentry setting of the shell would change where the token and the maps
+  // go, so the host comes from this script alone. The CLI also prefers a
+  // stored personal login over SENTRY_AUTH_TOKEN, so the upload forces the
+  // token of the environment.
+  /** @type {Record<string, string>} */
   const cliEnvironment = {
-    ...process.env,
+    SENTRY_AUTH_TOKEN: process.env.SENTRY_AUTH_TOKEN ?? '',
     SENTRY_URL: sentryUrl,
+    SENTRY_HOST: sentryUrl,
     SENTRY_FORCE_ENV_TOKEN: '1',
   };
+  for (const name of [
+    'PATH',
+    'HOME',
+    'TMPDIR',
+    'HTTPS_PROXY',
+    'HTTP_PROXY',
+    'NO_PROXY',
+  ]) {
+    const value = process.env[name];
+    if (value !== undefined) cliEnvironment[name] = value;
+  }
   /** @param {readonly string[]} args */
   const cli = (args) =>
     execFileSync('npx', ['--yes', sentryCli, ...args], {
