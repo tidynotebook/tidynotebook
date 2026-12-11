@@ -27,6 +27,29 @@ function freePort(): Promise<number> {
   });
 }
 
+type Row = {
+  lines: number;
+  factsGap: number | null;
+  lineStep: number | null;
+  box: number;
+  menu: number;
+  inside: boolean;
+};
+
+function isLayout(
+  value: unknown,
+): value is { coarse: boolean; rows: Record<string, Row> } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'coarse' in value &&
+    typeof value.coarse === 'boolean' &&
+    'rows' in value &&
+    typeof value.rows === 'object' &&
+    value.rows !== null
+  );
+}
+
 await test('wrapped task facts stay close and the box stays on the title line', async (t) => {
   const session = `task-wrap-${randomUUID()}`;
   async function browser(...args: string[]) {
@@ -174,16 +197,9 @@ await test('wrapped task facts stay close and the box stays on the title line', 
       };
     })()`,
   );
-  type Row = {
-    lines: number;
-    factsGap: number | null;
-    lineStep: number | null;
-    box: number;
-    menu: number;
-    inside: boolean;
-  };
-  const measured: { coarse: boolean; rows: Record<string, Row> } =
-    JSON.parse(layout);
+  const parsed: unknown = JSON.parse(layout);
+  assert.ok(isLayout(parsed), layout);
+  const measured = parsed;
   assert.ok(measured.coarse, 'The phone has a coarse pointer');
   const wrapped = measured.rows['Wash clothes'];
   const oneLine = measured.rows['Water plants'];
