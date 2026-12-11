@@ -1459,6 +1459,11 @@ export type LocalStore = {
     nextCursor: string,
     syncVersion?: number,
     taskAnswers?: readonly import('./task-queue.ts').TaskQueueEntry[],
+    /**
+     * When the read of this page started. An empty page proves the device
+     * current as of that time, not as of its arrival (record 0265).
+     */
+    readStartedAt?: string,
   ): Promise<void>;
 
   /**

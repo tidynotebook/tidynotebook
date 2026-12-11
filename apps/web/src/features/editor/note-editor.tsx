@@ -327,7 +327,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
   const viewRef = useRef<EditorView | null>(null);
   const updating = useFreshness().kind === 'checking';
   const access = useNoteAccess(viewRef, viewerRole, updating);
-  const { readOnly, readOnlyRef, inputBlocked } = access;
+  const { readOnly, readOnlyRef, inputBlocked, inputBlockedRef } = access;
   // The resolvers the view holds, so the view is reconfigured only when they
   // change and never with the ones it was created with.
   const viewRichRef = useRef<RichWidgetResolvers | null>(null);
@@ -1022,7 +1022,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
         spellCheck: spellCheckRef.current,
         rich: richResolvers,
         document: bound,
-        readOnly: readOnlyRef.current,
+        readOnly: inputBlockedRef.current,
         onFormatContext: setFormatContext,
         onSelectedTextChange: activeNote.current.selectText,
         onTableMenu: setTableMenu,
@@ -1446,7 +1446,9 @@ const NoteEditorBody = memo(function NoteEditorBody({
     },
     onAccess: access.setLiveRole,
   });
-  useRegisterNoteActions(useNoteActionsForRole(noteScreenActions, readOnly));
+  useRegisterNoteActions(
+    useNoteActionsForRole(noteScreenActions, inputBlocked),
+  );
   useReportLiveConnection(liveNote.status);
 
   return (
@@ -1471,6 +1473,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
       <NoteHeaderActions
         workspaceId={workspaceId}
         readOnly={readOnly}
+        updating={updating}
         fileId={fileId}
         onRename={renameNote}
         presence={<NotePresence people={liveNote.others} />}

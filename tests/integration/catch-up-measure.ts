@@ -6,6 +6,7 @@
  * second device is away. The second device then runs the default engine over
  * a fake IndexedDB until it holds the high-water cursor of the workspace.
  * `--rtt` adds that many milliseconds to each request, as a network would.
+ * `--deadline` ends a run that does not catch up, 300000 ms by default.
  */
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -60,6 +61,11 @@ function numberArgument(name: string, fallback: number): number {
 const noteCount = numberArgument('--notes', 200);
 const editCount = numberArgument('--edits', 3000);
 const rttMs = numberArgument('--rtt', 0);
+const deadlineMs = numberArgument('--deadline', 300_000);
+if (editCount > 0 && noteCount < 1)
+  throw new Error('--edits needs at least one note.');
+/** The notes that most saves go to, as a person edits a few notes often. */
+const hotNotes = Math.min(10, noteCount);
 
 const database = await createDisposableDatabase();
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-catch-up-'));
@@ -205,18 +211,28 @@ async function runUntilCurrent(label: string): Promise<void> {
     announce: (notice) => notices.push(notice),
   });
   const started = performance.now();
-  const running = engine.run(controller.signal);
-  for (;;) {
-    const cursor = await tablet.readCursor(accountId, workspaceId);
-    if (cursor !== null && BigInt(cursor) >= BigInt(target)) break;
-    await new Promise((resolve) => setTimeout(resolve, 5));
+  let settled = false;
+  const running = engine.run(controller.signal).finally(() => {
+    settled = true;
+  });
+  let elapsed: number;
+  try {
+    for (;;) {
+      const cursor = await tablet.readCursor(accountId, workspaceId);
+      if (cursor !== null && BigInt(cursor) >= BigInt(target)) break;
+      if (settled) throw new Error(`${label}: the engine stopped early.`);
+      if (performance.now() - started > deadlineMs)
+        throw new Error(`${label}: no catch-up in ${String(deadlineMs)} ms.`);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    elapsed = performance.now() - started;
+  } finally {
+    counting = false;
+    controller.abort();
+    engine.stop();
+    await running;
+    tablet.applyRemoteChanges = apply;
   }
-  const elapsed = performance.now() - started;
-  counting = false;
-  controller.abort();
-  engine.stop();
-  await running;
-  tablet.applyRemoteChanges = apply;
   const total = [...requests.values()].reduce((sum, count) => sum + count, 0);
   process.stdout.write(
     JSON.stringify(
@@ -245,7 +261,7 @@ try {
   for (let index = 0; index < editCount; index += 1) {
     // People edit a few notes many times, so most saves go to a small set.
     const note =
-      notes[index % 10 < 8 ? index % 10 : (index * 7919) % notes.length];
+      notes[index % 10 < 8 ? index % hotNotes : (index * 7919) % notes.length];
     if (note === undefined) throw new Error('No note.');
     const text = `${note.text}Edit ${String(index)}.\n`;
     const next = saveOf(note.doc, text);

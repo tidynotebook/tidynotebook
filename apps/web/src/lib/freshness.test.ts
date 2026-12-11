@@ -114,3 +114,26 @@ await test('a phone says only how long ago, and the same words otherwise', () =>
     'Not updated',
   );
 });
+
+await test('a check that runs past its deadline lets the person edit', () => {
+  assert.deepEqual(
+    freshnessOf({
+      checkingSince: since,
+      currentAt: before,
+      online: true,
+      state: { kind: 'in-step' },
+      timedOut: true,
+    }),
+    { kind: 'stale', currentAt: before },
+  );
+  assert.deepEqual(
+    freshnessOf({
+      checkingSince: since,
+      currentAt: after,
+      online: true,
+      state: { kind: 'in-step' },
+      timedOut: true,
+    }),
+    { kind: 'current' },
+  );
+});

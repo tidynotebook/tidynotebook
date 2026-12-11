@@ -71,6 +71,7 @@ import { createFocusPass } from './lib/focus-pass.ts';
 import {
   checkEnded,
   checkNoticeDelayMs,
+  checkStaleAfterMs,
   currentFreshness,
   freshnessOf,
   resumeStartsCheck,
@@ -1259,6 +1260,7 @@ export function useWorkspaceSync(
   const [noteName, setNoteName] = useState<string | null>(null);
   const [checkingSince, setCheckingSince] = useState<number | null>(null);
   const [checkShown, setCheckShown] = useState(false);
+  const [checkTimedOut, setCheckTimedOut] = useState(false);
   const [currentAt, setCurrentAt] = useState<string | null>(null);
   const [online, setOnline] = useState(
     () => typeof navigator === 'undefined' || navigator.onLine,
@@ -1302,6 +1304,9 @@ export function useWorkspaceSync(
     };
     readCurrent.current = readCurrentAt;
     readCurrentAt();
+    // The tab that holds the lease reads the feed for this one, and it can
+    // rest for minutes on a healthy stream, so the check asks it for a pass.
+    notices.requestPull(activeWorkspace);
     // The last queue this hook read. A notice states its state through it at
     // once, so a send of one note never reads as "everything is saved" for
     // a moment while a parked save still waits.
@@ -1422,6 +1427,7 @@ export function useWorkspaceSync(
       setCheckingSince(now);
       focusPass.ask(now);
       requestSync();
+      notices.requestPull(activeWorkspace);
     };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
@@ -1460,22 +1466,43 @@ export function useWorkspaceSync(
   useEffect(() => {
     if (checkingSince === null) {
       setCheckShown(false);
+      setCheckTimedOut(false);
       return;
     }
     if (checkEnded(checkingSince, currentAt)) {
       setCheckingSince(null);
       return;
     }
-    const shown = setTimeout(() => setCheckShown(true), checkNoticeDelayMs);
+    const since = Date.now() - checkingSince;
+    const shown = setTimeout(
+      () => setCheckShown(true),
+      Math.max(0, checkNoticeDelayMs - since),
+    );
+    const timedOut = setTimeout(
+      () => setCheckTimedOut(true),
+      Math.max(0, checkStaleAfterMs - since),
+    );
     const poll = setInterval(() => readCurrent.current(), 1000);
     return () => {
       clearTimeout(shown);
+      clearTimeout(timedOut);
       clearInterval(poll);
     };
   }, [checkingSince, currentAt]);
 
+  // A new check starts its own deadline.
+  useEffect(() => {
+    setCheckTimedOut(false);
+  }, [checkingSince]);
+
   const freshnessKind = checkShown
-    ? freshnessOf({ checkingSince, currentAt, online, state }).kind
+    ? freshnessOf({
+        checkingSince,
+        currentAt,
+        online,
+        state,
+        timedOut: checkTimedOut,
+      }).kind
     : 'current';
   const freshness = useMemo<Freshness>(
     () =>

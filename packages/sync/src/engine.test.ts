@@ -106,6 +106,7 @@ class FakeStore implements LocalStore {
     readonly changes: readonly RemoteChange[];
     readonly nextCursor: string;
   }[] = [];
+  readStarts: (string | undefined)[] = [];
 
   private key(account: string, workspace: string): string {
     return `${account}/${workspace}`;
@@ -686,6 +687,9 @@ class FakeStore implements LocalStore {
     workspace: string,
     changes: readonly RemoteChange[],
     nextCursor: string,
+    _syncVersion?: number,
+    _taskAnswers?: unknown,
+    readStartedAt?: string,
   ): Promise<void> {
     if (this.applyFailure !== null) {
       const failure = this.applyFailure;
@@ -693,6 +697,7 @@ class FakeStore implements LocalStore {
       return Promise.reject(failure);
     }
     this.applied.push({ changes, nextCursor });
+    this.readStarts.push(readStartedAt);
     this.cursors.set(this.key(account, workspace), nextCursor);
     return Promise.resolve();
   }
@@ -2908,6 +2913,7 @@ await test('the engine says that the device is current only after an empty page'
   store.cursors.set(`${accountId}/${workspaceId}`, '0');
   const reads: string[] = [];
   const notices: SyncNotice[] = [];
+  const before = new Date().toISOString();
   const engine = createSyncEngine(store, accountId, workspaceId, {
     ownerId: 'owner-current',
     operations: stubOperations({ changes: membershipFeed(15, reads) }),
@@ -2924,6 +2930,9 @@ await test('the engine says that the device is current only after an empty page'
   const running = engine.run(controller.signal);
   await waitFor(() => notices.some((notice) => notice.kind === 'current'));
   assert.equal(notices.filter((notice) => notice.kind === 'current').length, 1);
+  // The proof names when the empty read started, not when it was applied.
+  const proof = store.readStarts.at(-1) ?? '';
+  assert.ok(proof >= before && proof <= new Date().toISOString());
   controller.abort();
   engine.stop();
   await running;

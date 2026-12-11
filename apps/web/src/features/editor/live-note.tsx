@@ -511,6 +511,10 @@ export function useNoteAccess(
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
   const inputBlocked = readOnly || updating;
+  // The editor view can be created after this effect ran, so its first
+  // options read the block from here.
+  const inputBlockedRef = useRef(inputBlocked);
+  inputBlockedRef.current = inputBlocked;
   useLayoutEffect(() => {
     if (view.current !== null) setEditorReadOnly(view.current, inputBlocked);
   }, [view, inputBlocked]);
@@ -518,6 +522,7 @@ export function useNoteAccess(
     readOnly,
     readOnlyRef,
     inputBlocked,
+    inputBlockedRef,
     setLiveRole,
   };
 }

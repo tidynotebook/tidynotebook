@@ -78,6 +78,12 @@ export type TabNotices = {
   readonly register: (workspaceId: string, wake: () => void) => () => void;
   /** States the workspace that this tab has open, or none. */
   readonly open: (workspaceId: string | null) => void;
+  /**
+   * Asks the tab that holds the lease for a pass of one workspace now. A
+   * check of the open copy waits for that pass (record 0265), and the lease
+   * tab can otherwise rest for minutes on a healthy stream.
+   */
+  readonly requestPull: (workspaceId: string) => void;
   /** States every workspace of the account with queued work. */
   readonly queued: (workspaceIds: readonly string[]) => void;
   /** The workspaces that other tabs read, while this tab serves them. */
@@ -110,6 +116,12 @@ type TabMessage =
       readonly workspaceId: string | null;
     }
   | { readonly kind: 'bye'; readonly tabId: string }
+  /** A tab asks the lease tab for a pass of one workspace now. */
+  | {
+      readonly kind: 'pull';
+      readonly tabId: string;
+      readonly workspaceId: string;
+    }
   /** The stream of the lease tab says that the account changed. */
   | { readonly kind: 'account'; readonly tabId: string };
 
@@ -122,6 +134,8 @@ export function readTabMessage(value: unknown): TabMessage | null {
   const { kind, tabId, workspaceId } = members;
   if (typeof tabId !== 'string' || tabId === '') return null;
   if (kind === 'bye' || kind === 'account') return { kind, tabId };
+  if (kind === 'pull' && typeof workspaceId === 'string' && workspaceId !== '')
+    return { kind, tabId, workspaceId };
   if (
     kind === 'interest' &&
     (workspaceId === null || typeof workspaceId === 'string')
@@ -157,6 +171,9 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
   let stopped = false;
   let cancelResume: () => void = () => {};
 
+  const wakeWorkspace = (workspaceId: string): void => {
+    for (const wake of [...(wakes.get(workspaceId) ?? [])]) wake();
+  };
   const wakeAll = (): void => {
     for (const set of wakes.values()) for (const wake of [...set]) wake();
   };
@@ -170,9 +187,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
 
   const createStream = (create: CreateTabNoticeStream) =>
     create(deps.accountId, deps.tabId, {
-      wake: (workspaceId) => {
-        for (const wake of [...(wakes.get(workspaceId) ?? [])]) wake();
-      },
+      wake: wakeWorkspace,
       wakeAll,
       // Each engine checks the session before its next pass.
       sessionEnded: wakeAll,
@@ -260,6 +275,10 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       if (!coordinator?.healthy()) accountChanged();
       return;
     }
+    if (message.kind === 'pull') {
+      if (keeper.held()) wakeWorkspace(message.workspaceId);
+      return;
+    }
     const now = deps.clock();
     const changed =
       message.kind === 'bye'
@@ -319,6 +338,14 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       own = workspaceId;
       post();
       recompute();
+    },
+    requestPull: (workspaceId) => {
+      if (stopped) return;
+      if (keeper.held()) {
+        wakeWorkspace(workspaceId);
+        return;
+      }
+      channel.post({ kind: 'pull', tabId: deps.tabId, workspaceId });
     },
     queued: (workspaceIds) => {
       queuedIds = [...workspaceIds];

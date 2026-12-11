@@ -654,6 +654,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       nextCursor: string,
       syncVersion: number = syncProtocolVersion,
       taskAnswers = [],
+      readStartedAt?: string,
     ): Promise<void> {
       const partition = { serverOrigin, accountId, workspaceId };
       const taskRecords: TaskFeedRecord[] = [];
@@ -819,7 +820,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               cursor: nextCursor,
               updatedAt: nowIso(),
               ...(changes.length === 0
-                ? { currentAt: nowIso() }
+                ? { currentAt: readStartedAt ?? nowIso() }
                 : await keptCurrentAt(accountId, workspaceId)),
             });
             return matched + confirmed;

@@ -43,6 +43,16 @@ export const resumeCheckAfterMs = 60_000;
  */
 export const checkNoticeDelayMs = 400;
 
+/**
+ * How long a check may run before the screen treats the copy as stale.
+ *
+ * A check that cannot end is a fault, not a reason to stop the person: the
+ * tab that reads the feed can be another tab whose requests fail, and this
+ * tab then hears nothing. After this time the header says when the copy was
+ * last current and edits work as offline edits do, while the check goes on.
+ */
+export const checkStaleAfterMs = 15_000;
+
 /** The sync states in which no check can end until something changes. */
 function checkBlocked(state: SyncState): boolean {
   return (
@@ -74,13 +84,15 @@ export function freshnessOf(input: {
   readonly currentAt: string | null;
   readonly online: boolean;
   readonly state: SyncState;
+  /** The check ran past `checkStaleAfterMs`. */
+  readonly timedOut?: boolean;
 }): Freshness {
   if (
     input.checkingSince === null ||
     checkEnded(input.checkingSince, input.currentAt)
   )
     return currentFreshness;
-  if (!input.online || checkBlocked(input.state))
+  if (input.timedOut === true || !input.online || checkBlocked(input.state))
     return { kind: 'stale', currentAt: input.currentAt };
   return { kind: 'checking' };
 }
