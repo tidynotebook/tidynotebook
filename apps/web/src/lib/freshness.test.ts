@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   checkEnded,
   freshnessLine,
+  freshnessPhoneLine,
   freshnessOf,
   resumeStartsCheck,
 } from './freshness.ts';
@@ -98,6 +99,18 @@ await test('the header words name the state and the last update', () => {
   );
   assert.equal(
     freshnessLine({ kind: 'stale', currentAt: null }, ''),
+    'Not updated',
+  );
+});
+
+await test('a phone says only how long ago, and the same words otherwise', () => {
+  assert.equal(
+    freshnessPhoneLine({ kind: 'stale', currentAt: before }, '3d ago'),
+    '3d ago',
+  );
+  assert.equal(freshnessPhoneLine({ kind: 'checking' }, ''), 'Updating');
+  assert.equal(
+    freshnessPhoneLine({ kind: 'stale', currentAt: null }, ''),
     'Not updated',
   );
 });

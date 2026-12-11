@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Inline } from '@notesapp/ui';
 import { useFreshness } from '../app.tsx';
-import { freshnessLine } from '../lib/freshness.ts';
+import { freshnessLine, freshnessPhoneLine } from '../lib/freshness.ts';
 import { relativeTime } from '../lib/relative-time.ts';
 import { syncDotClassName } from '../lib/sync-state.ts';
 import { useNow } from './now.ts';
@@ -14,11 +14,18 @@ import { useNow } from './now.ts';
 export function FreshnessBadge(): ReactNode {
   const freshness = useFreshness();
   const now = useNow();
-  const ago =
+  const at =
     freshness.kind === 'stale' && freshness.currentAt !== null
-      ? relativeTime(freshness.currentAt, now)
-      : '';
-  const line = freshnessLine(freshness, ago);
+      ? freshness.currentAt
+      : null;
+  const line = freshnessLine(
+    freshness,
+    at === null ? '' : relativeTime(at, now),
+  );
+  const phoneLine = freshnessPhoneLine(
+    freshness,
+    at === null ? '' : relativeTime(at, now, 'narrow'),
+  );
   return (
     <Inline
       as="span"
@@ -31,7 +38,16 @@ export function FreshnessBadge(): ReactNode {
       {line === null ? null : (
         <>
           <span className={syncDotClassName('pending')} aria-hidden="true" />
-          <span className="whitespace-nowrap">{line}</span>
+          <span className="whitespace-nowrap max-md:hidden">{line}</span>
+          {phoneLine === line ? null : (
+            <span className="sr-only md:hidden">{line}</span>
+          )}
+          <span
+            className="whitespace-nowrap md:hidden"
+            aria-hidden={phoneLine === line ? undefined : 'true'}
+          >
+            {phoneLine}
+          </span>
         </>
       )}
     </Inline>

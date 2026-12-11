@@ -46,14 +46,22 @@ export function folderOf(path: string): string | null {
  * An instant that the browser cannot read answers an empty string, so a
  * damaged value never reaches the reader as an error code. Anything under a
  * minute reads as `just now`, because a smaller number tells a person nothing
- * and would change while they read it.
+ * and would change while they read it. `narrow` writes `3d ago` for a place
+ * as small as the header of a phone.
  */
-export function relativeTime(instant: string, now: number): string {
+export function relativeTime(
+  instant: string,
+  now: number,
+  style: Intl.RelativeTimeFormatStyle = 'long',
+): string {
   const at = Date.parse(instant);
   if (!Number.isFinite(at)) return '';
   const elapsed = now - at;
   if (elapsed < 60_000 && elapsed > -60_000) return 'just now';
-  const format = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+  const format = new Intl.RelativeTimeFormat(undefined, {
+    numeric: 'auto',
+    style,
+  });
   let chosen = steps[0] ?? { unit: 'second' as const, ms: 1000 };
   for (const step of steps) if (Math.abs(elapsed) >= step.ms) chosen = step;
   return format.format(-Math.round(elapsed / chosen.ms), chosen.unit);

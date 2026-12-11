@@ -91,7 +91,7 @@ export function resumeStartsCheck(hiddenForMs: number): boolean {
 }
 
 /**
- * The short words of the header for one freshness, or `null` for none.
+ * The words of the header for one freshness, or `null` for none.
  *
  * `ago` is the phrase of `relativeTime` for the proof time.
  */
@@ -104,4 +104,18 @@ export function freshnessLine(
   return freshness.currentAt === null || ago === ''
     ? 'Not updated'
     : `Updated ${ago}`;
+}
+
+/**
+ * The words of the header of a phone, where the name of the note shares the
+ * row. `ago` is the narrow phrase, such as `3d ago`, and the full words go to
+ * a screen reader.
+ */
+export function freshnessPhoneLine(
+  freshness: Freshness,
+  ago: string,
+): string | null {
+  if (freshness.kind === 'stale' && freshness.currentAt !== null && ago !== '')
+    return ago;
+  return freshnessLine(freshness, ago);
 }

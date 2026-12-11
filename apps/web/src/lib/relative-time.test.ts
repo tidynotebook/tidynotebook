@@ -43,3 +43,15 @@ await test('a folder is the path without the note name', () => {
   assert.equal(folderOf('a/b/plan.md'), 'a/b');
   assert.equal(folderOf('plan.md'), null);
 });
+
+await test('a narrow phrase fits the header of a phone', () => {
+  const now = Date.parse('2026-12-11T10:00:00.000Z');
+  const narrow = relativeTime('2026-12-08T10:00:00.000Z', now, 'narrow');
+  assert.ok(
+    narrow.length < relativeTime('2026-12-08T10:00:00.000Z', now).length,
+  );
+  assert.equal(
+    relativeTime('2026-12-11T09:59:30.000Z', now, 'narrow'),
+    'just now',
+  );
+});
