@@ -1829,7 +1829,9 @@ export function publicClientMetadataResponse(
   const parsed = parseJson(bytes.toString('utf8'));
   if (!parsed.ok || parsed.value === null || typeof parsed.value !== 'object')
     return new Response(bytes, { status: 200, headers: served });
-  const fields = Object.fromEntries(Object.entries(parsed.value));
+  const fields: Record<string, unknown> = Object.fromEntries(
+    Object.entries(parsed.value),
+  );
   const method = fields.token_endpoint_auth_method;
   if (method === undefined || method === 'none')
     return new Response(bytes, { status: 200, headers: served });
