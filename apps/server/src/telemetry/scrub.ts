@@ -23,6 +23,12 @@ export const removedMessage = '[removed]';
 // becomes the name of the span instead.
 const queryTextAttributes = ['db.query.text', 'db.statement'] as const;
 
+// Without a statement attribute, Relay gives a database span no description,
+// and Queries insights and the N+1 detector read the description only. The
+// scrubbed text goes to this attribute. A value that the SDK or an
+// integration sets here is never kept, because it can hold the raw text.
+const descriptionAttribute = 'sentry.description';
+
 // Each attribute that may leave the process. The SDK and its integrations add
 // new attributes in each release, such as a full URL, a peer address or the
 // hardware of the host, so every name outside this list is dropped.
@@ -235,6 +241,8 @@ export function scrubSpan<Span extends ScrubbableSpan>(span: Span): Span {
       ? scrubSpanName(span.name, span.attributes)
       : scrubQueryText(statement);
   scrubbed.attributes = scrubAttributes(span.attributes);
+  if (statement !== undefined)
+    scrubbed.attributes[descriptionAttribute] = scrubbed.name;
   if (span.status !== undefined)
     scrubbed.status = span.status === 'ok' ? 'ok' : 'error';
   if (scrubbed.links !== undefined)
