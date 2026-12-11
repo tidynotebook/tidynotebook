@@ -18,7 +18,7 @@ await test('the operator reads no engine notice', async () => {
   // The defect this covers: a failed build of the application wrote the
   // message of whatever threw straight out. That message belongs to a driver
   // or to the operating system, so it carries a code and sometimes a stack,
-  // and the root AGENTS.md states that an operator never reads one.
+  // and an operator must never read one.
   const source = await mainSource();
   assert.ok(
     !source.includes('error.message'),

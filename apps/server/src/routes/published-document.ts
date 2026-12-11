@@ -41,9 +41,10 @@ import {
  * loads the stylesheet of the shell, so the page cannot drift from the theme.
  * The note body is generated markup that a class attribute cannot reach, so
  * the one class string below styles it through descendant variants, with every
- * value from the named scale and the central theme. That is the case the root
- * `AGENTS.md` names when it permits a typed adapter to set presentation in
- * TypeScript. `apps/web/src/tailwind.css` registers this file as a source, so
+ * value from the named scale and the central theme. That is the case where a
+ * typed adapter may set presentation in TypeScript, and
+ * `tools/check-design-rules.mjs` lists this file as design code.
+ * `apps/web/src/tailwind.css` registers this file as a source, so
  * the build emits exactly these utilities, and
  * `tests/integration/published-styles.test.ts` proves that it does. The root
  * states no appearance, so the stylesheet paints the Default palette of the

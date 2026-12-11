@@ -97,9 +97,7 @@ if (import.meta.main) {
         ],
         { cwd: root, stdio: 'inherit' },
       );
-    execFileSync(process.execPath, ['tools/check-docs.mjs'], {
-      cwd: root,
-      stdio: 'inherit',
-    });
+    for (const check of ['tools/check-docs.mjs', 'tools/check-agent-files.mjs'])
+      execFileSync(process.execPath, [check], { cwd: root, stdio: 'inherit' });
   } else throw new Error('Select prepare or check.');
 }
