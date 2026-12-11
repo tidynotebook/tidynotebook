@@ -9,6 +9,7 @@
 export { createDocumentService } from './document-service.ts';
 export { openPool, poolSizes, processConnectionLimit } from './pool.ts';
 export {
+  isWriteStatement,
   poolStats,
   setPoolObserver,
   takeCheckoutWindows,
@@ -20,6 +21,7 @@ export {
   type QueryFaultKind,
   type QueryVerb,
 } from './pool-observer.ts';
+export { readOnlyFunctions } from './read-only-functions.ts';
 export { ArchiveCommitUnknownError } from './archive-job-fence.ts';
 export {
   ArchiveBackendUnconfirmedError,

@@ -6,6 +6,7 @@ import { openPool } from './pool.ts';
 import {
   checkoutOutcome,
   endsWithCommit,
+  isWriteStatement,
   poolStats,
   queryFaultKind,
   queryVerb,
@@ -29,6 +30,22 @@ await test('a COMMIT or a batch that ends with one is a commit', () => {
   assert.equal(endsWithCommit('commit; select 1'), false);
   assert.equal(endsWithCommit('select committed from notes'), false);
   assert.equal(endsWithCommit(42), false);
+});
+
+await test('a write is an INSERT, UPDATE, DELETE or MERGE, or a call of a writing function', () => {
+  assert.equal(isWriteStatement('insert into notes (id) values ($1)'), true);
+  assert.equal(
+    isWriteStatement({ text: 'UPDATE ONLY notes AS n SET x = 1' }),
+    true,
+  );
+  assert.equal(isWriteStatement('delete from notes where id = $1'), true);
+  assert.equal(isWriteStatement('merge into notes using x on true'), true);
+  assert.equal(isWriteStatement('select notesapp_prune_streams()'), true);
+  assert.equal(isWriteStatement('select NOTESAPP_RENEW_STREAM($1)'), true);
+  assert.equal(isWriteStatement('select notesapp_has_account()'), false);
+  assert.equal(isWriteStatement('select id from notes for update'), false);
+  assert.equal(isWriteStatement('select deleted_at from notes'), false);
+  assert.equal(isWriteStatement(42), false);
 });
 
 await test('a fault kind names the SQLSTATE class of an alert', () => {
