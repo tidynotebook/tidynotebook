@@ -732,6 +732,26 @@ uploads them with the Sentry CLI. It reads `SENTRY_AUTH_TOKEN`,
 `AMD64_DIGEST`, `SOURCE_SHA`, and optionally `SENTRY_ORG`, `SENTRY_PROJECT`
 and `SENTRY_URL`.
 
+Sentry finds the map of each stack frame by a debug ID:
+
+- The web build gives each script that has a map a debug ID. The ID is a
+  UUID from the SHA-256 of the script, so the same build always gives the
+  same IDs. The build writes the ID into the `debug_id` field of the map
+  and into `web/dist/debug-ids.json`, beside the served directory, so the
+  server never serves the manifest. The build does not change a script, so
+  the first-screen budget does not change.
+- The upload sends the scripts and the maps as the image holds them, with
+  `--no-rewrite`. The Sentry CLI reads the debug ID of each script from its
+  map, so the uploaded files are the served files.
+- The server reads the manifest of its own build at the start. For each
+  frame of a report whose file is a script of that manifest under
+  `/assets/`, it adds a `sourcemap` image with the debug ID to the
+  `debug_meta` of the report. The server drops each `debug_meta` that the
+  browser sends. A frame of another file gets no image.
+
+An image built before the manifest has no debug IDs. Sentry then matches a
+frame to its map by the release and the path `~/assets/<file>` only.
+
 ### Reminder delivery diagnostics
 
 The server commits the reminder schedule with the task write. When two

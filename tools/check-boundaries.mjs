@@ -162,9 +162,12 @@ const assetFiles = new Set([
 // `precache.ts` is the build step that compiles the installed worker and
 // names its precache. It sits with the worker it builds, and the declaration
 // build of apps/web excludes it, so no browser bundle can reach it.
+// `debug-ids.ts` writes the debug IDs into the source maps after the build,
+// and the declaration build excludes it for the same reason.
 const buildFiles = new Set([
   'apps/web/vite.config.ts',
   'apps/web/src/pwa/precache.ts',
+  'apps/web/src/debug-ids.ts',
 ]);
 // The handwritten client configuration named in the plan. It may pass a fetch
 // implementation and a base URL to the generated client. It must not call fetch

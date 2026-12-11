@@ -13,7 +13,12 @@
     "types": ["vite/client"]
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"],
-  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/pwa/precache.ts"],
+  "exclude": [
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/pwa/precache.ts",
+    "src/debug-ids.ts"
+  ],
   "references": [
     { "path": "../../packages/api-client/tsconfig.build.json" },
     { "path": "../../packages/core/tsconfig.build.json" },

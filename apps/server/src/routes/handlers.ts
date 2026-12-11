@@ -13,6 +13,7 @@ import {
   createBrowserErrorSink,
   type BrowserErrorSink,
 } from '../telemetry/browser-errors.ts';
+import type { DebugIds } from '../telemetry/debug-ids.ts';
 import {
   AttemptCounters,
   type AttemptCounter,
@@ -278,6 +279,8 @@ export type HandlerDependencies = {
    * `config.browserErrors`, which is none when the reports are off.
    */
   readonly browserErrors?: BrowserErrorSink;
+  /** The debug IDs of the served browser scripts, for the sink above. */
+  readonly webDebugIds?: DebugIds;
 };
 
 /**
@@ -330,7 +333,12 @@ export function createHandlers(
         dependencies.browserErrors ??
         (config.browserErrors === null
           ? null
-          : createBrowserErrorSink({ settings: config.browserErrors })),
+          : createBrowserErrorSink({
+              settings: config.browserErrors,
+              ...(dependencies.webDebugIds === undefined
+                ? {}
+                : { debugIds: dependencies.webDebugIds }),
+            })),
       attempts,
       windowMs: config.rateLimit.windowSeconds * 1000,
       addressMax: config.rateLimit.ingestMax,

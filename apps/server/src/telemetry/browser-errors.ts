@@ -18,6 +18,7 @@
  * Sentry needs a paid plan.
  */
 import { telemetry } from '../telemetry.ts';
+import { scriptName, type DebugIds } from './debug-ids.ts';
 import { admitError, type ErrorRefusal } from './error-budget.ts';
 import { scrubEvent, scrubSpanName, type ScrubbableEvent } from './scrub.ts';
 import type { BrowserErrorSettings } from './settings.ts';
@@ -60,12 +61,48 @@ function pageRoute(event: Record<string, unknown>): string | undefined {
 }
 
 /**
+ * The debug images of the frames of a scrubbed event: one for each script of
+ * this build that a frame names. A frame of another path or of an unknown
+ * script gets none.
+ */
+function debugImages(
+  event: Record<string, unknown>,
+  debugIds: DebugIds,
+): { type: 'sourcemap'; code_file: string; debug_id: string }[] {
+  const images = new Map<string, string>();
+  const values = record(event['exception'])?.['values'];
+  for (const value of Array.isArray(values) ? values : []) {
+    const frames = record(record(value)?.['stacktrace'])?.['frames'];
+    for (const frame of Array.isArray(frames) ? frames : []) {
+      const filename = record(frame)?.['filename'];
+      if (typeof filename !== 'string' || images.has(filename)) continue;
+      let path: string;
+      try {
+        path = new URL(filename).pathname;
+      } catch {
+        continue;
+      }
+      const name = path.startsWith('/assets/') ? path.slice(8) : '';
+      const id = scriptName.test(name) ? debugIds.get(name) : undefined;
+      if (id !== undefined) images.set(filename, id);
+    }
+  }
+  return [...images].map(([code_file, debug_id]) => ({
+    type: 'sourcemap',
+    code_file,
+    debug_id,
+  }));
+}
+
+/**
  * One report of the browser, reduced to the kept fields, with the account,
- * the release and the environment of this server.
+ * the release and the environment of this server. The debug images come
+ * from the build of this server, never from the browser.
  */
 export function browserErrorEvent(
   report: BrowserErrorReport,
   settings: BrowserErrorSettings,
+  debugIds: DebugIds = new Map(),
 ): Record<string, unknown> | null {
   const raw = record(report.event);
   if (raw === null) return null;
@@ -93,8 +130,10 @@ export function browserErrorEvent(
       ...record(scrubbed['request']),
       headers: { 'User-Agent': userAgent },
     };
+  const images = debugImages(scrubbed, debugIds);
   return {
     ...scrubbed,
+    ...(images.length === 0 ? {} : { debug_meta: { images } }),
     ...(settings.environment === null
       ? {}
       : { environment: settings.environment }),
@@ -137,6 +176,8 @@ export function eventEnvelope(
 
 export type BrowserErrorSinkOptions = {
   readonly settings: BrowserErrorSettings;
+  /** The debug IDs of the scripts that this server serves. */
+  readonly debugIds?: DebugIds;
   /** Admits one report against the error budget of the installation. */
   readonly admit?: (now: number, accountId: string) => Promise<ErrorRefusal>;
   readonly send?: typeof fetch;
@@ -192,7 +233,11 @@ export function createBrowserErrorSink(
 
   return {
     accept: async (report) => {
-      const event = browserErrorEvent(report, options.settings);
+      const event = browserErrorEvent(
+        report,
+        options.settings,
+        options.debugIds,
+      );
       if (event === null) {
         dropped('invalid');
         return;
