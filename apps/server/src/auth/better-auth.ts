@@ -2095,6 +2095,10 @@ function servedOAuthMetadata(value: object): Record<string, unknown> {
             'end_session_endpoint',
             'token_endpoint_auth_signing_alg_values_supported',
             'revocation_endpoint_auth_signing_alg_values_supported',
+            // A client that sees this field uses a URL client_id before DCR.
+            // The OpenAI document asks for private_key_jwt, which this profile
+            // refuses. URL client_ids stay accepted for existing grants.
+            'client_id_metadata_document_supported',
           ].includes(name),
       )
       .map(([name, field]) => [

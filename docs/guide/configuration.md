@@ -483,6 +483,11 @@ exchange and refresh can omit it when the stored grant specifies that
 address. The server rejects an explicit different resource or more than one
 resource, and binds the issued access token to the MCP address.
 
+New clients register with OAuth dynamic client registration. The OAuth
+metadata does not advertise client ID metadata documents. The server still
+accepts a URL client ID, so grants of clients that use one keep working and
+can refresh.
+
 `NOTESAPP_OPENAI_APPS_CHALLENGE` is the optional public token from the OpenAI
 plugin submission portal. Set it to serve the exact token as plain text at
 `/.well-known/openai-apps-challenge` on the host of `NOTESAPP_MCP_ORIGIN`.
