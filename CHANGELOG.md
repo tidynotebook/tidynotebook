@@ -13,6 +13,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - On a phone, the facts of a task row that wrap to a second line now sit one text line apart. Before, each mark that opens a side panel field, such as the reminders or the repeat rule, took the 44 px touch target height, so "Every 2 days" moved a full row below the date and the row showed a large gap. The mark now keeps its 44 px touch target as an invisible area around the text. All task rows now have the same space between the title and the facts. The task box and the actions menu stay on the title line in every row. On a phone, the row padding holds their touch targets.
 - The optional Sentry adapter now sends the scrubbed statement of each database span as its description, in the `sentry.description` attribute. Since 0.38.11 the span sends no statement attribute, so Sentry gave the span no description, and Queries insights and the N+1 Query detector had no data. The description is the same text as the span name, with each quoted literal replaced by `'?'`. A description that the SDK or an integration sets is never sent.
 
+### Security
+
+- Update `cross-spawn` to 7.1.2 for the Windows command injection and argument injection fixes. The SDK code generator and the MCP conformance test tool use it. `@hey-api/shared` 0.5.0 pins 7.0.6, so an override sets 7.1.2 for it.
+
 ## 0.38.11 - 2026-12-11
 
 ### Fixed
