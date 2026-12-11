@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- The optional Sentry adapter no longer loses a batch of logs when the Sentry ingest gives an error answer, such as 502. The Sentry SDK took each HTTP answer as a delivery, so the batch was lost with no retry and no client report. On 11 December, the three log records of one failed OAuth metadata request were lost in this way, although the error event and the metric of the same request arrived. Now an export that gets no answer, or gets 408 or a 5xx answer, gets one more attempt after 500 ms, in the same 5 second deadline. An export that Sentry still refuses counts as lost in the client report of the SDK, so the Sentry usage stats show the loss as `network_error`. The answers 413 and 429 keep the handling of the SDK.
+
 ## 0.38.10 - 2026-12-10
 
 ### Fixed
