@@ -9,6 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- An open tab and an installed application now find a new version without a reload. The application asks the server for a new worker when it becomes visible, when the device is online again, and each hour while it is visible, at most once in five minutes. Before, the browser looked only when a page loaded, so an open tab, or an installed iPhone application that iOS resumed from memory, kept the old version for hours after a release and did not show the update notice. The update still waits until you select **Update now**.
 - In the inline task editor, the description field now has the smaller muted text of the description in a task row, and the task name keeps the strong text of the row title. Before, both fields had the strong text colour, so the two fields looked like one field. The description placeholder is now slanted, so an empty description is different from a written one and from the task name placeholder. ([PR 967](https://github.com/tidynotebook/tidynotebook/pull/967))
 
 ## 0.38.13 - 2026-12-11

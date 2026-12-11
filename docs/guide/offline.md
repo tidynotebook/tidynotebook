@@ -62,6 +62,11 @@ When a new version of the application has downloaded, a notice offers **Update
 now**. The update waits for you, so the application never replaces a running
 tab while you write.
 
+An open tab looks for a new version when you return to it, when your device is
+online again, and each hour while the tab is visible. It looks at most once in
+five minutes. An installed application on a phone looks when you open it from
+the background.
+
 When your server needs a newer version, saving to the server waits. The same
 notice asks you to update. Your work stays on this device until then.
 
