@@ -7,6 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.38.15 - 2026-12-11
+
+### Fixed
+
+- After a long time away, the application now checks with the server before it shows your notes as current. On a cold open, and when the application comes back after one minute or more out of view, the header shows **Updating** and note edits stop until the check ends. If the check takes more than 15 seconds, or the device is offline, edits are allowed again and the header shows the last update time, for example **Updated 3 days ago**. A device that is many days behind now gets one snapshot in place of a long replay of each change: in a test with 12,000 changes to catch up and 80 ms network delay, the update takes about 1 second and 22 requests, not 25 seconds and 145 requests. Before, a tablet that was not used for some days showed old notes with no sign that they were old. ([PR 971](https://github.com/tidynotebook/tidynotebook/pull/971))
+
 ## 0.38.14 - 2026-12-11
 
 ### Fixed
