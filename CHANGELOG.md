@@ -7,10 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.38.19 - 2026-12-11
+
 ### Fixed
 
-- Use OAuth dynamic client registration in OpenAI plugin package 0.2.4 so OpenAI can connect with a supported client authentication method.
-- Stop advertising OAuth client ID metadata documents in the authorization server metadata, so new clients such as the OpenAI plugin portal use dynamic client registration. Existing grants with a URL client ID keep working and can refresh.
+- Use OAuth dynamic client registration in OpenAI plugin package 0.2.4 so OpenAI can connect with a supported client authentication method. ([PR 986](https://github.com/tidynotebook/tidynotebook/pull/986))
+- Stop advertising OAuth client ID metadata documents in the authorization server metadata, so new clients such as the OpenAI plugin portal use dynamic client registration. Existing grants with a URL client ID keep working and can refresh. ([PR 987](https://github.com/tidynotebook/tidynotebook/pull/987))
 
 ## 0.38.18 - 2026-12-11
 
