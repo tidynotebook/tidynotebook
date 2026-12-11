@@ -1,7 +1,7 @@
 import { memo, useRef, type RefObject } from 'react';
 import type { Task, TaskCompletion } from '@notesapp/core';
 import type { TaskDirectoryMember } from '@notesapp/sync';
-import { Inline, Stack, rowClassName } from '@notesapp/ui';
+import { Inline, Stack, rowClassName, taskRowEndClassName } from '@notesapp/ui';
 import { taskMemberName } from '../../lib/task-member-name.ts';
 import { TaskActionMenu } from './action-menu.tsx';
 import { TaskAvatar } from './task-avatar.tsx';
@@ -93,7 +93,7 @@ export const TaskListRow = memo(function TaskListRow({
       className={
         'group/item cursor-default touch-manipulation focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ' +
         rowClassName({
-          density: 'list',
+          density: 'task',
           contentEdge: true,
           divider: true,
           current: selected,
@@ -153,7 +153,7 @@ export const TaskListRow = memo(function TaskListRow({
         disabled={!canComplete}
         change={(event) => change(event.currentTarget)}
       />
-      <Stack gap={0.5} className="min-w-0 flex-1 self-stretch justify-center">
+      <Stack gap={0.5} className="min-w-0 flex-1">
         <span className="overflow-hidden text-ellipsis text-body text-strong">
           {task.title}
         </span>
@@ -178,20 +178,27 @@ export const TaskListRow = memo(function TaskListRow({
         />
       </Stack>
       {task.assigneeId && task.assigneeId !== accountId && (
-        <span role="img" aria-label={assigneeName} data-tooltip={assigneeName}>
+        <span
+          role="img"
+          aria-label={assigneeName}
+          data-tooltip={assigneeName}
+          className={taskRowEndClassName()}
+        >
           <TaskAvatar name={assigneeName} slot={assignee?.colorSlot} />
         </span>
       )}
-      <TaskActionMenu
-        row
-        task={task}
-        list={list}
-        readOnly={readOnly}
-        copy={() => void actions.current.copy(task, document.activeElement)}
-        trash={() => void actions.current.trash(task, document.activeElement)}
-        edit={editable ? () => actions.current.edit(task) : undefined}
-        reportLink={reportLink}
-      />
+      <span className={taskRowEndClassName()}>
+        <TaskActionMenu
+          row
+          task={task}
+          list={list}
+          readOnly={readOnly}
+          copy={() => void actions.current.copy(task, document.activeElement)}
+          trash={() => void actions.current.trash(task, document.activeElement)}
+          edit={editable ? () => actions.current.edit(task) : undefined}
+          reportLink={reportLink}
+        />
+      </span>
     </Inline>
   );
 });

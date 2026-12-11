@@ -227,7 +227,7 @@ export function TaskFacts({
   const due = completion ? completion.due : task.due;
   const state = completion ? undefined : taskDueState(task, now, zone);
   return (
-    <Inline gap={2} wrap className="text-secondary text-muted">
+    <Inline gapX={2} gapY={1} wrap className="text-secondary text-muted">
       {task.priority !== 4 && (
         <Inline as="span" gap={1}>
           <PriorityMark priority={task.priority} />P{task.priority}

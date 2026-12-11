@@ -409,6 +409,12 @@ export const rowPadding = {
   menu: 'py-menu-row coarse:py-touch-row',
   list: 'py-list-row coarse:py-menu-row',
   pageLink: 'py-list-row coarse:py-touch-row',
+  /*
+   * A task row puts its box, its actions and the touch area of its marks on
+   * the line of the text beside them, so under touch its padding holds the
+   * part of each touch target that goes past that line.
+   */
+  task: 'py-list-row coarse:py-touch-row',
 } as const;
 
 export function rowClassName(
@@ -528,19 +534,31 @@ export function taskBoxClassName(completed = false): string {
 /**
  * The target around a task box that completes or reopens a task, as classes.
  * It grows to the touch target on coarse pointers and takes the box shape for
- * its focus ring.
+ * its focus ring. Its negative margins take it back to the height of the
+ * title line, so the box stays on that line when the facts of the row wrap.
  */
 export function taskCheckTargetClassName(): string {
-  return 'inline-flex size-6 coarse:size-touch-target shrink-0 items-center justify-center rounded-sm focus-visible:outline-focus';
+  return 'inline-flex size-6 coarse:size-touch-target shrink-0 items-center justify-center self-start -my-0.5 coarse:-my-touch-row rounded-sm focus-visible:outline-focus';
+}
+
+/**
+ * A slot at the end of a task row, such as its actions, as classes. It has
+ * the height of the title line, so its control stays on that line, the way
+ * the task box does.
+ */
+export function taskRowEndClassName(): string {
+  return 'flex h-5 shrink-0 items-center self-start';
 }
 
 /**
  * A mark in a task row that shows one of its fields in the side panel, as
- * classes. It reads as the metadata text beside it, and grows to the touch
- * target on coarse pointers.
+ * classes. It reads as the metadata text beside it. On coarse pointers a
+ * pseudo-element grows its target to the touch target, and the mark keeps the
+ * height of the text, so the facts of a row that wrap to a second line stay
+ * one text line apart.
  */
 export function taskMarkClassName(): string {
-  return 'inline-flex min-w-0 items-center gap-1 rounded-sm fine-hover:hover:text-strong focus-visible:outline-2 focus-visible:outline-focus coarse:min-h-touch-target';
+  return 'relative inline-flex min-w-0 items-center gap-1 rounded-sm fine-hover:hover:text-strong focus-visible:outline-2 focus-visible:outline-focus coarse:before:absolute coarse:before:inset-x-0 coarse:before:top-1/2 coarse:before:h-touch-target coarse:before:-translate-y-1/2';
 }
 
 /**
