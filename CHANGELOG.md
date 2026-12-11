@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Changed
+
+- Update the Sentry SDK to its latest stable release: `@sentry/node` 11.26.0 and `@sentry/browser` 11.26.0. The other `@sentry` packages follow at 11.26.0, except `@sentry/conventions`, which stays at 0.38.0.
+
 ## 0.38.15 - 2026-12-11
 
 ### Fixed

@@ -25,7 +25,7 @@
     "@notesapp/storage-browser": "workspace:*",
     "@notesapp/sync": "workspace:*",
     "@notesapp/ui": "workspace:*",
-    "@sentry/browser": "11.24.0",
+    "@sentry/browser": "11.26.0",
     "katex": "catalog:",
     "mermaid": "12.4.1",
     "react": "catalog:",

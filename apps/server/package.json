@@ -35,7 +35,7 @@
     "@notesapp/storage-server": "workspace:*",
     "@notesapp/ui": "workspace:*",
     "@opentelemetry/api": "1.10.0",
-    "@sentry/node": "11.24.0",
+    "@sentry/node": "11.26.0",
     "better-auth": "1.7.30",
     "better-call": "1.4.6",
     "drizzle-orm": "catalog:",
