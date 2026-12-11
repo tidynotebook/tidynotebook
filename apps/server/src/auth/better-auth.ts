@@ -84,6 +84,7 @@ import {
   oauthRequestTransaction,
   oauthReplayCandidate,
   oauthRefreshRequest,
+  oauthStoredResourceMatches,
   revokeOAuthReplay,
   revokeOAuthToken,
   oauthClientRoom,
@@ -1083,6 +1084,17 @@ export function toWebRequest(origin: string, request: FastifyRequest): Request {
   });
 }
 
+export function oauthAuthorizationRequest(
+  webRequest: Request,
+  resource: string,
+): Request {
+  if (webRequest.method !== 'GET') return webRequest;
+  const url = new URL(webRequest.url);
+  if (url.searchParams.has('resource')) return webRequest;
+  url.searchParams.set('resource', resource);
+  return new Request(url, webRequest);
+}
+
 /** Header names that Fastify sets itself when the reply is written. */
 const droppedResponseHeaders = new Set(['content-length', 'content-encoding']);
 
@@ -1366,6 +1378,27 @@ export function createAuthProtocol(
                       headers: { 'content-type': 'application/json' },
                     },
                   );
+                // The provider inherits the resource when the token request
+                // omits it. Only a grant bound to this MCP server may do so.
+                if (
+                  path.endsWith('/token') &&
+                  credential !== null &&
+                  config.mcpOrigin !== null &&
+                  !fields.has('resource') &&
+                  !(await oauthStoredResourceMatches(
+                    client,
+                    secretDigest.digest(credential.token),
+                    credential.kind === 'authorization_code',
+                    `${config.mcpOrigin}/mcp`,
+                  ))
+                )
+                  return new Response(
+                    JSON.stringify({ error: 'invalid_target' }),
+                    {
+                      status: 400,
+                      headers: { 'content-type': 'application/json' },
+                    },
+                  );
                 const scoped = buildAuth(
                   config,
                   oauth.options,
@@ -1505,6 +1538,10 @@ export function createAuthProtocol(
                 return answer;
               },
               (answer) => answer.status < 500,
+            );
+          } else if (path.endsWith('/authorize') && config.mcpOrigin !== null) {
+            response = await auth.handler(
+              oauthAuthorizationRequest(webRequest, `${config.mcpOrigin}/mcp`),
             );
           } else
             response = await auth.handler(
@@ -1876,6 +1913,11 @@ function oauthRequestRefusal(
 ): ProtocolResult | null {
   const path = request.url.split('?')[0] ?? '';
   const fields = oauthRequestFields(request);
+  const resource = `${config.mcpOrigin}/mcp`;
+  const explicitTargetInvalid =
+    fields.has('resource') &&
+    (fields.get('resource') !== resource ||
+      fields.getAll('resource').length !== 1);
   if (path.endsWith('/token')) {
     if (
       (fields.get('grant_type') === 'authorization_code' &&
@@ -1887,11 +1929,7 @@ function oauthRequestRefusal(
       return oauthFailure('invalid_client');
     if (!oauthGrantTypes.some((grant) => grant === fields.get('grant_type')))
       return oauthFailure('unsupported_grant_type');
-    if (
-      fields.get('resource') !== `${config.mcpOrigin}/mcp` ||
-      fields.getAll('resource').length !== 1
-    )
-      return oauthFailure('invalid_target');
+    if (explicitTargetInvalid) return oauthFailure('invalid_target');
     if (fields.has('scope') && !oauthScopeAllowed(fields.get('scope') ?? ''))
       return oauthFailure('invalid_scope');
   }
@@ -1906,11 +1944,7 @@ function oauthRequestRefusal(
   )
     return oauthFailure('invalid_client_metadata');
   if (path.endsWith('/authorize')) {
-    if (
-      fields.get('resource') !== `${config.mcpOrigin}/mcp` ||
-      fields.getAll('resource').length !== 1
-    )
-      return oauthFailure('invalid_target');
+    if (explicitTargetInvalid) return oauthFailure('invalid_target');
     if (
       fields.get('code_challenge_method') !== 'S256' ||
       !/^[A-Za-z0-9_-]{43}$/.test(fields.get('code_challenge') ?? '')
@@ -1922,7 +1956,7 @@ function oauthRequestRefusal(
   if (path.endsWith('/consent') || path.endsWith('/continue')) {
     const query = new URLSearchParams(fields.get('oauth_query') ?? '');
     if (
-      query.get('resource') !== `${config.mcpOrigin}/mcp` ||
+      query.get('resource') !== resource ||
       query.getAll('resource').length !== 1
     )
       return oauthFailure('invalid_target');

@@ -7,6 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- Let OAuth clients omit the resource indicator when connecting to the single configured MCP server. Token exchange and refresh keep the resource from the stored grant.
+- Remove subscription plan names from the OpenAI listing description in plugin package 0.2.3.
+
 ## 0.38.17 - 2026-12-11
 
 ### Added

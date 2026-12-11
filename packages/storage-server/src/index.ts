@@ -202,6 +202,7 @@ export {
   oauthClientRoom,
   oauthLockTimeoutMs,
   oauthRequestTransaction,
+  oauthStoredResourceMatches,
   oauthConsentTransaction,
   oauthConsentClientExists,
   oauthGrantRoom,
