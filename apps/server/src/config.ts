@@ -132,6 +132,7 @@ export type ServerConfig = {
   readonly mailSupportUrl: string | null;
   /** MCP is off when this setting is absent (0225). */
   readonly mcpOrigin: string | null;
+  readonly openaiAppsChallenge: string | null;
   /** PostgreSQL connection URL of the runtime role. */
   readonly databaseUrl: string;
   /**
@@ -467,6 +468,7 @@ export const optionalVariables = [
   'NOTESAPP_ADDITIONAL_ORIGINS',
   'NOTESAPP_PUBLISHED_ORIGIN',
   'NOTESAPP_MCP_ORIGIN',
+  'NOTESAPP_OPENAI_APPS_CHALLENGE',
   'NOTESAPP_HOST',
   'NOTESAPP_PORT',
   'NOTESAPP_TRUSTED_PROXIES',
@@ -766,6 +768,11 @@ const configSchema: SchemaObject = {
     NOTESAPP_ADDITIONAL_ORIGINS: { type: 'string', maxLength: 1024 },
     NOTESAPP_PUBLISHED_ORIGIN: { type: 'string', maxLength: 1024 },
     NOTESAPP_MCP_ORIGIN: { type: 'string', maxLength: 1024 },
+    NOTESAPP_OPENAI_APPS_CHALLENGE: {
+      type: 'string',
+      pattern: '^[A-Za-z0-9_-]+$',
+      maxLength: 1024,
+    },
     NOTESAPP_HOST: { type: 'string', minLength: 1, maxLength: 255 },
     NOTESAPP_PORT: positiveInteger,
     // The shape of one entry is decided by `trusted-proxies.ts`, which refuses
@@ -1105,6 +1112,7 @@ export function loadServerConfig(
     origin: canonical,
     mailSupportUrl: readMailSupportUrl(raw.NOTESAPP_MAIL_SUPPORT_URL),
     mcpOrigin,
+    openaiAppsChallenge: raw.NOTESAPP_OPENAI_APPS_CHALLENGE ?? null,
     databaseUrl: raw.NOTESAPP_DATABASE_URL,
     authDatabaseUrl: raw.NOTESAPP_AUTH_DATABASE_URL,
     storageRoot: raw.NOTESAPP_STORAGE_ROOT,

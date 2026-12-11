@@ -33,6 +33,7 @@ import { secretDigest } from '../auth/publication-secrets.ts';
 import { asksNotToTrack } from '../analytics/privacy.ts';
 import type { ServerConfig } from '../config.ts';
 import type { AttemptCounter } from '../plugins/attempt-store.ts';
+import { hostName } from '../plugins/host.ts';
 import type { ProtocolAdapter, ProtocolResult } from '../plugins/register.ts';
 import { applicationOrigins, publishedOrigin } from '../served-origins.ts';
 import {
@@ -47,10 +48,12 @@ const metadataPaths = [
   '/.well-known/oauth-protected-resource/mcp',
   '/.well-known/oauth-protected-resource',
 ] as const;
+const openaiChallengePath = '/.well-known/openai-apps-challenge';
 export const mcpRoutes = [
   { method: 'POST', path: '/mcp', protocolErrors: true },
   { method: 'GET', path: '/mcp', protocolErrors: true },
   ...metadataPaths.map((path) => ({ method: 'GET' as const, path })),
+  { method: 'GET', path: openaiChallengePath },
 ] as const;
 
 function answer(
@@ -213,8 +216,22 @@ export function createMcpProtocol(
     handle: async (request) => {
       const origin = config.mcpOrigin;
       if (origin === null) return mcpProtocolError(404);
+      const path = request.url.split('?')[0];
+      if (path === openaiChallengePath) {
+        const token = config.openaiAppsChallenge;
+        if (
+          token === null ||
+          hostName(request.headers.host) !== new URL(origin).hostname
+        )
+          return mcpProtocolError(404);
+        return {
+          ...answer(200, undefined),
+          mediaType: 'text/plain',
+          bytes: Buffer.from(token),
+        };
+      }
       const resource = `${origin}/mcp`;
-      if (metadataPaths.some((path) => path === request.url.split('?')[0]))
+      if (metadataPaths.some((metadataPath) => metadataPath === path))
         return answer(200, {
           resource,
           authorization_servers: [`${config.origin}/api/auth`],
