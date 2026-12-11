@@ -2,11 +2,30 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   authProblemCode,
+  oauthAuthorizationRequest,
   oauthCreateRequested,
   oauthNormalizedPrompt,
   resetPasswordLink,
   withoutSessionToken,
 } from './better-auth.ts';
+
+await test('the resource default preserves a POST authorization form', async () => {
+  const body = 'client_id=test-client&response_type=code&state=test-state';
+  const request = new Request(
+    'https://notes.example/api/auth/oauth2/authorize',
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body,
+    },
+  );
+  const forwarded = oauthAuthorizationRequest(
+    request,
+    'https://mcp.notes.example/mcp',
+  );
+  assert.equal(forwarded, request);
+  assert.equal(await forwarded.text(), body);
+});
 
 await test('prompt normalization trims and deduplicates in first token order', () => {
   for (const [input, expected] of [

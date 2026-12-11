@@ -1084,6 +1084,17 @@ export function toWebRequest(origin: string, request: FastifyRequest): Request {
   });
 }
 
+export function oauthAuthorizationRequest(
+  webRequest: Request,
+  resource: string,
+): Request {
+  if (webRequest.method !== 'GET') return webRequest;
+  const url = new URL(webRequest.url);
+  if (url.searchParams.has('resource')) return webRequest;
+  url.searchParams.set('resource', resource);
+  return new Request(url, webRequest);
+}
+
 /** Header names that Fastify sets itself when the reply is written. */
 const droppedResponseHeaders = new Set(['content-length', 'content-encoding']);
 
@@ -1528,18 +1539,9 @@ export function createAuthProtocol(
               },
               (answer) => answer.status < 500,
             );
-          } else if (
-            path.endsWith('/authorize') &&
-            config.mcpOrigin !== null &&
-            !new URL(webRequest.url).searchParams.has('resource')
-          ) {
-            const url = new URL(webRequest.url);
-            url.searchParams.set('resource', `${config.mcpOrigin}/mcp`);
+          } else if (path.endsWith('/authorize') && config.mcpOrigin !== null) {
             response = await auth.handler(
-              new Request(url, {
-                headers: webRequest.headers,
-                method: webRequest.method,
-              }),
+              oauthAuthorizationRequest(webRequest, `${config.mcpOrigin}/mcp`),
             );
           } else
             response = await auth.handler(
