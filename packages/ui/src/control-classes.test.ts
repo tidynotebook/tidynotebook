@@ -46,6 +46,7 @@ import {
   taskCheckTargetClassName,
   taskMarkClassName,
   taskRowEndClassName,
+  taskTitleMatchClasses,
   textAreaClassName,
   type ButtonSize,
   type ButtonVariant,
@@ -616,7 +617,20 @@ await test('inline task fields show a ring only for keyboard focus', () => {
     assert.ok(!classes.some((token) => token.includes('ring-')));
   }
   assert.ok(inlineTextAreaClassName('title').includes('text-transparent'));
-  assert.ok(inlineTextAreaClassName('description').includes('text-strong'));
+});
+
+await test('the inline description is a quieter level than the task name', () => {
+  const title = inlineTextAreaClassName('title').split(' ');
+  const description = inlineTextAreaClassName('description').split(' ');
+  const mirror = taskTitleMatchClasses.mirror.split(' ');
+  for (const token of ['text-body', 'text-strong'])
+    assert.ok(mirror.includes(token), `title ${token}`);
+  for (const token of ['text-secondary', 'text-muted'])
+    assert.ok(description.includes(token), `description ${token}`);
+  assert.ok(!description.includes('text-strong'), 'no title colour');
+  assert.ok(!description.includes('text-body'), 'no title size');
+  assert.ok(description.includes('placeholder:italic'));
+  assert.ok(!title.includes('placeholder:italic'));
 });
 
 await test('an invalid field states the error on its edge alone', () => {

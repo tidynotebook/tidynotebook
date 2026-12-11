@@ -596,6 +596,11 @@ export function inlineFieldClassName(): string {
 /**
  * The title uses a separate text layer for highlights, so its native text
  * stays transparent.
+ *
+ * The description takes the smaller muted text of the description in a task
+ * row, so the editor keeps the two levels of the row it replaces. Its
+ * placeholder is slanted: it has the colour of a typed description, so the
+ * slant tells the empty field from a written one.
  */
 export function inlineTextAreaClassName(
   part: 'title' | 'description' | 'detail-title',
@@ -605,7 +610,7 @@ export function inlineTextAreaClassName(
       ? 'relative wrap-anywhere text-body placeholder:text-body text-transparent'
       : part === 'detail-title'
         ? 'text-title-header text-strong'
-        : 'text-secondary placeholder:text-secondary text-strong';
+        : 'text-secondary placeholder:text-secondary text-muted placeholder:italic';
   return `block w-full resize-none field-sizing-content border-0 bg-transparent caret-strong ${focusOutlineInset} coarse:min-h-touch-target coarse:py-touch-row placeholder:text-muted ${text}`;
 }
 
