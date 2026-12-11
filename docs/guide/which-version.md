@@ -20,8 +20,8 @@ Do not run `main` on a server. It can contain changes that are not released.
 
 | Item                   | Form                        | Example                                     |
 | ---------------------- | --------------------------- | ------------------------------------------- |
-| Git tag of a release   | `v` and the version         | `v0.38.17`                                  |
-| Image tag on `ghcr.io` | The version, with no `v`    | `ghcr.io/tidynotebook/tidynotebook:0.38.17` |
+| Git tag of a release   | `v` and the version         | `v0.38.18`                                  |
+| Image tag on `ghcr.io` | The version, with no `v`    | `ghcr.io/tidynotebook/tidynotebook:0.38.18` |
 | Image digest           | `sha256:` and 64 characters | Use the value in the release manifest       |
 
 Each release has one image tag and one image digest. There is no `latest`
@@ -38,7 +38,7 @@ the digest against the release.
 The project is young and releases often. The version starts with `0.`, and
 releases came from September 2026, often more than one on a day. A new minor
 version, such as `0.38.0`, can change the database or a setting. A patch
-version, such as `0.38.17`, usually fixes problems.
+version, such as `0.38.18`, usually fixes problems.
 
 You do not need to install each release.
 
