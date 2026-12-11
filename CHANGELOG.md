@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- Use OAuth dynamic client registration in OpenAI plugin package 0.2.4 so OpenAI can connect with a supported client authentication method.
+
 ## 0.38.18 - 2026-12-11
 
 ### Fixed

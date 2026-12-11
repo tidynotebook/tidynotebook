@@ -15,7 +15,7 @@ await test('the committed Claude package uses the shared connector metadata', ()
   execFileSync(process.execPath, [script, '--check']);
 });
 
-await test('the OpenAI package declares the production OAuth endpoints', () => {
+await test('the OpenAI package declares dynamic registration and the production OAuth endpoints', () => {
   const { auth } = mcp.mcpServers['tidy-notebook'].extensions['com.openai'];
   assert.equal(
     auth.authorizationUrl,
@@ -25,6 +25,11 @@ await test('the OpenAI package declares the production OAuth endpoints', () => {
     auth.tokenUrl,
     'https://app.tidynotebook.com/api/auth/oauth2/token',
   );
+  assert.equal(
+    auth.registrationUrl,
+    'https://app.tidynotebook.com/api/auth/oauth2/register',
+  );
+  assert.deepEqual(auth.client, { mode: 'dcr' });
 });
 
 await test('both local clients use the requested address and the same skill and icons', async () => {
