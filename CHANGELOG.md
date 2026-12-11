@@ -15,7 +15,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Security
 
-- Update `cross-spawn` to 7.1.2 for the Windows command injection and argument injection fixes. The SDK code generator and the MCP conformance test tool use it. `@hey-api/shared` 0.5.0 pins 7.0.6, so an override sets 7.1.2 for it.
+- Update `cross-spawn` to 7.1.2 for the Windows command injection and argument injection fixes. The SDK code generator and the MCP conformance test tool use it. `@hey-api/shared` 0.5.0 pins 7.0.6, so an override sets 7.1.2 for it. ([PR 961](https://github.com/tidynotebook/tidynotebook/pull/961))
 
 ## 0.38.11 - 2026-12-11
 
