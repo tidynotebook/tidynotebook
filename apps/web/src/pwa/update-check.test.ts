@@ -62,7 +62,7 @@ function harness(options: { readonly fails?: boolean } = {}) {
   };
 }
 
-test('a resumed application asks for a new worker', () => {
+await test('a resumed application asks for a new worker', () => {
   const check = harness();
   check.pass(updateCheckThrottleMs);
   check.hide();
@@ -70,7 +70,7 @@ test('a resumed application asks for a new worker', () => {
   assert.equal(check.updates(), 1);
 });
 
-test('a second event inside the throttle does not ask again', () => {
+await test('a second event inside the throttle does not ask again', () => {
   const check = harness();
   check.pass(updateCheckThrottleMs);
   check.show();
@@ -83,13 +83,13 @@ test('a second event inside the throttle does not ask again', () => {
   assert.equal(check.updates(), 2);
 });
 
-test('the page load counts as the first check', () => {
+await test('the page load counts as the first check', () => {
   const check = harness();
   check.show();
   assert.equal(check.updates(), 0);
 });
 
-test('a visible application asks again on each interval', () => {
+await test('a visible application asks again on each interval', () => {
   const check = harness();
   assert.deepEqual(check.intervals, [updateCheckIntervalMs]);
   check.pass(updateCheckIntervalMs);
@@ -99,7 +99,7 @@ test('a visible application asks again on each interval', () => {
   assert.equal(check.updates(), 2);
 });
 
-test('a hidden application does not ask', () => {
+await test('a hidden application does not ask', () => {
   const check = harness();
   check.pass(updateCheckIntervalMs);
   check.hide();
@@ -108,7 +108,7 @@ test('a hidden application does not ask', () => {
   assert.equal(check.updates(), 0);
 });
 
-test('a failed request is ignored and the next check still runs', async () => {
+await test('a failed request is ignored and the next check still runs', async () => {
   const check = harness({ fails: true });
   check.pass(updateCheckThrottleMs);
   check.show();
@@ -118,7 +118,7 @@ test('a failed request is ignored and the next check still runs', async () => {
   assert.equal(check.updates(), 2);
 });
 
-test('stop removes every listener', () => {
+await test('stop removes every listener', () => {
   const check = harness();
   check.stop();
   assert.equal(check.listeners(), 0);
