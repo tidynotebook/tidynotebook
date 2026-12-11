@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import mcp from '../integrations/tidy-notebook/mcp.json' with { type: 'json' };
 
 const script = fileURLToPath(
   new URL('./connector-package.mjs', import.meta.url),
@@ -14,15 +15,8 @@ await test('the committed Claude package uses the shared connector metadata', ()
   execFileSync(process.execPath, [script, '--check']);
 });
 
-await test('the OpenAI package declares the production OAuth endpoints', async () => {
-  const manifest = JSON.parse(
-    await readFile(
-      new URL('../integrations/tidy-notebook/mcp.json', import.meta.url),
-      'utf8',
-    ),
-  );
-  const { auth } =
-    manifest.mcpServers['tidy-notebook'].extensions['com.openai'];
+await test('the OpenAI package declares the production OAuth endpoints', () => {
+  const { auth } = mcp.mcpServers['tidy-notebook'].extensions['com.openai'];
   assert.equal(
     auth.authorizationUrl,
     'https://app.tidynotebook.com/api/auth/oauth2/authorize',
