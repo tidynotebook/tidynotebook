@@ -16,8 +16,14 @@ await test('the stored path of an asset is the path that the browser loads', () 
 await test('the upload names the release, the organization and the project', () => {
   const args = sourcemapUploadArguments('/work/assets', 'core@abc');
   assert.equal(args[args.indexOf('--release') + 1], 'core@abc');
-  assert.equal(args[args.indexOf('--org') + 1], 'tidynotebook');
-  assert.equal(args[args.indexOf('--project') + 1], 'core-web');
+  assert.equal(
+    args[args.indexOf('--org') + 1],
+    process.env.SENTRY_ORG ?? 'tidynotebook',
+  );
+  assert.equal(
+    args[args.indexOf('--project') + 1],
+    process.env.SENTRY_PROJECT ?? 'core-web',
+  );
 });
 
 await test('the upload sends the files as the image serves them', () => {
