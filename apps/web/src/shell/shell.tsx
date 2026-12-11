@@ -1,6 +1,7 @@
 import { useOpenPortal } from '../features/accounts/open-portal.ts';
 import { planActionPath, planMenuLabel } from '../lib/hosted-plan.ts';
 import { WorkspaceToasts } from './workspace-toasts.tsx';
+import { FreshnessBadge } from './freshness-badge.tsx';
 import {
   Inline,
   ApplicationContent,
@@ -2058,6 +2059,8 @@ function ShellFrame({
             />
 
             <HeaderSlot className="shrink-0 empty:hidden" />
+
+            <FreshnessBadge />
 
             {/*
               A hand written button and not a `Button`, because the word and

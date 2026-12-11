@@ -1129,6 +1129,80 @@ await test('an expired cursor restarts from a snapshot without losing the queue'
   }
 });
 
+await test('a device far behind catches up with one snapshot and not a long replay', async () => {
+  const store = await openStore('far-behind', 'device-far-behind');
+  try {
+    const note = await newFile('notes/far-behind.md', '# Far behind\n');
+    await syncPull(store, ownerCookie, 'pull-far-behind');
+    // Days of saves of another device. Membership records cost the feed the
+    // same as saves, and a database insert writes them in one statement.
+    const session = await openSession(database.migrationUrl);
+    try {
+      await session.query(
+        `with high as (
+           select last_cursor from workspace_cursors where workspace_id = $1
+         )
+         insert into sync_changes (workspace_id, cursor, entity_kind, entity_id)
+         select $1, high.last_cursor + g, 'membership', $2
+           from high, generate_series(1, 1200) g`,
+        [workspaceId, ownerAccountId],
+      );
+      await session.query(
+        'update workspace_cursors set last_cursor = last_cursor + 1200 where workspace_id = $1',
+        [workspaceId],
+      );
+    } finally {
+      await session.close();
+    }
+    const nextText = '# Far behind\n\nWritten on the phone.\n';
+    const updated = await updateFile({
+      headers: { ...browser(ownerCookie), 'if-match': note.tag },
+      path: { workspaceId, fileId: note.fileId },
+      body: {
+        revisionId: randomUUID(),
+        mutationId: randomUUID(),
+        deviceId: 'integration-device',
+        document: await saveForHead(workspaceId, note.revisionId, nextText),
+      },
+    });
+    assert.equal(updated.error, undefined, JSON.stringify(updated.error));
+
+    const run = startEngine(store, ownerCookie, 'engine-far-behind');
+    try {
+      await waitFor(
+        () => run.notices.some((notice) => notice.kind === 'current'),
+        'the far device reads the feed to its end',
+      );
+    } finally {
+      await stopEngine(run);
+    }
+    assert.ok(
+      run.notices.some(
+        (notice) =>
+          notice.kind === 'snapshot-restart' &&
+          notice.reason === 'cursor-expired',
+      ),
+      'the long backlog must answer with a snapshot',
+    );
+    assert.ok(
+      !run.notices.some((notice) => notice.kind === 'changes-applied'),
+      'no page of the backlog is replayed',
+    );
+    assert.notEqual(
+      await store.readCurrentAt(ownerAccountId, workspaceId),
+      null,
+    );
+    const cached = await store.readCachedNote(
+      ownerAccountId,
+      workspaceId,
+      note.fileId,
+    );
+    assert.equal(cached?.text, nextText);
+  } finally {
+    await store.close();
+  }
+});
+
 await test('an expired lease is taken over and a held lease keeps a follower waiting', async () => {
   const store = await openStore('lease', 'device-lease');
   try {

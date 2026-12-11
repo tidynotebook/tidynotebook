@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  checkEnded,
+  freshnessLine,
+  freshnessOf,
+  resumeStartsCheck,
+} from './freshness.ts';
+
+const since = Date.parse('2026-12-11T10:00:00.000Z');
+const before = '2026-12-08T10:00:00.000Z';
+const after = '2026-12-11T10:00:02.000Z';
+
+await test('no check means the notes are current', () => {
+  assert.deepEqual(
+    freshnessOf({
+      checkingSince: null,
+      currentAt: before,
+      online: false,
+      state: { kind: 'waiting' },
+    }),
+    { kind: 'current' },
+  );
+});
+
+await test('a check ends only with an empty read after it started', () => {
+  assert.equal(checkEnded(since, null), false);
+  assert.equal(checkEnded(since, before), false);
+  assert.equal(checkEnded(since, 'not a time'), false);
+  assert.equal(checkEnded(since, after), true);
+  assert.deepEqual(
+    freshnessOf({
+      checkingSince: since,
+      currentAt: after,
+      online: true,
+      state: { kind: 'in-step' },
+    }),
+    { kind: 'current' },
+  );
+});
+
+await test('an online check with old proof is checking, even when saves are in step', () => {
+  for (const state of [
+    { kind: 'starting' },
+    { kind: 'in-step' },
+    { kind: 'sending' },
+  ] as const)
+    assert.deepEqual(
+      freshnessOf({
+        checkingSince: since,
+        currentAt: before,
+        online: true,
+        state,
+      }),
+      { kind: 'checking' },
+    );
+});
+
+await test('a check that cannot run says when the copy was current', () => {
+  assert.deepEqual(
+    freshnessOf({
+      checkingSince: since,
+      currentAt: before,
+      online: false,
+      state: { kind: 'in-step' },
+    }),
+    { kind: 'stale', currentAt: before },
+  );
+  for (const state of [
+    { kind: 'waiting' },
+    { kind: 'signed-out' },
+    { kind: 'stopped' },
+    { kind: 'update-required' },
+  ] as const)
+    assert.equal(
+      freshnessOf({
+        checkingSince: since,
+        currentAt: null,
+        online: true,
+        state,
+      }).kind,
+      'stale',
+    );
+});
+
+await test('only a long time away starts a check on return', () => {
+  assert.equal(resumeStartsCheck(5_000), false);
+  assert.equal(resumeStartsCheck(60_000), true);
+  assert.equal(resumeStartsCheck(3 * 86_400_000), true);
+});
+
+await test('the header words name the state and the last update', () => {
+  assert.equal(freshnessLine({ kind: 'current' }, ''), null);
+  assert.equal(freshnessLine({ kind: 'checking' }, ''), 'Updating');
+  assert.equal(
+    freshnessLine({ kind: 'stale', currentAt: before }, '3 days ago'),
+    'Updated 3 days ago',
+  );
+  assert.equal(
+    freshnessLine({ kind: 'stale', currentAt: null }, ''),
+    'Not updated',
+  );
+});

@@ -656,6 +656,7 @@ export function createSyncEngine(
             noteSession(await refusalCause(signal));
           } else if (pulled === 'done') {
             lastCycleError = '';
+            if (!read.more) announce({ kind: 'current' });
             // An empty feed proves recovery too. It changes no file, so the
             // pull emits no notice of its own and a quiet device would keep
             // the lost-connection sentence with no browser online event.

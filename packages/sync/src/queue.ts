@@ -114,6 +114,11 @@ export type SyncNotice =
   | { readonly kind: 'snapshot-restart'; readonly reason: string }
   | { readonly kind: 'snapshot-activated'; readonly count: number }
   | { readonly kind: 'changes-applied'; readonly count: number }
+  /**
+   * A read of the feed came back empty, so this device holds every change
+   * that the server had when the read started (record 0265).
+   */
+  | { readonly kind: 'current' }
   /** A complete pass proves the connection at start or after a retry. */
   | { readonly kind: 'connected' }
   /**

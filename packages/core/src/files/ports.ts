@@ -697,6 +697,12 @@ export type SyncChangeFeed = {
   readonly highWater: string;
   /** The oldest retained cursor, or `null` when no record is retained. */
   readonly oldestRetained: string | null;
+  /**
+   * The size of the backlog after the requested cursor, read only when the
+   * page did not reach the high-water cursor. `changes` stops one record
+   * past `catchUpReplayLimit(files)`, so it never counts the whole feed.
+   */
+  readonly backlog?: { readonly changes: number; readonly files: number };
 };
 
 /** One page of incremental changes with the cursor to continue from. */

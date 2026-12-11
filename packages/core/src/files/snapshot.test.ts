@@ -9,6 +9,7 @@ import test from 'node:test';
 import type { Actor, Role } from '../identity/actor.ts';
 import { verifyActor } from '../identity/actor.ts';
 import {
+  catchUpReplayLimit,
   formatSyncCursor,
   getChanges,
   getSnapshotPage,
@@ -243,6 +244,50 @@ await test('getChanges continues from the last returned change', async () => {
   });
   assert.equal(result.ok, true);
   assert.equal(result.ok ? result.value.nextCursor : '', '11');
+});
+
+await test('the replay limit grows with the workspace and never drops below ten pages', () => {
+  assert.equal(catchUpReplayLimit(0), 1000);
+  assert.equal(catchUpReplayLimit(200), 1000);
+  assert.equal(catchUpReplayLimit(5000), 10_000);
+  assert.equal(catchUpReplayLimit(-3), 1000);
+});
+
+await test('getChanges requires a snapshot when the backlog costs more than one', async () => {
+  const fileId = 'f0000000-0000-4000-8000-000000000001';
+  const page = (backlog: { changes: number; files: number }) =>
+    fakeStore(
+      new Map([[ownerId, 'owner']]),
+      {
+        changes: [{ kind: 'purge', cursor: '11', fileId }],
+        highWater: '90000',
+        oldestRetained: '1',
+        backlog,
+      },
+      {},
+    );
+  const long = await getChanges(
+    page({ changes: 1001, files: 200 }),
+    memberActor(ownerId),
+    workspaceId,
+    { cursor: '9' },
+  );
+  assert.equal(long.ok, false);
+  assert.equal(long.ok ? '' : long.error.code, 'snapshot_required');
+  const short = await getChanges(
+    page({ changes: 1000, files: 200 }),
+    memberActor(ownerId),
+    workspaceId,
+    { cursor: '9' },
+  );
+  assert.equal(short.ok ? short.value.nextCursor : '', '11');
+  const large = await getChanges(
+    page({ changes: 5000, files: 4000 }),
+    memberActor(ownerId),
+    workspaceId,
+    { cursor: '9' },
+  );
+  assert.equal(large.ok, true);
 });
 
 await test('getSnapshotPage maps a missing snapshot to snapshot_required', async () => {

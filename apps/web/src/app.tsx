@@ -68,6 +68,14 @@ import {
   isImportedFamilyId,
 } from './lib/imported-themes.ts';
 import { createFocusPass } from './lib/focus-pass.ts';
+import {
+  checkEnded,
+  checkNoticeDelayMs,
+  currentFreshness,
+  freshnessOf,
+  resumeStartsCheck,
+  type Freshness,
+} from './lib/freshness.ts';
 import { createAccountRecheck, isLocked } from './lib/locked.ts';
 import { createTrialRecheck } from './lib/trial.ts';
 import { displayNoteName } from './lib/note-name.ts';
@@ -975,6 +983,8 @@ export type SyncValue = {
   readonly noteName: string | null;
   /** Asks the engine for a pass without waiting for its interval. */
   readonly requestSync: () => void;
+  /** Whether the notes on the screen are the notes of the server. */
+  readonly freshness: Freshness;
 };
 
 /** The local store of one server origin, once it is open. */
@@ -1247,6 +1257,13 @@ export function useWorkspaceSync(
 ): SyncValue {
   const [state, setState] = useState<SyncState>(startingSyncState);
   const [noteName, setNoteName] = useState<string | null>(null);
+  const [checkingSince, setCheckingSince] = useState<number | null>(null);
+  const [checkShown, setCheckShown] = useState(false);
+  const [currentAt, setCurrentAt] = useState<string | null>(null);
+  const [online, setOnline] = useState(
+    () => typeof navigator === 'undefined' || navigator.onLine,
+  );
+  const readCurrent = useRef<() => void>(() => {});
   const syncSession = useSyncSession();
   const notices = useContext(NoticesContext);
   const recheckAccount = useContext(SessionContext).recheck;
@@ -1261,12 +1278,30 @@ export function useWorkspaceSync(
     ) {
       setState(startingSyncState);
       setNoteName(null);
+      setCheckingSince(null);
+      setCurrentAt(null);
       return;
     }
     const activeStore = store;
     const activeAccount = accountId;
     const activeWorkspace = workspaceId;
     const controller = new AbortController();
+    // A cold open and a new workspace show the local copy at once, and they
+    // check it against the server before it counts as current (record 0265).
+    setCheckingSince(Date.now());
+    setCurrentAt(null);
+    const readCurrentAt = (): void => {
+      void activeStore
+        .readCurrentAt(activeAccount, activeWorkspace)
+        .then((at) => {
+          if (!controller.signal.aborted) setCurrentAt(at);
+        })
+        .catch(() => {
+          // The check stays open, and the engine reports a storage failure.
+        });
+    };
+    readCurrent.current = readCurrentAt;
+    readCurrentAt();
     // The last queue this hook read. A notice states its state through it at
     // once, so a send of one note never reads as "everything is saved" for
     // a moment while a parked save still waits.
@@ -1289,6 +1324,7 @@ export function useWorkspaceSync(
       // each change the queue or prove the connection, and nothing else may
       // announce for a while, so the queue states where the work stands.
       if (noticeReadsQueue(notice)) readQueue();
+      if (notice.kind === 'current') readCurrentAt();
     };
     const engine = createSyncEngine(store, accountId, workspaceId, {
       announce: onNotice,
@@ -1348,11 +1384,13 @@ export function useWorkspaceSync(
       }
     });
     const onOnline = (): void => {
+      setOnline(true);
       setState(syncStateOnline);
       readQueue();
       requestSync();
     };
     const onOffline = (): void => {
+      setOnline(false);
       setState({ kind: 'waiting' });
     };
     // A tab that comes back to the screen asks for a pass. `focus` alone is
@@ -1365,8 +1403,25 @@ export function useWorkspaceSync(
     const onReturn = (): void => {
       if (focusPass.ask(Date.now())) requestSync();
     };
+    let hiddenAt: number | null =
+      document.visibilityState === 'hidden' ? Date.now() : null;
     const onVisible = (): void => {
-      if (document.visibilityState === 'visible') onReturn();
+      if (document.visibilityState !== 'visible') {
+        hiddenAt ??= Date.now();
+        return;
+      }
+      const now = Date.now();
+      const away = hiddenAt === null ? 0 : now - hiddenAt;
+      hiddenAt = null;
+      if (!resumeStartsCheck(away)) {
+        onReturn();
+        return;
+      }
+      // A browser can freeze a hidden tab for days. The return checks the
+      // copy before it counts as current, whatever the focus bound says.
+      setCheckingSince(now);
+      focusPass.ask(now);
+      requestSync();
     };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
@@ -1396,15 +1451,48 @@ export function useWorkspaceSync(
       controller.abort();
       engine.stop();
       wake.current = () => {};
+      readCurrent.current = () => {};
     };
   }, [store, accountId, workspaceId, syncSession, notices, recheckAccount]);
+
+  // Another tab can hold the lease and read the feed for this one, so the
+  // proof comes from the store and not only from the engine of this tab.
+  useEffect(() => {
+    if (checkingSince === null) {
+      setCheckShown(false);
+      return;
+    }
+    if (checkEnded(checkingSince, currentAt)) {
+      setCheckingSince(null);
+      return;
+    }
+    const shown = setTimeout(() => setCheckShown(true), checkNoticeDelayMs);
+    const poll = setInterval(() => readCurrent.current(), 1000);
+    return () => {
+      clearTimeout(shown);
+      clearInterval(poll);
+    };
+  }, [checkingSince, currentAt]);
+
+  const freshnessKind = checkShown
+    ? freshnessOf({ checkingSince, currentAt, online, state }).kind
+    : 'current';
+  const freshness = useMemo<Freshness>(
+    () =>
+      freshnessKind === 'checking'
+        ? { kind: 'checking' }
+        : freshnessKind === 'stale'
+          ? { kind: 'stale', currentAt }
+          : currentFreshness,
+    [freshnessKind, currentAt],
+  );
 
   const requestSync = useCallback((): void => {
     wake.current();
   }, []);
   return useMemo(
-    () => ({ state, noteName, requestSync }),
-    [state, noteName, requestSync],
+    () => ({ state, noteName, requestSync, freshness }),
+    [state, noteName, requestSync, freshness],
   );
 }
 
@@ -1582,6 +1670,7 @@ const SyncContext = createContext<SyncValue>({
   state: startingSyncState,
   noteName: null,
   requestSync: () => {},
+  freshness: currentFreshness,
 });
 
 /** Reads the sync state of the open notes area. */
@@ -1596,6 +1685,17 @@ export function useSyncState(): SyncValue {
  */
 const SyncRequestContext = createContext<() => void>(() => {});
 
+/**
+ * The freshness alone, so the open note renders again only when the notes
+ * stop or start being current, and not on every change of sync.
+ */
+const FreshnessContext = createContext<Freshness>(currentFreshness);
+
+/** Whether the notes on the screen are the notes of the server. */
+export function useFreshness(): Freshness {
+  return useContext(FreshnessContext);
+}
+
 /** Publishes the sync state of the open workspace to the screens below. */
 export function SyncProvider({
   value,
@@ -1607,7 +1707,9 @@ export function SyncProvider({
   return (
     <SyncContext.Provider value={value}>
       <SyncRequestContext.Provider value={value.requestSync}>
-        {children}
+        <FreshnessContext.Provider value={value.freshness}>
+          {children}
+        </FreshnessContext.Provider>
       </SyncRequestContext.Provider>
     </SyncContext.Provider>
   );

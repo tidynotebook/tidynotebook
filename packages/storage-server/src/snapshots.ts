@@ -15,6 +15,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type pg from 'pg';
 import {
+  catchUpReplayLimit,
   maxOpenSnapshots,
   syncRetentionDays,
   type SnapshotItem,
@@ -387,12 +388,50 @@ export async function readSyncChanges(
           : new Uint8Array(row.document_vector),
     };
   });
+  const backlog =
+    lastCursor !== null && BigInt(lastCursor) < cursor
+      ? await readBacklog(client, input.workspaceId, input.afterCursor, visible)
+      : undefined;
   return {
     changes,
     highWater: cursor.toString(),
     oldestRetained:
       oldestCursor === null ? null : BigInt(oldestCursor).toString(),
+    ...(backlog && { backlog }),
   };
+}
+
+/**
+ * Counts the backlog after one cursor, and the files a snapshot would list.
+ *
+ * Only a reader that one page does not bring to the high-water cursor pays
+ * for these reads. The count stops one record past the replay limit, so a
+ * reader months behind costs no more than one that just passed it (record
+ * 0265).
+ */
+async function readBacklog(
+  client: pg.PoolClient,
+  workspaceId: string,
+  afterCursor: string,
+  visible: string,
+): Promise<{ readonly changes: number; readonly files: number }> {
+  const files = Number(
+    (
+      await client.query<{ count: string }>(
+        `select count(*) ${snapshotFiles}`,
+        [workspaceId],
+      )
+    ).rows[0]?.count ?? 0,
+  );
+  const counted = await client.query<{ count: string }>(
+    `select count(*) from (
+        select 1 from sync_changes c
+          where workspace_id = $1 and cursor > $2::bigint and ${visible}
+          limit $3
+      ) s`,
+    [workspaceId, afterCursor, catchUpReplayLimit(files) + 1],
+  );
+  return { changes: Number(counted.rows[0]?.count ?? 0), files };
 }
 
 /**

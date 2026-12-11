@@ -1,0 +1,107 @@
+/**
+ * Whether the notes on the screen are the notes of the server (record 0265).
+ *
+ * The device shows its local copy at once, so an open never waits for the
+ * network. A copy that is days old must not look current, and an edit of it
+ * must not go up as if it were. A cold open and a return after a long time
+ * away therefore start a check, and the check ends when a read of the feed
+ * comes back empty after it started. While the check runs, the screen says
+ * that it updates and the note takes no edit. When the check cannot run,
+ * because the device is offline or sync waits for the person, the screen
+ * says when the copy was last current and edits work as offline edits do.
+ */
+import type { SyncState } from './sync-state.ts';
+
+/** What the screen says about the age of the notes. */
+export type Freshness =
+  /** The device read every change of the server after the last check. */
+  | { readonly kind: 'current' }
+  /** A check runs, and the copy on the screen can be behind. */
+  | { readonly kind: 'checking' }
+  /**
+   * A check cannot run now. `currentAt` is when the device last held every
+   * change of the server, or `null` when it never did.
+   */
+  | { readonly kind: 'stale'; readonly currentAt: string | null };
+
+export const currentFreshness: Freshness = { kind: 'current' };
+
+/**
+ * How long a tab stays hidden before its return starts a check.
+ *
+ * A visible tab reads the feed every 15 seconds, and a hidden tab can be
+ * frozen by the browser. A minute away is four missed reads, so the copy
+ * can be behind by more than a person expects.
+ */
+export const resumeCheckAfterMs = 60_000;
+
+/**
+ * How long a check runs before the screen says so.
+ *
+ * Most checks end in one round trip. A line that came and went for each of
+ * them would flicker on every return to the tab.
+ */
+export const checkNoticeDelayMs = 400;
+
+/** The sync states in which no check can end until something changes. */
+function checkBlocked(state: SyncState): boolean {
+  return (
+    state.kind === 'waiting' ||
+    state.kind === 'download-limit' ||
+    state.kind === 'signed-out' ||
+    state.kind === 'other-account' ||
+    state.kind === 'update-required' ||
+    state.kind === 'server-behind' ||
+    state.kind === 'stopped'
+  );
+}
+
+/** Whether the proof time of the store ends the check that started then. */
+export function checkEnded(
+  checkingSince: number,
+  currentAt: string | null,
+): boolean {
+  if (currentAt === null) return false;
+  const at = Date.parse(currentAt);
+  return Number.isFinite(at) && at >= checkingSince;
+}
+
+/** The freshness for these facts. */
+export function freshnessOf(input: {
+  /** When the running check started, or `null` when none runs. */
+  readonly checkingSince: number | null;
+  /** The proof time that the store holds. */
+  readonly currentAt: string | null;
+  readonly online: boolean;
+  readonly state: SyncState;
+}): Freshness {
+  if (
+    input.checkingSince === null ||
+    checkEnded(input.checkingSince, input.currentAt)
+  )
+    return currentFreshness;
+  if (!input.online || checkBlocked(input.state))
+    return { kind: 'stale', currentAt: input.currentAt };
+  return { kind: 'checking' };
+}
+
+/** Whether a return after this long hidden starts a check. */
+export function resumeStartsCheck(hiddenForMs: number): boolean {
+  return hiddenForMs >= resumeCheckAfterMs;
+}
+
+/**
+ * The short words of the header for one freshness, or `null` for none.
+ *
+ * `ago` is the phrase of `relativeTime` for the proof time.
+ */
+export function freshnessLine(
+  freshness: Freshness,
+  ago: string,
+): string | null {
+  if (freshness.kind === 'current') return null;
+  if (freshness.kind === 'checking') return 'Updating';
+  return freshness.currentAt === null || ago === ''
+    ? 'Not updated'
+    : `Updated ${ago}`;
+}
