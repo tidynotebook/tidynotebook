@@ -529,7 +529,17 @@ try {
       'refresh_token',
     ]);
     assert.deepEqual(metadata.data?.code_challenge_methods_supported, ['S256']);
-    assert.equal(metadata.data?.client_id_metadata_document_supported, true);
+    assert.equal(
+      Object.hasOwn(
+        body(metadata.data),
+        'client_id_metadata_document_supported',
+      ),
+      false,
+    );
+    assert.equal(
+      metadata.data?.registration_endpoint,
+      `${issuer}/oauth2/register`,
+    );
     assert.deepEqual(metadata.data?.scopes_supported, [
       'notes:read',
       'notes:write',
