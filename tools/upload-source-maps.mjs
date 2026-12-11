@@ -20,8 +20,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { image } from './core-release.mjs';
 
-/** The Sentry CLI, pinned to a release older than the release-age gate. */
-const sentryCli = '@sentry/cli@4.7.0';
+/**
+ * The Sentry CLI, pinned to a release older than the release-age gate.
+ * `@sentry/cli` 4 is only a shim that runs `npx -y sentry` with no version, so
+ * the script calls the `sentry` package itself.
+ */
+const sentryCli = 'sentry@4.7.0';
 
 /** The organization and the browser project of record 0049 of the cloud. */
 const organization = process.env.SENTRY_ORG ?? 'tidynotebook';
@@ -52,23 +56,41 @@ try {
   const assets = join(work, 'assets');
   const maps = readdirSync(assets).filter((name) => name.endsWith('.map'));
   assert.ok(maps.length > 0, 'The image holds no source map.');
+  // The CLI gets only the named variables. An inherited SENTRY_HOST or a
+  // Sentry setting of the shell would change where the token and the maps
+  // go, so the host comes from this script alone. The CLI also prefers a
+  // stored personal login over SENTRY_AUTH_TOKEN, so the upload forces the
+  // token of the environment.
+  /** @type {Record<string, string>} */
+  const cliEnvironment = {
+    SENTRY_AUTH_TOKEN: process.env.SENTRY_AUTH_TOKEN ?? '',
+    SENTRY_URL: sentryUrl,
+    SENTRY_HOST: sentryUrl,
+    SENTRY_FORCE_ENV_TOKEN: '1',
+  };
+  for (const name of [
+    'PATH',
+    'HOME',
+    'TMPDIR',
+    'HTTPS_PROXY',
+    'HTTP_PROXY',
+    'NO_PROXY',
+  ]) {
+    const value = process.env[name];
+    if (value !== undefined) cliEnvironment[name] = value;
+  }
   /** @param {readonly string[]} args */
   const cli = (args) =>
-    run('npx', [
-      '--yes',
-      sentryCli,
-      '--url',
-      sentryUrl,
-      ...args,
-      '--org',
-      organization,
-      '--project',
-      project,
-    ]);
-  cli(['releases', 'new', release]);
+    execFileSync('npx', ['--yes', sentryCli, ...args], {
+      stdio: 'inherit',
+      timeout: 300_000,
+      env: cliEnvironment,
+    });
+  cli(['release', 'create', `${organization}/${release}`, '-p', project]);
   cli([
-    'sourcemaps',
+    'sourcemap',
     'upload',
+    assets,
     '--release',
     release,
     '--url-prefix',
@@ -77,9 +99,12 @@ try {
     'js',
     '--ext',
     'map',
-    assets,
+    '--org',
+    organization,
+    '--project',
+    project,
   ]);
-  cli(['releases', 'finalize', release]);
+  cli(['release', 'finalize', `${organization}/${release}`]);
 } finally {
   try {
     execFileSync('docker', ['rm', '--force', container], {

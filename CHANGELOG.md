@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- `tools/upload-source-maps.mjs` now runs the Sentry CLI `sentry@4.7.0` itself. Before, it ran `@sentry/cli@4.7.0`, which is only a shim that runs `npx -y sentry` with no version, so the upload could use a newer CLI. The script now also sets `SENTRY_FORCE_ENV_TOKEN=1`, so the CLI uses `SENTRY_AUTH_TOKEN` and not a stored personal login of the machine.
+
 ## 0.38.11 - 2026-12-11
 
 ### Fixed
