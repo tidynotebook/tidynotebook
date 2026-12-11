@@ -137,6 +137,27 @@ export type OAuthTokenLocator = {
 };
 type Pair = { client_id: string; user_id: string };
 
+/** A missing credential still goes through the provider's client and grant checks. */
+export async function oauthStoredResourceMatches(
+  client: pg.PoolClient,
+  digest: string,
+  authorizationCode: boolean,
+  resource: string,
+): Promise<boolean> {
+  const rows = await client.query<{ matches: boolean | null }>(
+    authorizationCode
+      ? `select coalesce(payload->'resource', payload->'query'->'resource')
+          in (to_jsonb($2::text), jsonb_build_array($2::text)) as matches
+        from (select case when value is json object then value::jsonb end as payload
+          from auth_verification where identifier = $1) as verification
+        where payload->>'type' = 'authorization_code'`
+      : `select resources = array[$2::text] as matches
+        from auth_oauth_refresh_token where token = $1`,
+    [digest, resource],
+  );
+  return rows.rows.every((row) => row.matches === true);
+}
+
 /** Finds a pair without granting access. The request reads it again under its lock. */
 async function tokenPair(
   client: pg.Pool | pg.PoolClient,

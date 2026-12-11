@@ -14,6 +14,7 @@ import {
   getOAuthMetadata,
   registerOAuthClient,
   exchangeOAuthToken,
+  continueOAuthAuthorization,
   giveOAuthConsent,
   revokeConnectedApp,
   signInWithPassword,
@@ -604,7 +605,151 @@ try {
         404,
       );
   });
-  await test('PKCE S256 and the exact resource are required before consent', async () => {
+  await test('an omitted resource stays bound through sign-in, consent, exchange, and refresh', async () => {
+    const id = await register();
+    const authorize = new URL(authorization(id), config.origin);
+    authorize.searchParams.append('resource', resource);
+    const duplicate = await app.inject(authorize.pathname + authorize.search);
+    assert.equal(duplicate.statusCode, 400);
+    assert.equal(body(duplicate.json()).error, 'invalid_target');
+
+    authorize.searchParams.delete('resource');
+    const start = await app.inject(authorize.pathname + authorize.search);
+    assert.equal(start.statusCode, 302, start.body);
+    const loginPage = new URL(String(start.headers.location), config.origin);
+    assert.equal(loginPage.pathname, '/oauth/sign-in');
+    assert.equal(loginPage.searchParams.get('resource'), resource);
+    const login = await signInWithPassword({
+      body: {
+        email: 'oauth@notes.invalid',
+        password: 'oauth-owner-password-safe',
+        oauth_query: loginPage.search.slice(1),
+      },
+      headers: { origin: config.origin },
+    });
+    assert.equal(login.response?.status, 200, JSON.stringify(login.error));
+    assert.ok(login.data?.url);
+    const consentPage = new URL(login.data.url, config.origin);
+    assert.equal(consentPage.pathname, '/oauth/consent');
+    assert.equal(consentPage.searchParams.get('resource'), resource);
+    const session = login.response.headers
+      .getSetCookie()
+      .map((value) => value.split(';')[0])
+      .join('; ');
+    const continued = await continueOAuthAuthorization({
+      body: { oauth_query: loginPage.search.slice(1), selected: true },
+      headers: { cookie: session, origin: config.origin },
+    });
+    assert.equal(
+      continued.response?.status,
+      200,
+      JSON.stringify(continued.error),
+    );
+    assert.ok(continued.data?.url);
+    const continuedPage = new URL(continued.data.url, config.origin);
+    assert.equal(continuedPage.pathname, '/oauth/consent');
+    assert.equal(continuedPage.searchParams.get('resource'), resource);
+    const consent = await giveOAuthConsent({
+      body: {
+        accept: true,
+        oauth_query: consentPage.search.slice(1),
+        scope: 'notes:read offline_access',
+      },
+      headers: { cookie: session, origin: config.origin },
+    });
+    assert.equal(consent.response?.status, 200, JSON.stringify(consent.error));
+    assert.ok(consent.data?.url);
+    const issuedCode = new URL(consent.data.url).searchParams.get('code');
+    assert.ok(issuedCode);
+    const exchange = new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: id,
+      code: issuedCode,
+      code_verifier: verifier,
+      redirect_uri: callback,
+    });
+    const sendToken = (payload: URLSearchParams) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/oauth2/token',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        payload: payload.toString(),
+      });
+    exchange.set('resource', 'https://other.example/mcp');
+    const mismatch = await sendToken(exchange);
+    assert.equal(mismatch.statusCode, 400);
+    assert.equal(body(mismatch.json()).error, 'invalid_target');
+    exchange.delete('resource');
+    const [storedCode] = await identity.query<{ value: string }>(
+      'select value from auth_verification where identifier=$1',
+      [digest(issuedCode)],
+    );
+    assert.ok(storedCode);
+    await lockedWrite(
+      `update auth_verification
+       set value = ((value::jsonb - 'resource') #- '{query,resource}')::text
+       where identifier=$1`,
+      [digest(issuedCode)],
+    );
+    const unboundCode = await sendToken(exchange);
+    assert.equal(unboundCode.statusCode, 400);
+    assert.equal(body(unboundCode.json()).error, 'invalid_target');
+    await lockedWrite(
+      'update auth_verification set value=$2 where identifier=$1',
+      [digest(issuedCode), storedCode.value],
+    );
+    const issued = await sendToken(exchange);
+    assert.equal(issued.statusCode, 200, issued.body);
+    const { access_token: access, refresh_token: renewal } = body(
+      issued.json(),
+    );
+    assert.ok(typeof access === 'string');
+    assert.ok(typeof renewal === 'string');
+    assert.ok(await resolveOAuthToken(runtime, digest(access), resource));
+    assert.equal(
+      await resolveOAuthToken(
+        runtime,
+        digest(access),
+        'https://other.example/mcp',
+      ),
+      null,
+    );
+
+    const rotate = new URLSearchParams({
+      grant_type: 'refresh_token',
+      client_id: id,
+      refresh_token: renewal,
+    });
+    rotate.append('resource', resource);
+    rotate.append('resource', resource);
+    const duplicateRefresh = await sendToken(rotate);
+    assert.equal(duplicateRefresh.statusCode, 400);
+    assert.ok('error' in duplicateRefresh.json());
+    rotate.delete('resource');
+    await lockedWrite(
+      'update auth_oauth_refresh_token set resources=null where token=$1',
+      [digest(renewal)],
+    );
+    const unbound = await sendToken(rotate);
+    assert.equal(unbound.statusCode, 400);
+    assert.equal(body(unbound.json()).error, 'invalid_target');
+    await lockedWrite(
+      'update auth_oauth_refresh_token set resources=$2 where token=$1',
+      [digest(renewal), [resource]],
+    );
+    const rotated = await sendToken(rotate);
+    assert.equal(rotated.statusCode, 200, rotated.body);
+    const rotatedAccess = body(rotated.json()).access_token;
+    assert.ok(typeof rotatedAccess === 'string');
+    assert.ok(
+      await resolveOAuthToken(runtime, digest(rotatedAccess), resource),
+    );
+    for (const value of [issuedCode, access, renewal, rotatedAccess]) {
+      protectedValues.add(value);
+      protectedValues.add(digest(value));
+    }
+  });
+  await test('PKCE S256 is required and a foreign resource is refused before consent', async () => {
     for (const changes of [
       { code_challenge_method: 'plain' },
       { code_challenge: '' },

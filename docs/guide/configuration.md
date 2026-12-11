@@ -477,6 +477,12 @@ The application origin issues the grants and serves its OAuth metadata.
 It can use the application origin or a separate host.
 It cannot use the host of `NOTESAPP_PUBLISHED_ORIGIN`.
 
+The OAuth resource is the MCP origin followed by `/mcp`. If the client
+omits `resource` during authorization, the server uses that address. Token
+exchange and refresh can omit it when the stored grant specifies that
+address. The server rejects an explicit different resource or more than one
+resource, and binds the issued access token to the MCP address.
+
 `NOTESAPP_OPENAI_APPS_CHALLENGE` is the optional public token from the OpenAI
 plugin submission portal. Set it to serve the exact token as plain text at
 `/.well-known/openai-apps-challenge` on the host of `NOTESAPP_MCP_ORIGIN`.
