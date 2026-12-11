@@ -5,9 +5,10 @@
  * build writes the ID into the hidden source map of the script and into a
  * manifest beside the served directory, and it leaves the script itself as
  * it is: a debug ID snippet in each script costs more than the first-screen
- * budget allows. The server adds the IDs of its own manifest to a report, and
- * `tools/upload-source-maps.mjs` gives each uploaded copy the matching
- * `//# debugId=` comment.
+ * budget allows. The server adds the IDs of its own manifest to a report.
+ * `tools/upload-source-maps.mjs` uploads the scripts and the maps unchanged,
+ * with `--no-rewrite`, and the Sentry CLI reads the ID of each script from its
+ * map.
  */
 import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';

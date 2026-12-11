@@ -51,6 +51,8 @@ upload them.
 Sentry matches a frame to its map by a debug ID. The build writes the ID of
 each script into its map and into a manifest beside the served directory,
 and it does not change the script, because a debug ID snippet in each script
-costs more than the first-screen budget allows. The server adds the IDs of
+costs more than the first-screen budget allows. The upload sends the scripts
+and the maps unchanged, and the Sentry CLI reads the ID of each script from
+its map, so the uploaded files are the served files. The server adds the IDs of
 its own manifest to the `debug_meta` of a report and drops the `debug_meta`
 of the browser, so the browser cannot name a map.
