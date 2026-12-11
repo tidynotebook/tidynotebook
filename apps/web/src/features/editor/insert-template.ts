@@ -50,7 +50,9 @@ export function useInsertTemplate({
           templateFileId,
         );
         const view = viewRef.current;
-        if (view === null) return;
+        // The note can stop taking input while the template is read, for
+        // example when a check of the local copy starts (record 0265).
+        if (view === null || view.state.readOnly) return;
         if (text === null) {
           setNotice(() => templateProblems.text);
           return;

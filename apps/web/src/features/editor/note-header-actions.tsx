@@ -41,6 +41,11 @@ import {
 export type NoteHeaderActionsProps = {
   readonly workspaceId: string;
   readonly readOnly?: boolean;
+  /**
+   * The note takes no input until a check of the local copy ends (record
+   * 0265). The menu offers what a reader can do, and says nothing of a role.
+   */
+  readonly updating?: boolean;
   readonly presence?: ReactNode;
   readonly initialText: string;
   readonly onCopyText: () => void;
@@ -75,6 +80,7 @@ const noteMenuTriggerClassName = buttonClassName({
 export function NoteHeaderActions({
   workspaceId,
   readOnly = false,
+  updating = false,
   presence,
   initialText,
   fileId,
@@ -112,7 +118,7 @@ export function NoteHeaderActions({
     canPublish: onPublish !== undefined,
   }).flatMap((row) => {
     if (
-      readOnly &&
+      (readOnly || updating) &&
       row.id !== 'history' &&
       row.id !== 'export' &&
       row.id !== 'print' &&
@@ -156,7 +162,7 @@ export function NoteHeaderActions({
         icon={<MoreIcon />}
         items={items}
         pinned={
-          readOnly
+          readOnly || updating
             ? []
             : [
                 {

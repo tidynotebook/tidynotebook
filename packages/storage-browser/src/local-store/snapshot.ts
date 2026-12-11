@@ -56,6 +56,7 @@ type SnapshotSlice = Pick<
   | 'activateSnapshot'
   | 'readCursor'
   | 'applyRemoteChanges'
+  | 'readCurrentAt'
   | 'forgetPurgedFiles'
   | 'cacheServerNote'
 >;
@@ -74,6 +75,21 @@ const snapshotContentCheckBatchSize = 32;
 
 export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
+
+  /** The proof time of the stored cursor, which a new cursor row keeps. */
+  const keptCurrentAt = async (
+    accountId: string,
+    workspaceId: string,
+  ): Promise<{ readonly currentAt?: string }> => {
+    const stored: unknown = await tables.cursors.get([
+      serverOrigin,
+      accountId,
+      workspaceId,
+    ]);
+    if (stored === undefined) return {};
+    const currentAt = validateCursor(stored).currentAt;
+    return currentAt === undefined ? {} : { currentAt };
+  };
 
   /**
    * Whether one draft says something that neither head says.
@@ -459,6 +475,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               workspaceId,
               cursor: plan.cursor,
               updatedAt: nowIso(),
+              ...(await keptCurrentAt(accountId, workspaceId)),
             });
             await tables.stagedSnapshots.put({ ...plan, state: 'active' });
             return {
@@ -618,6 +635,18 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       );
     },
 
+    readCurrentAt(
+      accountId: string,
+      workspaceId: string,
+    ): Promise<string | null> {
+      return guard('reading the sync time', () =>
+        db.transaction('r', tables.cursors, async () => {
+          const kept = await keptCurrentAt(accountId, workspaceId);
+          return kept.currentAt ?? null;
+        }),
+      );
+    },
+
     async applyRemoteChanges(
       accountId: string,
       workspaceId: string,
@@ -625,6 +654,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       nextCursor: string,
       syncVersion: number = syncProtocolVersion,
       taskAnswers = [],
+      readStartedAt?: string,
     ): Promise<void> {
       const partition = { serverOrigin, accountId, workspaceId };
       const taskRecords: TaskFeedRecord[] = [];
@@ -781,6 +811,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               partition,
               taskAnswers,
             );
+            // Only an empty read proves that nothing waits after the cursor.
             await tables.cursors.put({
               syncVersion,
               serverOrigin,
@@ -788,6 +819,9 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               workspaceId,
               cursor: nextCursor,
               updatedAt: nowIso(),
+              ...(changes.length === 0
+                ? { currentAt: readStartedAt ?? nowIso() }
+                : await keptCurrentAt(accountId, workspaceId)),
             });
             return matched + confirmed;
           },

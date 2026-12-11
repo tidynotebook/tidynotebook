@@ -91,6 +91,9 @@ export function useSyncState() {
 export function useSpellCheck() {
   return false;
 }
+export function useFreshness() {
+  return { kind: 'current' } as const;
+}
 export function useTheme() {
   return {};
 }

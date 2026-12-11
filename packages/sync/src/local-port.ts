@@ -413,6 +413,11 @@ export type LocalCursor = {
   readonly workspaceId: string;
   readonly cursor: string;
   readonly updatedAt: string;
+  /**
+   * When a read of the feed last came back empty, which proves that this
+   * device held every change of the server at that time (record 0265).
+   */
+  readonly currentAt?: string;
 };
 
 /**
@@ -1431,6 +1436,12 @@ export type LocalStore = {
   ): Promise<string | null>;
 
   /**
+   * When this device last read the feed of the workspace to its end, or
+   * `null` when it never did (record 0265).
+   */
+  readCurrentAt(accountId: string, workspaceId: string): Promise<string | null>;
+
+  /**
    * Applies ordered remote changes and advances the cursor.
    *
    * Every file change updates the accepted head and stores its content;
@@ -1448,6 +1459,11 @@ export type LocalStore = {
     nextCursor: string,
     syncVersion?: number,
     taskAnswers?: readonly import('./task-queue.ts').TaskQueueEntry[],
+    /**
+     * When the read of this page started. An empty page proves the device
+     * current as of that time, not as of its arrival (record 0265).
+     */
+    readStartedAt?: string,
   ): Promise<void>;
 
   /**

@@ -323,6 +323,9 @@ export function validateCursor(value: unknown): CursorRow {
       : { syncVersion: count(row, 'syncVersion', 'cursor') }),
     cursor: text(row, 'cursor', 'cursor'),
     updatedAt: text(row, 'updatedAt', 'cursor'),
+    ...(row['currentAt'] === undefined
+      ? {}
+      : { currentAt: text(row, 'currentAt', 'cursor') }),
   };
 }
 

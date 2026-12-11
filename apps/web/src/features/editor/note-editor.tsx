@@ -1,5 +1,6 @@
 import {
   NotePresence,
+  UpdatingNotice,
   ViewerNotice,
   useEditorLiveBinding,
   useNoteAccess,
@@ -68,7 +69,7 @@ import {
   type TableMenuRequest,
 } from '@notesapp/editor';
 
-import { useSpellCheck, useTheme } from '../../app.tsx';
+import { useFreshness, useSpellCheck, useTheme } from '../../app.tsx';
 import { ActiveNoteScope, useActiveNoteControl } from './active-note.tsx';
 import { LongNoteMetricsScope } from './long-note-metrics.tsx';
 import { downloadNote, transferFailureMessage } from '../export/export.ts';
@@ -324,8 +325,9 @@ const NoteEditorBody = memo(function NoteEditorBody({
   const marginRef = useRef<HTMLDivElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
-  const access = useNoteAccess(viewRef, viewerRole);
-  const { readOnly, readOnlyRef } = access;
+  const updating = useFreshness().kind === 'checking';
+  const access = useNoteAccess(viewRef, viewerRole, updating);
+  const { readOnly, readOnlyRef, inputBlocked, inputBlockedRef } = access;
   // The resolvers the view holds, so the view is reconfigured only when they
   // change and never with the ones it was created with.
   const viewRichRef = useRef<RichWidgetResolvers | null>(null);
@@ -1020,7 +1022,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
         spellCheck: spellCheckRef.current,
         rich: richResolvers,
         document: bound,
-        readOnly: readOnlyRef.current,
+        readOnly: inputBlockedRef.current,
         onFormatContext: setFormatContext,
         onSelectedTextChange: activeNote.current.selectText,
         onTableMenu: setTableMenu,
@@ -1444,7 +1446,9 @@ const NoteEditorBody = memo(function NoteEditorBody({
     },
     onAccess: access.setLiveRole,
   });
-  useRegisterNoteActions(useNoteActionsForRole(noteScreenActions, readOnly));
+  useRegisterNoteActions(
+    useNoteActionsForRole(noteScreenActions, inputBlocked),
+  );
   useReportLiveConnection(liveNote.status);
 
   return (
@@ -1458,7 +1462,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
         fileId={fileId}
         name={name}
         nameError={pathError}
-        readOnly={readOnly}
+        readOnly={inputBlocked}
         nameInputRef={nameInputRef}
         selectOnFirstFocus={selectNameOnFirstFocus}
         onNameChange={typeName}
@@ -1469,6 +1473,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
       <NoteHeaderActions
         workspaceId={workspaceId}
         readOnly={readOnly}
+        updating={updating}
         fileId={fileId}
         onRename={renameNote}
         presence={<NotePresence people={liveNote.others} />}
@@ -1518,6 +1523,8 @@ const NoteEditorBody = memo(function NoteEditorBody({
             {/* The tools use the one editor and its local history. */}
             {readOnly ? (
               <ViewerNotice />
+            ) : updating ? (
+              <UpdatingNotice />
             ) : (
               <FormatToolbar
                 context={formatContext}
@@ -1538,7 +1545,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
               as="div"
               className={noteEditorHostClassName()}
               onPaste={(event): void => {
-                if (readOnly) return;
+                if (inputBlocked) return;
                 const dropped = Array.from(event.clipboardData?.files ?? []);
                 if (dropped.some((file) => file.type.startsWith('image/'))) {
                   event.preventDefault();
@@ -1546,7 +1553,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
                 }
               }}
               onDrop={(event): void => {
-                if (readOnly) return;
+                if (inputBlocked) return;
                 const dropped = Array.from(event.dataTransfer?.files ?? []);
                 if (dropped.some((file) => file.type.startsWith('image/'))) {
                   event.preventDefault();

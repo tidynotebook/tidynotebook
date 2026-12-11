@@ -340,7 +340,13 @@ await test('a message of the channel is read only in its shape', () => {
     readTabMessage({ kind: 'interest', tabId: 't', workspaceId: null }),
     { kind: 'interest', tabId: 't', workspaceId: null },
   );
+  assert.deepEqual(
+    readTabMessage({ kind: 'pull', tabId: 't', workspaceId: w1 }),
+    { kind: 'pull', tabId: 't', workspaceId: w1 },
+  );
   for (const value of [
+    { kind: 'pull', tabId: 't', workspaceId: null },
+    { kind: 'pull', tabId: 't', workspaceId: '' },
     null,
     'bye',
     { kind: 'bye' },
@@ -349,6 +355,28 @@ await test('a message of the channel is read only in its shape', () => {
     { kind: 'shout', tabId: 't' },
   ])
     assert.equal(readTabMessage(value), null, JSON.stringify(value));
+});
+
+await test('a follower asks the lease tab for a pass of its workspace', async () => {
+  const world = new World();
+  const a = world.tab('tab-a');
+  await world.advance(0);
+  const b = world.tab('tab-b');
+  await world.advance(0);
+  assert.equal(await a.gate.hold(), true);
+  assert.equal(await b.gate.hold(), false);
+  const leaderWakes: string[] = [];
+  const followerWakes: string[] = [];
+  a.register(w1, () => leaderWakes.push(w1));
+  a.register(w2, () => leaderWakes.push(w2));
+  b.register(w1, () => followerWakes.push(w1));
+  b.requestPull(w1);
+  assert.deepEqual(leaderWakes, [w1]);
+  assert.deepEqual(followerWakes, []);
+  a.requestPull(w2);
+  assert.deepEqual(leaderWakes, [w1, w2]);
+  await a.stop();
+  await b.stop();
 });
 
 await test('a tab whose session serves no longer gives the lease back', async () => {

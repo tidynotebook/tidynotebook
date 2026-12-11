@@ -453,6 +453,7 @@ async function fetchAndApply(
   cursor: string,
   taskAnswers: readonly TaskQueueEntry[],
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
+  const readStartedAt = new Date().toISOString();
   const fed = await sendWithRetry(ctx, (signal) => net.changes(cursor, signal));
   if (fed === null) return { outcome: 'deferred', more: false };
   if (!fed.ok) {
@@ -492,6 +493,7 @@ async function fetchAndApply(
       fed.value.nextCursor,
       ctx.syncVersion ?? syncProtocolVersion,
       fed.value.changes.length === 0 ? taskAnswers : [],
+      readStartedAt,
     );
   } catch (error: unknown) {
     // Accepted work that does not fit the document this device holds cannot

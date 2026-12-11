@@ -456,6 +456,7 @@ export type {
   SyncChangesOptions,
 } from './files/snapshot.ts';
 export {
+  catchUpReplayLimit,
   formatSyncCursor,
   getChanges,
   getSnapshotPage,

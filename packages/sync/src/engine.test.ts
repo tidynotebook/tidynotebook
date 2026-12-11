@@ -106,6 +106,7 @@ class FakeStore implements LocalStore {
     readonly changes: readonly RemoteChange[];
     readonly nextCursor: string;
   }[] = [];
+  readStarts: (string | undefined)[] = [];
 
   private key(account: string, workspace: string): string {
     return `${account}/${workspace}`;
@@ -113,6 +114,10 @@ class FakeStore implements LocalStore {
 
   /** The frozen text of each local revision, as a checkpoint holds it. */
   readonly revisionTexts = new Map<string, string>();
+
+  readCurrentAt(): Promise<string | null> {
+    return Promise.resolve(null);
+  }
 
   readRevisionText(
     _account: string,
@@ -682,6 +687,9 @@ class FakeStore implements LocalStore {
     workspace: string,
     changes: readonly RemoteChange[],
     nextCursor: string,
+    _syncVersion?: number,
+    _taskAnswers?: unknown,
+    readStartedAt?: string,
   ): Promise<void> {
     if (this.applyFailure !== null) {
       const failure = this.applyFailure;
@@ -689,6 +697,7 @@ class FakeStore implements LocalStore {
       return Promise.reject(failure);
     }
     this.applied.push({ changes, nextCursor });
+    this.readStarts.push(readStartedAt);
     this.cursors.set(this.key(account, workspace), nextCursor);
     return Promise.resolve();
   }
@@ -2894,6 +2903,36 @@ await test('a long backlog drains in bounded turns without a request', async () 
   await waitFor(() => reads.at(-1) === '25');
   assert.equal(reads.length, 26);
   assert.equal(store.cursors.get(`${accountId}/${workspaceId}`), '25');
+  controller.abort();
+  engine.stop();
+  await running;
+});
+
+await test('the engine says that the device is current only after an empty page', async () => {
+  const store = new FakeStore();
+  store.cursors.set(`${accountId}/${workspaceId}`, '0');
+  const reads: string[] = [];
+  const notices: SyncNotice[] = [];
+  const before = new Date().toISOString();
+  const engine = createSyncEngine(store, accountId, workspaceId, {
+    ownerId: 'owner-current',
+    operations: stubOperations({ changes: membershipFeed(15, reads) }),
+    pollIntervalMs: 60_000,
+    leaseTtlMs: 120_000,
+    sleep: endlessSleep,
+    announce: (notice) => {
+      // A turn of ten pages ends before the feed does, and says nothing.
+      if (notice.kind === 'current') assert.equal(reads.at(-1), '15');
+      notices.push(notice);
+    },
+  });
+  const controller = new AbortController();
+  const running = engine.run(controller.signal);
+  await waitFor(() => notices.some((notice) => notice.kind === 'current'));
+  assert.equal(notices.filter((notice) => notice.kind === 'current').length, 1);
+  // The proof names when the empty read started, not when it was applied.
+  const proof = store.readStarts.at(-1) ?? '';
+  assert.ok(proof >= before && proof <= new Date().toISOString());
   controller.abort();
   engine.stop();
   await running;

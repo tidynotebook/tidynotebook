@@ -75,6 +75,18 @@ export const maxOpenSnapshots = 20;
 export const syncRetentionDays = 90;
 
 /**
+ * The longest backlog that a reader replays record by record (record 0265).
+ *
+ * A replay costs each record of the backlog, and a snapshot costs each file
+ * of the workspace and only the changed files at full size. A backlog longer
+ * than twice the file count, and longer than ten pages, is cheaper as a
+ * snapshot, so the feed answers `snapshot_required` for it.
+ */
+export function catchUpReplayLimit(files: number): number {
+  return Math.max(10 * syncDefaultLimit, 2 * Math.max(0, Math.trunc(files)));
+}
+
+/**
  * Reads a commit ordered cursor.
  *
  * Returns the value as a bigint, or `null` when the text is not a decimal
@@ -238,7 +250,8 @@ export type SyncChangesOptions = {
  *
  * A cursor that predates the retained window answers `snapshot_required`,
  * because the records between the cursor and the retained window are gone and
- * the client cannot prove that nothing was missed. An empty answer carries the
+ * the client cannot prove that nothing was missed. A backlog that is cheaper
+ * to read as a snapshot answers the same (record 0265). An empty answer carries the
  * current high-water cursor, so the client polls with it. The port answers
  * whole commits only, so the cursor of the last change passes no record of a
  * commit that the page did not hold (record 0127).
@@ -281,6 +294,11 @@ export async function getChanges(
     }
     const last = feed.changes[feed.changes.length - 1];
     if (last === undefined) return fail('snapshot_required');
+    if (
+      feed.backlog !== undefined &&
+      feed.backlog.changes > catchUpReplayLimit(feed.backlog.files)
+    )
+      return fail('snapshot_required');
     return ok({ changes: feed.changes, nextCursor: last.cursor });
   });
 }

@@ -479,21 +479,50 @@ export function ViewerNotice(): ReactNode {
   );
 }
 
+export function UpdatingNotice(): ReactNode {
+  return (
+    <Inset
+      padY={{ fine: 0, coarse: 2 }}
+      className={`shrink-0 ${noteNoticeColumn}`}
+      data-updating-notice=""
+    >
+      <div className={noticeStack}>
+        <Notice message="Updating from the server. You can edit when this note is current." />
+      </div>
+    </Inset>
+  );
+}
+
+/**
+ * Who may write the open note, and whether it takes input now.
+ *
+ * `updating` states that the copy on the screen can be behind the server
+ * (record 0265). It stops input only: work that this device already holds
+ * still saves, because it is not an edit of the copy that arrives.
+ */
 export function useNoteAccess(
   view: { current: EditorView | null },
   viewerRole: boolean,
+  updating = false,
 ) {
   const [liveRole, setLiveRole] = useState<Role | 'removed'>();
   const readOnly =
     viewerRole || liveRole === 'viewer' || liveRole === 'removed';
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
+  const inputBlocked = readOnly || updating;
+  // The editor view can be created after this effect ran, so its first
+  // options read the block from here.
+  const inputBlockedRef = useRef(inputBlocked);
+  inputBlockedRef.current = inputBlocked;
   useLayoutEffect(() => {
-    if (view.current !== null) setEditorReadOnly(view.current, readOnly);
-  }, [view, readOnly]);
+    if (view.current !== null) setEditorReadOnly(view.current, inputBlocked);
+  }, [view, inputBlocked]);
   return {
     readOnly,
     readOnlyRef,
+    inputBlocked,
+    inputBlockedRef,
     setLiveRole,
   };
 }
