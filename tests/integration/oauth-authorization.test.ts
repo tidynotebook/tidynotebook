@@ -74,7 +74,7 @@ const identity = await openSession(database.authUrl);
 const runtime = openPool({ connectionString: database.runtimeUrl });
 const authPool = openPool({ connectionString: database.authUrl });
 let fetches = 0;
-let metadataMode: 'valid' | 'redirect' | 'large' | 'jwt' = 'valid';
+let metadataMode: 'valid' | 'redirect' | 'large' | 'jwt' | 'openai' = 'valid';
 const app = await createApp(config, {
   logStream: {
     write: (line) => {
@@ -111,7 +111,19 @@ const app = await createApp(config, {
         client_name: 'Claimed client',
         redirect_uris: [callback],
         token_endpoint_auth_method:
-          metadataMode === 'jwt' ? 'private_key_jwt' : 'none',
+          metadataMode === 'jwt' || metadataMode === 'openai'
+            ? 'private_key_jwt'
+            : 'none',
+        ...(metadataMode === 'openai'
+          ? {
+              token_endpoint_auth_methods_supported: [
+                'none',
+                'private_key_jwt',
+              ],
+              token_endpoint_auth_signing_alg: 'RS256',
+              jwks_uri: 'https://openai.example/oauth/jwks.json',
+            }
+          : {}),
       }),
       {
         headers: {
@@ -1465,6 +1477,11 @@ try {
         headers: { cookie },
       });
       assert.equal(cimd.statusCode, 400);
+      assert.deepEqual(cimd.json(), {
+        error: 'invalid_client',
+        error_description:
+          'The client metadata document must allow token_endpoint_auth_method "none".',
+      });
       assert.equal(
         (
           await identity.query(
@@ -1474,6 +1491,66 @@ try {
         ).length,
         0,
       );
+    } finally {
+      metadataMode = 'valid';
+    }
+  });
+  await test('a CIMD document that also allows none is a public client', async () => {
+    const id = 'https://openai.example/client.json';
+    metadataMode = 'openai';
+    try {
+      const withoutPkce = new URL(authorization(id), config.origin);
+      withoutPkce.searchParams.delete('code_challenge');
+      withoutPkce.searchParams.delete('code_challenge_method');
+      const refused = await app.inject({
+        url: withoutPkce.pathname + withoutPkce.search,
+        headers: { cookie },
+      });
+      assert.notEqual(refused.statusCode, 302, refused.body);
+      const assertionCode = await code(id);
+      const stored = await identity.query<{
+        token_endpoint_auth_method: string | null;
+        jwks_uri: string | null;
+        client_secret: string | null;
+      }>(
+        'select token_endpoint_auth_method, jwks_uri, client_secret from auth_oauth_client where client_id = $1',
+        [id],
+      );
+      assert.deepEqual(stored, [
+        {
+          token_endpoint_auth_method: 'none',
+          jwks_uri: null,
+          client_secret: null,
+        },
+      ]);
+      const assertion = await app.inject({
+        method: 'POST',
+        url: '/api/auth/oauth2/token',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        payload: new URLSearchParams({
+          grant_type: 'authorization_code',
+          client_id: id,
+          code: assertionCode,
+          code_verifier: verifier,
+          redirect_uri: callback,
+          resource,
+          client_assertion_type:
+            'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+          client_assertion: 'e30.e30.signature',
+        }).toString(),
+      });
+      assert.ok(
+        assertion.statusCode === 400 || assertion.statusCode === 401,
+        assertion.body,
+      );
+      assert.ok(
+        ['invalid_client', 'invalid_request'].includes(
+          String(assertion.json().error),
+        ),
+        assertion.body,
+      );
+      const granted = await tokens(id);
+      assert.ok(granted.access);
     } finally {
       metadataMode = 'valid';
     }

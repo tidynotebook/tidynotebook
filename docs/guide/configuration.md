@@ -488,6 +488,12 @@ metadata does not advertise client ID metadata documents. The server still
 accepts a URL client ID, so grants of clients that use one keep working and
 can refresh.
 
+A client that uses a URL client ID is always a public client. Its metadata
+document must allow `none` as the token endpoint authentication method. If the
+document prefers `private_key_jwt` but also lists `none`, the server uses
+`none`. The client must use PKCE, and the token endpoint refuses client
+assertions. The server refuses a document that does not allow `none`.
+
 `NOTESAPP_OPENAI_APPS_CHALLENGE` is the optional public token from the OpenAI
 plugin submission portal. Set it to serve the exact token as plain text at
 `/.well-known/openai-apps-challenge` on the host of `NOTESAPP_MCP_ORIGIN`.

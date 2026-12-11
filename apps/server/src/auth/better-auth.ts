@@ -1806,27 +1806,60 @@ export function boundedOAuthFetch(
         await reader.cancel();
       }
       const bytes = Buffer.concat(chunks);
-      // This field is deployment policy. The CIMD plugin still validates the document.
-      const parsed = parseJson(bytes.toString('utf8'));
-      if (
-        parsed.ok &&
-        parsed.value !== null &&
-        typeof parsed.value === 'object'
-      ) {
-        const fields = Object.fromEntries(Object.entries(parsed.value));
-        if (
-          fields.token_endpoint_auth_method !== undefined &&
-          fields.token_endpoint_auth_method !== 'none'
-        )
-          throw new Error('The client authentication method is not supported.');
-      }
-      return new Response(bytes, {
-        status: response.status,
-        headers: response.headers,
-      });
+      return publicClientMetadataResponse(bytes, response.headers);
     };
     return Promise.race([fetchAndCheck(), failed]);
   };
+}
+
+/**
+ * Only public CIMD clients are served. This is deployment policy; the CIMD
+ * plugin still validates the document it receives.
+ *
+ * A document that prefers private_key_jwt but also lists "none" becomes a
+ * public client: PKCE stays required and the token endpoint still refuses
+ * client assertions. The OpenAI document has this form.
+ */
+export function publicClientMetadataResponse(
+  bytes: Buffer,
+  headers: Headers,
+): Response {
+  const served = new Headers(headers);
+  served.delete('content-length');
+  const parsed = parseJson(bytes.toString('utf8'));
+  if (!parsed.ok || parsed.value === null || typeof parsed.value !== 'object')
+    return new Response(bytes, { status: 200, headers: served });
+  const fields = Object.fromEntries(Object.entries(parsed.value));
+  const method = fields.token_endpoint_auth_method;
+  if (method === undefined || method === 'none')
+    return new Response(bytes, { status: 200, headers: served });
+  const supported = fields.token_endpoint_auth_methods_supported;
+  if (!Array.isArray(supported) || !supported.includes('none')) {
+    // The plugin reports a transport throw as a network failure, but it
+    // passes an APIError from the body read through unchanged.
+    const refusal = new APIError('BAD_REQUEST', {
+      error: 'invalid_client',
+      error_description:
+        'The client metadata document must allow token_endpoint_auth_method "none".',
+    });
+    return new Response(
+      new ReadableStream({
+        pull: (controller) => controller.error(refusal),
+      }),
+      { status: 200, headers: served },
+    );
+  }
+  const {
+    jwks: _jwks,
+    jwks_uri: _jwksUri,
+    token_endpoint_auth_signing_alg: _signingAlg,
+    token_endpoint_auth_methods_supported: _supported,
+    ...rest
+  } = fields;
+  return new Response(
+    JSON.stringify({ ...rest, token_endpoint_auth_method: 'none' }),
+    { status: 200, headers: served },
+  );
 }
 
 /** Reads the identifier only after the provider has authenticated these credentials. */
