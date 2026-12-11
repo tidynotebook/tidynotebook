@@ -136,7 +136,6 @@ await test('span attributes keep the listed names only', () => {
       note: { value: 'mail me at a@example.com', type: 'string' },
     }),
     {
-      'db.query.text': "select * from notes where body = '?'",
       'db.operation.name': 'select',
       'http.route': '/published/:token',
       'account.id': 'account-1',
@@ -192,6 +191,29 @@ await test('a span keeps a template name and the listed attributes', () => {
       links: [{ attributes: {} }],
     },
   );
+});
+
+await test('a database span is named by its scrubbed statement and sends no statement attribute', () => {
+  const span = scrubSpan({
+    name: 'pg.query:SELECT notesapp',
+    attributes: {
+      'db.system.name': 'postgresql',
+      'db.query.text': "select id from notes where title = 'diary'",
+      'db.statement': "select id from notes where title = 'diary'",
+      'sentry.op': 'db',
+    },
+  });
+  assert.equal(span.name, "select id from notes where title = '?'");
+  assert.deepEqual(span.attributes, {
+    'db.system.name': 'postgresql',
+    'sentry.op': 'db',
+  });
+  const other = scrubSpan({
+    name: 'pg.query:SELECT notesapp',
+    attributes: { 'db.statement': 'select 1 from tasks where id = $1' },
+  });
+  assert.equal(other.name, 'select 1 from tasks where id = $1');
+  assert.deepEqual(other.attributes, {});
 });
 
 await test('a parameterized statement keeps its text', () => {

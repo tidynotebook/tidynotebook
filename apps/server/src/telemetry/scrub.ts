@@ -17,7 +17,11 @@ import { redactPath } from '../request-log.ts';
 /** The marker that replaces a message that can hold content. */
 export const removedMessage = '[removed]';
 
-const queryTextAttributes = new Set(['db.statement', 'db.query.text']);
+// The statement text never leaves as an attribute. The Sentry project scrubs
+// a value whose name holds "text" to "[Filtered]", so every statement would
+// look the same, and the N+1 detector would group them. The scrubbed text
+// becomes the name of the span instead.
+const queryTextAttributes = ['db.query.text', 'db.statement'] as const;
 
 // Each attribute that may leave the process. The SDK and its integrations add
 // new attributes in each release, such as a full URL, a peer address or the
@@ -39,7 +43,6 @@ const keptAttributes: ReadonlySet<string> = new Set([
   'db.namespace',
   'db.name',
   'db.collection.name',
-  ...queryTextAttributes,
   'pool',
   'cause',
   'kind',
@@ -195,7 +198,6 @@ function scrubAttribute(name: string, value: unknown): unknown {
   if (name === 'sentry.release' && releaseValue.test(value)) return value;
   if (name === 'url') return templatePath(value) ?? removedMessage;
   if (name === 'sentry.segment.name') return scrubSpanName(value);
-  if (queryTextAttributes.has(name)) return scrubQueryText(value);
   return redactText(value);
 }
 
@@ -225,7 +227,13 @@ export type ScrubbableSpan = {
 /** One span, with a template name and the kept attributes only. */
 export function scrubSpan<Span extends ScrubbableSpan>(span: Span): Span {
   const scrubbed: Span = { ...span };
-  scrubbed.name = scrubSpanName(span.name, span.attributes);
+  const statement = queryTextAttributes
+    .map((name) => stringAttribute(span.attributes, name))
+    .find((text) => text !== undefined);
+  scrubbed.name =
+    statement === undefined
+      ? scrubSpanName(span.name, span.attributes)
+      : scrubQueryText(statement);
   scrubbed.attributes = scrubAttributes(span.attributes);
   if (span.status !== undefined)
     scrubbed.status = span.status === 'ok' ? 'ok' : 'error';
