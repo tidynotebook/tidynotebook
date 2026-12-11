@@ -9,6 +9,7 @@ import {
   PriorityMark,
   taskBoxClassName,
   taskCheckTargetClassName,
+  taskFactsClassName,
   taskMarkClassName,
 } from '@notesapp/ui';
 import {
@@ -155,6 +156,14 @@ function PanelMark({
   );
 }
 
+function hasPanelMarks(task: Pick<Task, 'reminders' | 'repeat' | 'source'>) {
+  return (
+    task.reminders.length > 0 ||
+    !!task.repeat ||
+    !!sourceAddress(task.source?.url)
+  );
+}
+
 /** The marks of the fields that only the side panel edits. */
 export function TaskPanelMarks({
   task,
@@ -227,7 +236,12 @@ export function TaskFacts({
   const due = completion ? completion.due : task.due;
   const state = completion ? undefined : taskDueState(task, now, zone);
   return (
-    <Inline gap={2} wrap className="text-secondary text-muted">
+    <Inline
+      gapX={2}
+      gapY={1}
+      wrap
+      className={taskFactsClassName(!!openPanel && hasPanelMarks(task))}
+    >
       {task.priority !== 4 && (
         <Inline as="span" gap={1}>
           <PriorityMark priority={task.priority} />P{task.priority}

@@ -44,6 +44,8 @@ import {
   tabClassName,
   taskBoxClassName,
   taskCheckTargetClassName,
+  taskFactsClassName,
+  taskMarkClassName,
   textAreaClassName,
   type ButtonSize,
   type ButtonVariant,
@@ -858,6 +860,22 @@ await test('a task box takes the component edge, a task radius and the page fill
   assert.ok(target.includes('rounded-sm'));
   assert.ok(target.includes('coarse:size-touch-target'));
   assert.ok(target.includes('focus-visible:outline-focus'));
+  assert.ok(target.includes('self-start'));
+  assert.ok(target.includes('coarse:-my-touch-row'));
+});
+
+await test('task facts that wrap stay one text line apart under touch', () => {
+  // A mark that took the touch target height made each wrapped line 44 px
+  // tall, so a second line of facts sat a full row below the first.
+  const mark = taskMarkClassName().split(' ');
+  assert.ok(!mark.some((token) => token.includes('min-h')));
+  assert.ok(mark.includes('relative'));
+  assert.ok(mark.includes('coarse:before:h-touch-target'));
+
+  assert.ok(
+    taskFactsClassName(true).split(' ').includes('coarse:min-h-touch-target'),
+  );
+  assert.ok(!taskFactsClassName(false).includes('min-h'));
 });
 
 await test('a checkbox draws its box from the theme and its mark from its state', () => {

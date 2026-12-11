@@ -101,6 +101,7 @@ export {
   tabClassName,
   taskBoxClassName,
   taskCheckTargetClassName,
+  taskFactsClassName,
   taskMarkClassName,
   taskPropertyRowClassName,
   taskTitleMatchClasses,

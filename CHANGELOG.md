@@ -10,6 +10,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Fixed
 
 - `tools/upload-source-maps.mjs` now runs the Sentry CLI `sentry@4.7.0` itself. Before, it ran `@sentry/cli@4.7.0`, which is only a shim that runs `npx -y sentry` with no version, so the upload could use a newer CLI. The script now also sets `SENTRY_FORCE_ENV_TOKEN=1`, so the CLI uses `SENTRY_AUTH_TOKEN` and not a stored personal login of the machine.
+- On a phone, the facts of a task row that wrap to a second line now sit one text line apart. Before, each mark that opens a side panel field, such as the reminders or the repeat rule, took the 44 px touch target height, so "Every 2 days" moved a full row below the date and the row showed a large gap. The mark now keeps its 44 px touch target as an invisible area around the text. The task box now stays on the title line in every task list, not in the vertical center of the row.
 
 ## 0.38.11 - 2026-12-11
 
