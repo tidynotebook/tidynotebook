@@ -90,6 +90,16 @@ await test('an error event keeps the type and the route, and loses content', () 
   });
 });
 
+await test('an error event loses the debug images that it carries', () => {
+  const event = scrubEvent({
+    exception: { values: [{ type: 'TypeError' }] },
+    debug_meta: {
+      images: [{ type: 'sourcemap', code_file: 'x.js', debug_id: 'forged' }],
+    },
+  });
+  assert.equal('debug_meta' in event, false);
+});
+
 await test('an event without a route keeps the method of its request only', () => {
   assert.deepEqual(
     scrubEvent({

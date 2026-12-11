@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- Sentry now resolves the stack of a browser error report by debug ID. The web build writes a debug ID, taken from the SHA-256 of each script, into the source map of the script and into `web/dist/debug-ids.json`, and it does not change the served scripts. The server adds the debug IDs of its own build to each browser report and drops any debug IDs that the browser sends. Before, Sentry matched a frame by its path only, and the stack of a staging report stayed minified.
+
 ## 0.38.12 - 2026-12-11
 
 ### Fixed

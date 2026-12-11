@@ -16,6 +16,7 @@ import {
   type IconAddresses,
 } from './src/pwa/icons.ts';
 import { precacheWorker } from './src/pwa/precache.ts';
+import { debugIds } from './src/debug-ids.ts';
 import { productName, productShortName } from '@notesapp/core';
 import { defaultThemeFor } from '@notesapp/ui';
 import { devicePaletteCss, themeRegistryData } from './src/lib/first-paint.ts';
@@ -548,6 +549,7 @@ export default defineConfig(({ command }) => ({
     ...(command === 'build' ? [entryPreload()] : []),
     ...(command === 'build' ? [diagramFrame(import.meta.dirname)] : []),
     ...(command === 'build' ? [publishedPageScript(import.meta.dirname)] : []),
+    ...(command === 'build' ? [debugIds()] : []),
     // Last, because its hook reads every emitted file of the build, including
     // the application manifest and the diagram frame that the two plugins
     // above emit.

@@ -34,6 +34,15 @@ const browserEvent = {
   tags: { 'http.route': '/forged', note: 'text' },
   contexts: { browser: { name: 'x' } },
   breadcrumbs: [{ category: 'console', message: 'note text' }],
+  debug_meta: {
+    images: [
+      {
+        type: 'sourcemap',
+        code_file: 'https://app.example.com/assets/start-abc.js',
+        debug_id: '00000000-0000-4000-8000-000000000000',
+      },
+    ],
+  },
   request: {
     url: 'https://app.example.com/w/:id/notes/:id?q=secret',
     headers: { Cookie: 'session=1' },
@@ -100,6 +109,74 @@ await test('a report keeps the closed list of fields', () => {
     breadcrumbs: [],
     environment: 'staging',
     release: `core@${'c'.repeat(40)}`,
+  });
+});
+
+const startId = '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b';
+
+function withFrames(filenames: readonly string[]): unknown {
+  return {
+    ...browserEvent,
+    exception: {
+      values: [
+        {
+          type: 'TypeError',
+          stacktrace: {
+            frames: filenames.map((filename) => ({ filename, lineno: 1 })),
+          },
+        },
+      ],
+    },
+  };
+}
+
+await test('the debug images name only the scripts of this build', () => {
+  const event = browserErrorEvent(
+    report(
+      withFrames([
+        'https://app.example.com/assets/start-abc.js',
+        'https://app.example.com/assets/start-abc.js',
+        'https://app.example.com/assets/unknown-1.js',
+        'https://app.example.com/static/start-abc.js',
+        'https://app.example.com/assets/start-abc.js?v=1#x',
+        'assets/start-abc.js',
+      ]),
+    ),
+    settings,
+    new Map([['start-abc.js', startId]]),
+  );
+  assert.deepEqual(event?.['debug_meta'], {
+    images: [
+      {
+        type: 'sourcemap',
+        code_file: 'https://app.example.com/assets/start-abc.js',
+        debug_id: startId,
+      },
+      {
+        type: 'sourcemap',
+        code_file: 'https://app.example.com/assets/start-abc.js?v=1#x',
+        debug_id: startId,
+      },
+    ],
+  });
+});
+
+await test('the debug images never come from the browser', () => {
+  const forged = browserErrorEvent(report(browserEvent), settings);
+  assert.equal(forged?.['debug_meta'], undefined);
+  const own = browserErrorEvent(
+    report(browserEvent),
+    settings,
+    new Map([['start-abc.js', startId]]),
+  );
+  assert.deepEqual(own?.['debug_meta'], {
+    images: [
+      {
+        type: 'sourcemap',
+        code_file: 'https://app.example.com/assets/start-abc.js',
+        debug_id: startId,
+      },
+    ],
   });
 });
 

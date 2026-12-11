@@ -18,6 +18,17 @@ function errorEvent(type: string, colno: number): ErrorEvent {
     extra: { title: 'secret' },
     user: { id: 'x', email: 'a@example.com' },
     breadcrumbs: [{ message: 'note text' }],
+    // The server adds the debug images of its own build, so a report never
+    // carries those of the browser.
+    debug_meta: {
+      images: [
+        {
+          type: 'sourcemap',
+          code_file: 'https://app.example.com/assets/start-a.js',
+          debug_id: '00000000-0000-4000-8000-000000000000',
+        },
+      ],
+    },
     request: { url: 'https://app.example.com/w/1?q=secret' },
     exception: {
       values: [

@@ -1,4 +1,5 @@
 import type { Socket } from 'node:net';
+import { readDebugIds } from './telemetry/debug-ids.ts';
 import { shareErrorBudget } from './telemetry/error-budget.ts';
 import { createLiveCluster } from './notices/live-cluster.ts';
 import { liveBounds } from './notices/live-bounds.ts';
@@ -1348,6 +1349,7 @@ async function composeApp(
       ...createHandlers(config, probes, {
         analytics,
         attempts,
+        webDebugIds: readDebugIds(webDist),
         channelProviders: notifications.providers,
         recordNotificationReceipt: (id) => notificationWork.recordReceipt(id),
         store: identity,
