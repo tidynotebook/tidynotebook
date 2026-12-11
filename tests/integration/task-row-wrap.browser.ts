@@ -69,6 +69,7 @@ await test('wrapped task facts stay close and the box stays on the title line', 
   const workspaces = await listWorkspaces({ headers });
   const workspaceId = workspaces.data?.workspaces[0]?.workspaceId;
   assert.ok(workspaceId);
+  const path = { workspaceId };
 
   async function add(body: {
     title: string;
@@ -78,7 +79,7 @@ await test('wrapped task facts stay close and the box stays on the title line', 
   }) {
     const created = await createTask({
       headers,
-      path: { workspaceId },
+      path,
       body: {
         mutationId: randomUUID(),
         deviceId: 'task-wrap-test',
