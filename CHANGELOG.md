@@ -7,9 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.38.20 - 2026-12-11
+
 ### Fixed
 
-- Accept an OAuth client ID metadata document that prefers `private_key_jwt` but also allows `none`, such as the one of the OpenAI plugin portal. The client is public: PKCE stays required, and the token endpoint still refuses client assertions. A document that does not allow `none` now gets a clear `invalid_client` description, not a network error message.
+- Accept an OAuth client ID metadata document that prefers `private_key_jwt` but also allows `none`, such as the one of the OpenAI plugin portal. The client is public: PKCE stays required, and the token endpoint still refuses client assertions. A document that does not allow `none` now gets a clear `invalid_client` description, not a network error message. ([PR 990](https://github.com/tidynotebook/tidynotebook/pull/990))
 
 ## 0.38.19 - 2026-12-11
 
