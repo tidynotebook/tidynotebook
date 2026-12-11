@@ -11,6 +11,7 @@
  * hold note text or an account value.
  */
 import type pg from 'pg';
+import { readOnlyFunctions } from './read-only-functions.ts';
 
 /** The name of one pool. It is a label of a metric, so the set is closed. */
 export type PoolName =
@@ -96,11 +97,11 @@ export type PoolObserver = {
     verb: QueryVerb,
   ) => (fault: QueryFaultKind | null) => void;
   /**
-   * One COMMIT succeeded, but took more than `slowCommitMs`. The client
-   * waits longer for a COMMIT than for other statements, so this report
-   * shows the storage latency that does not become a fault.
+   * One write or COMMIT succeeded, but took more than `slowWriteMs`. The
+   * client waits longer for a write than for a read, so this report shows
+   * the storage latency that does not become a fault.
    */
-  readonly slowCommit?: (
+  readonly slowWrite?: (
     pool: PoolName,
     verb: QueryVerb,
     durationMs: number,
@@ -258,4 +259,22 @@ export function queryVerb(input: unknown): QueryVerb {
 /** True when one query input is a COMMIT, or a batch that ends with one. */
 export function endsWithCommit(input: unknown): boolean {
   return /(?:^|;)\s*commit\s*;?\s*$/i.test(queryText(input));
+}
+
+const writeClause =
+  /\b(?:insert\s+into|update\s+(?:only\s+)?[\w."]+\s+(?:as\s+\w+\s+)?set|delete\s+from|merge\s+into)\b/i;
+const functionCall = /\bnotesapp_\w+(?=\s*\()/gi;
+
+/**
+ * True when one query input can write rows: an INSERT, UPDATE, DELETE or
+ * MERGE anywhere in its text, or a call of a `notesapp_` function that is
+ * not read-only. A write outside a transaction commits inside its own
+ * statement, so it waits for the WAL flush as a COMMIT does.
+ */
+export function isWriteStatement(input: unknown): boolean {
+  const text = queryText(input);
+  if (writeClause.test(text)) return true;
+  for (const [name] of text.matchAll(functionCall))
+    if (!readOnlyFunctions.has(name.toLowerCase())) return true;
+  return false;
 }
