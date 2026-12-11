@@ -10,6 +10,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Fixed
 
 - `tools/upload-source-maps.mjs` now runs the Sentry CLI `sentry@4.7.0` itself. Before, it ran `@sentry/cli@4.7.0`, which is only a shim that runs `npx -y sentry` with no version, so the upload could use a newer CLI. The script now also sets `SENTRY_FORCE_ENV_TOKEN=1`, so the CLI uses `SENTRY_AUTH_TOKEN` and not a stored personal login of the machine.
+- The optional Sentry adapter now sends the scrubbed statement of each database span as its description, in the `sentry.description` attribute. Since 0.38.11 the span sends no statement attribute, so Sentry gave the span no description, and Queries insights and the N+1 Query detector had no data. The description is the same text as the span name, with each quoted literal replaced by `'?'`. A description that the SDK or an integration sets is never sent.
 
 ## 0.38.11 - 2026-12-11
 

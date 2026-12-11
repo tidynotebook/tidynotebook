@@ -207,13 +207,56 @@ await test('a database span is named by its scrubbed statement and sends no stat
   assert.deepEqual(span.attributes, {
     'db.system.name': 'postgresql',
     'sentry.op': 'db',
+    'sentry.description': "select id from notes where title = '?'",
   });
   const other = scrubSpan({
     name: 'pg.query:SELECT notesapp',
     attributes: { 'db.statement': 'select 1 from tasks where id = $1' },
   });
   assert.equal(other.name, 'select 1 from tasks where id = $1');
-  assert.deepEqual(other.attributes, {});
+  assert.deepEqual(other.attributes, {
+    'sentry.description': 'select 1 from tasks where id = $1',
+  });
+});
+
+await test('the description of a database span holds no literal', () => {
+  const literals = [
+    'my diary',
+    'quoted',
+    'escaped',
+    'tagged',
+    'dollar',
+    'open',
+  ];
+  const statements = [
+    "update notes set body = 'my diary' where id = $1",
+    "select 'it''s quoted', E'escaped\\'x' from t",
+    'select $tag$tagged$tag$, $$dollar$$',
+    "insert into notes (body) values ('open",
+  ];
+  for (const statement of statements) {
+    const span = scrubSpan({
+      name: 'pg.query',
+      attributes: {
+        'db.query.text': statement,
+        'sentry.description': statement,
+        'sentry.op': 'db',
+      },
+    });
+    const description = span.attributes['sentry.description'];
+    assert.equal(description, span.name);
+    assert.equal(typeof description, 'string');
+    for (const literal of literals)
+      assert.ok(!String(description).includes(literal), `${statement}`);
+  }
+});
+
+await test('a span without a statement sends no description it did not scrub', () => {
+  const span = scrubSpan({
+    name: 'GET /api/notes',
+    attributes: { 'sentry.description': "select 'my diary'" },
+  });
+  assert.equal('sentry.description' in span.attributes, false);
 });
 
 await test('a parameterized statement keeps its text', () => {
