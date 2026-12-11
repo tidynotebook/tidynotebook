@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- In the inline task editor, the description field now has the smaller muted text of the description in a task row, and the task name keeps the strong text of the row title. Before, both fields had the strong text colour, so the two fields looked like one field. The description placeholder is now slanted, so an empty description is different from a written one and from the task name placeholder.
+
 ## 0.38.13 - 2026-12-11
 
 ### Fixed
