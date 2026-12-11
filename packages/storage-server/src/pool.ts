@@ -33,6 +33,7 @@ import {
 import {
   checkoutOutcome,
   endsWithCommit,
+  isWriteStatement,
   poolObserver,
   queryFaultKind,
   queryVerb,
@@ -171,13 +172,15 @@ async function applyQueryLimits(
 }
 
 /**
- * PostgreSQL does not cancel a COMMIT that waits for the WAL flush, so a slow
- * disk makes the client deadline end a COMMIT that the server finishes. A
- * COMMIT gets this longer client deadline. The server timeouts stay the same.
+ * PostgreSQL does not cancel a COMMIT that waits for the WAL flush, and a
+ * write outside a transaction commits inside its own statement. A slow disk
+ * makes the client deadline end such a write that the server finishes, so a
+ * COMMIT and a write get this longer client deadline. Reads keep the short
+ * one, and the server timeouts stay the same.
  */
-export const commitDeadlineMs = 5_000;
-/** A successful COMMIT that takes longer than this is reported as slow. */
-export const slowCommitMs = 1_000;
+export const writeDeadlineMs = 5_000;
+/** A successful write or COMMIT that takes longer than this is reported as slow. */
+export const slowWriteMs = 1_000;
 
 /**
  * The client deadline of one query input, from the deadline of its statements.
@@ -191,9 +194,13 @@ export function queryDeadlineMs(
   input: unknown,
   hasCleanup: boolean,
 ): number {
-  if (statementsMs === 0 || hasCleanup || !endsWithCommit(input))
+  if (statementsMs === 0 || hasCleanup || !writesOrCommits(input))
     return statementsMs;
-  return Math.max(statementsMs, commitDeadlineMs);
+  return Math.max(statementsMs, writeDeadlineMs);
+}
+
+function writesOrCommits(input: unknown): boolean {
+  return endsWithCommit(input) || isWriteStatement(input);
 }
 
 const batchSizes = new WeakMap<object, number>();
@@ -398,6 +405,7 @@ class DeadlineClient extends pg.Client {
     const inCaller = AsyncLocalStorage.snapshot();
     const observer = poolObserver();
     const commit = endsWithCommit(args[0]);
+    const write = commit || isWriteStatement(args[0]);
     const verb = commit ? 'commit' : queryVerb(args[0]);
     const startedAt = performance.now();
     const started = observer.queryStart(this.#poolName, verb);
@@ -405,8 +413,8 @@ class DeadlineClient extends pg.Client {
       const durationMs = performance.now() - startedAt;
       inCaller(() => {
         started(fault);
-        if (fault === null && commit && durationMs > slowCommitMs)
-          observer.slowCommit?.(this.#poolName, verb, durationMs);
+        if (fault === null && write && durationMs > slowWriteMs)
+          observer.slowWrite?.(this.#poolName, verb, durationMs);
       });
     };
     const cancel =

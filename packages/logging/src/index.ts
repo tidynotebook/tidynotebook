@@ -85,10 +85,6 @@ export type LogEventFields = {
     readonly verb: string;
   };
   /**
-   * One checkout of a pooled connection failed after this wait. The cause
-   * is a queue timeout, a connect timeout or a connect error.
-   */
-  /**
    * One COMMIT succeeded but took longer than one second. The storage of
    * the database was slow to write.
    */
@@ -97,6 +93,19 @@ export type LogEventFields = {
     readonly verb: string;
     readonly durationMs: number;
   };
+  /**
+   * One write outside a COMMIT, such as an INSERT or a call of a writing
+   * database function, succeeded but took longer than one second.
+   */
+  readonly 'database.write_slow': {
+    readonly pool: string;
+    readonly verb: string;
+    readonly durationMs: number;
+  };
+  /**
+   * One checkout of a pooled connection failed after this wait. The cause
+   * is a queue timeout, a connect timeout or a connect error.
+   */
   readonly 'database.checkout_failed': {
     readonly pool: string;
     readonly waitMs: number;
@@ -261,6 +270,10 @@ export const logEventCatalog = {
     fields: ['pool', 'kind', 'verb'],
   },
   'database.commit_slow': {
+    level: 'warn',
+    fields: ['pool', 'verb', 'durationMs'],
+  },
+  'database.write_slow': {
     level: 'warn',
     fields: ['pool', 'verb', 'durationMs'],
   },

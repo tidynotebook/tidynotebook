@@ -647,12 +647,17 @@ kind of fault, such as `statement_timeout` or `lock_timeout`, and the first
 keyword of the statement as `verb`, such as `select` or `commit`. It holds
 no other SQL text. A failed connection checkout writes `database.checkout_failed`.
 
-The client waits at most 5 seconds for a `COMMIT`, and the server timeouts
-stay the same. PostgreSQL cannot stop a `COMMIT` that waits for the disk, so
-a shorter wait would close a connection that the server still uses. A
-`COMMIT` that succeeds after more than 1 second writes the warning
-`database.commit_slow` with the pool, the verb and `durationMs`. Many of these
-warnings tell you that the storage of the database is slow.
+The client gives a write a deadline of at least 5 seconds. A write is a
+`COMMIT`, an `INSERT`, `UPDATE`, `DELETE` or `MERGE`, or a call of a
+`notesapp_` database function that is not `stable` in the schema. A workload
+with a longer deadline keeps it. A query with a deadline cleanup, such as the
+`COMMIT` of a held export cursor, keeps its short deadline. A read keeps its
+deadline of about 1 second, and the server timeouts stay the same. PostgreSQL
+cannot stop a write that waits for the disk, so a shorter wait would close a
+connection that the server still uses. A `COMMIT` that succeeds after more
+than 1 second writes the warning `database.commit_slow`, and another write
+writes `database.write_slow`. Both have the pool, the verb and `durationMs`.
+Many of these warnings tell you that the storage of the database is slow.
 
 Both Compose services use the `json-file` driver with rotation.
 `NOTESAPP_LOG_MAX_SIZE` and `NOTESAPP_LOG_MAX_FILE` in `.env` set the size of

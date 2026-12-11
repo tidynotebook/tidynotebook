@@ -773,7 +773,7 @@ await test('a slow COMMIT finishes after the deadline of other statements and is
     queryStart: () => (fault) => {
       if (fault !== null) faults.push(fault);
     },
-    slowCommit: (pool, verb, durationMs) => {
+    slowWrite: (pool, verb, durationMs) => {
       slow.push({ pool, verb, durationMs });
     },
   });
@@ -798,6 +798,57 @@ await test('a slow COMMIT finishes after the deadline of other statements and is
     assert.equal(slow[0]?.pool, 'identity');
     assert.equal(slow[0]?.verb, 'commit');
     assert.ok((slow[0]?.durationMs ?? 0) > 2_000);
+  } finally {
+    setPoolObserver(null);
+    await pool.end();
+  }
+});
+
+await test('a slow write outside a transaction gets the write deadline, and a slow read does not', async () => {
+  const faults: string[] = [];
+  const slow: { pool: string; verb: string; durationMs: number }[] = [];
+  setPoolObserver({
+    checkout: () => {},
+    queryStart: () => (fault) => {
+      if (fault !== null) faults.push(fault);
+    },
+    slowWrite: (pool, verb, durationMs) => {
+      slow.push({ pool, verb, durationMs });
+    },
+  });
+  const pool = openPool({
+    connectionString: database.migrationUrl,
+    poolName: 'coordination',
+    max: 1,
+  });
+  try {
+    const client = await pool.connect();
+    try {
+      // The client deadline does not know this server limit, so each
+      // statement below keeps the client deadline of its class. The owner
+      // role connects, because the runtime role cannot create a table.
+      await client.query("set statement_timeout = '4s'");
+      await client.query('create temporary table slow_write (n int)');
+      await client.query({
+        text: 'insert into slow_write select 1 from pg_sleep(2.5)',
+      });
+      assert.deepEqual(faults, []);
+      assert.equal(slow.length, 1);
+      assert.equal(slow[0]?.pool, 'coordination');
+      assert.equal(slow[0]?.verb, 'insert');
+      assert.ok((slow[0]?.durationMs ?? 0) > 2_000);
+    } finally {
+      client.release();
+    }
+    const reader = await pool.connect();
+    try {
+      await reader.query("set statement_timeout = '4s'");
+      await assert.rejects(reader.query('select pg_sleep(2.5)'));
+    } finally {
+      reader.release();
+    }
+    assert.deepEqual(faults, ['client_deadline']);
+    assert.equal(slow.length, 1);
   } finally {
     setPoolObserver(null);
     await pool.end();

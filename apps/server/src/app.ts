@@ -554,14 +554,13 @@ export async function createAppWithHandlers(
   });
   attachLogContext(app);
   attachRequestLogging(app);
-  // Only a fault or a slow COMMIT becomes a record.
+  // Only a fault or a slow write becomes a record.
   setPoolObserver({
-    slowCommit: (pool, verb, durationMs) => {
-      logger.emit('database.commit_slow', {
-        pool,
-        verb,
-        durationMs: Math.round(durationMs),
-      });
+    slowWrite: (pool, verb, durationMs) => {
+      logger.emit(
+        verb === 'commit' ? 'database.commit_slow' : 'database.write_slow',
+        { pool, verb, durationMs: Math.round(durationMs) },
+      );
     },
     checkout: (pool, waitMs, outcome) => {
       if (outcome !== 'ok')
