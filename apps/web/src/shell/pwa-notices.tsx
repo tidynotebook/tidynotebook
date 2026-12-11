@@ -37,9 +37,13 @@ import {
   UpdateFailedError,
   type TabLock,
 } from '../pwa/update.ts';
+import { startBrowserUpdateCheck } from '../pwa/update-check.ts';
 import { productNameUnbroken } from '@notesapp/core';
 
-/** Watches the worker registration for a version that waits to activate. */
+/**
+ * Watches the worker registration for a version that waits to activate, and
+ * asks the server for a new version while the tab stays open.
+ */
 export function useWaitingUpdate(): boolean {
   const [waiting, setWaiting] = useState(false);
 
@@ -50,6 +54,7 @@ export function useWaitingUpdate(): boolean {
     let cancelled = false;
     let registration: ServiceWorkerRegistration | null = null;
     let removeInstalling = (): void => {};
+    let stopUpdateCheck = (): void => {};
     const check = (): void => {
       if (cancelled) return;
       setWaiting(registration?.waiting != null);
@@ -74,12 +79,15 @@ export function useWaitingUpdate(): boolean {
         registration = found ?? null;
         watchInstalling();
         registration?.addEventListener('updatefound', watchInstalling);
+        if (registration !== null)
+          stopUpdateCheck = startBrowserUpdateCheck(registration);
       })
       .catch(() => undefined);
     container.addEventListener('controllerchange', check);
     return () => {
       cancelled = true;
       removeInstalling();
+      stopUpdateCheck();
       registration?.removeEventListener('updatefound', watchInstalling);
       container.removeEventListener('controllerchange', check);
     };
