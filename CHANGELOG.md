@@ -11,7 +11,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - `tools/upload-source-maps.mjs` now runs the Sentry CLI `sentry@4.7.0` itself. Before, it ran `@sentry/cli@4.7.0`, which is only a shim that runs `npx -y sentry` with no version, so the upload could use a newer CLI. The script now also sets `SENTRY_FORCE_ENV_TOKEN=1`, so the CLI uses `SENTRY_AUTH_TOKEN` and not a stored personal login of the machine.
 - The optional Sentry adapter now sends the scrubbed statement of each database span as its description, in the `sentry.description` attribute. Since 0.38.11 the span sends no statement attribute, so Sentry gave the span no description, and Queries insights and the N+1 Query detector had no data. The description is the same text as the span name, with each quoted literal replaced by `'?'`. A description that the SDK or an integration sets is never sent.
-- `tools/upload-source-maps.mjs` now uploads with the URL prefix `~/assets/`. The Sentry CLI joins the prefix and the file name with no separator, so the prefix `~/assets` stored paths such as `~/assetsclock.js`. No path matched a served file, so Sentry did not resolve the browser stack traces of 0.38.10 and 0.38.11.
+- `tools/upload-source-maps.mjs` now uploads with the URL prefix `~/assets/`. The Sentry CLI joins the prefix and the file name with no separator, so the prefix `~/assets` stored paths such as `~/assetsclock.js`. No path matched a served file, so Sentry did not resolve the browser stack traces of 0.38.10 and 0.38.11. The script also passes `--no-rewrite`. Before, the CLI wrote a debug ID snippet into each file before the upload, so the uploaded maps did not match the columns of the served files.
 
 ## 0.38.11 - 2026-12-11
 

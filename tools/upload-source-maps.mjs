@@ -47,10 +47,14 @@ export const assetUrlPrefix = '~/assets/';
  * @returns {string[]}
  */
 export function sourcemapUploadArguments(assets, release) {
+  // The CLI otherwise writes a debug ID snippet into each file before the
+  // upload. The image serves the files without it, so the columns of the
+  // uploaded maps no longer match the served code.
   return [
     'sourcemap',
     'upload',
     assets,
+    '--no-rewrite',
     '--release',
     release,
     '--url-prefix',
