@@ -9,8 +9,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
-- The server now waits up to 5 seconds for each database write, as it does for a `COMMIT` since 0.38.8. A write is an `INSERT`, `UPDATE`, `DELETE` or `MERGE`, or a call of a database function that is not `stable`. A write outside a transaction commits inside its own statement, so a slow disk made the server end it after about 1 second and report `client_deadline` with the verb `select` or `insert`. Reads keep their deadline of about 1 second, and the server timeouts do not change. A slow write other than a `COMMIT` now writes the warning `database.write_slow` with the pool, the verb and the duration.
-- The optional Sentry adapter now names each database span with its scrubbed statement, and sends no `db.query.text` or `db.statement` attribute. The Sentry project scrubbed those attributes to `[Filtered]`, so all statements had the same description, and Sentry reported a false "N+1 Query" again for `POST /api/workspaces/:workspaceId/changesets`.
+- The server now waits up to 5 seconds for each database write, as it does for a `COMMIT` since 0.38.8. A write is an `INSERT`, `UPDATE`, `DELETE` or `MERGE`, or a call of a database function that is not `stable`. A write outside a transaction commits inside its own statement, so a slow disk made the server end it after about 1 second and report `client_deadline` with the verb `select` or `insert`. Reads keep their deadline of about 1 second, and the server timeouts do not change. A slow write other than a `COMMIT` now writes the warning `database.write_slow` with the pool, the verb and the duration. ([PR 953](https://github.com/tidynotebook/tidynotebook/pull/953))
+- The optional Sentry adapter now names each database span with its scrubbed statement, and sends no `db.query.text` or `db.statement` attribute. The Sentry project scrubbed those attributes to `[Filtered]`, so all statements had the same description, and Sentry reported a false "N+1 Query" again for `POST /api/workspaces/:workspaceId/changesets`. ([PR 953](https://github.com/tidynotebook/tidynotebook/pull/953))
 
 ## 0.38.10 - 2026-12-10
 
