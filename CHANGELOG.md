@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- Remove the plan names from the publishing text of OpenAI plugin package 0.2.6. The listing now says that publishing is available on some plans, because the portal review does not allow pricing or subscription offers in the description.
+
 ## 0.38.21 - 2026-12-12
 
 ### Fixed
