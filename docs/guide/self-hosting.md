@@ -1,8 +1,7 @@
 # Self-hosting
 
-This page is for the person who runs the server. You run Tidy Notebook with
-one Compose file. You do not need a clone of the repository, a build, or a
-registry login.
+Run Tidy Notebook on your own server with one Compose file. You do not need a
+clone of the repository, a build, or a registry login.
 
 ## Start the server
 
@@ -21,7 +20,7 @@ Open `http://localhost:3000`. The setup screen shows.
 
 On the first start, Compose downloads the images, makes the passwords, and
 prepares the database. All data stays in the `data` folder next to
-`compose.yaml`.
+`compose.yaml`. Run every later command in this folder.
 
 To open the app from another device, make a file named `.env` next to
 `compose.yaml` with these two lines. Replace the address with the address of
@@ -50,6 +49,9 @@ this account exists, so create it immediately after the first start.
 2. Enter your email address and a password of at least 15 characters.
 3. Select **Create account**.
 
+To make the account from the terminal instead, run
+`docker compose exec app node server/dist/cli/bootstrap.js --email you@example.com`.
+
 To invite other people, see [Accounts and invitations](accounts.md).
 
 ## Configuration
@@ -68,16 +70,28 @@ Put settings in the `.env` file next to `compose.yaml`, one per line. Then run
 | `NOTESAPP_MAIL_FROM`       | empty                   | The sender of each message, for example `Tidy Notebook <notes@example.com>`. |
 
 An administrator can also set the mail server in the app, with no setting
-here. To keep images and uploads in S3 or a compatible store, see
+here. For mail, sign-up, S3 storage and your own proxy, see
 [Server operations](operations.md). [Configuration](configuration.md) lists
 every setting.
 
-### Create the secret files
+`.env` can hold passwords, so make it readable only by you:
+`chmod 600 .env`.
 
-You do not make secret files. On each start, the `init` service makes the
-missing ones in `data/secrets`. It never replaces a file that exists. Keep the
-`data` folder private, and keep a copy of `data/secrets/backup_key` and
-`data/secrets/installation_id` away from the server.
+## The data folder
+
+| Folder          | What it holds                                         |
+| --------------- | ----------------------------------------------------- |
+| `data/postgres` | The database.                                         |
+| `data/storage`  | The images and files of the notes.                    |
+| `data/secrets`  | The passwords, the session key and the backup key.    |
+| `data/caddy`    | The HTTPS certificates, when you use the HTTPS proxy. |
+
+The `init` service makes the missing files in `data/secrets` at each start. It
+never replaces a file that exists. Copy `data/secrets/backup_key` and
+`data/secrets/installation_id` to a safe place away from the server. An
+encrypted backup cannot be restored without them.
+
+Put the `data` folder on an encrypted disk.
 
 ## Set up HTTPS
 
@@ -99,14 +113,8 @@ domain.
    docker compose --profile https up -d
    ```
 
-Use the same `--profile https` option in every later `up` command. To use
-your own proxy, see [Server operations](operations.md).
-
-## Prepare encrypted storage
-
-The `data` folder holds the database, the attachments, and the passwords. Put
-the folder on an encrypted disk, and keep your backups on encrypted storage
-too.
+Use the same `--profile https` option in every later `up` command. To use your
+own proxy, see [Server operations](operations.md#use-your-own-reverse-proxy).
 
 ## Back up and restore
 
@@ -118,7 +126,8 @@ sudo tar -czf ../tidynotebook-$(date +%F).tar.gz .
 docker compose up -d
 ```
 
-The archive holds the passwords. Keep it on encrypted storage.
+The archive holds the passwords. Keep it on encrypted storage, away from the
+server.
 
 To restore, extract the archive into an empty folder on any host, then start
 the server from that folder:
@@ -129,21 +138,59 @@ sudo tar -xzpf ../tidynotebook-2026-01-31.tar.gz
 docker compose up -d
 ```
 
-For encrypted and verified backups, see [Backup and restore](backup-and-restore.md).
+For encrypted backups that you can make while the server runs, see
+[Backup and restore](backup-and-restore.md).
 
 ## Upgrade
 
-Make a backup first. Then download the new Compose file and start it:
+Each release is on the
+[Releases](https://github.com/tidynotebook/tidynotebook/releases) page. Only the
+newest release gets fixes, also for security problems. Upgrade at least once a
+month. To get a message for each release, select **Watch**, then **Custom**,
+then **Releases** on the GitHub page of the repository.
 
-```bash
-curl -fsSLO https://github.com/tidynotebook/tidynotebook/releases/latest/download/compose.yaml
-docker compose pull
-docker compose up -d
-```
+1. Read the release notes. Do the steps in each **Operator changes** section.
+2. Make a backup.
+3. Download the new Compose file and start it:
 
-The app updates the database when it starts. You cannot go back to an older
-release after the update, except from a backup. Read the release notes and
-[Upgrade](upgrade.md) before a large version step.
+   ```bash
+   curl -fsSLO https://github.com/tidynotebook/tidynotebook/releases/latest/download/compose.yaml
+   docker compose pull
+   docker compose up -d
+   ```
+
+The app updates the database when it starts. You can skip releases. To go
+back, put the old `compose.yaml` in place and restore the backup that you made
+before the upgrade. An older release cannot open a database that a newer
+release updated.
+
+To pin the image by its digest, see [Releases and images](published-images.md).
+
+## Move a repository checkout to this layout
+
+An installation that runs `docker-compose.yml` from a clone of the repository
+can move to the one-file layout. The data and the passwords stay the same.
+
+1. Make a backup. In the clone, stop the server with `docker compose down`.
+2. Make the new folder and move the three data folders of `.env` into it:
+
+   ```bash
+   mkdir -p ~/tidynotebook/data && cd ~/tidynotebook
+   sudo mv /srv/tidynotebook/postgres data/postgres
+   sudo mv /srv/tidynotebook/storage data/storage
+   sudo cp -a /etc/tidynotebook/secrets data/secrets
+   ```
+
+   Use the values of `NOTESAPP_DATABASE_DIR`, `NOTESAPP_STORAGE_DIR` and
+   `NOTESAPP_SECRETS_DIR` from the old `.env`.
+
+3. Copy the settings that you changed, such as `NOTESAPP_ORIGIN`, from the old
+   `.env` to a new `.env` in this folder. Do not copy the folder settings,
+   `NOTESAPP_IMAGE` or `COMPOSE_FILE`. For a secret file that an old Compose
+   file mounted, such as `smtp_password`, set its `_FILE` setting to
+   `/secrets/<name>`, for example `NOTESAPP_SMTP_PASSWORD_FILE=/secrets/smtp_password`.
+4. Download `compose.yaml` and start the server, as in
+   [Start the server](#start-the-server).
 
 ## Turn on MCP
 

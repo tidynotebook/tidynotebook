@@ -1,7 +1,7 @@
 # Product analytics
 
-This page is for the person who runs the server. It lists the usage events
-that the server can send to an analytics service.
+The usage events that the server can send to an analytics service, and how to
+turn them on.
 
 Product analytics is off by default. A self-hosted installation sends no usage
 data to anyone. Nothing leaves the server until its operator turns it on.
@@ -25,28 +25,32 @@ event and answers for its meaning: `core`, `web` or `billing`.
 
 ## Turn it on
 
-1. Make a pseudonym key of at least 32 random characters. With Compose, put
-   it in the file `analytics_id_key` in your secrets directory:
+1. Make a pseudonym key of at least 32 random characters, in the folder of
+   `compose.yaml`:
 
    ```sh
-   openssl rand -base64 48 > "$NOTESAPP_SECRETS_DIR/analytics_id_key"
+   openssl rand -base64 48 | sudo tee data/secrets/analytics_id_key > /dev/null
+   sudo chown 10001:10001 data/secrets/analytics_id_key
+   sudo chmod 600 data/secrets/analytics_id_key
    ```
 
-2. Add `docker/compose.analytics.yaml` to `COMPOSE_FILE` in `.env`, and set
-   `NOTESAPP_ANALYTICS=log` to check the events in the server log.
-3. The `posthog` sink is the sink of the hosted service, and it sends only
-   to PostHog Cloud EU. It runs only when `NOTESAPP_ANALYTICS_HOSTED=true`, which only the
-   hosted service sets, and when `NOTESAPP_ANALYTICS_HOSTED_ORIGIN` is an
-   origin that the deployment serves. A self-hosted server stops at startup when it names
-   this sink. The hosted service
-   adds `docker/compose.analytics-posthog.yaml` and puts the project API key
-   in the file `analytics_posthog_key`.
-   Optional: set `NOTESAPP_ANALYTICS_ENVIRONMENT` to a name such as
-   `staging`. The PostHog sink adds it to each event as the property
-   `environment`, so one project can keep two deployments apart.
-4. Optional: set `NOTESAPP_ANALYTICS_MIN_PRIORITY` or
+2. Add these lines to `.env`. The `log` sink writes each event to the server
+   log.
+
+   ```sh
+   NOTESAPP_ANALYTICS=log
+   NOTESAPP_ANALYTICS_ID_KEY_FILE=/secrets/analytics_id_key
+   ```
+
+3. Optional: set `NOTESAPP_ANALYTICS_MIN_PRIORITY` or
    `NOTESAPP_ANALYTICS_DISABLED_EVENTS` to send fewer events.
-5. Restart the server.
+4. Run `docker compose up -d`.
+
+The `posthog` sink belongs to the hosted service and sends only to PostHog
+Cloud EU. It runs only with `NOTESAPP_ANALYTICS_HOSTED=true` and a served
+`NOTESAPP_ANALYTICS_HOSTED_ORIGIN`. A self-hosted server that names it does
+not start. `NOTESAPP_ANALYTICS_ENVIRONMENT` adds an `environment` property to
+each PostHog event.
 
 The [configuration reference](configuration.md#product-analytics) describes
 each setting. If you turn analytics on for other people, tell them in your
