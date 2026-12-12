@@ -1020,7 +1020,7 @@ await test('spacing and type roles keep their source scopes', () => {
 
 await test('sheet glyph offsets are shared spacing tokens', () => {
   const recipe =
-    'export const classes = "-me-sheet-close-offset coarse:-me-touch-sheet-close-offset";';
+    'export const classes = "-me-icon-button-edge coarse:-me-touch-icon-button-edge";';
   const shared = check({ 'packages/ui/src/phone-sheet.tsx': recipe });
   assert.equal(shared.status, 0, shared.output);
   const screen = check({ 'apps/web/src/screen.tsx': recipe });

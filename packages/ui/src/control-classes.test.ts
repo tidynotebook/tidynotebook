@@ -45,6 +45,7 @@ import {
   taskBoxClassName,
   taskCheckTargetClassName,
   taskMarkClassName,
+  taskRowActionsClassName,
   taskRowEndClassName,
   taskTitleMatchClasses,
   textAreaClassName,
@@ -872,10 +873,37 @@ await test('a task box takes the component edge, a task radius and the page fill
 
   const target = taskCheckTargetClassName().split(' ');
   assert.ok(target.includes('rounded-sm'));
-  assert.ok(target.includes('coarse:size-touch-target'));
   assert.ok(target.includes('focus-visible:outline-focus'));
   assert.ok(target.includes('self-start'));
-  assert.ok(target.includes('coarse:-my-touch-row'));
+});
+
+await test('the task box sits on the content edge and keeps a touch target', () => {
+  // A 44 px button around the 16 px box put 14 px of space before the box
+  // and 22 px between the box and the title on a phone.
+  const target = taskCheckTargetClassName().split(' ');
+  assert.ok(target.includes('w-4'), 'The button has the width of the box');
+  // The task title is text-task-title, 16 px on a 24 px line, the size of
+  // the box and of note text.
+  assert.ok(target.includes('h-6'), 'The button has the height of a line');
+  assert.ok(taskBoxClassName().split(' ').includes('size-4'));
+  assert.ok(taskRowEndClassName().split(' ').includes('h-6'));
+  assert.ok(
+    !target.some(
+      (token) => !token.includes('before:') && token.endsWith('-touch-target'),
+    ),
+    'The touch target is not part of the layout',
+  );
+  assert.ok(target.includes('relative'));
+  assert.ok(target.includes('coarse:before:size-touch-target'));
+  // The touch target ends where the title starts, one row gap after the
+  // box. The task row uses gap={3}, and the browser test checks the 12 px.
+  assert.ok(target.includes('coarse:before:-right-3'));
+
+  // The glyph of the actions button sits on the other content edge.
+  const actions = taskRowActionsClassName().split(' ');
+  assert.ok(actions.includes('-me-icon-button-edge'));
+  assert.ok(actions.includes('coarse:-me-touch-icon-button-edge'));
+  assert.ok(actions.includes('self-start'));
 });
 
 await test('task facts that wrap stay one text line apart under touch', () => {

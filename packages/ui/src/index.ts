@@ -102,6 +102,7 @@ export {
   taskBoxClassName,
   taskCheckTargetClassName,
   taskMarkClassName,
+  taskRowActionsClassName,
   taskRowEndClassName,
   taskPropertyRowClassName,
   taskTitleMatchClasses,

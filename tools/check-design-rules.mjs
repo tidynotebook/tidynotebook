@@ -765,8 +765,8 @@ function spacingNode(path, source, node, add) {
             ![
               'ms-note-toolbar-edge',
               'ms-note-toolbar-touch-edge',
-              '-me-sheet-close-offset',
-              '-me-touch-sheet-close-offset',
+              '-me-icon-button-edge',
+              '-me-touch-icon-button-edge',
               '-mx-hairline',
               '-my-touch-row',
             ].includes(token) &&
