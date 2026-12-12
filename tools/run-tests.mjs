@@ -1,31 +1,39 @@
 import { spawnSync } from 'node:child_process';
-import { basename, resolve } from 'node:path';
-import { filesIn, root } from './workspace.mjs';
+import { globSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, relative, resolve } from 'node:path';
+import { filesIn, record, root } from './workspace.mjs';
 
-const integrationSeconds = new Map([
-  ['attachments.test.ts', 8],
-  ['connected-apps.test.ts', 6],
-  ['docs-site.test.ts', 9],
-  ['editor-undo-redo.test.ts', 4],
-  ['export.test.ts', 27],
-  ['mcp-conformance.test.ts', 6],
-  ['mcp-endpoint.test.ts', 42],
-  ['monthly-limits.test.ts', 9],
-  ['notification-worker.test.ts', 8],
-  ['oauth-authorization.test.ts', 11],
-  ['oauth-startup.test.ts', 15],
-  ['open-registration.test.ts', 5],
-  ['operations.test.ts', 29],
-  ['operator.test.ts', 5],
-  ['revisions.test.ts', 15],
-  ['settings-modal.test.ts', 19],
-  ['shutdown.test.ts', 8],
-  ['snapshots.test.ts', 5],
-  ['storage.test.ts', 5],
-  ['sync-notices-browser.test.ts', 6],
-  ['sync.test.ts', 42],
-  ['welcome-note.test.ts', 5],
-]);
+export const unitPatterns = [
+  'apps/*/src/**/*.test.{ts,mjs}',
+  'packages/*/src/**/*.test.{ts,mjs}',
+  'tools/*.test.{ts,mjs}',
+  'tools/sdk-codegen/src/**/*.test.{ts,mjs}',
+];
+
+const timingsFile = resolve(root, 'tools/test-timings.json');
+
+/**
+ * Seconds that a file costs above the time of its tests: process start,
+ * imports and module setup.
+ */
+export const fileOverhead = { unit: 0.3, integration: 1.2 };
+const unmeasured = { unit: 0.5, integration: 2.5 };
+
+/** @typedef {'unit' | 'integration'} Kind */
+
+/** @returns {Record<Kind, Record<string, number>>} */
+function readTimings() {
+  const data = record(JSON.parse(readFileSync(timingsFile, 'utf8')));
+  /** @param {unknown} value */
+  const seconds = (value) =>
+    Object.fromEntries(
+      Object.entries(record(value)).filter(
+        /** @returns {entry is [string, number]} */
+        (entry) => typeof entry[1] === 'number',
+      ),
+    );
+  return { unit: seconds(data.unit), integration: seconds(data.integration) };
+}
 
 /**
  * Files that restart PostgreSQL, terminate its backends or hold many
@@ -50,16 +58,22 @@ function keptApart(left, right) {
   );
 }
 
-/** Assign the longest files first. Short and new files share the same default
- * weight so the schedule can include them without a timing entry.
- * @param {string[]} files
- * @param {string | undefined} shard */
-export function selectedTests(files, shard) {
+/** Assign the longest files first, each to the shard with the least time.
+ * @param {string[]} files Paths relative to the repository root.
+ * @param {string | undefined} shard
+ * @param {Kind} [kind]
+ * @param {Record<string, number>} [seconds] Measured seconds by path. */
+export function selectedTests(
+  files,
+  shard,
+  kind = 'integration',
+  seconds = readTimings()[kind],
+) {
   const ordered = [...files]
     .sort()
     .map((file) => ({
       file,
-      seconds: integrationSeconds.get(basename(file)) ?? 1,
+      seconds: seconds[file] ?? unmeasured[kind],
     }))
     .sort((left, right) => right.seconds - left.seconds);
   if (shard === undefined) return ordered.map(({ file }) => file);
@@ -93,34 +107,96 @@ export function selectedTests(files, shard) {
   return schedule[index - 1]?.files ?? [];
 }
 
+/** @param {Kind} kind @param {string} [directory]
+ * @returns {Promise<string[]>} Paths relative to the directory. */
+export async function testFiles(kind, directory = root) {
+  if (kind === 'unit')
+    return [
+      ...new Set(
+        unitPatterns.flatMap((pattern) =>
+          globSync(pattern, { cwd: directory }),
+        ),
+      ),
+    ].sort();
+  return (await filesIn(resolve(directory, 'tests/integration')))
+    .filter((file) => /\.test\.(?:ts|mjs)$/.test(file))
+    .map((file) => relative(directory, file));
+}
+
+/**
+ * Seconds of each file from a JUnit report of the node test runner: the time
+ * of its top-level tests plus the file overhead of its kind. A file at or
+ * below the unmeasured default is left out, so it takes that default.
+ * @param {string} report
+ * @param {Kind} kind */
+export function junitSeconds(report, kind) {
+  /** @type {Record<string, number>} */
+  const totals = {};
+  /** @type {{seconds: number} | undefined} */
+  let pending;
+  for (const line of report.split('\n')) {
+    const file = /\sfile="([^"]+)"/.exec(line)?.[1];
+    const time = /\stime="([\d.]+)"/.exec(line)?.[1];
+    const top = /^\t<test(?:case|suite)\s/.test(line);
+    if (top && time !== undefined) pending = { seconds: Number(time) };
+    if (pending !== undefined && file !== undefined) {
+      const name = relative(root, file);
+      totals[name] = (totals[name] ?? fileOverhead[kind]) + pending.seconds;
+      pending = undefined;
+    }
+  }
+  /** @type {[string, number][]} */
+  const measured = Object.entries(totals)
+    .filter(([, value]) => value > unmeasured[kind])
+    .map(([name, value]) => [name, Math.round(value * 10) / 10]);
+  measured.sort((left, right) => left[0].localeCompare(right[0]));
+  return Object.fromEntries(measured);
+}
+
+const usage =
+  'Usage: node tools/run-tests.mjs unit|integration [--shard=index/count]\n' +
+  '       node tools/run-tests.mjs timings unit|integration <junit.xml>';
+
 if (import.meta.main) {
   const [kind, ...args] = process.argv.slice(2);
-  if (
-    kind !== 'integration' ||
-    args.length > 1 ||
-    (args[0] !== undefined && !args[0].startsWith('--shard='))
-  )
-    throw new Error(
-      'Usage: node tools/run-tests.mjs integration [--shard=index/count]',
+  if (kind === 'timings') {
+    const [timed, report] = args;
+    if (
+      (timed !== 'unit' && timed !== 'integration') ||
+      report === undefined ||
+      args.length > 2
+    )
+      throw new Error(usage);
+    const timings = readTimings();
+    timings[timed] = junitSeconds(readFileSync(report, 'utf8'), timed);
+    writeFileSync(timingsFile, JSON.stringify(timings, undefined, 2) + '\n');
+  } else {
+    if (
+      (kind !== 'unit' && kind !== 'integration') ||
+      args.length > 1 ||
+      (args[0] !== undefined && !args[0].startsWith('--shard='))
+    )
+      throw new Error(usage);
+    const files = selectedTests(
+      await testFiles(kind),
+      args[0]?.slice('--shard='.length),
+      kind,
     );
-  const candidates = (await filesIn(resolve(root, 'tests/integration'))).filter(
-    (file) => /\.test\.(?:ts|mjs)$/.test(file),
-  );
-  const files = selectedTests(candidates, args[0]?.slice('--shard='.length));
-  if (files.length > 0) {
-    const result = spawnSync(
-      process.execPath,
-      [
-        '--config-file=' + resolve(root, 'node-test.config.json'),
-        ...(process.env.TIDYNOTEBOOK_COVERAGE === 'off'
-          ? ['--no-experimental-test-coverage']
-          : []),
-        ...files,
-      ],
-      { cwd: root, stdio: 'inherit' },
-    );
-    if (result.error) process.stderr.write(`${result.error.message}\n`);
-    process.exitCode = result.status ?? 1;
-  } else
-    process.stdout.write('No integration tests are selected for this shard.\n');
+    if (files.length > 0) {
+      const result = spawnSync(
+        process.execPath,
+        [
+          '--config-file=' + resolve(root, 'node-test.config.json'),
+          ...(process.env.TIDYNOTEBOOK_COVERAGE === 'off'
+            ? ['--no-experimental-test-coverage']
+            : []),
+          ...files,
+        ],
+        { cwd: root, stdio: 'inherit' },
+      );
+      if (result.error) process.stderr.write(`${result.error.message}\n`);
+      process.exitCode = result.status ?? 1;
+    } else
+      process.stdout.write(`No ${kind} tests are selected for this shard.\n`);
+  }
 }

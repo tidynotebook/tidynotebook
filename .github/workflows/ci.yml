@@ -112,7 +112,7 @@ jobs:
       - name: Run unit shard
         env:
           SHARD: ${{ matrix.shard }}
-        run: node --test-shard="$SHARD/3" --no-experimental-test-coverage --config-file=node-test.config.json "apps/*/src/**/*.test.{ts,mjs}" "packages/*/src/**/*.test.{ts,mjs}" "tools/*.test.{ts,mjs}" "tools/sdk-codegen/src/**/*.test.{ts,mjs}"
+        run: node tools/run-tests.mjs unit --shard="$SHARD/3"
 
   integration:
     name: Integration ${{ matrix.shard }}/4
