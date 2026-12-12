@@ -90,7 +90,7 @@ Both editions run the same code.
 - There is no native mobile app. The web app works on a phone and you can
   install it from the browser as an app (PWA).
 - There is no end-to-end encryption. The server operator can read the notes.
-  The [security model](docs/guide/security-model.md) explains what the
+  [Privacy and security](docs/guide/privacy.md) explains what the
   operator can see.
 - The project is young and releases often. Read
   [Which version to run](docs/guide/which-version.md) before you install.
@@ -102,13 +102,13 @@ The user guide in [docs/guide/](docs/guide/README.md) covers writing notes
 and running a server. It is also at [docs.tidynotebook.com](https://docs.tidynotebook.com).
 
 - [Getting started](docs/guide/getting-started.md) to write your first note.
-- [Tasks](docs/guide/tasks.md), [Daily notes](docs/guide/daily-notes.md) and
-  [Templates](docs/guide/templates.md).
+- [Tasks](docs/guide/tasks.md) and
+  [Daily notes and templates](docs/guide/daily-notes.md).
 - [Markdown](docs/guide/markdown.md) for editor features and supported syntax.
-- [Saving and history](docs/guide/saving-and-history.md) and
-  [Working offline](docs/guide/offline.md) to understand how your work is saved.
-- [Export](docs/guide/export.md) to export and import notes.
-- [Security model](docs/guide/security-model.md) to understand what the
+- [Sync, history and offline](docs/guide/saving-and-history.md) to understand
+  how your work is saved.
+- [Import and export](docs/guide/export.md) to move notes in and out.
+- [Privacy and security](docs/guide/privacy.md) to understand what the
   application protects and what the server operator can see.
 
 For release changes, see the [Releases](https://github.com/tidynotebook/tidynotebook/releases)

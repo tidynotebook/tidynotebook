@@ -5,7 +5,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { namedPaths, relativeLinks, retiredNames } from './check-docs.mjs';
+import {
+  namedPaths,
+  relativeLinks,
+  retiredNames,
+  styleProblems,
+} from './check-docs.mjs';
 
 // The fixtures below are disposable trees under the system temporary
 // directory. They are never committed as application code.
@@ -16,11 +21,9 @@ const baseline = {
   'README.md': '# Project\n\nSee [the guide](docs/guide/README.md).\n',
   'CONTRIBUTING.md':
     '# Contributing\n\nRead [the guide](docs/guide/README.md).\n',
-  'docs/guide/README.md':
-    '# Guide\n\nThis page is for anyone who uses the product.\n',
+  'docs/guide/README.md': '# Guide\n\nWrite and keep notes.\n',
   'docs/guide/quickstart.md':
-    '# Quick start\n\nThis page is for the person who runs a server.\n\n' +
-    '```sh\ndocker compose up -d\n```\n',
+    '# Quick start\n\nRun a server.\n\n' + '```sh\ndocker compose up -d\n```\n',
 };
 
 /**
@@ -150,7 +153,7 @@ await test('a guide page that names the move to Trash Delete fails', () => {
   // that the application calls Move to Trash.
   const result = check({
     'docs/guide/quickstart.md':
-      '# Quick start\n\nThis page is for the person who writes notes.\n\n' +
+      '# Quick start\n\nRemove a folder.\n\n' +
       'Open the row menu and select **Delete folder**.\n',
   });
   assert.equal(result.status, 1);
@@ -292,4 +295,32 @@ await test('bad CLI arguments fail', () => {
     assert.equal(result.status, 1);
     assert.match(result.stderr, /Usage: node tools\/check-docs\.mjs/);
   }
+});
+
+await test('a guide page starts with its task and names the product', () => {
+  const text = [
+    '# Tasks',
+    '',
+    'This page is for the person who plans work.',
+    '',
+    'Clone it into notesapp, then set `NOTESAPP_ORIGIN`.',
+    '',
+    '```sh',
+    'docker exec notesapp-postgres-1 psql',
+    '```',
+  ].join('\n');
+  assert.deepEqual(
+    styleProblems(text).map((problem) => problem.line),
+    [3, 5],
+  );
+  assert.deepEqual(
+    styleProblems('Set `NOTESAPP_ORIGIN` and `notesapp_app`.'),
+    [],
+  );
+  const result = check({
+    'docs/guide/quickstart.md':
+      '# Quick start\n\nThis page is for the operator.\n',
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.output, /quickstart\.md:3: Start with the task/);
 });

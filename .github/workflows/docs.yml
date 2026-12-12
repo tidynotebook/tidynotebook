@@ -1,0 +1,32 @@
+name: Docs
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  change:
+    name: Docs change
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # The merge commit and its first parent, the tip of the target branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Require a guide change for a user-facing change
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node tools/check-docs-change.mjs

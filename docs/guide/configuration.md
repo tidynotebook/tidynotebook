@@ -1,8 +1,6 @@
 # Configuration reference
 
-This page is for the person who runs the server. It names every setting of the
-server and of its Compose file, and states what each one does. Use it to look a
-setting up by name.
+Every setting of the server and of its Compose file.
 
 [Self-hosting](self-hosting.md) is the installation guide. It sets the few
 settings that you need first.

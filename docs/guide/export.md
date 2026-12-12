@@ -1,111 +1,43 @@
-# Export
+# Import and export
 
-This page is for the person who writes the notes. It explains how to take your
-notes out of Tidy Notebook, and how to bring notes in.
+Your notes are plain Markdown files. You can take them out, or bring notes in,
+at any time.
 
-Every note can leave as a plain Markdown file. Export needs a connection,
-because it reads the versions that your server accepted.
+## Export
 
-## Export one note
+- **One note:** select **Export as Markdown** in **Note actions**.
+- **A workspace:** select **Export this workspace** in **Settings** >
+  **Export and import**.
 
-1. Open the note.
-2. Open the note menu in the header (**Note actions**), then select
-   **Export as Markdown**.
+The workspace export is a zip file:
 
-The note downloads as one `.md` file named after the note.
+| Path                          | Content                                     |
+| ----------------------------- | ------------------------------------------- |
+| `Folder/Note.md`              | Each note, at its folder path.              |
+| `attachments/`                | Your images.                                |
+| `.tidynotebook/manifest.json` | Export details.                             |
+| `.tidynotebook/tasks.json`    | Your tasks, with reminders and completions. |
 
-## Copy one note as Markdown
+The export holds the versions that your server has. It does not hold notes in
+Trash or older versions. Export needs a connection.
 
-1. Open the command palette with **Ctrl + P**, or **Cmd + P** on a Mac.
-2. Select **Copy this note as Markdown**.
+## Import
 
-The whole text of the open note goes to the clipboard as Markdown. You do not
-have to select text first.
+Select **Import workspace** in **Settings** > **Export and import**, and choose a
+zip file of Markdown files and images. The import goes into the open workspace.
 
-The copy holds the text that you see, which includes text that you have not
-saved yet. It does not need a connection. A browser that has no clipboard, such
-as one that opens the application over plain HTTP, cannot copy the note. Use
-**Export as Markdown** there.
+- Paths and relative links stay as they are.
+- The import stops if a path is already in use.
+- App folders such as `.obsidian`, `.git` and `__MACOSX`, and files that are not
+  notes or images, are skipped.
+- Tasks in `.tidynotebook/tasks.json` are not imported.
 
-## Export this workspace
+### Obsidian vaults
 
-The export includes only the active workspace. Switch workspaces before
-exporting another one.
+Zip the vault and import it. Images move to `attachments/`, and wiki links such
+as `[[Plan]]` and `![[photo.png]]` become Markdown links.
 
-1. Select your avatar at the right end of the header, then select **Settings**.
-2. In the **Export** section, select **Export this workspace**.
+## Limits
 
-Your browser downloads one zip file to its downloads folder, as with any other
-download. A large workspace does not need the memory of the device. The zip file
-holds these files and folders.
-
-- Each note is a `.md` file at its folder path.
-- The `attachments` folder holds your images.
-- The `.tidynotebook` folder holds `manifest.json` and `tasks.json`.
-
-You can read the Markdown notes and the JSON task backup with a text editor.
-
-### What an export holds
-
-The task backup includes tasks in Trash, reminder rules and completion history. Notification channels and account settings stay private.
-
-An export holds the versions that your server accepted. It does not hold:
-
-- text on this device that you have not saved yet;
-- notes in Trash;
-- earlier versions from History.
-
-Save first if you want your newest text included. Restore any notes you need from
-Trash before you export.
-
-## Import notes
-
-1. Select your avatar at the right end of the header, then select **Settings**.
-2. In the **Import** section, select **Import workspace**.
-3. Choose a zip file that contains Markdown files and images.
-
-The import keeps each file path and each relative link. An imported path must
-not be in use. If a path is in use, rename or remove that file before you import
-the zip file again.
-
-When the import is done, the **Import** section counts the notes and the images
-that came in. It also counts the files that it left out and names their kinds.
-
-### What the import takes and leaves out
-
-Import reads the manifest and leaves the task backup in the zip file. A Markdown note in the `.tidynotebook` folder imports as usual.
-
-The import takes the Markdown files and the images of the zip file. A hidden
-file, such as `.ideas/plan.md`, is a note like any other, so a zip file of an
-export comes back whole.
-
-The import leaves out two kinds of file:
-
-- The settings of an app: the `.obsidian`, `.trash`, `.git` and `__MACOSX`
-  folders, a `.DS_Store` file and a file whose name starts with `._`.
-- Every file that is not a note or an image, such as a `.canvas` or a `.pdf`
-  file.
-
-### Import an Obsidian vault
-
-You can import an Obsidian vault as a zip file.
-
-- The import puts each image that is not in the `attachments` folder into that
-  folder, and the links to the image follow it. When that folder already holds
-  an image with the same name, the moved image gets a number after its name.
-- A wiki link such as `[[Plan]]` or `![[photo.png]]` becomes a normal Markdown
-  link when the zip file holds its note or its image. The image in the folder of
-  the note comes first.
-- A wiki link to something that is not in the zip file stays as text.
-
-### Size limit
-
-One zip file holds up to 65534 files and 4 GiB. **Export this workspace** and
-**Import workspace** both keep to that limit, so every zip file that an export
-writes comes back through an import.
-
-A workspace that holds more cannot leave as one zip file. The **Export** section
-says so. Move some notes to another workspace, and export each workspace.
-
-When the server cannot take a zip file, the **Import** section says why and what
-to do next.
+A zip file holds up to 65534 files and 4 GiB. Split a larger workspace into two
+workspaces before you export it.

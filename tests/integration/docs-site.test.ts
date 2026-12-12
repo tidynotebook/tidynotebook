@@ -10,9 +10,10 @@
  * device, the search index holds every page, and the files for agents name
  * every page.
  *
- * It also holds the two reference pages of the guide to the lists of the code,
- * so a new section of Settings or a new variable of the server reaches the
- * documentation in the change that adds it.
+ * It also holds two reference pages of the guide to the lists of the code, so
+ * a new section of Accounts or a new variable of the server reaches the
+ * documentation in the change that adds it. `tools/guide-reference.test.ts`
+ * holds the Settings and MCP tool tables.
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -39,10 +40,7 @@ import {
 } from '../../apps/docs/src/api-reference.ts';
 import { buildSite } from '../../apps/docs/src/build.ts';
 import { socialPreview } from '../../apps/docs/src/site.ts';
-import {
-  administrationSections,
-  settingsSections,
-} from '../../apps/web/src/lib/page-sections.ts';
+import { administrationSections } from '../../apps/web/src/lib/page-sections.ts';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../..');
 const guide = join(root, 'docs/guide');
@@ -516,17 +514,6 @@ await test('the built documentation site', async (t) => {
       [...text.matchAll(/^#{2,6} +(.+?) *$/gm)].map((match) => match[1] ?? ''),
     );
   }
-
-  await t.test(
-    'the settings page has a heading for each section of Settings',
-    async () => {
-      const headings = await headingsOf('settings.md');
-      const missing = settingsSections
-        .map((section) => section.title)
-        .filter((title) => !headings.has(title));
-      assert.deepEqual(missing, []);
-    },
-  );
 
   await t.test(
     'the accounts page has a heading for each section of Accounts',

@@ -1,103 +1,72 @@
-# Daily notes
+# Daily notes and templates
 
-This page is for the person who writes the notes. It explains the note of each
-day and the calendar in the sidebar that opens it.
+A daily note is one note for each day. A template is a note whose text you
+insert into other notes.
 
-## The note of a day
+## Open a daily note
 
-Each day has one note. By default its name is the date, for example
-`2026-09-24`, and it is in the folder **Daily notes**. You can change the folder
-and the name in the settings.
+Select **Calendar** in the sidebar, then select a day. If the day has no note,
+the app makes one. Days with a note have a dot.
 
-It is an ordinary note. You edit, search, link, export and move it to Trash like
-any other note.
+To open today's note, select **Open today's note** beside the month, or run it
+from the command palette.
 
-If you rename the note or move it to another folder, it is no longer the note
-of its day. The next time you open that day, a new note is made.
+To open today's note when the app starts, set **Open first** to **Today's
+daily note** in **Settings** > **General**.
 
-## Open a day with the calendar
+## Set up daily notes
 
-1. In the thin bar at the left edge of the sidebar, select **Calendar**. To show
-   your notes again, select **Notes**. The sidebar keeps the view that you chose.
-2. Select a day. Its note opens. If the day has no note, a new one is made.
+In **Settings** > **Daily notes**, set:
 
-The calendar shows one month. A day with a note has a dot under its number, and
-today has an edge around it.
+- **Template:** the note that each new daily note starts with.
+- **Folder:** where daily notes go. Empty puts them at the top level.
+- **Name format:** the note name, made from the date tokens below. A `/` makes
+  a folder, for example `YYYY/MM/YYYY-MM-DD`.
 
-- Select **Open today's note**, the calendar icon beside the month, to open the
-  note of today. The date comes from the clock of your device. The command
-  palette also has **Open today's note**.
-- Select **Previous month** or **Next month** to change the month.
-- With the keyboard, the arrow keys move one day or one week. **Home** and
-  **End** move to the start and the end of the week. **Page Up** and
-  **Page Down** move one month. Hold **Shift** with **Page Up** or **Page Down**
-  to move one year. Press **Enter** to open the note of the selected day.
+These settings apply to the open workspace. A daily note that you rename or
+move is no longer the note of its day.
 
-## Settings
+## Insert a template
 
-Open **Settings** and go to **Daily notes**. The settings apply to the open
-workspace, and they follow your account to every device.
+Templates are the notes in your template folder, **Templates** by default.
+Change the folder in **Settings** > **Templates**.
 
-To open the note of today when the app opens, open **Settings**, go to
-**General** and set **Open first** to **Today's daily note**. This choice
-belongs to your account and applies in every workspace.
+1. Put the cursor where the text goes.
+2. Open the command palette and select **Insert from template**.
+3. Choose a template.
 
-- **Template** is a note whose text a new daily note starts with. The text is
-  copied once, when the daily note is made. A later change to the template does
-  not change the daily notes that already exist. Select **No template** to start
-  each daily note empty.
-- **Folder** is the folder that holds the daily notes. Leave it empty to keep
-  them at the top of the workspace.
-- **Name format** is the name of each daily note, written with date tokens. The
-  line under the fields shows the name of today's note as you type.
+The app copies the text and fills the placeholders. Press **Ctrl + Z** to undo.
 
-A new folder or format applies when you leave the field or press **Enter**. If
-you change the folder or the format, the notes you already have stay where they
-are. The calendar marks only the notes that have the new name.
+## Placeholders
 
-The template can use placeholders in double braces. The app fills them when it
-makes the daily note. See
-[Placeholders in a template](templates.md#placeholders-in-a-template).
+| Placeholder          | Example for 1 October 2026 at 18:04 |
+| -------------------- | ----------------------------------- |
+| `{{date}}`           | `2026-10-01`                        |
+| `{{date:MMMM YYYY}}` | `October 2026`                      |
+| `{{time}}`           | `18:04`                             |
+| `{{time:h:mm A}}`    | `6:04 PM`                           |
+| `{{title}}`          | The name of the note                |
 
-### Date tokens
+A daily note uses the date of its day. An unknown placeholder stays as text.
 
-The name format uses the same tokens as Obsidian.
+## Date and time tokens
 
-| Token  | Example for Friday 25 September 2026 |
-| ------ | ------------------------------------ |
-| `YYYY` | `2026`                               |
-| `YY`   | `26`                                 |
-| `Q`    | `3`, the quarter                     |
-| `MMMM` | `September`                          |
-| `MMM`  | `Sep`                                |
-| `MM`   | `09`                                 |
-| `M`    | `9`                                  |
-| `DD`   | `25`                                 |
-| `D`    | `25`                                 |
-| `Do`   | `25th`                               |
-| `dddd` | `Friday`                             |
-| `ddd`  | `Fri`                                |
-| `dd`   | `Fr`                                 |
-| `d`    | `5`, where Sunday is `0`             |
+The tokens are the same as in Obsidian. Put other text in square brackets, for
+example `[Journal] YYYY-MM-DD`.
 
-- A `/` makes a folder. For example, `YYYY/MM/YYYY-MM-DD dddd` puts the note of
-  today at `2026/09/2026-09-25 Friday` in the daily notes folder.
-- Put other text in square brackets, for example `[Journal] YYYY-MM-DD`. A
-  letter outside brackets can be a token: `D` in `Day` writes the day.
-- The format must have a year, a month and a day of the month.
-- The names of months and days are in English on every device.
+| Token               | Example               |
+| ------------------- | --------------------- |
+| `YYYY`, `YY`        | `2026`, `26`          |
+| `Q`                 | `3` (quarter)         |
+| `MMMM`, `MMM`       | `September`, `Sep`    |
+| `MM`, `M`           | `09`, `9`             |
+| `DD`, `D`, `Do`     | `05`, `5`, `5th`      |
+| `dddd`, `ddd`, `dd` | `Friday`, `Fri`, `Fr` |
+| `d`                 | `5` (Sunday is `0`)   |
+| `HH`, `H`           | `18`                  |
+| `hh`, `h`           | `06`, `6`             |
+| `mm`, `m`           | `04`, `4`             |
+| `ss`, `s`           | `09`, `9`             |
+| `A`, `a`            | `PM`, `pm`            |
 
-## The template note
-
-The template of a daily note fills its placeholders once, when the daily note
-is made. It uses the date of that note and the time of now. The placeholders are
-the same as in every other template.
-
-If you move the template note to Trash, a new daily note starts empty. When you
-restore the template, it is the template again.
-
-## With no connection
-
-The settings that your device read last stay in use. If the template text is not
-on your device and there is no connection, the daily note is not made. Connect
-to the internet and try again.
+A daily note name format must have a year, a month and a day.

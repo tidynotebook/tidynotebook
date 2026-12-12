@@ -1,8 +1,6 @@
 # Backup and restore
 
-This page is for the person who runs the server. It shows how to make an
-encrypted backup, check it, restore it, and what to do when a person loses a
-password.
+Make an encrypted backup, check it, and restore it.
 
 A backup is not proof that you can recover until a restore test passes. Test a
 restore on a separate empty installation. Test it again after every change to
@@ -22,7 +20,7 @@ the storage layout.
   plaintext database and attachment files there before it encrypts the archive.
   The command does not encrypt the host volume.
 - A separate encrypted folder for the backups, for example
-  `/mnt/separate-backups/notesapp`. It must not be inside the storage folder.
+  `/mnt/separate-backups/tidynotebook`. It must not be inside the storage folder.
 - Node.js, GnuPG, `tar` and `flock` on the host. Use the Node version selected
   by the release checkout. The scripts run on the host. Under `sudo`, the
   `PATH` must hold `node`.
@@ -81,7 +79,7 @@ bucket migration, or retention deletion during this window.
    ```
 
    The name starts with the name of the clone folder. It is
-   `notesapp-postgres-1` only when the folder is named `notesapp`.
+   `tidynotebook-postgres-1` only when the folder is named `tidynotebook`.
 
 3. Choose the command for your storage type. For S3, use
    [Back up an S3 installation](#back-up-an-s3-installation) instead of the
@@ -92,12 +90,12 @@ bucket migration, or retention deletion during this window.
 
    ```bash
    sudo tools/ops/backup.sh \
-     --storage-root /srv/notesapp/storage \
-     --backup-root /mnt/separate-backups/notesapp \
-     --database-url-file /etc/notesapp/secrets/migration_database_url \
-     --key-file /etc/notesapp/secrets/backup_key \
-     --installation-id-file /etc/notesapp/secrets/installation_id \
-     --postgres-container notesapp-postgres-1
+     --storage-root /srv/tidynotebook/storage \
+     --backup-root /mnt/separate-backups/tidynotebook \
+     --database-url-file /etc/tidynotebook/secrets/migration_database_url \
+     --key-file /etc/tidynotebook/secrets/backup_key \
+     --installation-id-file /etc/tidynotebook/secrets/installation_id \
+     --postgres-container tidynotebook-postgres-1
    ```
 
 4. Start the application again:
@@ -141,7 +139,7 @@ without this option do not support S3 backups.
 Create the protected settings file:
 
 ```bash
-sudo install -m 600 /dev/null /etc/notesapp/backup-s3.json
+sudo install -m 600 /dev/null /etc/tidynotebook/backup-s3.json
 ```
 
 Use your bucket, region, endpoint, and the host paths of the credential files
@@ -152,13 +150,13 @@ reach. A container-only host name does not work from the host. HTTP is accepted 
 
 ```bash
 jq -n \
-  --arg bucket notesapp-images \
+  --arg bucket tidynotebook-images \
   --arg region us-east-1 \
-  --arg access /etc/notesapp/secrets/s3_access_key_id \
-  --arg secret /etc/notesapp/secrets/s3_secret_access_key \
+  --arg access /etc/tidynotebook/secrets/s3_access_key_id \
+  --arg secret /etc/tidynotebook/secrets/s3_secret_access_key \
   '{bucket: $bucket, region: $region, endpoint: null,
     accessKeyIdFile: $access, secretAccessKeyFile: $secret}' \
-  | sudo tee /etc/notesapp/backup-s3.json > /dev/null
+  | sudo tee /etc/tidynotebook/backup-s3.json > /dev/null
 ```
 
 This example writes AWS settings. To use R2 or MinIO, edit `endpoint` in the
@@ -174,13 +172,13 @@ Stop all writers as above. Then run:
 
 ```bash
 sudo tools/ops/backup.sh \
-  --storage-root /srv/notesapp/storage \
-  --backup-root /mnt/separate-backups/notesapp \
-  --database-url-file /etc/notesapp/secrets/migration_database_url \
-  --key-file /etc/notesapp/secrets/backup_key \
-  --installation-id-file /etc/notesapp/secrets/installation_id \
-  --postgres-container notesapp-postgres-1 \
-  --object-store-config-file /etc/notesapp/backup-s3.json
+  --storage-root /srv/tidynotebook/storage \
+  --backup-root /mnt/separate-backups/tidynotebook \
+  --database-url-file /etc/tidynotebook/secrets/migration_database_url \
+  --key-file /etc/tidynotebook/secrets/backup_key \
+  --installation-id-file /etc/tidynotebook/secrets/installation_id \
+  --postgres-container tidynotebook-postgres-1 \
+  --object-store-config-file /etc/tidynotebook/backup-s3.json
 ```
 
 `--storage-root` is the local work directory. Set it to a directory on an
@@ -201,7 +199,7 @@ To see the newest complete archive, list `backup-*.tar.gpg` files. The newest
 file is first. Files with a `.partial` suffix are incomplete:
 
 ```bash
-ls -lt /mnt/separate-backups/notesapp/backup-*.tar.gpg
+ls -lt /mnt/separate-backups/tidynotebook/backup-*.tar.gpg
 ```
 
 Raise an alert when the newest archive is older than one day. Use your own
@@ -214,9 +212,9 @@ nothing. Use a file name from the listing above.
 
 ```bash
 sudo tools/ops/verify-backup.sh \
-  --backup-file /mnt/separate-backups/notesapp/backup-20260906-120000Z.tar.gpg \
-  --key-file /etc/notesapp/secrets/backup_key \
-  --installation-id-file /etc/notesapp/secrets/installation_id
+  --backup-file /mnt/separate-backups/tidynotebook/backup-20260906-120000Z.tar.gpg \
+  --key-file /etc/tidynotebook/secrets/backup_key \
+  --installation-id-file /etc/tidynotebook/secrets/installation_id
 ```
 
 ## Restore
@@ -249,13 +247,13 @@ file `migration_database_url` of the new installation.
    installation with your saved copies. The new installation made files with
    other values, and they cannot open the old archives. Later backups of the
    restored installation must also use the saved values. Replace
-   `/media/usb/notesapp-keys` with the folder of your copies. The second and
+   `/media/usb/tidynotebook-keys` with the folder of your copies. The second and
    the third command give the files to user 10001 with mode `0600`.
 
    ```bash
-   sudo cp /media/usb/notesapp-keys/backup_key /media/usb/notesapp-keys/installation_id /etc/notesapp/secrets/
-   sudo chown 10001:10001 /etc/notesapp/secrets/backup_key /etc/notesapp/secrets/installation_id
-   sudo chmod 600 /etc/notesapp/secrets/backup_key /etc/notesapp/secrets/installation_id
+   sudo cp /media/usb/tidynotebook-keys/backup_key /media/usb/tidynotebook-keys/installation_id /etc/tidynotebook/secrets/
+   sudo chown 10001:10001 /etc/tidynotebook/secrets/backup_key /etc/tidynotebook/secrets/installation_id
+   sudo chmod 600 /etc/tidynotebook/secrets/backup_key /etc/tidynotebook/secrets/installation_id
    ```
 
 4. Find the name of the new database container with `docker compose ps`, as in
@@ -266,27 +264,27 @@ file `migration_database_url` of the new installation.
 
    ```bash
    sudo tools/ops/restore.sh \
-     --backup-file /mnt/separate-backups/notesapp/backup-20260906-120000Z.tar.gpg \
-     --storage-root /srv/notesapp/storage \
-     --database-url-file /etc/notesapp/secrets/migration_database_url \
-     --key-file /etc/notesapp/secrets/backup_key \
-     --installation-id-file /etc/notesapp/secrets/installation_id \
-     --postgres-container notesapp-postgres-1
+     --backup-file /mnt/separate-backups/tidynotebook/backup-20260906-120000Z.tar.gpg \
+     --storage-root /srv/tidynotebook/storage \
+     --database-url-file /etc/tidynotebook/secrets/migration_database_url \
+     --key-file /etc/tidynotebook/secrets/backup_key \
+     --installation-id-file /etc/tidynotebook/secrets/installation_id \
+     --postgres-container tidynotebook-postgres-1
    ```
 
    For an S3 target, prepare a new empty bucket and its credential files.
-   Make a protected `/etc/notesapp/restore-s3.json` with the format above,
+   Make a protected `/etc/tidynotebook/restore-s3.json` with the format above,
    using the target bucket and credentials. Run:
 
    ```bash
    sudo tools/ops/restore.sh \
-     --backup-file /mnt/separate-backups/notesapp/backup-20260906-120000Z.tar.gpg \
-     --storage-root /srv/notesapp/storage \
-     --database-url-file /etc/notesapp/secrets/migration_database_url \
-     --key-file /etc/notesapp/secrets/backup_key \
-     --installation-id-file /etc/notesapp/secrets/installation_id \
-     --postgres-container notesapp-postgres-1 \
-     --object-store-config-file /etc/notesapp/restore-s3.json
+     --backup-file /mnt/separate-backups/tidynotebook/backup-20260906-120000Z.tar.gpg \
+     --storage-root /srv/tidynotebook/storage \
+     --database-url-file /etc/tidynotebook/secrets/migration_database_url \
+     --key-file /etc/tidynotebook/secrets/backup_key \
+     --installation-id-file /etc/tidynotebook/secrets/installation_id \
+     --postgres-container tidynotebook-postgres-1 \
+     --object-store-config-file /etc/tidynotebook/restore-s3.json
    ```
 
    For an S3 target, set the application S3 settings to that same target bucket
@@ -312,7 +310,7 @@ file `migration_database_url` of the new installation.
    application container:
 
    ```bash
-   sudo chown -R 10001:10001 /srv/notesapp/storage
+   sudo chown -R 10001:10001 /srv/tidynotebook/storage
    ```
 
 7. Apply the target settings and start the application:

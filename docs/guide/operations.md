@@ -1,6 +1,6 @@
 # Server operations
 
-This page is for the person who runs the server. It is the reference for a
+The reference for a
 running installation: the proxy, mail, sign-up, account commands, object
 storage, stops, limits and logs. Use [Self-hosting](self-hosting.md) for the
 installation steps and [Configuration](configuration.md) for the full list of
@@ -157,8 +157,8 @@ and the accounts page shows the mail server and offers no change.
    another user.
 
    ```bash
-   sudo chown 10001:10001 /etc/notesapp/secrets/smtp_password
-   sudo chmod 600 /etc/notesapp/secrets/smtp_password
+   sudo chown 10001:10001 /etc/tidynotebook/secrets/smtp_password
+   sudo chmod 600 /etc/tidynotebook/secrets/smtp_password
    ```
 
 4. Start again with `docker compose up -d`.
@@ -392,8 +392,8 @@ To use a store:
    mode of both files:
 
    ```bash
-   sudo chown 10001:10001 /etc/notesapp/secrets/s3_access_key_id /etc/notesapp/secrets/s3_secret_access_key
-   sudo chmod 600 /etc/notesapp/secrets/s3_access_key_id /etc/notesapp/secrets/s3_secret_access_key
+   sudo chown 10001:10001 /etc/tidynotebook/secrets/s3_access_key_id /etc/tidynotebook/secrets/s3_secret_access_key
+   sudo chmod 600 /etc/tidynotebook/secrets/s3_access_key_id /etc/tidynotebook/secrets/s3_secret_access_key
    ```
 
 3. Open `.env` in a text editor and set `NOTESAPP_S3_BUCKET` and

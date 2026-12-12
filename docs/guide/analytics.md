@@ -1,7 +1,6 @@
 # Product analytics
 
-This page is for the person who runs the server. It lists the usage events
-that the server can send to an analytics service.
+The usage events that the server can send to an analytics service.
 
 Product analytics is off by default. A self-hosted installation sends no usage
 data to anyone. Nothing leaves the server until its operator turns it on.

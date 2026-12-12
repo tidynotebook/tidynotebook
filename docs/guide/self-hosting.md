@@ -1,6 +1,6 @@
 # Self-hosting
 
-This page is for the person who runs the server. It takes you from an empty
+This guide takes you from an empty
 Linux host to a Tidy Notebook server that runs behind HTTPS, with encrypted
 storage and a first administrator account. Do the steps in order.
 
@@ -61,13 +61,13 @@ schema, and they need no superuser.
 
 ## Get the code
 
-This command copies the code to a folder named `notesapp`. The second command
+This command copies the code to a folder named `tidynotebook`. The second command
 goes into that folder. Run all later commands in it.
 
 ```bash
 git clone --branch v0.38.21 --depth 1 \
-  https://github.com/tidynotebook/tidynotebook.git notesapp
-cd notesapp
+  https://github.com/tidynotebook/tidynotebook.git
+cd tidynotebook
 ```
 
 The repository is public. No GitHub account or registry login is required.
@@ -101,9 +101,9 @@ active swap.
 
 ```bash
 tools/ops/check-host.sh \
-  --storage-dir /srv/notesapp/storage \
-  --db-dir /srv/notesapp/postgres \
-  --backup-dir /mnt/separate-backups/notesapp \
+  --storage-dir /srv/tidynotebook/storage \
+  --db-dir /srv/tidynotebook/postgres \
+  --backup-dir /mnt/separate-backups/tidynotebook \
   --temp-dir /tmp \
   --crash-dir /var/lib/systemd/coredump
 ```
@@ -125,8 +125,8 @@ the backup script and the restore script all use these same paths. Create the
 folders before the first start:
 
 ```bash
-sudo mkdir -p /srv/notesapp/postgres /srv/notesapp/storage
-sudo chown 10001:10001 /srv/notesapp/storage
+sudo mkdir -p /srv/tidynotebook/postgres /srv/tidynotebook/storage
+sudo chown 10001:10001 /srv/tidynotebook/storage
 ```
 
 The second command gives the attachments folder to user 10001. That is the
@@ -141,7 +141,7 @@ in `.env`. This script writes the seven files with new random passwords. It
 also writes two more files that the backup scripts use.
 
 ```bash
-sudo tools/ops/create-secrets.sh /etc/notesapp/secrets
+sudo tools/ops/create-secrets.sh /etc/tidynotebook/secrets
 ```
 
 The script makes the folder when it does not exist. Each file gets mode `0600`
@@ -188,10 +188,10 @@ Never give either role the right to change the database structure.
 Copy `backup_key` and `installation_id` to a safe place that is not this host,
 for example an encrypted USB drive. Without them, no backup of this
 installation can be restored. The files belong to user 10001, so copy them
-with `sudo`. Replace `/media/usb/notesapp-keys` with a folder on that drive:
+with `sudo`. Replace `/media/usb/tidynotebook-keys` with a folder on that drive:
 
 ```bash
-sudo cp /etc/notesapp/secrets/backup_key /etc/notesapp/secrets/installation_id /media/usb/notesapp-keys/
+sudo cp /etc/tidynotebook/secrets/backup_key /etc/tidynotebook/secrets/installation_id /media/usb/tidynotebook-keys/
 ```
 
 Copy the files themselves. Do not type or paste their content into another
@@ -290,7 +290,7 @@ proxy instead, read
    - `NOTESAPP_TRUSTED_PROXIES=uniquelocal`: this names the proxy as the one
      caller that the server believes. Without it, every client behind the proxy
      shares one count in the attempt limits of the sign-in screen.
-   - `NOTESAPP_TLS_DIR=/srv/notesapp/tls`: the folder where Caddy keeps the
+   - `NOTESAPP_TLS_DIR=/srv/tidynotebook/tls`: the folder where Caddy keeps the
      certificate and its private key. Put it on encrypted host storage.
 3. Start the proxy with the application. This command starts the `tls`
    profile.
@@ -342,10 +342,10 @@ The default name is Owner.
 Later visits show **Sign in**. Use the same email address and password. To
 invite other people, see [Accounts and invitations](accounts.md). Each person
 gets an account with its own notes. Give them the
-[Joining an installation](joining.md) guide.
+[Getting started](getting-started.md) guide.
 
 For your first note, see [Getting started](getting-started.md#write-your-first-note).
-For password recovery, see [Forgot your password](joining.md#forgot-your-password).
+For password recovery, see [Reset your password](getting-started.md#reset-your-password).
 If the installation sends no mail, use
 [Account commands](operations.md#account-commands) to recover an account.
 
@@ -372,7 +372,7 @@ Sign-in and consent stay on the application origin. Each person chooses
 the app's access to all their workspaces. The endpoint accepts its own
 OAuth access tokens, not a browser session or a personal API key.
 See [Connect an AI assistant](mcp.md) and
-[Security model](security-model.md#connected-apps).
+[Privacy and security](privacy.md#for-operators).
 
 ## Next steps
 
@@ -383,7 +383,7 @@ The server runs. Do these things next.
 - Read [Upgrade](upgrade.md) before you move to a new release.
 - Set up mail, invite people, or open sign-up, in
   [Server operations](operations.md).
-- Read the [Security model](security-model.md) to learn what the product
+- Read [Privacy and security](privacy.md) to learn what the product
   protects and what it does not.
 
 Emails have HTML and plain text versions. You can set `NOTESAPP_MAIL_SUPPORT_URL`
