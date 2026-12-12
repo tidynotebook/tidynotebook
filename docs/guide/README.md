@@ -43,6 +43,7 @@ Use [Tidy Notebook cloud](https://app.tidynotebook.com) or run your own server.
   Codex or another MCP client.
 - [MCP tools](mcp-tools.md) - every tool that an assistant can call.
 - [API keys](api.md) - make a key and send your first request.
+- [API problem types](problems.md) - every error code that the API returns.
 
 ## Self-hosting
 

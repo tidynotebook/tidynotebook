@@ -28,6 +28,13 @@ import { readProperty } from '../values.ts';
 
 /** Media type of every error response. */
 export const problemMediaType = 'application/problem+json';
+
+/**
+ * The start of the type of every problem. The code follows it as the
+ * fragment, so the type opens the guide page of the problem codes,
+ * `docs/guide/problems.md`, at the heading of that code.
+ */
+export const problemTypeBase = 'https://docs.tidynotebook.com/problems/#';
 export const storageRetryAfterSeconds = '1';
 
 /** Stable application error codes. Add a code, never reuse one. */
@@ -245,6 +252,9 @@ const titles: Readonly<Record<ProblemCode, string>> = {
   invalid_response: 'The service produced a response outside the contract.',
   internal_error: 'The service failed to complete the request.',
 };
+
+/** Every problem code, each with the title that the guide page repeats. */
+export const problemTitles: Readonly<Record<ProblemCode, string>> = titles;
 
 /** Request contract failure raised by the boundary validator. */
 export class RequestContractError extends Error {
@@ -973,7 +983,7 @@ export function createProblem(input: {
   const missing = input.missing ?? [];
   const blanks = input.blanks ?? [];
   return {
-    type: `https://notesapp.invalid/problems/${input.code}`,
+    type: `${problemTypeBase}${input.code}`,
     title: titles[input.code],
     status: input.status,
     detail: input.detail,

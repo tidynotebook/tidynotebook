@@ -891,7 +891,7 @@ try {
         );
         assert.equal(answer.headers['www-authenticate'], undefined);
         assert.deepEqual(answer.json(), {
-          type: 'https://notesapp.invalid/problems/route_not_found',
+          type: 'https://docs.tidynotebook.com/problems/#route_not_found',
           title: 'No operation serves this method and path.',
           status: 404,
           detail: 'No operation serves this method and path.',

@@ -2841,7 +2841,7 @@ export type PublishedRefusal = {
     /**
      * Stable URI reference that identifies the problem type.
      */
-    readonly type: 'https://notesapp.invalid/problems/published_link_unavailable';
+    readonly type: 'https://docs.tidynotebook.com/problems/#published_link_unavailable';
     /**
      * The one sentence of this refusal. It repeats the detail, because a difference between the two would be a place to hide a cause.
      */

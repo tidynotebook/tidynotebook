@@ -13,7 +13,7 @@ info:
     identifier: AGPL-3.0-only
   contact:
     name: Tidy Notebook maintainers
-    url: https://notesapp.invalid/support
+    url: https://github.com/tidynotebook/tidynotebook/issues
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 # The generator adds this response to native operations that use ServerError
 # and do not declare a 503. Their existing protocol-specific responses take precedence.
