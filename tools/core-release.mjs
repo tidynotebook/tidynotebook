@@ -254,11 +254,13 @@ async function verify(tag, version) {
     'https://api.github.com/repos/' + repository + '/releases/tags/' + tag,
     { signal: AbortSignal.timeout(30_000) },
   );
+  const compose = `node tools/release-compose.mjs ${version} > compose.yaml`;
   if (release.status === 404) {
     print('Generate notes and create the GitHub Release after review.');
     print(`node tools/core-release.mjs notes ${tag} ${sha} > release-notes.md`);
+    print(compose);
     print(
-      `gh release create ${tag} --verify-tag --repo ${repository} --notes-file release-notes.md`,
+      `gh release create ${tag} compose.yaml --verify-tag --repo ${repository} --notes-file release-notes.md`,
     );
   } else {
     assert.equal(release.status, 200, 'Cannot read the GitHub Release.');
@@ -266,8 +268,12 @@ async function verify(tag, version) {
       'The GitHub Release already exists at',
       record(await release.json()).html_url,
     );
+    print('Attach the Compose file if the release does not have it.');
+    print(compose);
+    print(`gh release upload ${tag} compose.yaml --repo ${repository}`);
   }
   print('Update the install guides from this exact tag and image index.');
+  print(`node tools/release-compose.mjs ${version} --write`);
   print(
     'For a separately authorized cloud deployment, use this source SHA and image address in core.json.',
   );

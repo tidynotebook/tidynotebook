@@ -558,6 +558,7 @@ await test('the built documentation site', async (t) => {
       // of the operator too, whether or not .env.example names it.
       const composeFiles = [
         'docker-compose.yml',
+        'deploy/compose.yaml',
         ...(await readdir(join(root, 'docker')))
           .filter((name) => name.endsWith('.yaml'))
           .map((name) => `docker/${name}`),
