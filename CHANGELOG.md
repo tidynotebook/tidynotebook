@@ -15,6 +15,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - `deploy/compose.yaml` now publishes the app on every network interface, because the setup code protects a new installation. Set `NOTESAPP_BIND_HOST=127.0.0.1` in `.env` to keep it on this host only. ([PR 1016](https://github.com/tidynotebook/tidynotebook/pull/1016))
 
+## 0.38.25 - 2026-12-12
+
+### Fixed
+
+- On a published note, the language label of a code block no longer covers the first line of code. The bare code block padding of the note body was as specific as the top room of the shared code figure recipe and came later, so the block lost the room for its label. The published page now gives a code figure its top padding with a more specific selector, as the documentation site does since PR 1003. The code keeps its syntax highlighting. The template preview and the print view keep the label above the code, so they did not have this problem. ([PR 1014](https://github.com/tidynotebook/tidynotebook/pull/1014))
+
 ## 0.38.24 - 2026-12-12
 
 ### Changed
