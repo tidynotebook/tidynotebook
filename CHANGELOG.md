@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.38.24 - 2026-12-12
+
 ### Changed
 
 - Update the server runtime dependencies to their latest stable releases: `@modelcontextprotocol/server` 2.5.0, `nodemailer` 10.6.5 and `@aws-sdk/client-s3` 3.1187.0. `@better-auth/utils` stays at 0.5.2, because `better-auth` 1.7.30, its latest stable release, requires exactly 0.5.2. With 0.5.3, the server had two copies of `@better-auth/core` with different database adapter types, and the typecheck failed. ([PR 1011](https://github.com/tidynotebook/tidynotebook/pull/1011))

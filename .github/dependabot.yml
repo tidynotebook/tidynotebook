@@ -28,6 +28,9 @@ updates:
       # `tools/check-versions.mjs` names both TypeScript versions itself, so a
       # bump edits that check in the same commit. A person does it.
       - dependency-name: typescript
+      # better-auth pins this exact version (1.7.30 pins 0.5.2), so it moves
+      # only with a better-auth bump.
+      - dependency-name: '@better-auth/utils'
     groups:
       runtime-dependencies:
         dependency-type: production
