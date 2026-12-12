@@ -93,7 +93,8 @@ jobs:
 
   unit:
     name: Unit ${{ matrix.shard }}/3
-    needs: scope
+    # It needs no scope output, so it starts with Change scope and not after it.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -116,7 +117,8 @@ jobs:
 
   integration:
     name: Integration ${{ matrix.shard }}/4
-    needs: scope
+    # It needs no scope output, so it starts with Change scope and not after it.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     strategy:

@@ -141,6 +141,10 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     String(record(jobs.scope).if),
     /head.repo.full_name != github.repository/,
   );
+  for (const name of ['unit', 'integration']) {
+    assert.equal(record(jobs[name]).needs, undefined);
+    assert.equal(record(jobs[name]).if, record(jobs.scope).if);
+  }
 });
 
 await test('parallel check steps require both tasks to pass', async (context) => {
