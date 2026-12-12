@@ -4,17 +4,17 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   findOperation,
   isInvitationOrMembershipPath,
-} from '@notesapp/api-contract';
+} from '@tidynotebook/api-contract';
 import {
   oauthAreaScopes,
   oauthScopeAllowed,
   productName,
   type OAuthAreaScope,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type {
   IdentityStoreHandle,
   OAuthTokenIdentity,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   createMcpHandler,
   deserializeMessage,

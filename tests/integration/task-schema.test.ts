@@ -11,7 +11,7 @@ import {
   testAuthPassword,
   testRuntimePassword,
   withCredentials,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   openSession,

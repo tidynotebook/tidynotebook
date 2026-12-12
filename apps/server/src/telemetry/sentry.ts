@@ -11,8 +11,8 @@ import {
   contextAttributes,
   logEventCatalog,
   type LogRecord,
-} from '@notesapp/logging';
-import type { CheckoutWindow, PoolStats } from '@notesapp/storage-server';
+} from '@tidynotebook/logging';
+import type { CheckoutWindow, PoolStats } from '@tidynotebook/storage-server';
 import type { Telemetry } from '../telemetry.ts';
 import type { SentrySettings } from './settings.ts';
 import { admitError } from './error-budget.ts';
@@ -524,7 +524,7 @@ export async function startSentry(
   ] = await Promise.all([
     import('../telemetry.ts'),
     import('../logging.ts'),
-    import('@notesapp/storage-server'),
+    import('@tidynotebook/storage-server'),
   ]);
   setTelemetry(adapter);
   observeRecords(forward);

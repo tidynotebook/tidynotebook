@@ -1,7 +1,7 @@
 /** Controlled boundaries for real auth entry components. No service writes. */
-import type { LegalDocuments } from '@notesapp/api-client';
+import type { LegalDocuments } from '@tidynotebook/api-client';
 import type { SessionStatus } from '../../../apps/web/dist/app.js';
-export * from '@notesapp/api-client';
+export * from '@tidynotebook/api-client';
 
 export const documents: LegalDocuments = {
   terms: { url: 'https://legal.example.invalid/terms', version: 'terms-1' },

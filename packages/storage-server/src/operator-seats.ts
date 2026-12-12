@@ -2,7 +2,7 @@ import {
   workspaceMemberPageSize,
   type OperatorSeatInvite,
   type OperatorSeatUsage,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type pg from 'pg';
 import { collaborationTransaction } from './collaboration-store.ts';
 

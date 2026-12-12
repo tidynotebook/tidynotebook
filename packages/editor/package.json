@@ -1,5 +1,5 @@
 {
-  "name": "@notesapp/editor",
+  "name": "@tidynotebook/editor",
   "version": "0.0.0",
   "private": true,
   "license": "AGPL-3.0-only",
@@ -28,9 +28,9 @@
     "@lezer/common": "catalog:",
     "@lezer/highlight": "catalog:",
     "@lezer/markdown": "1.8.3",
-    "@notesapp/markdown": "workspace:*",
-    "@notesapp/note-document": "workspace:*",
-    "@notesapp/ui": "workspace:*",
+    "@tidynotebook/markdown": "workspace:*",
+    "@tidynotebook/note-document": "workspace:*",
+    "@tidynotebook/ui": "workspace:*",
     "diff": "catalog:",
     "y-codemirror.next": "0.3.6",
     "yjs": "catalog:"

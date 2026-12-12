@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import Fastify from 'fastify';
-import { createLogger, createMemorySink } from '@notesapp/logging';
+import { createLogger, createMemorySink } from '@tidynotebook/logging';
 import {
   addRequestLogContext,
   attachLogContext,

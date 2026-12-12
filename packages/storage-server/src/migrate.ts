@@ -14,7 +14,10 @@ import process from 'node:process';
 import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { adoptLegacyEnvironment, type DocumentService } from '@notesapp/core';
+import {
+  adoptLegacyEnvironment,
+  type DocumentService,
+} from '@tidynotebook/core';
 import { createDocumentService } from './document-service.ts';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import type pg from 'pg';
@@ -66,7 +69,7 @@ export const requiredSchemaVersion = 81;
  * One PostgreSQL advisory lock serializes every migration run.
  *
  * This is a session lock because migration work spans multiple transactions.
- * The fixed signed 64 bit key belongs only to the notesapp migration command.
+ * The fixed signed 64 bit key belongs only to the Tidy Notebook migration command.
  */
 const migrationLockKey = '6178626538595505297';
 

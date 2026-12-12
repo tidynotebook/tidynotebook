@@ -1,7 +1,7 @@
 /** The six read mappings of plan 022. Only the contract port reaches data. */
 import { Buffer } from 'node:buffer';
-import { maxPageSize, normalizePath, workspaceRoles } from '@notesapp/core';
-import { classifyUrl } from '@notesapp/markdown';
+import { maxPageSize, normalizePath, workspaceRoles } from '@tidynotebook/core';
+import { classifyUrl } from '@tidynotebook/markdown';
 import {
   decodeWorkspaceCursor,
   encodeWorkspaceCursor,

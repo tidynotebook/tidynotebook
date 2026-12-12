@@ -1,6 +1,6 @@
 /** Shared schemas, bounds and safe answers for read tools (0227). */
 import { Buffer } from 'node:buffer';
-import { compileSchema, type OperationId } from '@notesapp/api-contract';
+import { compileSchema, type OperationId } from '@tidynotebook/api-contract';
 import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
 import type {
   ContractAnswer,

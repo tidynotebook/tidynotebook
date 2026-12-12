@@ -20,7 +20,7 @@ import {
   workspaceRoles,
   type ArchiveJobFence,
   type MonthlyUsageStore,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import pg from 'pg';
 import { assertArchiveJobFence } from './archive-job-fence.ts';
 import type {

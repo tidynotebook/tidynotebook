@@ -12,7 +12,7 @@
  * does. Removing kept text or forgetting a purged file removes its events in
  * the same transaction, through the helpers below.
  */
-import type { LocalStore, ReviewCause, ReviewRecord } from '@notesapp/sync';
+import type { LocalStore, ReviewCause, ReviewRecord } from '@tidynotebook/sync';
 import { guard, type CheckpointRow, type ReviewRow } from '../database.ts';
 import {
   validateCheckpoint,

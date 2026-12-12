@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultAnalyticsPolicy } from '@notesapp/core';
-import type { Logger } from '@notesapp/logging';
+import { defaultAnalyticsPolicy } from '@tidynotebook/core';
+import type { Logger } from '@tidynotebook/logging';
 import { createAnalytics } from './index.ts';
 
 const accountId = '00000000-0000-4000-8000-000000000001';

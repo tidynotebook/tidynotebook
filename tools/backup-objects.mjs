@@ -257,7 +257,7 @@ if (import.meta.main) {
     await runBackupObjects(process.argv[2] ?? '', process.env);
   } catch (error) {
     process.stderr.write(
-      `notesapp backup storage: ${error instanceof BackupObjectError ? error.message : 'The storage operation failed. Check the protected settings, credentials, permissions, and service availability.'}\n`,
+      `Tidy Notebook backup storage: ${error instanceof BackupObjectError ? error.message : 'The storage operation failed. Check the protected settings, credentials, permissions, and service availability.'}\n`,
     );
     process.exitCode = 1;
   }

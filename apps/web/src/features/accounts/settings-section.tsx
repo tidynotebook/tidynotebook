@@ -7,7 +7,7 @@ import {
   WrapText,
   Switch,
   type PageSection,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 /**
  * One section of Settings and of the pages that belong to it.
  *

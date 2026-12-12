@@ -47,7 +47,7 @@ export type CopyControlWords = {
  * The words of the copy control of one block in one state.
  *
  * `label` is the label of the block, as `codeBlockLabel` of
- * `@notesapp/markdown` names it, or `null` for a block with no label.
+ * `@tidynotebook/markdown` names it, or `null` for a block with no label.
  */
 export function copyControlWords(
   state: CopyState,

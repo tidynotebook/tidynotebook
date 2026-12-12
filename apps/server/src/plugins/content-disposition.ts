@@ -23,7 +23,7 @@
  * the header unencoded, so no input can end the field or start a second one.
  */
 import { Buffer } from 'node:buffer';
-import { isAllowedMediaType } from '@notesapp/core';
+import { isAllowedMediaType } from '@tidynotebook/core';
 
 /** What the browser does with the bytes of an answer. */
 export type DispositionKind = 'attachment' | 'inline';

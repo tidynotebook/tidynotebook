@@ -82,8 +82,8 @@ if (import.meta.main) {
   assert.match(commit, /^[a-f0-9]{40}$/);
   const release = `core@${commit}`;
 
-  const work = mkdtempSync(join(tmpdir(), 'notesapp-maps-'));
-  const container = `notesapp-maps-${String(process.pid)}`;
+  const work = mkdtempSync(join(tmpdir(), 'tidynotebook-maps-'));
+  const container = `tidynotebook-maps-${String(process.pid)}`;
   /** @param {string} command @param {readonly string[]} args */
   const run = (command, args) =>
     execFileSync(command, args, { stdio: 'inherit', timeout: 300_000 });

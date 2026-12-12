@@ -9,7 +9,7 @@ import {
   IconButton,
   Menu,
   installTooltips,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 await test('a control chooses its tooltip independently of its accessible name', () => {
   const label = 'Actions for a sample note';

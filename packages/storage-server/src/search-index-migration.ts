@@ -17,7 +17,7 @@
  * so a second run reads keys only, and an interrupted run completes on the
  * next start.
  */
-import { MarkdownLimitError } from '@notesapp/markdown';
+import { MarkdownLimitError } from '@tidynotebook/markdown';
 import type pg from 'pg';
 import { noteTitle, searchableNote, searchTextRule } from './search-text.ts';
 

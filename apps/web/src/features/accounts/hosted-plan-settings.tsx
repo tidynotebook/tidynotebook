@@ -2,12 +2,12 @@ import type {
   HostedPlan,
   HostedPlanAction,
   HostedPlanView,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   maxApiKeys,
   maxOAuthGrants,
   maxPublishedLinksPerWorkspace,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   Button,
   Card,
@@ -18,7 +18,7 @@ import {
   Notice,
   SectionHeading,
   Stack,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { useLayoutEffect, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useSession } from '../../app.tsx';

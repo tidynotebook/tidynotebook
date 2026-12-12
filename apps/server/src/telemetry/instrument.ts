@@ -7,7 +7,7 @@
  * stops the start with the name of the variable, as the configuration does.
  */
 import process from 'node:process';
-import { adoptLegacyEnvironmentNames } from '@notesapp/core';
+import { adoptLegacyEnvironmentNames } from '@tidynotebook/core';
 import { readSentrySettings, SentrySettingsError } from './settings.ts';
 
 // The server start writes the warning for old names, so the preload stays quiet.

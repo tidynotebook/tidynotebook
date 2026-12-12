@@ -13,7 +13,7 @@
  */
 
 /** The classes of the area, after the inset of the sidebar. */
-export { frameContentClassName } from '@notesapp/ui';
+export { frameContentClassName } from '@tidynotebook/ui';
 
 /** The classes of the row of the frame notices, which keeps its height. */
-export { frameNoticeRowClassName } from '@notesapp/ui';
+export { frameNoticeRowClassName } from '@tidynotebook/ui';

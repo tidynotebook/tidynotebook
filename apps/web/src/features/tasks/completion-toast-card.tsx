@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Toast } from '@notesapp/ui';
-import { generateUUID } from '@notesapp/core';
+import { Button, Toast } from '@tidynotebook/ui';
+import { generateUUID } from '@tidynotebook/core';
 import { taskRowElement } from '../../lib/task-completion-selection.ts';
 import type { CompletionFeedback } from './completion-feedback.ts';
 

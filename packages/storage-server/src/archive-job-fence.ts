@@ -1,4 +1,4 @@
-import type { ArchiveJobFence } from '@notesapp/core';
+import type { ArchiveJobFence } from '@tidynotebook/core';
 import type pg from 'pg';
 
 export const holdArchiveJob =

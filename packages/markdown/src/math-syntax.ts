@@ -2,7 +2,7 @@
  * The math delimiter rule of the product, in one place.
  *
  * Two engines read Markdown: remark in this package, which produces the
- * reference HTML, and the Lezer Markdown parser in `@notesapp/editor`, which
+ * reference HTML, and the Lezer Markdown parser in `@tidynotebook/editor`, which
  * produces the live preview. Both must agree on where math starts and stops,
  * so the rule lives here and both import it.
  *

@@ -1,6 +1,6 @@
 /** A client name is a claim. No stored identifier or instant is shown. */
-import type { ConnectedApp } from '@notesapp/api-client';
-import { oauthAreas, oauthClientIdentity } from '@notesapp/core';
+import type { ConnectedApp } from '@tidynotebook/api-client';
+import { oauthAreas, oauthClientIdentity } from '@tidynotebook/core';
 import { relativeTime } from './relative-time.ts';
 
 export function connectedAppName(app: ConnectedApp): string {

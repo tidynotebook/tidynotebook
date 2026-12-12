@@ -32,7 +32,7 @@ import {
   type WorkspaceTransaction,
   type AcceptedInput,
   type StoredRevisionInput,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   attachmentObjects,
   changesets,

@@ -1,7 +1,7 @@
 /**
  * The limits of each month at the response boundary (record 0193).
  *
- * The meter of `@notesapp/core` holds the sums and the rules. This module
+ * The meter of `@tidynotebook/core` holds the sums and the rules. This module
  * puts it on the boundary of the server in two places:
  *
  * - **The gate.** Before the handler of an operation that a closure refuses
@@ -20,14 +20,14 @@
  */
 import { Buffer } from 'node:buffer';
 import { pipeline, Transform, type Readable } from 'node:stream';
-import type { OperationId } from '@notesapp/api-contract';
+import type { OperationId } from '@tidynotebook/api-contract';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   gateRefusal,
   secondsToNextMonth,
   usageGateOf,
   type UsageMeter,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { requestActor } from '../auth/actor.ts';
 import { publishedOriginOperations } from '../plugins/published-origin.ts';
 import { UsageRefusedError } from '../plugins/problem.ts';

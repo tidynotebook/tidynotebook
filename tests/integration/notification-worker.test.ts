@@ -5,7 +5,7 @@ import {
   floatingTimeAt,
   resolveTaskTime,
   type TaskWrite,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   createDocumentService,
   notificationWorkerUrl,
@@ -14,7 +14,7 @@ import {
   openWorkspaceStore,
   runMigrations,
   withCredentials,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   openSession,

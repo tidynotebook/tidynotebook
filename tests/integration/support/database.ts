@@ -22,8 +22,8 @@ import type {
   Result,
   RevisionInput,
   Role,
-} from '@notesapp/core';
-import { workspaceText, verifyActor } from '@notesapp/core';
+} from '@tidynotebook/core';
+import { workspaceText, verifyActor } from '@tidynotebook/core';
 import {
   createDocumentService,
   authRole,
@@ -39,7 +39,7 @@ import {
   testDatabaseUrl,
   testRuntimePassword,
   withCredentials,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 
 /** One disposable database and the call that destroys it. */
 export type TestDatabase = {

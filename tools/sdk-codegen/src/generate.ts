@@ -119,7 +119,7 @@ function channelSchemas(
 /** Generates every committed artefact under the given repository-like root. */
 export async function generateInto(root: string): Promise<void> {
   const directories = outputDirectories(root);
-  const work = await mkdtemp(join(tmpdir(), 'notesapp-bundle-'));
+  const work = await mkdtemp(join(tmpdir(), 'tidynotebook-bundle-'));
   const sourceFile = resolve(work, 'openapi.source.json');
   const messagesFile = resolve(work, 'asyncapi.source.json');
   const mergedFile = resolve(work, 'openapi.merged.json');

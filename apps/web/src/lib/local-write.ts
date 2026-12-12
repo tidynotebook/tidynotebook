@@ -12,8 +12,8 @@
  * statement of the note, and the editor reads it. So it is not a failure that
  * the person must hear about.
  */
-import type { LocalStorageErrorKind } from '@notesapp/sync';
-import { productName } from '@notesapp/core';
+import type { LocalStorageErrorKind } from '@tidynotebook/sync';
+import { productName } from '@tidynotebook/core';
 
 /** Whether a failed local write leaves the typed text only in this tab. */
 export function localWriteFailed(kind: LocalStorageErrorKind | null): boolean {

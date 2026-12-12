@@ -55,7 +55,7 @@ async function runToEnd(
 }
 
 const database = await createDisposableDatabase();
-const directory = await mkdtemp(join(tmpdir(), 'notesapp-start-refusal-'));
+const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-start-refusal-'));
 
 await test('an operator secret that is too short stops the start and names its variable', async () => {
   const secret = 'too-short-operator-secret';

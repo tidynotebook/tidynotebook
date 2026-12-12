@@ -3,7 +3,7 @@
  *
  * The history screen compares versions through {@link requestDiff} for one
  * pair and {@link requestDiffSeries} for a whole page of rows. The jsdiff
- * comparison itself lives in `@notesapp/editor` and runs inside the worker
+ * comparison itself lives in `@tidynotebook/editor` and runs inside the worker
  * below, so a large comparison never blocks typing or rendering. The worker
  * source is bundled from `diff-worker-impl.ts` through Vite's worker import;
  * the comparison result is already mapped to `DiffHunk` records when it
@@ -27,7 +27,7 @@
  * - A worker that fails to start, or an environment without workers, falls
  *   back to the same bounded comparison on the calling thread.
  */
-import { compareLines, type DiffResult } from '@notesapp/editor';
+import { compareLines, type DiffResult } from '@tidynotebook/editor';
 import DiffWorker from './diff-worker-impl.ts?worker';
 
 /** The budget of one pair, in milliseconds. */

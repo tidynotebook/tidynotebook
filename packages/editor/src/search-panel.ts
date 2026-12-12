@@ -61,7 +61,7 @@ import {
   readVisibleArea,
   followVisibleArea,
   glyph,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { measurableRange } from './table-grid.ts';
 
 /**

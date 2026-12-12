@@ -6,7 +6,7 @@
  * that starts with enough zero bits. The rule is the one of `packages/core`,
  * which the server reads as well. No third party takes part.
  */
-import { leadingZeroBits, proofInput } from '@notesapp/core';
+import { leadingZeroBits, proofInput } from '@tidynotebook/core';
 
 /** Digests one text with SHA-256. */
 export type Digest = (text: string) => Promise<Uint8Array>;

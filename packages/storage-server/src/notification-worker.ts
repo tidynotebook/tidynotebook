@@ -2,7 +2,7 @@ import type {
   Dispatch,
   NotificationHealth,
   NotificationWork,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { notificationWorkerUrl } from './notification-worker-role.ts';
 import { databaseWorkloads } from './database-workloads.ts';
 import { openPool, poolSizes } from './pool.ts';

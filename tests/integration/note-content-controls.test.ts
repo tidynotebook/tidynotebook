@@ -42,7 +42,7 @@ Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
 const { createRoot } = await import('react-dom/client');
 const { EditorState } = await import('@codemirror/state');
 const { createEditor, EditorView, formatActionOf, plainTextContext } =
-  await import('@notesapp/editor');
+  await import('@tidynotebook/editor');
 const { ActiveNoteScope, revealInNote, useActiveNoteControl } =
   await import('../../apps/web/dist/features/editor/active-note.js');
 const { LongNoteMetricsScope } =

@@ -26,7 +26,7 @@
  * are the same for every address as well.
  *
  * **One account for each mailbox.** Some providers deliver many spellings of
- * one address to one mailbox (`canonicalEmail` of `@notesapp/core`). A
+ * one address to one mailbox (`canonicalEmail` of `@tidynotebook/core`). A
  * sign-up for a new address whose canonical form is the one of an address
  * that an account signs in with makes no account. It ends in the same
  * success, and the message goes to the address of the account, which is the
@@ -74,7 +74,7 @@ import type {
   RegistrationStore,
   Result,
   WorkspaceAdminStore,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   consentMatches,
   fail,
@@ -85,8 +85,8 @@ import {
   passwordProblem,
   personalWorkspaceName,
   registerAccount,
-} from '@notesapp/core';
-import { rethrowAuthError, type NotesappAuth } from './better-auth.ts';
+} from '@tidynotebook/core';
+import { rethrowAuthError, type TidyNotebookAuth } from './better-auth.ts';
 import type { Mailer, MailMessage } from './mail.ts';
 import { signUpAttemptMessage, verificationMessage } from './messages.ts';
 import {
@@ -113,7 +113,7 @@ function signUpEmail(value: string): string | null {
 
 /** What open registration needs from the composition. */
 export type OpenRegistrationDependencies = {
-  readonly auth: NotesappAuth;
+  readonly auth: TidyNotebookAuth;
   readonly identity: RegistrationIdentity &
     Pick<RegistrationStore, 'registrationPolicy'>;
   /** The account store, which keeps the consent of a new account. */
@@ -349,7 +349,7 @@ export function sendAfterAnswer(
  * neither checked nor hashed a second time.
  */
 async function createIdentityUser(
-  auth: NotesappAuth,
+  auth: TidyNotebookAuth,
   email: string,
   name: string,
   hash: string,

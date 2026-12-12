@@ -2,7 +2,7 @@
  * Public entry point of the Tidy Notebook server storage package.
  *
  * This package is Node only. It implements the workspace storage ports that
- * `@notesapp/core` owns, and it holds the PostgreSQL schema, the reviewed
+ * `@tidynotebook/core` owns, and it holds the PostgreSQL schema, the reviewed
  * migrations, and the roles and row access policies that protect the data.
  * A browser package must never import it.
  */
@@ -226,7 +226,7 @@ export {
   encodeNoteSync,
   updateActors,
   type AwarenessEntry,
-} from '@notesapp/note-document';
+} from '@tidynotebook/note-document';
 
 export { openNotificationWork } from './notification-worker.ts';
 export { notificationWorkerUrl } from './notification-worker-role.ts';

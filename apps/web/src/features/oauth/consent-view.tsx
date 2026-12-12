@@ -7,9 +7,9 @@ import {
   Button,
   Notice,
   SectionHeading,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 /** The consent screen uses client facts as text, never as markup or a link. */
-import { oauthAreas } from '@notesapp/core';
+import { oauthAreas } from '@tidynotebook/core';
 import type { ReactNode } from 'react';
 
 import { AuthFrame } from '../accounts/accounts.tsx';

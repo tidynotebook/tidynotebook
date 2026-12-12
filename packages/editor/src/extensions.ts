@@ -21,7 +21,11 @@ import { pasteURLAsLink } from '@codemirror/lang-markdown';
 import { search } from '@codemirror/search';
 import { EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView, keymap, tooltips } from '@codemirror/view';
-import { overlaySpace, readOverlayColumn, readVisibleArea } from '@notesapp/ui';
+import {
+  overlaySpace,
+  readOverlayColumn,
+  readVisibleArea,
+} from '@tidynotebook/ui';
 import {
   noteLinkCompartment,
   noteLinkCompletion,

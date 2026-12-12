@@ -6,7 +6,7 @@
  * first. It also holds the single sync worker lease, the one row that
  * coordinates every tab of one browser profile.
  */
-import { accountWide, type LocalStore } from '@notesapp/sync';
+import { accountWide, type LocalStore } from '@tidynotebook/sync';
 import { guard } from '../database.ts';
 import { validateLease } from '../migrations.ts';
 import { signOutMarkerName, type LocalStoreContext } from './shared.ts';

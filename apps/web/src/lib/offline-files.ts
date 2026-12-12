@@ -1,4 +1,4 @@
-import type { LocalStore } from '@notesapp/sync';
+import type { LocalStore } from '@tidynotebook/sync';
 
 /** The current file states used by the offline controls. */
 type OfflineFile = Pick<

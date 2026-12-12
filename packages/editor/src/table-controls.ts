@@ -34,7 +34,7 @@ import {
   gripParts,
   horizontalScrollEdges,
   plusParts,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { dragStep, followPointer, type DragInput } from './pointer-drag.ts';
 import { cellFormatContext, type FormatContext } from './format-context.ts';
 import {

@@ -24,7 +24,7 @@
 # ready.
 #
 # The migration entry point comes from the public package entry of
-# @notesapp/storage-server, which Node resolves from the server directory. No
+# @tidynotebook/storage-server, which Node resolves from the server directory. No
 # path inside the package manager store is written here.
 set -eu
 
@@ -57,7 +57,7 @@ migrate() (
   default_secret_file TIDYNOTEBOOK_RUNTIME_PASSWORD /run/secrets/runtime_database_password
   default_secret_file TIDYNOTEBOOK_AUTH_PASSWORD /run/secrets/auth_database_password
   node --input-type=module -e "
-      const { runMigrationCommand } = await import('@notesapp/storage-server');
+      const { runMigrationCommand } = await import('@tidynotebook/storage-server');
       try {
         await runMigrationCommand(['--profile', 'deploy']);
       } catch (error) {

@@ -26,8 +26,8 @@ import type {
   AcceptedChangeset,
   ChangesetInput,
   NoteRefusal,
-} from '@notesapp/core';
-import { generateUUID } from '@notesapp/core';
+} from '@tidynotebook/core';
+import { generateUUID } from '@tidynotebook/core';
 import {
   LocalStorageError,
   type Draft,
@@ -210,7 +210,7 @@ export class SyncFailedError extends Error {
   readonly status: number;
 
   constructor(code: string, status: number) {
-    super(`notesapp sync failed: ${code}`);
+    super(`Tidy Notebook sync failed: ${code}`);
     this.name = 'SyncFailedError';
     this.code = code;
     this.status = status;
@@ -228,7 +228,7 @@ export class SnapshotRestartNeeded extends Error {
   readonly reason: string;
 
   constructor(reason: string) {
-    super(`notesapp snapshot restart: ${reason}`);
+    super(`Tidy Notebook snapshot restart: ${reason}`);
     this.name = 'SnapshotRestartNeeded';
     this.reason = reason;
   }

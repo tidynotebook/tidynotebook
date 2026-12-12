@@ -16,14 +16,14 @@ import type {
   ConsentVersions,
   NewAccountSettings,
   WelcomeNoteStore,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   consentMatches,
   passwordProblem,
   readInvitation,
   verifyActor,
-} from '@notesapp/core';
-import type { IdentityStoreHandle } from '@notesapp/storage-server';
+} from '@tidynotebook/core';
+import type { IdentityStoreHandle } from '@tidynotebook/storage-server';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import {
   DomainProblemError,
@@ -36,7 +36,7 @@ import { readProperty } from '../values.ts';
 import { requireWriteOrigin } from './actor.ts';
 import { createServerLogger } from '../logging.ts';
 import { requestLogContext } from '../log-context.ts';
-import { toRequestHeaders, type NotesappAuth } from './better-auth.ts';
+import { toRequestHeaders, type TidyNotebookAuth } from './better-auth.ts';
 import {
   pendingRegistrationUserHeader,
   verifiedRegistrationUserHeader,
@@ -89,7 +89,7 @@ function invitationRefused(): DomainProblemError {
 
 /** What the account operations of a first run and a registration need. */
 export type SetupDependencies = {
-  readonly auth: NotesappAuth;
+  readonly auth: TidyNotebookAuth;
   readonly identity: IdentityStoreHandle;
   readonly content: WelcomeNoteStore;
   /** The served origins of the deployment, from `config.servedOrigins`. */

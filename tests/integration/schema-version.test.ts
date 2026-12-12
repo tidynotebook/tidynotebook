@@ -23,7 +23,7 @@ import {
   runMigrations,
   testAuthPassword,
   testRuntimePassword,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   openSession,
@@ -185,7 +185,7 @@ await test('schema statements retain a longer configured server deadline', async
   const upgrade = await createDisposableDatabase();
   t.after(() => upgrade.destroy());
   const folder = await mkdtemp(
-    join(tmpdir(), 'notesapp-test-migration-limit-'),
+    join(tmpdir(), 'tidynotebook-test-migration-limit-'),
   );
   t.after(() => rm(folder, { recursive: true, force: true }));
   await mkdir(join(folder, 'meta'));
@@ -320,7 +320,9 @@ await test('schema migration retries lock conflicts during a live upgrade', asyn
     await t.test(
       'a deadlock restarts the full schema transaction',
       async (attempt) => {
-        const folder = await mkdtemp(join(tmpdir(), 'notesapp-test-deadlock-'));
+        const folder = await mkdtemp(
+          join(tmpdir(), 'tidynotebook-test-deadlock-'),
+        );
         attempt.after(() => rm(folder, { recursive: true, force: true }));
         await mkdir(join(folder, 'meta'));
         await writeFile(

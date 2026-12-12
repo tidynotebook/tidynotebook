@@ -7,7 +7,7 @@
  *
  * A person who types a whole `[[Note]]` instead of choosing from the list
  * gets the same link when they type its closing brackets and the note is
- * there, through `convertWikiLinks` of `@notesapp/markdown`, the one
+ * there, through `convertWikiLinks` of `@tidynotebook/markdown`, the one
  * converter that a paste and an import call too. A `[[` that names no note
  * stays the text the person typed.
  *
@@ -36,7 +36,7 @@ import {
   standardNoteLink,
   wikiLinkResolver,
   type WikiResolver,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 
 /** One note the completion can link to. */
 export type NoteChoice = {
@@ -99,7 +99,7 @@ export function noteFolder(path: string): string {
 /**
  * The Markdown link text for one note, seen from the open note.
  *
- * `standardNoteLink` of `@notesapp/markdown` writes it: the portable relative
+ * `standardNoteLink` of `@tidynotebook/markdown` writes it: the portable relative
  * path that every link between notes holds, and the name of the note as an
  * escaped label, so a name with brackets or a `#` still gives one link.
  */

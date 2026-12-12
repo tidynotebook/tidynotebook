@@ -1,5 +1,5 @@
 /**
- * Public entry point of the notesapp UI package.
+ * Public entry point of the Tidy Notebook UI package.
  *
  * It owns the theme registry, appearance helpers, layout primitives,
  * accessible controls, the one recipe of a control, and one icon set on one

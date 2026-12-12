@@ -5,7 +5,7 @@
  * (`newNoteTemplateText`). The rules are pure, so `template-note.test.ts`
  * states them without a browser.
  */
-import { fillTemplate } from '@notesapp/core';
+import { fillTemplate } from '@tidynotebook/core';
 import { cleanNoteBaseName } from './note-name.ts';
 import { templateContextAt } from './templates.ts';
 

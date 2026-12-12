@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { RecoveryRecord } from '@notesapp/sync';
-import { noteRefusals } from '@notesapp/core';
+import type { RecoveryRecord } from '@tidynotebook/sync';
+import { noteRefusals } from '@tidynotebook/core';
 import {
   noteRefusalSentence,
   parkedSaveLines,

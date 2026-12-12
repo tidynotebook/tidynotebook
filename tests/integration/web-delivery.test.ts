@@ -23,7 +23,7 @@ import {
   linkPreviewBlock,
   startNotificationHealth,
   type HandlerMap,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import { portalAddress, portalRoute } from '../../apps/web/src/lib/portal.ts';
 import {
   returnAddress,
@@ -39,7 +39,7 @@ const inlineScriptHash = `sha256-${createHash('sha256')
   .digest('base64')}`;
 
 /** The placeholder of the link preview, as the build writes it. */
-const previewPlaceholder = '<!-- __NOTESAPP_LINK_PREVIEW__ -->';
+const previewPlaceholder = '<!-- __TIDYNOTEBOOK_LINK_PREVIEW__ -->';
 
 /** The card of a link preview, with a hashed name (design 028). */
 const cardPath = '/assets/social-card-AbCdEfGh.png';
@@ -86,7 +86,7 @@ function shellOf(origin: string): string {
 const robotsBody = 'User-agent: *\nDisallow: /api/\n';
 
 async function writeBuild(): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), 'notesapp-web-dist-'));
+  const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-web-dist-'));
   await mkdir(join(directory, 'assets'), { recursive: true });
   await mkdir(join(directory, 'src', 'diagram'), { recursive: true });
   await writeFile(join(directory, 'index.html'), shellHtml, 'utf8');
@@ -255,7 +255,7 @@ await test('the shell names the configured origin in its preview, whatever the r
         assert.ok(!answer.body.includes('attacker'));
         assert.ok(!answer.body.includes('other.example.com'));
         assert.ok(!answer.body.includes('notes/abc'));
-        assert.ok(!answer.body.includes('__NOTESAPP_LINK_PREVIEW__'));
+        assert.ok(!answer.body.includes('__TIDYNOTEBOOK_LINK_PREVIEW__'));
       }
     }
     // A host that the installation does not serve is refused, as before.

@@ -10,8 +10,8 @@ import {
   replaceDocumentText,
   startDocument,
   type DocumentSession,
-} from '@notesapp/note-document';
-import { editorBinding } from '@notesapp/note-document/editor-bridge';
+} from '@tidynotebook/note-document';
+import { editorBinding } from '@tidynotebook/note-document/editor-bridge';
 import { ySyncAnnotation, ySyncFacet } from 'y-codemirror.next';
 import {
   bindDocument,

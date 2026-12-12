@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import type { Dispatch } from '@notesapp/core';
+import type { Dispatch } from '@tidynotebook/core';
 import test, { type TestContext } from 'node:test';
 import {
   notificationWorkerUrl,
   openNotificationWork,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   openSession,

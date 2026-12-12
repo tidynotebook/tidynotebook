@@ -7,7 +7,7 @@
  * every working copy of each note deleted in one transaction, so no open editor
  * can bring the note back with its next save. See decision record 0032.
  */
-import { isLocalStorageError, type LocalStore } from '@notesapp/sync';
+import { isLocalStorageError, type LocalStore } from '@tidynotebook/sync';
 
 /** One note that a screen asks to move to the trash. */
 export type DeleteTarget = { readonly fileId: string; readonly name: string };

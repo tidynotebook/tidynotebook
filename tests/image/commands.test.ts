@@ -35,7 +35,7 @@ import process from 'node:process';
 import test from 'node:test';
 
 /** The image under test. */
-const image = process.env['TIDYNOTEBOOK_IMAGE'] || 'notesapp:latest';
+const image = process.env['TIDYNOTEBOOK_IMAGE'] || 'tidynotebook:latest';
 
 /** The result of one finished command. */
 type Finished = {
@@ -102,10 +102,10 @@ async function postgresImage(): Promise<string> {
 }
 
 const run = randomBytes(6).toString('hex');
-const network = `notesapp-image-test-${run}`;
-const database = `notesapp-image-test-db-${run}`;
+const network = `tidynotebook-image-test-${run}`;
+const database = `tidynotebook-image-test-db-${run}`;
 const containers: string[] = [database];
-const secretRoot = await mkdtemp(join(tmpdir(), 'notesapp-image-test-'));
+const secretRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-image-test-'));
 
 const postgresPassword = randomBytes(18).toString('hex');
 const runtimePassword = randomBytes(18).toString('hex');
@@ -261,7 +261,7 @@ try {
 }
 
 /** The serving replica, which starts before its migration as on the cloud. */
-const replica = `notesapp-image-test-serve-${run}`;
+const replica = `tidynotebook-image-test-serve-${run}`;
 
 await test('serve before the migrations listens and does not report ready', async () => {
   // The cloud starts its replicas and its migration apart, so a replica can
@@ -275,14 +275,14 @@ await test('serve before the migrations listens and does not report ready', asyn
   await until('the early replica listens', async () => {
     if (!(await running(replica)))
       throw new Error(await dockerOk(['logs', replica]));
-    return /notesapp: listening on/.test(await dockerOk(['logs', replica]));
+    return /Tidy Notebook: listening on/.test(await dockerOk(['logs', replica]));
   });
   assert.equal(await ready(replica), false, 'the replica is not ready');
 });
 
 await test('migrate applies the migrations with the migration role and exits', async () => {
   // The migration gets its own secrets and none of the server settings.
-  const name = `notesapp-image-test-migrate-${run}`;
+  const name = `tidynotebook-image-test-migrate-${run}`;
   await startContainer(name, {
     environment: [],
     secrets: [migrationSecrets],
@@ -325,7 +325,7 @@ await test('serve reports ready after the migration with no migration credential
 
 await test('no command migrates and then serves, as before', async () => {
   // A self-hosted container gives no command and holds every secret.
-  const name = `notesapp-image-test-default-${run}`;
+  const name = `tidynotebook-image-test-default-${run}`;
   await startContainer(name, {
     environment: serverEnvironment,
     secrets: [migrationSecrets, servingSecrets],
@@ -384,7 +384,7 @@ await test('migrate and serve take every secret from a variable, with no secret 
   // A platform such as Railway gives a service variables and mounts no file
   // (record 0207). The migration and the server then read each secret from
   // its variable.
-  const migration = `notesapp-image-test-migrate-variables-${run}`;
+  const migration = `tidynotebook-image-test-migrate-variables-${run}`;
   await startContainer(migration, {
     environment: environmentOptions(migrationVariables),
     secrets: [],
@@ -396,7 +396,7 @@ await test('migrate and serve take every secret from a variable, with no secret 
   for (const [, value] of migrationVariables)
     assert.equal(migrated.output.includes(value), false, 'no secret is shown');
 
-  const name = `notesapp-image-test-serve-variables-${run}`;
+  const name = `tidynotebook-image-test-serve-variables-${run}`;
   await startContainer(name, {
     environment: servingVariables(operatorToken),
     secrets: [],
@@ -423,7 +423,7 @@ await test('an installation with the old NOTESAPP_ names migrates, serves and is
   // The image defaults must not hide an old name.
   const legacy = (options: readonly string[]): string[] =>
     options.map((option) => option.replace(/^TIDYNOTEBOOK_/, 'NOTESAPP_'));
-  const migration = `notesapp-image-test-migrate-legacy-${run}`;
+  const migration = `tidynotebook-image-test-migrate-legacy-${run}`;
   await startContainer(migration, {
     environment: legacy(environmentOptions(migrationVariables)),
     secrets: [],
@@ -435,7 +435,7 @@ await test('an installation with the old NOTESAPP_ names migrates, serves and is
   for (const [, value] of migrationVariables)
     assert.equal(migrated.output.includes(value), false, 'no secret is shown');
 
-  const name = `notesapp-image-test-serve-legacy-${run}`;
+  const name = `tidynotebook-image-test-serve-legacy-${run}`;
   await startContainer(name, {
     environment: [
       ...legacy(servingVariables(operatorToken)),
@@ -459,7 +459,7 @@ await test('an installation with the old NOTESAPP_ names migrates, serves and is
 await test('a secret in a variable is checked as its file is', async () => {
   // The server reads the operator secret from its variable, so a secret
   // that is too short stops the start and names the variable, not the value.
-  const short = `notesapp-image-test-short-token-${run}`;
+  const short = `tidynotebook-image-test-short-token-${run}`;
   const shortToken = 'short-operator-secret';
   await startContainer(short, {
     environment: servingVariables(shortToken),
@@ -472,7 +472,7 @@ await test('a secret in a variable is checked as its file is', async () => {
   assert.equal(refused.output.includes(shortToken), false);
 
   // A secret of the migration in both forms stops the migration.
-  const both = `notesapp-image-test-migrate-both-${run}`;
+  const both = `tidynotebook-image-test-migrate-both-${run}`;
   await startContainer(both, {
     environment: environmentOptions([
       ...migrationVariables,
@@ -495,7 +495,7 @@ await test('a secret in a variable is checked as its file is', async () => {
 });
 
 await test('an unknown command starts nothing and names the commands', async () => {
-  const name = `notesapp-image-test-unknown-${run}`;
+  const name = `tidynotebook-image-test-unknown-${run}`;
   await startContainer(name, {
     environment: serverEnvironment,
     secrets: [migrationSecrets, servingSecrets],
@@ -509,7 +509,7 @@ await test('an unknown command starts nothing and names the commands', async () 
 
 await test('migrate rotates the worker login with the runtime password', async () => {
   const rotated = randomBytes(18).toString('hex');
-  const migration = `notesapp-image-rotate-${run}`;
+  const migration = `tidynotebook-image-rotate-${run}`;
   const secrets = await secretDirectory('rotated-migration', {
     ...migrationFiles,
     runtime_database_password: rotated,
@@ -528,7 +528,7 @@ await test('migrate rotates the worker login with the runtime password', async (
     [newUrl, 'connected'],
     [servingSecrets, '28P01'],
   ] as const) {
-    const name = `notesapp-image-worker-${expected.toLowerCase()}-${run}`;
+    const name = `tidynotebook-image-worker-${expected.toLowerCase()}-${run}`;
     await startContainer(name, {
       environment: [],
       secrets: [files],
@@ -538,7 +538,7 @@ await test('migrate rotates the worker login with the runtime password', async (
         '--eval',
         `
         import { readFile } from 'node:fs/promises';
-        import { openNotificationWork } from '/app/server/node_modules/@notesapp/storage-server/dist/index.js';
+        import { openNotificationWork } from '/app/server/node_modules/@tidynotebook/storage-server/dist/index.js';
         const url = await readFile('/run/secrets/runtime_database_url', 'utf8');
         const worker = openNotificationWork(url.trim());
         try {
@@ -561,7 +561,7 @@ await test('migrate rotates the worker login with the runtime password', async (
 });
 
 await test('init writes the secret files once and never replaces them', async () => {
-  const volume = `notesapp-image-init-${run}`;
+  const volume = `tidynotebook-image-init-${run}`;
   const mounts = [
     '--volume',
     `${volume}:/secrets`,

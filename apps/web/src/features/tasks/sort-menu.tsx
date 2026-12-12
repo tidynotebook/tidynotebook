@@ -1,5 +1,5 @@
-import type { SortableTaskList, TaskListSort } from '@notesapp/core';
-import { Menu, SortIcon, type MenuItem } from '@notesapp/ui';
+import type { SortableTaskList, TaskListSort } from '@tidynotebook/core';
+import { Menu, SortIcon, type MenuItem } from '@tidynotebook/ui';
 
 const options = [
   {

@@ -20,8 +20,8 @@
  * one adapter and `tests/integration/publication-hasher.test.ts` fails with it.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import type { PasswordHasher, SecretDigest } from '@notesapp/core';
-import type { NotesappAuth } from './better-auth.ts';
+import type { PasswordHasher, SecretDigest } from '@tidynotebook/core';
+import type { TidyNotebookAuth } from './better-auth.ts';
 
 /** How many bytes one drawn reader secret carries. */
 const secretBytes = 32;
@@ -55,7 +55,9 @@ export const secretDigest: SecretDigest = {
  * them, so the account password and the password of a link are hashed by one
  * scheme and a change of that scheme moves both at once.
  */
-export function createPublicationHasher(auth: NotesappAuth): PasswordHasher {
+export function createPublicationHasher(
+  auth: TidyNotebookAuth,
+): PasswordHasher {
   return {
     async hash(password: string): Promise<string> {
       const context = await auth.$context;

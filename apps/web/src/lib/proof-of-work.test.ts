@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { leadingZeroBits, proofInput } from '@notesapp/core';
+import { leadingZeroBits, proofInput } from '@tidynotebook/core';
 import { digestsPerTurn, solveChallenge, webDigest } from './proof-of-work.ts';
 
 await test('the solver finds a solution that reaches the difficulty', async () => {

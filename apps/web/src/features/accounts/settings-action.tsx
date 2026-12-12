@@ -1,4 +1,4 @@
-import { Inset, FixedDialogLayout, type Dialog } from '@notesapp/ui';
+import { Inset, FixedDialogLayout, type Dialog } from '@tidynotebook/ui';
 /** The action view loads after Settings opens. */
 import {
   useLayoutEffect,

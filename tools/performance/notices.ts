@@ -46,8 +46,8 @@ import {
   syncNoticesProtocol,
   encodeSyncNoticesMessage,
   type SyncNoticesServerMessage,
-} from '@notesapp/api-client';
-import { bootstrapOwner, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import { bootstrapOwner, loadServerConfig } from '@tidynotebook/server';
 import {
   authRole,
   createTestDatabase,
@@ -60,7 +60,7 @@ import {
   testDatabaseUrl,
   testRuntimePassword,
   withCredentials,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import { firstSave } from '../../tests/integration/support/documents.ts';
 
 /**
@@ -251,7 +251,7 @@ async function writeFor(
 const serverUrl = testDatabaseUrl;
 const name = `notesapp_test_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
 const migrationUrl = await createTestDatabase(serverUrl, name);
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-perf-notices-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-perf-notices-'));
 let server: ChildProcess | null = null;
 const failures: string[] = [];
 try {
@@ -318,7 +318,7 @@ try {
       createInterface({ input: child.stdout ?? process.stdin }).on(
         'line',
         (line) => {
-          if (line.startsWith('notesapp: listening on ')) resolve(child);
+          if (line.startsWith('Tidy Notebook: listening on ')) resolve(child);
         },
       );
       child.once('exit', () => {

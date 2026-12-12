@@ -1,7 +1,7 @@
-import { createFile, getFile, listFiles } from '@notesapp/api-client';
-import { generateUUID } from '@notesapp/core';
-import { base64, type Draft } from '@notesapp/sync';
-import { observeDocument, startDocument } from '@notesapp/storage-browser';
+import { createFile, getFile, listFiles } from '@tidynotebook/api-client';
+import { generateUUID } from '@tidynotebook/core';
+import { base64, type Draft } from '@tidynotebook/sync';
+import { observeDocument, startDocument } from '@tidynotebook/storage-browser';
 import { freeNamedPath } from './new-note-draft.ts';
 import { problemCode } from './problem-text.ts';
 

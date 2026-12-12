@@ -26,7 +26,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Dialog, DialogBody, DialogClose, Inline } from '@notesapp/ui';
+import { Dialog, DialogBody, DialogClose, Inline } from '@tidynotebook/ui';
 import { useLocation, useNavigate } from 'react-router';
 import {
   isSettingsRoute,

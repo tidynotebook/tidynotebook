@@ -18,7 +18,7 @@ import {
   listWorkspaces,
   restoreRevision,
   updateFile,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   bootstrapOwner,
   createAuth,
@@ -29,14 +29,14 @@ import {
   loadServerConfig,
   type ServerConfig,
   sessionAllowedBy,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   createDocumentService,
   openAttachmentStore,
   openFileObjectStore,
   openIdentityStore,
   openWorkspaceStore,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import { createDisposableDatabase } from './support/database.ts';
 import { startTestServer } from './support/server.ts';
 import { signInForSetup } from './support/session.ts';
@@ -48,7 +48,7 @@ function responseOf(response: Response | undefined): Response {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-history-test-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-history-test-'));
 const environment = (): Record<string, string> => ({
   TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

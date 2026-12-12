@@ -1,4 +1,4 @@
-import type { LocalCachedNote, NoteDocument } from '@notesapp/sync';
+import type { LocalCachedNote, NoteDocument } from '@tidynotebook/sync';
 
 /** The saved version against which an older draft needs a choice. */
 export type NoteRecovery = {

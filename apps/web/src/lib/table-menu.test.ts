@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatActions, plainTextContext } from '@notesapp/editor';
+import { formatActions, plainTextContext } from '@tidynotebook/editor';
 import { tableActionRows, tableMenuEntries } from './table-menu.ts';
 
 /** A cell in a body row of a table of two columns, and one in its header. */

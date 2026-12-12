@@ -18,7 +18,10 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router';
-import type { CreateTaskInput, UpdateTaskInput } from '@notesapp/api-client';
+import type {
+  CreateTaskInput,
+  UpdateTaskInput,
+} from '@tidynotebook/api-client';
 import { useTaskDirectory } from './members.tsx';
 import type { newTaskDestination } from './input.ts';
 import {
@@ -28,8 +31,8 @@ import {
   taskDueState,
   type Task,
   type TaskCompletion,
-} from '@notesapp/core';
-import type { QueuedTaskCommand } from '@notesapp/sync';
+} from '@tidynotebook/core';
+import type { QueuedTaskCommand } from '@tidynotebook/sync';
 import {
   Button,
   CheckCircleIcon,
@@ -44,7 +47,7 @@ import {
   SectionHeading,
   Stack,
   TaskListIcon,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useNow } from '../../shell/now.ts';
 import { dayLabel } from './date-labels.ts';

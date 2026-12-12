@@ -13,7 +13,7 @@ import { setImmediate } from 'node:timers/promises';
 import { Window } from 'happy-dom';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { act, createElement } from 'react';
-import { openLocalStore } from '@notesapp/storage-browser';
+import { openLocalStore } from '@tidynotebook/storage-browser';
 
 const browser = new Window({ url: 'http://localhost/' });
 const globals = [

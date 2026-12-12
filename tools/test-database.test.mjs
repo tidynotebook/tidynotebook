@@ -64,7 +64,7 @@ await test('test services wait for Compose health, migrate once, and stop on fai
       assert.deepEqual(
         readFileSync(join(directory, 'calls'), 'utf8').trim().split('\n'),
         [
-          'docker compose -p notesapp-test -f compose.test.yaml up -d --wait',
+          'docker compose -p tidynotebook-test -f compose.test.yaml up -d --wait',
           ...(compose === 0 ? ['pnpm db:migrate --profile test'] : []),
         ],
       );

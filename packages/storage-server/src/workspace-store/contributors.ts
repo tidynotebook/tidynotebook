@@ -5,8 +5,8 @@ import {
   type Actor,
   type AcceptedInput,
   type Result,
-} from '@notesapp/core';
-import { updateActors } from '@notesapp/note-document';
+} from '@tidynotebook/core';
+import { updateActors } from '@tidynotebook/note-document';
 
 export async function writeContributors(
   client: pg.PoolClient,

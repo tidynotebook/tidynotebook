@@ -1,5 +1,5 @@
-import { workspacePresenceColor } from '@notesapp/core';
-import { PresenceAvatar } from '@notesapp/ui';
+import { workspacePresenceColor } from '@tidynotebook/core';
+import { PresenceAvatar } from '@tidynotebook/ui';
 import { initialOf } from '../../lib/initial.ts';
 
 export function TaskAvatar({

@@ -8,7 +8,7 @@ import {
   maxArchiveNameBytes,
   maxFilesPerChangeset,
   maxPathBytes,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { ArchiveRefusedError } from '../plugins/problem.ts';
 import { zipArchive } from './zip.ts';
 import {

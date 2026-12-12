@@ -1,4 +1,4 @@
-import type { PublicFooterOptions } from '@notesapp/ui/public-footer';
+import type { PublicFooterOptions } from '@tidynotebook/ui/public-footer';
 /**
  * The reader path of a published link.
  *
@@ -55,20 +55,20 @@ import {
   type PublishedUsage,
   type ReaderRefusalCause,
   type SecretDigest,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   codeBlockClass,
   convertWikiLinks,
   renderMarkdown,
   wikiLinkResolver,
   type NoteTarget,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 import type {
   AttachmentStore,
   PublicationReport,
   PublicationUnlockAttempt,
   PublicationUnlockResult,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import { PublishedLinkUnavailableError } from '../plugins/problem.ts';
 import {
   publishedScriptContentPolicy,

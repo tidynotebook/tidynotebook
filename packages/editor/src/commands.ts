@@ -15,7 +15,7 @@ import type {
 import { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import type { EditorView } from '@codemirror/view';
-import { parseMarkdown, readWikiLink } from '@notesapp/markdown';
+import { parseMarkdown, readWikiLink } from '@tidynotebook/markdown';
 import { wikiLinkNode } from './wiki-link-syntax.ts';
 
 /**

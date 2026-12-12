@@ -9,7 +9,7 @@
  * cannot list accounts or turn a pseudonym back into an account.
  */
 import process from 'node:process';
-import { adoptLegacyEnvironment } from '@notesapp/core';
+import { adoptLegacyEnvironment } from '@tidynotebook/core';
 import { loadProtectedEnvironment, loadServerConfig } from '../config.ts';
 import type { AnalyticsConfig } from '../analytics/config.ts';
 import { pseudonymOf } from '../analytics/pseudonym.ts';

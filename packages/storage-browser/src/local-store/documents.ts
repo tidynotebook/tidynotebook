@@ -31,9 +31,9 @@ import {
   replaceDocumentText,
   startDocument,
   stateVectorCovers,
-} from '@notesapp/note-document';
-import type { DocumentSave, RevisionInput } from '@notesapp/core';
-import { LocalStorageError } from '@notesapp/sync';
+} from '@tidynotebook/note-document';
+import type { DocumentSave, RevisionInput } from '@tidynotebook/core';
+import { LocalStorageError } from '@tidynotebook/sync';
 import {
   partitionRange,
   type DocumentRow,

@@ -40,7 +40,7 @@ COPY apps ./apps
 
 RUN --network=none pnpm build
 RUN --mount=type=cache,target=/root/.cache/pnpm,sharing=locked \
-    pnpm --filter @notesapp/server deploy --prod --prefer-offline --ignore-scripts /prod/server
+    pnpm --filter @tidynotebook/server deploy --prod --prefer-offline --ignore-scripts /prod/server
 RUN node tools/runtime-dependencies.mjs /prod/server && \
     node tools/distribution-notices.mjs /prod/server /prod/licenses && \
     node tools/distribution-notices.mjs /usr/local/lib/node_modules/npm /prod/licenses/base-npm
@@ -54,11 +54,11 @@ RUN chmod ugo-s /usr/bin/mount /usr/bin/umount
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 # Create non-root system group and user
-RUN groupadd -g 10001 notesapp && \
-    useradd -u 10001 -g notesapp -m -d /home/notesapp -s /bin/bash notesapp
+RUN groupadd -g 10001 tidynotebook && \
+    useradd -u 10001 -g tidynotebook -m -d /home/tidynotebook -s /bin/bash tidynotebook
 
 # Create attachment storage directory
-RUN mkdir -p /var/lib/notesapp && chown -R notesapp:notesapp /var/lib/notesapp
+RUN mkdir -p /var/lib/notesapp && chown -R tidynotebook:tidynotebook /var/lib/notesapp
 
 WORKDIR /app
 
@@ -75,15 +75,15 @@ ARG SOURCE_COMMIT
 RUN --mount=type=bind,source=tools,target=/tmp/tools \
     node /tmp/tools/image-sources.mjs /app/licenses "$SOURCE_COMMIT"
 COPY --link --from=builder /app/LICENSE /app/LICENSE
-COPY --chown=notesapp:notesapp tools/runtime-dependencies.mjs /app/runtime-dependencies.mjs
+COPY --chown=tidynotebook:tidynotebook tools/runtime-dependencies.mjs /app/runtime-dependencies.mjs
 
 # Migrate-then-serve entry point and the readiness health check.
-COPY --chown=notesapp:notesapp --chmod=755 docker/entrypoint.sh /app/entrypoint.sh
-COPY --chown=notesapp:notesapp docker/healthcheck.mjs /app/healthcheck.mjs
+COPY --chown=tidynotebook:tidynotebook --chmod=755 docker/entrypoint.sh /app/entrypoint.sh
+COPY --chown=tidynotebook:tidynotebook docker/healthcheck.mjs /app/healthcheck.mjs
 COPY --chmod=755 docker/init.sh /app/init.sh
 COPY --chmod=644 docker/legacy-environment.sh /app/legacy-environment.sh
 
-USER notesapp:notesapp
+USER tidynotebook:tidynotebook
 
 ENV NODE_ENV=production
 ENV TIDYNOTEBOOK_BUILD_COMMIT=$SOURCE_COMMIT

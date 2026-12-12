@@ -1,5 +1,5 @@
-import type { Workspace } from '@notesapp/api-client';
-export * from '@notesapp/api-client';
+import type { Workspace } from '@tidynotebook/api-client';
+export * from '@tidynotebook/api-client';
 type ListResult = {
   readonly data?: {
     readonly workspaces: readonly Workspace[];

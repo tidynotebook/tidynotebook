@@ -1,6 +1,6 @@
 import { Dexie } from 'dexie';
-import { contentDigest } from '@notesapp/core';
-import { readDocumentText } from '@notesapp/note-document';
+import { contentDigest } from '@tidynotebook/core';
+import { readDocumentText } from '@tidynotebook/note-document';
 import { readDocumentRow } from './documents.ts';
 /**
  * The recovery area of the local store, and the private-data reset.
@@ -19,7 +19,7 @@ import {
   type AccessRecoveryCopy,
   type RecoveryInput,
   type RecoveryRecord,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import {
   guard,
   partitionRange,

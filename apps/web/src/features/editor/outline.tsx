@@ -1,4 +1,4 @@
-import { ListRow, Inset, CollapsibleSection } from '@notesapp/ui';
+import { ListRow, Inset, CollapsibleSection } from '@tidynotebook/ui';
 /**
  * The note outline panel, which reads the live buffer and moves the caret.
  *
@@ -11,7 +11,7 @@ import {
   outlineOf,
   previewStructureOf,
   type OutlineHeading,
-} from '@notesapp/editor';
+} from '@tidynotebook/editor';
 import { revealInNote, useActiveNote } from './active-note.tsx';
 import { useLongNoteMetrics } from './long-note-metrics.tsx';
 

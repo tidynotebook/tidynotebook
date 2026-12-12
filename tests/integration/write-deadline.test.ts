@@ -12,7 +12,10 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import pg from 'pg';
-import { isWriteStatement, readOnlyFunctions } from '@notesapp/storage-server';
+import {
+  isWriteStatement,
+  readOnlyFunctions,
+} from '@tidynotebook/storage-server';
 import { createDisposableDatabase } from './support/database.ts';
 
 const database = await createDisposableDatabase();

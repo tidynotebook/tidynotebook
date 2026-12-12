@@ -13,7 +13,7 @@ import {
   type AcceptedChangeset,
   type ChangesetInput,
   type SupersededHead,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   LocalStorageError,
   type Draft,

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { INVALID_REQUEST, ProtocolError } from '@modelcontextprotocol/server';
 import Fastify from 'fastify';
-import type { OAuthTokenIdentity } from '@notesapp/storage-server';
+import type { OAuthTokenIdentity } from '@tidynotebook/storage-server';
 import { loadServerConfig } from '../config.ts';
 import { createMcpProtocol, createToolHandler } from './protocol.ts';
 import type { McpTool } from './registry.ts';
@@ -313,7 +313,8 @@ await test('all registered note and task handlers send no notification before or
   const workspaceId = randomUUID();
   const fileId = randomUUID();
   const version = randomUUID();
-  const { createDocumentService } = await import('@notesapp/storage-server');
+  const { createDocumentService } =
+    await import('@tidynotebook/storage-server');
   const documents = createDocumentService();
   const bytes = documents.start('Text');
   for (const tool of mcpTools)

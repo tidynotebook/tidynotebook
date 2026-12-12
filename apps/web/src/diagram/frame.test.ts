@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { themeProperties, themes } from '@notesapp/ui';
+import { themeProperties, themes } from '@tidynotebook/ui';
 import {
   diagramFontVariable,
   diagramThemeOptions,

@@ -1,4 +1,4 @@
-import type { AnalyticsProperties } from '@notesapp/core';
+import type { AnalyticsProperties } from '@tidynotebook/core';
 import type { Analytics } from './recorder.ts';
 
 export type TrialEndCause = AnalyticsProperties<'trial.ended'>['cause'];

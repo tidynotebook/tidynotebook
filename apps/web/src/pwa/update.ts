@@ -19,8 +19,8 @@ import {
   readWorkerLease,
   isLeaseExpired,
   type LocalStore,
-} from '@notesapp/sync';
-import { productName } from '@notesapp/core';
+} from '@tidynotebook/sync';
+import { productName } from '@tidynotebook/core';
 
 /** The channel that carries the messages of an update between tabs. */
 export const updateChannelName = 'notesapp-update';

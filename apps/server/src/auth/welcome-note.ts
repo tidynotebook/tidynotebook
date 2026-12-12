@@ -13,7 +13,7 @@ import {
   type WelcomeNoteStore,
   productName,
   welcomeNotePath,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 
 /** The Markdown of the welcome note. */
 export const welcomeNoteText = `# Welcome to ${productName}

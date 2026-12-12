@@ -3,8 +3,8 @@ import {
   floatingTimeAt,
   formatCalendarDate,
   parseCalendarDate,
-} from '@notesapp/core';
-import { Stack } from '@notesapp/ui';
+} from '@tidynotebook/core';
+import { Stack } from '@tidynotebook/ui';
 import { SidebarCalendar } from '../daily-notes/calendar-entry.tsx';
 import {
   firstDayOfLocale,

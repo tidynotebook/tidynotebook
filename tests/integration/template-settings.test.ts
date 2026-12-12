@@ -25,13 +25,13 @@ import {
   getTemplateSettings,
   listWorkspaces,
   updateTemplateSettings,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   defaultTemplateSettings,
   deleteWorkspace,
   readTemplateSettings,
   updateTemplateSettings as storeTemplateSettings,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   bootstrapOwner,
   createAuth,
@@ -42,14 +42,14 @@ import {
   loadServerConfig,
   type ServerConfig,
   sessionAllowedBy,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   createDocumentService,
   openAttachmentStore,
   openFileObjectStore,
   openIdentityStore,
   openWorkspaceStore,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   eraseQueuedWorkspaces,
@@ -73,7 +73,9 @@ function readProperty(value: unknown, key: string): unknown {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-template-test-'));
+const storageRoot = await mkdtemp(
+  join(tmpdir(), 'tidynotebook-template-test-'),
+);
 const environment = (): Record<string, string> => ({
   TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

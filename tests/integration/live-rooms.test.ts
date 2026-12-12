@@ -6,12 +6,12 @@ import {
   acceptWithDocuments,
   commitChangeset,
   type CollaborationStore,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   createDocumentService,
   openIdentityStore,
   openWorkspaceStore,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   encodeNoteSync,
   encodeDocumentDelta,
@@ -21,13 +21,13 @@ import {
   decodeNoteAwareness,
   updateActors,
   replaceDocumentText,
-} from '@notesapp/note-document';
+} from '@tidynotebook/note-document';
 import {
   consentAwareNoticeAccess,
   createLiveCluster,
   liveBounds,
   createLiveRelaySeal,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   changeset,
   createDisposableDatabase,

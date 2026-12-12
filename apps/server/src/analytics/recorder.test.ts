@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createLogger, type LogRecord } from '@notesapp/logging';
+import { createLogger, type LogRecord } from '@tidynotebook/logging';
 import {
   defaultAnalyticsPolicy,
   type AnalyticsConsent,
   type AnalyticsPolicy,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   consentReadTimeoutMs,
   createAnalyticsRecorder,

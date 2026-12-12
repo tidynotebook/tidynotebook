@@ -7,8 +7,8 @@
  * does not match the row type of this release, so it goes through the untyped
  * table of the database and never through a typed write.
  */
-import { contentDigest } from '@notesapp/core';
-import { createDatabase, metaKey } from '@notesapp/storage-browser';
+import { contentDigest } from '@tidynotebook/core';
+import { createDatabase, metaKey } from '@tidynotebook/storage-browser';
 
 /** The opened tables and database of one raw store. */
 type RawStore = ReturnType<typeof createDatabase>;

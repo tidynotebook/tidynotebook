@@ -2,7 +2,7 @@
  * The rendered bodies of published notes, kept by what decides them.
  *
  * A published link is public, and the page renders its note with the HTML
- * parse and the highlighter of `@notesapp/markdown` for up to the size limit
+ * parse and the highlighter of `@tidynotebook/markdown` for up to the size limit
  * of a note. Without a cache every request of a reader rendered again, so a
  * link could drive the processor of the server by its requests alone.
  *

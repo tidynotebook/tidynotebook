@@ -1,14 +1,14 @@
 /**
  * The identity users whose address has one canonical form.
  *
- * `canonicalEmail` of `@notesapp/core` holds the rule. The stored addresses
+ * `canonicalEmail` of `@tidynotebook/core` holds the rule. The stored addresses
  * keep the form that each person wrote, and no column or index holds the
  * canonical form, so this query computes it for the addresses of the
  * domains of one provider only. The query uses the pool of the identity
  * role, which owns the table of the users.
  */
 import type pg from 'pg';
-import { canonicalDomains, canonicalProviders } from '@notesapp/core';
+import { canonicalDomains, canonicalProviders } from '@tidynotebook/core';
 import { operational } from './workspace-store/errors.ts';
 
 /** One identity user and the address that it signs in with. */

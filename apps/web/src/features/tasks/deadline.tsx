@@ -4,8 +4,8 @@ import {
   isRepeatRule,
   isTaskDue,
   type TaskDue,
-} from '@notesapp/core';
-import type { TaskRepeat } from '@notesapp/api-client';
+} from '@tidynotebook/core';
+import type { TaskRepeat } from '@tidynotebook/api-client';
 import {
   Button,
   CalendarIcon,
@@ -16,7 +16,7 @@ import {
   Stack,
   TextField,
   usePhonePicker,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { writableRepeat } from './input.ts';
 import { localDateOrder, useTaskParser } from './parser.ts';
 import { dayLabel, deadlineLabel } from './date-labels.ts';

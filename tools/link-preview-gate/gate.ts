@@ -24,8 +24,8 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { productName } from '@notesapp/core';
-import { linkPreviewBlock, linkPreviewCardFile } from '@notesapp/server';
+import { productName } from '@tidynotebook/core';
+import { linkPreviewBlock, linkPreviewCardFile } from '@tidynotebook/server';
 
 /** The root of the repository. */
 const root = resolve(import.meta.dirname, '../..');

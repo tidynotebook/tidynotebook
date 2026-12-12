@@ -14,7 +14,7 @@
  * when the link makes it.
  */
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
-import type { ConsentVersions } from '@notesapp/core';
+import type { ConsentVersions } from '@tidynotebook/core';
 
 /** The version mark of a token, so a later scheme can sit beside it. */
 const tokenVersion = 'v1';

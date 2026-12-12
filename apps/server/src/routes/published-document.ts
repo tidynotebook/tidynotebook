@@ -5,11 +5,11 @@ import {
   staticTaskBoxClasses,
   codeFigureClassName,
   noteProseClassName,
-} from '@notesapp/ui/static';
+} from '@tidynotebook/ui/static';
 import {
   renderPublicFooter,
   type PublicFooterOptions,
-} from '@notesapp/ui/public-footer';
+} from '@tidynotebook/ui/public-footer';
 /**
  * The document that a reader of a published link receives.
  *
@@ -52,8 +52,8 @@ import {
  */
 
 import { publicLayout } from './public-layout.ts';
-import type { ReportReason } from '@notesapp/core';
-import { productName } from '@notesapp/core';
+import type { ReportReason } from '@tidynotebook/core';
+import { productName } from '@tidynotebook/core';
 
 /** Text that a person reads, with every markup character removed. */
 export function escapeText(value: string): string {

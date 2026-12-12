@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { ChangesetInput, RevisionInput } from '@notesapp/core';
+import type { ChangesetInput, RevisionInput } from '@tidynotebook/core';
 import type { QueueEntry } from './local-port.ts';
 import { supersededSaves, type ObservedCovers } from './parked.ts';
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareLines } from '@notesapp/editor';
+import { compareLines } from '@tidynotebook/editor';
 import { countDiffRows, diffBlocks } from './diff-rows.ts';
 import {
   changeCountText,

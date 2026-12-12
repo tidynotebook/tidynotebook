@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isOperationalError } from '@notesapp/core';
+import { isOperationalError } from '@tidynotebook/core';
 import { storedAttachmentState, storedMediaType } from './attachment-row.ts';
 
 await test('an accepted media type reads back unchanged', () => {

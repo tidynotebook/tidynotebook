@@ -1,4 +1,4 @@
-import { acceptWithDocuments } from '@notesapp/core';
+import { acceptWithDocuments } from '@tidynotebook/core';
 /**
  * Row level security under the runtime role.
  *
@@ -24,7 +24,7 @@ import {
   openWorkspaceStore,
   runMigrations,
   type WorkspaceStoreHandle,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   changeset,
   createDisposableDatabase,

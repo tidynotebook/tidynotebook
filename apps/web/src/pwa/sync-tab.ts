@@ -1,4 +1,4 @@
-import { generateUUID } from '@notesapp/core';
+import { generateUUID } from '@tidynotebook/core';
 
 export const syncTabKey = 'notesapp.sync-worker';
 

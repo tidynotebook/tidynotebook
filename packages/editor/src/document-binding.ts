@@ -3,7 +3,7 @@ import {
   applyAwarenessUpdate,
   encodeAwarenessUpdate,
   removeAwarenessStates,
-} from '@notesapp/note-document/editor-bridge';
+} from '@tidynotebook/note-document/editor-bridge';
 /**
  * The binding of one live note document to one editor view (record 0082).
  *
@@ -41,7 +41,7 @@ import {
   stateVectorCovers,
   type DocumentResult,
   type DocumentSession,
-} from '@notesapp/note-document';
+} from '@tidynotebook/note-document';
 import { remoteCaretLabels } from './remote-caret.ts';
 import { documentHistory } from './history-controls.ts';
 import {

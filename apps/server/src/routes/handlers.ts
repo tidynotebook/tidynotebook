@@ -1,4 +1,4 @@
-import type { PublicFooterOptions } from '@notesapp/ui/public-footer';
+import type { PublicFooterOptions } from '@tidynotebook/ui/public-footer';
 /**
  * Handlers of the operations that the contract declares today.
  *
@@ -27,8 +27,8 @@ import type {
   UsageMeter,
   WorkspaceAdminStore,
   WorkspaceStore,
-} from '@notesapp/core';
-import { emptyInstallationSettings } from '@notesapp/core';
+} from '@tidynotebook/core';
+import { emptyInstallationSettings } from '@tidynotebook/core';
 import type { InstallationSettings } from '../installation-settings.ts';
 import { createAdministrationHandlers } from './administration.ts';
 import type { ServerConfig } from '../config.ts';
@@ -43,12 +43,12 @@ import type { ReadinessProbe } from './health.ts';
 import { configurationProbe, createServiceHandlers } from './health.ts';
 import type { HandlerMap } from '../plugins/register.ts';
 import type { PublishedPageAssets } from '../plugins/security-headers.ts';
-import type { renderMarkdown } from '@notesapp/markdown';
+import type { renderMarkdown } from '@tidynotebook/markdown';
 
 import {
   type AttachmentStore,
   type WorkspaceStoreHandle,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import { createAttachmentHandlers } from './attachments.ts';
 import { createHistoryHandlers } from './history.ts';
 import {

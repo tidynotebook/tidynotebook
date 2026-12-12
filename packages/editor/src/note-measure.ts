@@ -3,7 +3,7 @@
  * (record 0182).
  *
  * The grammar gate (`./grammar-gate.ts`) asks on each change what the
- * reading of the lines of `@notesapp/markdown` says of the new note: within
+ * reading of the lines of `@tidynotebook/markdown` says of the new note: within
  * the limits, outside them, or unsure. A reading of every line on each key
  * grows with the note, so a key in a long note took longer than the gap to
  * the next key, and the keys queued.
@@ -19,7 +19,11 @@
  * with the note.
  */
 import type { ChangeSet, Text } from '@codemirror/state';
-import { blankLine, measureParts, type PartsMeasure } from '@notesapp/markdown';
+import {
+  blankLine,
+  measureParts,
+  type PartsMeasure,
+} from '@tidynotebook/markdown';
 
 /** The line numbers of a run of whole parts, first and last included. */
 export type LineSpan = { readonly first: number; readonly last: number };

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readableCacheSize, type LocalSearchFile } from '@notesapp/sync';
+import { readableCacheSize, type LocalSearchFile } from '@tidynotebook/sync';
 import type { DeviceSearchOutput } from './device-search-protocol.ts';
 
 const posted: DeviceSearchOutput[] = [];

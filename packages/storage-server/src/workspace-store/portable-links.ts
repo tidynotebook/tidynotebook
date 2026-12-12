@@ -10,12 +10,12 @@ import {
   fail,
   ok,
   type Result,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   MarkdownLimitError,
   rewriteRelativeReferences,
   type ReferenceRewrite,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 import { portableLinkSources } from '../key-lookup-queries.ts';
 import { noteTitle, searchableNote, searchTextRule } from '../search-text.ts';
 import { files, noteDocuments, noteLinks, searchIndex } from '../schema.ts';

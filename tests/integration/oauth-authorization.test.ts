@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
-import { compileSchema } from '@notesapp/api-contract';
+import { compileSchema } from '@tidynotebook/api-contract';
 import {
   configureClient,
   getOAuthMetadata,
@@ -18,21 +18,21 @@ import {
   giveOAuthConsent,
   revokeConnectedApp,
   signInWithPassword,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   bootstrapOwner,
   createApp,
   createAuth,
   loadServerConfig,
   recoverAccount,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   openPool,
   resolveOAuthToken,
   expireOAuthClients,
   oauthRequestTransaction,
-} from '@notesapp/storage-server';
-import { maxOAuthClients, lockedAccountKeeps } from '@notesapp/core';
+} from '@tidynotebook/storage-server';
+import { maxOAuthClients, lockedAccountKeeps } from '@tidynotebook/core';
 import {
   createDisposableDatabase,
   openSession,
@@ -52,7 +52,7 @@ const resource = 'https://mcp.notes.invalid/mcp';
 const issuer = 'http://127.0.0.1/api/auth';
 const callback = 'https://client.example/callback';
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-oauth-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-oauth-'));
 const config = loadServerConfig({
   ...testEnvironment(storageRoot),
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

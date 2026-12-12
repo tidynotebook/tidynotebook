@@ -1,7 +1,7 @@
 /**
  * A bounded reader for portable workspace ZIP archives.
  *
- * The bounds come from `@notesapp/core`, which the export writer reads too,
+ * The bounds come from `@tidynotebook/core`, which the export writer reads too,
  * so every archive that an export writes is an archive that this reader
  * takes (issue 243). Every refusal is an `ArchiveRefusedError`, and its kind
  * names the real cause.
@@ -23,7 +23,7 @@
  *   than `maxArchiveNameBytes` together. Both checks read the stated length
  *   before the reader decodes the name. The extra field and the comment of
  *   an entry are read past and never kept. The exact limit of a path stays
- *   with `normalizePath` of `@notesapp/core`, on the form that the workspace
+ *   with `normalizePath` of `@tidynotebook/core`, on the form that the workspace
  *   stores.
  *
  * `readArchiveEntry` expands one entry as a stream, from a bounded range of
@@ -42,7 +42,7 @@ import {
   maxArchiveBytes,
   maxArchiveEntries,
   maxPathBytes,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { ArchiveRefusedError } from '../plugins/problem.ts';
 import { appleDoubleFolder, appleDoublePrefix } from './import-layout.ts';
 

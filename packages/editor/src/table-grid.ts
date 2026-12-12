@@ -47,7 +47,7 @@ import {
 } from '@codemirror/view';
 import { getSearchQuery, setSearchQuery } from '@codemirror/search';
 import type { SyntaxNode, Tree } from '@lezer/common';
-import { readVisibleArea } from '@notesapp/ui';
+import { readVisibleArea } from '@tidynotebook/ui';
 import { diffArrays, diffChars } from 'diff';
 import { TableScrollRecords } from './table-scroll.ts';
 import { fitTableColumns } from './table-widths.ts';

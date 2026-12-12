@@ -41,16 +41,16 @@ import {
   removeOperatorAccount,
   setOperatorAccountControls,
   setOperatorHostedPlan,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   createApp,
   loadProtectedEnvironment,
   loadServerConfig,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   openIdentityStore,
   readOnlyTransactionCode,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   openSession,
@@ -77,7 +77,7 @@ function cookieHeader(values: readonly string[]): string {
 }
 
 const database = await createDisposableDatabase();
-const directory = await mkdtemp(join(tmpdir(), 'notesapp-operator-test-'));
+const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-operator-test-'));
 const tokenFile = join(directory, 'operator_token');
 const operatorToken = `operator-${randomUUID()}-${randomUUID()}`;
 await writeFile(tokenFile, `${operatorToken}\n`);
@@ -1181,7 +1181,7 @@ await test('the hosted plan is private, revision-bound, and independent of its d
       state: 'active',
       actions: ['upgrade', 'choose_pro'],
       proMonthlyPriceCents: 1000,
-    } satisfies import('@notesapp/api-client').HostedPlan;
+    } satisfies import('@tidynotebook/api-client').HostedPlan;
 
     const applied = await setOperatorHostedPlan({
       headers: operator,
@@ -1377,7 +1377,7 @@ await test('the hosted plan writer epoch fences former workers and legacy writes
     id: 'manual',
     state: 'active',
     actions: [],
-  } satisfies import('@notesapp/api-client').HostedPlan;
+  } satisfies import('@tidynotebook/api-client').HostedPlan;
   const legacy = await setOperatorHostedPlan({
     headers: operator,
     path,
@@ -1726,7 +1726,7 @@ await test('a claim fences a write with an older repeatable read snapshot and ro
     id: 'manual',
     state: 'active',
     actions: [],
-  } satisfies import('@notesapp/api-client').HostedPlan;
+  } satisfies import('@tidynotebook/api-client').HostedPlan;
   const initialWrite = await setOperatorHostedPlan({
     headers: operator,
     path,

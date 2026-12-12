@@ -5,7 +5,7 @@ import {
   OperationalError,
   type Actor,
   type ArchiveJobFence,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   databaseWorkloads,
   type ServerQueryLimits,

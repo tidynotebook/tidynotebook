@@ -8,7 +8,7 @@
  * stopped in one notice, with the cause, the date when it starts again, and
  * what still works. Every word is decided here, so the screen holds no rule.
  */
-import type { Account } from '@notesapp/api-client';
+import type { Account } from '@tidynotebook/api-client';
 import { formatBytes } from './accounts.ts';
 
 /** The month of an account, as the account answer states it. */

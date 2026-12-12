@@ -11,12 +11,12 @@ import {
   adoptLegacyEnvironment,
   controlsEndedTrial,
   usageMonth,
-} from '@notesapp/core';
-import { createLogger } from '@notesapp/logging';
+} from '@tidynotebook/core';
+import { createLogger } from '@tidynotebook/logging';
 import {
   openIdentityStore,
   type IdentityStoreHandle,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import { createAnalytics } from '../analytics/index.ts';
 import type { Analytics } from '../analytics/recorder.ts';
 import { recordTrialEnded } from '../analytics/trial-end.ts';

@@ -6,8 +6,8 @@
  * request or the answer: a role, whether a field is set, a count range. It
  * never reads a title, a path, a note or an address.
  */
-import type { OperationId } from '@notesapp/api-contract';
-import { countBucket, sizeBucket } from '@notesapp/core';
+import type { OperationId } from '@tidynotebook/api-contract';
+import { countBucket, sizeBucket } from '@tidynotebook/core';
 import { readProperty } from '../values.ts';
 import type { ActiveClient, CaptureRequest } from './recorder.ts';
 

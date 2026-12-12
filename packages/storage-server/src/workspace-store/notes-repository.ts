@@ -14,7 +14,7 @@ import {
   type HeadState,
   type WorkspaceTransaction,
   type StoredDocument,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { files, livePaths, noteDocuments } from '../schema.ts';
 import { assertUuid } from './errors.ts';
 import {

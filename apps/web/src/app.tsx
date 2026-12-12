@@ -6,7 +6,7 @@ import {
   track,
 } from './lib/product-analytics.ts';
 /**
- * Application composition of the notesapp web client.
+ * Application composition of the Tidy Notebook web client.
  *
  * This module wires the maintained pieces together: the generated HTTP
  * client, the IndexedDB local store, the foreground sync engine, and the
@@ -33,15 +33,15 @@ import {
   type Account,
   type Preferences,
   type Workspace,
-} from '@notesapp/api-client';
-import { defaultSpellCheck, isThemeFamilyId } from '@notesapp/core';
-import { openLocalStore } from '@notesapp/storage-browser';
+} from '@tidynotebook/api-client';
+import { defaultSpellCheck, isThemeFamilyId } from '@tidynotebook/core';
+import { openLocalStore } from '@tidynotebook/storage-browser';
 import {
   createSyncEngine,
   timerSchedule,
   type LocalStore,
   type SyncNotice,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import {
   appearanceStorageKey,
   applyThemeToDocument,
@@ -55,7 +55,7 @@ import {
   type AppearanceChoice,
   type Theme,
   type ThemeFamily,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import {
   importedPaletteStorageKey,
   inlineImportedFamily,

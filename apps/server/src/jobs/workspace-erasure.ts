@@ -9,8 +9,8 @@
 import {
   runWorkspaceErasure,
   type WorkspaceErasureStore,
-} from '@notesapp/core';
-import type { Logger } from '@notesapp/logging';
+} from '@tidynotebook/core';
+import type { Logger } from '@tidynotebook/logging';
 
 /** How often the job looks at the queue. */
 export const workspaceErasureIntervalMs = 60 * 1000;

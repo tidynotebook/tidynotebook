@@ -25,7 +25,7 @@ usage() {
 }
 
 fail() {
-  printf 'notesapp backup: %s\n' "$1" >&2
+  printf 'Tidy Notebook backup: %s\n' "$1" >&2
   exit 1
 }
 

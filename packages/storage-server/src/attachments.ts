@@ -35,14 +35,14 @@ import type {
   AttachmentMediaType,
   AttachmentObjectRecord,
   Result,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { assertArchiveJobFence } from './archive-job-fence.ts';
 import {
   archiveNotes,
   archivePlanById,
   archivePlanByPath,
 } from './archive-queries.ts';
-import { OperationalError, permitRead } from '@notesapp/core';
+import { OperationalError, permitRead } from '@tidynotebook/core';
 import {
   clientQueryDeadline,
   databaseWorkloads,

@@ -17,8 +17,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
-import { OperationalError, updateWorkspace } from '@notesapp/core';
-import { createAuthPool, loadServerConfig } from '@notesapp/server';
+import { OperationalError, updateWorkspace } from '@tidynotebook/core';
+import { createAuthPool, loadServerConfig } from '@tidynotebook/server';
 import {
   createDocumentService,
   isDatabaseUnavailable,
@@ -29,7 +29,7 @@ import {
   openWorkspaceStore,
   runtimeRole,
   setPoolObserver,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   memberActor,
@@ -337,7 +337,7 @@ await test('a denied connection is unavailable but a denied setup or statement k
 
 await test('readiness preserves socket and TCP connections with fixed timeouts', async (t) => {
   await using cleanup = new AsyncDisposableStack();
-  const dir = await mkdtemp(join(tmpdir(), 'notesapp-pg-'));
+  const dir = await mkdtemp(join(tmpdir(), 'tidynotebook-pg-'));
   cleanup.defer(() => rm(dir, { recursive: true, force: true }));
   const tcp = new URL(database.runtimeUrl);
   const port = Number(tcp.port || 5432);
@@ -397,7 +397,9 @@ await test('workspace writes use the lock allowance even with a one-second clien
   address.searchParams.set('query_timeout', '1000');
   const store = openWorkspaceStore(address.href, createDocumentService());
   const identity = openIdentityStore(address.href);
-  const directory = await mkdtemp(join(tmpdir(), 'notesapp-pg-attachments-'));
+  const directory = await mkdtemp(
+    join(tmpdir(), 'tidynotebook-pg-attachments-'),
+  );
   const objects = openFileObjectStore(directory);
   const attachments = openAttachmentStore(address.href, objects);
   const actor = memberActor(accountId, workspaceId);

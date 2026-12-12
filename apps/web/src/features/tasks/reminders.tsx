@@ -5,12 +5,12 @@ import {
   reminderInstant,
   type AutomaticReminderMinutes,
   type Task,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type {
   UpdateTaskInput,
   TaskReminder,
   TaskDue,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   BellIcon,
   Button,
@@ -26,7 +26,7 @@ import {
   Stack,
   TextField,
   SelectField,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { dayLabel } from './date-labels.ts';
 import { moveTaskChoiceFocus, TaskFieldRow } from './task-choices.tsx';
 import { TaskCalendar } from './task-calendar.tsx';

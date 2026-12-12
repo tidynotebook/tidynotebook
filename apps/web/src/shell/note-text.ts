@@ -9,8 +9,8 @@
  * that this device cannot read, so the caller states its one sentence and
  * never fails in silence.
  */
-import { getFile } from '@notesapp/api-client';
-import type { LocalStore } from '@notesapp/sync';
+import { getFile } from '@tidynotebook/api-client';
+import type { LocalStore } from '@tidynotebook/sync';
 
 /** Reads the head text of one note from the server, or `null`. */
 export type ServerNoteText = (

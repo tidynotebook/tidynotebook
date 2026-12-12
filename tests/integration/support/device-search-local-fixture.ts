@@ -1,7 +1,7 @@
 import {
   createReadableCache as create,
   type ReadableCache,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 
 /** The caches that the page search made, in order. */
 export const caches: ReadableCache[] = [];
@@ -12,4 +12,4 @@ export function createReadableCache(): ReadableCache {
   return cache;
 }
 
-export { searchLocal } from '@notesapp/sync';
+export { searchLocal } from '@tidynotebook/sync';

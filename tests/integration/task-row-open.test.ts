@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
-import { createTask } from '@notesapp/core';
+import { createTask } from '@tidynotebook/core';
 
 await test('a click on a row selects it, a double click or a double tap edits it, and a press on its own controls does neither', async () => {
   const browser = new Window({ url: 'http://localhost/' });

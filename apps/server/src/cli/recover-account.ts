@@ -11,8 +11,8 @@
  * free audit event.
  */
 import process from 'node:process';
-import { adoptLegacyEnvironment } from '@notesapp/core';
-import { openIdentityStore } from '@notesapp/storage-server';
+import { adoptLegacyEnvironment } from '@tidynotebook/core';
+import { openIdentityStore } from '@tidynotebook/storage-server';
 import type { ServerConfig } from '../config.ts';
 import { loadProtectedEnvironment, loadServerConfig } from '../config.ts';
 import { checkBreach } from '../auth/breach-check.ts';

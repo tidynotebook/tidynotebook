@@ -36,14 +36,14 @@ import {
   purgeFiles,
   restoreFile,
   updateFile,
-} from '@notesapp/api-client';
-import { contentDigest } from '@notesapp/core';
+} from '@tidynotebook/api-client';
+import { contentDigest } from '@tidynotebook/core';
 import {
   documentStateVector,
   encodeDocumentDelta,
   readDocumentText,
   replaceDocumentText,
-} from '@notesapp/note-document';
+} from '@tidynotebook/note-document';
 import {
   bootstrapOwner,
   createAuth,
@@ -55,15 +55,15 @@ import {
   loadServerConfig,
   type ServerConfig,
   sessionAllowedBy,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   createDocumentService,
   openAttachmentStore,
   openFileObjectStore,
   openIdentityStore,
   openWorkspaceStore,
-} from '@notesapp/storage-server';
-import { createDatabase, openLocalStore } from '@notesapp/storage-browser';
+} from '@tidynotebook/storage-server';
+import { createDatabase, openLocalStore } from '@tidynotebook/storage-browser';
 import {
   createNote,
   createSyncEngine,
@@ -73,10 +73,10 @@ import {
   type LocalStore,
   type SyncEngine,
   type SyncNotice,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 import { startTestServer } from './support/server.ts';
-import { markdownLimits } from '@notesapp/markdown';
+import { markdownLimits } from '@tidynotebook/markdown';
 import { freeNotePath } from '../../apps/web/src/lib/new-note-draft.ts';
 import { createAccountRecheck } from '../../apps/web/src/lib/locked.ts';
 import { noticeRechecksAccount } from '../../apps/web/src/lib/sync-state.ts';
@@ -114,7 +114,7 @@ function browser(cookie: string): Record<string, string> {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-sync-test-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-sync-test-'));
 
 const identity = openIdentityStore(database.runtimeUrl);
 const content = openWorkspaceStore(
@@ -312,7 +312,7 @@ async function openStore(
   return openLocalStore('https://notes.test', {
     indexedDB: new IDBFactory(),
     IDBKeyRange: FakeKeyRange,
-    databaseName: `notesapp-sync-${prefix}`,
+    databaseName: `tidynotebook-sync-${prefix}`,
     deviceId,
   });
 }
@@ -1954,7 +1954,7 @@ type DeviceBackend = {
 
 function deviceBackend(prefix: string): DeviceBackend {
   const factory = new IDBFactory();
-  const databaseName = `notesapp-sync-${prefix}`;
+  const databaseName = `tidynotebook-sync-${prefix}`;
   return {
     open: () =>
       openLocalStore('https://notes.test', {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { LinkReport } from '@notesapp/api-client';
+import type { LinkReport } from '@tidynotebook/api-client';
 import {
   canTakeDown,
   reportFacts,

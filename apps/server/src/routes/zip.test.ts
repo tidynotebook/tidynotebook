@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import test from 'node:test';
 import { crc32 } from 'node:zlib';
-import { maxArchiveEntries } from '@notesapp/core';
+import { maxArchiveEntries } from '@tidynotebook/core';
 import { ExportTooLargeError } from '../plugins/problem.ts';
 import { zipArchive, type ZipEntry } from './zip.ts';
 

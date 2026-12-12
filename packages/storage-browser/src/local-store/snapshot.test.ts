@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { StagedSnapshot } from '@notesapp/sync';
+import type { StagedSnapshot } from '@tidynotebook/sync';
 import { stagingOwnedBy } from './snapshot-stage.ts';
 
 const now = Date.parse('2026-10-03T12:00:00.000Z');

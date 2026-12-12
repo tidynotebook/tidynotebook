@@ -10,8 +10,8 @@
  * content survive them.
  */
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
-import { withinParseLimits } from '@notesapp/markdown';
-import { noteScrollClassName } from '@notesapp/ui/static';
+import { withinParseLimits } from '@tidynotebook/markdown';
+import { noteScrollClassName } from '@tidynotebook/ui/static';
 import {
   Compartment,
   EditorState,

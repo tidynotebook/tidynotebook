@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { ConnectedApp } from '@notesapp/api-client';
+import type { ConnectedApp } from '@tidynotebook/api-client';
 import {
   connectedAppName,
   connectedAppIdentity,

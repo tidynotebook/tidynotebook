@@ -5,7 +5,7 @@ import {
   type ChannelConfig,
   type NotificationService,
   type NotificationServiceField,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { readProperty } from '../values.ts';
 import type { ChannelTransport } from './transport.ts';
 

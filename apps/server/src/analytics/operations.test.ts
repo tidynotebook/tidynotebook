@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkAnalyticsEvent } from '@notesapp/core';
+import { checkAnalyticsEvent } from '@tidynotebook/core';
 import {
   changesetFacts,
   editedNotes,

@@ -10,7 +10,7 @@
  * The rules that decide which notes move stay pure in `lib/folder-moves.ts`.
  * This module only runs the chosen moves and turns a failure into one sentence.
  */
-import { isLocalStorageError, type LocalStore } from '@notesapp/sync';
+import { isLocalStorageError, type LocalStore } from '@tidynotebook/sync';
 import type { PathMove } from '../../lib/folder-moves.ts';
 import { baseNameOf, displayNoteName } from '../../lib/note-name.ts';
 

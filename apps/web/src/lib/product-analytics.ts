@@ -9,7 +9,7 @@
  * a change of the account, of its choice or of its consent period drops the
  * queue and the client, so no event leaves under an earlier choice.
  */
-import type { AnalyticsEventOf, AnalyticsProperties } from '@notesapp/core';
+import type { AnalyticsEventOf, AnalyticsProperties } from '@tidynotebook/core';
 import type { AnalyticsClient } from './analytics.ts';
 
 type ClientEvent = AnalyticsEventOf<'client'>;

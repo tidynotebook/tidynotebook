@@ -319,7 +319,7 @@ export function mergeHunks(
 ): string {
   if (decisions.length !== hunks.length)
     throw new Error(
-      `notesapp diff: ${String(decisions.length)} decisions cannot cover ${String(hunks.length)} hunks`,
+      `Tidy Notebook diff: ${String(decisions.length)} decisions cannot cover ${String(hunks.length)} hunks`,
     );
   const beforeLines = splitLines(before);
   const afterLines = splitLines(after);
@@ -332,18 +332,20 @@ export function mergeHunks(
     const hunk = hunks[index];
     const decision = decisions[index];
     if (hunk === undefined || decision === undefined)
-      throw new Error('notesapp diff: a hunk or decision is missing');
+      throw new Error('Tidy Notebook diff: a hunk or decision is missing');
     const beforeFrom = hunk.beforeStart - 1;
     const afterFrom = hunk.afterStart - 1;
     if (beforeFrom < emittedBefore || afterFrom < emittedAfter)
-      throw new Error('notesapp diff: hunks must be ordered and disjoint');
+      throw new Error('Tidy Notebook diff: hunks must be ordered and disjoint');
     const gapBefore = beforeLines.slice(emittedBefore, beforeFrom);
     const gapAfter = afterLines.slice(emittedAfter, afterFrom);
     const gapMatches =
       gapBefore.length === gapAfter.length &&
       gapBefore.every((line, offset) => line === gapAfter[offset]);
     if (!gapMatches)
-      throw new Error('notesapp diff: a hunk gap differs between versions');
+      throw new Error(
+        'Tidy Notebook diff: a hunk gap differs between versions',
+      );
     out.push(...gapBefore);
     if (decision.take === 'before') out.push(...hunk.before);
     else if (decision.take === 'after') out.push(...hunk.after);
@@ -357,7 +359,7 @@ export function mergeHunks(
     tailBefore.length === tailAfter.length &&
     tailBefore.every((line, offset) => line === tailAfter[offset]);
   if (!tailMatches)
-    throw new Error('notesapp diff: a hunk gap differs between versions');
+    throw new Error('Tidy Notebook diff: a hunk gap differs between versions');
   out.push(...tailBefore);
   return out.join('');
 }

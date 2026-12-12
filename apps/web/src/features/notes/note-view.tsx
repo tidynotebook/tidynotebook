@@ -14,7 +14,7 @@
  */
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
-import { LoadingState, Page, PageHeader, PageRegion } from '@notesapp/ui';
+import { LoadingState, Page, PageHeader, PageRegion } from '@tidynotebook/ui';
 import { useLocalStore, useSession } from '../../app.tsx';
 import { useFiles } from '../../shell/files.tsx';
 import { MoveItemsDialog } from '../folders/folders.tsx';

@@ -1,4 +1,4 @@
-import { accountPlanMessages } from '@notesapp/core';
+import { accountPlanMessages } from '@tidynotebook/core';
 /**
  * Plain sentences for the problem codes of the service.
  *

@@ -5,7 +5,7 @@ import {
   type Logger,
   type LogRecord,
   type LogSink,
-} from '@notesapp/logging';
+} from '@tidynotebook/logging';
 import { currentLogContext } from './log-context.ts';
 
 /** Reads the fixed level from one complete shared record. */

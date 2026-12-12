@@ -2,7 +2,7 @@
  * Math delimiter rule checks.
  *
  * The rule is shared by the remark parser in this package and by the live
- * preview parser in `@notesapp/editor`. These tests state the rule once, so a
+ * preview parser in `@tidynotebook/editor`. These tests state the rule once, so a
  * change that breaks one engine breaks this suite first.
  */
 import assert from 'node:assert/strict';

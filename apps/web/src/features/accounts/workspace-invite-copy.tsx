@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { readWorkspaceInviteLink } from '@notesapp/api-client';
+import { readWorkspaceInviteLink } from '@tidynotebook/api-client';
 import {
   Button,
   CheckIcon,
@@ -7,7 +7,7 @@ import {
   Notice,
   ReadOnlyField,
   Stack,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { problemMessage } from '../../app.tsx';
 import { copyText } from '../../platform.ts';
 

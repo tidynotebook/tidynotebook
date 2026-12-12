@@ -57,8 +57,8 @@ import {
   allowsExternalImage,
   classifyUrl,
   diagramFence,
-} from '@notesapp/markdown';
-import { focusOutline, observeInlineMathScroll } from '@notesapp/ui';
+} from '@tidynotebook/markdown';
+import { focusOutline, observeInlineMathScroll } from '@tidynotebook/ui';
 
 /** The kinds of region that render as a widget. */
 export type RichWidgetKind =
@@ -83,7 +83,7 @@ export type RichWidget = {
  * The fixed resource limits of widget rendering.
  *
  * A region larger than its cap stays editable source rather than rendering.
- * The math cap matches `mathLimits.maxSourceChars` in `@notesapp/markdown`,
+ * The math cap matches `mathLimits.maxSourceChars` in `@tidynotebook/markdown`,
  * so a widget never asks KaTeX for more than the renderer accepts.
  */
 export const richLimits = {
@@ -156,7 +156,7 @@ function releaseWidget(parent: HTMLElement): void {
 export type RichWidgetResolvers = {
   /**
    * Renders math to sanitized HTML, for example through a dynamic import of
-   * `@notesapp/markdown`. May throw; a throw shows editable source.
+   * `@tidynotebook/markdown`. May throw; a throw shows editable source.
    */
   readonly renderMath?:
     ((source: string, display: boolean) => string) | undefined;
@@ -237,7 +237,7 @@ export function imageOpenLabel(alt: string): string {
 /**
  * Whether a destination is a picture on another host.
  *
- * The one URL policy of `@notesapp/markdown` answers it, so the note surface
+ * The one URL policy of `@tidynotebook/markdown` answers it, so the note surface
  * and the reference renderer agree on what counts as external.
  */
 export function isExternalImage(destination: string): boolean {
@@ -865,7 +865,7 @@ class RichWidgetType extends WidgetType {
         holder.setAttribute('aria-label', 'Display math');
       }
       // The resolver returns sanitized markup: `renderMath` in
-      // `@notesapp/markdown` strips every element and every attribute that
+      // `@tidynotebook/markdown` strips every element and every attribute that
       // is not part of the KaTeX drawing set before it returns.
       holder.innerHTML = view.html;
       parent.appendChild(holder);

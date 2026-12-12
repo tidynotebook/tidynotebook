@@ -5,7 +5,7 @@ import {
   type EditorHistoryState,
   type EditorView,
   type HistoryAction,
-} from '@notesapp/editor';
+} from '@tidynotebook/editor';
 
 /** Connect the toolbar to the one editor's local undo manager. */
 export function useEditorHistory(viewRef: RefObject<EditorView | null>): {

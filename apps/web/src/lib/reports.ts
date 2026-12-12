@@ -7,7 +7,7 @@
  * the report. No row names a note or a workspace, because the administrator
  * reads neither.
  */
-import type { LinkReport } from '@notesapp/api-client';
+import type { LinkReport } from '@tidynotebook/api-client';
 import { relativeTime } from './relative-time.ts';
 
 /** The words of each reason, as a row names it. */

@@ -239,7 +239,7 @@ const webScreenPrefixes = ['apps/web/src/shell/', 'apps/web/src/features/'];
 const yjsOwner = 'note-document';
 const yjsPackages = new Set(['yjs', 'lib0']);
 const editorBinding = 'y-codemirror.next';
-const editorBridgeEntry = '@notesapp/note-document/editor-bridge';
+const editorBridgeEntry = '@tidynotebook/note-document/editor-bridge';
 const bridgeReaders = new Set(['editor']);
 // Explicit entry points isolate the editor bridge and React-free UI recipes.
 const secondEntries = new Map([
@@ -263,7 +263,7 @@ const nodeUse = new Map();
 const fail = (file, reason) =>
   failures.push(`${relative(directory, file)}: ${reason}`);
 /** @param {string} name */
-const short = (name) => name.replace(/^@notesapp\//, '');
+const short = (name) => name.replace(/^@tidynotebook\//, '');
 /** @param {string} specifier */
 const packageName = (specifier) =>
   specifier.startsWith('@')
@@ -290,7 +290,10 @@ function browserBlocker(specifier) {
     dependency.startsWith('@better-auth/')
   )
     return `Node-only package ${dependency}`;
-  if (dependency.startsWith('@notesapp/') && serverOnly.has(short(dependency)))
+  if (
+    dependency.startsWith('@tidynotebook/') &&
+    serverOnly.has(short(dependency))
+  )
     return `server-only package ${dependency}`;
   return null;
 }
@@ -315,7 +318,7 @@ const isTestSpecifier = (specifier) =>
 for (const item of packages) {
   const name = String(item.manifest.name);
   const key = short(name);
-  if (!name.startsWith('@notesapp/') || !(key in allowed))
+  if (!name.startsWith('@tidynotebook/') || !(key in allowed))
     fail(item.path, 'Unknown workspace package.');
   if (graph.has(name)) fail(item.path, `Duplicate package name ${name}.`);
   const edges = new Set();
@@ -343,7 +346,7 @@ for (const item of packages) {
     'peerDependencies',
   ]) {
     for (const dependency of Object.keys(record(item.manifest[group]))) {
-      if (dependency.startsWith('@notesapp/')) {
+      if (dependency.startsWith('@tidynotebook/')) {
         edges.add(dependency);
         if (!allowed[key]?.includes(short(dependency)))
           fail(item.path, `Forbidden dependency ${dependency}.`);
@@ -392,8 +395,10 @@ function checkImport(file, specifier, isTest, isGenerated, isTypeOnly = false) {
   const dependency = packageName(specifier);
   if (
     key === 'server' &&
-    dependency === '@notesapp/ui' &&
-    !['@notesapp/ui/public-footer', '@notesapp/ui/static'].includes(specifier)
+    dependency === '@tidynotebook/ui' &&
+    !['@tidynotebook/ui/public-footer', '@tidynotebook/ui/static'].includes(
+      specifier,
+    )
   )
     fail(
       file,
@@ -474,12 +479,14 @@ function checkImport(file, specifier, isTest, isGenerated, isTypeOnly = false) {
     );
   if (dependency === editorBinding && !bridgeReaders.has(key))
     fail(file, `Only packages/editor imports ${editorBinding} (record 0082).`);
-  if (dependency.startsWith('@notesapp/')) {
+  if (dependency.startsWith('@tidynotebook/')) {
     graph.get(name)?.add(dependency);
     if (
       specifier !== dependency &&
       specifier !== editorBridgeEntry &&
-      !['@notesapp/ui/public-footer', '@notesapp/ui/static'].includes(specifier)
+      !['@tidynotebook/ui/public-footer', '@tidynotebook/ui/static'].includes(
+        specifier,
+      )
     )
       fail(file, `Deep import ${specifier} is forbidden.`);
     if (!allowed[key]?.includes(short(dependency)))
@@ -502,7 +509,7 @@ function checkImport(file, specifier, isTest, isGenerated, isTypeOnly = false) {
   }
   if (
     key === 'core' &&
-    (coreForbidden.has(dependency) || dependency === '@notesapp/api-client')
+    (coreForbidden.has(dependency) || dependency === '@tidynotebook/api-client')
   )
     fail(file, `Core cannot import ${dependency}.`);
   if (key === 'sync' && syncForbidden.has(dependency))
@@ -670,7 +677,7 @@ for (const file of sources) {
   // inject utility, never a transport by hand. Only the generator workspace is
   // outside this rule, because it produces the boundary rather than using it.
   const isApplication =
-    (Boolean(item) && item?.manifest.name !== '@notesapp/sdk-codegen') ||
+    (Boolean(item) && item?.manifest.name !== '@tidynotebook/sdk-codegen') ||
     path.startsWith('tests/');
   const protocol = protocolFiles.has(path);
   const asset = assetFiles.has(path);
@@ -878,9 +885,11 @@ for (const file of sources) {
     if (
       type === 'NewExpression' &&
       ['URL', 'URLSearchParams'].includes(callee) &&
-      ['@notesapp/web', '@notesapp/sync', '@notesapp/api-client'].includes(
-        String(item?.manifest.name),
-      ) &&
+      [
+        '@tidynotebook/web',
+        '@tidynotebook/sync',
+        '@tidynotebook/api-client',
+      ].includes(String(item?.manifest.name)) &&
       !protocol &&
       !asset &&
       !clientConfig

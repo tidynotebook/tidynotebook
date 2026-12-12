@@ -6,7 +6,7 @@
  * on the screen and names the language with a small label, so the bar of a
  * fence stands on that line and shows the copy control alone. An indented
  * block has no fence, so its bar shows the label of the language at the
- * start, as `codeBlockLabel` of `@notesapp/markdown` names it, and its first
+ * start, as `codeBlockLabel` of `@tidynotebook/markdown` names it, and its first
  * line keeps the room of the bar (`editor-theme.ts`).
  *
  * The bar stands in one layer over the text, inside the scroller of the
@@ -36,7 +36,7 @@ import {
   diagramFence,
   parseMarkdown,
   type Root,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 import {
   buttonClassName,
   checkParts,
@@ -46,7 +46,7 @@ import {
   copyParts,
   glyph,
   type CopyState,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { codeBlockDrawn, lineSelected } from './code-block-shape.ts';
 import { markdownGrammarOn } from './grammar-gate.ts';
 
@@ -119,7 +119,7 @@ export function codeBlockBars(
 /**
  * The code of the block that holds `at`, as the renderer reads it, or `null`.
  *
- * The parse of `@notesapp/markdown` is the one reading of a block: it leaves
+ * The parse of `@tidynotebook/markdown` is the one reading of a block: it leaves
  * out the fences, the indentation of an indented block and the marks of a
  * quote or a list around it, so a copy of the note and a copy of the
  * published page hold the same code.

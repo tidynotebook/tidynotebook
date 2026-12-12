@@ -12,14 +12,14 @@
  * and read-only server content, which is better than editing on top of records
  * whose shape is unknown.
  */
-import { LocalStorageError, type QueueState } from '@notesapp/sync';
+import { LocalStorageError, type QueueState } from '@tidynotebook/sync';
 import {
   isNoteRefusal,
   type ChangesetInput,
   type ContentRef,
   type NoteRefusal,
   type RevisionInput,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type { Table } from 'dexie';
 import {
   metaKey,

@@ -26,14 +26,14 @@ import {
   runWorkspaceErasure,
   type WorkspaceErasureReport,
   updateWorkspaceIcon,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   createDocumentService,
   openIdentityStore,
   openWorkspaceStore,
   type IdentityStoreHandle,
   type WorkspaceStoreHandle,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   changeset,
   createDisposableDatabase,

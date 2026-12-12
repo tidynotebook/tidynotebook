@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buttonClassName } from '@notesapp/ui';
+import { buttonClassName } from '@tidynotebook/ui';
 import { reloadLabel, routeErrorScreen } from './lib/route-error.ts';
 import { startFailureMarkup } from './start-failure.ts';
 

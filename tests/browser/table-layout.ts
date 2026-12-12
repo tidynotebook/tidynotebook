@@ -1,7 +1,7 @@
 /** Check table geometry in a disposable deployment with a long table note. */
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
-import { parseMarkdown } from '@notesapp/markdown';
+import { parseMarkdown } from '@tidynotebook/markdown';
 import { pathToFileURL } from 'node:url';
 import { screenshotDirectory, hasChromium, isRecord } from './browser.ts';
 

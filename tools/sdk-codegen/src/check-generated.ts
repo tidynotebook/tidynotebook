@@ -32,7 +32,7 @@ async function compare(fresh: string, committed: string): Promise<string[]> {
   return differences;
 }
 
-const temporary = await mkdtemp(join(tmpdir(), 'notesapp-generated-'));
+const temporary = await mkdtemp(join(tmpdir(), 'tidynotebook-generated-'));
 try {
   await generateInto(temporary);
   const fresh = outputDirectories(temporary);

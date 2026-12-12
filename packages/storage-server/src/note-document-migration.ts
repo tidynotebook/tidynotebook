@@ -15,7 +15,7 @@
  * serves, it writes only a note that has no document, and a second run finds
  * nothing to do, so an interrupted run completes on the next start.
  */
-import type { DocumentService } from '@notesapp/core';
+import type { DocumentService } from '@tidynotebook/core';
 import type pg from 'pg';
 import { withMigrationSession } from './migration-session.ts';
 

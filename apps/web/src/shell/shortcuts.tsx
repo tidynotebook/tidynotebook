@@ -1,4 +1,4 @@
-import { Stack, Inline, Dialog, DialogBody, TextField } from '@notesapp/ui';
+import { Stack, Inline, Dialog, DialogBody, TextField } from '@tidynotebook/ui';
 /**
  * The keyboard shortcuts dialog.
  *
@@ -20,7 +20,7 @@ import { Stack, Inline, Dialog, DialogBody, TextField } from '@notesapp/ui';
  * change the query after they scroll a long list.
  */
 import { useState, type ReactNode } from 'react';
-import { shortcuts } from '@notesapp/editor';
+import { shortcuts } from '@tidynotebook/editor';
 
 import { KeyHint } from './key-hint.tsx';
 import { filterShortcuts } from './shortcut-search.ts';

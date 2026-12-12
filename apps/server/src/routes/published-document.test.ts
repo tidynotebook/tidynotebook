@@ -8,7 +8,7 @@ import { publicLayout } from './public-layout.ts';
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { productName } from '@notesapp/core';
+import { productName } from '@tidynotebook/core';
 import {
   emptyListSentence,
   escapeAttribute,

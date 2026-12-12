@@ -8,7 +8,10 @@
  * two keys again.
  */
 import { and, eq, sql } from 'drizzle-orm';
-import type { TemplateSettings, WorkspaceTransaction } from '@notesapp/core';
+import type {
+  TemplateSettings,
+  WorkspaceTransaction,
+} from '@tidynotebook/core';
 import { templateSettings } from '../schema.ts';
 import type { RepositoryContext } from './context.ts';
 

@@ -3,7 +3,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultDailyNoteLayout } from '@notesapp/core';
+import { defaultDailyNoteLayout } from '@tidynotebook/core';
 import {
   applicationLaunch,
   isApplicationLaunch,

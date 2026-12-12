@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { syntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
-import { parseMarkdown } from '@notesapp/markdown';
+import { parseMarkdown } from '@tidynotebook/markdown';
 import { noteMarkdown, parsedWhole } from './language.ts';
 
 /** The nodes of a parsed note, with their text, in document order. */

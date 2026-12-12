@@ -6,8 +6,8 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { StoredInstallationSettings } from '@notesapp/core';
-import { emptyInstallationSettings } from '@notesapp/core';
+import type { StoredInstallationSettings } from '@tidynotebook/core';
+import { emptyInstallationSettings } from '@tidynotebook/core';
 import { loadServerConfig } from './config.ts';
 import { createInstallationSettings } from './installation-settings.ts';
 import { createMailPasswordSeal } from './auth/seal.ts';

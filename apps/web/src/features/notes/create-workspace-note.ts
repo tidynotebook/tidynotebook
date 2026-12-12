@@ -1,9 +1,9 @@
-import { generateUUID, type CalendarDate } from '@notesapp/core';
+import { generateUUID, type CalendarDate } from '@tidynotebook/core';
 import {
   createNote,
   isLocalStorageError,
   type LocalStore,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import {
   freeNotePath,
   newNoteDraft,

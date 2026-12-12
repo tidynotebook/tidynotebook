@@ -20,13 +20,13 @@ import {
   inspectWorkspaceExport,
   sendWorkspaceImportPart,
   startWorkspaceImport,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   importPartRanges,
   maxArchiveBytes,
   maxArchiveEntries,
   productName,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 
 /** The byte bound of one archive, in whole MiB, as a person reads it. */
 const archiveMiB = Math.floor(maxArchiveBytes / (1024 * 1024));

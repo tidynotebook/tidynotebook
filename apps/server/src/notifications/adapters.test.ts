@@ -3,7 +3,11 @@ import test from 'node:test';
 import { createECDH, randomBytes } from 'node:crypto';
 import { createServer, request as httpRequest } from 'node:http';
 import { once } from 'node:events';
-import type { Dispatch, NotificationWork, SendResult } from '@notesapp/core';
+import type {
+  Dispatch,
+  NotificationWork,
+  SendResult,
+} from '@tidynotebook/core';
 import { createNotificationChannelSeal } from '../auth/seal.ts';
 import { createNotificationJobs } from '../jobs/notifications.ts';
 import {

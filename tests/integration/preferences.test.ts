@@ -32,8 +32,8 @@ import {
   createApiKey,
   getAccount,
   updatePreferences,
-} from '@notesapp/api-client';
-import { defaultSpellCheck, defaultTaskPreferences } from '@notesapp/core';
+} from '@tidynotebook/api-client';
+import { defaultSpellCheck, defaultTaskPreferences } from '@tidynotebook/core';
 import {
   bootstrapOwner,
   createAuth,
@@ -44,7 +44,7 @@ import {
   loadServerConfig,
   type ServerConfig,
   sessionAllowedBy,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   createDocumentService,
   openAttachmentStore,
@@ -52,7 +52,7 @@ import {
   openIdentityStore,
   openWorkspaceStore,
   runMigrations,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   openSession,
@@ -69,7 +69,7 @@ function responseOf(response: Response | undefined): Response {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-preferences-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-preferences-'));
 const environment = (): Record<string, string> => ({
   TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

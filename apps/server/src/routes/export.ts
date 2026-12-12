@@ -22,19 +22,22 @@ import { addAbortSignal, PassThrough, type Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { crc32 } from 'node:zlib';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { Actor, WorkspaceStore } from '@notesapp/core';
+import type { Actor, WorkspaceStore } from '@tidynotebook/core';
 import {
   archiveBytesAllowed,
   archiveNamesAllowed,
   maxArchiveBytes,
   maxArchiveEntries,
   readFile,
-} from '@notesapp/core';
-import type { ArchivePlanRow, AttachmentStore } from '@notesapp/storage-server';
+} from '@tidynotebook/core';
+import type {
+  ArchivePlanRow,
+  AttachmentStore,
+} from '@tidynotebook/storage-server';
 import {
   ArchiveBackendUnconfirmedError,
   taskArchiveRecoveryMs,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   manifestPath,
   tasksPath,

@@ -29,8 +29,8 @@ import {
   signInWithPassword,
   updateAccount,
   updateInstallation,
-} from '@notesapp/api-client';
-import { defaultAccountLimitBytes } from '@notesapp/core';
+} from '@tidynotebook/api-client';
+import { defaultAccountLimitBytes } from '@tidynotebook/core';
 import {
   createApp,
   createAuth,
@@ -43,8 +43,8 @@ import {
   analyticsOffRecorder,
   type Analytics,
   type MailMessage,
-} from '@notesapp/server';
-import { openIdentityStore } from '@notesapp/storage-server';
+} from '@tidynotebook/server';
+import { openIdentityStore } from '@tidynotebook/storage-server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 
 function responseOf(response: Response | undefined): Response {
@@ -67,7 +67,7 @@ function cookieHeader(values: readonly string[]): string {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-admin-test-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-admin-test-'));
 const environment = {
   TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

@@ -1,5 +1,5 @@
-import { normalizePath, requestDigest } from '@notesapp/core';
-import { createDocumentService } from '@notesapp/storage-server';
+import { normalizePath, requestDigest } from '@tidynotebook/core';
+import { createDocumentService } from '@tidynotebook/storage-server';
 import { toolMutationId } from './mutation-id.ts';
 import {
   fits,

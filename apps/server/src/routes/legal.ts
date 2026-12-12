@@ -1,5 +1,5 @@
-import { installationFooterColumns } from '@notesapp/ui/public-footer';
-import type { LegalDocuments } from '@notesapp/core';
+import { installationFooterColumns } from '@tidynotebook/ui/public-footer';
+import type { LegalDocuments } from '@tidynotebook/core';
 /**
  * The pages of the legal documents of the installation (record 0140).
  *
@@ -11,7 +11,7 @@ import type { LegalDocuments } from '@notesapp/core';
  * writes the page around it. A document at an external address, or no document,
  * answers not found here, because nothing of this server holds it.
  */
-import { renderMarkdown } from '@notesapp/markdown';
+import { renderMarkdown } from '@tidynotebook/markdown';
 import {
   legalDocumentPath,
   type LegalDocumentName,

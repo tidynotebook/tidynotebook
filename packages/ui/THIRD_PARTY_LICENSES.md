@@ -1,4 +1,4 @@
-# Third party licenses of `@notesapp/ui`
+# Third party licenses of `@tidynotebook/ui`
 
 This file records two kinds of borrowed work: the type faces that the
 application is set in, and the palettes that the theme registry borrows.
@@ -6,7 +6,7 @@ application is set in, and the palettes that the theme registry borrows.
 Every borrowed theme in `src/themes/` copies colour values from the published
 palette of an upstream project. The copyright and the license of those values
 belong to the upstream author. This file names the project, the license, and
-the address of each palette, and it records which values notesapp derives.
+the address of each palette, and it records which values Tidy Notebook derives.
 Default and Ink are the two exceptions: they are families of this application,
 so they carry no upstream author and their values are original.
 

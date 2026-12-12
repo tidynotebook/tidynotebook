@@ -5,7 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { bootstrapOwner, loadServerConfig } from '@notesapp/server';
+import { bootstrapOwner, loadServerConfig } from '@tidynotebook/server';
 import { createDisposableDatabase, type TestDatabase } from './database.ts';
 import { createTestBucket, type TestBucket } from './object-store.ts';
 
@@ -102,7 +102,7 @@ async function serve(
   const ready = new Promise<void>((resolve, reject) => {
     lines.on('line', (line) => {
       onLine(line);
-      if (line.startsWith('notesapp: listening on ')) resolve();
+      if (line.startsWith('Tidy Notebook: listening on ')) resolve();
     });
     void exited.then(
       () => reject(new Error('The local server stopped before it was ready.')),
@@ -134,7 +134,7 @@ export async function startLocalApplication(
   onLine: (line: string) => void,
 ): Promise<LocalApplication> {
   const database = await createDisposableDatabase();
-  const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-dev-'));
+  const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-dev-'));
   const remove = async (): Promise<void> => {
     await database.destroy();
     await rm(storageRoot, { recursive: true, force: true });
@@ -200,7 +200,7 @@ export async function main(
   process.on('SIGTERM', stop);
   try {
     database = await createDisposableDatabase();
-    storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-dev-'));
+    storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-dev-'));
     if (objectStore === 's3') bucket = await createTestBucket();
     const base = {
       ...devEnvironment(

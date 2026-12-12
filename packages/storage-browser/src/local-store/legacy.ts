@@ -1,4 +1,4 @@
-import type { LocalStore, LegacySave } from '@notesapp/sync';
+import type { LocalStore, LegacySave } from '@tidynotebook/sync';
 import {
   guard,
   partitionRange,

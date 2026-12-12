@@ -10,12 +10,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { tmpdir } from 'node:os';
-import { createLogger, type LogRecord } from '@notesapp/logging';
+import { createLogger, type LogRecord } from '@tidynotebook/logging';
 import type {
   DatabaseProbeResult,
   ObjectStore,
-} from '@notesapp/storage-server';
-import { requiredSchemaVersion } from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
+import { requiredSchemaVersion } from '@tidynotebook/storage-server';
 import { createServiceLifecycle, runningLifecycle } from '../lifecycle.ts';
 import type { ProbeRequest, ReadinessCheck, ReadinessProbe } from './health.ts';
 import {

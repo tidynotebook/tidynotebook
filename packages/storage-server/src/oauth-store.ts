@@ -6,7 +6,7 @@ import {
   maxOAuthClients,
   oauthGrantCountAllowed,
   type ControlStanding,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { setQueryWorkload } from './pool.ts';
 import { databaseWorkloads } from './database-workloads.ts';
 import { operational } from './workspace-store/errors.ts';

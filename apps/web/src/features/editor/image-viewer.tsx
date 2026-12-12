@@ -17,13 +17,13 @@ import {
   Menu,
   MoreIcon,
   usePhonePicker,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 /**
  * The image viewer of a note (record 0145).
  *
  * A press on a picture of the note opens it here, in the one dialog of
- * `@notesapp/ui`. The picture stands on the viewer background,
+ * `@tidynotebook/ui`. The picture stands on the viewer background,
  * and one raised bar of tools floats over it, so the picture takes the whole
  * screen. A press on the scrim beside the picture closes the viewer, as
  * Escape and Close do. The picture fits the screen first. The zoom buttons, the
@@ -46,7 +46,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
-import type { ImageOpenRequest } from '@notesapp/editor';
+import type { ImageOpenRequest } from '@tidynotebook/editor';
 
 import {
   actionNeedsPicture,
@@ -173,13 +173,15 @@ function pngOf(picture: HTMLImageElement): Promise<Blob> {
     canvas.height = picture.naturalHeight;
     const context = canvas.getContext('2d');
     if (context === null || canvas.width === 0 || canvas.height === 0) {
-      reject(new Error('notesapp image viewer: the picture has no pixels'));
+      reject(
+        new Error('Tidy Notebook image viewer: the picture has no pixels'),
+      );
       return;
     }
     context.drawImage(picture, 0, 0);
     canvas.toBlob((blob) => {
       if (blob === null)
-        reject(new Error('notesapp image viewer: the encode failed'));
+        reject(new Error('Tidy Notebook image viewer: the encode failed'));
       else resolve(blob);
     }, 'image/png');
   });

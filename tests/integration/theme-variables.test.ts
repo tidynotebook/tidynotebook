@@ -20,7 +20,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { Window } from 'happy-dom';
-import { editorThemeVariables, searchPanelClasses } from '@notesapp/editor';
+import { editorThemeVariables, searchPanelClasses } from '@tidynotebook/editor';
 import {
   avatarClassName,
   badgeClassName,
@@ -46,7 +46,7 @@ import {
   themeFileText,
   themeProperties,
   textRoleClasses,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import {
   importedPaletteStorageKey,
   inlineImportedFamily,
@@ -84,7 +84,7 @@ const css = await buildCss();
 const stylesheetSource = await readFile(stylesheet, 'utf8');
 
 await test('no shipped document holds a colour value of its own', async () => {
-  // The theme registry of `@notesapp/ui` is the only place a colour value
+  // The theme registry of `@tidynotebook/ui` is the only place a colour value
   // may live (audit UI-48). The shell document takes its palette from the
   // build step, and the diagram frame receives one in its render request.
   for (const name of [
@@ -96,8 +96,8 @@ await test('no shipped document holds a colour value of its own', async () => {
     assert.deepEqual(found, [], `${name} holds a colour value`);
   }
   const html = await readFile(resolve(root, 'apps/web/index.html'), 'utf8');
-  assert.match(html, /__NOTESAPP_THEMES__/);
-  assert.match(html, /__NOTESAPP_THEME_COLOUR__/);
+  assert.match(html, /__TIDYNOTEBOOK_THEMES__/);
+  assert.match(html, /__TIDYNOTEBOOK_THEME_COLOUR__/);
 });
 
 await test('the shell document states the colour scheme of the first paint', async () => {
@@ -464,9 +464,9 @@ function firstPaint(
   const html = readFileSync(resolve(root, 'apps/web/index.html'), 'utf8');
   const script =
     [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].find((match) =>
-      match[1]?.includes('__NOTESAPP_THEMES__'),
+      match[1]?.includes('__TIDYNOTEBOOK_THEMES__'),
     )?.[1] ?? '';
-  assert.ok(script.includes('__NOTESAPP_THEMES__'));
+  assert.ok(script.includes('__TIDYNOTEBOOK_THEMES__'));
   const attributes = new Map<string, string>();
   const style = new Map<string, string>();
   const element = {
@@ -481,11 +481,14 @@ function firstPaint(
       },
     ),
   };
-  runInNewContext(script.replace('__NOTESAPP_THEMES__', themeRegistryData()), {
-    localStorage: { getItem: (key: string) => stored[key] ?? null },
-    window: { matchMedia: () => ({ matches: deviceDark }) },
-    document: { documentElement: element, querySelector: () => null },
-  });
+  runInNewContext(
+    script.replace('__TIDYNOTEBOOK_THEMES__', themeRegistryData()),
+    {
+      localStorage: { getItem: (key: string) => stored[key] ?? null },
+      window: { matchMedia: () => ({ matches: deviceDark }) },
+      document: { documentElement: element, querySelector: () => null },
+    },
+  );
   return { attributes, style };
 }
 

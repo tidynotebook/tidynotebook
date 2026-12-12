@@ -33,13 +33,13 @@ import {
   updateInstallation,
   updateLegalDocument,
   updateMailSettings,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   createApp,
   loadServerConfig,
   type ApplicationMail,
   type MailMessage,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 
 function responseOf(response: Response | undefined): Response {
@@ -61,7 +61,9 @@ function cookieHeader(values: readonly string[]): string {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-settings-test-'));
+const storageRoot = await mkdtemp(
+  join(tmpdir(), 'tidynotebook-settings-test-'),
+);
 // No published origin: the open policy needs none (record 0191).
 const environment = {
   TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',

@@ -26,16 +26,16 @@ import {
   listWorkspaces,
   registerAccount,
   takeDownReportedLink,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   createApp,
   loadServerConfig,
   publishedDocumentContentPolicy,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   openWorkspaceStore,
   createDocumentService,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import { firstSave } from './support/documents.ts';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 
@@ -54,7 +54,7 @@ function cookieHeader(values: readonly string[]): string {
 
 /** A built application with one stylesheet, one font and one script. */
 async function writeBuild(): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), 'notesapp-origin-web-'));
+  const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-origin-web-'));
   await mkdir(join(directory, 'assets'));
   await writeFile(
     join(directory, 'index.html'),
@@ -80,7 +80,7 @@ async function writeBuild(): Promise<string> {
 const application = 'http://127.0.0.1';
 const pages = 'http://pages.test';
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-origin-test-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-origin-test-'));
 const webDist = await writeBuild();
 const config = loadServerConfig({
   TIDYNOTEBOOK_ORIGIN: application,

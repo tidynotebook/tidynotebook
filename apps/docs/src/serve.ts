@@ -10,7 +10,7 @@
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
-import { adoptLegacyEnvironment } from '@notesapp/core';
+import { adoptLegacyEnvironment } from '@tidynotebook/core';
 import { defaultOutput } from './build.ts';
 import { readSiteSettings } from './site.ts';
 

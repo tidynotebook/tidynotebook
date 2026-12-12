@@ -152,7 +152,7 @@ export function envelopeTarget(dsn: string): {
   const project = parsed.pathname.slice(1);
   return {
     url: `${parsed.origin}/api/${project}/envelope/`,
-    auth: `Sentry sentry_version=7, sentry_key=${parsed.username}, sentry_client=notesapp-ingest/1`,
+    auth: `Sentry sentry_version=7, sentry_key=${parsed.username}, sentry_client=tidynotebook-ingest/1`,
   };
 }
 

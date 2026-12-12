@@ -1,5 +1,5 @@
 /**
- * Installed application lifecycle of notesapp.
+ * Installed application lifecycle of Tidy Notebook.
  *
  * This module owns the rules that the design states for the PWA lifecycle
  * and for access changes. It performs no network traffic itself except
@@ -20,15 +20,15 @@
 import {
   blockedUpgradeInstructions,
   isBlockedUpgradeError,
-} from '@notesapp/storage-browser';
+} from '@tidynotebook/storage-browser';
 import {
   isLocalStorageError,
   type LocalStore,
   type RecoveryReason,
   type RecoveryRecord,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import type { PersistenceRequest } from './persistence.ts';
-import { productName } from '@notesapp/core';
+import { productName } from '@tidynotebook/core';
 
 /** What offline launch of one workspace needs. */
 export type OfflineReadiness = {

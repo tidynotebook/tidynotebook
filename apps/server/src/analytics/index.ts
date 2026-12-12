@@ -1,5 +1,5 @@
 /** Builds the analytics recorder that the configuration names. */
-import type { Logger } from '@notesapp/logging';
+import type { Logger } from '@tidynotebook/logging';
 import type { AnalyticsConfig } from './config.ts';
 import {
   analyticsOffRecorder,

@@ -11,13 +11,13 @@
  * travels in a command argument and it is never written to standard output.
  */
 import process from 'node:process';
-import { adoptLegacyEnvironment } from '@notesapp/core';
+import { adoptLegacyEnvironment } from '@tidynotebook/core';
 import {
   createDocumentService,
   openCoordination,
   openIdentityStore,
   openWorkspaceStore,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import type { ServerConfig } from '../config.ts';
 import { createAuth, type AuthHandle } from '../auth/better-auth.ts';
 import { registerIdentity } from '../auth/registration.ts';

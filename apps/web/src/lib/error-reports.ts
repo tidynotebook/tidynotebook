@@ -18,8 +18,8 @@ import {
   createIngestTransport,
   flushWhenHidden,
   getSetupStatus,
-} from '@notesapp/api-client';
-import { generateUUID } from '@notesapp/core';
+} from '@tidynotebook/api-client';
+import { generateUUID } from '@tidynotebook/core';
 import {
   BrowserClient,
   captureException,

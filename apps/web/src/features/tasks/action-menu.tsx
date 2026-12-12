@@ -1,5 +1,5 @@
-import type { Task } from '@notesapp/core';
-import { Menu, MoreIcon } from '@notesapp/ui';
+import type { Task } from '@tidynotebook/core';
+import { Menu, MoreIcon } from '@tidynotebook/ui';
 import { copyText } from '../../platform.ts';
 
 export function taskPath(workspaceId: string, list: string, taskId: string) {

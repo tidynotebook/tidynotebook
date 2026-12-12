@@ -1,5 +1,5 @@
-import { signOut as signOutRequest } from '@notesapp/api-client';
-import type { LocalStore } from '@notesapp/sync';
+import { signOut as signOutRequest } from '@tidynotebook/api-client';
+import type { LocalStore } from '@tidynotebook/sync';
 import { forgetPushChannel } from './push.ts';
 
 /** Why a sign-out cannot continue yet. */

@@ -3,7 +3,7 @@
   "compilerOptions": {
     "types": [],
     "paths": {
-      "@notesapp/core": ["../../packages/core/dist/index.d.ts"]
+      "@tidynotebook/core": ["../../packages/core/dist/index.d.ts"]
     }
   },
   "include": ["fixture.ts"],

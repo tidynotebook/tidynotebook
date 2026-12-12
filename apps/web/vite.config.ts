@@ -17,8 +17,8 @@ import {
 } from './src/pwa/icons.ts';
 import { precacheWorker } from './src/pwa/precache.ts';
 import { debugIds } from './src/debug-ids.ts';
-import { productName, productShortName } from '@notesapp/core';
-import { defaultThemeFor } from '@notesapp/ui';
+import { productName, productShortName } from '@tidynotebook/core';
+import { defaultThemeFor } from '@tidynotebook/ui';
 import { devicePaletteCss, themeRegistryData } from './src/lib/first-paint.ts';
 import { startFailureMarkup, startLoadingMarkup } from './src/start-failure.ts';
 import { preloadOnlyUncontrolled } from './src/pwa/module-preload.ts';
@@ -75,27 +75,27 @@ const entryModule = '/src/main.tsx';
 const framePath = 'src/diagram/frame.html';
 
 /** The placeholder that the theme data replaces inside the shell document. */
-const themePlaceholder = '__NOTESAPP_THEMES__';
+const themePlaceholder = '__TIDYNOTEBOOK_THEMES__';
 
 /** The placeholder of the product name in the title and the description. */
-const productNamePlaceholder = '__NOTESAPP_PRODUCT_NAME__';
+const productNamePlaceholder = '__TIDYNOTEBOOK_PRODUCT_NAME__';
 
 /** The placeholder of the first browser interface colour of the shell. */
-const themeColourPlaceholder = '__NOTESAPP_THEME_COLOUR__';
+const themeColourPlaceholder = '__TIDYNOTEBOOK_THEME_COLOUR__';
 
 /** The served name of the installed application manifest. */
 const manifestPath = 'manifest.webmanifest';
 
 /** The placeholder that the icon links of the shell replace. */
-const iconLinkPlaceholder = '__NOTESAPP_ICON_LINKS__';
+const iconLinkPlaceholder = '__TIDYNOTEBOOK_ICON_LINKS__';
 
 /**
  * The placeholders of the two screens of a start that failed before the
  * first render (record 0161, `src/start-failure.ts`).
  */
 const startFailurePlaceholders = {
-  load: '__NOTESAPP_START_FAILURE_LOAD__',
-  stop: '__NOTESAPP_START_FAILURE_STOP__',
+  load: '__TIDYNOTEBOOK_FAILURE_LOAD__',
+  stop: '__TIDYNOTEBOOK_FAILURE_STOP__',
 } as const;
 
 /** One icon of the installed application manifest. */
@@ -174,7 +174,7 @@ const applicationStylesheet = resolve(import.meta.dirname, 'src/tailwind.css');
  */
 function devicePalette(): Plugin {
   return {
-    name: 'notesapp-device-palette',
+    name: 'tidynotebook-device-palette',
     enforce: 'pre',
     transform(code: string, id: string): string | null {
       if (id.split('?')[0] !== applicationStylesheet) return null;
@@ -190,7 +190,7 @@ function devicePalette(): Plugin {
  */
 function entryPreload(): Plugin {
   return {
-    name: 'notesapp-entry-preload',
+    name: 'tidynotebook-entry-preload',
     transformIndexHtml: {
       order: 'post',
       handler: (html: string): string => preloadOnlyUncontrolled(html),
@@ -202,7 +202,7 @@ function entryPreload(): Plugin {
  * Emits every icon under a name that follows its bytes, and writes the
  * theme registry into the shell document and the manifest.
  *
- * The palette outputs are generated from `@notesapp/ui`, so a colour lives in
+ * The palette outputs are generated from `@tidynotebook/ui`, so a colour lives in
  * exactly one place: adding a theme changes one data file and nothing here
  * (audit UI-48). The icon addresses are generated from `appIcons`, so the
  * shell document and the manifest cannot name an icon the build does not
@@ -222,7 +222,7 @@ function themeAssets(directory: string): Plugin {
   let emits = false;
 
   return {
-    name: 'notesapp-theme-assets',
+    name: 'tidynotebook-theme-assets',
     configResolved(resolved): void {
       emits = resolved.command === 'build';
     },
@@ -256,7 +256,7 @@ function themeAssets(directory: string): Plugin {
             () => defaultThemeFor('dark').tokens.background,
           )
           .replace(iconLinkPlaceholder, () => iconLinkElements(addresses))
-          .replace('__NOTESAPP_START_LOADING__', () => startLoadingMarkup())
+          .replace('__TIDYNOTEBOOK_START_LOADING__', () => startLoadingMarkup())
           .replace(startFailurePlaceholders.load, () =>
             startFailureMarkup('load'),
           )
@@ -343,7 +343,7 @@ function themeAssets(directory: string): Plugin {
  */
 function diagramFrame(directory: string): Plugin {
   return {
-    name: 'notesapp-diagram-frame',
+    name: 'tidynotebook-diagram-frame',
     apply: 'build',
     async generateBundle(): Promise<void> {
       const result = await build({
@@ -419,7 +419,7 @@ export const publishedPageScriptName = 'published-page';
  */
 function publishedPageScript(directory: string): Plugin {
   return {
-    name: 'notesapp-published-page-script',
+    name: 'tidynotebook-published-page-script',
     apply: 'build',
     async generateBundle(): Promise<void> {
       const result = await build({
@@ -530,7 +530,7 @@ export default defineConfig(({ command }) => ({
   worker: {
     plugins: () => [
       {
-        name: 'notesapp-worker-markdown',
+        name: 'tidynotebook-worker-markdown',
         enforce: 'pre',
         resolveId(source, importer): string | undefined {
           if (source !== 'decode-named-character-reference' || !importer)

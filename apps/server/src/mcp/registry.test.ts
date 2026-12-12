@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compileSchema } from '@notesapp/api-contract';
+import { compileSchema } from '@tidynotebook/api-contract';
 import {
   checkToolRegistry,
   createMcpTools,

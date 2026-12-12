@@ -13,8 +13,8 @@ import {
   workspaceCollaboration,
   workspaceInvitationWrite,
   type Actor,
-} from '@notesapp/core';
-import { openIdentityStore } from '@notesapp/storage-server';
+} from '@tidynotebook/core';
+import { openIdentityStore } from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   memberActor,

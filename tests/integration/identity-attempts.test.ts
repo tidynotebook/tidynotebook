@@ -18,11 +18,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import test from 'node:test';
-import { configureClient, signInWithPassword } from '@notesapp/api-client';
+import { configureClient, signInWithPassword } from '@tidynotebook/api-client';
 import { createDisposableDatabase } from './support/database.ts';
 
 process.env['NODE_ENV'] = 'development';
-const { createApp, loadServerConfig } = await import('@notesapp/server');
+const { createApp, loadServerConfig } = await import('@tidynotebook/server');
 
 /** The HTTP response of a generated call, or a clear test failure. */
 function responseOf(response: Response | undefined): Response {
@@ -33,7 +33,7 @@ function responseOf(response: Response | undefined): Response {
 
 await test('two callers hold two attempt buckets outside production', async () => {
   const database = await createDisposableDatabase();
-  const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-attempts-'));
+  const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-attempts-'));
   const config = loadServerConfig({
     TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
     TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

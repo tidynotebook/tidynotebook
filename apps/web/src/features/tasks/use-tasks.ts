@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Task, TaskCompletion } from '@notesapp/core';
+import type { Task, TaskCompletion } from '@tidynotebook/core';
 import { useSession, useLocalStore, useWorkspaceRole } from '../../app.tsx';
 import { deadlineZone, useTaskDirectory } from './members.tsx';
 import { tasksWithPending, unappliedTaskChecks } from './pending.ts';

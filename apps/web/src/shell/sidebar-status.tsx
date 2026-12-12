@@ -6,7 +6,7 @@ import {
   DialogFooter,
   Region,
   focusOutlineInset,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 /** One short status line. Details retain the full save and connection messages. */
 import {
   lazy,

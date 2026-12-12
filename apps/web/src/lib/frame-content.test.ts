@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pageRowClassName } from '@notesapp/ui';
+import { pageRowClassName } from '@tidynotebook/ui';
 import {
   frameContentClassName,
   frameNoticeRowClassName,

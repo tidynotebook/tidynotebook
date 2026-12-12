@@ -25,7 +25,7 @@
  *
  * The ports are injected, so a unit test drives the store and the frames.
  */
-import type { Draft, LocalChange, QueueEntry } from '@notesapp/sync';
+import type { Draft, LocalChange, QueueEntry } from '@tidynotebook/sync';
 
 /** What the writes of one editor need. */
 export type NoteWorkPorts = {

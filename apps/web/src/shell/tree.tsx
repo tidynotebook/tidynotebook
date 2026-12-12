@@ -21,7 +21,7 @@ import {
   MoreIcon,
   type MenuAnchor,
   type MenuItem,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 /**
  * The tree of the sidebar: one list of rows with a selection (record 0164).
  *
@@ -57,7 +57,10 @@ import {
   type ReactNode,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { workspacePresenceColor, type PublicationScope } from '@notesapp/core';
+import {
+  workspacePresenceColor,
+  type PublicationScope,
+} from '@tidynotebook/core';
 
 import {
   useLocalStore,

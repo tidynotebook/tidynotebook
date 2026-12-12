@@ -1,4 +1,4 @@
-import { legacyWelcomeNotePath, welcomeNotePath } from '@notesapp/core';
+import { legacyWelcomeNotePath, welcomeNotePath } from '@tidynotebook/core';
 import type { NoteSummary } from './note-list.ts';
 
 export function hasOnlyWelcomeNote(notes: readonly NoteSummary[]): boolean {

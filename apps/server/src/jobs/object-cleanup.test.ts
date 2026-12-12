@@ -10,7 +10,7 @@ import {
   type ObjectStore,
   type PendingUpload,
   type StoredObject,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import { randomUUID } from 'node:crypto';
 import fs, { mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
@@ -28,7 +28,9 @@ import {
 const day = 24 * 60 * 60 * 1000;
 
 await test('shutdown returns while a scratch directory read is stalled', async (t) => {
-  const scratch = await mkdtemp(join(tmpdir(), 'notesapp-cleanup-stalled-'));
+  const scratch = await mkdtemp(
+    join(tmpdir(), 'tidynotebook-cleanup-stalled-'),
+  );
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const reading = fs.readdir;
@@ -125,7 +127,10 @@ await test('the cleanup removes what waits under staging for more than a day', a
     { key: 'staging/imports/fresh.zip', startedAt: fresh },
   ];
   const { store } = memoryStore(objects, uploads);
-  const run = createObjectCleanup(store, join(tmpdir(), 'notesapp-no-folder'));
+  const run = createObjectCleanup(
+    store,
+    join(tmpdir(), 'tidynotebook-no-folder'),
+  );
   assert.deepEqual(await run(now), { objects: 1, uploads: 1, files: 0 });
   assert.deepEqual(
     objects.map((item) => item.key),
@@ -139,7 +144,10 @@ await test('the cleanup removes what waits under staging for more than a day', a
 
 await test('one process lists the store once a day, though the run is hourly', async () => {
   const { store, lists } = memoryStore([], []);
-  const run = createObjectCleanup(store, join(tmpdir(), 'notesapp-no-folder'));
+  const run = createObjectCleanup(
+    store,
+    join(tmpdir(), 'tidynotebook-no-folder'),
+  );
   const start = new Date('2026-10-04T00:00:00Z');
   assert.notEqual(await run(start), null);
   assert.equal(lists(), 1);
@@ -199,7 +207,7 @@ await test('scheduled multipart recovery scans one page per run and resumes from
         };
       },
     },
-    join(tmpdir(), 'notesapp-no-folder'),
+    join(tmpdir(), 'tidynotebook-no-folder'),
     {
       dueArchiveDeletes: async () => [],
       withArchiveDeleteClaim: async () => assert.fail('No deletes are due.'),
@@ -276,26 +284,30 @@ await test('the intake sweep sends one record of a workspace at a time', async (
   let open = 0;
   let mostOpen = 0;
   const recorded: string[] = [];
-  const run = createObjectCleanup(store, join(tmpdir(), 'notesapp-no-folder'), {
-    async queueExpiredArchiveIntakes(entries) {
-      open += 1;
-      mostOpen = Math.max(mostOpen, open);
-      await nextTurn();
-      recorded.push(...entries.map((entry) => entry.importId));
-      open -= 1;
-      return [];
+  const run = createObjectCleanup(
+    store,
+    join(tmpdir(), 'tidynotebook-no-folder'),
+    {
+      async queueExpiredArchiveIntakes(entries) {
+        open += 1;
+        mostOpen = Math.max(mostOpen, open);
+        await nextTurn();
+        recorded.push(...entries.map((entry) => entry.importId));
+        open -= 1;
+        return [];
+      },
+      dueArchiveDeletes: async () => [],
+      withArchiveDeleteClaim: (key, signal, run) =>
+        run({
+          key,
+          owner: 'test',
+          signal,
+          assertHeld: () => signal.throwIfAborted(),
+        }),
+      finishArchiveDelete: async () => undefined,
+      retryArchiveDelete: async () => undefined,
     },
-    dueArchiveDeletes: async () => [],
-    withArchiveDeleteClaim: (key, signal, run) =>
-      run({
-        key,
-        owner: 'test',
-        signal,
-        assertHeld: () => signal.throwIfAborted(),
-      }),
-    finishArchiveDelete: async () => undefined,
-    retryArchiveDelete: async () => undefined,
-  });
+  );
   try {
     await run(now);
     assert.deepEqual(recorded.toSorted(), ids.toSorted());
@@ -322,7 +334,7 @@ await test('the intake sweep queues entries read before a listing failure', asyn
   const report = t.mock.fn();
   const run = createObjectCleanup(
     store,
-    join(tmpdir(), 'notesapp-no-folder'),
+    join(tmpdir(), 'tidynotebook-no-folder'),
     {
       queueExpiredArchiveIntakes: async (entries) => {
         queued.push(...entries);
@@ -379,7 +391,7 @@ await test(
     const queued: string[] = [];
     const run = createObjectCleanup(
       store,
-      join(tmpdir(), 'notesapp-no-folder'),
+      join(tmpdir(), 'tidynotebook-no-folder'),
       {
         async queueExpiredArchiveIntakes(entries) {
           queued.push(...entries.map((entry) => entry.importId));
@@ -456,7 +468,7 @@ await test(
     );
     const run = createObjectCleanup(
       store,
-      join(tmpdir(), 'notesapp-no-folder'),
+      join(tmpdir(), 'tidynotebook-no-folder'),
       {
         async queueExpiredArchiveIntakes(entries) {
           if (entries.some((entry) => entry.activityReadFailed))
@@ -498,7 +510,7 @@ await test('the cleanup removes the files that a stopped request left behind', a
   // moves it into place, a request inspects an upload there, and the file
   // store staged an upload there before the record. A process that stopped
   // in the middle left such a file for ever.
-  const scratch = await mkdtemp(join(tmpdir(), 'notesapp-scratch-'));
+  const scratch = await mkdtemp(join(tmpdir(), 'tidynotebook-scratch-'));
   try {
     const now = new Date();
     const old = new Date(now.getTime() - day - 60_000);

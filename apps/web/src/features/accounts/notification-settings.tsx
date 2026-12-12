@@ -7,7 +7,7 @@ import {
   updateNotificationChannel,
   updatePreferences,
   type NotificationChannel,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   BellIcon,
   Button,
@@ -21,7 +21,7 @@ import {
   Stack,
   Switch,
   SectionAddAction,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { useSession } from '../../app.tsx';
 import { relativeTime } from '../../lib/relative-time.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
@@ -37,7 +37,7 @@ import {
   setChannelAttention,
   startChannelRead,
 } from '../../pwa/channel-attention.ts';
-import { notificationService, notificationServices } from '@notesapp/core';
+import { notificationService, notificationServices } from '@tidynotebook/core';
 import {
   ServiceChannelSettings,
   serviceTestSent,

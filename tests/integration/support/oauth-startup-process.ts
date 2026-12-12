@@ -1,6 +1,10 @@
 /** A separate process for the OAuth startup races. */
 import process from 'node:process';
-import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
+import {
+  bootstrapOwner,
+  createApp,
+  loadServerConfig,
+} from '@tidynotebook/server';
 
 const mode = process.argv[2];
 if (mode !== 'app' && mode !== 'bootstrap')

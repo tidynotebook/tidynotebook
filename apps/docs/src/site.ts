@@ -5,13 +5,13 @@
  * served from is a fact of the build and not of a server. Two settings carry
  * it: the base path that every address of the site starts with, and the
  * origin that a sitemap, a canonical link and the files for agents name in
- * full. The same build serves `https://docs.example.test/notesapp/` and a folder on
+ * full. The same build serves `https://docs.example.test/tidynotebook/` and a folder on
  * a laptop.
  */
 
 /**
  * The name of the product, as every page names it. This package reads no
- * `@notesapp/core`, so `tools/product-name.test.mjs` holds this copy to
+ * `@tidynotebook/core`, so `tools/product-name.test.mjs` holds this copy to
  * `productName` of `packages/core/src/product.ts` (record 0187).
  */
 export const productName = 'Tidy Notebook';
@@ -36,7 +36,7 @@ export const repositoryBranch = 'main';
 
 /** The settings of one build. */
 export type SiteSettings = {
-  /** The path that every address starts and ends with, for example `/notesapp/`. */
+  /** The path that every address starts and ends with, for example `/tidynotebook/`. */
   readonly base: string;
   /** The origin of the site with no path, or `null` when it is not known. */
   readonly origin: string | null;
@@ -55,8 +55,8 @@ const segment = /^[A-Za-z0-9._-]+$/;
  * Reads the settings of a build from its environment.
  *
  * An empty base serves the site at the root. A base names its segments with
- * no `..` and no query, and it gains its two slashes here, so `notesapp`,
- * `/notesapp` and `/notesapp/` are one setting. An origin is an `https`
+ * no `..` and no query, and it gains its two slashes here, so `tidynotebook`,
+ * `/tidynotebook` and `/tidynotebook/` are one setting. An origin is an `https`
  * address with no path, or an `http` address of the loopback host. A value
  * that breaks a rule stops the build with a message that names the variable.
  */
@@ -68,7 +68,7 @@ export function readSiteSettings(
   for (const part of parts)
     if (!segment.test(part) || part === '.' || part === '..')
       throw new Error(
-        `${settingNames.base} must be a path such as /notesapp/. "${rawBase}" holds "${part}".`,
+        `${settingNames.base} must be a path such as /tidynotebook/. "${rawBase}" holds "${part}".`,
       );
   const base = parts.length === 0 ? '/' : `/${parts.join('/')}/`;
   const rawOrigin = (environment[settingNames.origin] ?? '').trim();

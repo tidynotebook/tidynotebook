@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { compileSchema } from '@notesapp/api-contract';
+import { compileSchema } from '@tidynotebook/api-contract';
 import {
   idSchema,
   objectSchema,

@@ -7,7 +7,7 @@ import {
   DialogFooter,
   Notice,
   TextField,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 /**
  * The folder dialogs: new folder and move to folder.
  *
@@ -23,7 +23,7 @@ import {
  * folder that this device remembers until a note is made or moved into it,
  * so making a folder never makes a note.
  *
- * Every field here is the one `TextField` of `@notesapp/ui` and every folder
+ * Every field here is the one `TextField` of `@tidynotebook/ui` and every folder
  * choice is the one tree of `folder-tree-picker.tsx`, so no dialog of this
  * feature writes
  * the classes of a control (decision 0065). Each dialog is a form, so Enter
@@ -36,7 +36,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { LocalStore } from '@notesapp/sync';
+import type { LocalStore } from '@tidynotebook/sync';
 
 import { FolderField, FolderTreePicker } from './folder-tree-picker.tsx';
 import { applyMoves } from './apply-moves.ts';

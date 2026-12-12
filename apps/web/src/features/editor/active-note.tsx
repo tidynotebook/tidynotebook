@@ -22,7 +22,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { EditorView } from '@notesapp/editor';
+import { EditorView } from '@tidynotebook/editor';
 import {
   activeNoteAnchor,
   emptyActiveNote,

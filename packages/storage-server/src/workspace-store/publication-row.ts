@@ -13,8 +13,8 @@
  * no token digest and no password digest, so the parsed record cannot carry
  * one either.
  */
-import { OperationalError, folderScopePrefix } from '@notesapp/core';
-import type { PublicationScope, PublishedLink } from '@notesapp/core';
+import { OperationalError, folderScopePrefix } from '@tidynotebook/core';
+import type { PublicationScope, PublishedLink } from '@tidynotebook/core';
 
 /** A stored secret is a SHA-256 in lower case hexadecimal. */
 const secretDigestPattern = /^[0-9a-f]{64}$/;

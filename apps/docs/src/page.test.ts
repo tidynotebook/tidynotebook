@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buttonClassName, rowClassName } from '@notesapp/ui';
+import { buttonClassName, rowClassName } from '@tidynotebook/ui';
 import { readGuideIndex, readGuidePage } from './guide.ts';
 import {
   escapeAttribute,
@@ -35,19 +35,19 @@ const page = readGuidePage(
   ].join('\n'),
 );
 const assets = {
-  stylesheets: ['/notesapp/assets/main.css'],
-  script: '/notesapp/assets/docs.js',
-  icon: '/notesapp/assets/icon.svg',
+  stylesheets: ['/tidynotebook/assets/main.css'],
+  script: '/tidynotebook/assets/docs.js',
+  icon: '/tidynotebook/assets/icon.svg',
 };
 const view: PageView = {
-  settings: { base: '/notesapp/', origin: 'https://docs.example.test' },
+  settings: { base: '/tidynotebook/', origin: 'https://docs.example.test' },
   assets,
   groups,
   page,
   group: 'Hosting a server',
   html: '<h1 id="user-content-self-hosting">Self-hosting</h1>',
   markdown: '# Self-hosting\n\nA </template> and <b>.\n',
-  previous: { title: 'Quick start', href: '/notesapp/quickstart/' },
+  previous: { title: 'Quick start', href: '/tidynotebook/quickstart/' },
   next: null,
 };
 
@@ -92,23 +92,23 @@ await test('a page states its title, its reader and its alternates', () => {
   );
   assert.match(
     html,
-    /<link rel="canonical" href="https:\/\/docs\.example\.test\/notesapp\/self-hosting\/">/,
+    /<link rel="canonical" href="https:\/\/docs\.example\.test\/tidynotebook\/self-hosting\/">/,
   );
   assert.match(
     html,
-    /<link rel="alternate" type="text\/markdown" title="View as Markdown" href="\/notesapp\/self-hosting\.md">/,
+    /<link rel="alternate" type="text\/markdown" title="View as Markdown" href="\/tidynotebook\/self-hosting\.md">/,
   );
   assert.match(
     html,
-    /href="https:\/\/docs\.example\.test\/notesapp\/llms\.txt"/,
+    /href="https:\/\/docs\.example\.test\/tidynotebook\/llms\.txt"/,
   );
   assert.match(
     html,
-    /<link rel="stylesheet" href="\/notesapp\/assets\/main\.css">/,
+    /<link rel="stylesheet" href="\/tidynotebook\/assets\/main\.css">/,
   );
   assert.match(
     html,
-    /<script type="module" src="\/notesapp\/assets\/docs\.js"><\/script>/,
+    /<script type="module" src="\/tidynotebook\/assets\/docs\.js"><\/script>/,
   );
 });
 
@@ -123,10 +123,10 @@ await test('the contents mark the open page with the recipe of a row', () => {
   const current = rowClassName({ current: true, className: 'w-full' });
   assert.ok(
     html.includes(
-      `<a class="${current}" href="/notesapp/self-hosting/" aria-current="page">`,
+      `<a class="${current}" href="/tidynotebook/self-hosting/" aria-current="page">`,
     ),
   );
-  assert.ok(html.includes('href="/notesapp/quickstart/"'));
+  assert.ok(html.includes('href="/tidynotebook/quickstart/"'));
   assert.equal(html.match(/aria-current="page"/g)?.length, 1);
 });
 
@@ -150,7 +150,7 @@ await test('a page of one heading lists no outline', () => {
 await test('the pager links the pages next to this one', () => {
   const html = pageDocument(view);
   assert.match(html, /<nav class="[^"]*" aria-label="More pages">/);
-  assert.ok(html.includes('href="/notesapp/quickstart/"'));
+  assert.ok(html.includes('href="/tidynotebook/quickstart/"'));
   assert.doesNotMatch(html, />Next</);
   const alone = pageDocument({ ...view, previous: null });
   assert.doesNotMatch(alone, /aria-label="More pages"/);
@@ -197,7 +197,7 @@ await test('the missing page names what is missing and offers one action', () =>
   assert.match(html, /<meta name="robots" content="noindex">/);
   const primary = buttonClassName({ variant: 'primary' });
   assert.equal(html.split(`class="${primary}"`).length - 1, 1);
-  assert.match(html, /href="\/notesapp\/">Open the overview<\/a>/);
+  assert.match(html, /href="\/tidynotebook\/">Open the overview<\/a>/);
   assert.doesNotMatch(html, /aria-current="page"/);
 });
 
@@ -211,7 +211,7 @@ await test('docs uses the shared footer below its page resources and frame', () 
     html.includes('Open source. Write in Markdown. Export your notes.'),
   );
   const footer = html.slice(html.indexOf('<footer'));
-  assert.ok(footer.includes('src="/notesapp/assets/icon.svg"'));
+  assert.ok(footer.includes('src="/tidynotebook/assets/icon.svg"'));
   assert.ok(html.includes('href="https://tidynotebook.com/privacy"'));
 });
 

@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorState } from '@codemirror/state';
-import { withinParseLimits } from '@notesapp/markdown';
+import { withinParseLimits } from '@tidynotebook/markdown';
 import { gatedMarkdown, markdownGrammarOn } from './grammar-gate.ts';
 import { noteMarkdown, parsedWhole } from './language.ts';
 import { outlineOf } from './outline.ts';

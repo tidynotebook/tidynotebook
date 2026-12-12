@@ -12,7 +12,7 @@ import {
   Notice,
   ReadOnlyField,
   TextField,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 /**
  * The page that accepts an invitation (record 0108).
@@ -34,7 +34,7 @@ import {
   registerAccount,
   type LegalDocuments,
   type WorkspaceInviteRole,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 
 import { problemMessage, useSession } from '../../app.tsx';
 import { invitationTokenOf } from '../../lib/accounts.ts';

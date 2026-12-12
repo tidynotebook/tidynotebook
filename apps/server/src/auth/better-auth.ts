@@ -26,7 +26,7 @@
  *     on. The library reads no forwarded header of the caller. See
  *     [decision 0043](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0043-one-decider-of-the-client-address.md).
  *   * Password hashing and token lifetime owned by Better Auth. The bounds of
- *     a new password come from `passwordBounds` of `@notesapp/core`, and a
+ *     a new password come from `passwordBounds` of `@tidynotebook/core`, and a
  *     new password is checked against the range service of Have I Been
  *     Pwned, which accepts it when the service does not answer (record 0116).
  *   * SMTP password recovery when a transport is configured, and the operator
@@ -66,7 +66,7 @@ import {
   normalizeEmail,
   passwordBounds,
   productName,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { checkBreach, type RangeQuery } from './breach-check.ts';
 import type { TurnstileVerify } from './turnstile.ts';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
@@ -105,7 +105,7 @@ import {
   openPool,
   openCoordination,
   poolSizes,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import type { ServerConfig } from '../config.ts';
 import type { ProblemCode } from '../plugins/problem.ts';
 import {
@@ -879,6 +879,8 @@ function buildAuth(
       // it needs no proxy list of its own. Decision 0043 holds the rule.
       ipAddress: { ipAddressHeaders: ['x-forwarded-for'] },
       useSecureCookies: secure,
+      // The cookie names keep the old code name, so a rename would sign every
+      // browser out.
       cookiePrefix: 'notesapp',
       cookies: { session_token: { name: 'notesapp_session' } },
       defaultCookieAttributes: {
@@ -892,7 +894,7 @@ function buildAuth(
 }
 
 /** The configured Better Auth instance of this deployment. */
-export type NotesappAuth = ReturnType<typeof buildAuth>;
+export type TidyNotebookAuth = ReturnType<typeof buildAuth>;
 
 /**
  * Whether the breach service lists a new password (record 0116).
@@ -923,7 +925,7 @@ export function breachGuard(
 /** One Better Auth instance and the pool it owns. */
 export type AuthHandle = {
   /** The configured instance. */
-  readonly auth: NotesappAuth;
+  readonly auth: TidyNotebookAuth;
   /** Whether the breach service lists a new password. See `breachGuard`. */
   readonly breached: (password: string) => Promise<boolean>;
   /**
@@ -1011,7 +1013,7 @@ export async function createAuth(
  */
 export function createAuthPool(config: ServerConfig): pg.Pool {
   // The bound of every pool of this server, stated once in
-  // `@notesapp/storage-server`. A pool with no bound waits without end.
+  // `@tidynotebook/storage-server`. A pool with no bound waits without end.
   return openPool({
     connectionString: config.authDatabaseUrl,
     poolName: 'auth',
@@ -1195,7 +1197,7 @@ function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
  */
 export function createAuthProtocol(
   config: ServerConfig,
-  auth: NotesappAuth,
+  auth: TidyNotebookAuth,
   /**
    * Runs before the library and refuses a request by throwing, for example
    * the change of a profile of a locked account (record 0201). A composition

@@ -10,8 +10,8 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { operations, responseMediaTypes } from '@notesapp/api-contract';
-import { usageGateOf, usageGates } from '@notesapp/core';
+import { operations, responseMediaTypes } from '@tidynotebook/api-contract';
+import { usageGateOf, usageGates } from '@tidynotebook/core';
 
 /** The media types of an answer that carries stored bytes. */
 const downloadMediaTypes = new Set([

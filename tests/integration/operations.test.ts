@@ -33,12 +33,12 @@ import {
   storageProbe,
   type ReadinessCheck,
   type ReadinessProbe,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   createDocumentService,
   openFileObjectStore,
   openWorkspaceStore,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   memberActor,
@@ -55,7 +55,7 @@ import {
 } from './support/server.ts';
 
 await test('the root address and the API address give the same answer', async () => {
-  const tempDir = await mkdtemp(join(tmpdir(), 'notesapp-ops-health-'));
+  const tempDir = await mkdtemp(join(tmpdir(), 'tidynotebook-ops-health-'));
   try {
     const config = loadServerConfig(testEnvironment(tempDir));
     const app = await createAppWithHandlers(config, {
@@ -90,7 +90,7 @@ await test('the root address and the API address give the same answer', async ()
 });
 
 await test('readiness reports degraded when a probe fails', async () => {
-  const tempDir = await mkdtemp(join(tmpdir(), 'notesapp-ops-ready-'));
+  const tempDir = await mkdtemp(join(tmpdir(), 'tidynotebook-ops-ready-'));
   try {
     const config = loadServerConfig(testEnvironment(tempDir));
 
@@ -127,7 +127,7 @@ await test('readiness reports degraded when a probe fails', async () => {
 });
 
 await test('storage probe detects missing or unwritable directory', async () => {
-  const missingDir = join(tmpdir(), `notesapp-nonexistent-${Date.now()}`);
+  const missingDir = join(tmpdir(), `tidynotebook-nonexistent-${Date.now()}`);
   const probe = storageProbe(missingDir, openFileObjectStore(missingDir));
   const result = await probe();
   assert.equal(result.name, 'storage');
@@ -287,7 +287,7 @@ await test('PostgreSQL cancels a slow readiness statement', async () => {
 });
 
 await test('protected configuration files load without exposing their values', async () => {
-  const tempDir = await mkdtemp(join(tmpdir(), 'notesapp-ops-config-'));
+  const tempDir = await mkdtemp(join(tmpdir(), 'tidynotebook-ops-config-'));
   try {
     const secretFile = join(tempDir, 'auth-secret');
     writeFileSync(secretFile, 'a-protected-secret-with-at-least-32-characters');
@@ -319,7 +319,7 @@ await test('the request log redacts query strings', () => {
 });
 
 await test('no metrics route is served', async () => {
-  const tempDir = await mkdtemp(join(tmpdir(), 'notesapp-ops-metrics-'));
+  const tempDir = await mkdtemp(join(tmpdir(), 'tidynotebook-ops-metrics-'));
   try {
     const config = loadServerConfig(testEnvironment(tempDir));
     const app = await createAppWithHandlers(config, {
@@ -343,7 +343,7 @@ await test('no metrics route is served', async () => {
 });
 
 await test('host encryption verification script', async () => {
-  const tempDir = await mkdtemp(join(tmpdir(), 'notesapp-ops-encrypt-'));
+  const tempDir = await mkdtemp(join(tmpdir(), 'tidynotebook-ops-encrypt-'));
   try {
     const scriptPath = join(process.cwd(), 'tools/ops/check-host.sh');
 
@@ -406,10 +406,16 @@ for (const backend of [
   's3-to-filesystem',
 ])
   await test(`${backend} backup and restore round-trip a note with its history and attachments`, async () => {
-    const sourceStorage = await mkdtemp(join(tmpdir(), 'notesapp-backup-src-'));
-    const targetStorage = await mkdtemp(join(tmpdir(), 'notesapp-backup-tgt-'));
-    const backupRoot = await mkdtemp(join(tmpdir(), 'notesapp-backups-'));
-    const configRoot = await mkdtemp(join(tmpdir(), 'notesapp-backup-config-'));
+    const sourceStorage = await mkdtemp(
+      join(tmpdir(), 'tidynotebook-backup-src-'),
+    );
+    const targetStorage = await mkdtemp(
+      join(tmpdir(), 'tidynotebook-backup-tgt-'),
+    );
+    const backupRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-backups-'));
+    const configRoot = await mkdtemp(
+      join(tmpdir(), 'tidynotebook-backup-config-'),
+    );
 
     let sourceDb: TestDatabase | null = null;
     let targetDb: TestDatabase | null = null;

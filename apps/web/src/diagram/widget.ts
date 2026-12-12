@@ -1,5 +1,5 @@
 /** Readable inline diagrams and one action to inspect the full vector drawing. */
-import { buttonClassName, diagramBlockClasses } from '@notesapp/ui';
+import { buttonClassName, diagramBlockClasses } from '@tidynotebook/ui';
 import {
   createDiagramFrame,
   diagramLimits,

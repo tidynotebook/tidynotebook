@@ -8,8 +8,8 @@
  */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { configureClient, getAccount } from '@notesapp/api-client';
-import { installTooltips, trackFocusInput } from '@notesapp/ui';
+import { configureClient, getAccount } from '@tidynotebook/api-client';
+import { installTooltips, trackFocusInput } from '@tidynotebook/ui';
 import { AppProviders } from './app.tsx';
 import { AppRouter } from './router.tsx';
 import { registerServiceWorker } from './pwa/lifecycle.ts';

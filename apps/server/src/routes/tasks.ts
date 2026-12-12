@@ -2,7 +2,7 @@ import type { FastifyRequest } from 'fastify';
 import {
   requestValidator,
   validateLegacyTaskReorder,
-} from '@notesapp/api-contract';
+} from '@tidynotebook/api-contract';
 import {
   requestDigest,
   isTaskListSort,
@@ -12,7 +12,7 @@ import {
   type TaskListQuery,
   type TaskWrite,
   type WorkspaceStore,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { requireActor } from '../auth/actor.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import {

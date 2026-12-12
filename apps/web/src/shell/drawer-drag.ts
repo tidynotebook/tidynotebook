@@ -1,5 +1,5 @@
 /** Direct horizontal close gesture for the phone navigation drawer. */
-import { panelMotion } from '@notesapp/ui';
+import { panelMotion } from '@tidynotebook/ui';
 
 export function followDrawerDrag(
   panel: HTMLElement,

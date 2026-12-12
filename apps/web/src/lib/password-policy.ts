@@ -3,7 +3,7 @@
  *
  * Every screen that sets a new password reads the rule here: first-run
  * setup, an accepted invitation, and the publish dialog, which guards a
- * published link. The bounds come from `passwordBounds` of `@notesapp/core`,
+ * published link. The bounds come from `passwordBounds` of `@tidynotebook/core`,
  * which the server and the contract state too (record 0116).
  *
  * The rule is stated under a field from the start, and the refusal names the
@@ -13,7 +13,7 @@
 import {
   passwordBounds,
   passwordProblem as boundsProblem,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 
 /** The shortest password that the server accepts. */
 export const minPasswordLength: number = passwordBounds.minLength;

@@ -1,7 +1,7 @@
 /** The words of a failed local write on the open note. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { LocalStorageErrorKind } from '@notesapp/sync';
+import type { LocalStorageErrorKind } from '@tidynotebook/sync';
 import { localWriteFailed, localWriteFailureMessage } from './local-write.ts';
 
 const failures: readonly LocalStorageErrorKind[] = [

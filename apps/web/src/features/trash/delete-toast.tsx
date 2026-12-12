@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { Button, Toast } from '@notesapp/ui';
+import { Button, Toast } from '@tidynotebook/ui';
 import { useLocalStore, useRequestSync } from '../../app.tsx';
 import { restoreNote, type DeleteNotice } from './trash.tsx';
 

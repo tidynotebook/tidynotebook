@@ -18,8 +18,8 @@
  * changed: the parse reads the whole note, and a pause after each key on a
  * long note paid for it.
  */
-import { extractAttachmentRefs } from '@notesapp/markdown';
-import type { LocalFileSummary } from '@notesapp/sync';
+import { extractAttachmentRefs } from '@tidynotebook/markdown';
+import type { LocalFileSummary } from '@tidynotebook/sync';
 
 /** One object URL that the reader holds. */
 export type OwnedUrl = { readonly url: string; readonly dispose: () => void };

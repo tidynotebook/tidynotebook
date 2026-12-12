@@ -18,7 +18,7 @@
  */
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { productName } from '@notesapp/core';
+import { productName } from '@tidynotebook/core';
 import { escapeAttribute } from './routes/published-document.ts';
 
 /** The fixed description of the product, which every preview shows. */
@@ -45,7 +45,7 @@ export const linkPreviewCardFile = /^social-card-[A-Za-z0-9_-]{8}\.png$/;
  *
  * It is a comment, so a shell that a server never filled shows nothing.
  */
-export const linkPreviewPlaceholder = '<!-- __NOTESAPP_LINK_PREVIEW__ -->';
+export const linkPreviewPlaceholder = '<!-- __TIDYNOTEBOOK_LINK_PREVIEW__ -->';
 
 /**
  * The address of the card of one build, from the root of the origin, or

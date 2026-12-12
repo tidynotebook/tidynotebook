@@ -24,7 +24,7 @@ import {
   SearchIcon,
   TaskListIcon,
   useCommandSheet,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 /**
  * The one command palette of the application.
@@ -73,9 +73,9 @@ import {
   type ReactNode,
 } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { searchFiles as searchRemote } from '@notesapp/api-client';
-import { countBucket } from '@notesapp/core';
-import type { LocalStore } from '@notesapp/sync';
+import { searchFiles as searchRemote } from '@tidynotebook/api-client';
+import { countBucket } from '@tidynotebook/core';
+import type { LocalStore } from '@tidynotebook/sync';
 
 import { actionIcon, emptyStateIcon } from './action-icons.tsx';
 import { KeyHint } from './key-hint.tsx';

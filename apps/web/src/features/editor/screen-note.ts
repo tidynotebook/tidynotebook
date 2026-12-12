@@ -19,8 +19,8 @@
  * mount holds one note, and its clean up releases that one note.
  */
 import { useRef } from 'react';
-import { openBoundNote, type BoundNote } from '@notesapp/editor';
-import type { NoteDocument } from '@notesapp/sync';
+import { openBoundNote, type BoundNote } from '@tidynotebook/editor';
+import type { NoteDocument } from '@tidynotebook/sync';
 
 /** What the life of the note of a screen needs of a note. */
 export type ScreenBoundNote<Note> = {

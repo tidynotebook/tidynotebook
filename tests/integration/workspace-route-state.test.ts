@@ -6,9 +6,9 @@ import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { act, createElement, StrictMode, useEffect, useState } from 'react';
 import type { Root } from 'react-dom/client';
-import type { Workspace } from '@notesapp/api-client';
-import { openLocalStore } from '@notesapp/storage-browser';
-import type { LocalStore } from '@notesapp/sync';
+import type { Workspace } from '@tidynotebook/api-client';
+import { openLocalStore } from '@tidynotebook/storage-browser';
+import type { LocalStore } from '@tidynotebook/sync';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import type { SessionStatus, WorkspaceValue } from '../../apps/web/dist/app.js';
 import {
@@ -79,7 +79,7 @@ const hooks = registerHooks({
         context.parentURL?.endsWith(
           '/apps/web/dist/features/export/export.js',
         )) &&
-      specifier === '@notesapp/api-client'
+      specifier === '@tidynotebook/api-client'
     )
       return { url: fixture, shortCircuit: true };
     if (specifier === './support/workspace-route-app.js')

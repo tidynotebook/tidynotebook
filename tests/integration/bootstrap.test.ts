@@ -8,8 +8,12 @@ import {
   listFiles,
   listWorkspaces,
   signInWithPassword,
-} from '@notesapp/api-client';
-import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import {
+  bootstrapOwner,
+  createApp,
+  loadServerConfig,
+} from '@tidynotebook/server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 
 /** Keeps only the cookie pairs that a later generated operation sends. */
@@ -22,7 +26,9 @@ function cookieHeader(values: readonly string[]): string {
 
 await test('operator bootstrap seeds the welcome note', async () => {
   const database = await createDisposableDatabase();
-  const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-bootstrap-test-'));
+  const storageRoot = await mkdtemp(
+    join(tmpdir(), 'tidynotebook-bootstrap-test-'),
+  );
   const config = loadServerConfig({
     TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
     TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

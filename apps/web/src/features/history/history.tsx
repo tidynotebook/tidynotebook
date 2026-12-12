@@ -21,7 +21,7 @@ import {
   rowClassName,
   tabClassName,
   usePhonePicker,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 /**
  * The history of one note: a timeline of versions, with one way back.
  *
@@ -62,10 +62,10 @@ import {
   listHistory,
   restoreRevision,
   type HistoryRevisionItem,
-} from '@notesapp/api-client';
-import { generateUUID, workspacePresenceColor } from '@notesapp/core';
-import type { DiffHunk, LineChangeCount } from '@notesapp/editor';
-import type { LocalStore } from '@notesapp/sync';
+} from '@tidynotebook/api-client';
+import { generateUUID, workspacePresenceColor } from '@tidynotebook/core';
+import type { DiffHunk, LineChangeCount } from '@tidynotebook/editor';
+import type { LocalStore } from '@tidynotebook/sync';
 
 import {
   problemMessage,

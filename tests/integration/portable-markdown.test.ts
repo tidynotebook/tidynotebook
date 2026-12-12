@@ -9,8 +9,8 @@ import {
   listBacklinks,
   readFile,
   restoreFile,
-} from '@notesapp/core';
-import { readDocumentText } from '@notesapp/note-document';
+} from '@tidynotebook/core';
+import { readDocumentText } from '@tidynotebook/note-document';
 import {
   createDocumentService,
   migrateNoteDocuments,
@@ -19,7 +19,7 @@ import {
   runMigrations,
   testAuthPassword,
   testRuntimePassword,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   changeset,
   createDisposableDatabase,

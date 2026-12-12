@@ -1,6 +1,6 @@
 import { useChannelAttention } from '../../pwa/channel-attention.ts';
-import { generateUUID } from '@notesapp/core';
-import type { QueuedTaskCommand } from '@notesapp/sync';
+import { generateUUID } from '@tidynotebook/core';
+import type { QueuedTaskCommand } from '@tidynotebook/sync';
 import {
   PreviewBlock,
   Inline,
@@ -17,7 +17,7 @@ import {
   PageHeader,
   pageListClassName,
   StatusRegion,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 /**
  * The Needs attention screen: every save the server refused for good.
  *

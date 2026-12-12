@@ -10,4 +10,4 @@
  */
 import 'katex/dist/katex.min.css';
 
-export { renderMath } from '@notesapp/markdown';
+export { renderMath } from '@tidynotebook/markdown';

@@ -1,11 +1,11 @@
 /** The facts and choices of MCP consent (record 0226). No client claim is identity. */
-import type { Account, OAuthPublicClient } from '@notesapp/api-client';
+import type { Account, OAuthPublicClient } from '@tidynotebook/api-client';
 import {
   oauthClientIdentity,
   oauthAreas,
   oauthRedirectAddress,
   oauthScopeAllowed,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   oauthConsentRoute,
   oauthSignInRoute,

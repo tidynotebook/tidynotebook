@@ -26,7 +26,7 @@ import {
   type SnapshotStart,
   type SyncChange,
   type SyncChangeFeed,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { syncFeed } from './key-lookup-queries.ts';
 
 const snapshotFiles = `from files

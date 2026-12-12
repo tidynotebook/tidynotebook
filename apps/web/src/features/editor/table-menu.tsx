@@ -13,8 +13,8 @@ import {
   tableControlLabels,
   type EditorView,
   type TableMenuRequest,
-} from '@notesapp/editor';
-import { AnchoredMenu, type MenuItem } from '@notesapp/ui';
+} from '@tidynotebook/editor';
+import { AnchoredMenu, type MenuItem } from '@tidynotebook/ui';
 import { tableMenuEntries } from '../../lib/table-menu.ts';
 import { actionIcon } from '../../shell/action-icons.tsx';
 

@@ -2,7 +2,7 @@ import type {
   ChannelAdapter,
   NotificationWork,
   SendResult,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type { Seal } from '../auth/seal.ts';
 
 class ReceiptResendStartError extends Error {

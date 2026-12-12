@@ -11,9 +11,9 @@ import {
   createOwner,
   getAccount,
   setOperatorAccountControls,
-} from '@notesapp/api-client';
-import { createApp, loadServerConfig } from '@notesapp/server';
-import { Meter, meterClassNames, meterFillPercent } from '@notesapp/ui';
+} from '@tidynotebook/api-client';
+import { createApp, loadServerConfig } from '@tidynotebook/server';
+import { Meter, meterClassNames, meterFillPercent } from '@tidynotebook/ui';
 import { directoryFiles } from '../../apps/web/src/pwa/precache.ts';
 import { formatBytes, storageLine } from '../../apps/web/src/lib/accounts.ts';
 import { transferUsage } from '../../apps/web/src/lib/monthly-limits.ts';
@@ -21,7 +21,9 @@ import { createDisposableDatabase } from './support/database.ts';
 
 await test('Settings meters follow served account limits, and absent transfer limits have no meter', async () => {
   const database = await createDisposableDatabase();
-  const directory = await mkdtemp(join(tmpdir(), 'notesapp-settings-usage-'));
+  const directory = await mkdtemp(
+    join(tmpdir(), 'tidynotebook-settings-usage-'),
+  );
   const token = 'settings-usage-operator-token-0123456789abcdef';
   const app = await createApp(
     loadServerConfig({

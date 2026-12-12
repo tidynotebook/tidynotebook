@@ -5,14 +5,14 @@
  * command palette and the Settings page read one value. The settings come
  * from the server, and this device keeps the last answer through the one
  * hook of member settings, so the palette lists the templates with no
- * connection too. The rules live in `lib/templates.ts` and `@notesapp/core`.
+ * connection too. The rules live in `lib/templates.ts` and `@tidynotebook/core`.
  */
 import { createContext, useContext, type ReactNode } from 'react';
 import {
   getTemplateSettings,
   updateTemplateSettings,
-} from '@notesapp/api-client';
-import type { TemplateSettings } from '@notesapp/core';
+} from '@tidynotebook/api-client';
+import type { TemplateSettings } from '@tidynotebook/core';
 import { problemMessage, useSession } from '../../app.tsx';
 import {
   useMemberSettings,

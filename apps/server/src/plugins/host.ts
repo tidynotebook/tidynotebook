@@ -2,7 +2,7 @@
  * Host name parsing utilities for HTTP request validation, and the one rule
  * that names the operations which answer any host.
  */
-import { operations } from '@notesapp/api-contract';
+import { operations } from '@tidynotebook/api-contract';
 import { probeOperations } from '../routes/health.ts';
 
 /**

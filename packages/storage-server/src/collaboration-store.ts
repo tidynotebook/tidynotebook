@@ -7,7 +7,7 @@ import {
   type Role,
   type WorkspaceInvite,
   type WorkspaceMember,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type pg from 'pg';
 
 type InviteRow = {

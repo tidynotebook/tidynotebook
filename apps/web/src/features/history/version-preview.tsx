@@ -1,4 +1,4 @@
-import { PreviewBlock, Notice } from '@notesapp/ui';
+import { PreviewBlock, Notice } from '@tidynotebook/ui';
 
 /**
  * One version of a note, as the note surface draws it.
@@ -6,7 +6,7 @@ import { PreviewBlock, Notice } from '@notesapp/ui';
  * History shows a version the way the note shows it, so a person reads the
  * headings, the task boxes, the tables and the pictures of that version before
  * they restore it (record 0166). The surface is a read-only editor of
- * `@notesapp/editor`: it is not a working copy, it binds to no document, and
+ * `@tidynotebook/editor`: it is not a working copy, it binds to no document, and
  * it writes nothing, so the one editor of the open note (record 0025) stays
  * the one place where a note changes.
  *
@@ -21,7 +21,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { classifyUrl } from '@notesapp/markdown';
+import { classifyUrl } from '@tidynotebook/markdown';
 import {
   createEditor,
   setEditorRich,
@@ -29,8 +29,8 @@ import {
   type DiagramHandle,
   type EditorView,
   type RichWidgetResolvers,
-} from '@notesapp/editor';
-import type { LocalStore } from '@notesapp/sync';
+} from '@tidynotebook/editor';
+import type { LocalStore } from '@tidynotebook/sync';
 
 import { blockedLinkNotice } from '../../lib/note-link.ts';
 import {

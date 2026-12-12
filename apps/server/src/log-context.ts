@@ -3,7 +3,7 @@
  *
  * One AsyncLocalStorage holds it, so every record that the work writes gets
  * the request id, the account, the workspace and the other fields of the
- * schema in `@notesapp/logging` without a call site that binds them. Each
+ * schema in `@tidynotebook/logging` without a call site that binds them. Each
  * value passes that schema, so a wrong value is dropped and never logged.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -14,7 +14,7 @@ import {
   parseLogContext,
   type LogContext,
   type RouteGroup,
-} from '@notesapp/logging';
+} from '@tidynotebook/logging';
 import type {
   FastifyInstance,
   FastifyRequest,

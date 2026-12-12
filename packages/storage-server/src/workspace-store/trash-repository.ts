@@ -21,7 +21,7 @@ import {
   type PurgedFilesResult,
   type Result,
   type WorkspaceTransaction,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { files, mutationReceipts, purgeMarkers } from '../schema.ts';
 import { emitSyncRows } from '../snapshots.ts';
 import { assertUuid, operational, postgresFailure } from './errors.ts';

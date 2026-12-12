@@ -17,7 +17,11 @@
  * change of its note drops it, so no open mounts the editor on an answer that
  * a later write replaced (record 0085).
  */
-import type { LocalCachedNote, LocalChange, LocalStore } from '@notesapp/sync';
+import type {
+  LocalCachedNote,
+  LocalChange,
+  LocalStore,
+} from '@tidynotebook/sync';
 import {
   opensFromDevice,
   noteRecoveryFor,

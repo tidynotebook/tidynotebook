@@ -16,7 +16,7 @@ import {
   OperationalError,
   type AttachmentMediaType,
   type AttachmentState,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 
 /** The media type of one stored attachment row, or a refusal. */
 export function storedMediaType(value: string): AttachmentMediaType {

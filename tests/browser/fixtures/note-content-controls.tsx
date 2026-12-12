@@ -6,8 +6,8 @@ import {
   formatActionOf,
   plainTextContext,
   type EditorView,
-} from '@notesapp/editor';
-import { applyThemeToDocument, defaultThemeFor } from '@notesapp/ui';
+} from '@tidynotebook/editor';
+import { applyThemeToDocument, defaultThemeFor } from '@tidynotebook/ui';
 import {
   ActiveNoteScope,
   useActiveNoteControl,

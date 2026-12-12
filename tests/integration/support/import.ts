@@ -9,8 +9,8 @@ import {
   completeWorkspaceImport,
   sendWorkspaceImportPart,
   startWorkspaceImport,
-} from '@notesapp/api-client';
-import { importPartRanges } from '@notesapp/core';
+} from '@tidynotebook/api-client';
+import { importPartRanges } from '@tidynotebook/core';
 
 /** What the import of one archive answered. */
 export type ImportAnswer = {

@@ -16,7 +16,7 @@ import {
   TextField,
   SectionAddAction,
   useValidationFocus,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 import { SettingsDialog } from './settings-dialog.tsx';
 /** Personal API keys are account controls, shared by every API client (0208). */
@@ -27,8 +27,8 @@ import {
   revokeApiKey,
   type ApiKey,
   type ApiKeyCreated,
-} from '@notesapp/api-client';
-import { apiKeyNameProblem, maxApiKeys } from '@notesapp/core';
+} from '@tidynotebook/api-client';
+import { apiKeyNameProblem, maxApiKeys } from '@tidynotebook/core';
 
 import { problemMessage } from '../../app.tsx';
 import { apiKeyExpiryChoices, apiKeyRevokeText } from '../../lib/api-keys.ts';

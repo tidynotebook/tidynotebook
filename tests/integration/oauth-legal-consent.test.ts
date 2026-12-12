@@ -19,8 +19,12 @@ import {
   giveOAuthConsent,
   registerOAuthClient,
   signInWithPassword,
-} from '@notesapp/api-client';
-import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import {
+  bootstrapOwner,
+  createApp,
+  loadServerConfig,
+} from '@tidynotebook/server';
 import { oauthConsentRoute } from '../../apps/web/src/lib/oauth-entry.ts';
 import {
   oauthAcceptedScope,
@@ -31,7 +35,7 @@ import { createDisposableDatabase, openSession } from './support/database.ts';
 import { testEnvironment } from './support/server.ts';
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-oauth-legal-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-oauth-legal-'));
 const environment = (termsVersion: string) => ({
   ...testEnvironment(storageRoot),
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

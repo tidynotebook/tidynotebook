@@ -1,4 +1,4 @@
-import { Button, Toast } from '@notesapp/ui';
+import { Button, Toast } from '@tidynotebook/ui';
 import {
   useCallback,
   useEffect,
@@ -7,7 +7,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { runHistoryAction, type EditorView } from '@notesapp/editor';
+import { runHistoryAction, type EditorView } from '@tidynotebook/editor';
 import { copyNoticeMs } from '../../lib/copy-note.ts';
 
 /** Offer the existing editor Undo only while this removal is still latest. */

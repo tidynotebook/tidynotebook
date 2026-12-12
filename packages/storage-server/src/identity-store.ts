@@ -11,7 +11,7 @@ import { collaborationTransaction } from './collaboration-store.ts';
  * The runtime role holds no right to insert a workspace, an account, or
  * another account's membership row. Those writes go through the reviewed
  * SECURITY DEFINER functions of the migrations, which check the caller's role
- * themselves. The rules in `@notesapp/core` are the first control; those
+ * themselves. The rules in `@tidynotebook/core` are the first control; those
  * functions and the row policies are the second.
  *
  * Every lock follows the one order of record 0112: the installation lock,
@@ -81,7 +81,7 @@ import type {
   WorkspaceIcon,
   WorkspaceSummary,
   AnalyticsConsent,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   workspaceRoles,
   WorkspaceInvitationsOff,
@@ -101,7 +101,7 @@ import {
   registrationPolicies,
   reportReasons,
   reportedLinkStates,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { accountChannels } from './account-channels.ts';
 import pg from 'pg';
 import {

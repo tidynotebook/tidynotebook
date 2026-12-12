@@ -77,9 +77,9 @@ export async function startIdentityProvider(): Promise<TestIdentityProvider> {
     modulusLength: 2048,
   });
   const jwk = publicKey.export({ format: 'jwk' });
-  const keyId = 'notesapp-test-key';
-  const clientId = 'notesapp-test-client';
-  const clientSecret = 'notesapp-test-client-secret';
+  const keyId = 'tidynotebook-test-key';
+  const clientId = 'tidynotebook-test-client';
+  const clientSecret = 'tidynotebook-test-client-secret';
   let mode: ProviderMode = 'valid';
   let identity: ProviderIdentity = {
     subject: 'subject-1',

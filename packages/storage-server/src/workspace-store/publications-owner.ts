@@ -36,7 +36,7 @@ import {
   type PublishedLink,
   type Result,
   type Role,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { files, memberships, publications } from '../schema.ts';
 import { isUuid } from './errors.ts';
 import { isSecretDigest, storedScope } from './publication-row.ts';

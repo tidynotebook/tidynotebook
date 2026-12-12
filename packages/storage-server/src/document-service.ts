@@ -19,7 +19,7 @@ import {
   replaceDocumentText,
   startDocument,
   type DocumentRefusal,
-} from '@notesapp/note-document';
+} from '@tidynotebook/note-document';
 import {
   fail,
   ok,
@@ -28,7 +28,7 @@ import {
   type DomainErrorCode,
   type Result,
   type TextSlot,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 
 /** The domain code of one refusal of the document package. */
 function domainCode(refusal: DocumentRefusal): DomainErrorCode {

@@ -1,4 +1,4 @@
-import { IconButton, ChevronLeftIcon } from '@notesapp/ui';
+import { IconButton, ChevronLeftIcon } from '@tidynotebook/ui';
 /**
  * The one back control of a page (record 0138).
  *

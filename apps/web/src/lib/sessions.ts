@@ -6,7 +6,7 @@
  * in, so it is a hint and not a proof: the section says which device it
  * probably is, and the current one is marked from the server.
  */
-import type { AccountSession } from '@notesapp/api-client';
+import type { AccountSession } from '@tidynotebook/api-client';
 import { relativeTime } from './relative-time.ts';
 
 /** The browser families a name can state, the most specific first. */

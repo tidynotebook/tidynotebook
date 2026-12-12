@@ -2,7 +2,7 @@ import {
   getHostedPlan,
   type HostedPlanAction,
   type HostedPlanView,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   Button,
   Card,
@@ -11,7 +11,7 @@ import {
   Notice,
   SectionHeading,
   Stack,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSession } from '../../app.tsx';
 import {

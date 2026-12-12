@@ -2,7 +2,7 @@ import type {
   ArchiveImportRepository,
   ArchiveImportResult,
   ArchiveImportUpload,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   importAttachmentKey,
   importAttemptKey,

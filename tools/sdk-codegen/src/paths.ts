@@ -1,7 +1,7 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Directory of the `@notesapp/sdk-codegen` package. */
+/** Directory of the `@tidynotebook/sdk-codegen` package. */
 export const packageRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),
   '..',

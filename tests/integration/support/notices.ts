@@ -16,7 +16,7 @@ import {
   syncNoticesProtocol,
   type SyncNoticesClientMessage,
   type SyncNoticesServerMessage,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 
 /** The longest wait for one message of a stream. */
 export const waitBoundMs = 20_000;

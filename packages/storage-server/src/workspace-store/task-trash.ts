@@ -4,7 +4,7 @@ import {
   ok,
   type ObservedTaskTrash,
   type Result,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { mutationReceipts } from '../schema.ts';
 import { emitSyncRows } from '../snapshots.ts';
 import type { RepositoryContext } from './context.ts';

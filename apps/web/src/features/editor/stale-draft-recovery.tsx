@@ -8,11 +8,11 @@ import {
   PageRegion,
   tabClassName,
   focusOutline,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { isLocalStorageError, type LocalStore } from '@notesapp/sync';
-import { generateUUID } from '@notesapp/core';
+import { isLocalStorageError, type LocalStore } from '@tidynotebook/sync';
+import { generateUUID } from '@tidynotebook/core';
 
 import { noteSaveReport, useNoteSavePublisher } from './save-status.tsx';
 

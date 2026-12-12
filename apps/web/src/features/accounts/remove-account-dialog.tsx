@@ -6,7 +6,7 @@ import {
   DialogFooter,
   TextField,
   useValidationFocus,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 import { SettingsDialog } from './settings-dialog.tsx';
 /**
@@ -16,8 +16,8 @@ import { SettingsDialog } from './settings-dialog.tsx';
  */
 import { useState, type ReactNode } from 'react';
 
-import { removeOwnAccount } from '@notesapp/api-client';
-import type { LocalStore } from '@notesapp/sync';
+import { removeOwnAccount } from '@tidynotebook/api-client';
+import type { LocalStore } from '@tidynotebook/sync';
 
 import { problemMessage } from '../../app.tsx';
 import { problemCode } from '../../lib/problem-text.ts';

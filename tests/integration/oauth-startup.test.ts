@@ -6,20 +6,20 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import test from 'node:test';
-import { configureClient, getOAuthMetadata } from '@notesapp/api-client';
+import { configureClient, getOAuthMetadata } from '@tidynotebook/api-client';
 import {
   oauthAccessLifetimeSeconds,
   oauthRefreshLifetimeSeconds,
   oauthScopes,
   productName,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   bootstrapOwner,
   createApp,
   createAuth,
   loadServerConfig,
   recoverAccount,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   createDisposableDatabase,
   openSession,
@@ -87,7 +87,7 @@ function startProcess(
 for (const second of ['app', 'bootstrap'] as const) {
   await test(`an app and a second ${second} seed an empty database across processes`, async (t) => {
     const database = await createDisposableDatabase();
-    const root = await mkdtemp(join(tmpdir(), 'notesapp-oauth-startup-'));
+    const root = await mkdtemp(join(tmpdir(), 'tidynotebook-oauth-startup-'));
     const admin = await openSession(database.migrationUrl);
     const gate = await openSession(database.migrationUrl);
     const processes: ReturnType<typeof startProcess>[] = [];
@@ -168,7 +168,7 @@ for (const second of ['app', 'bootstrap'] as const) {
 
 await test('startup restores the configured policy on an existing resource', async (t) => {
   const database = await createDisposableDatabase();
-  const root = await mkdtemp(join(tmpdir(), 'notesapp-oauth-policy-'));
+  const root = await mkdtemp(join(tmpdir(), 'tidynotebook-oauth-policy-'));
   const admin = await openSession(database.migrationUrl);
   t.after(async () => {
     await admin.close();
@@ -218,7 +218,7 @@ await test('startup restores the configured policy on an existing resource', asy
 
 await test('a seed failure closes owned pools and stops startup', async (t) => {
   const database = await createDisposableDatabase();
-  const root = await mkdtemp(join(tmpdir(), 'notesapp-oauth-failure-'));
+  const root = await mkdtemp(join(tmpdir(), 'tidynotebook-oauth-failure-'));
   const admin = await openSession(database.migrationUrl);
   t.after(async () => {
     await admin.close();

@@ -15,7 +15,7 @@ import {
   type StoredUsage,
   type UsageEntry,
   type UsageSubject,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 
 /** One count that the driver answered. */
 function countOf(value: unknown): number {

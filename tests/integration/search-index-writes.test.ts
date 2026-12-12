@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { commitChangeset, searchFiles } from '@notesapp/core';
+import { commitChangeset, searchFiles } from '@tidynotebook/core';
 import {
   createDocumentService,
   createTestDatabase,
@@ -12,7 +12,7 @@ import {
   runMigrations,
   runtimeRole,
   withCredentials,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   changeset,
   createDisposableDatabase,

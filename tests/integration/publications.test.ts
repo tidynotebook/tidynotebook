@@ -32,14 +32,14 @@ import {
   type PublishedLink,
   type ReaderRefusalCause,
   type Result,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   createDocumentService,
   openWorkspaceStore,
   readOnlyTransactionCode,
   type PublishedLinkDraft,
   type WorkspaceStoreHandle,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   changeset,
   createDisposableDatabase,

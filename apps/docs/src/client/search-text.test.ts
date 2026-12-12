@@ -79,7 +79,10 @@ await test('a result names its section when the section is not the page', () => 
 
 await test('the index sits under the base path of the site', () => {
   assert.equal(indexAddress('/'), '/pagefind/pagefind.js');
-  assert.equal(indexAddress('/notesapp/'), '/notesapp/pagefind/pagefind.js');
+  assert.equal(
+    indexAddress('/tidynotebook/'),
+    '/tidynotebook/pagefind/pagefind.js',
+  );
   // The index holds the full address of each page, so nothing goes in front.
   assert.deepEqual(indexOptions, { baseUrl: '/' });
 });

@@ -28,7 +28,7 @@
  * that the client cannot read, and a stream of another account stop the
  * stream for this coordinator: reconnecting would repeat the refusal.
  */
-import type { SyncNoticesServerMessage } from '@notesapp/api-client';
+import type { SyncNoticesServerMessage } from '@tidynotebook/api-client';
 import type { LeaseKeeper, Schedule } from './lease-keeper.ts';
 import { maxSubscribedWorkspaces, offerRetryMs } from './notice-policy.ts';
 export {

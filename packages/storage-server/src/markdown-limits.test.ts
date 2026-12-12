@@ -1,7 +1,7 @@
 /** The domain code that a refused note produces. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MarkdownLimitError } from '@notesapp/markdown';
+import { MarkdownLimitError } from '@tidynotebook/markdown';
 import { markdownLimitCode } from './markdown-limits.ts';
 
 await test('a note above the byte limit is too large', () => {

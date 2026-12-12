@@ -89,15 +89,15 @@ type PaletteProbe = {
 
 declare global {
   interface Window {
-    notesappPaletteProbe?: PaletteProbe;
-    notesappWorkerBytes?: number;
-    notesappOpen?: Promise<number>;
+    tidynotebookPaletteProbe?: PaletteProbe;
+    tidynotebookWorkerBytes?: number;
+    tidynotebookOpen?: Promise<number>;
   }
 }
 
 /** Counts the bytes that the page posts to any worker, from the first load. */
 function watchWorkers(): void {
-  window.notesappWorkerBytes = 0;
+  window.tidynotebookWorkerBytes = 0;
   const post: unknown = Object.getOwnPropertyDescriptor(
     Worker.prototype,
     'postMessage',
@@ -108,8 +108,8 @@ function watchWorkers(): void {
     writable: true,
     value: function (this: Worker, message: unknown, options?: unknown) {
       try {
-        window.notesappWorkerBytes =
-          (window.notesappWorkerBytes ?? 0) +
+        window.tidynotebookWorkerBytes =
+          (window.tidynotebookWorkerBytes ?? 0) +
           new Blob([JSON.stringify(message) ?? '']).size;
       } catch {
         // A message that JSON cannot hold is not counted.
@@ -128,7 +128,7 @@ function afterNextFrame(): Promise<number> {
 
 /** The time from `Control+P` to the first frame of an open palette. */
 function armOpen(): void {
-  window.notesappOpen = new Promise((done, fail) => {
+  window.tidynotebookOpen = new Promise((done, fail) => {
     setTimeout(() => fail(new Error('The palette did not open.')), 20_000);
     const onKey = (event: KeyboardEvent): void => {
       if (event.key.toLowerCase() !== 'p') return;
@@ -153,9 +153,9 @@ function armOpen(): void {
 
 /** The time of the open that `armOpen` watches. */
 function awaitOpen(): Promise<number> {
-  const opened = window.notesappOpen;
+  const opened = window.tidynotebookOpen;
   if (opened === undefined) throw new Error('The open is not armed.');
-  delete window.notesappOpen;
+  delete window.tidynotebookOpen;
   return opened;
 }
 
@@ -167,7 +167,7 @@ function installProbe(): void {
     keyLatencies: [],
     pendingKeys: 0,
     mutations: 0,
-    workerBytes: window.notesappWorkerBytes ?? 0,
+    workerBytes: window.tidynotebookWorkerBytes ?? 0,
     longTasks: [],
     lastKeyAt: 0,
     stop: () => {},
@@ -202,7 +202,7 @@ function installProbe(): void {
     mutations.disconnect();
     tasks.disconnect();
   };
-  window.notesappPaletteProbe = probe;
+  window.tidynotebookPaletteProbe = probe;
 }
 
 /**
@@ -226,7 +226,7 @@ function awaitResults(expected: {
   readonly longTasks: readonly number[];
   readonly options: number;
 }> {
-  const probe = window.notesappPaletteProbe;
+  const probe = window.tidynotebookPaletteProbe;
   if (probe === undefined) throw new Error('The palette probe is missing.');
   return new Promise((done, fail) => {
     const deadline = performance.now() + 60_000;
@@ -272,13 +272,14 @@ function awaitResults(expected: {
         // Mutations and long tasks of the frame that ends the query count.
         setTimeout(() => {
           probe.stop();
-          delete window.notesappPaletteProbe;
+          delete window.tidynotebookPaletteProbe;
           done({
             resultsMs,
             firstContentMs,
             keyLatencies: probe.keyLatencies,
             mutations: probe.mutations,
-            workerBytes: (window.notesappWorkerBytes ?? 0) - probe.workerBytes,
+            workerBytes:
+              (window.tidynotebookWorkerBytes ?? 0) - probe.workerBytes,
             longTasks: probe.longTasks,
             options,
           });
@@ -391,7 +392,7 @@ async function runRate(device: Device, cpuRate: number, rounds: number) {
 
 /** The bytes that the page posted to workers so far. */
 function workerBytesNow(): number {
-  return window.notesappWorkerBytes ?? 0;
+  return window.tidynotebookWorkerBytes ?? 0;
 }
 
 /** Puts the caret at the end of the text of the open note. */

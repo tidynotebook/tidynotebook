@@ -27,20 +27,20 @@ import {
   syncNoticesPath,
   syncNoticesProtocol,
   unlockPublishedLink,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   checkServerMessage,
   findChannel,
   operations,
   readClientMessage,
   requestValidator,
-} from '@notesapp/api-contract';
+} from '@tidynotebook/api-contract';
 import {
   passwordBounds,
   supportedSyncVersions,
   syncProtocolVersion,
-} from '@notesapp/core';
-import { createHandlers, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/core';
+import { createHandlers, loadServerConfig } from '@tidynotebook/server';
 import {
   completeTestHandlers,
   LogRecorder,

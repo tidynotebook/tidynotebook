@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { operations } from '@notesapp/api-contract';
+import { operations } from '@tidynotebook/api-contract';
 import { answersAnyHost, hostName } from './host.ts';
 
 await test('the host name drops the port and keeps the brackets of IPv6', () => {

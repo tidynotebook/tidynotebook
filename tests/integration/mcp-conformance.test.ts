@@ -12,14 +12,14 @@ import {
   registerOAuthClient,
   giveOAuthConsent,
   exchangeOAuthToken,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   bootstrapOwner,
   createApp,
   loadServerConfig,
   createMcpTools,
   type McpTool,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import { createDisposableDatabase } from './support/database.ts';
 import { testEnvironment } from './support/server.ts';
 import { signInForSetup } from './support/session.ts';
@@ -107,7 +107,7 @@ await test(
   { timeout: 120000 },
   async (t) => {
     const database = await createDisposableDatabase();
-    const root = await mkdtemp(join(tmpdir(), 'notesapp-mcp-conformance-'));
+    const root = await mkdtemp(join(tmpdir(), 'tidynotebook-mcp-conformance-'));
     const initial = loadServerConfig({
       ...testEnvironment(root),
       TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

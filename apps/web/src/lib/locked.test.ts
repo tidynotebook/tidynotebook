@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Account } from '@notesapp/api-client';
+import type { Account } from '@tidynotebook/api-client';
 import {
   accountReadOutcome,
   createAccountRecheck,

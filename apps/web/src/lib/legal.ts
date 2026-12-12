@@ -6,7 +6,7 @@
  * versions, or nothing. A consent names exactly those versions, so a page
  * that showed an older version cannot accept a newer one.
  */
-import type { Account, LegalDocuments } from '@notesapp/api-client';
+import type { Account, LegalDocuments } from '@tidynotebook/api-client';
 
 /** The consent to the documents that a page showed. */
 export function consentTo(documents: LegalDocuments): {

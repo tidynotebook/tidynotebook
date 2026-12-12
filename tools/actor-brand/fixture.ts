@@ -20,7 +20,7 @@ import {
   type ChangesetInput,
   type PublishedLink,
   type WorkspaceStore,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 
 declare const request: {
   accountId: string;

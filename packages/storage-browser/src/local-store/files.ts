@@ -13,7 +13,7 @@ import type {
   LocalAcceptedFile,
   LocalFileSummary,
   LocalStore,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import {
   guard,
   partitionRange,

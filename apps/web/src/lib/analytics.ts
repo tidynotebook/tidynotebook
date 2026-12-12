@@ -21,7 +21,7 @@ import {
   flushWhenHidden,
   type IngestTransport,
   type PageVisibility,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   analyticsAllows,
   checkAnalyticsEvent,
@@ -31,7 +31,7 @@ import {
   type AnalyticsPolicy,
   type AnalyticsProperties,
   type AnalyticsValue,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   browserRefusesTracking,
   browserSignals,

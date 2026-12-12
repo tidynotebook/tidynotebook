@@ -3,7 +3,7 @@ import test from 'node:test';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { operations } from '@notesapp/api-contract';
+import { operations } from '@tidynotebook/api-contract';
 import { buildContractIndex } from './contract-index.ts';
 import { generateInto } from './generate.ts';
 import { outputDirectories } from './paths.ts';
@@ -30,7 +30,7 @@ await test('generation refuses a cookie parameter before it can omit validation'
 });
 
 await test('generation publishes the merged client document with every runtime operation and security rule', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'notesapp-reference-'));
+  const root = await mkdtemp(join(tmpdir(), 'tidynotebook-reference-'));
   t.after(async () => {
     await rm(root, { recursive: true, force: true });
   });

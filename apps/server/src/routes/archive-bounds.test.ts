@@ -5,7 +5,7 @@ import {
   maxArchiveBytes,
   maxArchiveEntries,
   maxArchiveNameBytes,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { ExportTooLargeError } from '../plugins/problem.ts';
 import { exportRefusal } from './export.ts';
 import { archiveDiskReserveBytes, bodyRoomRefusal } from './import.ts';

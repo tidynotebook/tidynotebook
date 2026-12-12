@@ -1,5 +1,8 @@
 import { useEffect, type ReactNode } from 'react';
-import { fixedRegionClasses, observeElementScrollEdges } from '@notesapp/ui';
+import {
+  fixedRegionClasses,
+  observeElementScrollEdges,
+} from '@tidynotebook/ui';
 import { useActiveNote } from './active-note.tsx';
 
 export function NoteScrollEdges(): ReactNode {

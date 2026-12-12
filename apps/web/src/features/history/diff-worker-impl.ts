@@ -8,10 +8,10 @@
  *
  * The request and response shapes live in `diff-worker.ts` and are imported
  * as types only, so the worker bundle shares the protocol without a runtime
- * cycle. The comparison itself comes from `@notesapp/editor`, which is safe
+ * cycle. The comparison itself comes from `@tidynotebook/editor`, which is safe
  * to load without a document.
  */
-import { compareLines } from '@notesapp/editor';
+import { compareLines } from '@tidynotebook/editor';
 import type { DiffWorkerRequest, DiffWorkerResponse } from './diff-worker.ts';
 
 /** Compares one pair, inside the bound of the comparison. */

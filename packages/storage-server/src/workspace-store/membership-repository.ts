@@ -4,7 +4,7 @@
  * It reads the membership row inside the workspace transaction.
  */
 import { and, eq, sql } from 'drizzle-orm';
-import type { Role, WorkspaceTransaction } from '@notesapp/core';
+import type { Role, WorkspaceTransaction } from '@tidynotebook/core';
 import { memberships } from '../schema.ts';
 import { assertUuid } from './errors.ts';
 import type { RepositoryContext } from './context.ts';

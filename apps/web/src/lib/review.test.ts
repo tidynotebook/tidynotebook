@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { ReviewRecord } from '@notesapp/sync';
+import type { ReviewRecord } from '@tidynotebook/sync';
 import { reviewNotice, reviewPage } from './review.ts';
 
 /** One merge event, as the store lists it. */

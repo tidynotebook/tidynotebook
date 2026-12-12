@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { compileSchema, type OperationId } from '@notesapp/api-contract';
+import { compileSchema, type OperationId } from '@tidynotebook/api-contract';
 import type { Tool } from '@modelcontextprotocol/server';
-import { taskListSorts, workspaceRoles } from '@notesapp/core';
+import { taskListSorts, workspaceRoles } from '@tidynotebook/core';
 import { toolMutationId } from './mutation-id.ts';
 import {
   cursorSchema,

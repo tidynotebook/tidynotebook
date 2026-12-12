@@ -24,12 +24,12 @@
  * Reviews, preferences, and snapshot. The area modules never touch the invalidation
  * channel, so the messaging and the subscription stay here.
  */
-import { generateUUID } from '@notesapp/core';
+import { generateUUID } from '@tidynotebook/core';
 import {
   LocalStorageError,
   type LocalChange,
   type LocalStore,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import { createDatabase, defaultDatabaseName, guard } from '../database.ts';
 import { ensureSchema } from '../migrations.ts';
 import { localChangeOf } from './channel.ts';
@@ -83,7 +83,7 @@ export async function openLocalStore(
   const clock = options.now ?? Date.now;
   const newId = options.id ?? ((): string => generateUUID());
   const nowIso = (): string => new Date(clock()).toISOString();
-  const channelName = `notesapp-local-${options.databaseName ?? defaultDatabaseName}`;
+  const channelName = `tidynotebook-local-${options.databaseName ?? defaultDatabaseName}`;
   const canBroadcast =
     typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined';
   const fallbackBus = !canBroadcast

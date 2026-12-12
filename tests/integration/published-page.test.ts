@@ -41,7 +41,7 @@ import {
   revokePublishedLink,
   unlockPublishedLink,
   uploadAttachment,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   bootstrapOwner,
   createAuth,
@@ -58,7 +58,7 @@ import {
   publishedDocumentContentPolicy,
   type ServerConfig,
   sessionAllowedBy,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   attachmentKey,
   createDocumentService,
@@ -66,8 +66,8 @@ import {
   openFileObjectStore,
   openIdentityStore,
   openWorkspaceStore,
-} from '@notesapp/storage-server';
-import { isSafeMathStyle, renderMarkdown } from '@notesapp/markdown';
+} from '@tidynotebook/storage-server';
+import { isSafeMathStyle, renderMarkdown } from '@tidynotebook/markdown';
 import sharp from 'sharp';
 import { createDisposableDatabase } from './support/database.ts';
 import { createTestBucket } from './support/object-store.ts';
@@ -106,7 +106,9 @@ function ids(): { mutationId: string; deviceId: string } {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-published-test-'));
+const storageRoot = await mkdtemp(
+  join(tmpdir(), 'tidynotebook-published-test-'),
+);
 
 const identity = openIdentityStore(database.runtimeUrl);
 const content = openWorkspaceStore(

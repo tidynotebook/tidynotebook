@@ -20,9 +20,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { listFiles, type WorkspaceFileSummary } from '@notesapp/api-client';
-import type { NoteChoice } from '@notesapp/editor';
-import type { HeldPath, LocalFileSummary, LocalStore } from '@notesapp/sync';
+import { listFiles, type WorkspaceFileSummary } from '@tidynotebook/api-client';
+import type { NoteChoice } from '@tidynotebook/editor';
+import type {
+  HeldPath,
+  LocalFileSummary,
+  LocalStore,
+} from '@tidynotebook/sync';
 import { problemMessage, useLocalStore, useSession } from '../app.tsx';
 import { useLocalQuery } from '../local-state.ts';
 import {

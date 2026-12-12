@@ -21,7 +21,7 @@ import {
   copyParts,
   glyph,
   type CopyState,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import {
   copiedCode,
   publishedCodeLabel,

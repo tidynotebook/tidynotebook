@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Toast, ToastStack } from '@notesapp/ui';
+import { Toast, ToastStack } from '@tidynotebook/ui';
 import { WorkspaceJoinedToast } from './workspace-joined.tsx';
 import { WorkspaceRecoveryToast } from './workspace-recovery-toast.tsx';
 

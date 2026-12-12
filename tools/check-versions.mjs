@@ -556,7 +556,7 @@ export async function versionPolicy(directory = root) {
         record(item.manifest[group]),
       )) {
         const specifier = String(declared);
-        if (name.startsWith('@notesapp/')) {
+        if (name.startsWith('@tidynotebook/')) {
           if (specifier !== 'workspace:*')
             failures.push(
               `${item.path}: ${name} needs an exact stable version (workspace:*).`,
@@ -573,13 +573,15 @@ export async function versionPolicy(directory = root) {
         // Both TypeScript versions stay named here, so a bump edits this check.
         if (name === 'typescript') {
           const expected =
-            item.manifest.name === '@notesapp/sdk-codegen' ? '6.0.3' : '7.0.2';
+            item.manifest.name === '@tidynotebook/sdk-codegen'
+              ? '6.0.3'
+              : '7.0.2';
           if (resolved.version !== expected)
             failures.push(`${item.path}: TypeScript must be ${expected}.`);
         }
       }
     }
-    if (item.manifest.name === '@notesapp/sdk-codegen') {
+    if (item.manifest.name === '@tidynotebook/sdk-codegen') {
       const declared = String(record(item.manifest.devDependencies).typescript);
       if (resolveVersion('typescript', declared, catalogs).version !== '6.0.3')
         failures.push('SDK code generation must own TypeScript 6.0.3.');

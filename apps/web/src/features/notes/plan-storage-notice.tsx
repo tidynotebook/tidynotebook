@@ -1,4 +1,4 @@
-import { CloseIcon, IconButton, Notice } from '@notesapp/ui';
+import { CloseIcon, IconButton, Notice } from '@tidynotebook/ui';
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useSession } from '../../app.tsx';

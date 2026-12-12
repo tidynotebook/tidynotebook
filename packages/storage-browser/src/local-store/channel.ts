@@ -11,7 +11,7 @@
  * than thrown. The other tab keeps its own state, and this tab shows what it
  * already read.
  */
-import type { LocalChange } from '@notesapp/sync';
+import type { LocalChange } from '@tidynotebook/sync';
 
 /** The kinds of change that one tab announces to the others. */
 const changeKinds = [

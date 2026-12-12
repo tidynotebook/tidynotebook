@@ -3,13 +3,13 @@ import {
   HistoryButton,
   formatToolbarInsetClassName,
   observeHorizontalScrollEdges,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 /**
  * The row of formatting tools above the note text (record 0094).
  *
  * `lib/format-toolbar.ts` decides the tools, their order, their groups and
  * the classes of the row. This file turns one
- * tool into its control. A tool runs a format action of `@notesapp/editor`
+ * tool into its control. A tool runs a format action of `@tidynotebook/editor`
  * through `onFormat`, which the note screen points at its one editor view, so
  * a tool runs the command of its key on the same document, with the same undo
  * and the same selection.
@@ -37,7 +37,7 @@ import {
   type EditorHistoryState,
   type HistoryAction,
   type FormatContext,
-} from '@notesapp/editor';
+} from '@tidynotebook/editor';
 
 import {
   formatToolbarClassName,

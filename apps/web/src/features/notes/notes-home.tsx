@@ -11,7 +11,7 @@ import {
   pageListClassName,
   PlusIcon,
   rowClassName,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 /**
  * The note list of one open area.

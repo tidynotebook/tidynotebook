@@ -1,5 +1,5 @@
 /**
- * Installed application worker of notesapp.
+ * Installed application worker of Tidy Notebook.
  *
  * This worker precaches the application shell, the editor, fonts, math, and
  * diagram modules so an installed application launches offline after its
@@ -118,8 +118,8 @@ const displayReminder = createReminderDisplays(self.indexedDB);
  * writes both constants into this script. The build fails when either one
  * stays unwritten, so a worker that reaches a browser always holds them.
  */
-declare const __NOTESAPP_PRECACHE__: readonly string[];
-const precacheUrls = __NOTESAPP_PRECACHE__;
+declare const __TIDYNOTEBOOK_PRECACHE__: readonly string[];
+const precacheUrls = __TIDYNOTEBOOK_PRECACHE__;
 
 /**
  * The name of the asset cache of this build.
@@ -129,10 +129,10 @@ const precacheUrls = __NOTESAPP_PRECACHE__;
  * An entry whose address never changes, such as `/index.html`, therefore
  * follows the deployment instead of staying until the browser evicts it.
  */
-declare const __NOTESAPP_APP_CACHE__: string;
+declare const __TIDYNOTEBOOK_APP_CACHE__: string;
 
 /** Application asset cache of this build. */
-const appCacheName = __NOTESAPP_APP_CACHE__;
+const appCacheName = __TIDYNOTEBOOK_APP_CACHE__;
 
 /** Explicitly pinned bytes named by the main thread. */
 const pinnedCacheName = 'notesapp-pinned-v1';

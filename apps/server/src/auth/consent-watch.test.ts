@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { LegalDocuments } from '@notesapp/core';
+import type { LegalDocuments } from '@tidynotebook/core';
 import { openConsentWatch } from './consent-watch.ts';
 
 function documents(termsVersion: string): LegalDocuments {

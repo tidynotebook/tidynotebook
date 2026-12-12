@@ -143,12 +143,12 @@ await test('every email matches its HTML and text golden files', async () => {
     assert.doesNotMatch(message.html, /<script\b|<link\b|url\(/i);
     assert.doesNotMatch(message.text, /If the button does not work/);
     assert.ok(Buffer.byteLength(message.html) < 102_000, name);
-    assert.match(message.html, /src="cid:notebook-light@notesapp"/);
-    assert.match(message.html, /src="cid:notebook-dark@notesapp"/);
+    assert.match(message.html, /src="cid:notebook-light@tidynotebook"/);
+    assert.match(message.html, /src="cid:notebook-dark@tidynotebook"/);
     assert.equal(message.inlineImages?.length, 2);
     assert.deepEqual(
       [...message.html.matchAll(/src="([^"]+)"/g)].map((match) => match[1]),
-      ['cid:notebook-light@notesapp', 'cid:notebook-dark@notesapp'],
+      ['cid:notebook-light@tidynotebook', 'cid:notebook-dark@tidynotebook'],
     );
     const links = [...message.html.matchAll(/href="([^"]+)"/g)];
     if (name === 'test-message' || name === 'support') {

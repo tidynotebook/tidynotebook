@@ -11,8 +11,8 @@
  * newer server without a change here: an unknown code reads as one general
  * sentence, and the person still keeps the text.
  */
-import type { NoteRefusal } from '@notesapp/core';
-import type { RecoveryReason, RecoveryRecord } from '@notesapp/sync';
+import type { NoteRefusal } from '@tidynotebook/core';
+import type { RecoveryReason, RecoveryRecord } from '@tidynotebook/sync';
 import { displayNoteName } from './note-name.ts';
 
 /** The suffix a recovered copy of a note carries. */

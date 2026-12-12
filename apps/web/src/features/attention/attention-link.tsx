@@ -10,8 +10,8 @@ import type {
   LocalStore,
   RecoveryRecord,
   TaskQueueEntry,
-} from '@notesapp/sync';
-import { rowClassName } from '@notesapp/ui';
+} from '@tidynotebook/sync';
+import { rowClassName } from '@tidynotebook/ui';
 import { parkedSaves, type ParkedSave } from '../../lib/parked-saves.ts';
 
 import { useChannelAttention } from '../../pwa/channel-attention.ts';

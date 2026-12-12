@@ -23,7 +23,7 @@ import {
   listFiles,
   listWorkspaces,
   signInWithPassword,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   startLocalApplication,
   type LocalApplication,
@@ -140,14 +140,14 @@ type RequestWatch = { lastAt: number; count: number };
 
 declare global {
   interface Window {
-    notesappRequests?: RequestWatch;
+    tidynotebookRequests?: RequestWatch;
   }
 }
 
 /** Notes the end of every request of the server that a page makes. */
 function watchRequests(): void {
   const watch: RequestWatch = { lastAt: 0, count: 0 };
-  window.notesappRequests = watch;
+  window.tidynotebookRequests = watch;
   new PerformanceObserver((list) => {
     for (const entry of list.getEntries())
       if (
@@ -162,7 +162,7 @@ function watchRequests(): void {
 
 /** Whether a page made no request of the server for `quietMs`. */
 function requestsQuiet(quietMs: number): boolean {
-  const watch = window.notesappRequests;
+  const watch = window.tidynotebookRequests;
   return (
     watch !== undefined &&
     watch.count > 0 &&

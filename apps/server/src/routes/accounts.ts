@@ -6,7 +6,7 @@
  * input to a use case and maps the domain result back to a declared response.
  * No handler repeats a contract shape and no handler reads the database.
  */
-import { requestValidator } from '@notesapp/api-contract';
+import { requestValidator } from '@tidynotebook/api-contract';
 import type { FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type {
@@ -19,7 +19,7 @@ import type {
   UsageMeter,
   HostedPlanStore,
   WorkspaceAdminStore,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   acceptLegalDocuments,
   createApiKey,
@@ -40,7 +40,7 @@ import {
   revokeOtherSessions,
   revokeSession,
   updatePreferences,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { requireActor, requireSessionActor } from '../auth/actor.ts';
 import { newApiKeySecret } from '../auth/api-key-secrets.ts';
 import {

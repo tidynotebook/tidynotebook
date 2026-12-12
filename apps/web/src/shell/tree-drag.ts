@@ -15,12 +15,12 @@ import {
   useState,
   type DragEvent as ReactDragEvent,
 } from 'react';
-import type { LocalStore } from '@notesapp/sync';
+import type { LocalStore } from '@tidynotebook/sync';
 import { planMove, type DragItem, type MoveArea } from '../lib/folder-moves.ts';
 import { applyMoves } from '../features/folders/apply-moves.ts';
 
 /** The media type of one dragged row. It stays inside this application. */
-const dragMediaType = 'application/x-notesapp-tree';
+const dragMediaType = 'application/x-tidynotebook-tree';
 
 /** What every row of the tree needs to take part in a drag. */
 export type TreeDrag = {

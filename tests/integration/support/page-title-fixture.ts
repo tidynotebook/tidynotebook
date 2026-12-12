@@ -1,5 +1,5 @@
 /** Synthetic read boundaries for actual page title owners. No service writes. */
-import type { HistoryRevisionItem } from '@notesapp/api-client';
+import type { HistoryRevisionItem } from '@tidynotebook/api-client';
 export * from './auth-entry-fixture.ts';
 export let currentPath: string | null = null;
 export function setPath(path: string | null) {

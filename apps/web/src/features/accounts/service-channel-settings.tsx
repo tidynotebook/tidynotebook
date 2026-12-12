@@ -5,11 +5,11 @@ import {
   testNotificationChannel,
   type NotificationChannel,
   type NotificationServiceFields,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   normalizeNotificationField,
   type NotificationService,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   Button,
   DialogBody,
@@ -20,7 +20,7 @@ import {
   TextField,
   Notice,
   useValidationFocus,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { problemCode } from '../../lib/problem-text.ts';
 import { HostedPlanUpgrade } from './hosted-plan-action.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';

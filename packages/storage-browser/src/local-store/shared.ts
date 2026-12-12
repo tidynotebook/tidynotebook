@@ -13,7 +13,7 @@ import {
   type LocalChange,
   type RecoveryInput,
   type RecoveryRecord,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import {
   partitionRange,
   type DraftRow,

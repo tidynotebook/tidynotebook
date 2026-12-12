@@ -1,5 +1,5 @@
 /** The key facts a person needs, with no identifier or stored secret (0208). */
-import type { ApiKey } from '@notesapp/api-client';
+import type { ApiKey } from '@tidynotebook/api-client';
 import { relativeTime } from './relative-time.ts';
 
 export const apiKeyExpiryChoices = [

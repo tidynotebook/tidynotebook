@@ -5,7 +5,7 @@
  * process that ran the job reports it, so `maintenance.completed` stays a
  * liveness signal: a run that another replica holds counts for that replica.
  */
-import type { Logger, MaintenanceJob } from '@notesapp/logging';
+import type { Logger, MaintenanceJob } from '@tidynotebook/logging';
 
 export async function runMaintenanceJob(
   job: MaintenanceJob,

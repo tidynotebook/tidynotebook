@@ -47,8 +47,8 @@ import {
   sendWorkspaceImportPart,
   startWorkspaceImport,
   uploadAttachment,
-} from '@notesapp/api-client';
-import { importPartBytes } from '@notesapp/core';
+} from '@tidynotebook/api-client';
+import { importPartBytes } from '@tidynotebook/core';
 import {
   bootstrapOwner,
   createApp,
@@ -56,7 +56,7 @@ import {
   loadServerConfig,
   multipartAbortDelay,
   recoverArchiveMultiparts,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   accountImportPrefix,
   attachmentKey,
@@ -71,7 +71,7 @@ import {
   testAuthPassword,
   testRuntimePassword,
   type ObjectStore,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import sharp from 'sharp';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 import { migrationsBefore } from './support/earlier-schema.ts';
@@ -99,7 +99,7 @@ const folders: string[] = [];
 
 /** A folder that the end of the file removes. */
 async function folder(name: string): Promise<string> {
-  const path = await mkdtemp(join(tmpdir(), `notesapp-${name}-`));
+  const path = await mkdtemp(join(tmpdir(), `tidynotebook-${name}-`));
   folders.push(path);
   return path;
 }
@@ -1494,7 +1494,7 @@ await test(
   async (t) => {
     assert.ok(rolloutNetwork);
     const docker = promisify(execFile);
-    const container = `notesapp-test-v03510-${randomUUID()}`;
+    const container = `tidynotebook-test-v03510-${randomUUID()}`;
     const image =
       'ghcr.io/tidynotebook/tidynotebook:0.35.10@sha256:4c391dbb6f90948bce8ec4358d437ed1f9243f69537f73a4ae53496e52ae6eb6';
     const inDocker = (url: string) => {

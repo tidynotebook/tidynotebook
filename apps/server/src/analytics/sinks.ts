@@ -2,8 +2,8 @@
  * Where checked analytics events go. A sink gets a batch of events that
  * hold a pseudonym and catalog values only.
  */
-import type { AnalyticsValue } from '@notesapp/core';
-import type { Logger } from '@notesapp/logging';
+import type { AnalyticsValue } from '@tidynotebook/core';
+import type { Logger } from '@tidynotebook/logging';
 import { Buffer } from 'node:buffer';
 import { request } from 'node:https';
 

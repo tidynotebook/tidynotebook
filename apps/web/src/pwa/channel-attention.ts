@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { NotificationChannel } from '@notesapp/api-client';
+import type { NotificationChannel } from '@tidynotebook/api-client';
 const none: readonly NotificationChannel[] = [];
 let snapshot: {
   account: string;

@@ -22,13 +22,13 @@ import {
   checkServerMessage,
   findChannel,
   readClientMessage,
-} from '@notesapp/api-contract';
+} from '@tidynotebook/api-contract';
 import {
   emptySubscription,
   noticeBatch,
   replaceSubscription,
   type NoticeSubscription,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type { StreamSocket } from '../plugins/websocket.ts';
 import type { NoticeBounds } from './bounds.ts';
 

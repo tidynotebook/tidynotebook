@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Draft, LocalChange } from '@notesapp/sync';
+import type { Draft, LocalChange } from '@tidynotebook/sync';
 import {
   createNoteWork,
   readAfterChange,

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { listTasks, type ListTasksData } from '@notesapp/api-client';
+import { listTasks, type ListTasksData } from '@tidynotebook/api-client';
 import { useWorkspace } from '../../app.tsx';
-import type { Task } from '@notesapp/core';
+import type { Task } from '@tidynotebook/core';
 import type { TaskListId } from './lists.ts';
 import { tasksWithPending, unappliedTaskChecks } from './pending.ts';
 import type { useTasks } from './use-tasks.ts';

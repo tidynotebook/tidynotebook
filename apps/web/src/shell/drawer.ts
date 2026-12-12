@@ -18,7 +18,7 @@
  * The rule lives here so a unit test can hold it: a closed overlay must leave
  * the tab order and the accessibility tree, not only move off the screen.
  */
-import { frameSidebarClass, transitionPanel } from '@notesapp/ui';
+import { frameSidebarClass, transitionPanel } from '@tidynotebook/ui';
 import type { PanelSize } from './frame-size.ts';
 
 /**

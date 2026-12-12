@@ -7,7 +7,7 @@
  * for a new one after each sign-up that it sends.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Notice } from '@notesapp/ui';
+import { Notice } from '@tidynotebook/ui';
 import { useTheme } from '../../app.tsx';
 
 const scriptAddress =

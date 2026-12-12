@@ -9,8 +9,8 @@ import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isAllowedMediaType } from '@notesapp/core';
-import type { AttachmentMediaType } from '@notesapp/core';
+import { isAllowedMediaType } from '@tidynotebook/core';
+import type { AttachmentMediaType } from '@tidynotebook/core';
 import {
   inspectionErrors,
   inspectionFailure,

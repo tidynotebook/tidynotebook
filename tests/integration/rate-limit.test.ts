@@ -8,8 +8,8 @@ import {
   configureClient,
   getSetupStatus,
   signInWithPassword,
-} from '@notesapp/api-client';
-import { createApp, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import { createApp, loadServerConfig } from '@tidynotebook/server';
 import { createDisposableDatabase } from './support/database.ts';
 
 /** The HTTP response of a generated call, or a clear test failure. */
@@ -20,7 +20,7 @@ function responseOf(response: Response | undefined): Response {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-rate-limit-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-rate-limit-'));
 const config = loadServerConfig({
   TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

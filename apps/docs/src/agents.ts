@@ -8,7 +8,7 @@
  * Markdown copy at its address with `.md` added, whose links name the other
  * copies, so an agent moves from copy to copy.
  */
-import { mapRelativeReferences } from '@notesapp/markdown';
+import { mapRelativeReferences } from '@tidynotebook/markdown';
 import {
   guideFolder,
   slugOf,

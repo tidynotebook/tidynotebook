@@ -1,6 +1,6 @@
 /** Controlled account and generated operations for the real Restore screen. */
-import type { LocalStore } from '@notesapp/sync';
-export * from '@notesapp/api-client';
+import type { LocalStore } from '@tidynotebook/sync';
+export * from '@tidynotebook/api-client';
 export * from '../../../apps/web/dist/app.js';
 
 export const accountId = 'restore-focus-account';

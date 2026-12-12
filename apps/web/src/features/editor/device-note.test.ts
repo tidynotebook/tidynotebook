@@ -5,7 +5,7 @@ import type {
   LocalCachedNote,
   LocalChange,
   NoteDocument,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import {
   createDeviceOpens,
   readDeviceNote,

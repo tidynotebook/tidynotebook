@@ -1,4 +1,4 @@
-import type { AccountControls } from '@notesapp/api-client';
+import type { AccountControls } from '@tidynotebook/api-client';
 
 /** The offer applies only to a newly created member account. */
 export function trialOffer(seconds: number | null): string | null {

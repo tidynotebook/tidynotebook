@@ -1,5 +1,5 @@
-import { getTask } from '@notesapp/api-client';
-import type { Task } from '@notesapp/core';
+import { getTask } from '@tidynotebook/api-client';
+import type { Task } from '@tidynotebook/core';
 
 export async function verifyTaskLink(
   workspaceId: string,

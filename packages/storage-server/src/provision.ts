@@ -9,8 +9,8 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { sql } from 'drizzle-orm';
-import type { InstallationRole, Role } from '@notesapp/core';
-import { defaultAccountLimitBytes } from '@notesapp/core';
+import type { InstallationRole, Role } from '@tidynotebook/core';
+import { defaultAccountLimitBytes } from '@tidynotebook/core';
 import { accounts, workspaceCursors, workspaceUsage } from './schema.ts';
 
 /** One workspace and its members. */

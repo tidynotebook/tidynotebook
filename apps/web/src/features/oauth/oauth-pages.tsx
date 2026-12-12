@@ -5,8 +5,8 @@ import {
   getOAuthClient,
   giveOAuthConsent,
   listConnectedApps,
-} from '@notesapp/api-client';
-import { buttonClassName, LoadingState, Notice } from '@notesapp/ui';
+} from '@tidynotebook/api-client';
+import { buttonClassName, LoadingState, Notice } from '@tidynotebook/ui';
 import { useSession } from '../../app.tsx';
 import {
   oauthAcceptedScope,

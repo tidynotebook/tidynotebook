@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadTaskParser } from '@notesapp/core';
+import { loadTaskParser } from '@tidynotebook/core';
 import { taskTitleMatches } from './task-title-matches.ts';
 
 const parser = await loadTaskParser();

@@ -39,9 +39,9 @@ import {
   startWorkspaceImport,
   updatePreferences,
   updateProfile,
-} from '@notesapp/api-client';
-import { requestValidator } from '@notesapp/api-contract';
-import { createApp, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import { requestValidator } from '@tidynotebook/api-contract';
+import { createApp, loadServerConfig } from '@tidynotebook/server';
 import { portalPath, portalPathOf } from '../../apps/web/src/lib/portal.ts';
 import { createDisposableDatabase } from './support/database.ts';
 import { firstSave, useDocumentHeaders } from './support/documents.ts';
@@ -66,7 +66,7 @@ function cookieHeader(values: readonly string[]): string {
 }
 
 const database = await createDisposableDatabase();
-const directory = await mkdtemp(join(tmpdir(), 'notesapp-locked-test-'));
+const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-locked-test-'));
 const operatorToken = `operator-${randomUUID()}-${randomUUID()}`;
 const app = await createApp(
   loadServerConfig({

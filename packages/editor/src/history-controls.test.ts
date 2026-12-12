@@ -6,8 +6,8 @@ import {
   startDocument,
   replaceDocumentText,
   encodeDocumentDelta,
-} from '@notesapp/note-document';
-import { editorBinding } from '@notesapp/note-document/editor-bridge';
+} from '@tidynotebook/note-document';
+import { editorBinding } from '@tidynotebook/note-document/editor-bridge';
 import { bindDocument } from './document-binding.ts';
 import { editorHistoryState, runHistoryAction } from './history-controls.ts';
 

@@ -2,8 +2,8 @@
 import type { MailInlineImage } from './mail.ts';
 
 export const emailLogoCids = {
-  light: 'notebook-light@notesapp',
-  dark: 'notebook-dark@notesapp',
+  light: 'notebook-light@tidynotebook',
+  dark: 'notebook-dark@tidynotebook',
 } as const;
 
 export const emailLogoImages: readonly MailInlineImage[] = [

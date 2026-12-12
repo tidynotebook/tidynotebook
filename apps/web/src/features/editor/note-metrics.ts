@@ -1,5 +1,5 @@
-import { MarkdownLimitError, markdownWordCount } from '@notesapp/markdown';
-import { outlineOfSource, type OutlineHeading } from '@notesapp/editor';
+import { MarkdownLimitError, markdownWordCount } from '@tidynotebook/markdown';
+import { outlineOfSource, type OutlineHeading } from '@tidynotebook/editor';
 
 /** Counts the words of a Markdown buffer. */
 export function wordCount(text: string): number | null {

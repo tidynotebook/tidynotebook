@@ -1,4 +1,4 @@
-import { Inline } from '@notesapp/ui';
+import { Inline } from '@tidynotebook/ui';
 /**
  * The links to the terms and the privacy notice of the installation (record
  * 0120), and the one read of them that a screen makes.
@@ -9,7 +9,7 @@ import { Inline } from '@notesapp/ui';
  * each names the documents with the same words in the same order.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { getSetupStatus, type LegalDocuments } from '@notesapp/api-client';
+import { getSetupStatus, type LegalDocuments } from '@tidynotebook/api-client';
 import { consentParts, legalLinks } from '../../lib/legal.ts';
 
 /**

@@ -3,7 +3,7 @@
  *
  * History compares a version with the current text and Review compares the
  * text of a save with the note now (records 0087 and 0166). Both read the
- * hunks of `@notesapp/editor`, which keep the terminator of every line, so a
+ * hunks of `@tidynotebook/editor`, which keep the terminator of every line, so a
  * line whose only change is its line ending, such as the last line of a note
  * that gained a line after it, came out as removed and added with the same
  * words. A person cannot see a line ending, so this module compares the words
@@ -16,7 +16,7 @@ import {
   alignLines,
   type DiffHunk,
   type LineChangeCount,
-} from '@notesapp/editor';
+} from '@tidynotebook/editor';
 
 /** One row of a comparison: a line both sides hold, or a line of one side. */
 export type DiffRow = {

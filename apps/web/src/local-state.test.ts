@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { WorkspaceFileSummary } from '@notesapp/api-client';
-import type { LocalFileSummary } from '@notesapp/sync';
+import type { WorkspaceFileSummary } from '@tidynotebook/api-client';
+import type { LocalFileSummary } from '@tidynotebook/sync';
 import { mergeFileSummaries } from './local-state.ts';
 
 const remote: WorkspaceFileSummary = {

@@ -11,8 +11,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { zeroCounts } from '@notesapp/core';
-import { openCoordination } from '@notesapp/storage-server';
+import { zeroCounts } from '@tidynotebook/core';
+import { openCoordination } from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   openSession,

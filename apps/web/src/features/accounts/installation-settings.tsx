@@ -13,7 +13,7 @@ import {
   SelectField,
   TextAreaField,
   TextField,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 import { SettingsDialog } from './settings-dialog.tsx';
 import { SettingChoiceRow, SettingActionRow } from './settings-section.tsx';
@@ -31,7 +31,7 @@ import {
   type LegalSettings,
   type MailSecurity,
   type MailSettings,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 
 import { problemMessage } from '../../app.tsx';
 import { problemCode } from '../../lib/problem-text.ts';
@@ -53,7 +53,7 @@ import {
   type LegalDocumentRowName,
   type MailForm,
 } from '../../lib/installation-settings.ts';
-import { productName } from '@notesapp/core';
+import { productName } from '@tidynotebook/core';
 
 /** The outcome of the last action of a section, which it states in place. */
 type Outcome =

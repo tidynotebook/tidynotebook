@@ -6,14 +6,14 @@
  * that follows the state the server already has. These helpers do exactly
  * that, so a test drives the same path as the application.
  */
-import { getRevision } from '@notesapp/api-client';
+import { getRevision } from '@tidynotebook/api-client';
 import {
   documentStateVector,
   encodeDocumentDelta,
   observeDocument,
   replaceDocumentText,
   startDocument,
-} from '@notesapp/note-document';
+} from '@tidynotebook/note-document';
 
 /**
  * The headers that a read of a document carries.

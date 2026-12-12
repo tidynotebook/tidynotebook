@@ -39,7 +39,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Inline } from '@notesapp/ui';
+import { Inline } from '@tidynotebook/ui';
 import { createPortal } from 'react-dom';
 
 /** What the frame publishes and a route reads. */

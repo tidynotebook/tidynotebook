@@ -16,7 +16,7 @@
  * that drawing. Every message carries its request identifier.
  */
 import mermaid from 'mermaid';
-import { diagramBlockClasses } from '@notesapp/ui';
+import { diagramBlockClasses } from '@tidynotebook/ui';
 import '../tailwind.css';
 import {
   diagramFontVariable,

@@ -15,7 +15,7 @@ import {
   Page,
   pageGroupLabelClassName,
   PageHeader,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 /**
  * The trash: the deleted notes of one workspace, with Restore and Delete.
  *
@@ -46,10 +46,10 @@ import {
   listDeletedFiles,
   purgeFiles,
   type WorkspaceDeletedFileSummary,
-} from '@notesapp/api-client';
-import type { LocalStore } from '@notesapp/sync';
+} from '@tidynotebook/api-client';
+import type { LocalStore } from '@tidynotebook/sync';
 import { useTasks } from '../tasks/use-tasks.ts';
-import { generateUUID, type Task } from '@notesapp/core';
+import { generateUUID, type Task } from '@tidynotebook/core';
 
 import { emptyStateIcon } from '../../shell/action-icons.tsx';
 import { deleteTrashLabel, trashPageGlyph } from '../../lib/delete-label.ts';

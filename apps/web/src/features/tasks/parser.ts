@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { loadTaskParser } from '@notesapp/core';
+import { loadTaskParser } from '@tidynotebook/core';
 
 type Parser = Awaited<ReturnType<typeof loadTaskParser>>;
 

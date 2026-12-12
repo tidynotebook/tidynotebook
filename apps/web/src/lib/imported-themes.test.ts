@@ -7,7 +7,7 @@ import {
   themeFamilies,
   themeFileText,
   type ThemeFileData,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import {
   inlineImportedFamily,
   inlinePropertyNames,

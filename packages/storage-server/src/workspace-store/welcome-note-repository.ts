@@ -3,7 +3,7 @@ import {
   legacyWelcomeNotePath,
   type WelcomeNoteTransaction,
   type WorkspaceStore,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { storedStanding } from '../account-controls-row.ts';
 import type { RepositoryContext } from './context.ts';
 

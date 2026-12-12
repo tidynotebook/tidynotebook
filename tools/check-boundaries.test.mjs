@@ -20,7 +20,7 @@ const checker = fileURLToPath(
  */
 function manifest(name, dependencies = {}, devDependencies = {}) {
   return JSON.stringify({
-    name: `@notesapp/${name}`,
+    name: `@tidynotebook/${name}`,
     private: true,
     exports: { '.': './src/index.ts' },
     scripts: {
@@ -39,7 +39,7 @@ function manifest(name, dependencies = {}, devDependencies = {}) {
  * @returns {{ status: number; output: string }}
  */
 function check(files) {
-  const directory = mkdtempSync(join(tmpdir(), 'notesapp-boundaries-'));
+  const directory = mkdtempSync(join(tmpdir(), 'tidynotebook-boundaries-'));
   try {
     for (const [name, content] of Object.entries(files)) {
       const file = join(directory, name);
@@ -82,10 +82,10 @@ await test('accepts a browser-safe workspace', () => {
     check(
       workspace({
         'packages/sync/package.json': manifest('sync', {
-          '@notesapp/core': 'workspace:*',
+          '@tidynotebook/core': 'workspace:*',
         }),
         'packages/sync/src/index.ts':
-          "import { domain } from '@notesapp/core';\nexport const queue = domain;\n",
+          "import { domain } from '@tidynotebook/core';\nexport const queue = domain;\n",
       }),
     ),
   );
@@ -121,8 +121,8 @@ await test('dependency-free packages cannot use runtime libraries', () => {
       'packages/logging/src/index.ts': "import 'precision';\n",
     }),
   );
-  rejected(result, '@notesapp/core cannot declare a runtime dependency.');
-  rejected(result, '@notesapp/logging cannot import an external module.');
+  rejected(result, '@tidynotebook/core cannot declare a runtime dependency.');
+  rejected(result, '@tidynotebook/logging cannot import an external module.');
 });
 
 await test('I/O stays behind the database, object store, and docs adapters', () => {
@@ -171,7 +171,7 @@ await test('accepts Node test modules in recognized test files', () => {
         'packages/core/src/domain.test.ts':
           "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { domain } from './index.ts';\ntest('domain', () => assert.equal(domain, 'core'));\n",
         'packages/sync/package.json': manifest('sync', {
-          '@notesapp/core': 'workspace:*',
+          '@tidynotebook/core': 'workspace:*',
         }),
         'packages/sync/src/index.ts': 'export const queue = 1;\n',
         'packages/sync/src/queue.test.ts':
@@ -224,24 +224,24 @@ await test('rejects Node reach through a workspace package', () => {
       'packages/core/src/index.ts':
         "import { readFileSync } from 'node:fs';\nexport const read = readFileSync;\n",
       'packages/sync/package.json': manifest('sync', {
-        '@notesapp/core': 'workspace:*',
+        '@tidynotebook/core': 'workspace:*',
       }),
       'packages/sync/src/index.ts':
-        "import { read } from '@notesapp/core';\nexport const queue = read;\n",
+        "import { read } from '@tidynotebook/core';\nexport const queue = read;\n",
       'apps/web/package.json': manifest('web', {
-        '@notesapp/sync': 'workspace:*',
+        '@tidynotebook/sync': 'workspace:*',
       }),
       'apps/web/src/index.ts':
-        "import { queue } from '@notesapp/sync';\nexport const app = queue;\n",
+        "import { queue } from '@tidynotebook/sync';\nexport const app = queue;\n",
     }),
   );
   rejected(
     result,
-    '@notesapp/web: Browser package reaches Node module node:fs through @notesapp/web -> @notesapp/sync -> @notesapp/core.',
+    '@tidynotebook/web: Browser package reaches Node module node:fs through @tidynotebook/web -> @tidynotebook/sync -> @tidynotebook/core.',
   );
   assert.ok(
     result.output.includes(
-      '@notesapp/sync: Browser package reaches Node module node:fs through @notesapp/sync -> @notesapp/core.',
+      '@tidynotebook/sync: Browser package reaches Node module node:fs through @tidynotebook/sync -> @tidynotebook/core.',
     ),
     result.output,
   );
@@ -299,13 +299,13 @@ await test('rejects a deep import through import equals require', () => {
     check(
       workspace({
         'packages/markdown/package.json': manifest('markdown', {
-          '@notesapp/core': 'workspace:*',
+          '@tidynotebook/core': 'workspace:*',
         }),
         'packages/markdown/src/index.ts':
-          "import internal = require('@notesapp/core/src/private.js');\nexport const parse = internal;\n",
+          "import internal = require('@tidynotebook/core/src/private.js');\nexport const parse = internal;\n",
       }),
     ),
-    'Deep import @notesapp/core/src/private.js is forbidden.',
+    'Deep import @tidynotebook/core/src/private.js is forbidden.',
   );
 });
 
@@ -327,13 +327,13 @@ await test('rejects a deep import', () => {
     check(
       workspace({
         'packages/markdown/package.json': manifest('markdown', {
-          '@notesapp/core': 'workspace:*',
+          '@tidynotebook/core': 'workspace:*',
         }),
         'packages/markdown/src/index.ts':
-          "export { domain } from '@notesapp/core/src/index.js';\n",
+          "export { domain } from '@tidynotebook/core/src/index.js';\n",
       }),
     ),
-    'Deep import @notesapp/core/src/index.js is forbidden.',
+    'Deep import @tidynotebook/core/src/index.js is forbidden.',
   );
 });
 
@@ -424,7 +424,7 @@ await test('accepts a test that reads the shared Markdown test data', () => {
         'packages/markdown/test-data/content.ts':
           'export const corpusMarkdown = "# A";\n',
         'packages/editor/package.json': manifest('editor', {
-          '@notesapp/markdown': 'workspace:*',
+          '@tidynotebook/markdown': 'workspace:*',
         }),
         'packages/editor/src/index.ts': 'export const editor = 1;\n',
         'packages/editor/src/index.test.ts':
@@ -443,7 +443,7 @@ await test('rejects production source that reads the shared test data', () => {
         'packages/markdown/test-data/content.ts':
           'export const corpusMarkdown = "# A";\n',
         'packages/editor/package.json': manifest('editor', {
-          '@notesapp/markdown': 'workspace:*',
+          '@tidynotebook/markdown': 'workspace:*',
         }),
         'packages/editor/src/index.ts':
           "export { corpusMarkdown } from '../../markdown/test-data/content.ts';\n",
@@ -458,10 +458,10 @@ await test('rejects a package cycle', () => {
     check(
       workspace({
         'packages/core/package.json': manifest('core', {
-          '@notesapp/markdown': 'workspace:*',
+          '@tidynotebook/markdown': 'workspace:*',
         }),
         'packages/markdown/package.json': manifest('markdown', {
-          '@notesapp/core': 'workspace:*',
+          '@tidynotebook/core': 'workspace:*',
         }),
         'packages/markdown/src/index.ts': 'export const parse = 1;\n',
       }),
@@ -748,7 +748,7 @@ await test('accepts an in-process inject call in the root tests tree', () => {
     check(
       workspace({
         'tests/integration/contract.test.ts':
-          "import { domain } from '@notesapp/core';\nexport const probe = domain;\n",
+          "import { domain } from '@tidynotebook/core';\nexport const probe = domain;\n",
       }),
     ),
   );
@@ -824,12 +824,12 @@ await test('accepts the editor reading the bridge and the binding', () => {
       workspace({
         ...documentPackage,
         'packages/editor/package.json': manifest('editor', {
-          '@notesapp/note-document': 'workspace:*',
+          '@tidynotebook/note-document': 'workspace:*',
           'y-codemirror.next': '0.3.6',
           yjs: '13.6.32',
         }),
         'packages/editor/src/index.ts':
-          "import type { Text } from 'yjs';\nimport { yCollab } from 'y-codemirror.next';\nimport { text } from '@notesapp/note-document/editor-bridge';\nexport const bind = (): Text => { void yCollab; return text(); };\n",
+          "import type { Text } from 'yjs';\nimport { yCollab } from 'y-codemirror.next';\nimport { text } from '@tidynotebook/note-document/editor-bridge';\nexport const bind = (): Text => { void yCollab; return text(); };\n",
       }),
     ),
   );
@@ -841,10 +841,10 @@ await test('rejects the bridge outside the editor', () => {
       workspace({
         ...documentPackage,
         'packages/sync/package.json': manifest('sync', {
-          '@notesapp/note-document': 'workspace:*',
+          '@tidynotebook/note-document': 'workspace:*',
         }),
         'packages/sync/src/index.ts':
-          "export { text } from '@notesapp/note-document/editor-bridge';\n",
+          "export { text } from '@tidynotebook/note-document/editor-bridge';\n",
       }),
     ),
     'Only packages/editor reads the private editor bridge (record 0082).',
@@ -901,10 +901,10 @@ await test('the client script of the docs site imports only its own folder', () 
         'packages/markdown/package.json': manifest('markdown'),
         'packages/markdown/src/index.ts': 'export const md = 1;\n',
         'apps/docs/package.json': manifest('docs', {
-          '@notesapp/markdown': 'workspace:*',
+          '@tidynotebook/markdown': 'workspace:*',
         }),
         'apps/docs/src/index.ts':
-          "import { md } from '@notesapp/markdown';\nexport const site = md;\n",
+          "import { md } from '@tidynotebook/markdown';\nexport const site = md;\n",
         'apps/docs/src/client/rules.ts': 'export const rule = 1;\n',
         'apps/docs/src/client/docs.ts': source,
       }),
@@ -913,7 +913,9 @@ await test('the client script of the docs site imports only its own folder', () 
     docs("import { rule } from './rules.ts';\nexport const a = rule;\n"),
   );
   rejected(
-    docs("import { md } from '@notesapp/markdown';\nexport const a = md;\n"),
+    docs(
+      "import { md } from '@tidynotebook/markdown';\nexport const a = md;\n",
+    ),
     'imports only modules of apps/docs/src/client/',
   );
   rejected(
@@ -984,24 +986,24 @@ await test('the server imports only the React-free UI entries', () => {
     'packages/ui/src/public-footer.ts': 'export const footer = 1;\n',
     'packages/ui/src/static.ts': 'export const control = 1;\n',
     'apps/server/package.json': manifest('server', {
-      '@notesapp/ui': 'workspace:*',
+      '@tidynotebook/ui': 'workspace:*',
     }),
     'apps/server/src/index.ts':
-      "import { footer } from '@notesapp/ui/public-footer';\nexport { footer };\n",
+      "import { footer } from '@tidynotebook/ui/public-footer';\nexport { footer };\n",
   });
   accepted(check(files));
   accepted(
     check({
       ...files,
       'apps/server/src/index.ts':
-        "export {control} from '@notesapp/ui/static';\n",
+        "export {control} from '@tidynotebook/ui/static';\n",
     }),
   );
   rejected(
     check({
       ...files,
       'apps/server/src/index.ts':
-        "import { control } from '@notesapp/ui';\nexport { control };\n",
+        "import { control } from '@tidynotebook/ui';\nexport { control };\n",
     }),
     'The server imports only the React-free public footer and static entries',
   );

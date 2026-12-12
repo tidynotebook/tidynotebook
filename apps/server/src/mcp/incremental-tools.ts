@@ -1,8 +1,8 @@
 /** Receipt-safe incremental edits through the existing sync contract (design 027). */
 import { randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
-import { requestDigest, type DocumentRangeEdit } from '@notesapp/core';
-import { createDocumentService } from '@notesapp/storage-server';
+import { requestDigest, type DocumentRangeEdit } from '@tidynotebook/core';
+import { createDocumentService } from '@tidynotebook/storage-server';
 import type { ContractCall, ContractAnswer } from './registry.ts';
 import {
   fits,

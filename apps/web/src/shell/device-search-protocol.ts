@@ -1,5 +1,5 @@
-import type { SearchHit } from '@notesapp/core';
-import type { LocalChange, LocalSearchFile } from '@notesapp/sync';
+import type { SearchHit } from '@tidynotebook/core';
+import type { LocalChange, LocalSearchFile } from '@tidynotebook/sync';
 
 /** A change to the notes that the worker holds. */
 export type DeviceSearchSync = {

@@ -26,7 +26,7 @@ import {
   MoreIcon,
   Pill,
   type MenuItem,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { SaveProblemControl } from './save-problem.tsx';
 import { NoteWordCount } from './note-word-count.tsx';
 import { actionIcon } from '../../shell/action-icons.tsx';

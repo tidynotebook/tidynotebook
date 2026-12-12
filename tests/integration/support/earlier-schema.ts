@@ -8,8 +8,11 @@ import { randomUUID } from 'node:crypto';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { migrationsFolder, provisionWorkspace } from '@notesapp/storage-server';
-import { defaultAccountLimitBytes, type Role } from '@notesapp/core';
+import {
+  migrationsFolder,
+  provisionWorkspace,
+} from '@tidynotebook/storage-server';
+import { defaultAccountLimitBytes, type Role } from '@tidynotebook/core';
 import {
   openSession,
   type TestDatabase,
@@ -60,7 +63,7 @@ function withEntries(journal: unknown, count: number): unknown {
 export async function migrationsBefore(
   tag: string,
 ): Promise<EarlierMigrations> {
-  const folder = await mkdtemp(join(tmpdir(), 'notesapp-migrations-'));
+  const folder = await mkdtemp(join(tmpdir(), 'tidynotebook-migrations-'));
   await cp(migrationsFolder(), folder, { recursive: true });
   const journalPath = join(folder, 'meta', '_journal.json');
   const journal: unknown = JSON.parse(await readFile(journalPath, 'utf8'));

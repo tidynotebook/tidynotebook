@@ -127,7 +127,7 @@ export const framedDocumentContentPolicy = [
  * the build by its exact address (records 0158 and 0174). `style-src` has no `'unsafe-inline'`, so a `<style>` element
  * cannot apply. `style-src-attr` allows a `style` attribute, because KaTeX
  * places each row and each script of a formula with one (decision 0142). The
- * math sanitizer of `@notesapp/markdown` is the one producer of such an
+ * math sanitizer of `@tidynotebook/markdown` is the one producer of such an
  * attribute, and it keeps a numeric size, `position: relative` and the error
  * red only. A browser that does not know `style-src-attr` falls back to
  * `style-src`.

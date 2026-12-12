@@ -16,7 +16,7 @@
 import { Buffer } from 'node:buffer';
 import { Readable } from 'node:stream';
 import { crc32 } from 'node:zlib';
-import { maxArchiveBytes, maxArchiveEntries } from '@notesapp/core';
+import { maxArchiveBytes, maxArchiveEntries } from '@tidynotebook/core';
 import { ExportTooLargeError } from '../plugins/problem.ts';
 
 /** The sentence of the byte bound of one archive. */
@@ -44,7 +44,7 @@ export type ZipEntry = {
  * The refusal of an archive past a bound of the format.
  *
  * The bounds are `maxArchiveEntries` and `maxArchiveBytes` of
- * `@notesapp/core`, which the import reader reads too, so an archive that this
+ * `@tidynotebook/core`, which the import reader reads too, so an archive that this
  * writer writes is an archive that an import takes (issue 243).
  */
 function tooLarge(detail: string): ExportTooLargeError {

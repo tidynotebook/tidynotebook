@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { LocalStore } from '@notesapp/sync';
+import type { LocalStore } from '@tidynotebook/sync';
 import {
   Button,
   Inset,
@@ -7,7 +7,7 @@ import {
   Stack,
   noteNoticeColumn,
   noticeStack,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { ReviewNoticeBar } from '../review/review-notice.tsx';
 import type { AttachState } from './image-upload.ts';
 import { noteNameErrorId } from './note-header.tsx';

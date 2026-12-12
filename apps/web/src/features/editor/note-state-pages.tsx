@@ -5,10 +5,10 @@ import {
   Notice,
   PageHeader,
   PageRegion,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import type { LocalStore } from '@notesapp/sync';
+import type { LocalStore } from '@tidynotebook/sync';
 
 import { useRequestSync } from '../../app.tsx';
 import { useParkedSaves } from '../attention/attention-link.tsx';

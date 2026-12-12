@@ -10,7 +10,7 @@ import {
   Stack,
   TextField,
   buttonClassName,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { TaskFieldRow } from './task-choices.tsx';
 import { sourceAddress, sourceHost } from './source-link.ts';
 

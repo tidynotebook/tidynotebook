@@ -14,8 +14,11 @@ import {
   operations,
   responseMediaTypes,
   responseValidator,
-} from '@notesapp/api-contract';
-import { consentPendingKeeps, consentPendingOperations } from '@notesapp/core';
+} from '@tidynotebook/api-contract';
+import {
+  consentPendingKeeps,
+  consentPendingOperations,
+} from '@tidynotebook/core';
 import { ConsentRequiredError, createProblem } from '../plugins/problem.ts';
 import { oauthRoutes, oauthCookieWritePaths } from './better-auth.ts';
 

@@ -5,7 +5,7 @@
  * imports a vendor SDK. With no adapter, each call does nothing, which is
  * the state of every installation that sets no telemetry setting.
  */
-import type { LogContext } from '@notesapp/logging';
+import type { LogContext } from '@tidynotebook/logging';
 
 /** The scheduled work that reports its runs to a monitor. */
 export type MonitoredJob = 'core-maintenance';

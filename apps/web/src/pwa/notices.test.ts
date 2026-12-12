@@ -4,12 +4,12 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { LeaseStore, NoticeHandlers, Schedule } from '@notesapp/sync';
+import type { LeaseStore, NoticeHandlers, Schedule } from '@tidynotebook/sync';
 import {
   createNoticeCoordinator,
   interestTtlMs,
   offerRetryMs,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import {
   interestChannelName,
   leaseTtlMs,

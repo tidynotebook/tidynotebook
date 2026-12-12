@@ -7,8 +7,8 @@
  * exit, so a test drives them.
  */
 import process from 'node:process';
-import { adoptLegacyEnvironment } from '@notesapp/core';
-import { processConnectionLimit } from '@notesapp/storage-server';
+import { adoptLegacyEnvironment } from '@tidynotebook/core';
+import { processConnectionLimit } from '@tidynotebook/storage-server';
 import { createApp } from './app.ts';
 import { listenOperator } from './operator-listener.ts';
 import { telemetry } from './telemetry.ts';
@@ -75,14 +75,14 @@ function reportStart(
 ): void {
   if (event.step === 'listening') {
     process.stdout.write(
-      `notesapp: listening on ${listen.host}:${String(listen.port)} (origin: ${origin})\n`,
+      `Tidy Notebook: listening on ${listen.host}:${String(listen.port)} (origin: ${origin})\n`,
     );
     if (operatorListen !== null)
       process.stdout.write(
-        `notesapp: operator API on ${operatorListen.host}:${String(operatorListen.port)}\n`,
+        `Tidy Notebook: operator API on ${operatorListen.host}:${String(operatorListen.port)}\n`,
       );
     process.stdout.write(
-      `notesapp: this process opens at most ${String(processConnectionLimit)} PostgreSQL connections\n`,
+      `Tidy Notebook: this process opens at most ${String(processConnectionLimit)} PostgreSQL connections\n`,
     );
     return;
   }

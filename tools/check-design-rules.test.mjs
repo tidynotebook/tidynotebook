@@ -99,7 +99,7 @@ const fixtureStylesheet = `@theme static {
  * @returns {{ status: number; output: string; allow: string | null }}
  */
 function check(files, options) {
-  const directory = mkdtempSync(join(tmpdir(), 'notesapp-design-'));
+  const directory = mkdtempSync(join(tmpdir(), 'tidynotebook-design-'));
   try {
     mkdirSync(join(directory, 'tools'), { recursive: true });
     if (options?.allowDirectory)
@@ -683,7 +683,7 @@ await test('the editor tree and the published page are checked too', () => {
 await test('a screen that follows every new rule passes the command', () => {
   const result = check({
     'apps/web/src/screen.tsx': [
-      "import { CheckIcon, FolderIcon } from '@notesapp/ui';",
+      "import { CheckIcon, FolderIcon } from '@tidynotebook/ui';",
       '',
       'export function Screen() {',
       '  return (',
@@ -926,7 +926,7 @@ await test('every document of the application follows the rules', async () => {
 await test('the normalised repository root runs the icon generation check', async () => {
   const { cp, mkdir, mkdtemp, rm, symlink, writeFile } =
     await import('node:fs/promises');
-  const directory = await mkdtemp(join(tmpdir(), 'notesapp-icon-check-'));
+  const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-icon-check-'));
   try {
     for (const path of [
       'tools/check-design-rules.mjs',
@@ -936,10 +936,10 @@ await test('the normalised repository root runs the icon generation check', asyn
       'apps/server/src/auth/email-logo.ts',
       'tools/workspace.mjs',
       'packages/ui/assets/notebook.svg',
+      'packages/ui/assets/social-card.svg',
       'packages/ui/src/icons.tsx',
       'packages/ui/src/themes/default.ts',
       'apps/web/icons',
-      'docs/design/028-emails-and-link-previews/social-card-light.svg',
     ]) {
       await mkdir(dirname(join(directory, path)), { recursive: true });
       await cp(resolve(root, path), join(directory, path), { recursive: true });

@@ -12,7 +12,7 @@
  * `tools/check-exact-optional.test.mjs` compiles this file and fails when the
  * expected error disappears.
  */
-import type { GetReadinessData } from '@notesapp/api-client';
+import type { GetReadinessData } from '@tidynotebook/api-client';
 
 declare const maybeDetail: 'summary' | 'full' | undefined;
 

@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { LocalStorageError } from '@notesapp/sync';
+import { LocalStorageError } from '@tidynotebook/sync';
 import { deleteFailureMessage } from './note-delete.ts';
 
 await test('a refused deletion of one note names that note', () => {

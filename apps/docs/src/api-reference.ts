@@ -5,7 +5,7 @@
  * credential matrix, no transport, and no renderer (record 0209). Reference
  * objects stay in schema code, while links lead to their complete definitions.
  */
-import { headingSlug } from '@notesapp/markdown';
+import { headingSlug } from '@tidynotebook/markdown';
 import { readGuidePage, type GuideGroup, type GuidePage } from './guide.ts';
 import { apiDocumentFile } from './links.ts';
 

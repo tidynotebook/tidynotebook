@@ -230,7 +230,9 @@ await test('the diagram script of a published page is the one file of its name',
   // Record 0158. A published page names the diagram script only when the
   // build holds it and the frame that it loads, and a second file of one name
   // would leave the choice to chance.
-  const directory = await mkdtemp(join(tmpdir(), 'notesapp-diagram-script-'));
+  const directory = await mkdtemp(
+    join(tmpdir(), 'tidynotebook-diagram-script-'),
+  );
   try {
     await mkdir(join(directory, 'assets'));
     await mkdir(join(directory, 'src/diagram'), { recursive: true });

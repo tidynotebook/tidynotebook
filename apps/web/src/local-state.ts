@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { WorkspaceFileSummary } from '@notesapp/api-client';
-import type { LocalChange, LocalFileSummary, LocalStore } from '@notesapp/sync';
+import type { WorkspaceFileSummary } from '@tidynotebook/api-client';
+import type {
+  LocalChange,
+  LocalFileSummary,
+  LocalStore,
+} from '@tidynotebook/sync';
 import { createCoalescedRead } from './lib/coalesced-read.ts';
 
 /** The result of one reactive durable local query. */

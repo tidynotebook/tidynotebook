@@ -11,7 +11,7 @@ import {
   readSyncNoticesMessage,
   signOut,
   syncNoticesPath,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { syncTabKey } from '../../apps/web/src/pwa/sync-tab.ts';
 import { firstSave } from '../integration/support/documents.ts';
@@ -25,7 +25,7 @@ import {
 
 const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const postgres =
-  process.env.NOTICE_TEST_POSTGRES_CONTAINER ?? 'notesapp-local-postgres-1';
+  process.env.NOTICE_TEST_POSTGRES_CONTAINER ?? 'tidynotebook-local-postgres-1';
 const reconnecting = 'Reconnecting. Your edits are safe on this device.';
 const testSessions: { origin: string; cookie: string }[] = [];
 

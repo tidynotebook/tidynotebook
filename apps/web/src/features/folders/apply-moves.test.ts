@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { LocalStorageError } from '@notesapp/sync';
+import { LocalStorageError } from '@tidynotebook/sync';
 import { moveFailureMessage } from './apply-moves.ts';
 
 await test('a refused move of one note names that note', () => {

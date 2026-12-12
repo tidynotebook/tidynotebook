@@ -13,8 +13,8 @@ import {
   zeroCounts,
   type MonthlyUsageStore,
   type UsageMeter,
-} from '@notesapp/core';
-import { isLockTimeout } from '@notesapp/storage-server';
+} from '@tidynotebook/core';
+import { isLockTimeout } from '@tidynotebook/storage-server';
 
 /** How often a process writes its sums, in milliseconds. */
 export const usageWriteIntervalMs = 10_000;

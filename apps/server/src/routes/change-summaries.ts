@@ -2,7 +2,7 @@ import {
   listWorkspaceChanges,
   type ChangePosition,
   type WorkspaceStore,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { readableAreas, requireActor } from '../auth/actor.ts';
 import type { HandlerMap } from '../plugins/register.ts';
 import {

@@ -1,5 +1,5 @@
 {
-  "name": "@notesapp/docs",
+  "name": "@tidynotebook/docs",
   "version": "0.0.0",
   "private": true,
   "license": "AGPL-3.0-only",
@@ -14,15 +14,15 @@
     "serve": "node src/serve.ts"
   },
   "dependencies": {
-    "@notesapp/core": "workspace:*",
-    "@notesapp/markdown": "workspace:*",
-    "@notesapp/ui": "workspace:*",
+    "@tidynotebook/core": "workspace:*",
+    "@tidynotebook/markdown": "workspace:*",
+    "@tidynotebook/ui": "workspace:*",
     "pagefind": "1.6.0",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
   "devDependencies": {
-    "@notesapp/web": "workspace:*",
+    "@tidynotebook/web": "workspace:*",
     "@types/mdast": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",

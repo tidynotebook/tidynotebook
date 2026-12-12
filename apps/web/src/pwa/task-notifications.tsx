@@ -1,7 +1,7 @@
 import {
   listNotificationChannels,
   updatePreferences,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import { useEffect, useEffectEvent, useLayoutEffect } from 'react';
 import { useLocalStore, useSession, useWorkspace } from '../app.tsx';
 import { taskBadgeCount } from './task-badge.ts';

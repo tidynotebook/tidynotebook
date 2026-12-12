@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { configureClient } from '@notesapp/api-client';
+import { configureClient } from '@tidynotebook/api-client';
 import {
   completeWithRetries,
   completionRetryDelaysMs,

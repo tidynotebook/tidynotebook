@@ -13,7 +13,7 @@ import {
   pageGroupLabelClassName,
   PageHeader,
   pageListClassName,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 /**
  * Published links: every read-only link of one workspace, with Revoke.
  *
@@ -51,7 +51,7 @@ import {
   listPublishedLinks,
   revokePublishedLink,
   type PublishedLink,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 
 import { problemMessage } from '../../app.tsx';
 import { useDocumentTitle } from '../../shell/document-title.ts';

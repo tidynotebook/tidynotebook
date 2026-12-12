@@ -17,8 +17,8 @@ import {
   readNotificationSettings,
   type NotificationSettings,
 } from './notifications/settings.ts';
-import type { SchemaObject } from '@notesapp/api-contract';
-import { compileSchema, describeIssues } from '@notesapp/api-contract';
+import type { SchemaObject } from '@tidynotebook/api-contract';
+import { compileSchema, describeIssues } from '@tidynotebook/api-contract';
 import {
   defaultAccountLimitBytes,
   defaultInvitationLifetimeHours,
@@ -51,10 +51,10 @@ import {
   maxRemoveAfterDays,
   type NewAccountSettings,
   type UsageCaps,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { Buffer } from 'node:buffer';
 import { readFile } from 'node:fs/promises';
-import type { ObjectStoreSettings } from '@notesapp/storage-server';
+import type { ObjectStoreSettings } from '@tidynotebook/storage-server';
 import {
   readOrigin,
   withMcpOrigin,
@@ -706,7 +706,7 @@ const attachmentBytes = 20 * mebibyte;
 /**
  * The largest workspace archive of one import.
  *
- * It is `maxArchiveBytes` of `@notesapp/core`, the bound that the export
+ * It is `maxArchiveBytes` of `@tidynotebook/core`, the bound that the export
  * writer reads too, so every archive of an export comes back (issue 243).
  */
 const archiveBytes = maxArchiveBytes;
@@ -1652,7 +1652,7 @@ function documentUrl(value: string): string | null {
   }
 }
 
-export { legalDocumentNames, type LegalDocumentName } from '@notesapp/core';
+export { legalDocumentNames, type LegalDocumentName } from '@tidynotebook/core';
 
 /** The Markdown file of each served legal document, or `null`. */
 export type LegalFiles = Readonly<Record<LegalDocumentName, string | null>>;
@@ -1739,7 +1739,7 @@ export type LegalTexts = Readonly<Record<LegalDocumentName, string | null>>;
 /** The largest legal document that this server reads. */
 export const maxLegalDocumentBytes = maxLegalTextBytes;
 
-export { templateBlanks } from '@notesapp/core';
+export { templateBlanks } from '@tidynotebook/core';
 
 /**
  * Reads the Markdown file of each served legal document (record 0140).

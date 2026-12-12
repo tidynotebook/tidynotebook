@@ -7,8 +7,8 @@ import { Window } from 'happy-dom';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { act, createElement, StrictMode, Suspense } from 'react';
 import { createMemoryRouter, RouterProvider, useParams } from 'react-router';
-import { openLocalStore } from '@notesapp/storage-browser';
-import type { LocalStore } from '@notesapp/sync';
+import { openLocalStore } from '@tidynotebook/storage-browser';
+import type { LocalStore } from '@tidynotebook/sync';
 
 const browser = new Window({ url: 'http://localhost/' });
 browser.document.write('<!doctype html><html><body></body></html>');
@@ -89,7 +89,7 @@ const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (
       context.parentURL?.includes('/apps/web/dist/') &&
-      (specifier === '@notesapp/api-client' ||
+      (specifier === '@tidynotebook/api-client' ||
         /^(\.\.\/)+app\.js$/.test(specifier))
     )
       return { url: fixtureUrl, shortCircuit: true };

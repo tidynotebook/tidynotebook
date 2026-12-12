@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import type { TaskCompletionList } from '@notesapp/api-client';
+import type { TaskCompletionList } from '@tidynotebook/api-client';
 
 const session = process.env.BROWSER_TEST_SESSION;
 const workspaceId = process.env.TASK_WORKSPACE_ID;

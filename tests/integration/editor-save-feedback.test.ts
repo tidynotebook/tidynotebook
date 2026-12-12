@@ -16,10 +16,10 @@ import {
   type ReactNode,
 } from 'react';
 import { MemoryRouter } from 'react-router';
-import { contentDigest, type AcceptedChangeset } from '@notesapp/core';
-import { openLocalStore } from '@notesapp/storage-browser';
-import { LocalStorageError } from '@notesapp/sync';
-import { configureClient } from '@notesapp/api-client';
+import { contentDigest, type AcceptedChangeset } from '@tidynotebook/core';
+import { openLocalStore } from '@tidynotebook/storage-browser';
+import { LocalStorageError } from '@tidynotebook/sync';
+import { configureClient } from '@tidynotebook/api-client';
 import {
   startDocument,
   readDocumentText,
@@ -27,7 +27,7 @@ import {
   applyDocumentUpdate,
   encodeDocumentDelta,
   documentStateVector,
-} from '@notesapp/note-document';
+} from '@tidynotebook/note-document';
 
 await test('the open note stays pending from first edit through draft and checkpoint until acknowledgement', async () => {
   const hooks = registerHooks({

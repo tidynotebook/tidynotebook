@@ -7,7 +7,7 @@
  * first read does not hold the start of the server: until it succeeds, the
  * key is a value that no read gives, and its success rechecks every peer.
  */
-import type { LegalDocuments } from '@notesapp/core';
+import type { LegalDocuments } from '@tidynotebook/core';
 
 export type ConsentWatch = {
   /** The versions of the documents that apply now. */

@@ -9,7 +9,7 @@
  * holds no rule.
  */
 import { trialStatus } from './trial.ts';
-import type { Account } from '@notesapp/api-client';
+import type { Account } from '@tidynotebook/api-client';
 
 /** Whether the account opens the one screen of a locked account. */
 export function isLocked(account: Pick<Account, 'controls'>): boolean {

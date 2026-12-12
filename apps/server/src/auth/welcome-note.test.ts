@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { createDocumentService } from '@notesapp/storage-server';
-import type { WelcomeNoteStore } from '@notesapp/core';
+import { createDocumentService } from '@tidynotebook/storage-server';
+import type { WelcomeNoteStore } from '@tidynotebook/core';
 import { seedWelcomeNote } from './welcome-note.ts';
 
 await test('an unexpected welcome note failure reports only a fixed safe code', async () => {

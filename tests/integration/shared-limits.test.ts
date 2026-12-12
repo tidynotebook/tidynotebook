@@ -16,15 +16,15 @@ import { Readable } from 'node:stream';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
-import { getSetupStatus, signInWithPassword } from '@notesapp/api-client';
-import { createApp, loadServerConfig } from '@notesapp/server';
+import { getSetupStatus, signInWithPassword } from '@tidynotebook/api-client';
+import { createApp, loadServerConfig } from '@tidynotebook/server';
 import {
   importKey,
   openCoordination,
   openFileObjectStore,
   removeStaleObjects,
   stagingLifetimeMs,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 import { mockTimers } from './support/timers.ts';
 
@@ -35,7 +35,9 @@ function responseOf(response: Response | undefined): Response {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-shared-limits-'));
+const storageRoot = await mkdtemp(
+  join(tmpdir(), 'tidynotebook-shared-limits-'),
+);
 const config = loadServerConfig({
   TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
@@ -573,7 +575,7 @@ await test(
 );
 
 await test('scheduled object cleanup reclaims a file detached by an interrupted delete', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'notesapp-detached-archive-'));
+  const root = await mkdtemp(join(tmpdir(), 'tidynotebook-detached-archive-'));
   const store = openFileObjectStore(root);
   const key = importKey(randomUUID(), randomUUID(), randomUUID());
   const trash = join(root, 'archive-trash');
@@ -622,7 +624,7 @@ await test('scheduled object cleanup reclaims a file detached by an interrupted 
 });
 
 await test('an archive removal reports a missing destination while the live archive remains', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'notesapp-detached-missing-'));
+  const root = await mkdtemp(join(tmpdir(), 'tidynotebook-detached-missing-'));
   const store = openFileObjectStore(root);
   const key = importKey(randomUUID(), randomUUID(), randomUUID());
   const rename = fs.rename;
@@ -655,7 +657,9 @@ await test('an archive removal reports a missing destination while the live arch
 });
 
 await test('a repeated deletion name cannot replace another detached archive', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'notesapp-detached-collision-'));
+  const root = await mkdtemp(
+    join(tmpdir(), 'tidynotebook-detached-collision-'),
+  );
   const store = openFileObjectStore(root);
   const first = importKey(randomUUID(), randomUUID(), randomUUID());
   const second = importKey(randomUUID(), randomUUID(), randomUUID());

@@ -6,9 +6,9 @@
  * refusal prints a machine code. `cleanNoteName` removes the edge spaces
  * that the domain rule refuses, so a name that only needs trimming is saved
  * instead of refused. The byte bounds are the ones of `normalizePath` in
- * `@notesapp/core`, so the field and the domain refuse one length.
+ * `@tidynotebook/core`, so the field and the domain refuse one length.
  */
-import { maxPathBytes, maxSegmentBytes } from '@notesapp/core';
+import { maxPathBytes, maxSegmentBytes } from '@tidynotebook/core';
 
 /** The storage suffix that is hidden from note names in the interface. */
 const markdownSuffix = '.md';

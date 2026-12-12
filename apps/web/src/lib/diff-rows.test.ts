@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareLines, type DiffHunk } from '@notesapp/editor';
+import { compareLines, type DiffHunk } from '@tidynotebook/editor';
 import {
   countDiffRows,
   diffBlockHeading,

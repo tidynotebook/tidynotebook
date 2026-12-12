@@ -1,7 +1,7 @@
 /**
  * The local persistence port.
  *
- * The sync package owns these interfaces; `@notesapp/storage-browser`
+ * The sync package owns these interfaces; `@tidynotebook/storage-browser`
  * implements them with IndexedDB, and the web application connects the two.
  * Nothing here imports a browser database, so the rules and the record shapes
  * stay testable without one.
@@ -21,7 +21,7 @@ import type {
   NoteRefusal,
   FrozenTaskItem,
   TaskFeedRecord,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type { LocalSearchFile } from './local-search.ts';
 
 /**
@@ -690,7 +690,7 @@ export class LocalStorageError extends Error {
     options?: { readonly cause?: unknown },
   ) {
     super(
-      `notesapp local storage ${kind}: ${detail}`,
+      `Tidy Notebook local storage ${kind}: ${detail}`,
       options?.cause === undefined ? {} : { cause: options.cause },
     );
     this.name = 'LocalStorageError';

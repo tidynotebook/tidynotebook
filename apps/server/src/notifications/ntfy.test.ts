@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { notificationService } from '@notesapp/core';
+import { notificationService } from '@tidynotebook/core';
 import { createServiceAdapter } from './service.ts';
 import type { ChannelRequest } from './transport.ts';
 

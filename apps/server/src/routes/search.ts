@@ -1,7 +1,7 @@
 /** HTTP adapter for accepted workspace search. */
 import type { FastifyRequest } from 'fastify';
-import type { WorkspaceStore } from '@notesapp/core';
-import { searchFiles } from '@notesapp/core';
+import type { WorkspaceStore } from '@tidynotebook/core';
+import { searchFiles } from '@tidynotebook/core';
 import { requireActor } from '../auth/actor.ts';
 import { readProperty } from '../values.ts';
 import { readText } from './files.ts';

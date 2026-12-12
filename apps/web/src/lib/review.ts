@@ -17,8 +17,8 @@
  * Every sentence comes from here, so no screen shows an identifier or an
  * engine word, and one cause has one message.
  */
-import type { ReviewRecord } from '@notesapp/sync';
-import { productName } from '@notesapp/core';
+import type { ReviewRecord } from '@tidynotebook/sync';
+import { productName } from '@tidynotebook/core';
 
 /** The notice that the note shows while a Review waits. */
 export type ReviewNotice = {

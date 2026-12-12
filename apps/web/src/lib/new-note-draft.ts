@@ -7,8 +7,8 @@
  * choice and the starting text can be
  * tested without a browser and without a store.
  */
-export { newNoteTemplateText } from '@notesapp/core';
-import type { Draft } from '@notesapp/sync';
+export { newNoteTemplateText } from '@tidynotebook/core';
+import type { Draft } from '@tidynotebook/sync';
 import { joinNotePath, storageNotePath } from './note-name.ts';
 
 /** The identifiers that the caller draws for one new note. */

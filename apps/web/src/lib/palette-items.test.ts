@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTask } from '@notesapp/core';
+import { createTask } from '@tidynotebook/core';
 import {
   actionIconNames,
   formatPaletteActions,

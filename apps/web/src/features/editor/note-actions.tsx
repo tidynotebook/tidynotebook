@@ -16,7 +16,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { FormatActionId } from '@notesapp/editor';
+import type { FormatActionId } from '@tidynotebook/editor';
 import type { PaletteAction } from '../../lib/palette-items.ts';
 import type { FormatPaletteRow } from '../../lib/format-toolbar.ts';
 

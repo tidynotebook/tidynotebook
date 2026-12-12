@@ -12,7 +12,7 @@
  * the contract takes and opens the root of the portal for any other value.
  * Every decision of the route lives here, so the screen holds none of it.
  */
-import type { Account } from '@notesapp/api-client';
+import type { Account } from '@tidynotebook/api-client';
 import { queryAddress, queryValue } from './address-query.ts';
 import { signInAddress } from './sign-in-return.ts';
 

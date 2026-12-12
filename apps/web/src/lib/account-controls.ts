@@ -11,7 +11,7 @@
 import type {
   AccountControls,
   AccountControlsUpdate,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import { bytesOfGigabytes, gigabytesOf } from './accounts.ts';
 
 /** The fields of the form, as text where a person types. */

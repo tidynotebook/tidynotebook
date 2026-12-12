@@ -13,7 +13,7 @@ import {
   ReadOnlyField,
   SelectField,
   TextField,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 /**
  * The dialog that publishes one note or one folder.
  *
@@ -42,8 +42,8 @@ import {
  * value that this moment exists to hand over.
  */
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { createPublishedLink } from '@notesapp/api-client';
-import type { PublicationScope } from '@notesapp/core';
+import { createPublishedLink } from '@tidynotebook/api-client';
+import type { PublicationScope } from '@tidynotebook/core';
 
 import { copyText } from '../../platform.ts';
 import { problemCode, problemStatus } from '../../lib/problem-text.ts';

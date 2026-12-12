@@ -2,7 +2,7 @@ import {
   deleteNotificationChannel,
   getPushKey,
   registerPushChannel,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import { deviceName } from '../lib/sessions.ts';
 
 const key = 'tidy-notebook.push-channel';

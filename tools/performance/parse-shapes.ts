@@ -22,7 +22,7 @@ import {
   MarkdownLimitError,
   parseMarkdown,
   renderMarkdown,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 import {
   noteOfShape,
   noteShapes,

@@ -1,4 +1,4 @@
-import { isOAuthAreaScope, type ConnectedAppRecord } from '@notesapp/core';
+import { isOAuthAreaScope, type ConnectedAppRecord } from '@tidynotebook/core';
 
 export type ConnectedAppRow = {
   grant_id: string;

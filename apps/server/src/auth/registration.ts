@@ -19,18 +19,18 @@ import type {
   RegistrationGround,
   RegistrationStore,
   Result,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   fail,
   normalizeEmail,
   personalWorkspaceName,
   registerAccount,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   authStorageFailure,
   breachedPasswordCode,
   rethrowAuthError,
-  type NotesappAuth,
+  type TidyNotebookAuth,
 } from './better-auth.ts';
 import { readProperty } from '../values.ts';
 
@@ -80,7 +80,7 @@ function libraryCodeOf(error: unknown): string | null {
 
 /** Deletes an identity user. A user that is gone already is no failure. */
 async function deleteIdentityUser(
-  auth: NotesappAuth,
+  auth: TidyNotebookAuth,
   authUserId: string,
 ): Promise<void> {
   const context = await auth.$context;
@@ -109,7 +109,7 @@ function refusal<T>(ground: RegistrationGround): Result<T> {
  * failed earlier attempt, and it goes first.
  */
 export async function registerIdentity(
-  auth: NotesappAuth,
+  auth: TidyNotebookAuth,
   identity: RegistrationIdentity,
   input: RegistrationInput,
   serialize: Serialize,
@@ -125,7 +125,7 @@ export async function registerIdentity(
 }
 
 async function registerAddress(
-  auth: NotesappAuth,
+  auth: TidyNotebookAuth,
   identity: RegistrationIdentity,
   input: RegistrationInput,
   email: string,
@@ -203,7 +203,7 @@ export function sessionAllowedBy(identity: {
  * treats as a failure of the protocol library.
  */
 export async function startSession(
-  auth: NotesappAuth,
+  auth: TidyNotebookAuth,
   email: string,
   password: string,
 ): Promise<readonly string[]> {
@@ -221,7 +221,7 @@ export async function startSession(
 
 /** Whether a password is the current password of one identity user. */
 export async function passwordMatches(
-  auth: NotesappAuth,
+  auth: TidyNotebookAuth,
   authUserId: string,
   password: string,
 ): Promise<boolean> {

@@ -40,7 +40,7 @@ import {
   stagingLifetimeMs,
   workspacePrefix,
   type ObjectStore,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import { createTestBucket } from './support/object-store.ts';
 
 /** The smallest part before the last one that an S3 store takes. */
@@ -398,7 +398,7 @@ async function portContract(
 }
 
 await test('the file store keeps the contract of the port', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-'));
+  const root = await mkdtemp(join(tmpdir(), 'tidynotebook-objects-'));
   const store = openFileObjectStore(root);
   try {
     await portContract(t, store);
@@ -423,7 +423,7 @@ await test('a part sent again after the check cannot change the join', async () 
   // Codex review of PR 288. The file store checked the time and the size of
   // each part by its name, then opened the part by its name again, so a part
   // sent again in between put bytes in the join that nobody checked.
-  const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-swap-'));
+  const root = await mkdtemp(join(tmpdir(), 'tidynotebook-objects-swap-'));
   const store = openFileObjectStore(root, {
     onPartsChecked: async (folder) => {
       const swap = join(root, 'tmp', 'swap');
@@ -449,7 +449,7 @@ await test(
   'a replacement part that finishes after the join is refused',
   { timeout: 5_000 },
   async () => {
-    const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-replace-'));
+    const root = await mkdtemp(join(tmpdir(), 'tidynotebook-objects-replace-'));
     const store = openFileObjectStore(root);
     const key = importKey(randomUUID(), randomUUID(), randomUUID());
     const late = new PassThrough();
@@ -482,7 +482,7 @@ await test(
   'a staged file-store join cannot overwrite a newer winning archive',
   { timeout: 5_000 },
   async () => {
-    const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-join-'));
+    const root = await mkdtemp(join(tmpdir(), 'tidynotebook-objects-join-'));
     const paused = Promise.withResolvers<void>();
     const resume = Promise.withResolvers<void>();
     let attempts = 0;
@@ -522,7 +522,7 @@ await test(
 );
 
 await test('prefix removal hides a completed filesystem archive while retaining metadata', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-prefix-'));
+  const root = await mkdtemp(join(tmpdir(), 'tidynotebook-objects-prefix-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const store = openFileObjectStore(root);
   const accountId = randomUUID();
@@ -545,7 +545,9 @@ await test(
   'a delayed legacy join cannot overwrite the new filesystem intake',
   { timeout: 5_000 },
   async (t) => {
-    const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-legacy-race-'));
+    const root = await mkdtemp(
+      join(tmpdir(), 'tidynotebook-objects-legacy-race-'),
+    );
     const paused = Promise.withResolvers<void>();
     const resume = Promise.withResolvers<void>();
     t.after(async () => {
@@ -588,7 +590,7 @@ await test(
   'a concurrent filesystem completion verifies the winner after the parts move',
   { timeout: 5_000 },
   async (t) => {
-    const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-recheck-'));
+    const root = await mkdtemp(join(tmpdir(), 'tidynotebook-objects-recheck-'));
     const store = openFileObjectStore(root);
     const key = importKey(randomUUID(), randomUUID(), randomUUID());
     const paused = Promise.withResolvers<void>();
@@ -632,7 +634,7 @@ await test(
 );
 
 await test('a cancelled filesystem join removes its staged candidate and keeps the parts', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-candidate-'));
+  const root = await mkdtemp(join(tmpdir(), 'tidynotebook-objects-candidate-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const controller = new AbortController();
   const cancelled = new Error('The archive lease was lost.');
@@ -657,7 +659,7 @@ await test('a cancelled filesystem join removes its staged candidate and keeps t
 });
 
 await test('an aborted local join keeps the parts for the next attempt', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-abort-'));
+  const root = await mkdtemp(join(tmpdir(), 'tidynotebook-objects-abort-'));
   const controller = new AbortController();
   const stopped = new Error('The import lost its reservation.');
   const store = openFileObjectStore(root, {
@@ -690,7 +692,7 @@ await test(
   'a filesystem activity check stops its worker when aborted',
   { timeout: 5_000 },
   async () => {
-    const root = await mkdtemp(join(tmpdir(), 'notesapp-activity-'));
+    const root = await mkdtemp(join(tmpdir(), 'tidynotebook-activity-'));
     try {
       const store = openFileObjectStore(root);
       const key = importKey(randomUUID(), randomUUID(), randomUUID());
@@ -713,7 +715,7 @@ await test(
   'a filesystem activity check releases its caller while the worker stops',
   { timeout: 5_000 },
   async (t) => {
-    const root = await mkdtemp(join(tmpdir(), 'notesapp-activity-'));
+    const root = await mkdtemp(join(tmpdir(), 'tidynotebook-activity-'));
     const stop = Promise.withResolvers<void>();
     const terminate: unknown = Reflect.get(Worker.prototype, 'terminate');
     assert.ok(typeof terminate === 'function');

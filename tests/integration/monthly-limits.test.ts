@@ -41,8 +41,8 @@ import {
   startSnapshot,
   startWorkspaceImport,
   uploadAttachment,
-} from '@notesapp/api-client';
-import { createApp, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import { createApp, loadServerConfig } from '@tidynotebook/server';
 import sharp from 'sharp';
 import { createDisposableDatabase } from './support/database.ts';
 import { firstSave, useDocumentHeaders } from './support/documents.ts';
@@ -90,7 +90,7 @@ const closedSentence = 'This link is not available.';
 
 const database = await createDisposableDatabase();
 const bucket = await createTestBucket();
-const directory = await mkdtemp(join(tmpdir(), 'notesapp-monthly-test-'));
+const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-monthly-test-'));
 const operatorToken = `operator-${randomUUID()}-${randomUUID()}`;
 const origin = { origin: 'http://127.0.0.1' };
 const operator = { authorization: `Bearer ${operatorToken}` };

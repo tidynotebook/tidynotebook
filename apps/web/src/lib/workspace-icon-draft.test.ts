@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizeWorkspaceIconText } from '@notesapp/core';
+import { normalizeWorkspaceIconText } from '@tidynotebook/core';
 import { workspaceIconDraft } from './workspace-icon-draft.ts';
 
 await test('an unchanged icon is not sent, even when this browser cannot read it', () => {

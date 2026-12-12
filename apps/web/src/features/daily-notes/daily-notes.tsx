@@ -4,7 +4,7 @@
  * One provider in the frame holds the settings of the member and the one way
  * to open the note of a date, so the Daily notes page, the command palette,
  * the sidebar and the start of the application all open a date the same way.
- * The rules live in `lib/daily-note.ts` and `@notesapp/core`; this module
+ * The rules live in `lib/daily-note.ts` and `@tidynotebook/core`; this module
  * reads the stores and the server and holds no rule of its own.
  *
  * The note of a date is the live note at its path. When there is none, the
@@ -13,7 +13,7 @@
  * 0104). The settings come from the server, and this device keeps the last
  * answer in browser settings through the one hook of member settings, so a
  * start with no connection still knows them. The template fills through the
- * one engine of `@notesapp/core` (record 0149).
+ * one engine of `@tidynotebook/core` (record 0149).
  */
 import {
   createContext,
@@ -29,15 +29,15 @@ import { useLocation, useNavigate } from 'react-router';
 import {
   getDailyNoteSettings,
   updateDailyNoteSettings,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   dailyNotePath,
   floatingTimeAt,
   parseCalendarDate,
   type CalendarDate,
   type DailyNoteSettings,
-} from '@notesapp/core';
-import { isLocalStorageError } from '@notesapp/sync';
+} from '@tidynotebook/core';
+import { isLocalStorageError } from '@tidynotebook/sync';
 import { problemMessage, useLocalStore, useSession } from '../../app.tsx';
 import { useFiles } from '../../shell/files.tsx';
 import { useMemberSettings } from '../../shell/member-settings.ts';

@@ -58,7 +58,7 @@ type TypingProbe = {
 
 declare global {
   interface Window {
-    notesappTypingProbe?: TypingProbe;
+    tidynotebookTypingProbe?: TypingProbe;
   }
 }
 
@@ -165,7 +165,7 @@ function installProbe(): void {
     tasks.disconnect();
     window.removeEventListener('keydown', onKeyDown, true);
   };
-  window.notesappTypingProbe = probe;
+  window.tidynotebookTypingProbe = probe;
 }
 
 /** Puts a bare text field on the page and the focus in it. */
@@ -186,7 +186,7 @@ function focusEditor(): void {
 
 /** Ends the typing part of a case: later records count as idle. */
 function endTyping(): void {
-  const probe = window.notesappTypingProbe;
+  const probe = window.tidynotebookTypingProbe;
   if (probe !== undefined) probe.typing = false;
 }
 
@@ -200,10 +200,10 @@ function collectProbe(): {
   readonly slowEvents: number;
   readonly longTasks: readonly number[];
 } {
-  const probe = window.notesappTypingProbe;
+  const probe = window.tidynotebookTypingProbe;
   if (probe === undefined) throw new Error('The typing probe is missing.');
   probe.stop();
-  delete window.notesappTypingProbe;
+  delete window.tidynotebookTypingProbe;
   return {
     latencies: probe.latencies,
     outsideByKey: probe.outsideByKey,

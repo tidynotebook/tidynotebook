@@ -1,6 +1,6 @@
 import { createHash, ECDH } from 'node:crypto';
 import { generateRequestDetails } from 'web-push';
-import type { ChannelAdapter } from '@notesapp/core';
+import type { ChannelAdapter } from '@tidynotebook/core';
 import { readProperty } from '../values.ts';
 import type { VapidSettings } from './settings.ts';
 import type { ChannelTransport } from './transport.ts';

@@ -7,11 +7,11 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import pg from 'pg';
-import { commitChangeset, maxFilesPerChangeset } from '@notesapp/core';
+import { commitChangeset, maxFilesPerChangeset } from '@tidynotebook/core';
 import {
   createDocumentService,
   openWorkspaceStore,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   changeset,
   createDisposableDatabase,

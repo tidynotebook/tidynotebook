@@ -66,7 +66,7 @@ import {
   UsersIcon,
   WorkspaceIcon,
   type IconProps,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import type { ActionIconName } from '../lib/palette-items.ts';
 
 /** The glyph of each action name. */

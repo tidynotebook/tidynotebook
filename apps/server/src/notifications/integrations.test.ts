@@ -6,7 +6,7 @@ import {
   notificationService,
   type NotificationMessage,
   type SendResult,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { createServiceAdapter, serviceSettings } from './service.ts';
 import { channelReply, type ChannelRequest } from './transport.ts';
 

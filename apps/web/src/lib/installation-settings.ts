@@ -11,8 +11,8 @@ import type {
   LegalSettings,
   MailSecurity,
   MailSettings,
-} from '@notesapp/api-client';
-import { blankLabel, fillBlanks, templateBlanks } from '@notesapp/core';
+} from '@tidynotebook/api-client';
+import { blankLabel, fillBlanks, templateBlanks } from '@tidynotebook/core';
 
 /** The two legal documents, in the order of the page. */
 export const legalDocumentRows = [

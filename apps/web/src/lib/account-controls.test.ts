@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { AccountControls } from '@notesapp/api-client';
+import type { AccountControls } from '@tidynotebook/api-client';
 import { controlsChangeOf, controlsFormOf } from './account-controls.ts';
 
 const now = Date.parse('2026-10-04T12:00:00.000Z');

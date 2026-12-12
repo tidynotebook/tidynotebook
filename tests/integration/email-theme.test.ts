@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultThemeFor } from '@notesapp/ui';
-import { emailPalettes } from '@notesapp/server';
+import { defaultThemeFor } from '@tidynotebook/ui';
+import { emailPalettes } from '@tidynotebook/server';
 
 await test('the email palette matches every copied Default theme token', () => {
   for (const appearance of ['light', 'dark'] as const) {
