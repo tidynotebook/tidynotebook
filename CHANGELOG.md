@@ -9,7 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
-- When a hosted installation has sent its 60 sign-up messages of the day, a sign-up is now refused with 429 and the problem code `sign_ups_paused`, and the sign-up form shows "Sign-ups are paused for today. Try again tomorrow." Before, the form showed the usual "Open the link in your mail" page, the server made a pending account, and no verification message left. The check runs after the Turnstile check, the proof of work and the breach check and before the address is read, so a refused request takes no message of the budget and the answer is the same for every address.
+- When a hosted installation has sent its 60 sign-up messages of the day, a sign-up is now refused with 429 and the problem code `sign_ups_paused`, and the sign-up form shows "Sign-ups are paused for today. Try again tomorrow." Before, the form showed the usual "Open the link in your mail" page, the server made a pending account, and no verification message left. The check runs after the Turnstile check, the proof of work and the breach check and before the address is read, so a refused request takes no message of the budget and the answer is the same for every address. ([PR 1008](https://github.com/tidynotebook/tidynotebook/pull/1008))
 
 ## 0.38.22 - 2026-12-12
 
