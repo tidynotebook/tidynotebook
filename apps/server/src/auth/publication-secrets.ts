@@ -17,7 +17,7 @@
  * entropy that a digest could trust, so it takes the slow salted hasher that
  * `cli/recover-account.ts` already reaches through the Better Auth context.
  * The product keeps one hashing scheme, so a later library move breaks this
- * one adapter and `tests/integration/publication-hasher.test.ts` fails with it.
+ * one adapter.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import type { PasswordHasher, SecretDigest } from '@tidynotebook/core';

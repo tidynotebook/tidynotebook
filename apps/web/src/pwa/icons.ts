@@ -23,8 +23,8 @@ export const iconDirectory = 'icons';
  *
  * It is the length that the bundler writes, so one rule of the server reads a
  * bundler name and an icon name alike. This application is browser code and
- * imports no server package, so `tests/integration/web-build.test.ts` holds
- * this number and `assetHashLength` together.
+ * imports no server package. No test holds this number and `assetHashLength`
+ * together, so change them together.
  */
 export const iconHashLength = 8;
 

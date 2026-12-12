@@ -19,8 +19,6 @@
  * the text of the ID in the database collation, as earlier cursors did. An
  * ICU collation does not keep UUID byte order, so a UUID comparison could
  * skip files after a cursor issued before this change.
- *
- * The integration tests check the plans of these exact texts.
  */
 
 const archivePlanSelect = `SELECT f.id, f.path, f.kind, f.head_revision_id, c.size, f.updated_at

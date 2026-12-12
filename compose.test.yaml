@@ -1,4 +1,4 @@
-# Disposable PostgreSQL and MinIO services for the integration tests.
+# Disposable PostgreSQL and MinIO services for the performance scripts.
 #
 # This file is for local checks only. It is not a deployment. Each service
 # binds a non default host port, so it cannot collide with an installed

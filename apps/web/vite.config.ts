@@ -402,8 +402,8 @@ function diagramFrame(directory: string): Plugin {
  * The name of the one script of a published page, before its hash.
  *
  * `publishedPageScriptHref` in `apps/server/src/plugins/static-assets.ts`
- * finds the file by this name, and `tests/integration/web-build.test.ts`
- * holds the two together.
+ * finds the file by this name. No test holds the two together, so change
+ * them together.
  */
 export const publishedPageScriptName = 'published-page';
 

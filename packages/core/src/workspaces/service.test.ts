@@ -2,8 +2,7 @@
  * Rules of the account and workspace use cases.
  *
  * The tests run against an in-memory store, so they check the rules and not a
- * database. The storage integration tests check the same rules again under the
- * runtime database role.
+ * database. No test checks the same rules under the runtime database role.
  */
 import { defaultTaskPreferences } from '../tasks/preferences.ts';
 import assert from 'node:assert/strict';

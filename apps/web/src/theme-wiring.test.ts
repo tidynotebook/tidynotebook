@@ -5,9 +5,8 @@
  * live (audit UI-48). The shell document, the installed manifest, and the
  * editor all derive from it, and each of those paths used to hold its own
  * copy of the palette. These tests fail as soon as one of them stops
- * covering the whole registry. The companion check that no document holds a
- * colour value of its own lives in `tests/integration/theme-variables.test.ts`,
- * which may read the repository files.
+ * covering the whole registry. No test checks that no document holds a
+ * colour value of its own.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

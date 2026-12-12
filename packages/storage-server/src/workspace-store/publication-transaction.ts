@@ -114,8 +114,7 @@ export async function runPublicationRead<Built, T>(
  *
  * A guarantee that no test can see is a comment, so this call makes refusal 4
  * of decision 0031 observable, as `readPooledIdentity` makes the absence of an
- * identity leak observable. `tests/integration/publications.test.ts` compares
- * the answer with `readOnlyTransactionCode`.
+ * identity leak observable.
  *
  * The statement can never leave a row behind. PostgreSQL refuses a write in a
  * read-only transaction before it executes the statement; a transaction that

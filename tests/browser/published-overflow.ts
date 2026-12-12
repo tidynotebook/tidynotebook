@@ -13,7 +13,7 @@ import {
   uploadAttachment,
 } from '@tidynotebook/api-client';
 import sharp from 'sharp';
-import { firstSave } from '../integration/support/documents.ts';
+import { firstSave } from '../support/documents.ts';
 import { data, signIn } from './account-fixture.ts';
 import {
   linkedFormulaLine,

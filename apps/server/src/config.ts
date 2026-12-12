@@ -604,9 +604,9 @@ function secretSource(
 /**
  * Every variable that this server reads, each name once.
  *
- * The configuration reference of the guide names each one, and
- * `tests/integration/docs-site.test.ts` holds that page to this list, so a new
- * variable reaches the documentation in the change that adds it.
+ * The configuration reference of the guide names each one. No test holds
+ * that page to this list, so a change that adds a variable also adds it to
+ * the documentation.
  */
 export const serverVariables: readonly string[] = [
   ...variables,

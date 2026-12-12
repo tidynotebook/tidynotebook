@@ -46,7 +46,7 @@ import {
   testRuntimePassword,
   withCredentials,
 } from '@tidynotebook/storage-server';
-import { firstSave } from '../../tests/integration/support/documents.ts';
+import { firstSave } from '../../tests/support/documents.ts';
 
 const password = 'proxy-password-0123456789abcdef';
 

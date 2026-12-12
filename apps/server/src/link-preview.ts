@@ -35,8 +35,8 @@ export const linkPreviewImageSize = { width: 1200, height: 630 } as const;
  * The name of the card that the build emits, with its hash.
  *
  * `apps/web/src/pwa/icons.ts` emits the file under a name that follows its
- * bytes (decision 0074), and `tests/integration/web-build.test.ts` holds the
- * two together.
+ * bytes (decision 0074). No test holds the two together, so change them
+ * together.
  */
 export const linkPreviewCardFile = /^social-card-[A-Za-z0-9_-]{8}\.png$/;
 

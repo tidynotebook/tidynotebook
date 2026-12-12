@@ -393,9 +393,9 @@ export type AppOptions = {
   readonly analytics?: Analytics;
   /** One handler per contract operation id. */
   readonly handlers: HandlerMap;
-  /** Injected safe CIMD transport for protocol integration tests. */
+  /** Injected safe CIMD transport for tests. */
   readonly oauthFetch?: AuthOptions['oauthFetch'];
-  /** Injected siteverify transport for Turnstile integration tests. */
+  /** Injected siteverify transport for tests. */
   readonly turnstileVerify?: TurnstileVerify;
   /** Resolves the actor of an operation that declares a security scheme. */
   readonly identity?: IdentityResolver;

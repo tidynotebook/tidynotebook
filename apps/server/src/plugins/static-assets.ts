@@ -200,8 +200,8 @@ const assetHashCharacters = /^[A-Za-z0-9_-]+$/;
  * deployment, so a browser that read one pinned those bytes for a year and
  * never asked for the file again. An installed icon on an iPhone stayed at the
  * drawing of the deployment that first served it. Every icon now carries a
- * hash of its own (decision 0074), and `tests/integration/web-build.test.ts`
- * reads the real build to hold the two sides together.
+ * hash of its own (decision 0074). No test reads the real build to hold the
+ * two sides together, so change them together.
  */
 export function isHashedAssetName(filePath: string): boolean {
   const name = basename(filePath);
@@ -388,8 +388,8 @@ export function builtStylesheetHrefs(
  * The name of the one script of a published page, with its hash.
  *
  * `publishedDiagramScript` in `apps/web/vite.config.ts` writes the file under
- * this name (record 0158), and `tests/integration/web-build.test.ts` holds the
- * two together.
+ * this name (record 0158). No test holds the two together, so change them
+ * together.
  */
 export const publishedPageScriptFile = /^published-page-[A-Za-z0-9_-]{8}\.js$/;
 
@@ -398,8 +398,8 @@ export const publishedPageScriptFile = /^published-page-[A-Za-z0-9_-]{8}\.js$/;
  *
  * The editor and the published page load the same frame. Its address is
  * `diagramFramePath` of `apps/web/src/diagram/frame.ts`, which the server
- * cannot import, so `tests/integration/web-build.test.ts` holds this copy to
- * the built script that names it.
+ * cannot import. No test holds this copy to the built script that names it,
+ * so change them together.
  */
 export const publishedDiagramFrameHref = '/src/diagram/frame.html';
 

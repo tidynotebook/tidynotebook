@@ -402,9 +402,9 @@
  * does not separate the hues still reads it. The strong text and the muted
  * text both keep their minimum on each one.
  *
- * `tests/integration/theme-variables.test.ts` holds every fallback above to
- * the Default dark palette of the registry (decision 0062), so the copy that
- * keeps the first paint correct cannot drift from the registry that owns it.
+ * Every fallback above copies the Default dark palette of the registry
+ * (decision 0062). No test holds the copy to the registry, so change them
+ * together.
  */
 @theme inline {
   --color-app: var(--notes-bg, #191919);

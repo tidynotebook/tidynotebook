@@ -1,9 +1,8 @@
 /**
  * The answer of an archive job reservation (record 0170, migration 0029).
  *
- * The SQL lives in the migration and `tests/integration/export.test.ts`
- * drives it. This test holds the reading of its row, which PostgreSQL sends
- * with a bigint as a decimal string.
+ * The SQL lives in the migration. This test holds the reading of its row,
+ * which PostgreSQL sends with a bigint as a decimal string.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

@@ -2,8 +2,7 @@
  * The host rules of the Host allowlist: the host name of a header, and the
  * operations that answer any host (records 0039 and 0199).
  *
- * The allowlist itself runs in `src/app.ts`, and
- * `tests/integration/served-origins.test.ts` proves it on a real server.
+ * The allowlist itself runs in `src/app.ts`.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

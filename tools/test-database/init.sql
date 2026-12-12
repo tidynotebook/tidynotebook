@@ -6,8 +6,8 @@
 -- CREATEROLE and CREATEDB, and is not a superuser. A superuser would bypass
 -- row level security, and FORCE row level security would then prove nothing.
 --
--- CREATEDB lets the integration tests create a disposable database for each
--- test file. pg_signal_backend lets `DROP DATABASE ... WITH (FORCE)` close the
+-- CREATEDB lets the performance scripts create a disposable database for
+-- each run. pg_signal_backend lets `DROP DATABASE ... WITH (FORCE)` close the
 -- runtime role's pooled connections. Both belong to this throwaway service.
 -- The migration then creates the two application roles, `notesapp_app` and
 -- `notesapp_auth`, and `pnpm db:migrate --profile test` sets their passwords

@@ -2,10 +2,9 @@
  * The readiness decision, without a database and without a server.
  *
  * Every input of the decision is injected here: the state that a pooled read
- * returns, the deadline of that read, and the lifecycle state. The pooled read
- * itself runs against real PostgreSQL in
- * `tests/integration/operations.test.ts`, and the four addresses answer
- * through a real listening server in `tests/integration/contract.test.ts`.
+ * returns, the deadline of that read, and the lifecycle state. No test runs
+ * the pooled read against real PostgreSQL or the four addresses through a
+ * real listening server.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

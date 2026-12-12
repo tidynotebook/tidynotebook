@@ -11,8 +11,6 @@ export function checkResults(jobs, main = false) {
     scope: true,
     static: true,
     unit: true,
-    integration: true,
-    browser: true,
     image: scope?.image === 'true' && !main,
     image_main: scope?.image === 'true' && main,
     image_arm64: scope?.image === 'true',

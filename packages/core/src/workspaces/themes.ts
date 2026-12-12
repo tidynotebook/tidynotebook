@@ -21,8 +21,8 @@ import type {
 /**
  * The most themes that one account keeps.
  *
- * `Preferences.themes` in the contract states the same bound as `maxItems`,
- * and `tests/integration/account-themes.test.ts` holds the two together.
+ * `Preferences.themes` in the contract states the same bound as `maxItems`.
+ * No test holds the two together, so change them together.
  */
 export const customThemeLimit = 20;
 
@@ -30,8 +30,8 @@ export const customThemeLimit = 20;
  * The prefix of the family of an imported theme, before its identifier.
  *
  * The browser reader states the same prefix in `@tidynotebook/ui`, which this
- * package cannot import, and `tests/integration/account-themes.test.ts`
- * holds the two together.
+ * package cannot import. No test holds the two together, so change them
+ * together.
  */
 export const importedFamilyPrefix = 'custom-';
 

@@ -5,8 +5,7 @@
  * `index.html` names. A deferred chunk, such as the editor or the math module,
  * stays out of it. `firstScreenScripts` adds the lazy chunks of the frame and
  * All notes, which a cold start also loads. `bundle-budget.mjs` measures the
- * first screen, and `tests/integration/web-build.test.ts` holds what it must
- * not contain, so the two read one definition of it.
+ * first screen with this definition.
  */
 import { readdir, readFile, realpath } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';

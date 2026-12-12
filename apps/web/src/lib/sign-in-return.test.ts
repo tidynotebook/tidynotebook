@@ -47,8 +47,6 @@ await test('both OAuth pages keep a long signed query through sign-in', () => {
 });
 
 await test('a return that names another host or a scheme goes to the root', () => {
-  // `tests/integration/web-delivery.test.ts` reads the same values through
-  // the URL standard of Node.
   for (const value of [
     'https://evil.example/',
     'http://evil.example',

@@ -149,8 +149,6 @@ await test('a diagram is set in the face that the stylesheet declares', () => {
   // label in its own default family, while the page around it is Geist
   // (record 0061). The frame now reads the family of the page from the one
   // stylesheet and gives it to Mermaid in both places that Mermaid reads.
-  // `tests/integration/web-build.test.ts` proves that the built frame
-  // declares this variable with the family of the page.
   assert.equal(diagramFontVariable, '--font-sans');
   const family = 'Face of the page';
   const options = diagramThemeOptions(
