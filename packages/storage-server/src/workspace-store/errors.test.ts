@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DatabaseFailure, operational } from './errors.ts';
+import { DatabaseFailure, isLockTimeout, operational } from './errors.ts';
 
 await test('database connection failures are unavailable and keep no private detail', () => {
   for (const code of ['08000', '08006', '57P01', '57P02', '57P03']) {
@@ -38,4 +38,12 @@ await test('database capacity failures have their own class', () => {
 await test('database lock and statement timeouts keep their timeout class', () => {
   assert.equal(operational({ code: '55P03' }).kind, 'timeout');
   assert.equal(operational({ code: '57014' }).kind, 'timeout');
+});
+
+await test('a lock wait timeout stays readable after the store wraps it', () => {
+  const driver = { code: '55P03', detail: 'private detail' };
+  assert.equal(isLockTimeout(driver), true);
+  assert.equal(isLockTimeout(operational(driver)), true);
+  assert.equal(isLockTimeout(operational({ code: '57014' })), false);
+  assert.equal(isLockTimeout(new Error('down')), false);
 });

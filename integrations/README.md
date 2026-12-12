@@ -8,8 +8,8 @@ and one pair of logo files.
 
 Edit the portable files, then run `node tools/connector-package.mjs --write`
 from the repository root. The unit check compares Claude's files with the
-shared metadata. The hosted OpenAI package requests its existing note access
-and refresh scope. It uses OAuth dynamic client registration. The consent
+shared metadata. The hosted OpenAI package requests note and task access and
+the refresh scope. It uses OAuth dynamic client registration. The consent
 screen lets the user choose which access to grant.
 
 ## Test a self-hosted installation

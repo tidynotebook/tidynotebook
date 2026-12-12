@@ -7,6 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- Request the task scopes in OpenAI plugin package 0.2.5, so the consent screen can grant task access and the task tools work in ChatGPT. Replace the publish review case with a rename case that works on the Free plan.
+- The usage write of each server process now waits up to 4.5 seconds for a lock, with a statement limit of 5 seconds, as the notification work does. All processes write the same installation row of the month. On 12 December, during slow disk commits in the nightly window, the write waited more than the standard 650 ms ten times, stopped with `lock_timeout`, and wrote `maintenance.failed` each time. These records fired the Database health alert of the Sentry project. No count was lost, because a failed write keeps its sums for the next one. A write that still stops at a lock wait now writes `maintenance.retry` at `info` level. Other failures, and any failure of the last write of a stopping process, still write `maintenance.failed`.
+
 ## 0.38.20 - 2026-12-11
 
 ### Fixed

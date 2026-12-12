@@ -63,6 +63,7 @@ export { markdownLimitCode } from './markdown-limits.ts';
 export {
   isDatabaseTimeout,
   isDatabaseUnavailable,
+  isLockTimeout,
   isLockedRefusal,
 } from './workspace-store/errors.ts';
 export {

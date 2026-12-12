@@ -220,5 +220,37 @@ await test('two writes of overlapping sums in two orders both end', async () => 
     );
 });
 
+await test('a write waits past the standard lock wait for a slow commit of another process', async () => {
+  // Window check of 12 December. Each process adds its sums to the same
+  // installation row. During slow disk commits a write waited more than the
+  // standard 650 ms for that row, stopped with lock_timeout, and wrote a
+  // failure each interval.
+  const month = '2026-11-01';
+  const holder = await openSession(database.runtimeUrl);
+  try {
+    await holder.query('begin');
+    await holder.query(addStatement, [[month], [null], [0], [1], [0], [0]]);
+    const written = coordination.addUsage([
+      {
+        month: '2026-11',
+        accountId: null,
+        counts: { ...zeroCounts, downloadBytes: 1 },
+      },
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await holder.query('commit');
+    await written;
+  } finally {
+    await holder.close();
+  }
+  const [first] = accounts;
+  assert.ok(first !== undefined);
+  assert.equal(
+    (await coordination.storedUsage('2026-11', first)).installation
+      .downloadBytes,
+    2,
+  );
+});
+
 await coordination.close();
 await database.destroy();

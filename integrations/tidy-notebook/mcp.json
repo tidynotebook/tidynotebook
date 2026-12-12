@@ -12,8 +12,8 @@
             "tokenUrl": "https://app.tidynotebook.com/api/auth/oauth2/token",
             "registrationUrl": "https://app.tidynotebook.com/api/auth/oauth2/register",
             "client": { "mode": "dcr" },
-            "baseScopes": ["notes:read"],
-            "defaultScopes": ["notes:write", "offline_access"]
+            "baseScopes": ["notes:read", "tasks:read"],
+            "defaultScopes": ["notes:write", "tasks:write", "offline_access"]
           }
         }
       }

@@ -1020,11 +1020,27 @@ export function openCoordination(
 
     async addUsage(entries) {
       if (entries.length === 0) return;
-      await query(
-        `select notesapp_add_monthly_usage($1::date[], $2::uuid[],
-          $3::bigint[], $4::bigint[], $5::bigint[], $6::bigint[])`,
-        [...usageArrays(entries)],
-      );
+      const client = await pool.connect().catch((error: unknown) => {
+        throw operational(error);
+      });
+      let discard = false;
+      try {
+        await client.query('begin');
+        await setQueryWorkload(client, 'usageWrite');
+        await client.query(
+          `select notesapp_add_monthly_usage($1::date[], $2::uuid[],
+            $3::bigint[], $4::bigint[], $5::bigint[], $6::bigint[])`,
+          [...usageArrays(entries)],
+        );
+        await client.query('commit');
+      } catch (error) {
+        await client.query('rollback').catch(() => {
+          discard = true;
+        });
+        throw operational(error);
+      } finally {
+        client.release(discard);
+      }
     },
 
     async usageSubject(key) {
