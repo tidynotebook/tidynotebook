@@ -11,6 +11,16 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - When a hosted installation has sent its 60 sign-up messages of the day, a sign-up is now refused with 429 and the problem code `sign_ups_paused`, and the sign-up form shows "Sign-ups are paused for today. Try again tomorrow." Before, the form showed the usual "Open the link in your mail" page, the server made a pending account, and no verification message left. The check runs after the Turnstile check, the proof of work and the breach check and before the address is read, so a refused request takes no message of the budget and the answer is the same for every address. ([PR 1008](https://github.com/tidynotebook/tidynotebook/pull/1008))
 
+## 0.38.23 - 2026-12-12
+
+### Added
+
+- Self-host with one file and one command. Each release attaches `compose.yaml`, which runs the published image of that release with no build. Run `docker compose up -d` in an empty folder and open `http://localhost:3000`. On the first start, a one-time `init` service writes the passwords and keys to `data/secrets` and never replaces them. Migrations run before the app starts. All data is in `./data`. The app listens on the loopback address only. Mail, S3 storage and HTTPS with Caddy are off until you turn them on. The release workflow fails when `deploy/compose.yaml` does not name the tag, and a new workflow attaches the file to the published release. The self-hosting guide is shorter: the quick start, upgrade and version pages are now part of the self-hosting page. ([PR 1004](https://github.com/tidynotebook/tidynotebook/pull/1004))
+
+### Changed
+
+- The user and developer guides are shorter and use the Google developer documentation style. Pages are merged, and new pages cover search, the account, troubleshooting and the MCP tools. The MCP tool table and the Settings table are made from the code, and a test keeps them current. Code blocks have syntax colours. A pull request check fails when a user-facing change does not change a guide page. ([PR 1003](https://github.com/tidynotebook/tidynotebook/pull/1003))
+
 ## 0.38.22 - 2026-12-12
 
 ### Added

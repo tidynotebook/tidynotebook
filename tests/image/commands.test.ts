@@ -458,7 +458,7 @@ await test('an unknown command starts nothing and names the commands', async () 
   });
   const result = await finish(name);
   assert.equal(result.code, 2, result.output);
-  assert.match(result.output, /Give migrate, serve, or no command/);
+  assert.match(result.output, /Give init, migrate, serve, or no command/);
   assert.doesNotMatch(result.output, /migrations applied|listening on/);
 });
 
@@ -512,6 +512,92 @@ await test('migrate rotates the worker login with the runtime password', async (
     const answer = await finish(name);
     assert.equal(answer.code, expected === 'connected' ? 0 : 3, answer.output);
     assert.ok(answer.output.split(/\r?\n/).includes(expected), answer.output);
+  }
+});
+
+await test('init writes the secret files once and never replaces them', async () => {
+  const volume = `notesapp-image-init-${run}`;
+  const mounts = [
+    '--volume',
+    `${volume}:/secrets`,
+    '--volume',
+    `${volume}-storage:/var/lib/tidynotebook`,
+    '--env',
+    'NOTESAPP_STORAGE_ROOT=/var/lib/tidynotebook',
+  ];
+  const init = async (): Promise<Finished> =>
+    await docker([
+      'run',
+      '--rm',
+      '--user',
+      '0:0',
+      ...mounts,
+      image,
+      '/app/entrypoint.sh',
+      'init',
+    ]);
+  // The listing shows owner, mode and a digest of each file, never a value.
+  const listing = async (): Promise<string> =>
+    await dockerOk([
+      'run',
+      '--rm',
+      '--user',
+      '0:0',
+      ...mounts,
+      '--entrypoint',
+      'sh',
+      image,
+      '-c',
+      'cd /secrets && for f in *; do printf "%s %s " "$f" "$(stat -c "%u %a" "$f")"; sha256sum < "$f"; done; stat -c "storage %u" /var/lib/tidynotebook',
+    ]);
+  try {
+    const first = await init();
+    assert.equal(first.code, 0, first.output);
+    const written = await listing();
+    const lines = written.split('\n');
+    const names = lines.map((line) => line.split(' ')[0]);
+    assert.deepEqual(names, [
+      'auth_database_password',
+      'auth_database_url',
+      'auth_secret',
+      'backup_key',
+      'installation_id',
+      'migration_database_url',
+      'postgres_password',
+      'runtime_database_password',
+      'runtime_database_url',
+      'storage',
+    ]);
+    for (const line of lines.slice(0, -1)) {
+      const [name, owner, mode] = line.split(' ');
+      assert.deepEqual(
+        [owner, mode],
+        name === 'postgres_password' ? ['999', '400'] : ['10001', '600'],
+        line,
+      );
+    }
+    assert.equal(lines.at(-1), 'storage 10001');
+
+    const second = await init();
+    assert.equal(second.code, 0, second.output);
+    assert.equal(await listing(), written);
+
+    await dockerOk([
+      'run',
+      '--rm',
+      '--user',
+      '0:0',
+      ...mounts,
+      '--entrypoint',
+      'rm',
+      image,
+      '/secrets/auth_database_url',
+    ]);
+    const partial = await init();
+    assert.equal(partial.code, 1, partial.output);
+    assert.match(partial.output, /holds 5 of the 6 database secret files/);
+  } finally {
+    await docker(['volume', 'rm', '--force', volume, `${volume}-storage`]);
   }
 });
 

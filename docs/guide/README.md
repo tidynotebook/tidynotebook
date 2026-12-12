@@ -46,17 +46,16 @@ Use [Tidy Notebook cloud](https://app.tidynotebook.com) or run your own server.
 
 ## Self-hosting
 
-- [Quick start](quickstart.md) - run a local test installation.
-- [Self-hosting](self-hosting.md) - install a server for real use.
-- [Server operations](operations.md) - proxy, mail, sign-up, storage and logs.
-- [Which version to run](which-version.md) - releases, tags and upgrade timing.
-- [Published images](published-images.md) - choose an official image by its
-  digest.
+- [Self-hosting](self-hosting.md) - start a server with one Compose file, then
+  set up HTTPS, backups and upgrades.
+- [Server operations](operations.md) - mail, sign-up, S3 storage, your own
+  proxy and logs.
 - [Configuration reference](configuration.md) - every server setting.
-- [Product analytics](analytics.md) - the optional usage events.
-- [Backup and restore](backup-and-restore.md) - make and test encrypted backups.
-- [Upgrade](upgrade.md) - move to a new release, and roll back.
 - [Accounts and invitations](accounts.md) - manage the accounts of an
   installation.
+- [Backup and restore](backup-and-restore.md) - make and test encrypted backups.
+- [Releases and images](published-images.md) - release names, platforms and
+  digest pins.
+- [Product analytics](analytics.md) - the optional usage events.
 
 To report a security problem, read [SECURITY.md](../../SECURITY.md).

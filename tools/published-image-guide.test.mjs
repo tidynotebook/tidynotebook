@@ -78,19 +78,24 @@ function selectImage(tag, asset, checkout = commit, top) {
   }
 }
 
-await test('the stable guide selects the public manifest with source and digest checks', () => {
+await test('the guide pins the image by a digest that the release workflow built', () => {
   const guide = readFileSync(
     join(root, 'docs/guide/published-images.md'),
     'utf8',
   );
-  assert.match(guide, /curl --fail --silent --show-error --location/);
-  assert.match(guide, /git rev-parse HEAD/);
-  assert.match(guide, /and \.source\.commit == \$commit/);
   assert.match(
     guide,
-    /and \(\.image\.reference == "ghcr\.io\/tidynotebook\/tidynotebook"/,
+    /docker buildx imagetools inspect ghcr\.io\/tidynotebook\/tidynotebook:/,
   );
-  assert.match(guide, /docker compose up -d --no-build --wait/);
+  assert.match(
+    guide,
+    /gh attestation verify "oci:\/\/ghcr\.io\/tidynotebook\/tidynotebook@\$digest"/,
+  );
+  assert.match(guide, /--repo tidynotebook\/tidynotebook/);
+  assert.match(
+    guide,
+    /&&\s+echo "NOTESAPP_IMAGE=ghcr\.io\/tidynotebook\/tidynotebook:\S+@\$digest" >> \.env/,
+  );
 });
 
 await test('the script selects the official digest from the fixed checkout and manifest', () => {
