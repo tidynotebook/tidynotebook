@@ -55,6 +55,13 @@
  * the target address and a sign-up cannot flood the mailbox of another
  * person. Over the limit the sign-up still answers the same and sends nothing
  * (record 0141).
+ *
+ * **A daily budget of sign-up messages.** A hosted installation can send
+ * only so many messages in a day. Each accepted sign-up takes one message of
+ * that budget before the address is read, so the budget is the same for
+ * every address. When the budget is used, the sign-up is refused with
+ * `sign_ups_paused` and makes no identity user, because its verification
+ * message could not leave.
  */
 import { randomUUID } from 'node:crypto';
 import type { EventEmitter } from 'node:events';
@@ -143,6 +150,11 @@ export type OpenRegistrationDependencies = {
    */
   readonly humanCheck:
     ((token: string | null, clientAddress: string) => Promise<boolean>) | null;
+  /**
+   * Takes one message of the daily sign-up budget, and answers `false` when
+   * the budget is used, or `null` when the installation has no such budget.
+   */
+  readonly signUpBudget: (() => Promise<boolean>) | null;
   /** Marks one challenge used, and answers whether this was the first use. */
   readonly useChallenge: (digest: string, expiresAt: Date) => Promise<boolean>;
   /** The controls that a new account starts with (record 0189). */
@@ -184,7 +196,7 @@ export type IssueProof = (authUserId: string | null) => Promise<void>;
 /**
  * Takes one sign-up. The answer is the same success for every address, and
  * a refusal only for a closed policy, a Turnstile token that fails, a used
- * proof of work or a leaked password. The caller checks the length of the
+ * proof of work, a leaked password or a used daily message budget. The caller checks the length of the
  * password before, so that refusal is the same for every address too.
  *
  * The success holds the one message of the sign-up, or `null`. The caller
@@ -214,6 +226,13 @@ export async function signUpOpen(
     return fail('consent_required');
   if (await dependencies.breached(input.password))
     return fail('password_breached');
+  // After every refusal that a script can cause, so a refused sign-up never
+  // takes a message of the budget.
+  if (
+    dependencies.signUpBudget !== null &&
+    !(await dependencies.signUpBudget())
+  )
+    return fail('sign_ups_paused');
   const { auth, identity } = dependencies;
   const context = await auth.$context;
   // Every accepted sign-up asks the breach service once and hashes once,

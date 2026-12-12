@@ -33,6 +33,7 @@ const codes = [
   'purged',
   'quota_exceeded',
   'route_not_found',
+  'sign_ups_paused',
   'snapshot_required',
   'stale_head',
   'unauthenticated',
@@ -107,5 +108,12 @@ await test('a note over a limit of the grammar reads as its cause and the action
   assert.equal(
     problemSentence('unrenderable_note', 422),
     'This note has too much Markdown to show formatted. Divide a long paragraph or table, or make the note smaller.',
+  );
+});
+
+await test('a paused sign-up says when to try again', () => {
+  assert.equal(
+    problemSentence('sign_ups_paused', 429),
+    'Sign-ups are paused for today. Try again tomorrow.',
   );
 });

@@ -96,6 +96,7 @@ export type ProblemCode =
   | 'verification_password_required'
   | 'proof_invalid'
   | 'human_check_failed'
+  | 'sign_ups_paused'
   | 'consent_required'
   | 'address_unverified'
   | 'account_unavailable'
@@ -216,6 +217,7 @@ const titles: Readonly<Record<ProblemCode, string>> = {
     'Set a password to finish the account in this browser.',
   proof_invalid: 'The proof of work of this sign-up does not count.',
   human_check_failed: 'The Turnstile check of this sign-up did not pass.',
+  sign_ups_paused: 'The sign-up messages of this day are used.',
   consent_required: 'The current legal documents need consent.',
   address_unverified: 'The address of this account is not proved yet.',
   account_unavailable: 'This account cannot sign in.',
@@ -645,6 +647,9 @@ const domainStatus: Readonly<
   // One refusal for an absent, a used, a forged and an unchecked token
   // (record 0261).
   human_check_failed: { status: 403, code: 'human_check_failed' },
+  // The daily budget of sign-up messages is used. It is the same for every
+  // address, so the answer states nothing about one.
+  sign_ups_paused: { status: 429, code: 'sign_ups_paused' },
   // The versions that the person saw are not the current ones, or the
   // sign-up gave no consent (record 0120).
   consent_required: { status: 409, code: 'consent_required' },
@@ -742,6 +747,7 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
   proof_invalid: 'The check of this browser did not finish. Try again.',
   human_check_failed:
     'The security check did not pass. Wait until the check above the button shows a tick, then try again.',
+  sign_ups_paused: 'Sign-ups are paused for today. Try again tomorrow.',
   consent_required:
     'The terms or the privacy notice changed. Read them again and accept them.',
   theme_limit:

@@ -296,7 +296,10 @@ export type AcceptedInput = Omit<ChangesetInput, 'revisions'> & {
  * open, and `verification_invalid` is the one refusal of a verification link
  * (record 0114). `proof_invalid` refuses a sign-up whose proof of work does
  * not count (record 0115), and `human_check_failed` refuses a sign-up whose
- * Turnstile token does not pass (record 0261). `consent_required` refuses a sign-up or a consent
+ * Turnstile token does not pass (record 0261). `sign_ups_paused` refuses a
+ * sign-up while the daily budget of sign-up messages of a hosted
+ * installation is used, before any identity user exists, so no account waits
+ * for a message that cannot leave. `consent_required` refuses a sign-up or a consent
  * that does not name the current versions of the legal documents (record
  * 0120).
  *
@@ -363,6 +366,7 @@ export type DomainErrorCode =
   | 'verification_password_required'
   | 'proof_invalid'
   | 'human_check_failed'
+  | 'sign_ups_paused'
   | 'consent_required'
   | 'theme_limit'
   | 'setting_locked'

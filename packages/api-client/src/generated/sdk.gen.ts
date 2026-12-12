@@ -1276,7 +1276,7 @@ export const readInvitation = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Ask for an account with an address and a password.
  *
- * Open registration (record 0114). A new address gets a pending account and a verification link by mail. An address that already signs in gets a mail that tells its owner about the attempt. A pending address is replaced, with its password. Every one of these answers the same status and body, so the answer states nothing about the address. The installation must have the open registration policy. When the installation has a Turnstile check, a sign-up without a token that passes is refused with the problem code human_check_failed (record 0261).
+ * Open registration (record 0114). A new address gets a pending account and a verification link by mail. An address that already signs in gets a mail that tells its owner about the attempt. A pending address is replaced, with its password. Every one of these answers the same status and body, so the answer states nothing about the address. The installation must have the open registration policy. When the installation has a Turnstile check, a sign-up without a token that passes is refused with the problem code human_check_failed (record 0261). When a hosted installation has sent its daily budget of sign-up messages, a sign-up is refused with 429 and the problem code sign_ups_paused, and no pending account is made.
  */
 export const signUpAccount = <ThrowOnError extends boolean = false>(options: Options<SignUpAccountData, ThrowOnError>): RequestResult<SignUpAccountResponses, SignUpAccountErrors, ThrowOnError> => (options.client ?? client).post<SignUpAccountResponses, SignUpAccountErrors, ThrowOnError>({
     url: '/api/registrations/open',

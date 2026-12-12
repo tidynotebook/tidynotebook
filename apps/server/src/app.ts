@@ -217,6 +217,13 @@ const requestIdPattern = /^[A-Za-z0-9._-]{1,128}$/;
  */
 const maxHeadersTimeoutMs = 10000;
 
+/**
+ * The sign-up messages that a hosted installation sends in one day. The
+ * daily plan of its mail service holds 100 messages, and the other messages
+ * of strangers, such as password resets, need the rest.
+ */
+const hostedSignUpMailPerDay = 60;
+
 /** The caller's correlation id when it is usable, otherwise a new UUID. */
 export function requestId(supplied: unknown): string {
   return typeof supplied === 'string' && requestIdPattern.test(supplied)
@@ -1227,19 +1234,24 @@ async function composeApp(
       ).current <= config.rateLimit.routes.addressMail.max,
     () => noticeLog.logger?.emit('mail.budget_exhausted', { scope: 'address' }),
   );
-  const signUpMail =
+  // A hosted installation sends at most this many sign-up messages in a day.
+  // A sign-up over it is refused before it makes an identity user, so no
+  // account waits for a verification message that cannot leave.
+  const signUpBudget =
     config.accounts.planLimits == null
-      ? strangerMail
-      : budgetedTransport(
-          strangerMail,
-          async () =>
-            (await attempts.count('hosted-signup-mail', 86_400_000, Date.now()))
-              .current <= 60,
-          () =>
-            noticeLog.logger?.emit('mail.budget_exhausted', {
-              scope: 'signup_day',
-            }),
-        );
+      ? null
+      : async (): Promise<boolean> => {
+          const { current } = await attempts.count(
+            'hosted-signup-mail',
+            86_400_000,
+            Date.now(),
+          );
+          if (current <= hostedSignUpMailPerDay) return true;
+          noticeLog.logger?.emit('mail.budget_exhausted', {
+            scope: 'signup_day',
+          });
+          return false;
+        };
   const authPool = createAuthPool(config);
   opened.push(() => authPool.end());
   // A test passes its own recorder to read the events of the composition.
@@ -1424,7 +1436,8 @@ async function composeApp(
         turnstileSiteKey: config.turnstile?.siteKey ?? null,
         errorReports: config.browserErrors !== null,
         open: {
-          mail: signUpMail,
+          mail: strangerMail,
+          signUpBudget,
           origin: config.origin,
           pendingHours: config.accounts.pendingHours,
           tokens: createVerificationTokens(config.authSecret),

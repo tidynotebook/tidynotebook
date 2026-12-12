@@ -1990,6 +1990,142 @@ await test('the setup state names no Turnstile site key while the check is off',
   assert.equal((await getSetupStatus()).data?.turnstileSiteKey, null);
 });
 
+await test('a sign-up over the daily message budget is paused and makes no account', async () => {
+  const mailed: MailMessage[] = [];
+  // Plan limits make this a hosted configuration, which has the budget.
+  const served = await createApp(
+    loadServerConfig({
+      ...environment(database.runtimeUrl, database.authUrl, storageRoot),
+      NOTESAPP_NEW_ACCOUNT_PLAN_LIMITS: '{"ownedWorkspaces":1}',
+    }),
+    {
+      mail: {
+        send: (message) => {
+          mailed.push(message);
+          return Promise.resolve();
+        },
+      },
+    },
+  );
+  const session = await openSession(database.migrationUrl);
+  const budgetKey = 'hosted-signup-mail';
+  const used = async (): Promise<number> =>
+    Number(
+      (
+        await session.query<{ count: number }>(
+          'select count from attempt_counters where key = $1',
+          [budgetKey],
+        )
+      )[0]?.count ?? 0,
+    );
+  const setUsed = (count: number) =>
+    session.query(
+      `insert into attempt_counters (key, count, window_started_at)
+         values ($1, $2, clock_timestamp())
+       on conflict (key) do update
+         set count = $2, window_started_at = clock_timestamp()`,
+      [budgetKey, count],
+    );
+  const headers = { host: '127.0.0.1', origin: 'http://127.0.0.1' };
+  const signUpWith = async (
+    email: string,
+    proofOf: (value: string, difficulty: number) => string = solve,
+  ) => {
+    const issued = await served.inject({
+      method: 'GET',
+      url: '/api/registrations/challenge',
+      headers,
+    });
+    const challenge = issued.json<{
+      challenge: string;
+      value: string;
+      difficulty: number;
+    }>();
+    return served.inject({
+      method: 'POST',
+      url: '/api/registrations/open',
+      headers: { ...headers, 'content-type': 'application/json' },
+      payload: {
+        email,
+        password: 'paused-password-123456',
+        proof: {
+          challenge: challenge.challenge,
+          solution: proofOf(challenge.value, challenge.difficulty),
+        },
+        consent: { termsVersion: 't1', privacyVersion: 'p1' },
+      },
+    });
+  };
+  const pendingUsers = async (email: string): Promise<number> =>
+    (await session.query('select 1 from auth_user where email = $1', [email]))
+      .length;
+  const mailedTo = async (email: string): Promise<number> => {
+    await delay(200);
+    return mailed.filter((message) => message.to === email).length;
+  };
+  try {
+    // A refused proof takes no message of the budget.
+    await session.query('delete from attempt_counters where key = $1', [
+      budgetKey,
+    ]);
+    const forged = await signUpWith(
+      `forged-${randomUUID()}@notes.invalid`,
+      (value, difficulty) => {
+        for (let counter = 0; ; counter += 1) {
+          const solution = counter.toString(36);
+          const digest = createHash('sha256')
+            .update(proofInput(value, solution))
+            .digest();
+          if (leadingZeroBits(digest) < difficulty) return solution;
+        }
+      },
+    );
+    assert.equal(forged.statusCode, 403);
+    assert.equal(await used(), 0);
+
+    const counted = `counted-${randomUUID()}@notes.invalid`;
+    assert.equal((await signUpWith(counted)).statusCode, 202);
+    assert.equal(await used(), 1);
+    assert.equal(await mailedTo(counted), 1);
+
+    // The last message of the day still goes.
+    await setUsed(59);
+    const last = `last-${randomUUID()}@notes.invalid`;
+    assert.equal((await signUpWith(last)).statusCode, 202);
+    assert.equal(await mailedTo(last), 1);
+
+    // The budget is used: a new and a known address get the same refusal,
+    // no pending user and no message.
+    const paused = `paused-${randomUUID()}@notes.invalid`;
+    for (const email of [paused, ownerEmail]) {
+      const refused = await signUpWith(email);
+      assert.equal(refused.statusCode, 429, email);
+      const problem = refused.json<{ code: unknown; detail: unknown }>();
+      assert.equal(problem.code, 'sign_ups_paused');
+      assert.equal(
+        problem.detail,
+        'Sign-ups are paused for today. Try again tomorrow.',
+      );
+    }
+    assert.equal(await pendingUsers(paused), 0);
+    assert.equal(await mailedTo(paused), 0);
+
+    // The next day of the budget takes the sign-up again.
+    await session.query('delete from attempt_counters where key = $1', [
+      budgetKey,
+    ]);
+    assert.equal((await signUpWith(paused)).statusCode, 202);
+    assert.equal(await pendingUsers(paused), 1);
+    assert.equal(await mailedTo(paused), 1);
+  } finally {
+    await session.query('delete from attempt_counters where key = $1', [
+      budgetKey,
+    ]);
+    await session.close();
+    await served.close();
+  }
+});
+
 await app.close();
 await database.destroy();
 await rm(storageRoot, { recursive: true, force: true });
