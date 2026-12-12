@@ -211,6 +211,33 @@ await test('integration command propagates failure and keeps coverage configurab
         result.stdout,
       );
     }
+    const report = join(directory, 'report.xml');
+    const reported = spawnSync(
+      process.execPath,
+      ['tools/run-tests.mjs', 'integration'],
+      {
+        cwd: directory,
+        env: {
+          ...env,
+          TIDYNOTEBOOK_COVERAGE: 'off',
+          TIDYNOTEBOOK_TEST_REPORT: report,
+        },
+        encoding: 'utf8',
+      },
+    );
+    assert.equal(reported.status, 0, reported.stderr);
+    assert.match(reported.stdout, /fixture/);
+    assert.match(
+      readFileSync(report, 'utf8'),
+      /<testcase name="fixture"[^>]*fixture\.test\.mjs/,
+    );
+    const printed = spawnSync(
+      process.execPath,
+      ['tools/run-tests.mjs', 'timings', 'integration', '--print', report],
+      { cwd: directory, env, encoding: 'utf8' },
+    );
+    assert.equal(printed.status, 0, printed.stderr);
+    assert.deepEqual(JSON.parse(printed.stdout), {});
     writeFileSync(file, "throw new Error('deliberate integration failure');");
     const failure = spawnSync(
       process.execPath,

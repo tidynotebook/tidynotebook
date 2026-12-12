@@ -84,6 +84,7 @@ function results() {
     static: { result: 'success' },
     unit: { result: 'success' },
     integration: { result: 'success' },
+    browser: { result: 'success' },
     image: { result: 'skipped' },
     image_main: { result: 'skipped' },
     image_arm64: { result: 'skipped' },

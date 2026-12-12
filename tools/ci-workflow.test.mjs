@@ -53,7 +53,8 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
   /** @type {Record<string, string>} */
   const runners = {
     image_arm64: 'ubuntu-24.04-arm',
-    integration: '${{ matrix.runner }}',
+    integration: 'ubuntu-24.04-arm',
+    browser: 'ubuntu-24.04',
   };
   for (const [name, value] of Object.entries(jobs)) {
     const job = record(value);
@@ -65,13 +66,8 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     [1, 2, 3],
   );
   assert.deepEqual(
-    record(record(record(jobs.integration).strategy).matrix).include,
-    [
-      { shard: 1, runner: 'ubuntu-24.04-arm' },
-      { shard: 2, runner: 'ubuntu-24.04-arm' },
-      { shard: 3, runner: 'ubuntu-24.04' },
-      { shard: 4, runner: 'ubuntu-24.04-arm' },
-    ],
+    record(record(record(jobs.integration).strategy).matrix).shard,
+    [1, 2, 3, 4, 5, 6],
   );
   const staticSteps = record(jobs.static).steps;
   assert.ok(Array.isArray(staticSteps));
@@ -125,6 +121,7 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     'static',
     'unit',
     'integration',
+    'browser',
     'image',
     'image_main',
     'image_arm64',
@@ -141,7 +138,7 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     String(record(jobs.scope).if),
     /head.repo.full_name != github.repository/,
   );
-  for (const name of ['unit', 'integration']) {
+  for (const name of ['unit', 'integration', 'browser']) {
     assert.equal(record(jobs[name]).needs, undefined);
     assert.equal(record(jobs[name]).if, record(jobs.scope).if);
   }
@@ -297,6 +294,7 @@ await test('checkResults rejects every failed, cancelled or skipped selected job
       static: { result: 'success' },
       unit: { result: 'success' },
       integration: { result: 'success' },
+      browser: { result: 'success' },
       image: { result: main ? 'skipped' : 'success' },
       image_main: { result: main ? 'success' : 'skipped' },
       image_arm64: { result: 'success' },
