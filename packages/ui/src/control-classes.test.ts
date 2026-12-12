@@ -47,7 +47,6 @@ import {
   taskMarkClassName,
   taskRowActionsClassName,
   taskRowEndClassName,
-  taskRowGap,
   taskTitleMatchClasses,
   textAreaClassName,
   type ButtonSize,
@@ -893,9 +892,9 @@ await test('the task box sits on the content edge and keeps a touch target', () 
   );
   assert.ok(target.includes('relative'));
   assert.ok(target.includes('coarse:before:size-touch-target'));
-  // The touch target ends where the title starts, one row gap after the box.
-  assert.equal(taskRowGap, 3);
-  assert.ok(target.includes(`coarse:before:-right-${taskRowGap}`));
+  // The touch target ends where the title starts, one row gap after the
+  // box. The task row uses gap={3}, and the browser test checks the 12 px.
+  assert.ok(target.includes('coarse:before:-right-3'));
 
   // The glyph of the actions button sits on the other content edge.
   const actions = taskRowActionsClassName().split(' ');

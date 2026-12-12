@@ -538,16 +538,15 @@ export function taskBoxClassName(completed = false): string {
  * the box sits on the content edge and the gap of the row is the only space
  * between the box and the title. A pseudo-element holds the hit area: 24 px
  * around the box with a fine pointer, and the touch target under touch. The
- * touch target ends at the start of the title, which is `gap-3` after the
- * box, so it grows into the page gutter and never covers the title, which
- * selects the task. The focus ring takes the box shape.
+ * touch target ends at the start of the title, which is `gap={3}` of the
+ * task row after the box, so it grows into the page gutter and never covers the title, which
+ * selects the task. The focus ring takes the box shape. The pseudo-element
+ * has no inset on an axis that it centres on, because the flex alignment of
+ * the button then places it.
  */
 export function taskCheckTargetClassName(): string {
-  return 'relative inline-flex h-5 w-4 shrink-0 items-center justify-center self-start rounded-sm focus-visible:outline-focus before:absolute before:top-1/2 before:-right-1 before:size-6 before:-translate-y-1/2 coarse:before:-right-3 coarse:before:size-touch-target';
+  return 'relative inline-flex h-5 w-4 shrink-0 items-center justify-center self-start rounded-sm focus-visible:outline-focus before:absolute before:size-6 coarse:before:-right-3 coarse:before:size-touch-target';
 }
-
-/** The gap between the task box and the text of a task row. */
-export const taskRowGap = 3;
 
 /**
  * A slot at the end of a task row, such as its actions, as classes. It has
@@ -565,7 +564,7 @@ export function taskRowEndClassName(): string {
  * the button goes into the gutter of the page.
  */
 export function taskRowActionsClassName(): string {
-  return `${taskRowEndClassName()} -me-icon-button-edge coarse:-me-touch-icon-button-edge`;
+  return 'flex h-5 shrink-0 items-center self-start -me-icon-button-edge coarse:-me-touch-icon-button-edge';
 }
 
 /**

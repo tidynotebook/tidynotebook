@@ -104,7 +104,6 @@ export {
   taskMarkClassName,
   taskRowActionsClassName,
   taskRowEndClassName,
-  taskRowGap,
   taskPropertyRowClassName,
   taskTitleMatchClasses,
   textAreaClassName,

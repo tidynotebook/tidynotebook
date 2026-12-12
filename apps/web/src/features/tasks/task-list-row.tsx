@@ -7,7 +7,6 @@ import {
   rowClassName,
   taskRowActionsClassName,
   taskRowEndClassName,
-  taskRowGap,
 } from '@notesapp/ui';
 import { taskMemberName } from '../../lib/task-member-name.ts';
 import { TaskActionMenu } from './action-menu.tsx';
@@ -96,7 +95,7 @@ export const TaskListRow = memo(function TaskListRow({
       id={completion && `task-completion-${completion.id}`}
       aria-current={selected || undefined}
       tabIndex={tabStop ? 0 : -1}
-      gap={taskRowGap}
+      gap={3}
       className={
         'group/item cursor-default touch-manipulation focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ' +
         rowClassName({
