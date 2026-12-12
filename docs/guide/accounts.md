@@ -53,6 +53,12 @@ This is what a new person does:
 
 A sign-up that nobody finishes goes away after a time that the server sets.
 
+When the server environment sets `NOTESAPP_NEW_ACCOUNT_PLAN_LIMITS`, the
+server sends at most 60 sign-up messages in 24 hours. After that, the form
+shows "Sign-ups are paused for today. Try again tomorrow." The server then
+makes no sign-up and sends no message until the 24 hours end. Invitations and
+existing accounts do not change.
+
 Some mail providers send many spellings of one address to one mailbox. For
 Gmail, the dots and a `+` tag do not change the mailbox, and `googlemail.com`
 is `gmail.com`. For Outlook, Hotmail, Live, MSN, iCloud, Fastmail and Proton,

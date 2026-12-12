@@ -48,6 +48,7 @@ import { consentTo } from '../../lib/legal.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { trialOffer } from '../../lib/trial.ts';
 import { AuthFrame } from './accounts.tsx';
+import { signUpProblemSentence } from './sign-up-problem.ts';
 import { ConsentLabel } from './legal-links.tsx';
 import { AccountFeature } from './account-feature.tsx';
 import { TurnstileWidget } from './turnstile-widget.tsx';
@@ -128,7 +129,9 @@ function SignUpForm({
         setEmailError('Enter an email address.');
         return;
       }
-      setError(problemMessage(result.error));
+      setError(
+        signUpProblemSentence(result.error) ?? problemMessage(result.error),
+      );
       return;
     }
     setSentTo(email.trim());

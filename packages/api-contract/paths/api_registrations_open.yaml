@@ -9,7 +9,10 @@ post:
     and body, so the answer states nothing about the address. The installation
     must have the open registration policy. When the installation has a
     Turnstile check, a sign-up without a token that passes is refused with
-    the problem code human_check_failed (record 0261).
+    the problem code human_check_failed (record 0261). When a hosted
+    installation has sent its daily budget of sign-up messages, a sign-up is
+    refused with 429 and the problem code sign_ups_paused, and no pending
+    account is made.
   tags:
     - auth
   security: []
