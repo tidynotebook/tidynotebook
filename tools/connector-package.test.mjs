@@ -30,6 +30,12 @@ await test('the OpenAI package declares dynamic registration and the production 
     'https://app.tidynotebook.com/api/auth/oauth2/register',
   );
   assert.deepEqual(auth.client, { mode: 'dcr' });
+  assert.deepEqual(auth.baseScopes, ['notes:read', 'tasks:read']);
+  assert.deepEqual(auth.defaultScopes, [
+    'notes:write',
+    'tasks:write',
+    'offline_access',
+  ]);
 });
 
 await test('both local clients use the requested address and the same skill and icons', async () => {
