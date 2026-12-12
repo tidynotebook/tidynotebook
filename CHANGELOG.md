@@ -9,7 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
-- One server process now opens at most 33 PostgreSQL connections, not 44. The identity and content pools go from 10 to 8 connections, the attachment pool from 4 to 2, the coordination pool from 4 to 3, the import lock pool from 4 to 2, the registration lock pool from 2 to 1, and the auth pool from 5 to 4. Two replicas and the other services of a hosted installation then stay inside the 100 connections of a default PostgreSQL. In local load runs (16 concurrent readers, and 200 devices of the sync notices with a reconnect of all at once) the p95 times did not change. The start log now states the number in the line `notesapp: this process opens at most 33 PostgreSQL connections`.
+- One server process now opens at most 33 PostgreSQL connections, not 44. The identity and content pools go from 10 to 8 connections, the attachment pool from 4 to 2, the coordination pool from 4 to 3, the import lock pool from 4 to 2, the registration lock pool from 2 to 1, and the auth pool from 5 to 4. Two replicas and the other services of a hosted installation then stay inside the 100 connections of a default PostgreSQL. In local load runs (16 concurrent readers, and 200 devices of the sync notices with a reconnect of all at once) the p95 times did not change. The start log now states the number in the line `notesapp: this process opens at most 33 PostgreSQL connections`. ([PR 1007](https://github.com/tidynotebook/tidynotebook/pull/1007))
 
 ## 0.38.22 - 2026-12-12
 
