@@ -685,7 +685,7 @@ project:
   message is removed, because it can hold note text.
 - A share of the request traces, with the route, the duration and the
   database query statements. A statement with a literal value keeps only its
-  first keyword. Health checks send no trace.
+  first keyword. Health checks and other frequent requests send no trace.
 - The log records at `info` level and above, with the context fields of
   [Logs](#logs). A successful request record stays in the container log only.
 - Metrics: the duration of each request by route group, the counts of each
@@ -710,7 +710,15 @@ works again. Each export has a 5-second deadline, and a stop ends within 2 secon
 exports that are still pending.
 
 The server makes its own trace sampling decision. A trace header from a
-client does not change it. The health and readiness probes are never traced.
+client does not change it. These requests are never traced, because they
+come often and their request metric shows all that a trace would show:
+
+- the health and readiness probes;
+- the sync feed poll, `GET /api/workspaces/{workspaceId}/sync/changes`;
+- the sync notice stream and the sync protocol read;
+- the session read, `/api/auth/get-session`;
+- the event intake, `/api/ingest`;
+- the static files, such as `/assets/` and `/sw.js`.
 
 ### Browser error reports
 
