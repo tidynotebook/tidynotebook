@@ -5,6 +5,9 @@
 #   serve    starts the server with the restricted runtime role. It reads no
 #            migration setting, so a serving replica needs no migration
 #            credential.
+#   init     writes the missing secret files and prepares the storage folder,
+#            as root, and exits. The init service of deploy/compose.yaml
+#            runs it before every start.
 #   (none)   applies the migrations and then serves, as one self-hosted
 #            container does.
 #
@@ -69,6 +72,9 @@ serve() {
 }
 
 case "${1-}" in
+  init)
+    exec sh "$app_root/init.sh"
+    ;;
   migrate)
     migrate
     ;;
@@ -80,7 +86,7 @@ case "${1-}" in
     serve
     ;;
   *)
-    printf '%s\n' "Tidy Notebook: the entry point knows no command \"$1\". Give migrate, serve, or no command." >&2
+    printf '%s\n' "Tidy Notebook: the entry point knows no command \"$1\". Give init, migrate, serve, or no command." >&2
     exit 2
     ;;
 esac

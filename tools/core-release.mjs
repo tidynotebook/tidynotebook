@@ -4,18 +4,12 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { changelogEntry, releaseNotes } from './release-notes.mjs';
 import { hasPassingCheck } from './ci-scope.mjs';
+import { assetName, namesVersion } from './release-compose.mjs';
 import { record } from './workspace.mjs';
 
-const repository = 'tidynotebook/tidynotebook';
-export const image = 'ghcr.io/' + repository;
+import { image, repository, versionFromRef } from './core-image.mjs';
 
-/** @param {string} ref */
-export function versionFromRef(ref) {
-  const match =
-    /^refs\/tags\/v((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/.exec(ref);
-  assert.ok(match?.[1], 'Use a stable vMAJOR.MINOR.PATCH tag.');
-  return match[1];
-}
+export { image, versionFromRef };
 
 /** @param {...unknown} parts */
 function print(...parts) {
@@ -189,6 +183,14 @@ async function prepare(tag, version) {
   );
   assert.equal(access.visibility, 'public');
   assert.equal(record(access.repository).full_name, repository);
+  const compose = record(
+    api('contents/deploy/compose.yaml?ref=' + sha),
+  ).content;
+  assert.ok(typeof compose === 'string');
+  assert.ok(
+    namesVersion(Buffer.from(compose, 'base64').toString('utf8'), version),
+    `deploy/compose.yaml on main does not name ${version}. Run node tools/release-compose.mjs write ${version} in the release notes pull request.`,
+  );
   notes(version, sha);
   await requireUnusedVersion(version);
   print('Source', sha);
@@ -260,12 +262,19 @@ async function verify(tag, version) {
     print(
       `gh release create ${tag} --verify-tag --repo ${repository} --notes-file release-notes.md`,
     );
+    print(
+      'The Release Compose file workflow attaches compose.yaml when the release is published. Run verify again after it.',
+    );
   } else {
     assert.equal(release.status, 200, 'Cannot read the GitHub Release.');
-    print(
-      'The GitHub Release already exists at',
-      record(await release.json()).html_url,
+    const published = record(await release.json());
+    const assets = published.assets;
+    assert.ok(Array.isArray(assets));
+    assert.ok(
+      assets.some((asset) => record(asset).name === assetName),
+      `The GitHub Release has no ${assetName}. Rerun the Release Compose file workflow.`,
     );
+    print('The GitHub Release with', assetName, 'is at', published.html_url);
   }
   print('Update the install guides from this exact tag and image index.');
   print(

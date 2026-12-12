@@ -54,25 +54,16 @@ write. You can revoke an app in Settings at any time.
 
 ## Quick start
 
-Run a local test installation with Docker Compose. You need Docker with
-Compose, Git, Bash, `curl`, `jq`, `openssl` and `sudo` on Linux `amd64` or
-`arm64`, or on macOS or Windows with Docker Linux containers.
+Run your own server with Docker Compose 2.24 or later:
 
 ```bash
-git clone --branch v0.38.21 --depth 1 \
-  https://github.com/tidynotebook/tidynotebook.git notesapp
-cd notesapp
-tools/ops/quickstart.sh
+mkdir tidynotebook && cd tidynotebook
+curl -fsSLO https://github.com/tidynotebook/tidynotebook/releases/latest/download/compose.yaml
+docker compose up -d
 ```
 
-Then [select the stable image](docs/guide/published-images.md#select-the-stable-image),
-start it, and open `http://127.0.0.1:3000`. The [quick start](docs/guide/quickstart.md)
-gives each step. For a server that keeps real data, follow
-[Self-hosting](docs/guide/self-hosting.md) and set up
-[backup and restore](docs/guide/backup-and-restore.md).
-
-[Which version to run](docs/guide/which-version.md) explains the stable
-release, the image tags and how often to upgrade.
+Then open `http://localhost:3000` and create the first account.
+[Self-hosting](docs/guide/self-hosting.md) gives HTTPS, backups and upgrades.
 
 ## Self-hosted or cloud
 
@@ -93,7 +84,7 @@ Both editions run the same code.
   [Privacy and security](docs/guide/privacy.md) explains what the
   operator can see.
 - The project is young and releases often. Read
-  [Which version to run](docs/guide/which-version.md) before you install.
+  [Releases and images](docs/guide/published-images.md) before you install.
 - Settings use the prefix `NOTESAPP_`. It is the earlier name of the project.
 
 ## Documentation
