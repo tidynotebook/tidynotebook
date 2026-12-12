@@ -6,7 +6,7 @@ import { image } from './core-release.mjs';
 import { composeFor, composePath, namesVersion } from './release-compose.mjs';
 import { root } from './workspace.mjs';
 
-test('the release Compose file names the release image in both services', async () => {
+await test('the release Compose file names the release image in both services', async () => {
   const text = await readFile(composePath, 'utf8');
   const released = composeFor(text, '9.8.7');
   assert.equal(released.split(`${image}:9.8.7`).length - 1, 2);
@@ -15,24 +15,24 @@ test('the release Compose file names the release image in both services', async 
   assert.equal(composeFor(released, '9.8.7'), released);
 });
 
-test('one service on another version does not name the release', () => {
+await test('one service on another version does not name the release', () => {
   const text = `image: ${image}:1.2.3\nimage: ${image}:1.2.4\n`;
   assert.equal(namesVersion(text, '1.2.3'), false);
   assert.ok(namesVersion(composeFor(text, '1.2.4'), '1.2.4'));
 });
 
-test('a version that is not a stable release is refused', async () => {
+await test('a version that is not a stable release is refused', async () => {
   const text = await readFile(composePath, 'utf8');
   assert.throws(() => composeFor(text, 'v1.2.3'));
   assert.throws(() => composeFor(text, '1.2.3-rc.1'));
 });
 
-test('a Compose file without both image pins is refused', () => {
+await test('a Compose file without both image pins is refused', () => {
   assert.throws(() => composeFor(`image: ${image}:1.2.3\n`, '1.2.4'), /twice/);
   assert.equal(namesVersion(`image: ${image}:1.2.3\n`, '1.2.3'), false);
 });
 
-test('check fails when the repository file names another version', () => {
+await test('check fails when the repository file names another version', () => {
   const result = spawnSync(
     process.execPath,
     ['tools/release-compose.mjs', 'check', '999.0.0'],
@@ -42,7 +42,7 @@ test('check fails when the repository file names another version', () => {
   assert.match(result.stderr, /does not name .*:999\.0\.0/);
 });
 
-test('the published Compose file names no product code name', async () => {
+await test('the published Compose file names no product code name', async () => {
   const text = await readFile(composePath, 'utf8');
   const names = text.replaceAll(/NOTESAPP_[A-Z0-9_]*/g, '');
   assert.doesNotMatch(names, /notesapp/i);
