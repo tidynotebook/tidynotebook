@@ -1,7 +1,14 @@
 import { memo, useRef, type RefObject } from 'react';
 import type { Task, TaskCompletion } from '@notesapp/core';
 import type { TaskDirectoryMember } from '@notesapp/sync';
-import { Inline, Stack, rowClassName, taskRowEndClassName } from '@notesapp/ui';
+import {
+  Inline,
+  Stack,
+  rowClassName,
+  taskRowActionsClassName,
+  taskRowEndClassName,
+  taskRowGap,
+} from '@notesapp/ui';
 import { taskMemberName } from '../../lib/task-member-name.ts';
 import { TaskActionMenu } from './action-menu.tsx';
 import { TaskAvatar } from './task-avatar.tsx';
@@ -89,7 +96,7 @@ export const TaskListRow = memo(function TaskListRow({
       id={completion && `task-completion-${completion.id}`}
       aria-current={selected || undefined}
       tabIndex={tabStop ? 0 : -1}
-      gap={2}
+      gap={taskRowGap}
       className={
         'group/item cursor-default touch-manipulation focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ' +
         rowClassName({
@@ -187,7 +194,7 @@ export const TaskListRow = memo(function TaskListRow({
           <TaskAvatar name={assigneeName} slot={assignee?.colorSlot} />
         </span>
       )}
-      <span className={taskRowEndClassName()}>
+      <span className={taskRowActionsClassName()}>
         <TaskActionMenu
           row
           task={task}

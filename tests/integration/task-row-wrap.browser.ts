@@ -34,6 +34,11 @@ type Row = {
   box: number;
   menu: number;
   inside: boolean;
+  boxEdge: number;
+  titleGap: number;
+  menuEdge: number;
+  checkHit: boolean;
+  titleHit: boolean;
 };
 
 function isLayout(
@@ -50,7 +55,7 @@ function isLayout(
   );
 }
 
-await test('wrapped task facts stay close and the box stays on the title line', async (t) => {
+await test('wrapped task facts stay close and the box stays on the title line and the content edge', async (t) => {
   const session = `task-wrap-${randomUUID()}`;
   async function browser(...args: string[]) {
     const { stdout } = await run(
@@ -182,13 +187,27 @@ await test('wrapped task facts stay close and the box stays on the title line', 
         const targets = [row.querySelector('button'), row.querySelector('button[aria-label^="Actions for"]')]
           .map(node => node.getBoundingClientRect());
         const menu = row.querySelector('button[aria-label^="Actions for"] svg').getBoundingClientRect();
+        const check = row.querySelector('button');
+        const titleLeft = title.getBoundingClientRect().left;
+        const reach = matchMedia('(pointer: coarse)').matches
+          ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--spacing-touch-target')) * parseFloat(getComputedStyle(document.documentElement).fontSize)
+          : 24;
+        const hits = (x, y) => document.elementFromPoint(x, y)?.closest('button') === check;
+        const half = reach / 2 - 1;
         rows[title.textContent] = {
+          boxEdge: Math.round(box.left - frame.left),
+          titleGap: Math.round(titleLeft - box.right),
+          menuEdge: Math.round(frame.right - menu.right),
+          checkHit: [titleLeft - 1, titleLeft - reach + 1].every(x =>
+            [titleCenter - half, titleCenter, titleCenter + half].every(y => hits(x, y))),
+          titleHit: hits(titleLeft + 1, titleCenter),
           lines: tops.length,
           factsGap: tops.length ? Math.round(tops[0] - titleTop) : null,
           lineStep: tops.length > 1 ? tops[1] - tops[0] : null,
           box: Math.round(Math.abs(center(box) - titleCenter)),
           menu: Math.round(Math.abs(center(menu) - titleCenter)),
-          inside: targets.every(rect => rect.top >= frame.top - 0.5 && rect.bottom <= frame.bottom + 0.5),
+          inside: titleCenter - reach / 2 >= frame.top - 0.5 && titleCenter + reach / 2 <= frame.bottom + 0.5 &&
+            targets.every(rect => rect.top >= frame.top - 0.5 && rect.bottom <= frame.bottom + 0.5),
         };
       }
       return {
@@ -227,5 +246,17 @@ await test('wrapped task facts stay close and the box stays on the title line', 
       `${title}: the actions are ${row.menu} px off the title line`,
     );
     assert.ok(row.inside, `${title}: a touch target goes past the row`);
+    assert.ok(
+      row.boxEdge <= 1,
+      `${title}: the box is ${row.boxEdge} px in from the content edge`,
+    );
+    // gap-3 of the spacing scale, the same distance as on a desktop.
+    assert.equal(row.titleGap, 12, `${title}: the gap after the box`);
+    assert.ok(
+      row.menuEdge <= 1,
+      `${title}: the actions glyph is ${row.menuEdge} px in from the content edge`,
+    );
+    assert.ok(row.checkHit, `${title}: the box has a 44 px touch target`);
+    assert.ok(!row.titleHit, `${title}: the box target covers the title`);
   }
 });

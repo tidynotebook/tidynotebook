@@ -533,13 +533,21 @@ export function taskBoxClassName(completed = false): string {
 
 /**
  * The target around a task box that completes or reopens a task, as classes.
- * It grows to the touch target on coarse pointers and takes the box shape for
- * its focus ring. Its negative margins take it back to the height of the
- * title line, so the box stays on that line when the facts of the row wrap.
+ *
+ * The button has the width of the box and the height of the title line, so
+ * the box sits on the content edge and the gap of the row is the only space
+ * between the box and the title. A pseudo-element holds the hit area: 24 px
+ * around the box with a fine pointer, and the touch target under touch. The
+ * touch target ends at the start of the title, which is `gap-3` after the
+ * box, so it grows into the page gutter and never covers the title, which
+ * selects the task. The focus ring takes the box shape.
  */
 export function taskCheckTargetClassName(): string {
-  return 'inline-flex size-6 coarse:size-touch-target shrink-0 items-center justify-center self-start -my-0.5 coarse:-my-touch-row rounded-sm focus-visible:outline-focus';
+  return 'relative inline-flex h-5 w-4 shrink-0 items-center justify-center self-start rounded-sm focus-visible:outline-focus before:absolute before:top-1/2 before:-right-1 before:size-6 before:-translate-y-1/2 coarse:before:-right-3 coarse:before:size-touch-target';
 }
+
+/** The gap between the task box and the text of a task row. */
+export const taskRowGap = 3;
 
 /**
  * A slot at the end of a task row, such as its actions, as classes. It has
@@ -548,6 +556,16 @@ export function taskCheckTargetClassName(): string {
  */
 export function taskRowEndClassName(): string {
   return 'flex h-5 shrink-0 items-center self-start';
+}
+
+/**
+ * The slot of the actions button at the end of a task row, as classes. The
+ * button is wider than its glyph, so a negative end margin puts the glyph on
+ * the content edge, the way the task box is on the other edge. The rest of
+ * the button goes into the gutter of the page.
+ */
+export function taskRowActionsClassName(): string {
+  return `${taskRowEndClassName()} -me-icon-button-edge coarse:-me-touch-icon-button-edge`;
 }
 
 /**
