@@ -20,6 +20,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { IDBFactory, IDBKeyRange as FakeKeyRange } from 'fake-indexeddb';
 import {
@@ -65,6 +66,7 @@ import {
 } from '@tidynotebook/storage-server';
 import { createDatabase, openLocalStore } from '@tidynotebook/storage-browser';
 import {
+  backoffCapMs,
   createNote,
   createSyncEngine,
   parkRefusedSave,
@@ -484,6 +486,15 @@ for (const [read, path] of [
         release: () => Promise.resolve(),
       },
       random: () => 0,
+      // The session case keeps the real default backoff, about 5 s for six
+      // failures. The other cases shorten each backoff wait and keep the
+      // long safety interval, so they still recover with no wake.
+      ...(read === 'session'
+        ? {}
+        : {
+            sleep: (ms: number, signal: AbortSignal) =>
+              delay(ms <= backoffCapMs + 500 ? 5 : ms, undefined, { signal }),
+          }),
       announce: (notice) => {
         notices.push(notice);
         if (noticeRechecksAccount(notice)) recheckAccount();
