@@ -41,6 +41,7 @@ import {
   removeOperatorAccount,
   setOperatorAccountControls,
   setOperatorHostedPlan,
+  type HostedPlanView,
 } from '@tidynotebook/api-client';
 import {
   createApp,
@@ -56,6 +57,11 @@ import {
   openSession,
   type TestSession,
 } from './support/database.ts';
+import {
+  observeHostedPlan,
+  priceUsd,
+  storagePressure,
+} from '../../apps/web/src/lib/hosted-plan.ts';
 
 function responseOf(response: Response | undefined): Response {
   if (response === undefined)
@@ -194,6 +200,59 @@ async function member(
   };
   const account = await getAccount({ headers, signal });
   return { email, headers, accountId: account.data?.accountId ?? '' };
+}
+
+type PlanObservation = {
+  readonly view: HostedPlanView | null;
+  readonly settingUp: boolean;
+};
+
+/** Observes the hosted plan of a session as the plan settings of the web app do. */
+function observedPlans(
+  url: string,
+  headers: { origin: string; cookie: string },
+): {
+  readonly next: () => Promise<PlanObservation>;
+  readonly waiting: () => number;
+  readonly reads: () => number;
+  /** Settles when the last read has settled, before the observer sees it. */
+  readonly settled: () => Promise<void>;
+  readonly stop: () => void;
+} {
+  const ready: PlanObservation[] = [];
+  const waiters: ((observation: PlanObservation) => void)[] = [];
+  let reads = 0;
+  let last: Promise<unknown> = Promise.resolve();
+  const stop = observeHostedPlan(
+    async (signal) => {
+      reads += 1;
+      const read = getHostedPlan({ baseUrl: url, headers, signal });
+      last = read;
+      return (await read).data ?? null;
+    },
+    (observation) => {
+      const waiter = waiters.shift();
+      if (waiter === undefined) ready.push(observation);
+      else waiter(observation);
+    },
+    true,
+  );
+  return {
+    next: () => {
+      const observation = ready.shift();
+      return observation === undefined
+        ? new Promise((resolve) => waiters.push(resolve))
+        : Promise.resolve(observation);
+    },
+    waiting: () => ready.length,
+    reads: () => reads,
+    settled: () =>
+      last.then(
+        () => undefined,
+        () => undefined,
+      ),
+    stop,
+  };
 }
 
 await test('an installation with no token file answers operator_off', async () => {
@@ -1196,6 +1255,12 @@ await test('the hosted plan is private, revision-bound, and independent of its d
       proMonthlyPriceCents: 1000,
     } satisfies import('@tidynotebook/api-client').HostedPlan;
 
+    // The plan settings wait while Billing has not delivered the plan, and
+    // show it at the next read after it arrives.
+    const observed = observedPlans(hostedUrl, someone.headers);
+    const settingUp = await observed.next();
+    assert.equal(settingUp.view?.plan, null);
+    assert.equal(settingUp.settingUp, true);
     const applied = await setOperatorHostedPlan({
       headers: operator,
       path,
@@ -1235,6 +1300,24 @@ await test('the hosted plan is private, revision-bound, and independent of its d
         ?.hostedPlan,
       { id: 'free', canUpgrade: true },
     );
+    const delivered = await observed.next();
+    observed.stop();
+    assert.deepEqual(delivered.view?.plan, free);
+    assert.equal(delivered.settingUp, false);
+    assert.equal(priceUsd(free.proMonthlyPriceCents), '$10');
+    assert.equal(priceUsd(550), '$5.50');
+    assert.ok(details.data);
+    assert.equal(storagePressure(details.data.storage), 'below');
+    // The storage notice has one threshold at 80 % and stops at the limit.
+    const limitBytes = 250_000_000;
+    for (const [usedBytes, pressure] of [
+      [199_999_999, 'below'],
+      [200_000_000, 'near'],
+      [249_999_999, 'near'],
+      [250_000_000, 'full'],
+    ] as const)
+      assert.equal(storagePressure({ limitBytes, usedBytes }), pressure);
+    assert.equal(storagePressure({ limitBytes: 0, usedBytes: 0 }), 'below');
 
     const stale = await setOperatorHostedPlan({
       headers: operator,
@@ -1362,6 +1445,61 @@ await test('the hosted plan is private, revision-bound, and independent of its d
     await hosted.close();
   }
 });
+
+await test(
+  'the plan settings stop waiting for Billing after six seconds and do not poll after a failure',
+  { timeout: 30_000 },
+  async (t) => {
+    const someone = await member();
+    const hosted = await createApp({
+      ...loadServerConfig({
+        ...baseEnvironment,
+        TIDYNOTEBOOK_OPERATOR_TOKEN: operatorToken,
+        TIDYNOTEBOOK_ACCOUNT_PORTAL_URL: portal,
+      }),
+      hostedPlanDisplay: true,
+    });
+    await hosted.listen({ host: '127.0.0.1', port: 0 });
+    const hostedUrl = baseOf(hosted);
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const observers: (() => void)[] = [];
+    try {
+      const pending = observedPlans(hostedUrl, someone.headers);
+      observers.push(pending.stop);
+      const settingUp = await pending.next();
+      assert.equal(settingUp.view?.plan, null);
+      assert.equal(settingUp.settingUp, true);
+      // The second read is in flight when the six seconds end, as a read that
+      // stalls is. The deadline cancels it and shows the plan that is pending.
+      t.mock.timers.tick(1000);
+      assert.equal(pending.reads(), 2);
+      t.mock.timers.tick(4999);
+      assert.equal(pending.waiting(), 0);
+      t.mock.timers.tick(1);
+      assert.equal(pending.waiting(), 1);
+      const timedOut = await pending.next();
+      assert.equal(timedOut.view?.plan, null);
+      assert.equal(timedOut.settingUp, false);
+      await pending.settled();
+      await setImmediate();
+      t.mock.timers.tick(6000);
+      assert.equal(pending.reads(), 2);
+      assert.equal(pending.waiting(), 0);
+
+      // Nothing listens on port 1, so the read fails at once.
+      const failed = observedPlans('http://127.0.0.1:1', someone.headers);
+      observers.push(failed.stop);
+      assert.deepEqual(await failed.next(), { view: null, settingUp: false });
+      t.mock.timers.tick(6000);
+      assert.equal(failed.reads(), 1);
+      assert.equal(failed.waiting(), 0);
+    } finally {
+      for (const stop of observers) stop();
+      t.mock.timers.reset();
+      await hosted.close();
+    }
+  },
+);
 
 await test('the hosted plan writer epoch fences former workers and legacy writes', async () => {
   const unauthenticatedCapability =
