@@ -22,6 +22,7 @@ export const userFacingPaths = [
   /^packages\/api-contract\/openapi\.yaml$/,
   /^\.env\.example$/,
   /^docker-compose\.yml$/,
+  /^deploy\/compose\.yaml$/,
   /^docker\/compose\.[^/]+\.yaml$/,
   /^apps\/web\/src\/lib\/(?:page-sections|settings-routes|note-menu)\.ts$/,
   /^packages\/core\/src\/analytics\/catalog\.ts$/,

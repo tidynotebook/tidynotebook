@@ -80,6 +80,7 @@ COPY --chown=notesapp:notesapp tools/runtime-dependencies.mjs /app/runtime-depen
 # Migrate-then-serve entry point and the readiness health check.
 COPY --chown=notesapp:notesapp --chmod=755 docker/entrypoint.sh /app/entrypoint.sh
 COPY --chown=notesapp:notesapp docker/healthcheck.mjs /app/healthcheck.mjs
+COPY --chmod=755 docker/init.sh /app/init.sh
 
 USER notesapp:notesapp
 

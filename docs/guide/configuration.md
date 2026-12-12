@@ -1,47 +1,28 @@
 # Configuration reference
 
-Every setting of the server and of its Compose file.
-
-[Self-hosting](self-hosting.md) is the installation guide. It sets the few
-settings that you need first.
-
-## Settings that every installation sets
-
-Four settings have no default. Set these four in `.env` for every
-installation:
-
-- `NOTESAPP_ORIGIN` is the public address of the installation.
-- `NOTESAPP_DATABASE_DIR` is the host directory of the database.
-- `NOTESAPP_STORAGE_DIR` is the host directory of the images and files of the
-  notes.
-- `NOTESAPP_SECRETS_DIR` is the host directory of the secret files.
-
-All other settings have safe defaults. Change one only when you have a reason,
-for example to use a mail server or an object store.
+Every setting of the server and of its Compose file. Start with
+[Self-hosting](self-hosting.md). No setting is required.
 
 ## Where a setting lives
 
-- **`.env`** holds the nonsecret settings. Copy `.env.example`, which gives an
-  example value for each line, and change the values.
-- **The secret directory**, `NOTESAPP_SECRETS_DIR`, holds one file for each
-  secret. A secret never goes in `.env`.
-- **The accounts page** of the application holds the mail server, the two legal
-  documents and who can make an account. A value in the server environment wins
-  over the page. See [Accounts and invitations](accounts.md).
-- **A platform that mounts no file** sets each secret in a variable instead of a
-  file. Each secret has a variable and a `_FILE` variable. Set one of the two,
-  never both. With Compose, use the file.
+- **`.env`**, next to `compose.yaml`, holds your settings, one per line. The
+  app reads every `NOTESAPP_` setting of the file. Run `docker compose up -d`
+  to apply a change.
+- **`data/secrets`** holds the passwords and keys that the `init` service
+  makes. The app sees the folder as `/secrets`.
+- **The accounts page** of the app holds the mail server, the legal documents
+  and who can make an account. A setting in `.env` wins over the page. See
+  [Accounts and invitations](accounts.md).
 
-An empty value is a value that is not set. A setting applies at the next start.
-To apply a change in `.env`, run this command in the directory of the checkout.
-It starts the containers again with the new values:
+A secret has a setting and a `_FILE` setting, for example
+`NOTESAPP_SMTP_PASSWORD` and `NOTESAPP_SMTP_PASSWORD_FILE`. Set one of the two,
+never both. To keep a secret out of `.env`, write it to a file in
+`data/secrets`, give the file owner `10001:10001` and mode `0600`, and set the
+`_FILE` setting to `/secrets/<file>`. The app runs as user 10001 and cannot
+read a file of another owner.
 
-```sh
-docker compose up -d
-```
-
-A server that cannot use a value does not start. Its log names the setting and
-the form that it needs.
+An empty value is a value that is not set. A server that cannot use a value
+does not start, and its log names the setting.
 
 ## The address of the installation
 
@@ -52,7 +33,7 @@ the form that it needs.
 | `NOTESAPP_PUBLISHED_ORIGIN`   | A host name of its own that shows published pages and nothing else. Open sign-up does not need it. Empty shows published pages on `NOTESAPP_ORIGIN`.                       |
 | `NOTESAPP_BIND_HOST`          | The address of the host where Compose publishes the application. Keep the loopback address behind a reverse proxy.                                                         |
 | `NOTESAPP_PORT`               | In `.env`, the port of the host where Compose publishes the application. Inside the container the server always uses port 3000. Without Compose, the server listens on it. |
-| `NOTESAPP_TRUSTED_PROXIES`    | The proxies whose forwarded headers the server believes, separated by commas. Empty believes none. See [Behind a reverse proxy](operations.md#behind-a-reverse-proxy).     |
+| `NOTESAPP_TRUSTED_PROXIES`    | The proxies whose forwarded headers the server believes, separated by commas. Empty believes none. See [Behind a reverse proxy](operations.md#use-your-own-reverse-proxy). |
 
 `NOTESAPP_TRUSTED_PROXIES` takes an address, a range in CIDR form, or one of
 `loopback`, `linklocal` and `uniquelocal`.
@@ -76,55 +57,52 @@ health and readiness checks.
 Without Compose, an origin with a port needs `NOTESAPP_PORT` to have the same
 port.
 
-## The TLS profile
+## The HTTPS proxy
 
-These settings apply only when you start the optional Caddy proxy with
-`docker compose --profile tls up -d`.
+These settings apply when you start the Caddy proxy with
+`docker compose --profile https up -d`.
 
-| Setting                     | What it does                                                                                                                           |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `NOTESAPP_DOMAIN`           | The domain that Caddy answers and gets a certificate for. Empty answers `localhost` with a certificate that only serves a local check. |
-| `NOTESAPP_PUBLISHED_DOMAIN` | The host name of `NOTESAPP_PUBLISHED_ORIGIN`, which Caddy answers too.                                                                 |
-| `NOTESAPP_TLS_DIR`          | The host directory where Caddy keeps the certificates and their private keys. Put it on encrypted storage.                             |
+| Setting           | What it does                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `NOTESAPP_DOMAIN` | The domain that Caddy answers and gets a certificate for. Empty answers `localhost` with a certificate of its own. |
 
-## Data, secrets and the image
+`NOTESAPP_IMAGE` names the app image. Empty uses the release that
+`compose.yaml` names. See [Releases and images](published-images.md).
 
-| Setting                 | What it does                                                                                                                                        |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NOTESAPP_DATABASE_DIR` | Required. The host directory of the PostgreSQL data.                                                                                                |
-| `NOTESAPP_STORAGE_DIR`  | Required. The host directory of the images and files of the notes. It must belong to uid 10001, the user of the image.                              |
-| `NOTESAPP_SECRETS_DIR`  | Required. The host directory of the secret files. Keep it outside the repository.                                                                   |
-| `POSTGRES_USER`         | The administrator of the database that Compose starts.                                                                                              |
-| `POSTGRES_DB`           | The name of the database.                                                                                                                           |
-| `NOTESAPP_IMAGE`        | The application image that Compose runs. For an official release, use its manifest address and digest. See [Published images](published-images.md). |
-| `COMPOSE_FILE`          | The Compose files that `docker compose` reads, separated by colons. Add the mail file or the legal file below to use them.                          |
+## Repository checkout installations
 
-One command writes the secret files. Run `tools/ops/create-secrets.sh` with
-`sudo` and the secret directory. It writes the 7 Compose secret files, `backup_key`
-and `installation_id`. Each file has mode `0600` and belongs to uid 10001. It
-never replaces a file that exists. See
-[Create the secret files](self-hosting.md#create-the-secret-files).
+These settings belong to `docker-compose.yml` of a repository checkout, which
+the guide of release 0.38.22 and earlier describes. To move to `compose.yaml`,
+see [Move a repository checkout to this layout](self-hosting.md#move-a-repository-checkout-to-this-layout).
 
-The secret directory holds these files:
-
-- `postgres_password`, `migration_database_url`, `runtime_database_password`,
-  `auth_database_password`, `runtime_database_url`, `auth_database_url` and
-  `auth_secret`, for every installation.
-- `smtp_password`, with `docker/compose.mail.yaml`.
-- `smtp_url`, with `docker/compose.mail-url.yaml`.
-- `s3_access_key_id` and `s3_secret_access_key`, with `docker/compose.s3.yaml`.
+| Setting                     | What it does                                                                                    |
+| --------------------------- | ----------------------------------------------------------------------------------------------- |
+| `NOTESAPP_DATABASE_DIR`     | The host directory of the database.                                                             |
+| `NOTESAPP_STORAGE_DIR`      | The host directory of the images and files of the notes.                                        |
+| `NOTESAPP_SECRETS_DIR`      | The host directory of the secret files.                                                         |
+| `POSTGRES_USER`             | The administrator of the database.                                                              |
+| `POSTGRES_DB`               | The name of the database.                                                                       |
+| `COMPOSE_FILE`              | The Compose files that `docker compose` reads. The files in `docker/` add mail, S3 and more.    |
+| `NOTESAPP_PUBLISHED_DOMAIN` | The host name of `NOTESAPP_PUBLISHED_ORIGIN`, which the proxy of the `tls` profile answers too. |
+| `NOTESAPP_TLS_DIR`          | The host directory of the certificates of the `tls` profile.                                    |
+| `NOTESAPP_LEGAL_DIR`        | The host directory of `terms.md` and `privacy.md`, for `docker/compose.legal.yaml`.             |
 
 ## Browser reminders
 
-Add `docker/compose.web-push.yaml` to `COMPOSE_FILE` to mount the private key.
 The app enables Web Push when all three values are present. It checks the
 contact address and the key pair at startup.
 
-| Setting                                | Value                                                                                                                                                              |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `NOTESAPP_PUSH_VAPID_PUBLIC_KEY`       | The public key from `push_vapid_public_key`.                                                                                                                       |
-| `NOTESAPP_PUSH_VAPID_PRIVATE_KEY_FILE` | The path to `push_vapid_private_key` in the container. The Compose file sets it. The image also accepts the private key through `NOTESAPP_PUSH_VAPID_PRIVATE_KEY`. |
-| `NOTESAPP_PUSH_SUBJECT`                | A contact address for the operator, such as `mailto:admin@example.org` or an HTTPS contact page.                                                                   |
+| Setting                                | Value                                                                                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NOTESAPP_PUSH_VAPID_PUBLIC_KEY`       | The public key from `push_vapid_public_key`.                                                                                                      |
+| `NOTESAPP_PUSH_VAPID_PRIVATE_KEY_FILE` | The path to the private key in the container, for example `/secrets/push_vapid_private_key`. Or set the key in `NOTESAPP_PUSH_VAPID_PRIVATE_KEY`. |
+| `NOTESAPP_PUSH_SUBJECT`                | A contact address for the operator, such as `mailto:admin@example.org` or an HTTPS contact page.                                                  |
+
+To make the key pair, run
+`sudo ~/tidynotebook-tools/tools/ops/create-secrets.sh --push-keys "$PWD"/data/secrets`
+from a clone of the release, as [Backup and restore](backup-and-restore.md)
+shows. It writes `push_vapid_private_key` and `push_vapid_public_key` with the
+right owner, and never replaces a key.
 
 ## Reminder services
 
@@ -144,21 +122,21 @@ unavailable, its reminders expire 12 hours after their scheduled time.
 
 By default the server keeps the images of the notes, an upload that waits for
 its note, and an import that arrives in parts in the storage directory. To use
-an S3 compatible store instead, add `docker/compose.s3.yaml` to `COMPOSE_FILE`,
-then set these values. See [Object storage](operations.md#object-storage).
+an S3 compatible store instead, set these values. See
+[Object storage](operations.md#object-storage).
 
-| Setting                               | What it does                                                                                                                              |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `NOTESAPP_OBJECT_STORE`               | `filesystem`, the default, keeps everything in the storage directory. `s3` uses an S3 compatible store. `docker/compose.s3.yaml` sets it. |
-| `NOTESAPP_S3_BUCKET`                  | The bucket of the store.                                                                                                                  |
-| `NOTESAPP_S3_REGION`                  | The region of the bucket, for example `auto` for Cloudflare R2 or `us-east-1` for AWS.                                                    |
-| `NOTESAPP_S3_ENDPOINT`                | The address of the store, for example of R2 or of a MinIO server. Empty uses AWS itself.                                                  |
-| `NOTESAPP_S3_ACCESS_KEY_ID`           | The access key ID, on a platform that mounts no file. Compose reads it from the `s3_access_key_id` file.                                  |
-| `NOTESAPP_S3_ACCESS_KEY_ID_FILE`      | The file that holds the access key ID. Compose sets it.                                                                                   |
-| `NOTESAPP_S3_SECRET_ACCESS_KEY`       | The secret access key, on a platform that mounts no file. Compose reads it from the `s3_secret_access_key` file.                          |
-| `NOTESAPP_S3_SECRET_ACCESS_KEY_FILE`  | The file that holds the secret access key. Compose sets it.                                                                               |
-| `NOTESAPP_ARCHIVE_INTAKE_V2`          | `on` enables the new import retry behavior and is the default. `off` keeps import completion compatible with older replicas.              |
-| `NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP` | `on` reclaims inactive archive uploads. Keep the default `off` until all replicas run the release that includes migration `0071`.         |
+| Setting                               | What it does                                                                                                                      |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `NOTESAPP_OBJECT_STORE`               | `filesystem`, the default, keeps everything in the storage directory. `s3` uses an S3 compatible store.                           |
+| `NOTESAPP_S3_BUCKET`                  | The bucket of the store.                                                                                                          |
+| `NOTESAPP_S3_REGION`                  | The region of the bucket, for example `auto` for Cloudflare R2 or `us-east-1` for AWS.                                            |
+| `NOTESAPP_S3_ENDPOINT`                | The address of the store, for example of R2 or of a MinIO server. Empty uses AWS itself.                                          |
+| `NOTESAPP_S3_ACCESS_KEY_ID`           | The access key ID. Or set the file below.                                                                                         |
+| `NOTESAPP_S3_ACCESS_KEY_ID_FILE`      | The file that holds the access key ID, for example `/secrets/s3_access_key_id`.                                                   |
+| `NOTESAPP_S3_SECRET_ACCESS_KEY`       | The secret access key. Or set the file below.                                                                                     |
+| `NOTESAPP_S3_SECRET_ACCESS_KEY_FILE`  | The file that holds the secret access key.                                                                                        |
+| `NOTESAPP_ARCHIVE_INTAKE_V2`          | `on` enables the new import retry behavior and is the default. `off` keeps import completion compatible with older replicas.      |
+| `NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP` | `on` reclaims inactive archive uploads. Keep the default `off` until all replicas run the release that includes migration `0071`. |
 
 For a multi-replica rollout to schema 71, set `NOTESAPP_ARCHIVE_INTAKE_V2`
 to `off` on each new replica. Set it to `on` after all replicas run the new
@@ -209,7 +187,7 @@ sign-up, sign-in and password reset. Over a limit, the server answers 429.
 | `NOTESAPP_SHUTDOWN_GRACE_MS`    | The time between the moment the server says that it is not ready and the moment it stops taking requests, in milliseconds. `0` suits an installation with no proxy. |
 | `NOTESAPP_SHUTDOWN_DEADLINE_MS` | The whole time of a stop before the server ends at once, in milliseconds. It must be longer than the grace.                                                         |
 
-See [Stopping the server](operations.md#stopping-the-server).
+See [Stop the server](operations.md#stop-the-server).
 
 ## Accounts
 
@@ -319,8 +297,7 @@ password reset. You can set it on the accounts page instead. A mail server in
 the environment wins, and the page then offers no change. See
 [Mail](operations.md#mail).
 
-To name it in the environment, add `docker/compose.mail.yaml` to `COMPOSE_FILE`,
-then set these values. The Compose file passes them only with that file.
+To name it in the environment, set these values.
 
 | Setting                       | What it does                                                                                         |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -328,18 +305,18 @@ then set these values. The Compose file passes them only with that file.
 | `NOTESAPP_SMTP_PORT`          | The port of the mail server.                                                                         |
 | `NOTESAPP_SMTP_SECURITY`      | `tls` speaks TLS from the start, `starttls` switches to TLS before the password, `none` uses no TLS. |
 | `NOTESAPP_SMTP_USERNAME`      | The user name of the mail server. This file requires it, and a user name needs a password.           |
-| `NOTESAPP_SMTP_PASSWORD`      | The password of the mail server. Compose reads it from the `smtp_password` file.                     |
-| `NOTESAPP_SMTP_PASSWORD_FILE` | The file that holds the password. Compose sets it.                                                   |
+| `NOTESAPP_SMTP_PASSWORD`      | The password of the mail server.                                                                     |
+| `NOTESAPP_SMTP_PASSWORD_FILE` | The file that holds the password, for example `/secrets/smtp_password`.                              |
 | `NOTESAPP_MAIL_FROM`          | The sender, an address that the mail server lets you send from, with a name or without one.          |
 
 A mail server that takes mail with no sign-in, such as a relay inside your
-network, is named as one address instead, with `docker/compose.mail-url.yaml`.
-Use the fields or the address, never both.
+network, is named as one address instead. Use the fields or the address,
+never both.
 
 | Setting                  | What it does                                                           |
 | ------------------------ | ---------------------------------------------------------------------- |
 | `NOTESAPP_SMTP_URL`      | The mail server as one `smtp` or `smtps` address. It needs the sender. |
-| `NOTESAPP_SMTP_URL_FILE` | The file that holds that address. Compose sets it.                     |
+| `NOTESAPP_SMTP_URL_FILE` | The file that holds that address.                                      |
 
 ## Legal documents
 
@@ -349,25 +326,20 @@ then offers no change. Name both documents or neither. Each one has a version
 and one source: an address on another site, or a Markdown file that the server
 shows. See [Open sign-up](operations.md#open-sign-up).
 
-| Setting                    | What it does                                                                                                   |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `NOTESAPP_TERMS_URL`       | The address of the terms on another site.                                                                      |
-| `NOTESAPP_TERMS_FILE`      | The Markdown file of the terms that the server shows. `docker/compose.legal.yaml` sets it.                     |
-| `NOTESAPP_TERMS_VERSION`   | The version of the terms. A new version asks every person to accept the terms again.                           |
-| `NOTESAPP_PRIVACY_URL`     | The address of the privacy notice on another site.                                                             |
-| `NOTESAPP_PRIVACY_FILE`    | The Markdown file of the privacy notice that the server shows. `docker/compose.legal.yaml` sets it.            |
-| `NOTESAPP_PRIVACY_VERSION` | The version of the privacy notice.                                                                             |
-| `NOTESAPP_LEGAL_DIR`       | The host directory that holds `terms.md` and `privacy.md`, which `docker/compose.legal.yaml` gives the server. |
+| Setting                    | What it does                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------ |
+| `NOTESAPP_TERMS_URL`       | The address of the terms on another site.                                            |
+| `NOTESAPP_TERMS_FILE`      | The Markdown file of the terms that the server shows.                                |
+| `NOTESAPP_TERMS_VERSION`   | The version of the terms. A new version asks every person to accept the terms again. |
+| `NOTESAPP_PRIVACY_URL`     | The address of the privacy notice on another site.                                   |
+| `NOTESAPP_PRIVACY_FILE`    | The Markdown file of the privacy notice that the server shows.                       |
+| `NOTESAPP_PRIVACY_VERSION` | The version of the privacy notice.                                                   |
 
 ## Product analytics
 
 Product analytics is off unless `NOTESAPP_ANALYTICS` names a sink. With it
 off, the server sends no usage event to anyone. See
-[Product analytics](analytics.md) for the events and what they hold. With
-Compose, add `docker/compose.analytics.yaml` to `COMPOSE_FILE`, and also
-`docker/compose.analytics-posthog.yaml` for the PostHog sink. The two files
-mount the keys from `analytics_id_key` and `analytics_posthog_key` in the
-secrets directory.
+[Product analytics](analytics.md) for the events and what they hold.
 
 | Setting                               | What it does                                                                                                                                                                                                                                                                                                                                                                          |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -390,16 +362,14 @@ registration can turn it on, so a script cannot use the mail budget of the
 installation to stop real sign-ups. With the check on, the sign-up form shows
 the widget, and the server sends its token and the client address to the
 siteverify service of Cloudflare. The server refuses a sign-up without a token
-that passes, and also when the service does not answer. With Compose, add
-`docker/compose.turnstile.yaml` to `COMPOSE_FILE` and put the secret key in
-the file `turnstile_secret_key` in the secrets directory.
+that passes, and also when the service does not answer.
 
-| Setting                              | What it does                                                                                                |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `NOTESAPP_SIGNUP_TURNSTILE`          | `on` or `off`. Empty is `off`. `on` needs both keys, or the server does not start.                          |
-| `NOTESAPP_TURNSTILE_SITE_KEY`        | The site key of the Turnstile widget, from the Cloudflare dashboard. The browser gets it.                   |
-| `NOTESAPP_TURNSTILE_SECRET_KEY`      | The secret key of the Turnstile widget. Only the server reads it.                                           |
-| `NOTESAPP_TURNSTILE_SECRET_KEY_FILE` | The path to a file that holds the secret key, in place of `NOTESAPP_TURNSTILE_SECRET_KEY`. Compose sets it. |
+| Setting                              | What it does                                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `NOTESAPP_SIGNUP_TURNSTILE`          | `on` or `off`. Empty is `off`. `on` needs both keys, or the server does not start.         |
+| `NOTESAPP_TURNSTILE_SITE_KEY`        | The site key of the Turnstile widget, from the Cloudflare dashboard. The browser gets it.  |
+| `NOTESAPP_TURNSTILE_SECRET_KEY`      | The secret key of the Turnstile widget. Only the server reads it.                          |
+| `NOTESAPP_TURNSTILE_SECRET_KEY_FILE` | The path to a file that holds the secret key, in place of `NOTESAPP_TURNSTILE_SECRET_KEY`. |
 
 Add the host name of each served origin to the widget in the Cloudflare
 dashboard. The content policy of the application then names
@@ -412,7 +382,7 @@ dashboard. The content policy of the application then names
 | `NOTESAPP_LOG_MAX_SIZE` | The size at which Docker starts a new log file of a container. |
 | `NOTESAPP_LOG_MAX_FILE` | How many log files of each container Docker keeps.             |
 
-See [Logs](operations.md#logs).
+See [Health and logs](operations.md#health-and-logs).
 
 ## Telemetry
 
@@ -434,7 +404,7 @@ them to that Sentry project. See [Telemetry](operations.md#telemetry).
 The `migrate` command of the image applies the migrations and stops. It reads
 three secrets and no setting of the server. The `serve` command reads none of
 them. See
-[Migrate and serve as two steps](operations.md#migrate-and-serve-as-two-steps).
+[Run without Compose](operations.md#run-without-compose).
 
 Each secret comes from its variable or from its file, never both. When neither
 is set, the command reads the file that Compose puts in the container.
@@ -470,30 +440,12 @@ start.
 ## MCP authorization
 
 `NOTESAPP_MCP_ORIGIN` turns on OAuth authorization for MCP clients. It names
-the full MCP origin with no path or query. Empty keeps all OAuth routes off.
-The application origin issues the grants and serves its OAuth metadata.
-It can use the application origin or a separate host.
-It cannot use the host of `NOTESAPP_PUBLISHED_ORIGIN`.
+the full origin that clients reach, with no path or query. It can be the
+application origin or a separate host, but not the host of
+`NOTESAPP_PUBLISHED_ORIGIN`. Empty keeps every OAuth route off. Clients connect
+to the origin followed by `/mcp` and register with OAuth dynamic client
+registration. See [Connect an AI assistant](mcp.md).
 
-The OAuth resource is the MCP origin followed by `/mcp`. If the client
-omits `resource` during authorization, the server uses that address. Token
-exchange and refresh can omit it when the stored grant specifies that
-address. The server rejects an explicit different resource or more than one
-resource, and binds the issued access token to the MCP address.
-
-New clients register with OAuth dynamic client registration. The OAuth
-metadata does not advertise client ID metadata documents. The server still
-accepts a URL client ID, so grants of clients that use one keep working and
-can refresh.
-
-A client that uses a URL client ID is always a public client. Its metadata
-document must allow `none` as the token endpoint authentication method. If the
-document prefers `private_key_jwt` but also lists `none`, the server uses
-`none`. The client must use PKCE, and the token endpoint refuses client
-assertions. The server refuses a document that does not allow `none`.
-
-`NOTESAPP_OPENAI_APPS_CHALLENGE` is the optional public token from the OpenAI
-plugin submission portal. Set it to serve the exact token as plain text at
-`/.well-known/openai-apps-challenge` on the host of `NOTESAPP_MCP_ORIGIN`.
-Leave it empty to return 404. The token can contain letters, digits, underscores
-and hyphens, up to 1024 characters.
+`NOTESAPP_OPENAI_APPS_CHALLENGE` is the optional token from the OpenAI plugin
+portal. The server shows it at `/.well-known/openai-apps-challenge` on the MCP
+host. Empty answers 404.
