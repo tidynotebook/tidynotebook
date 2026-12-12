@@ -25,7 +25,7 @@ services:
   # Runs once at each start. It makes the missing secret files in
   # ./data/secrets and never replaces one.
   init:
-    image: ${TIDYNOTEBOOK_IMAGE:-${NOTESAPP_IMAGE:-ghcr.io/tidynotebook/tidynotebook:0.38.26}}
+    image: ${TIDYNOTEBOOK_IMAGE:-${NOTESAPP_IMAGE:-ghcr.io/tidynotebook/tidynotebook:0.38.27}}
     command: ['/app/entrypoint.sh', 'init']
     user: '0:0'
     network_mode: none
@@ -61,7 +61,7 @@ services:
 
   # Applies the database migrations, then serves the app on port 3000.
   app:
-    image: ${TIDYNOTEBOOK_IMAGE:-${NOTESAPP_IMAGE:-ghcr.io/tidynotebook/tidynotebook:0.38.26}}
+    image: ${TIDYNOTEBOOK_IMAGE:-${NOTESAPP_IMAGE:-ghcr.io/tidynotebook/tidynotebook:0.38.27}}
     restart: unless-stopped
     depends_on:
       init:
