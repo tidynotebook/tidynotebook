@@ -885,8 +885,7 @@ await test('the task box sits on the content edge and keeps a touch target', () 
   assert.ok(target.includes('h-5'), 'The button has the height of a line');
   assert.ok(
     !target.some(
-      (token) =>
-        !token.includes('before:') && token.endsWith('-touch-target'),
+      (token) => !token.includes('before:') && token.endsWith('-touch-target'),
     ),
     'The touch target is not part of the layout',
   );
