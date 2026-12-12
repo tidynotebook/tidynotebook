@@ -7,6 +7,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- A new self-hosted installation asks for a one-time setup code before it makes the first account. The `init` service of `deploy/compose.yaml` writes the code to `data/secrets/setup_code`. While no account exists, the server prints it once at each start: find it with `docker compose logs app | grep 'setup code'`. The setup screen asks for it, and `createOwner` refuses a missing or wrong code with `403 setup_code_invalid`. After the first account exists, the code has no use. The server reads it from `NOTESAPP_SETUP_CODE` or `NOTESAPP_SETUP_CODE_FILE`. An installation that names neither, such as the hosted service, does not change. `getSetupStatus` states `setupCodeRequired`. ([PR 1016](https://github.com/tidynotebook/tidynotebook/pull/1016))
+
+### Changed
+
+- `deploy/compose.yaml` now publishes the app on every network interface, because the setup code protects a new installation. Set `NOTESAPP_BIND_HOST=127.0.0.1` in `.env` to keep it on this host only. ([PR 1016](https://github.com/tidynotebook/tidynotebook/pull/1016))
+
 ## 0.38.24 - 2026-12-12
 
 ### Changed
