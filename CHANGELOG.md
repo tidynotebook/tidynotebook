@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.38.27 - 2026-12-12
+
 ### Changed
 
 - Every setting of the server, the image, the Compose files and the documentation site now starts with `TIDYNOTEBOOK_` in place of `NOTESAPP_`, for example `TIDYNOTEBOOK_ORIGIN`. Update `.env` and any platform settings. The old names still work: when a new name is not set, the server, the migration, the command line tools, the entry point of the image and the health check read its old name, and the new name wins when both are set. At each start, the server and the migration write one warning that names the old settings in use, never their values. `deploy/compose.yaml` and the optional values of `docker-compose.yml` also read an old name from `.env`. The values that `docker-compose.yml` requires, such as `TIDYNOTEBOOK_SECRETS_DIR` and `TIDYNOTEBOOK_ORIGIN`, must use the new name, because Compose cannot fall back to a second required name; its error names the new setting. The image no longer sets `TIDYNOTEBOOK_HOST`, `TIDYNOTEBOOK_PORT` and `TIDYNOTEBOOK_STORAGE_ROOT` with `ENV`: its entry point sets the same defaults after it reads the old names, so an old `NOTESAPP_HOST` still wins over the default. ([PR 1018](https://github.com/tidynotebook/tidynotebook/pull/1018))
