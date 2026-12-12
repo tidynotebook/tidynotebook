@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- CI checks the plugin package against the MCP tools. A test fails when a tool needs an OAuth scope that the plugin does not request, or when the plugin requests a scope that the server does not support. A second test fails when a positive review case names a tool that does not exist, or a tool that needs a plan feature such as publishing.
+
 ### Fixed
 
 - Request the task scopes in OpenAI plugin package 0.2.5, so the consent screen can grant task access and the task tools work in ChatGPT. Replace the publish review case with a rename case that works on the Free plan.
