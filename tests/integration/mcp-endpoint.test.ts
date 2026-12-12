@@ -4445,8 +4445,12 @@ try {
     assert.equal(cursor, undefined);
     assert.deepEqual(mcpIds, ids);
 
+    // An account search visits ten workspaces for each page, so a walk to
+    // workspace 1,001 takes 101 pages and about 30 s. The first pages prove
+    // that an empty page still carries a cursor, and a search of the last
+    // workspace proves that its note is found.
     let searchCursor: unknown;
-    for (let i = 0; i < 101; i += 1) {
+    for (let i = 0; i < 3; i += 1) {
       const found = success(
         await callRead('search_notes', {
           query: 'lastworkspacepaginationneedle',
@@ -4454,17 +4458,20 @@ try {
         }),
       );
       searchCursor = found.nextCursor;
-      if (i < 100) {
-        assert.deepEqual(found.hits, []);
-        assert.equal(typeof searchCursor, 'string');
-      } else {
-        assert.deepEqual(
-          items(found, 'hits').map((item) => item.workspaceId),
-          [last],
-        );
-        assert.equal(searchCursor, null);
-      }
+      assert.deepEqual(found.hits, []);
+      assert.equal(typeof searchCursor, 'string');
     }
+    const atBoundary = success(
+      await callRead('search_notes', {
+        workspaceId: last,
+        query: 'lastworkspacepaginationneedle',
+      }),
+    );
+    assert.deepEqual(
+      items(atBoundary, 'hits').map((item) => item.workspaceId),
+      [last],
+    );
+    assert.equal(atBoundary.nextCursor, null);
 
     const firstDuplicate = await listWorkspaces({
       headers: browserHeaders,

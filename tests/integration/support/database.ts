@@ -13,6 +13,9 @@
  * ```
  */
 import { createHash, randomUUID } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import type {
   Actor,
@@ -31,6 +34,7 @@ import {
   databaseName,
   dropTestDatabase,
   isTestDatabaseName,
+  migrationsFolder,
   provisionAccounts,
   provisionWorkspace,
   runMigrations,
@@ -39,6 +43,7 @@ import {
   testDatabaseUrl,
   testRuntimePassword,
   withCredentials,
+  withDatabaseName,
 } from '@tidynotebook/storage-server';
 
 /** One disposable database and the call that destroys it. */
@@ -81,12 +86,16 @@ export function testIdentityPassword(): string {
   return testAuthPassword;
 }
 
-/** Creates and migrates one disposable database. */
-export async function createDisposableDatabase(
-  migration: { readonly migrationsFolder?: string } = {},
-): Promise<TestDatabase> {
-  const serverUrl = testServerUrl();
-  const name = `notesapp_test_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
+function disposableName(): string {
+  return `notesapp_test_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
+}
+
+/** Creates one database and applies the migrations of `folder` to it. */
+async function migratedDatabase(
+  serverUrl: string,
+  name: string,
+  migrationsFolder?: string,
+): Promise<string> {
   const migrationUrl = await createTestDatabase(serverUrl, name);
   try {
     await runMigrations({
@@ -94,12 +103,154 @@ export async function createDisposableDatabase(
       databaseUrl: migrationUrl,
       runtimePassword: testPassword(),
       authPassword: testIdentityPassword(),
-      ...migration,
+      ...(migrationsFolder === undefined ? {} : { migrationsFolder }),
     });
   } catch (error) {
     await dropTestDatabase(serverUrl, name);
     throw error;
   }
+  return migrationUrl;
+}
+
+/**
+ * The name of the migrated template of this tree. It hashes the migrations
+ * and the built storage package, because the package also runs migration
+ * steps in code.
+ */
+async function templateName(): Promise<string> {
+  const hash = createHash('sha256');
+  const storage = fileURLToPath(
+    new URL('./', import.meta.resolve('@tidynotebook/storage-server')),
+  );
+  for (const folder of [migrationsFolder(), storage]) {
+    const entries = await readdir(folder, {
+      recursive: true,
+      withFileTypes: true,
+    });
+    const files = entries
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name))
+      .sort();
+    for (const file of files) {
+      hash.update(relative(folder, file));
+      hash.update(await readFile(file));
+    }
+  }
+  return `notesapp_test_template_${hash.digest('hex').slice(0, 16)}`;
+}
+
+/** Any number that no other advisory lock of the test service uses. */
+const templateLockKey = 7_349_120_551n;
+let template: Promise<string> | undefined;
+
+/**
+ * Makes the migrated template once for each tree and test service.
+ *
+ * Each test file runs in its own process, and several run at once. An
+ * advisory lock on the server lets one process migrate while the others
+ * wait. The template is migrated under a temporary name and then renamed, so
+ * no process copies a template that is half migrated.
+ */
+async function migratedTemplate(serverUrl: string): Promise<string> {
+  const name = await templateName();
+  const client = new pg.Client({ connectionString: serverUrl });
+  await client.connect();
+  try {
+    await client.query('select pg_advisory_lock($1::bigint)', [
+      templateLockKey,
+    ]);
+    const found = await client.query(
+      'select 1 from pg_database where datname = $1',
+      [name],
+    );
+    if (found.rowCount === 0) {
+      const building = disposableName();
+      await migratedDatabase(serverUrl, building);
+      await quoted(client, 'alter database %I rename to %I', building, name);
+    }
+    return name;
+  } finally {
+    await client.end();
+  }
+}
+
+/** Runs one statement whose names PostgreSQL itself has quoted. */
+async function quoted(
+  client: pg.Client,
+  statement: string,
+  ...names: string[]
+): Promise<void> {
+  const slots = names.map((_, index) => `$${String(index + 2)}::text`);
+  const built = await client.query<{ statement: string }>(
+    `select format($1, ${slots.join(', ')}) as statement`,
+    [statement, ...names],
+  );
+  const text = built.rows[0]?.statement;
+  if (text === undefined)
+    throw new Error('Tidy Notebook: the statement was not built.');
+  await client.query(text);
+}
+
+/**
+ * Copies the migrated template into a new database.
+ *
+ * A copy does not get the database privileges of its template, so the copy
+ * gets the same grants again: the migrations revoke CONNECT from PUBLIC and
+ * grant it to the application roles.
+ */
+async function copyTemplate(
+  serverUrl: string,
+  source: string,
+  name: string,
+): Promise<string> {
+  const client = new pg.Client({ connectionString: serverUrl });
+  await client.connect();
+  try {
+    await quoted(client, 'create database %I template %I', name, source);
+    await quoted(client, 'revoke all on database %I from public', name);
+    const grants = await client.query<{ privilege: string; grantee: string }>(
+      `select a.privilege_type as privilege, r.rolname as grantee
+         from pg_database d
+         cross join lateral aclexplode(d.datacl) a
+         join pg_roles r on r.oid = a.grantee
+        where d.datname = $1 and a.grantee <> d.datdba`,
+      [source],
+    );
+    for (const { privilege, grantee } of grants.rows)
+      await quoted(
+        client,
+        `grant ${privilege} on database %I to %I`,
+        name,
+        grantee,
+      );
+  } finally {
+    await client.end();
+  }
+  return withDatabaseName(serverUrl, name);
+}
+
+/**
+ * Creates and migrates one disposable database.
+ *
+ * With the default migrations, the database is a copy of a migrated
+ * template, which takes about a tenth of the time of a migration. A test
+ * that gives its own migrations folder migrates a new database.
+ */
+export async function createDisposableDatabase(
+  migration: { readonly migrationsFolder?: string } = {},
+): Promise<TestDatabase> {
+  const serverUrl = testServerUrl();
+  const name = disposableName();
+  let migrationUrl: string;
+  if (migration.migrationsFolder === undefined) {
+    template ??= migratedTemplate(serverUrl);
+    migrationUrl = await copyTemplate(serverUrl, await template, name);
+  } else
+    migrationUrl = await migratedDatabase(
+      serverUrl,
+      name,
+      migration.migrationsFolder,
+    );
   return {
     name,
     migrationUrl,
