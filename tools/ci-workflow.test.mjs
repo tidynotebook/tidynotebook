@@ -94,13 +94,6 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     record(protectedHistory?.env).COMPARISON_BASE,
     '${{ needs.scope.outputs.comparison }}',
   );
-  const documents = staticSteps
-    .map(record)
-    .find((step) => step.name === 'Check documents');
-  assert.equal(
-    record(documents?.env).DOCS_BASE,
-    '${{ needs.scope.outputs.base }}',
-  );
   assert.equal(record(jobs.workflows).needs, 'scope');
   assert.equal(
     record(jobs.workflows).if,
@@ -274,7 +267,6 @@ await test('checkResults rejects every failed, cancelled or skipped selected job
       scope: {
         result: 'success',
         outputs: {
-          source: 'true',
           image: 'true',
           workflows: 'true',
         },

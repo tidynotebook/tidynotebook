@@ -122,10 +122,9 @@ Use [GitHub issues](https://github.com/tidynotebook/tidynotebook/issues) to
 report a bug.
 
 To contribute code or documentation, start with [Contributing](CONTRIBUTING.md).
-It links to the development process and gives the setup and review steps.
-See [Architecture](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/development/architecture.md) for the earlier code design.
+It gives the setup, test and review steps.
 Run `pnpm docs:build` to build the guide and its dependencies.
-[Documentation](docs/README.md) links to the current guides and earlier records.
+The [guide](docs/guide/README.md) covers normal use and installation.
 Follow the [Code of conduct](CODE_OF_CONDUCT.md) in project spaces.
 
 Report security problems privately. Follow the [security policy](SECURITY.md).

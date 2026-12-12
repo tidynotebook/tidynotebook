@@ -6,7 +6,6 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  decisionIndexFailures,
   namedPaths,
   relativeLinks,
   retiredNames,
@@ -18,35 +17,14 @@ const checker = fileURLToPath(new URL('./check-docs.mjs', import.meta.url));
 
 /** A complete tree that satisfies every rule. */
 const baseline = {
-  'README.md': '# Project\n\nSee [the documents](docs/README.md).\n',
+  'README.md': '# Project\n\nSee [the guide](docs/guide/README.md).\n',
   'CONTRIBUTING.md':
-    '# Contributing\n\nRead [docs/README.md](docs/README.md).\n',
-  'docs/README.md': '# Documentation\n\nThe index.\n',
+    '# Contributing\n\nRead [the guide](docs/guide/README.md).\n',
   'docs/guide/README.md':
     '# Guide\n\nThis page is for anyone who uses the product.\n',
   'docs/guide/quickstart.md':
     '# Quick start\n\nThis page is for the person who runs a server.\n\n' +
     '```sh\ndocker compose up -d\n```\n',
-  'docs/development/architecture.md':
-    '# Architecture\n\nThe shape of the system. See [the guide](../guide/README.md).\n',
-  'docs/decisions/README.md':
-    '# Decision records\n\n## Index\n\n| Record | Decision |\n| --- | --- |\n' +
-    '| [0001](0001-a-choice.md) | A choice |\n\nThe records follow.\n',
-  'docs/decisions/0001-a-choice.md':
-    '# 0001. A choice\n\n- Status: Accepted\n- Date: 2026-01-01\n\n' +
-    '## Context\n\nFacts.\n\n## Decision\n\nThe choice.\n\n## Consequences\n\nThe cost.\n',
-  'docs/audits/2026-01-01/report.md':
-    '# Audit\n\nAudited on 2026-01-01 against commit `abc1234`.\n\nFindings.\n',
-  'docs/design/001-a-design.md':
-    '# A design\n\nStatus: active\n\n## Decisions\n\n' +
-    'See [0001](../decisions/0001-a-choice.md).\n',
-  'docs/plans/001-a-plan.md':
-    '# A plan\n\nStatus: active\n\n## Decisions\n\n' +
-    'See [0001](../decisions/0001-a-choice.md).\n',
-  'docs/plans/002-an-old-plan.md':
-    '# An old plan\n\nStatus: superseded by [the plan](./001-a-plan.md)\n\n' +
-    '## Decisions\n\nSee [the index](../decisions/README.md).\n\n' +
-    '```ts\nconst copied = true;\n```\n',
 };
 
 /**
@@ -89,20 +67,18 @@ await test('a complete tree passes', () => {
   );
 });
 
-await test('guide and instruction text reject en and em dash characters', () => {
+await test('guide and root text reject en and em dash characters', () => {
   const result = check({
     'AGENTS.md': '# Instructions\n\nKeep the notes\u2014read them.\n',
-    'packages/core/AGENTS.md': '# Core\n\nUse steps 1\u20134.\n',
-    '.agents/skills/fixture/SKILL.md': '# Fixture\n\nType\u2014then wait.\n',
-    '.cursor/rules/fixture.mdc': 'A\u2013B\n',
+    'SECURITY.md': '# Security\n\nUse steps 1\u20134.\n',
+    '.github/ISSUE_TEMPLATE/bug.md': 'A\u2013B\n',
     'docs/guide/quickstart.md': '# Guide\n\nOpen the app\u2014then sign in.\n',
   });
   assert.equal(result.status, 1, result.output);
   for (const name of [
     'AGENTS.md:3',
-    'packages/core/AGENTS.md:3',
-    '.agents/skills/fixture/SKILL.md:3',
-    '.cursor/rules/fixture.mdc:1',
+    'SECURITY.md:3',
+    '.github/ISSUE_TEMPLATE/bug.md:1',
     'docs/guide/quickstart.md:3',
   ])
     assert.ok(result.output.includes(`${name}: Use a hyphen`), result.output);
@@ -120,8 +96,8 @@ await test('the link reader skips absolute links, anchors and code', () => {
 
 await test('a relative link to a missing file fails', () => {
   const result = check({
-    'docs/development/architecture.md':
-      '# Architecture\n\nSee [the gone page](./gone.md).\n',
+    'docs/guide/quickstart.md':
+      '# Quick start\n\nSee [the gone page](./gone.md).\n',
   });
   assert.equal(result.status, 1);
   assert.match(result.output, /"\.\/gone\.md" resolves to no file/);
@@ -158,151 +134,18 @@ await test('the path reader passes over a shape with a placeholder in it', () =>
   assert.deepEqual(found, []);
 });
 
-await test('a development page that names a file which is gone fails', () => {
+await test('a guide page that names a file which is gone fails', () => {
   // The defect this covers: a page pointed at two files under a server
-  // directory that a decision moved, and nothing refused the pointer, so the
+  // directory that a change moved, and nothing refused the pointer, so the
   // page told a reader to open a file that is not there.
   const result = check({
-    'docs/development/architecture.md':
-      '# Architecture\n\nRead `apps/server/src/http/register.ts`.\n',
+    'docs/guide/self-hosting.md':
+      '# Self-hosting\n\nRead `apps/server/src/http/register.ts`.\n',
   });
   assert.equal(result.status, 1);
   assert.match(
     result.output,
     /"apps\/server\/src\/http\/register\.ts" names no file/,
-  );
-});
-
-await test('a decision record keeps the path it named when it was accepted', () => {
-  // A record states what somebody believed at one moment and is never edited
-  // again, so a path in one is history and not a claim about the tree today.
-  const result = check({
-    'docs/decisions/0001-a-choice.md':
-      '# 0001. A choice\n\n- Status: Accepted\n- Date: 2026-01-01\n\n' +
-      '## Context\n\nIt named `apps/server/src/http/register.ts`.\n\n' +
-      '## Decision\n\nThe choice.\n\n## Consequences\n\nThe cost.\n',
-  });
-  assert.equal(result.status, 0, result.output);
-});
-
-/**
- * A decision record that satisfies every rule, with the given number.
- *
- * @param {string} number
- */
-function record(number) {
-  return (
-    `# ${number}. A choice\n\n- Status: Accepted\n- Date: 2026-01-01\n\n` +
-    '## Context\n\nFacts.\n\n## Decision\n\nThe choice.\n\n## Consequences\n\nThe cost.\n'
-  );
-}
-
-/**
- * An index whose table holds the given rows, then the given trailing text.
- *
- * @param {string[]} rows
- * @param {string} [after]
- */
-function decisionIndex(rows, after = '') {
-  return (
-    '# Decision records\n\n## Index\n\n| Record | Decision |\n| --- | --- |\n' +
-    rows
-      .map((name) => `| [${name.slice(0, 4)}](${name}) | A choice |\n`)
-      .join('') +
-    after
-  );
-}
-
-await test('a record whose row sits after a blank line fails', () => {
-  // The defect this covers: three rows were written after a blank line, so
-  // the table ended above them and they showed as a paragraph of pipes.
-  const result = check({
-    'docs/decisions/0002-a-second-choice.md': record('0002'),
-    'docs/decisions/README.md': decisionIndex(
-      ['0001-a-choice.md'],
-      '\n| [0002](0002-a-second-choice.md) | A second choice |\n',
-    ),
-  });
-  assert.equal(result.status, 1);
-  assert.match(
-    result.output,
-    /0002-a-second-choice\.md has no row in the index table/,
-  );
-});
-
-await test('two records with one number fail', () => {
-  // The defect this covers: a branch took record numbers that the main line
-  // had already given to other records.
-  const result = check({
-    'docs/decisions/0001-another-choice.md': record('0001'),
-    'docs/decisions/README.md': decisionIndex([
-      '0001-a-choice.md',
-      '0001-another-choice.md',
-    ]),
-  });
-  assert.equal(result.status, 1);
-  assert.match(result.output, /share the number 0001/);
-});
-
-await test('nested records keep number and index checks', () => {
-  const nested = 'topic/0002-second.md';
-  const valid = check({
-    [`docs/decisions/${nested}`]: 'Another choice.\n',
-    'docs/decisions/README.md': decisionIndex(['0001-a-choice.md', nested]),
-  });
-  assert.equal(valid.status, 0, valid.output);
-  const missing = check({
-    [`docs/decisions/${nested}`]: 'Another choice.\n',
-  });
-  assert.equal(missing.status, 1, missing.output);
-  assert.match(missing.output, /topic\/0002-second\.md has no row/);
-  const duplicate = check({
-    'docs/decisions/topic/0001-duplicate.md': 'A duplicate.\n',
-    'docs/decisions/README.md': decisionIndex([
-      '0001-a-choice.md',
-      'topic/0001-duplicate.md',
-    ]),
-  });
-  assert.equal(duplicate.status, 1, duplicate.output);
-  assert.match(duplicate.output, /share the number 0001/);
-  const order = check({
-    'docs/decisions/z/0002-second.md': 'Second.\n',
-    'docs/decisions/a/0003-third.md': 'Third.\n',
-    'docs/decisions/README.md': decisionIndex([
-      '0001-a-choice.md',
-      'a/0003-third.md',
-      'z/0002-second.md',
-    ]),
-  });
-  assert.equal(order.status, 1, order.output);
-  assert.match(order.output, /0002-second\.md follows a\/0003-third\.md/);
-});
-
-await test('the index rule refuses a missing heading, a stray row and an order', () => {
-  assert.match(
-    String(decisionIndexFailures(['0001-a.md'], '# Records\n')[0]),
-    /no "## Index" heading/,
-  );
-  assert.deepEqual(
-    decisionIndexFailures(
-      ['0000-template.md', 'README.md', '0001-a.md', '0002-b.md'],
-      decisionIndex(['0001-a.md', '0002-b.md']),
-    ),
-    [],
-  );
-  assert.match(
-    decisionIndexFailures(
-      ['0001-a.md'],
-      decisionIndex(['0001-a.md', '0003-c.md']),
-    ).join('\n'),
-    /the index row for 0003-c\.md names no record/,
-  );
-  assert.match(
-    decisionIndexFailures(
-      ['0001-a.md', '0002-b.md'],
-      decisionIndex(['0002-b.md', '0001-a.md']),
-    ).join('\n'),
-    /0001-a\.md follows 0002-b\.md/,
   );
 });
 
@@ -338,13 +181,8 @@ await test('the retired names are found and the application words pass', () => {
 // These shapes have no placement or prose policy. Each still gets link checks.
 await test('optional layouts and measured prose keep link integrity', () => {
   for (const path of [
-    'docs/reference.md',
-    'docs/notes/Deep Folder/inner/reference.md',
-    'docs/design/Bad Task/inner/copy.md',
-    'docs/audits/not-a-date/report.md',
-    'docs/plans/001-a-plan.md',
-    'docs/decisions/0001-a-choice.md',
-    'docs/development/architecture.md',
+    'docs/guide/reference.md',
+    'docs/guide/Deep Folder/inner/reference.md',
   ]) {
     const text = 'Ordinary record\n===\n\nIt took 300 ms for 10 KB at 40%.\n';
     const accepted = check({ [path]: text });
@@ -353,13 +191,6 @@ await test('optional layouts and measured prose keep link integrity', () => {
     assert.equal(broken.status, 1, path);
     assert.match(broken.output, /the link "gone\.md" resolves to no file/);
   }
-});
-
-await test('a design folder can hold assets without a README', () => {
-  const result = check({
-    'docs/design/Bad Task/inner/prototype.html': '<!doctype html>\n',
-  });
-  assert.equal(result.status, 0, result.output);
 });
 
 await test('fence languages and historical status do not restrict examples', () => {
@@ -379,7 +210,7 @@ await test('fence languages and historical status do not restrict examples', () 
         `\`\`\`${language}\n[literal](missing-in-example.md)\n\`\`\`\n` +
         '~~~text\n[also literal](missing-in-tilde.md)\n~~~\n' +
         '`[inline](missing-inline.md)`\n';
-      const path = 'docs/plans/001-a-plan.md';
+      const path = 'docs/guide/reference.md';
       const accepted = check({ [path]: text });
       assert.equal(accepted.status, 0, accepted.output);
       const broken = check({ [path]: text + '[gone](gone.md)\n' });
@@ -390,8 +221,8 @@ await test('fence languages and historical status do not restrict examples', () 
   }
 });
 
-await test('a long development page still checks paths and links', () => {
-  const path = 'docs/development/architecture.md';
+await test('a long guide page still checks paths and links', () => {
+  const path = 'docs/guide/reference.md';
   const text = '# Architecture\n\n' + 'Text.\n'.repeat(200);
   const accepted = check({ [path]: text });
   assert.equal(accepted.status, 0, accepted.output);
@@ -401,18 +232,16 @@ await test('a long development page still checks paths and links', () => {
   assert.match(broken.output, /the path "apps\/gone\.ts" names no file/);
 });
 
-await test('nested living pages keep current paths and safe action names', () => {
-  for (const kind of ['development', 'guide']) {
-    const path = `docs/${kind}/nested/page.md`;
-    const accepted = check({
-      [path]: '# Page\n\nRead `apps/present.ts` and `apps/<name>.ts`.\n',
-      'apps/present.ts': 'export {};\n',
-    });
-    assert.equal(accepted.status, 0, accepted.output);
-    const broken = check({ [path]: '# Page\n\nRead `apps/gone.ts`.\n' });
-    assert.equal(broken.status, 1);
-    assert.match(broken.output, /the path "apps\/gone\.ts" names no file/);
-  }
+await test('nested guide pages keep current paths and safe action names', () => {
+  const path = 'docs/guide/nested/page.md';
+  const accepted = check({
+    [path]: '# Page\n\nRead `apps/present.ts` and `apps/<name>.ts`.\n',
+    'apps/present.ts': 'export {};\n',
+  });
+  assert.equal(accepted.status, 0, accepted.output);
+  const broken = check({ [path]: '# Page\n\nRead `apps/gone.ts`.\n' });
+  assert.equal(broken.status, 1);
+  assert.match(broken.output, /the path "apps\/gone\.ts" names no file/);
   const unsafe = check({
     'docs/guide/nested/page.md': '# Page\n\nSelect **Delete note**.\n',
   });
@@ -426,18 +255,6 @@ await test('nested living pages keep current paths and safe action names', () =>
       '# Page\n\nSelect **Move to Trash**. In Trash, **Delete** removes it.\n',
   });
   assert.equal(safe.status, 0, safe.output);
-});
-
-await test('historical paths remain history without template headers', () => {
-  for (const path of [
-    'docs/design/001-a-design.md',
-    'docs/plans/001-a-plan.md',
-    'docs/audits/2026-01-01/report.md',
-    'docs/decisions/0001-a-choice.md',
-  ]) {
-    const result = check({ [path]: 'It named `apps/gone.ts`.\n' });
-    assert.equal(result.status, 0, result.output);
-  }
 });
 
 await test('both required root files must exist and keep valid links', () => {
@@ -468,32 +285,6 @@ await test('missing and empty docs trees fail', () => {
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-await test('decision index failures remain fatal without record templates', () => {
-  /** @type {[string, RegExp][]} */
-  const cases = [
-    ['# Records\n', /no "## Index" heading/],
-    [decisionIndex([]), /0001-a-choice\.md has no row/],
-    [decisionIndex(['0001-a-choice.md', '0003-gone.md']), /names no record/],
-    [
-      decisionIndex(['0002-second.md', '0001-a-choice.md']),
-      /follows 0002-second\.md/,
-    ],
-    [
-      decisionIndex(['0001-a-choice.md', '0001-a-choice.md']),
-      /follows 0001-a-choice\.md/,
-    ],
-  ];
-  for (const [index, expected] of cases) {
-    const result = check({
-      'docs/decisions/0001-a-choice.md': 'A choice.\n',
-      'docs/decisions/0002-second.md': 'Another choice.\n',
-      'docs/decisions/README.md': String(index),
-    });
-    assert.equal(result.status, 1);
-    assert.match(result.output, expected);
   }
 });
 

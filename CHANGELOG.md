@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Changed
+
+- The repository holds only the Markdown that the product or the platform needs. Decision records, design notes, development notes and the manual browser test notes are removed. `CONTRIBUTING.md` now gives only the build, test and pull request steps. The lint check `tools/check-markdown-files.mjs` replaces `tools/check-agent-files.mjs` and refuses a Markdown file outside its allowlist. CI no longer has a separate path for changes to documents only.
+
 ## 0.38.20 - 2026-12-11
 
 ### Fixed

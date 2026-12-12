@@ -29,9 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      base: ${{ steps.scope.outputs.base }}
       comparison: ${{ steps.scope.outputs.comparison }}
-      source: ${{ steps.scope.outputs.source }}
       image: ${{ steps.scope.outputs.image }}
       workflows: ${{ steps.scope.outputs.workflows }}
     steps:
@@ -58,32 +56,14 @@ jobs:
           COMPARISON_BASE: ${{ needs.scope.outputs.comparison }}
         run: git fetch --depth=1 --no-tags origin "$COMPARISON_BASE"
       # The action is part of the checked out event commit.
-      - if: needs.scope.outputs.source == 'true'
-        uses: ./.github/actions/setup # zizmor: ignore[self-repository]
-      - if: needs.scope.outputs.source == 'false'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - name: Install only the locked document formatter
-        if: needs.scope.outputs.source == 'false'
-        run: |
-          node tools/ci-docs.mjs prepare
-          npm ci --prefix "$RUNNER_TEMP/ci-format" --ignore-scripts --no-audit --no-fund
-      - name: Check documents
-        if: needs.scope.outputs.source == 'false'
-        env:
-          DOCS_BASE: ${{ needs.scope.outputs.base }}
-        run: node tools/ci-docs.mjs check
+      - uses: ./.github/actions/setup # zizmor: ignore[self-repository]
       - name: Check protected history
-        if: needs.scope.outputs.source == 'true'
         env:
           COMPARISON_BASE: ${{ needs.scope.outputs.comparison }}
         run: |
           node tools/check-migration-history.mjs "$COMPARISON_BASE"
           node tools/check-operation-ids.mjs "$COMPARISON_BASE"
       - name: Check source and bundle budget
-        if: needs.scope.outputs.source == 'true'
         shell: bash
         run: |
           pnpm format:check &
@@ -97,13 +77,11 @@ jobs:
           wait "$format_pid"
           trap - EXIT
       - name: Check MCP tool compatibility
-        if: needs.scope.outputs.source == 'true'
         run: node tools/check-mcp-contract.mjs --fetch-release
 
   unit:
     name: Unit ${{ matrix.shard }}/3
     needs: scope
-    if: needs.scope.outputs.source == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -127,7 +105,6 @@ jobs:
   integration:
     name: Integration ${{ matrix.shard }}/4
     needs: scope
-    if: needs.scope.outputs.source == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     strategy:

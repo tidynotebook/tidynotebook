@@ -198,7 +198,7 @@ export function Inline<T extends Tag = 'div'>({
  *
  * Its actions stand the related distance apart (8 px), closer than the
  * groups around them, so a person reads them as one choice. It is the last
- * group of its card or form (docs/design/2026-12-spacing).
+ * group of its card or form.
  */
 export function ActionGroup<T extends Tag = 'div'>({
   as,
@@ -221,7 +221,7 @@ export function ActionGroup<T extends Tag = 'div'>({
  *
  * Under a coarse pointer each checkbox has a 44 px target, and a 12 px gap
  * lets 2 targets overlap. The coarse gap is 24 px, so each touch reaches only
- * one checkbox. A fine pointer keeps the field gap (docs/design/2026-12-spacing).
+ * one checkbox. A fine pointer keeps the field gap.
  */
 export function CheckboxStack<T extends Tag = 'div'>({
   as,
