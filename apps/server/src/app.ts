@@ -1687,9 +1687,13 @@ async function composeApp(
   };
   // The sums of this process reach the monthly table at each interval, and
   // once more at the stop (record 0193).
-  const usageWrites = startUsageWrites(usage, writeIntervalMs, (error) => {
-    logger.emit(usageFailureEvent(error), { job: 'usage' });
-  });
+  const usageWrites = startUsageWrites(
+    usage,
+    writeIntervalMs,
+    (error, last) => {
+      logger.emit(usageFailureEvent(error, last), { job: 'usage' });
+    },
+  );
   // The listener starts once the instance exists. A stream opens only after
   // it listens, so no stream can miss a commit that follows its admission.
   liveCluster.start();

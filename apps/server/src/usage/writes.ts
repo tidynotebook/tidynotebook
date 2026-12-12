@@ -4,8 +4,8 @@
  * Each process writes the sums of its meter to the monthly table every
  * `usageWriteIntervalMs`, and once more when it stops, so a stop loses no
  * count that the process made. A write that fails keeps its sums for the
- * next one and gives its error to `failed`, so the operator reads it in the
- * log.
+ * next one and gives its error to `failed`, with whether it was the last
+ * write of the process, so the operator reads it in the log.
  */
 import {
   createUsageMeter,
@@ -24,12 +24,16 @@ export const usageWriteIntervalMs = 10_000;
  *
  * Every process writes the installation row of the month, so a write can
  * stop at a lock wait behind the slow commit of another process. That write
- * keeps its sums for the next one, so it is a retry and not a fault.
+ * keeps its sums for the next one, so it is a retry and not a fault. The last
+ * write of a stopping process has no next one, so its failure is a fault.
  */
 export function usageFailureEvent(
   error: unknown,
+  last: boolean,
 ): 'maintenance.retry' | 'maintenance.failed' {
-  return isLockTimeout(error) ? 'maintenance.retry' : 'maintenance.failed';
+  return !last && isLockTimeout(error)
+    ? 'maintenance.retry'
+    : 'maintenance.failed';
 }
 
 /** The writes of one meter, and the stop that writes the last sums. */
@@ -44,17 +48,20 @@ export type UsageWrites = {
  * The timer holds no process open, because the stop writes the last sums.
  */
 export function startUsageWrites(
-  meter: UsageMeter,
+  meter: Pick<UsageMeter, 'flush'>,
   intervalMs: number,
-  failed: (error: unknown) => void,
+  failed: (error: unknown, last: boolean) => void,
 ): UsageWrites {
-  const write = (): Promise<void> => meter.flush().catch(failed);
-  const timer = setInterval(() => void write(), intervalMs);
+  const write = (last: boolean): Promise<void> =>
+    meter.flush().catch((error: unknown) => {
+      failed(error, last);
+    });
+  const timer = setInterval(() => void write(false), intervalMs);
   timer.unref();
   return {
     stop: async () => {
       clearInterval(timer);
-      await write();
+      await write(true);
     },
   };
 }
