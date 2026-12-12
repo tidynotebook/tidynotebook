@@ -55,8 +55,7 @@ await test('the name stays quiet at rest and shows its field edge while editing'
   assert.ok(classes.includes('focus:border-edge-line'));
   assert.ok(classes.includes('bg-transparent'));
   assert.ok(classes.includes('hover:bg-hover'));
-  assert.ok(classes.includes('focus-visible:outline-2'));
-  assert.ok(classes.includes('focus-visible:outline-focus'));
+  assert.ok(classes.includes('focus-visible:focus-outline'));
 });
 
 await test('the name field has equal padding on both sides', () => {

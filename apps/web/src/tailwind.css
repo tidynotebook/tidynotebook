@@ -17,7 +17,7 @@
   }
 }
 @import 'tailwindcss';
-@custom-variant focus-visible (&:focus:where(:focus-visible, [data-focus-input='keyboard'] *):not(:where([data-focus-input='pointer'] *)));
+@custom-variant focus-visible (&:focus:where([data-focus-ring='visible'] *, :root:not([data-focus-ring]) :focus-visible));
 @source "../../../packages/ui/src";
 @source "../../../packages/editor/src";
 /* The UI spacing helper composes these typed classes. */
@@ -590,18 +590,36 @@
 @custom-variant content-math-overhang (& .notes-math-overhang);
 
 @layer base {
-  :where([data-focus-input='pointer'] *):focus {
+  /*
+   * The browser draws its own ring on a text field that the application
+   * focuses. `focus-input.ts` hides the ring for every focus that no
+   * navigation key moved, so this rule removes that ring too.
+   */
+  :where([data-focus-ring='hidden'] *):focus {
     outline: none;
   }
 
   :focus {
     @variant focus-visible {
-      outline: 2px solid var(--color-focus);
-      outline-offset: 2px;
-      --notes-focus-indicator: var(--color-focus);
-      --notes-focus-outline: 2px solid var(--color-focus);
+      @apply focus-outline;
     }
   }
+}
+
+/*
+ * The one focus ring of the product. One and a half pixels of the focus
+ * colour, which `theme.test.ts` holds to the 3 to 1 non-text minimum on every
+ * surface, one pixel outside the control so it never covers the label. The
+ * inset ring sits on the inner edge, for a control in a box that clips.
+ */
+@utility focus-outline {
+  outline: 1.5px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+@utility focus-outline-inset {
+  outline: 1.5px solid var(--color-focus);
+  outline-offset: -1.5px;
 }
 
 @utility state-overlay {

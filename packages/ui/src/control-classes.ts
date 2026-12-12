@@ -18,24 +18,24 @@ import { transitionRaise, transitionSurface } from './motion.ts';
 /**
  * The focus treatment of a control with room around it.
  *
- * One treatment for the whole product: two pixels of the focus colour, which
+ * One treatment for the whole product: the `focus-outline` utility of
+ * `apps/web/src/tailwind.css`, a thin ring of the focus colour, which
  * `theme.test.ts` holds to the 3 to 1 non text minimum on every surface. The
- * outline sits outside the control, so it never covers the label.
+ * ring sits outside the control, so it never covers the label.
  *
- * The shared `focus-visible` variant follows the current input method.
+ * The shared `focus-visible` variant shows it only for focus that a
+ * navigation key moved (`focus-input.ts`).
  */
-export const focusOutline =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+export const focusOutline = 'focus-visible:focus-outline';
 
 /**
  * The focus treatment of a control inside a box that scrolls.
  *
- * The same two pixels, drawn inside the edge of the control. A tree row, a
+ * The same ring, drawn inside the edge of the control. A tree row, a
  * menu row and a list row sit in a box that clips its children, and an
  * outline offset outward is the part that box cuts off first.
  */
-export const focusOutlineInset =
-  'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
+export const focusOutlineInset = 'focus-visible:focus-outline-inset';
 
 const forcedSelection =
   'forced-colors:outline-1 forced-colors:-outline-offset-1 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:-outline-offset-2';
@@ -288,7 +288,7 @@ export function compactButtonVisualClassName(options: {
             : 'h-7 px-2';
   return [
     `inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md ${transitionSurface}`,
-    'group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus',
+    'group-focus-visible:focus-outline',
     buttonVariantClassName(variant, options.tone, 'group'),
     sizeClass,
   ].join(' ');
@@ -545,7 +545,7 @@ export function taskBoxClassName(completed = false): string {
  * the button then places it.
  */
 export function taskCheckTargetClassName(): string {
-  return 'relative inline-flex h-6 w-4 shrink-0 items-center justify-center self-start rounded-sm before:absolute before:size-6 coarse:before:-right-3 coarse:before:size-touch-target focus-visible:outline-focus';
+  return 'relative inline-flex h-6 w-4 shrink-0 items-center justify-center self-start rounded-sm before:absolute before:size-6 coarse:before:-right-3 coarse:before:size-touch-target focus-visible:focus-outline';
 }
 
 /**
@@ -575,7 +575,7 @@ export function taskRowActionsClassName(): string {
  * one text line apart.
  */
 export function taskMarkClassName(): string {
-  return 'relative inline-flex min-w-0 items-center gap-1 rounded-sm fine-hover:hover:text-strong focus-visible:outline-2 focus-visible:outline-focus coarse:before:absolute coarse:before:inset-x-0 coarse:before:top-1/2 coarse:before:h-touch-target coarse:before:-translate-y-1/2';
+  return 'relative inline-flex min-w-0 items-center gap-1 rounded-sm fine-hover:hover:text-strong focus-visible:focus-outline coarse:before:absolute coarse:before:inset-x-0 coarse:before:top-1/2 coarse:before:h-touch-target coarse:before:-translate-y-1/2';
 }
 
 /**
@@ -973,7 +973,7 @@ export function historyButtonClassName(): string {
 export function historyButtonVisualClassName(disabled: boolean): string {
   return [
     `inline-flex items-center justify-center rounded-md ${transitionSurface}`,
-    'group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus',
+    'group-focus-visible:focus-outline',
     disabled
       ? 'bg-transparent text-muted'
       : 'bg-transparent text-strong group-hover:bg-hover',

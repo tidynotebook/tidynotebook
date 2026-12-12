@@ -335,7 +335,7 @@ export const noteBodyClasses = [
   // offset of the editor, so neither moves its line, and small text the
   // small step.
   '[&_sub]:static [&_sub]:align-sub [&_sub]:text-note-script [&_sup]:static [&_sup]:align-super [&_sup]:text-note-script [&_small]:text-note-small',
-  '[&_details]:my-4 [&_summary]:cursor-pointer [&_summary]:rounded-sm content-summary:focus-visible:outline-2 content-summary:focus-visible:outline-offset-2 content-summary:focus-visible:outline-focus',
+  '[&_details]:my-4 [&_summary]:cursor-pointer [&_summary]:rounded-sm content-summary:focus-visible:focus-outline',
   // A diagram that the script of record 0158 draws stands where its source
   // stood.
   '[&_.notes-diagram]:my-4',

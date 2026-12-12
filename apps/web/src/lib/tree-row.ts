@@ -95,8 +95,7 @@ export function treeRowClassName(state: TreeRowState = {}): string {
 export const treeItemClassName = 'group/item outline-none';
 
 /** The one focus treatment of a row, shown while its treeitem has the focus. */
-const treeItemFocus =
-  'group-focus-visible/item:outline-2 group-focus-visible/item:-outline-offset-2 group-focus-visible/item:outline-focus';
+const treeItemFocus = 'group-focus-visible/item:focus-outline-inset';
 
 /**
  * The disclosure column and the name control of one row.

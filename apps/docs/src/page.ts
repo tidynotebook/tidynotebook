@@ -136,7 +136,7 @@ export const headerClasses =
 
 /** The product mark and the name of the site, the link to the home page. */
 export const homeLinkClasses =
-  'flex shrink-0 items-center gap-2 rounded-md px-1 text-title-header text-strong no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+  'flex shrink-0 items-center gap-2 rounded-md px-1 text-title-header text-strong no-underline focus-visible:focus-outline';
 
 /** The row under the header that holds the contents and the page. */
 export const frameClasses = 'relative flex min-h-0 flex-1';
@@ -216,7 +216,7 @@ export const articleClasses = [
   '[&_.notes-code-punctuation]:text-syntax-punctuation [&_.notes-code-invalid]:text-danger',
   '[&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:bg-surface [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:text-strong',
   '[&_hr]:my-8 [&_hr]:border-edge-line',
-  'content-table-scroll:my-4 content-table-scroll:w-fit content-table-scroll:max-w-full content-table-scroll:overflow-x-auto content-table-scroll:focus-visible:outline-2 content-table-scroll:focus-visible:-outline-offset-2 content-table-scroll:focus-visible:outline-focus [&_table]:w-full content-table-cell:max-w-table-cell content-table-cell:min-w-table-cell-min content-table-cell:wrap-break-word [&_table]:border-collapse [&_table]:text-body',
+  'content-table-scroll:my-4 content-table-scroll:w-fit content-table-scroll:max-w-full content-table-scroll:overflow-x-auto content-table-scroll:focus-visible:focus-outline-inset [&_table]:w-full content-table-cell:max-w-table-cell content-table-cell:min-w-table-cell-min content-table-cell:wrap-break-word [&_table]:border-collapse [&_table]:text-body',
   '[&_th]:border [&_th]:border-edge-line [&_th]:bg-surface [&_th]:p-2 [&_th]:text-left [&_th]:align-top [&_th]:font-medium [&_th]:text-strong',
   '[&_td]:border [&_td]:border-edge-line [&_td]:p-2 [&_td]:align-top',
 ].join(' ');
@@ -239,7 +239,7 @@ export const footClasses =
 
 /** A link of the foot. */
 export const footLinkClasses =
-  'rounded-sm text-muted underline underline-offset-2 hover:text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+  'rounded-sm text-muted underline underline-offset-2 hover:text-strong focus-visible:focus-outline';
 
 /** The side region that lists the headings of the page. */
 const sideClasses = `${pageSideClassName()} sticky top-0 max-h-96 self-start overflow-y-auto pb-6 pt-6`;
@@ -527,7 +527,7 @@ ${head(
 )}
   </head>
   <body class="${bodyClasses}" data-docs-base="${escapeAttribute(settings.base)}">
-    <a class="sr-only rounded-md bg-card px-3 py-2 text-body text-strong focus-visible:not-sr-only focus-visible:absolute focus-visible:left-2 focus-visible:top-2 focus-visible:z-40 focus-visible:outline-2 focus-visible:outline-focus" href="#docs-text">${words.skip}</a>
+    <a class="sr-only rounded-md bg-card px-3 py-2 text-body text-strong focus-visible:not-sr-only focus-visible:absolute focus-visible:left-2 focus-visible:top-2 focus-visible:z-40 focus-visible:focus-outline" href="#docs-text">${words.skip}</a>
     ${header(settings)}
     <div class="${frameClasses}">
       ${contents(settings, view.groups, page.file)}
