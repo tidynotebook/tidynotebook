@@ -47,6 +47,12 @@ export type AccountPlanLimits = {
   readonly externalReminders?: boolean;
 };
 
+/** A feature that an operator can turn off for a plan, such as a free plan. */
+export type AccountPlanFeature = Exclude<
+  keyof AccountPlanLimits,
+  'ownedWorkspaces'
+>;
+
 export function isAccountPlanLimits(
   value: unknown,
 ): value is AccountPlanLimits {

@@ -168,5 +168,9 @@ export function publicationTools(readerOrigin: string) {
     'notes:write',
     'Give workspaceId and fileId and, if needed, expiresAt. Create password-protected links in the Tidy Notebook app.',
   );
-  return [publishNote, listPublishedLinks, revokePublishedLink];
+  return [
+    { ...publishNote, planFeature: 'publishing' as const },
+    listPublishedLinks,
+    revokePublishedLink,
+  ];
 }
