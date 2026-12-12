@@ -23,6 +23,11 @@ import {
 } from '@tidynotebook/api-client';
 import { createApp, loadServerConfig } from '@tidynotebook/server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
+import {
+  createTrialRecheck,
+  trialOffer,
+  trialStatus,
+} from '../../apps/web/src/lib/trial.ts';
 
 const database = await createDisposableDatabase();
 const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-trial-test-'));
@@ -68,10 +73,12 @@ function cookies(response: Response | undefined): string {
 }
 try {
   await test('trial authorization covers an existing session and API key before the sweep; locked export remains available', async () => {
-    assert.equal(
-      (await getSetupStatus()).data?.newAccountTrialSeconds,
-      1209600,
-    );
+    const trialSeconds = (await getSetupStatus()).data?.newAccountTrialSeconds;
+    assert.equal(trialSeconds, 1209600);
+    const offer = trialOffer(trialSeconds ?? null) ?? '';
+    assert.match(offer, /for 14 days from account creation/);
+    assert.match(offer, /No card is required/);
+    assert.match(offer, /no automatic charge/);
     const first = await createOwner({
       headers: origin,
       body: {
@@ -84,6 +91,8 @@ try {
     const adminAccount = await getAccount({ headers: admin });
     assert.equal(adminAccount.data?.controls.trialState, 'none');
     assert.equal(adminAccount.data?.controls.trialEndsAt, null);
+    assert.ok(adminAccount.data);
+    assert.equal(trialStatus(adminAccount.data.controls, Date.now()), null);
     assert.equal(adminAccount.data?.controls.textLimitBytes, null);
     assert.equal(adminAccount.data?.controls.publishedTransferLimitBytes, null);
     assert.equal(adminAccount.data?.controls.downloadLimitBytes, null);
@@ -108,6 +117,23 @@ try {
     const account = (await getAccount({ headers })).data;
     assert.ok(account);
     assert.equal(account.controls.trialState, 'active');
+    assert.equal(
+      trialStatus(account.controls, Date.now()),
+      'Trial: 14 days left',
+    );
+    // The notice counts down to the fixed deadline and changes exactly at it.
+    assert.ok(account.controls.trialEndsAt);
+    const end = Date.parse(account.controls.trialEndsAt);
+    for (const [before, notice] of [
+      [2 * 3600000, 'Trial: 2 hours left'],
+      [3600000, 'Trial: 1 hour left'],
+      [3600000 - 1, 'Trial: 60 minutes left'],
+      [2 * 60000, 'Trial: 2 minutes left'],
+      [60000, 'Trial: 1 minute left'],
+      [1, 'Trial: less than 1 minute left'],
+      [0, 'Checking your trial access. Your account will update shortly.'],
+    ] as const)
+      assert.equal(trialStatus(account.controls, end - before), notice);
     assert.equal(account.controls.standing, 'active');
     assert.equal(account.controls.removalAt, null);
     assert.equal(account.controls.limitBytes, 10000000000);
@@ -162,6 +188,11 @@ try {
     assert.ok((await publicRead()).includes('This link is not available.'));
     const expired = (await getAccount({ headers })).data;
     assert.equal(expired?.controls.trialState, 'expired');
+    assert.ok(expired);
+    assert.equal(
+      trialStatus(expired.controls, Date.now()),
+      'Your trial ended. No charge was made.',
+    );
     assert.equal(expired?.controls.standing, 'locked');
     assert.ok(expired?.controls.removalAt);
     assert.equal(
@@ -189,12 +220,51 @@ try {
     });
     assert.equal(paid.response?.status, 200);
     assert.equal(paid.data?.controls.trialState, 'ended');
+    assert.ok(paid.data);
+    assert.equal(trialStatus(paid.data.controls, Date.now()), null);
     assert.ok(!(await publicRead()).includes('This link is not available.'));
     assert.equal(
       (await listFiles({ headers: keyHeaders, path: { workspaceId } })).response
         ?.status,
       200,
     );
+  });
+
+  await test('the trial offer names the configured duration in its largest exact unit', () => {
+    assert.equal(trialOffer(null), null);
+    for (const [seconds, duration] of [
+      [86400, '1 day'],
+      [3600, '1 hour'],
+      [60, '1 minute'],
+      [1, '1 second'],
+      [3601, '3601 seconds'],
+      [120, '2 minutes'],
+    ] as const)
+      assert.match(
+        trialOffer(seconds) ?? '',
+        new RegExp(`for ${duration} from account creation`),
+      );
+  });
+
+  await test('an account read after the trial deadline is retried at most every 30 seconds', (t) => {
+    let reads = 0;
+    const check = createTrialRecheck(() => {
+      reads += 1;
+      // A synchronous adoption of the account checks again at once.
+      assert.equal(check(1000), 30000);
+    });
+    assert.equal(check(1000), 30000);
+    // Repeated account adoption and focus use the same request gate.
+    for (let i = 0; i < 100; i += 1) assert.equal(check(1000), 30000);
+    assert.equal(check(1001), 29999);
+    assert.equal(check(30999), 1);
+    assert.equal(reads, 1);
+    // The gate uses monotonic time, so a change of the wall clock moves nothing.
+    t.mock.method(Date, 'now', () => -100000);
+    assert.equal(check(2000), 29000);
+    assert.equal(reads, 1);
+    assert.equal(check(31000), 30000);
+    assert.equal(reads, 2);
   });
 } finally {
   await app.close();
