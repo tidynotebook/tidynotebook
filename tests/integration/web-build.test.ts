@@ -1,6 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import {
   firstScreenBudgetBytes,
+  firstScreenGzipBytes,
   taskParserBudgetBytes,
   firstScreenCeilingBytes,
 } from '../../tools/performance/bundle-policy.ts';
@@ -450,8 +451,7 @@ await test('the first screen meets the shared CI budget and defers action implem
   );
   for (const page of [scripts, taskScripts]) {
     const bytes = page.reduce(
-      (total, script) =>
-        total + gzipSync(script.bytes, { level: 9 }).byteLength,
+      (total, script) => total + firstScreenGzipBytes(script.bytes),
       0,
     );
     assert.ok(
