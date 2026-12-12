@@ -253,13 +253,13 @@ await test('wrapped task facts stay close and the box stays on the title line an
     );
     assert.ok(row.inside, `${title}: a touch target goes past the row`);
     assert.ok(
-      row.boxEdge <= 1,
+      Math.abs(row.boxEdge) <= 1,
       `${title}: the box is ${row.boxEdge} px in from the content edge`,
     );
     // gap-3 of the spacing scale, the same distance as on a desktop.
     assert.equal(row.titleGap, 12, `${title}: the gap after the box`);
     assert.ok(
-      row.menuEdge <= 1,
+      Math.abs(row.menuEdge) <= 1,
       `${title}: the actions glyph is ${row.menuEdge} px in from the content edge`,
     );
     assert.ok(row.checkHit, `${title}: the box has a 44 px touch target`);
