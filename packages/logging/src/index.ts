@@ -75,6 +75,11 @@ export type LogEventFields = {
   readonly 'archive.backend_recovery': { readonly pending: number };
   readonly 'maintenance.failed': { readonly job: MaintenanceJob };
   /**
+   * One run of a maintenance job stopped at a lock wait, and the next run
+   * does the same work again, so nothing is lost.
+   */
+  readonly 'maintenance.retry': { readonly job: MaintenanceJob };
+  /**
    * One database query failed. The record names the pool and the kind of
    * the fault, such as a statement timeout, and never the SQL text.
    */
@@ -252,6 +257,7 @@ export const logEventCatalog = {
   },
   'archive.backend_recovery': { level: 'warn', fields: ['pending'] },
   'maintenance.failed': { level: 'error', fields: ['job'] },
+  'maintenance.retry': { level: 'info', fields: ['job'] },
   'workspace.erasure.queue': {
     level: 'info',
     fields: ['queued', 'oldestAgeSeconds'],

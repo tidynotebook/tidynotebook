@@ -17,6 +17,10 @@ export const databaseWorkloads = {
   standard: { lockTimeoutMs: 650, statementTimeoutMs: 850 },
   readiness: { lockTimeoutMs: 150, statementTimeoutMs: 250 },
   notifications: { lockTimeoutMs: 4500, statementTimeoutMs: 5000 },
+  // Every process adds its sums to the same installation row of the month,
+  // and no request waits for the write. A slow commit of another process
+  // holds that row for longer than the standard lock wait.
+  usageWrite: { lockTimeoutMs: 4500, statementTimeoutMs: 5000 },
   workspaceLock: {
     lockTimeoutMs: 4500,
     statementTimeoutMs: 5000,

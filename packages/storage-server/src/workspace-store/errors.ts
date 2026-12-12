@@ -188,6 +188,11 @@ export function isDatabaseTimeout(value: unknown): boolean {
   return failureKind(writeRefusalCode(value) ?? '') === 'timeout';
 }
 
+/** Whether a statement stopped because it waited too long for a lock (55P03). */
+export function isLockTimeout(value: unknown): boolean {
+  return writeRefusalCode(value) === '55P03';
+}
+
 /** Wraps an unexpected failure as an infrastructure failure. */
 export function operational(value: unknown): OperationalError {
   if (value instanceof OperationalError) return value;
