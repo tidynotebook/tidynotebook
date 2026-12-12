@@ -545,7 +545,7 @@ export function taskBoxClassName(completed = false): string {
  * the button then places it.
  */
 export function taskCheckTargetClassName(): string {
-  return 'relative inline-flex h-5 w-4 shrink-0 items-center justify-center self-start rounded-sm focus-visible:outline-focus before:absolute before:size-6 coarse:before:-right-3 coarse:before:size-touch-target';
+  return 'relative inline-flex h-6 w-4 shrink-0 items-center justify-center self-start rounded-sm before:absolute before:size-6 coarse:before:-right-3 coarse:before:size-touch-target focus-visible:outline-focus';
 }
 
 /**
@@ -554,7 +554,7 @@ export function taskCheckTargetClassName(): string {
  * the task box does.
  */
 export function taskRowEndClassName(): string {
-  return 'flex h-5 shrink-0 items-center self-start';
+  return 'flex h-6 shrink-0 items-center self-start';
 }
 
 /**
@@ -564,7 +564,7 @@ export function taskRowEndClassName(): string {
  * the button goes into the gutter of the page.
  */
 export function taskRowActionsClassName(): string {
-  return 'flex h-5 shrink-0 items-center self-start -me-icon-button-edge coarse:-me-touch-icon-button-edge';
+  return 'flex h-6 shrink-0 items-center self-start -me-icon-button-edge coarse:-me-touch-icon-button-edge';
 }
 
 /**

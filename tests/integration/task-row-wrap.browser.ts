@@ -32,6 +32,8 @@ type Row = {
   factsGap: number | null;
   lineStep: number | null;
   box: number;
+  titleSize: string;
+  boxSize: number;
   menu: number;
   inside: boolean;
   boxEdge: number;
@@ -204,6 +206,8 @@ await test('wrapped task facts stay close and the box stays on the title line an
           lines: tops.length,
           factsGap: tops.length ? Math.round(tops[0] - titleTop) : null,
           lineStep: tops.length > 1 ? tops[1] - tops[0] : null,
+          titleSize: getComputedStyle(title).fontSize + '/' + getComputedStyle(title).lineHeight,
+          boxSize: Math.round(box.width),
           box: Math.round(Math.abs(center(box) - titleCenter)),
           menu: Math.round(Math.abs(center(menu) - titleCenter)),
           inside: titleCenter - reach / 2 >= frame.top - 0.5 && titleCenter + reach / 2 <= frame.bottom + 0.5 &&
@@ -237,6 +241,8 @@ await test('wrapped task facts stay close and the box stays on the title line an
     'The facts start at the same distance from the title in every row',
   );
   for (const [title, row] of Object.entries(measured.rows)) {
+    assert.equal(row.titleSize, '16px/24px', `${title}: the title size`);
+    assert.equal(row.boxSize, 16, `${title}: the box equals the title size`);
     assert.ok(
       row.box <= 2,
       `${title}: the box is ${row.box} px off the title line`,

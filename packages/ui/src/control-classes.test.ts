@@ -882,7 +882,11 @@ await test('the task box sits on the content edge and keeps a touch target', () 
   // and 22 px between the box and the title on a phone.
   const target = taskCheckTargetClassName().split(' ');
   assert.ok(target.includes('w-4'), 'The button has the width of the box');
-  assert.ok(target.includes('h-5'), 'The button has the height of a line');
+  // The task title is text-task-title, 16 px on a 24 px line, the size of
+  // the box and of note text.
+  assert.ok(target.includes('h-6'), 'The button has the height of a line');
+  assert.ok(taskBoxClassName().split(' ').includes('size-4'));
+  assert.ok(taskRowEndClassName().split(' ').includes('h-6'));
   assert.ok(
     !target.some(
       (token) => !token.includes('before:') && token.endsWith('-touch-target'),

@@ -160,7 +160,7 @@ export const TaskListRow = memo(function TaskListRow({
         change={(event) => change(event.currentTarget)}
       />
       <Stack gap={0.5} className="min-w-0 flex-1">
-        <span className="overflow-hidden text-ellipsis text-body text-strong">
+        <span className="overflow-hidden text-ellipsis text-strong text-task-title">
           {task.title}
         </span>
         {task.description && (
