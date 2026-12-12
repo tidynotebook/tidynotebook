@@ -38,8 +38,26 @@ const minimumWindowRequests = 20;
 
 const apiRequests = createRequestWindow(minimumWindowRequests);
 
-/** A path whose request trace is never kept. */
-const untracedPath = /^\/(api\/)?(health|ready)(\/|$)/;
+/**
+ * The paths whose request trace is never kept: the probes, the sync poll and
+ * stream, the session read, the event intake and the static files. Each
+ * comes often and alone, so its trace costs span quota and shows nothing
+ * that its request metric does not show.
+ */
+const untracedPaths: readonly RegExp[] = [
+  /^\/(api\/)?(health|ready)(\/|$)/,
+  /^\/api\/workspaces\/[^/]+\/sync\/changes\/?$/,
+  /^\/api\/sync\/(notices|protocol)\/?$/,
+  /^\/api\/auth\/get-session\/?$/,
+  /^\/api\/ingest\/?$/,
+  /^\/assets\//,
+  /^\/[^/]+\.[A-Za-z0-9]+$/,
+];
+
+/** Whether the trace of a request to `path` is never kept. */
+export function isUntracedPath(path: string): boolean {
+  return untracedPaths.some((pattern) => pattern.test(path));
+}
 
 /** The longest time that one export to Sentry may take. */
 const exportDeadlineMs = 5_000;
@@ -88,8 +106,7 @@ export function createTracesSampler(
   rate: number,
   random: () => number = Math.random,
 ): (context: SamplingContext) => boolean {
-  return (context) =>
-    !untracedPath.test(sampledPath(context)) && random() < rate;
+  return (context) => !isUntracedPath(sampledPath(context)) && random() < rate;
 }
 
 type TransportFactory = NonNullable<Sentry.NodeOptions['transport']>;

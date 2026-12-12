@@ -7,6 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Changed
+
+- One server process now opens at most 33 PostgreSQL connections, not 44. The identity and content pools go from 10 to 8 connections, the attachment pool from 4 to 2, the coordination pool from 4 to 3, the import lock pool from 4 to 2, the registration lock pool from 2 to 1, and the auth pool from 5 to 4. Two replicas and the other services of a hosted installation then stay inside the 100 connections of a default PostgreSQL. In local load runs (16 concurrent readers, and 200 devices of the sync notices with a reconnect of all at once) the p95 times did not change. The start log now states the number in the line `notesapp: this process opens at most 33 PostgreSQL connections`. ([PR 1007](https://github.com/tidynotebook/tidynotebook/pull/1007))
+- The server no longer traces the requests that come often and show nothing new in a trace: the sync feed poll (`GET /api/workspaces/{workspaceId}/sync/changes`), the sync notice stream, the sync protocol read, the session read (`/api/auth/get-session`), the event intake (`/api/ingest`) and the static files. Before, these requests used most of the Sentry span quota of the hosted service. The request metrics still count them. ([PR 1006](https://github.com/tidynotebook/tidynotebook/pull/1006))
+
 ### Fixed
 
 - When a hosted installation has sent its 60 sign-up messages of the day, a sign-up is now refused with 429 and the problem code `sign_ups_paused`, and the sign-up form shows "Sign-ups are paused for today. Try again tomorrow." Before, the form showed the usual "Open the link in your mail" page, the server made a pending account, and no verification message left. The check runs after the Turnstile check, the proof of work and the breach check and before the address is read, so a refused request takes no message of the budget and the answer is the same for every address. ([PR 1008](https://github.com/tidynotebook/tidynotebook/pull/1008))

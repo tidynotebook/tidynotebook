@@ -643,17 +643,23 @@ class ClosingPool extends pg.Pool {
  * A pool that a caller opens with no size of its own takes its size here, so
  * the whole connection budget of a process is one sum. The load tool of the
  * sync notices holds that sum as its bound (issue 191).
+ *
+ * The sizes come from the load runs of `tools/performance/reads.ts` and
+ * `notices.ts`: at 16 concurrent readers and at a reconnect of 200 devices,
+ * these sizes kept the p95 of the larger sizes before them. The pools of the
+ * import and registration locks never held more than one connection in those
+ * runs.
  */
 export const poolSizes = {
-  identity: 10,
-  content: 10,
+  identity: 8,
+  content: 8,
   readiness: 1,
-  attachments: 4,
+  attachments: 2,
   archiveControl: 1,
-  coordination: 4,
-  importLocks: 4,
-  registrationLocks: 2,
-  auth: 5,
+  coordination: 3,
+  importLocks: 2,
+  registrationLocks: 1,
+  auth: 4,
   listener: 1,
   liveRelay: 1,
   notifications: 1,
