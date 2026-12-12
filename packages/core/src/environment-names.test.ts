@@ -6,7 +6,7 @@ import {
   legacyEnvironmentWarning,
 } from './environment-names.ts';
 
-test('an old name still sets its new name', () => {
+await test('an old name still sets its new name', () => {
   const environment: Record<string, string | undefined> = {
     NOTESAPP_ORIGIN: 'https://notes.example.com',
   };
@@ -16,7 +16,7 @@ test('an old name still sets its new name', () => {
   assert.equal(environment['TIDYNOTEBOOK_ORIGIN'], 'https://notes.example.com');
 });
 
-test('the new name wins when both names are set', () => {
+await test('the new name wins when both names are set', () => {
   const environment: Record<string, string | undefined> = {
     NOTESAPP_PORT: '4000',
     TIDYNOTEBOOK_PORT: '3000',
@@ -25,7 +25,7 @@ test('the new name wins when both names are set', () => {
   assert.equal(environment['TIDYNOTEBOOK_PORT'], '3000');
 });
 
-test('an empty new name is set and wins', () => {
+await test('an empty new name is set and wins', () => {
   const environment: Record<string, string | undefined> = {
     NOTESAPP_LOG_LEVEL: 'debug',
     TIDYNOTEBOOK_LOG_LEVEL: '',
@@ -34,14 +34,14 @@ test('an empty new name is set and wins', () => {
   assert.equal(environment['TIDYNOTEBOOK_LOG_LEVEL'], '');
 });
 
-test('an environment with only new names has no old names', () => {
+await test('an environment with only new names has no old names', () => {
   const environment = { TIDYNOTEBOOK_HOST: '::', OTHER: 'x' };
   assert.deepEqual(adoptLegacyEnvironmentNames(environment), []);
   assert.deepEqual(environment, { TIDYNOTEBOOK_HOST: '::', OTHER: 'x' });
   assert.equal(legacyEnvironmentWarning([]), null);
 });
 
-test('the warning names the old settings and never their values', () => {
+await test('the warning names the old settings and never their values', () => {
   const environment = {
     NOTESAPP_AUTH_SECRET: 'secret-value-that-must-not-print',
     NOTESAPP_HOST: '::',
@@ -54,7 +54,7 @@ test('the warning names the old settings and never their values', () => {
   assert.doesNotMatch(warning, /secret-value|::/);
 });
 
-test('a process start writes one warning when an old name is set', () => {
+await test('a process start writes one warning when an old name is set', () => {
   const lines: string[] = [];
   const environment = { NOTESAPP_HOST: '::' };
   adoptLegacyEnvironment(environment, (line) => lines.push(line));
