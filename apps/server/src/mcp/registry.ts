@@ -4,7 +4,7 @@ import {
   isInvitationOrMembershipPath,
   type OperationId,
 } from '@notesapp/api-contract';
-import type { OAuthAreaScope } from '@notesapp/core';
+import type { AccountPlanFeature, OAuthAreaScope } from '@notesapp/core';
 import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
 import { taskTools } from './task-tools.ts';
 import { listChanges } from './change-tools.ts';
@@ -39,6 +39,8 @@ export type McpTool = {
   readonly definition: Tool;
   readonly scope: OAuthAreaScope;
   readonly alternativeReadScope?: Extract<OAuthAreaScope, `${string}:read`>;
+  /** The plan feature without which the server refuses this tool. */
+  readonly planFeature?: AccountPlanFeature;
   readonly operations: readonly OperationId[];
   readonly run: (
     input: unknown,

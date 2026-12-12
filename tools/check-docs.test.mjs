@@ -5,11 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import {
-  namedPaths,
-  relativeLinks,
-  retiredNames,
-} from './check-docs.mjs';
+import { namedPaths, relativeLinks, retiredNames } from './check-docs.mjs';
 
 // The fixtures below are disposable trees under the system temporary
 // directory. They are never committed as application code.

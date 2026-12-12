@@ -659,6 +659,15 @@ than 1 second writes the warning `database.commit_slow`, and another write
 writes `database.write_slow`. Both have the pool, the verb and `durationMs`.
 Many of these warnings tell you that the storage of the database is slow.
 
+Each server process writes its usage sums to the database every 10 seconds.
+All processes write the same row for the installation, so this write waits
+up to 4.5 seconds for a lock, and its statement can run for 5 seconds. A
+write that still stops at the lock wait writes `maintenance.retry` at `info`
+with `job` `usage`. It keeps its sums, and the next write adds them. Any other
+failure of the write writes `maintenance.failed` at `error`. The last write of
+a process that stops has no next write, so any failure of it writes
+`maintenance.failed`.
+
 Both Compose services use the `json-file` driver with rotation.
 `NOTESAPP_LOG_MAX_SIZE` and `NOTESAPP_LOG_MAX_FILE` in `.env` set the size of
 one file and the number of files that are kept.

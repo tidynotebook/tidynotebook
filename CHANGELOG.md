@@ -7,9 +7,24 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- CI checks the plugin package against the MCP tools. A test fails when a tool needs an OAuth scope that the plugin does not request, or when the plugin requests a scope that the server does not support. A second test fails when a positive review case names a tool that does not exist, or a tool that needs a plan feature such as publishing. ([PR 997](https://github.com/tidynotebook/tidynotebook/pull/997))
+
 ### Changed
 
 - The repository holds only the Markdown that the product or the platform needs. Decision records, design notes, development notes and the manual browser test notes are removed. `CONTRIBUTING.md` now gives only the build, test and pull request steps. The lint check `tools/check-markdown-files.mjs` replaces `tools/check-agent-files.mjs` and refuses a Markdown file outside its allowlist. CI no longer has a separate path for changes to documents only.
+
+### Fixed
+
+- Remove the plan names from the publishing text of OpenAI plugin package 0.2.6. The listing now says that publishing is available on some plans, because the portal review does not allow pricing or subscription offers in the description.
+
+## 0.38.21 - 2026-12-12
+
+### Fixed
+
+- Request the task scopes in OpenAI plugin package 0.2.5, so the consent screen can grant task access and the task tools work in ChatGPT. Replace the publish review case with a rename case that works on the Free plan. ([PR 994](https://github.com/tidynotebook/tidynotebook/pull/994))
+- The usage write of each server process now waits up to 4.5 seconds for a lock, with a statement limit of 5 seconds, as the notification work does. All processes write the same installation row of the month. On 12 December, during slow disk commits in the nightly window, the write waited more than the standard 650 ms ten times, stopped with `lock_timeout`, and wrote `maintenance.failed` each time. These records fired the Database health alert of the Sentry project. No count was lost, because a failed write keeps its sums for the next one. A write that still stops at a lock wait now writes `maintenance.retry` at `info` level. Other failures, and any failure of the last write of a stopping process, still write `maintenance.failed`. ([PR 993](https://github.com/tidynotebook/tidynotebook/pull/993))
 
 ## 0.38.20 - 2026-12-11
 
