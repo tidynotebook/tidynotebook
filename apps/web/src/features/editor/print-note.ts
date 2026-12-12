@@ -1,8 +1,8 @@
 import './print-note.css';
 import '../../lib/markdown.ts';
-import { renderMarkdown } from '@notesapp/markdown';
-import type { LocalStore } from '@notesapp/sync';
-import { applyTheme, defaultThemeFor, themeProperties } from '@notesapp/ui';
+import { renderMarkdown } from '@tidynotebook/markdown';
+import type { LocalStore } from '@tidynotebook/sync';
+import { applyTheme, defaultThemeFor, themeProperties } from '@tidynotebook/ui';
 import {
   createDiagramFrame,
   diagramFramePath,

@@ -1,4 +1,4 @@
-import { Inline, kbdClassName } from '@notesapp/ui';
+import { Inline, kbdClassName } from '@tidynotebook/ui';
 
 /**
  * The one key hint of the application.

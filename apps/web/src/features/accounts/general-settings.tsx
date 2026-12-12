@@ -3,8 +3,14 @@ import {
   updatePreferences,
   type PreferencesInput,
   type StartView,
-} from '@notesapp/api-client';
-import { DialogBody, Notice, SelectField, Stack, Switch } from '@notesapp/ui';
+} from '@tidynotebook/api-client';
+import {
+  DialogBody,
+  Notice,
+  SelectField,
+  Stack,
+  Switch,
+} from '@tidynotebook/ui';
 import { useSession } from '../../app.tsx';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { SettingChoiceRow, SettingsSection } from './settings-section.tsx';

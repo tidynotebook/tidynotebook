@@ -16,14 +16,14 @@
  * the version (record 0037).
  *
  * The functions are pure, so `note-auto-name.test.ts` states every rule. The
- * heading is read with the one grammar of `@notesapp/editor`.
+ * heading is read with the one grammar of `@tidynotebook/editor`.
  */
 import {
   dailyNoteDate,
   defaultDailyNoteLayout,
   type DailyNoteLayout,
-} from '@notesapp/core';
-import { previewStructureOf } from '@notesapp/editor';
+} from '@tidynotebook/core';
+import { previewStructureOf } from '@tidynotebook/editor';
 import { freeNamedPath } from './new-note-draft.ts';
 import {
   baseNameOf,

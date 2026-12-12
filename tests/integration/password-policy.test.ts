@@ -11,7 +11,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { defaultAccountLimitBytes } from '@notesapp/core';
+import { defaultAccountLimitBytes } from '@tidynotebook/core';
 import {
   authProblemCode,
   createAuth,
@@ -19,12 +19,12 @@ import {
   loadServerConfig,
   registerIdentity,
   sessionAllowedBy,
-} from '@notesapp/server';
-import { openIdentityStore } from '@notesapp/storage-server';
+} from '@tidynotebook/server';
+import { openIdentityStore } from '@tidynotebook/storage-server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-password-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-password-'));
 const config = loadServerConfig({
   TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

@@ -28,8 +28,12 @@ import {
   configureClient,
   signInWithPassword,
   updatePreferences,
-} from '@notesapp/api-client';
-import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import {
+  bootstrapOwner,
+  createApp,
+  loadServerConfig,
+} from '@tidynotebook/server';
 import { createDisposableDatabase } from './support/database.ts';
 import { signInForSetup } from './support/session.ts';
 
@@ -47,7 +51,7 @@ function problemCode(text: string): string {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-origins-test-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-origins-test-'));
 const config = loadServerConfig({
   TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
   TIDYNOTEBOOK_ADDITIONAL_ORIGINS: 'http://localhost',

@@ -1,5 +1,5 @@
 import type { MarkdownConfig } from '@lezer/markdown';
-import { readWikiLink } from '@notesapp/markdown';
+import { readWikiLink } from '@tidynotebook/markdown';
 
 export const wikiLinkNode = 'WikiLink';
 

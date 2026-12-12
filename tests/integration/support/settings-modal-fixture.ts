@@ -3,8 +3,8 @@
  * The modal, its sections, the router state and the sign-out check stay the
  * built application code; only the hooks of `app.tsx` are replaced.
  */
-import { defaultTaskPreferences } from '@notesapp/core';
-import { themeFamilies } from '@notesapp/ui';
+import { defaultTaskPreferences } from '@tidynotebook/core';
+import { themeFamilies } from '@tidynotebook/ui';
 
 /** What the modal asked of the application. */
 export const calls: {
@@ -225,8 +225,8 @@ export async function revokeApiKey({
   return { data: { removed: true } };
 }
 
-export { updateProfile } from '@notesapp/api-client';
-const currentSession: import('@notesapp/api-client').AccountSession = {
+export { updateProfile } from '@tidynotebook/api-client';
+const currentSession: import('@tidynotebook/api-client').AccountSession = {
   sessionId: 'current-session',
   current: true,
   userAgent: 'Firefox/100 Linux',
@@ -234,7 +234,7 @@ const currentSession: import('@notesapp/api-client').AccountSession = {
   lastActiveAt: '2026-10-28T00:00:00.000Z',
   expiresAt: '2027-01-01T00:00:00.000Z',
 };
-let sessions: import('@notesapp/api-client').AccountSession[] = [
+let sessions: import('@tidynotebook/api-client').AccountSession[] = [
   currentSession,
 ];
 export const sessionWrites: string[] = [];

@@ -1,4 +1,4 @@
-import { recordNotificationReceipt } from '@notesapp/api-client';
+import { recordNotificationReceipt } from '@tidynotebook/api-client';
 import { notificationAddress } from './routing.ts';
 import type { DisplayReminder } from './reminder-displays.ts';
 

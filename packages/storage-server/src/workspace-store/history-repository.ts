@@ -13,7 +13,7 @@ import {
   type PageRequest,
   type RevisionRecord,
   type WorkspaceTransaction,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   contents,
   files,

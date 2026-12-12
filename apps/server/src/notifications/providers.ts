@@ -1,4 +1,4 @@
-import { notificationServices, type ChannelAdapter } from '@notesapp/core';
+import { notificationServices, type ChannelAdapter } from '@tidynotebook/core';
 import type { ChannelProviders } from '../routes/notification-channels.ts';
 import type { NotificationSettings } from './settings.ts';
 import { createChannelTransport } from './transport.ts';

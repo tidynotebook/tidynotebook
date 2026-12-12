@@ -13,8 +13,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { LocalStore } from '@notesapp/sync';
-import { Button, Notice } from '@notesapp/ui';
+import type { LocalStore } from '@tidynotebook/sync';
+import { Button, Notice } from '@tidynotebook/ui';
 import {
   describeStorageFailure,
   requestPersistentStorage,
@@ -38,7 +38,7 @@ import {
   type TabLock,
 } from '../pwa/update.ts';
 import { startBrowserUpdateCheck } from '../pwa/update-check.ts';
-import { productNameUnbroken } from '@notesapp/core';
+import { productNameUnbroken } from '@tidynotebook/core';
 
 /**
  * Watches the worker registration for a version that waits to activate, and

@@ -12,7 +12,7 @@
  * log. `messages.ts` writes the words of every message.
  */
 import { createTransport } from 'nodemailer';
-import { productName } from '@notesapp/core';
+import { productName } from '@tidynotebook/core';
 import type { MailConfig, MailFields } from '../config.ts';
 
 /** An embedded PNG, referenced by its content ID rather than a remote URL. */

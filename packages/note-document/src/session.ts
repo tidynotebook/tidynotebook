@@ -29,10 +29,10 @@ export type SessionChange = {
 };
 
 /** The transaction origin of remote work. */
-const remoteOrigin = Symbol('notesapp remote work');
+const remoteOrigin = Symbol('Tidy Notebook remote work');
 
 /** The transaction origin of a repair. */
-const repairOrigin = Symbol('notesapp repair');
+const repairOrigin = Symbol('Tidy Notebook repair');
 
 /** The documents of live sessions, which only the bridge reads. */
 const liveDocuments = new WeakMap<DocumentSession, Y.Doc>();

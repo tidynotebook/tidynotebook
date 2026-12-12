@@ -3,7 +3,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultTemplateSettings, fillTemplate } from '@notesapp/core';
+import { defaultTemplateSettings, fillTemplate } from '@tidynotebook/core';
 import { memberSettingsKey } from './member-settings.ts';
 import {
   formatCachedTemplateSettings,

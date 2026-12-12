@@ -1,5 +1,8 @@
-import { encodeSyncNoticesMessage } from '@notesapp/api-client';
-import { createNoticeCoordinator, type CoordinatorPorts } from '@notesapp/sync';
+import { encodeSyncNoticesMessage } from '@tidynotebook/api-client';
+import {
+  createNoticeCoordinator,
+  type CoordinatorPorts,
+} from '@tidynotebook/sync';
 import {
   loadSyncNoticesTransport,
   noticesOffered,

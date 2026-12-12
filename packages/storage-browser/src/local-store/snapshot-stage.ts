@@ -1,5 +1,5 @@
-import { syncProtocolVersion, type FrozenTaskItem } from '@notesapp/core';
-import type { StagedSnapshot } from '@notesapp/sync';
+import { syncProtocolVersion, type FrozenTaskItem } from '@tidynotebook/core';
+import type { StagedSnapshot } from '@tidynotebook/sync';
 import { guard, partitionRange } from '../database.ts';
 import { validateSnapshot, validateSnapshotItem } from '../migrations.ts';
 import type { LocalStoreContext } from './shared.ts';

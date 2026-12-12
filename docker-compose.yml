@@ -49,7 +49,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: ${TIDYNOTEBOOK_IMAGE:-${NOTESAPP_IMAGE:-notesapp:latest}}
+    image: ${TIDYNOTEBOOK_IMAGE:-${NOTESAPP_IMAGE:-tidynotebook:latest}}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -201,7 +201,7 @@ services:
       # Loopback only. Put an HTTPS reverse proxy in front of this address.
       - '${TIDYNOTEBOOK_BIND_HOST:-${NOTESAPP_BIND_HOST:-127.0.0.1}}:${TIDYNOTEBOOK_PORT:-${NOTESAPP_PORT:-3000}}:3000'
     volumes:
-      # The storage root must belong to uid 10001, which is the notesapp user
+      # The storage root must belong to uid 10001, which is the tidynotebook user
       # of the image. See docs/guide/self-hosting.md.
       - ${TIDYNOTEBOOK_STORAGE_DIR:?Set TIDYNOTEBOOK_STORAGE_DIR in .env. It names the host directory that holds the stored files, and it belongs outside this checkout. Rename an old NOTESAPP_STORAGE_DIR line of .env to this name.}:/var/lib/notesapp
     networks:

@@ -1,4 +1,4 @@
-import type { SnapshotRevision } from '@notesapp/sync';
+import type { SnapshotRevision } from '@tidynotebook/sync';
 import { guard, type ContentRow, type SnapshotItemRow } from '../database.ts';
 import { snapshotDocumentVector } from './documents.ts';
 import { byteLength, type LocalStoreContext } from './shared.ts';

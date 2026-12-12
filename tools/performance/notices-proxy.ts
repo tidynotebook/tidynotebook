@@ -32,8 +32,8 @@ import {
   listWorkspaces,
   signInWithPassword,
   type SyncNoticesServerMessage,
-} from '@notesapp/api-client';
-import { bootstrapOwner, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import { bootstrapOwner, loadServerConfig } from '@tidynotebook/server';
 import {
   authRole,
   createDocumentService,
@@ -45,7 +45,7 @@ import {
   testDatabaseUrl,
   testRuntimePassword,
   withCredentials,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import { firstSave } from '../../tests/integration/support/documents.ts';
 
 const password = 'proxy-password-0123456789abcdef';
@@ -78,7 +78,7 @@ function startServer(
     createInterface({ input: child.stdout ?? process.stdin }).on(
       'line',
       (line) => {
-        if (line.startsWith('notesapp: listening on ')) resolve(child);
+        if (line.startsWith('Tidy Notebook: listening on ')) resolve(child);
       },
     );
     child.once('exit', () => {
@@ -102,9 +102,9 @@ async function until(
 const serverUrl = testDatabaseUrl;
 const name = `notesapp_test_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
 const migrationUrl = await createTestDatabase(serverUrl, name);
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-proxy-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-proxy-'));
 const children: ChildProcess[] = [];
-const proxyName = `notesapp-proxy-${randomUUID().slice(0, 8)}`;
+const proxyName = `tidynotebook-proxy-${randomUUID().slice(0, 8)}`;
 let failed = false;
 try {
   await runMigrations({

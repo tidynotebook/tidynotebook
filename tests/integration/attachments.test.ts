@@ -25,7 +25,7 @@ import {
   purgeFiles,
   signInWithPassword,
   uploadAttachment,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   bootstrapOwner,
   createAuth,
@@ -36,7 +36,7 @@ import {
   loadServerConfig,
   type ServerConfig,
   sessionAllowedBy,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   attachmentKey,
   createDocumentService,
@@ -45,8 +45,8 @@ import {
   openIdentityStore,
   openWorkspaceStore,
   stagingKey,
-} from '@notesapp/storage-server';
-import { isOperationalError } from '@notesapp/core';
+} from '@tidynotebook/storage-server';
+import { isOperationalError } from '@tidynotebook/core';
 import sharp from 'sharp';
 import {
   createDisposableDatabase,
@@ -99,7 +99,9 @@ function mutationIds(): { mutationId: string; deviceId: string } {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-attachments-test-'));
+const storageRoot = await mkdtemp(
+  join(tmpdir(), 'tidynotebook-attachments-test-'),
+);
 
 const identity = openIdentityStore(database.runtimeUrl);
 const content = openWorkspaceStore(
@@ -1808,7 +1810,7 @@ await test('a path with a control character never reaches a header', async () =>
 });
 
 /** One multipart boundary of the hand built upload bodies below. */
-const boundary = 'notesappIntegrationBoundary';
+const boundary = 'tidynotebookIntegrationBoundary';
 
 /** The head of a multipart body that declares one image file part. */
 function filePartHead(name: string): string {

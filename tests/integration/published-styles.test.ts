@@ -9,7 +9,7 @@
  * holds both halves of that choice.
  *
  * This file also holds the one copy that the published page cannot avoid. The
- * server is Node code and `@notesapp/ui` is browser code that imports React,
+ * server is Node code and `@tidynotebook/ui` is browser code that imports React,
  * so `tools/check-boundaries.mjs` refuses the import and the class string of
  * the one button and the one field of the page is written twice. This tree is
  * the top of the dependency graph, so it reads both and holds the copy to the
@@ -38,7 +38,7 @@ import {
   publishedFieldClasses,
   publishedTextAreaClasses,
   publishedTaskBoxClasses,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   buttonClassName,
   checkoutFrameClassName,
@@ -49,13 +49,13 @@ import {
   textAreaClassName,
   themeProperties,
   transitionSurface,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import {
   codeTokenClasses,
   orderedMarkerStyle,
   orderedMarkerStyles,
   renderMarkdown,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 import { devicePaletteRoot } from '../../apps/web/src/lib/first-paint.ts';
 import { loadCompiler, webRequire } from './support/tailwind.ts';
 
@@ -337,7 +337,7 @@ await test('a nested ordered list of the published page takes the one cycle', as
   // of its depth, and the published page is the other reader of the note, so
   // it draws the same cycle. The page states each level as a literal class,
   // because Tailwind emits a utility only when a source names it, so this
-  // test holds that copy to the cycle of `@notesapp/markdown`.
+  // test holds that copy to the cycle of `@tidynotebook/markdown`.
   const classes = new Set(publishedDocumentClasses.join(' ').split(' '));
   const css = await buildCss(publishedDocumentClasses);
   for (let depth = 1; depth <= 6; depth += 1) {

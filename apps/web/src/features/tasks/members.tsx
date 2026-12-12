@@ -6,9 +6,9 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { listWorkspaceMembers } from '@notesapp/api-client';
-import type { Task } from '@notesapp/core';
-import type { TaskDirectoryMember } from '@notesapp/sync';
+import { listWorkspaceMembers } from '@tidynotebook/api-client';
+import type { Task } from '@tidynotebook/core';
+import type { TaskDirectoryMember } from '@tidynotebook/sync';
 import { useLocalStore, useSession, useWorkspace } from '../../app.tsx';
 
 type Directory = ReadonlyMap<string, readonly TaskDirectoryMember[]>;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { renderMarkdown } from '@notesapp/markdown';
+import { renderMarkdown } from '@tidynotebook/markdown';
 import { joinSoftBreaks } from './prose.ts';
 
 await test('a wrapped paragraph and a wrapped list item read as one line', () => {

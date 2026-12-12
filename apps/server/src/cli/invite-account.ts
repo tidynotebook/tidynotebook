@@ -11,8 +11,8 @@
  * can set up an account whose mailbox the operator cannot read.
  */
 import process from 'node:process';
-import { adoptLegacyEnvironment, normalizeEmail } from '@notesapp/core';
-import { openIdentityStore } from '@notesapp/storage-server';
+import { adoptLegacyEnvironment, normalizeEmail } from '@tidynotebook/core';
+import { openIdentityStore } from '@tidynotebook/storage-server';
 import type { ServerConfig } from '../config.ts';
 import { loadProtectedEnvironment, loadServerConfig } from '../config.ts';
 import { issueInvitation, mailInvitation } from '../auth/invitations.ts';

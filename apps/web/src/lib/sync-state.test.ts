@@ -4,7 +4,7 @@ import {
   downloadLimitCode,
   transportFailedCode,
   type SyncNotice,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import {
   noticeReadsQueue,
   noticeRechecksAccount,

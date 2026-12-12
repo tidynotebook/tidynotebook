@@ -9,7 +9,7 @@ import {
   Inset,
   noteEditorGutterClassName,
   noteEditorHostClassName,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 /**
  * The one-pane note editor screen.
  *
@@ -36,8 +36,8 @@ import {
   type ReactNode,
 } from 'react';
 import { useNavigate } from 'react-router';
-import { generateUUID } from '@notesapp/core';
-import { classifyUrl } from '@notesapp/markdown';
+import { generateUUID } from '@tidynotebook/core';
+import { classifyUrl } from '@tidynotebook/markdown';
 import { useEditorHistory } from './editor-history.ts';
 import { useNoteDraftFlush } from './note-draft-flush.ts';
 import {
@@ -48,7 +48,7 @@ import {
   type LocalStore,
   type NoteDocument,
   type QueueEntry,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import {
   createEditor,
   documentHolds,
@@ -67,7 +67,7 @@ import {
   type ImageOpenRequest,
   type RichWidgetResolvers,
   type TableMenuRequest,
-} from '@notesapp/editor';
+} from '@tidynotebook/editor';
 
 import { useFreshness, useSpellCheck, useTheme } from '../../app.tsx';
 import { ActiveNoteScope, useActiveNoteControl } from './active-note.tsx';
@@ -357,7 +357,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
   const nameEditPendingRef = useRef(false);
   // The write of the document that this editor started. A save waits for it,
   // so the store folds its text into that document and never starts one of
-  // its own (see `startWork` in `@notesapp/editor`).
+  // its own (see `startWork` in `@tidynotebook/editor`).
   const startWrittenRef = useRef<Promise<void>>(Promise.resolve());
   // True once the open document is released, so a late write reads no
   // vector of a closed document.

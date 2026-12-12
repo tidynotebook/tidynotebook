@@ -21,14 +21,14 @@ import {
   signInWithPassword,
   signUpAccount,
   verifyAddress,
-} from '@notesapp/api-client';
-import { leadingZeroBits, proofInput } from '@notesapp/core';
+} from '@tidynotebook/api-client';
+import { leadingZeroBits, proofInput } from '@tidynotebook/core';
 import {
   createApp,
   loadServerConfig,
   withToolDelegation,
   type MailMessage,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 import { deletionForHead, useDocumentHeaders } from './support/documents.ts';
 import { LogRecorder } from './support/server.ts';
@@ -52,7 +52,7 @@ for (const scenario of [
   const { standing, quota } = scenario;
   await test(`open registration with ${standing} standing${quota ? ' and a quota refusal' : ''} completes the welcome note once`, async (t) => {
     const database = await createDisposableDatabase();
-    const directory = await mkdtemp(join(tmpdir(), 'notesapp-welcome-'));
+    const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-welcome-'));
     const session = await openSession(database.migrationUrl);
     let app: Awaited<ReturnType<typeof createApp>> | undefined;
     t.after(async () => {

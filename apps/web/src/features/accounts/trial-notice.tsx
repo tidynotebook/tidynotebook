@@ -1,4 +1,4 @@
-import { Inline, Button, Notice } from '@notesapp/ui';
+import { Inline, Button, Notice } from '@tidynotebook/ui';
 import type { ReactNode } from 'react';
 
 import { useSession } from '../../app.tsx';

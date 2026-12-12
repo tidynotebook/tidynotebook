@@ -2,8 +2,8 @@ import {
   createReadableCache,
   readableCacheSize,
   searchLocal,
-} from '@notesapp/sync';
-import type { LocalSearchFile } from '@notesapp/sync';
+} from '@tidynotebook/sync';
+import type { LocalSearchFile } from '@tidynotebook/sync';
 import type {
   DeviceSearchMessage,
   DeviceSearchOutput,

@@ -8,7 +8,7 @@ import {
   findOperation,
   responseValidator,
   type OperationId,
-} from '@notesapp/api-contract';
+} from '@tidynotebook/api-contract';
 import {
   createMcpTools,
   runTool,

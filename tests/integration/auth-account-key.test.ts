@@ -12,8 +12,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { defaultAccountLimitBytes } from '@notesapp/core';
-import { createAuth, loadServerConfig } from '@notesapp/server';
+import { defaultAccountLimitBytes } from '@tidynotebook/core';
+import { createAuth, loadServerConfig } from '@tidynotebook/server';
 import {
   authRole,
   createDocumentService,
@@ -25,7 +25,7 @@ import {
   testAuthPassword,
   testRuntimePassword,
   withCredentials,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import { openSession, testServerUrl } from './support/database.ts';
 import {
   migrationsBefore,
@@ -36,7 +36,7 @@ import {
 const serverUrl = testServerUrl();
 const name = `notesapp_test_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
 const migrationUrl = await createTestDatabase(serverUrl, name);
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-account-key-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-account-key-'));
 const earlier = await migrationsBefore('0021_auth_account_provider_key');
 const run = {
   documents: createDocumentService(),

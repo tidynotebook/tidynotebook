@@ -28,15 +28,15 @@ import {
   getSyncProtocol,
   listWorkspaces,
   syncNoticesProtocol,
-} from '@notesapp/api-client';
-import { createApp, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import { createApp, loadServerConfig } from '@tidynotebook/server';
 import {
   listenerTimerSchedule,
   openSyncListener,
   syncListenerName,
   type ListenerSchedule,
-} from '@notesapp/storage-server';
-import { openLocalStore } from '@notesapp/storage-browser';
+} from '@tidynotebook/storage-server';
+import { openLocalStore } from '@tidynotebook/storage-browser';
 import {
   createLeaseKeeper,
   createNote,
@@ -46,7 +46,7 @@ import {
   timerSchedule,
   type Draft,
   type LocalStore,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 import { firstSave } from './support/documents.ts';
 import { socketClassWith } from './support/notices.ts';
@@ -73,7 +73,9 @@ async function waitFor(
 
 const origin = 'http://127.0.0.1';
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-notices-device-'));
+const storageRoot = await mkdtemp(
+  join(tmpdir(), 'tidynotebook-notices-device-'),
+);
 const config = loadServerConfig({
   TIDYNOTEBOOK_ORIGIN: origin,
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
@@ -162,7 +164,7 @@ async function startDevice(label: string): Promise<Device> {
   const store = await openLocalStore('https://notes.test', {
     indexedDB: new IDBFactory(),
     IDBKeyRange: FakeKeyRange,
-    databaseName: `notesapp-notices-${label}`,
+    databaseName: `tidynotebook-notices-${label}`,
     deviceId: `device-${label}`,
   });
   const keeper = createLeaseKeeper(store, { ownerId: label, ttlMs: 30_000 });
@@ -466,7 +468,7 @@ await test('an old client with no coordinator still syncs by polling', async () 
   const old = await openLocalStore('https://notes.test', {
     indexedDB: new IDBFactory(),
     IDBKeyRange: FakeKeyRange,
-    databaseName: 'notesapp-notices-old-client',
+    databaseName: 'tidynotebook-notices-old-client',
     deviceId: 'device-old',
   });
   // The engine of a release before the stream: its own lease and a poll.

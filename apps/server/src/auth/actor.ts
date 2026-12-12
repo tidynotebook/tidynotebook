@@ -16,25 +16,25 @@ import {
   isInvitationOrMembershipPath,
   type OperationEntry,
   type OperationId,
-} from '@notesapp/api-contract';
+} from '@tidynotebook/api-contract';
 import type { FastifyRequest } from 'fastify';
 import type {
   Actor,
   ConsentVersions,
   ControlStanding,
   LegalDocuments,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   consentPendingKeeps,
   consentRequired,
   lockedAccountKeeps,
   sessionGrants,
   verifyActor,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type {
   IdentityStoreHandle,
   OAuthTokenIdentity,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import type { IdentityResolver } from '../plugins/register.ts';
 import {
   AccountLockedError,
@@ -52,7 +52,7 @@ import {
 import {
   rethrowAuthError,
   toRequestHeaders,
-  type NotesappAuth,
+  type TidyNotebookAuth,
 } from './better-auth.ts';
 import { isApiKeySecret } from './api-key-secrets.ts';
 import { secretDigest } from './publication-secrets.ts';
@@ -211,7 +211,7 @@ export type OperatorAccess = {
 
 /** What the identity adapter needs from the composition. */
 export type IdentityDependencies = {
-  readonly auth: NotesappAuth;
+  readonly auth: TidyNotebookAuth;
   readonly identity: IdentityStoreHandle;
   /** The served origins of the deployment, from `config.servedOrigins`. */
   readonly servedOrigins: readonly ServedOrigin[];

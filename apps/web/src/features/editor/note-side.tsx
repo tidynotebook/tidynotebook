@@ -1,7 +1,7 @@
 /** The note outline and inbound links share one side region. */
 import type { ReactNode } from 'react';
-import type { LocalStore } from '@notesapp/sync';
-import { FrameSide, Inset, Panel, CollapsibleSection } from '@notesapp/ui';
+import type { LocalStore } from '@tidynotebook/sync';
+import { FrameSide, Inset, Panel, CollapsibleSection } from '@tidynotebook/ui';
 import { OutlinePanel } from './outline.tsx';
 import { Backlinks } from './backlinks.tsx';
 import { NoteWordCount } from './note-word-count.tsx';

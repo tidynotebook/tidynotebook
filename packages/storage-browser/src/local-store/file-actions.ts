@@ -13,14 +13,14 @@
  * whole set is written or nothing is.
  */
 import { deletionSave } from './documents.ts';
-import { contentDigest } from '@notesapp/core';
-import type { ChangesetInput } from '@notesapp/core';
+import { contentDigest } from '@tidynotebook/core';
+import type { ChangesetInput } from '@tidynotebook/core';
 import {
   LocalStorageError,
   type FileMove,
   type LocalStore,
   type QueueEntry,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import { guard, type CheckpointRow, type FileRow } from '../database.ts';
 import { validateAcceptedFile, validateCheckpoint } from '../migrations.ts';
 import {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { registerHooks } from 'node:module';
-import type { LocalChange, LocalSearchFile } from '@notesapp/sync';
+import type { LocalChange, LocalSearchFile } from '@tidynotebook/sync';
 import type { DeviceNotes } from '../../apps/web/dist/shell/device-search.js';
 import { caches } from './support/device-search-local-fixture.ts';
 import { workers } from './support/device-search-worker-fixture.ts';

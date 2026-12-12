@@ -13,7 +13,7 @@
  * because only the document package reads them, and applies the answer in
  * the transaction that accepts or parks the later save.
  */
-import type { ChangesetInput, RevisionInput } from '@notesapp/core';
+import type { ChangesetInput, RevisionInput } from '@tidynotebook/core';
 import type { QueueEntry } from './local-port.ts';
 
 /** The complete observed state of one save, with its generation. */

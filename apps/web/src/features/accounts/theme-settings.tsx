@@ -22,7 +22,7 @@ import {
   UploadIcon,
   type AppearanceChoice,
   type ThemeFamily,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 /**
  * The appearance of Appearance and editor in Settings (records 0143 and
@@ -44,7 +44,7 @@ import {
  * The label carries the focus outline because the radio is visually hidden.
  */
 import { useRef, useState, type ReactNode } from 'react';
-import { deleteTheme, importTheme } from '@notesapp/api-client';
+import { deleteTheme, importTheme } from '@tidynotebook/api-client';
 
 import { actionIcon } from '../../shell/action-icons.tsx';
 import { deleteForGoodLabel, deleteGlyph } from '../../lib/delete-label.ts';

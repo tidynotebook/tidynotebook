@@ -1,4 +1,4 @@
-import { classifyUrl } from '@notesapp/markdown';
+import { classifyUrl } from '@tidynotebook/markdown';
 import { DraftFlushCancelled } from './draft-flush.ts';
 
 export const protocolSaveTimeoutMs = 5000;

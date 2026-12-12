@@ -230,8 +230,8 @@ export async function buildWorker(
     root: directory,
     logLevel: 'warn',
     define: {
-      __NOTESAPP_PRECACHE__: JSON.stringify(precache.urls),
-      __NOTESAPP_APP_CACHE__: JSON.stringify(precache.cacheName),
+      __TIDYNOTEBOOK_PRECACHE__: JSON.stringify(precache.urls),
+      __TIDYNOTEBOOK_APP_CACHE__: JSON.stringify(precache.cacheName),
     },
     build: {
       write: false,
@@ -251,7 +251,7 @@ export async function buildWorker(
   if (chunks.length !== 1 || first === undefined)
     throw new Error('The worker must build to exactly one classic script.');
   const code = first.code;
-  if (code.includes('__NOTESAPP_PRECACHE__'))
+  if (code.includes('__TIDYNOTEBOOK_PRECACHE__'))
     throw new Error('The worker did not receive the addresses of this build.');
   if (!code.includes(precache.cacheName))
     throw new Error('The worker did not receive the name of its cache.');
@@ -275,7 +275,7 @@ export function precacheWorker(): Plugin {
   let root = '';
   let publicDirectory = '';
   return {
-    name: 'notesapp-precache-worker',
+    name: 'tidynotebook-precache-worker',
     apply: 'build',
     configResolved(config): void {
       root = config.root;

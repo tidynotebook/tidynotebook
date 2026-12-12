@@ -5,7 +5,7 @@ import {
   parseCalendarDate,
   resolveTaskTime,
   type TaskDue,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 
 const shortDay = new Intl.DateTimeFormat('en-GB', {
   weekday: 'short',

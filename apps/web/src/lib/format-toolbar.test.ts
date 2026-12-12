@@ -5,7 +5,7 @@ import {
   formatActions,
   plainTextContext,
   type FormatContext,
-} from '@notesapp/editor';
+} from '@tidynotebook/editor';
 import { actionIconNames } from './palette-items.ts';
 import {
   formatPaletteRows,

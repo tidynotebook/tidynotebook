@@ -4,7 +4,7 @@ import { dateOfInstant } from './daily-note.ts';
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { weekdayOf } from '@notesapp/core';
+import { weekdayOf } from '@tidynotebook/core';
 import {
   dateAfterKey,
   dayName,

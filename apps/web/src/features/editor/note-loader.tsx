@@ -6,7 +6,7 @@ import {
   Notice,
   PageHeader,
   PageRegion,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 /**
  * The read that puts one note on the screen, and the states that are not one.
  *
@@ -37,14 +37,14 @@ import {
   type ReactNode,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { getFile, listDeletedFiles } from '@notesapp/api-client';
-import type { LocalFileSummary, LocalStore } from '@notesapp/sync';
-import type { LinkTarget } from '@notesapp/editor';
+import { getFile, listDeletedFiles } from '@tidynotebook/api-client';
+import type { LocalFileSummary, LocalStore } from '@tidynotebook/sync';
+import type { LinkTarget } from '@tidynotebook/editor';
 import {
   classifyUrl,
   wikiLinkResolver,
   wikiNotePath,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 
 import { problemMessage, useWorkspace } from '../../app.tsx';
 import {

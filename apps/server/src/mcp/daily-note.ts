@@ -3,7 +3,7 @@ import {
   dailyNotePath,
   newNoteTemplateText,
   parseCalendarDate,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type { ContractCall } from './registry.ts';
 import {
   noteIdentity,

@@ -18,7 +18,7 @@ import {
 } from 'react';
 import { createAttachmentLoader } from '../../lib/attachment-content.ts';
 import { createCoalescedRead } from '../../lib/coalesced-read.ts';
-import type { LocalStore } from '@notesapp/sync';
+import type { LocalStore } from '@tidynotebook/sync';
 import { createAttachmentReader } from './attachment-reader.ts';
 
 /** Attachment revision references in stored Markdown. */

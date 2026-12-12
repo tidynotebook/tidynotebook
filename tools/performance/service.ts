@@ -22,7 +22,7 @@ import {
   type ChangesetInput,
   type RevisionInput,
   type Role,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   createDocumentService,
   createTestDatabase,
@@ -38,7 +38,7 @@ import {
   testDatabaseUrl,
   testRuntimePassword,
   withCredentials,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   corpusBatch,
   corpusNote,

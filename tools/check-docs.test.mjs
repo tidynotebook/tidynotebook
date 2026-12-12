@@ -34,7 +34,7 @@ const baseline = {
  * @returns {{ status: number; output: string }}
  */
 function check(overrides) {
-  const directory = mkdtempSync(join(tmpdir(), 'notesapp-docs-'));
+  const directory = mkdtempSync(join(tmpdir(), 'tidynotebook-docs-'));
   try {
     for (const [name, content] of Object.entries({
       ...baseline,
@@ -268,7 +268,7 @@ await test('both required root files must exist and keep valid links', () => {
 });
 
 await test('missing and empty docs trees fail', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'notesapp-docs-empty-'));
+  const directory = mkdtempSync(join(tmpdir(), 'tidynotebook-docs-empty-'));
   try {
     for (const path of ['README.md', 'CONTRIBUTING.md'])
       writeFileSync(join(directory, path), '# Root\n');
@@ -306,7 +306,7 @@ await test('a guide page starts with its task and names the product', () => {
     'Clone it into notesapp, then set `TIDYNOTEBOOK_ORIGIN`.',
     '',
     '```sh',
-    'docker exec notesapp-postgres-1 psql',
+    'docker exec tidynotebook-postgres-1 psql',
     '```',
   ].join('\n');
   assert.deepEqual(

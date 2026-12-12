@@ -28,7 +28,7 @@ import type {
   WorkspaceTransaction,
   WelcomeNoteStore,
   WelcomeNoteTransaction,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { runSyncCleanup } from '../snapshots.ts';
 import {
   isDatabaseUnavailable,

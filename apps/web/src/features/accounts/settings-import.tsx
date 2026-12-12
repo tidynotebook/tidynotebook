@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { Notice } from '@notesapp/ui';
+import { Notice } from '@tidynotebook/ui';
 import { useRequestSync } from '../../app.tsx';
 import { importResultSentence } from '../../lib/import-result.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';

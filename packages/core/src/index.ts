@@ -1,5 +1,5 @@
 /**
- * Public entry point of the notesapp domain core.
+ * Public entry point of the Tidy Notebook domain core.
  *
  * This package holds the rules that both runtimes share: the role and action
  * matrix, path rules, revision graph rules, and the storage ports that the

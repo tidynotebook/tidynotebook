@@ -1,5 +1,5 @@
 {
-  "name": "@notesapp/api-contract",
+  "name": "@tidynotebook/api-contract",
   "version": "0.0.0",
   "private": true,
   "license": "AGPL-3.0-only",

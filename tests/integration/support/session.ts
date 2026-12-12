@@ -11,7 +11,7 @@
  * a session cookie arrived. No body and no cookie value is printed.
  */
 import process from 'node:process';
-import { signInWithPassword } from '@notesapp/api-client';
+import { signInWithPassword } from '@tidynotebook/api-client';
 
 /** The name of the session cookie of the server (`better-auth.ts`). */
 export const sessionCookieName = 'notesapp_session';

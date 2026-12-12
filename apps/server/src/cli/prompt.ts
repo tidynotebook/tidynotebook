@@ -10,7 +10,7 @@
 import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
-import { passwordBounds, passwordProblem } from '@notesapp/core';
+import { passwordBounds, passwordProblem } from '@tidynotebook/core';
 
 /** Where a command may read a secret from. */
 export type SecretSource = {
@@ -89,7 +89,7 @@ export function readArgument(
 }
 
 /**
- * Refuses a new password outside the one policy of `@notesapp/core`, with a
+ * Refuses a new password outside the one policy of `@tidynotebook/core`, with a
  * message that names the rule (record 0116).
  */
 export function assertNewPassword(password: string): void {

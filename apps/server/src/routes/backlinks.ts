@@ -7,7 +7,7 @@ import {
   maxBacklinkPageSize,
   normalizePath,
   type WorkspaceStore,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { requireActor } from '../auth/actor.ts';
 import { RequestContractError, unwrapDomain } from '../plugins/problem.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';

@@ -5,7 +5,7 @@ import {
   createDocumentService,
   openNotificationWork,
   runMigrations,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   openSession,

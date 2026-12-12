@@ -37,12 +37,12 @@ await test('the files are PNGs with distinct lowercase names', () => {
 
 await test('the repository comes from an HTTPS or an SSH remote', () => {
   for (const url of [
-    'https://github.com/bkhanale/notesapp.git',
-    'https://github.com/bkhanale/notesapp',
-    'git@github.com:bkhanale/notesapp.git',
-    'ssh://git@github.com/bkhanale/notesapp.git',
+    'https://github.com/tidynotebook/tidynotebook.git',
+    'https://github.com/tidynotebook/tidynotebook',
+    'git@github.com:tidynotebook/tidynotebook.git',
+    'ssh://git@github.com/tidynotebook/tidynotebook.git',
   ])
-    assert.equal(githubRepository(url), 'bkhanale/notesapp');
+    assert.equal(githubRepository(url), 'tidynotebook/tidynotebook');
   assert.throws(
     () => githubRepository('https://gitlab.com/a/b.git'),
     /not a GitHub/,

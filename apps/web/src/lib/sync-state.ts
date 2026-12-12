@@ -17,8 +17,8 @@ import {
   transportFailedCode,
   type QueueState,
   type SyncNotice,
-} from '@notesapp/sync';
-import { productName } from '@notesapp/core';
+} from '@tidynotebook/sync';
+import { productName } from '@tidynotebook/core';
 
 /** Where sync stands right now. */
 export type SyncState =
@@ -209,7 +209,7 @@ export const syncLineBudget = 48;
  * of one line of `text-body`, so it stays beside the first line when the
  * sentence takes two.
  */
-export { syncStatusClassNames } from '@notesapp/ui';
+export { syncStatusClassNames } from '@tidynotebook/ui';
 
 /**
  * Whether a state only reports how far the queue got.

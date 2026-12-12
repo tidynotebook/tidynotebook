@@ -1,4 +1,4 @@
-import type { ApiKeyRecord } from '@notesapp/core';
+import type { ApiKeyRecord } from '@tidynotebook/core';
 
 /** Public columns of a key. SQL never answers its digest. */
 export type ApiKeyRow = {

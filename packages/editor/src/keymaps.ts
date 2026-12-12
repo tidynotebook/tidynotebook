@@ -33,7 +33,7 @@ import { EditorView, type Command, type KeyBinding } from '@codemirror/view';
 import {
   closingDisplayMathFence,
   openingDisplayMathFence,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 import { editingTransaction } from './commands.ts';
 import {
   addColumnEdit,

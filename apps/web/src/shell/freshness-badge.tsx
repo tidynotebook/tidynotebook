@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Inline } from '@notesapp/ui';
+import { Inline } from '@tidynotebook/ui';
 import { useFreshness } from '../app.tsx';
 import { freshnessLine, freshnessPhoneLine } from '../lib/freshness.ts';
 import { relativeTime } from '../lib/relative-time.ts';

@@ -7,7 +7,7 @@ import {
   FolderIcon,
   TaskListIcon,
   LinkIcon,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 /**
  * The view bar of the sidebar (record 0105).
  *

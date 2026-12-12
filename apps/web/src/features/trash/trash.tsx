@@ -9,8 +9,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { restoreFile } from '@notesapp/api-client';
-import { generateUUID } from '@notesapp/core';
+import { restoreFile } from '@tidynotebook/api-client';
+import { generateUUID } from '@tidynotebook/core';
 
 import { problemMessage } from '../../app.tsx';
 

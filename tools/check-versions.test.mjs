@@ -35,7 +35,7 @@ const codegenTypeScript = '6.0.3';
  */
 function manifest(name, devDependencies) {
   return JSON.stringify({
-    name: `@notesapp/${name}`,
+    name: `@tidynotebook/${name}`,
     private: true,
     devDependencies,
   });
@@ -148,7 +148,7 @@ const baseline = {
  * @returns {{ status: number; output: string }}
  */
 function check(overrides) {
-  const directory = mkdtempSync(join(tmpdir(), 'notesapp-versions-'));
+  const directory = mkdtempSync(join(tmpdir(), 'tidynotebook-versions-'));
   try {
     for (const [name, content] of Object.entries({
       ...baseline,
@@ -251,9 +251,9 @@ await test('the code generator keeps its own compiler through the catalog', () =
 await test('a workspace link still needs the workspace protocol', () => {
   const result = check({
     'packages/core/package.json': JSON.stringify({
-      name: '@notesapp/core',
+      name: '@tidynotebook/core',
       private: true,
-      dependencies: { '@notesapp/markdown': 'catalog:' },
+      dependencies: { '@tidynotebook/markdown': 'catalog:' },
       devDependencies: { typescript: 'catalog:toolchain' },
     }),
   });

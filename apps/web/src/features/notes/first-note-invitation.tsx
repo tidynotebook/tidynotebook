@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import type { LocalStore } from '@notesapp/sync';
-import { Button, EmptyState, FileTextIcon, Inline, Notice } from '@notesapp/ui';
+import type { LocalStore } from '@tidynotebook/sync';
+import {
+  Button,
+  EmptyState,
+  FileTextIcon,
+  Inline,
+  Notice,
+} from '@tidynotebook/ui';
 import { useWorkspace } from '../../app.tsx';
 import { hasOnlyWelcomeNote } from '../../lib/first-note.ts';
 import { useFiles } from '../../shell/files.tsx';

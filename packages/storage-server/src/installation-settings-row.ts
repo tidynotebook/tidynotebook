@@ -10,8 +10,8 @@ import type {
   StoredInstallationSettings,
   StoredLegalDocument,
   StoredMailSettings,
-} from '@notesapp/core';
-import { mailSecurities, OperationalError } from '@notesapp/core';
+} from '@tidynotebook/core';
+import { mailSecurities, OperationalError } from '@tidynotebook/core';
 
 /** One row of the settings function, as the driver answers it. */
 export type InstallationSettingsRow = {

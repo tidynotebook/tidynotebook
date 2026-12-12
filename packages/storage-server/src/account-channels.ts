@@ -3,7 +3,7 @@ import type {
   AccountChannels,
   NotificationChannel,
   ChannelConfig,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 
 type ChannelRow = {
   id: string;

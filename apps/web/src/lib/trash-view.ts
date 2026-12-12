@@ -5,7 +5,7 @@
  * The local statement keeps an offline deletion visible, and the server
  * statement wins when both sources know the note.
  */
-import { pageListClassName } from '@notesapp/ui';
+import { pageListClassName } from '@tidynotebook/ui';
 
 /** One deleted note as the Trash screen shows it. */
 export type TrashItem = {

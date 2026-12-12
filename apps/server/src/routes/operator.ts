@@ -4,7 +4,7 @@
  * A service of the operator reaches these operations with the operator token
  * and no session. The identity hook has checked the token before a handler
  * runs, so a handler maps validated input to one use case of
- * `@notesapp/core` and maps the result back.
+ * `@tidynotebook/core` and maps the result back.
  */
 import type { FastifyRequest } from 'fastify';
 import {
@@ -22,7 +22,7 @@ import {
   setOperatorHostedPlan,
   type OperatorAccountRecord,
   type OperatorStore,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type { Analytics } from '../analytics/recorder.ts';
 import { secretDigest } from '../auth/publication-secrets.ts';
 import { recordTrialEnded } from '../analytics/trial-end.ts';

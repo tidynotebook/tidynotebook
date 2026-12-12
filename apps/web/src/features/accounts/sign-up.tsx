@@ -1,6 +1,6 @@
 import { hasEmailProblem } from '../../lib/email-problem.ts';
 import { useAuthValidationFocus } from './auth-validation-focus.ts';
-import { normalizeEmail } from '@notesapp/core';
+import { normalizeEmail } from '@tidynotebook/core';
 import {
   ActionGroup,
   CheckboxStack,
@@ -13,7 +13,7 @@ import {
   LoadingState,
   Notice,
   TextField,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 /**
  * The pages of open registration (record 0114).
@@ -33,7 +33,7 @@ import {
   signUpAccount,
   verifyAddress,
   type GetSetupStatusResponse,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 
 import { problemMessage, useSession } from '../../app.tsx';
 import {

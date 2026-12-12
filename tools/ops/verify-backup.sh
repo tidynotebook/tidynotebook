@@ -7,7 +7,7 @@ KEY_FILE=""
 INSTALLATION_ID_FILE=""
 
 fail() {
-  printf 'notesapp backup verification: %s\n' "$1" >&2
+  printf 'Tidy Notebook backup verification: %s\n' "$1" >&2
   exit 1
 }
 

@@ -56,7 +56,7 @@ type SaveProbe = {
 
 declare global {
   interface Window {
-    notesappSaveProbe?: SaveProbe;
+    tidynotebookSaveProbe?: SaveProbe;
   }
 }
 
@@ -132,12 +132,12 @@ function installSaveProbe(): void {
     resources.disconnect();
     text.disconnect();
   };
-  window.notesappSaveProbe = probe;
+  window.tidynotebookSaveProbe = probe;
 }
 
 /** Starts a trial: the next word to wait for, and no answer yet. */
 function armSaveProbe(word: string): void {
-  const probe = window.notesappSaveProbe;
+  const probe = window.tidynotebookSaveProbe;
   if (probe === undefined) throw new Error('The save probe is missing.');
   probe.word = word;
   probe.wordSeenAt = null;
@@ -151,7 +151,7 @@ function readSaveProbe(): {
   readonly changesets: readonly { start: number; end: number }[];
   readonly wordSeenAt: number | null;
 } {
-  const probe = window.notesappSaveProbe;
+  const probe = window.tidynotebookSaveProbe;
   if (probe === undefined) throw new Error('The save probe is missing.');
   // The editor draws only the lines near its viewport. A screen that read
   // the note again starts at the top, so the probe keeps the end in view,

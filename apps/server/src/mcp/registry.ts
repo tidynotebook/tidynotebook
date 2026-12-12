@@ -3,8 +3,8 @@ import {
   findOperation,
   isInvitationOrMembershipPath,
   type OperationId,
-} from '@notesapp/api-contract';
-import type { AccountPlanFeature, OAuthAreaScope } from '@notesapp/core';
+} from '@tidynotebook/api-contract';
+import type { AccountPlanFeature, OAuthAreaScope } from '@tidynotebook/core';
 import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
 import { taskTools } from './task-tools.ts';
 import { listChanges } from './change-tools.ts';

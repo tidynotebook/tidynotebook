@@ -133,8 +133,8 @@ await test('the built worker is one classic script that holds its precache', asy
   assert.doesNotMatch(worker.code, /(?:^|\n)\s*(?:import|export)[\s{'"(]/);
   assert.ok(worker.code.includes(precache.cacheName));
   assert.ok(worker.code.includes('/index.html'));
-  assert.ok(!worker.code.includes('__NOTESAPP_PRECACHE__'));
-  assert.ok(!worker.code.includes('__NOTESAPP_APP_CACHE__'));
+  assert.ok(!worker.code.includes('__TIDYNOTEBOOK_PRECACHE__'));
+  assert.ok(!worker.code.includes('__TIDYNOTEBOOK_APP_CACHE__'));
 });
 
 await test('root icon fallbacks are never precached', () => {

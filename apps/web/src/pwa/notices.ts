@@ -2,11 +2,11 @@ import {
   encodeSyncNoticesMessage,
   type SyncNoticesClientMessage,
   type SyncNoticesServerMessage,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 /**
  * The sync notices of one tab and one account (records 0124, 0130).
  *
- * This module joins the parts of `@notesapp/sync` for the browser. The lease
+ * This module joins the parts of `@tidynotebook/sync` for the browser. The lease
  * keeper holds the sender lease for the tab. Tabs share their open workspace
  * so the lease holder can run the sync engines for them. Each tab has its own
  * stream for live edits and presence. The coordinator turns notices into
@@ -29,7 +29,7 @@ import {
   type LeaseStore,
   type NoticeCoordinator,
   type Schedule,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 
 type CreateTabNoticeStream =
   typeof import('./notice-stream.ts').createTabNoticeStream;

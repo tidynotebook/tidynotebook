@@ -1,5 +1,5 @@
 {
-  "name": "@notesapp/sdk-codegen",
+  "name": "@tidynotebook/sdk-codegen",
   "version": "0.0.0",
   "private": true,
   "license": "AGPL-3.0-only",
@@ -20,6 +20,6 @@
     "@redocly/cli": "2.88.0",
     "@types/node": "catalog:",
     "typescript": "catalog:codegen",
-    "@notesapp/api-contract": "workspace:*"
+    "@tidynotebook/api-contract": "workspace:*"
   }
 }

@@ -25,12 +25,12 @@ import type {
   Actor,
   PasswordHasher,
   SecretDigest,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type {
   OwnedPublishedLink,
   PublishedLinkDraft,
   PublishedLinkStore,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import { requireActor } from '../auth/actor.ts';
 import { ForbiddenError, unwrapDomain } from '../plugins/problem.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';

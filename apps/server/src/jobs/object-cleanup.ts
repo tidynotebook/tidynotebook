@@ -23,7 +23,7 @@ import {
   type ObjectStore,
   type MultipartSession,
   type StaleObjectsRemoved,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 
 /** How often one process lists the store. */
 export const objectCleanupIntervalMs = 24 * 60 * 60 * 1000;

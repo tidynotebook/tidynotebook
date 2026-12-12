@@ -78,7 +78,7 @@ export async function checkRuntimeDependencies(entry) {
     const name = packageName(manifest.name);
     if (excluded(name))
       throw new Error(`An excluded runtime tool is installed: ${name}.`);
-    if (name.startsWith('@notesapp/') && (await present(join(path, 'src'))))
+    if (name.startsWith('@tidynotebook/') && (await present(join(path, 'src'))))
       throw new Error(`A runtime package ships its source directory: ${name}.`);
     packages.set(path, { name, manifest });
     await scan(join(path, 'node_modules'));

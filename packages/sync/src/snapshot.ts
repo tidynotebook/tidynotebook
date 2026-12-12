@@ -20,7 +20,7 @@ import {
   snapshotRevisionBatchSize,
   syncProtocolVersion,
   type FrozenTaskItem,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { routeNotFoundCode } from './protocol.ts';
 import { bytesOfBase64 } from './bytes.ts';
 import type { TaskQueueEntry } from './task-queue.ts';

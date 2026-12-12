@@ -12,7 +12,7 @@
  * With no script, a reader reads the source of each diagram and each code
  * block with its language.
  */
-import { observeInlineMathScroll, trackFocusInput } from '@notesapp/ui';
+import { observeInlineMathScroll, trackFocusInput } from '@tidynotebook/ui';
 import { startCodeCopy } from './code-copy.ts';
 import { startDiagrams } from './diagrams.ts';
 

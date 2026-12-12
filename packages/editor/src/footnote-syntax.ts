@@ -5,7 +5,7 @@
  * tables, task items, strikethrough and autolinks, but no footnote. remark
  * reads GFM footnotes, so the published page drew a footnote where the
  * editor showed `[^n]` text and read a definition as a link reference. This
- * extension adds both with the label rule of `@notesapp/markdown`:
+ * extension adds both with the label rule of `@tidynotebook/markdown`:
  *
  * - A definition is a container block. It starts with `[^label]:` under four
  *   columns of indentation, and the blank lines, the lines indented four
@@ -17,7 +17,7 @@
  * whole note, so the live preview answers it from the tree and not this
  * parser, which reads one line at a time.
  */
-import { footnoteLabelEnd, footnoteLabelOpen } from '@notesapp/markdown';
+import { footnoteLabelEnd, footnoteLabelOpen } from '@tidynotebook/markdown';
 import { tags } from '@lezer/highlight';
 import type {
   BlockContext,

@@ -32,13 +32,13 @@ import {
   type TaskDirectoryMember,
   type RecoveryRecord,
   type StagedSnapshot,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import type {
   ChangesetInput,
   Task,
   TaskCompletion,
   FrozenTaskItem,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 
 /**
  * The stored form of one working copy.
@@ -605,7 +605,11 @@ export const tableNames: readonly string[] = [
   'reviews',
 ];
 
-/** The default database name. Tests pass their own to stay isolated. */
+/**
+ * The default database name. Tests pass their own to stay isolated. It keeps
+ * the old code name, because the browsers of existing users hold their
+ * offline notes in this database.
+ */
 export const defaultDatabaseName = 'notesapp';
 
 /** What an opened database offers. */

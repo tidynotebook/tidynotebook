@@ -10,11 +10,11 @@
  * stored value, so the rules are tested without a browser. `app.tsx` owns the
  * browser storage and the state.
  */
-import type { Workspace, WorkspaceIcon } from '@notesapp/api-client';
+import type { Workspace, WorkspaceIcon } from '@tidynotebook/api-client';
 import {
   isWorkspaceIconColor,
   workspaceIconTextMaximumLength,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 
 /** The local settings key of the chosen workspace of one account. */
 export function workspaceChoiceKey(accountId: string): string {

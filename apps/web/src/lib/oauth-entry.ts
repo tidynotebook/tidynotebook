@@ -1,4 +1,4 @@
-import { productName } from '@notesapp/core';
+import { productName } from '@tidynotebook/core';
 
 export const oauthConsentRoute = '/oauth/consent';
 export const oauthSignInRoute = '/oauth/sign-in';

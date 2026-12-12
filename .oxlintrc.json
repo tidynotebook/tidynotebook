@@ -31,7 +31,7 @@
           {
             "paths": [
               {
-                "name": "@notesapp/storage-server",
+                "name": "@tidynotebook/storage-server",
                 "importNames": ["openPool"],
                 "message": "Use the storage-server port for database access."
               }

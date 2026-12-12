@@ -1,4 +1,4 @@
-import type { Task } from '@notesapp/core';
+import type { Task } from '@tidynotebook/core';
 
 export const completionPauseMs = 500;
 const rowExitMs = 200;

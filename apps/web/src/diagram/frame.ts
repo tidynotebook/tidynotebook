@@ -22,7 +22,7 @@
  * The built frame document contains the diagram engine. The parent side of
  * this module holds no diagram library.
  */
-import { generateUUID } from '@notesapp/core';
+import { generateUUID } from '@tidynotebook/core';
 
 /** The palette name the frame renders with. */
 export type DiagramTheme = 'light' | 'dark';

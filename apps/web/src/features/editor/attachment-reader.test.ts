@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { extractAttachmentRefs } from '@notesapp/markdown';
-import type { LocalFileSummary } from '@notesapp/sync';
+import { extractAttachmentRefs } from '@tidynotebook/markdown';
+import type { LocalFileSummary } from '@tidynotebook/sync';
 import { createAttachmentReader, type OwnedUrl } from './attachment-reader.ts';
 
 const notePath = 'one.md';

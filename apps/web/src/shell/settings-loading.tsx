@@ -1,1 +1,1 @@
-export { SettingsLoading as default } from '@notesapp/ui';
+export { SettingsLoading as default } from '@tidynotebook/ui';

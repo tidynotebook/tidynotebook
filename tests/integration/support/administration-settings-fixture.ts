@@ -1,6 +1,6 @@
 /** Read fixtures for the Settings frame. Real mutation coverage uses the test services. */
-import type { AccountSummary, Installation } from '@notesapp/api-client';
-export * from '@notesapp/api-client';
+import type { AccountSummary, Installation } from '@tidynotebook/api-client';
+export * from '@tidynotebook/api-client';
 export const adminWrites: string[] = [];
 const installation: Installation = {
   registrationPolicy: 'invitation',

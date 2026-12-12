@@ -19,7 +19,7 @@ import {
   themeProperties,
   type Theme,
   type ThemeFamily,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 /** One variant as the script receives it: its identifier and its values. */
 export type InlineThemeVariant = {

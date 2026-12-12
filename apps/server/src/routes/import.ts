@@ -2,7 +2,7 @@
  * Import of one portable workspace tree from a ZIP archive.
  *
  * An import takes every archive that an export writes (issue 243). Both read
- * `maxArchiveEntries` and `maxArchiveBytes` of `@notesapp/core`, which are the
+ * `maxArchiveEntries` and `maxArchiveBytes` of `@tidynotebook/core`, which are the
  * bounds of the zip format, so an archive of the largest export is an archive
  * of the largest import.
  *
@@ -13,7 +13,7 @@
  * the upload lives in the store and its key names the workspace, the account
  * and the import. The upload keeps the size that its start declared, and
  * each part and the completion keep to it, by `importPartSize` and
- * `importPartsProblem` of `@notesapp/core`, so the parts never hold more
+ * `importPartsProblem` of `@tidynotebook/core`, so the parts never hold more
  * than the start checked.
  *
  * Such an archive does not fit in memory, so the completion keeps it in a file
@@ -80,8 +80,8 @@ import {
   type AttachmentMediaType,
   type ChangesetInput,
   type WorkspaceStore,
-} from '@notesapp/core';
-import { markdownLimits, parseMarkdown } from '@notesapp/markdown';
+} from '@tidynotebook/core';
+import { markdownLimits, parseMarkdown } from '@tidynotebook/markdown';
 import {
   accountImportPrefix,
   ArchiveCommitUnknownError,
@@ -100,7 +100,7 @@ import {
   type ArchiveDelete,
   type ObjectStore,
   WorkspaceUnavailableError,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import { requireActor } from '../auth/actor.ts';
 import { inspectImage } from '../jobs/inspect-image.ts';
 import {
@@ -152,7 +152,7 @@ import {
   type ArchiveEntry,
   type ArchiveSource,
 } from './unzip.ts';
-import type { ImportCleanupStep } from '@notesapp/logging';
+import type { ImportCleanupStep } from '@tidynotebook/logging';
 import { createServerLogger } from '../logging.ts';
 
 /** Writes one failed cleanup step of an import as a typed record. */

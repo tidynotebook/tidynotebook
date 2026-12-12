@@ -15,14 +15,14 @@
  * together never both count the same room.
  */
 import { randomUUID } from 'node:crypto';
-import type { ArchiveJobFence } from '@notesapp/core';
+import type { ArchiveJobFence } from '@tidynotebook/core';
 import type { FastifyReply } from 'fastify';
 import {
   CoordinationLockTimeoutError,
   type ArchiveBackendUnconfirmedError,
   type ArchiveDelete,
   type CoordinationHandle,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   ArchiveJobLeaseLostError,
   ArchiveJobRefusedError,

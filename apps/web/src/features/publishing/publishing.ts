@@ -6,7 +6,7 @@
  * therefore has no unit test. The two components hold state, markup, and the
  * calls to the generated operations, and nothing else.
  *
- * The scope rule is not repeated here. `isNoteInScope` of `@notesapp/core` is
+ * The scope rule is not repeated here. `isNoteInScope` of `@tidynotebook/core` is
  * the one rule that decides what a folder link opens, and the count that the
  * folder dialog states reads that same rule, so the sentence a person confirms
  * and the notes the server later serves cannot disagree.
@@ -24,7 +24,7 @@ import {
   isNoteInScope,
   maxPublishedLinksPerWorkspace,
   type PublicationScope,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { problemSentence } from '../../lib/problem-text.ts';
 import { readerPathPrefix } from '../../lib/reader-path.ts';
 import { displayNoteName } from '../../lib/note-name.ts';

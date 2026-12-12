@@ -12,7 +12,7 @@
  */
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import type { LocalStore } from '@notesapp/sync';
+import type { LocalStore } from '@tidynotebook/sync';
 import { displayNoteName } from '../../lib/note-name.ts';
 
 type CreationScope = { readonly workspaceId: string; active: boolean };

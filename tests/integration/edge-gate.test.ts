@@ -18,11 +18,11 @@ import {
   listenOperator,
   loadServerConfig,
   withToolDelegation,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import { createDisposableDatabase } from './support/database.ts';
 
 const database = await createDisposableDatabase();
-const directory = await mkdtemp(join(tmpdir(), 'notesapp-edge-gate-test-'));
+const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-edge-gate-test-'));
 const secret = `edge-${randomUUID()}-${randomUUID()}`;
 const nextSecret = `edge-${randomUUID()}-${randomUUID()}`;
 const operatorToken = `operator-${randomUUID()}-${randomUUID()}`;

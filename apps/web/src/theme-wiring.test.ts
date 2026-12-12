@@ -1,7 +1,7 @@
 /**
  * One palette source for the whole shell.
  *
- * The theme registry of `@notesapp/ui` is the only place a colour value may
+ * The theme registry of `@tidynotebook/ui` is the only place a colour value may
  * live (audit UI-48). The shell document, the installed manifest, and the
  * editor all derive from it, and each of those paths used to hold its own
  * copy of the palette. These tests fail as soon as one of them stops
@@ -11,7 +11,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { syntaxTokenNames } from '@notesapp/editor';
+import { syntaxTokenNames } from '@tidynotebook/editor';
 import {
   defaultThemeFamilyId,
   defaultThemeFor,
@@ -21,7 +21,7 @@ import {
   themeFamilies,
   themeProperties,
   themes,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import {
   appIcons,
   iconSourceAddresses,

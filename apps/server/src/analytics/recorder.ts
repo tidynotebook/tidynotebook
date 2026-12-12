@@ -19,8 +19,8 @@ import {
   type AnalyticsPolicy,
   type AnalyticsProperties,
   type AnalyticsSource,
-} from '@notesapp/core';
-import type { Logger } from '@notesapp/logging';
+} from '@tidynotebook/core';
+import type { Logger } from '@tidynotebook/logging';
 import { pseudonymOf, stableEventId } from './pseudonym.ts';
 import { SinkError, type AnalyticsSink, type OutgoingEvent } from './sinks.ts';
 

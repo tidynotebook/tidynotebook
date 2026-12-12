@@ -12,8 +12,8 @@ import {
   type ReactNode,
 } from 'react';
 import { MemoryRouter } from 'react-router';
-import { openLocalStore } from '@notesapp/storage-browser';
-import type { LocalStore } from '@notesapp/sync';
+import { openLocalStore } from '@tidynotebook/storage-browser';
+import type { LocalStore } from '@tidynotebook/sync';
 
 // The toolbar Undo and Redo of the note screen, mounted as the app mounts
 // it: in StrictMode, through the loader, with typing through the editor DOM

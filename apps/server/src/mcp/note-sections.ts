@@ -1,4 +1,4 @@
-import { parseMarkdown, MarkdownLimitError } from '@notesapp/markdown';
+import { parseMarkdown, MarkdownLimitError } from '@tidynotebook/markdown';
 import { ToolFailure } from './read-support.ts';
 
 export const headingSchema = {

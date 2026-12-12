@@ -1,13 +1,13 @@
 import { memo, useRef, type RefObject } from 'react';
-import type { Task, TaskCompletion } from '@notesapp/core';
-import type { TaskDirectoryMember } from '@notesapp/sync';
+import type { Task, TaskCompletion } from '@tidynotebook/core';
+import type { TaskDirectoryMember } from '@tidynotebook/sync';
 import {
   Inline,
   Stack,
   rowClassName,
   taskRowActionsClassName,
   taskRowEndClassName,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { taskMemberName } from '../../lib/task-member-name.ts';
 import { TaskActionMenu } from './action-menu.tsx';
 import { TaskAvatar } from './task-avatar.tsx';

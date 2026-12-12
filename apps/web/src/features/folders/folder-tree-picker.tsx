@@ -6,7 +6,7 @@ import {
   FolderIcon,
   LoadingState,
   usePhonePicker,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 /**
  * The one folder choice of the application (issue 517, item 4).

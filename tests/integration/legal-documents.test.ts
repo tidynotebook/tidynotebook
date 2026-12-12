@@ -30,13 +30,13 @@ import {
   updateInstallation,
   updateProfile,
   verifyAddress,
-} from '@notesapp/api-client';
-import { leadingZeroBits, proofInput } from '@notesapp/core';
+} from '@tidynotebook/api-client';
+import { leadingZeroBits, proofInput } from '@tidynotebook/core';
 import {
   createApp,
   loadServerConfig,
   type MailMessage,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 
 function responseOf(response: Response | undefined): Response {
@@ -58,7 +58,7 @@ function cookieHeader(values: readonly string[]): string {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-legal-test-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-legal-test-'));
 
 /** The environment of a server that names one version of the terms. */
 function environment(termsVersion: string): Record<string, string | undefined> {
@@ -352,7 +352,7 @@ await test('an invited person accepts the documents, and the account keeps it', 
 });
 
 await test('the server serves a document from its file, and only that one', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'notesapp-legal-files-'));
+  const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-legal-files-'));
   const terms = join(directory, 'terms.md');
   await writeFile(
     terms,

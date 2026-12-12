@@ -26,8 +26,8 @@ import {
   type Actor,
   type TransactOptions,
   type WorkspaceTransaction,
-} from '@notesapp/core';
-import { extractAttachmentRefs } from '@notesapp/markdown';
+} from '@tidynotebook/core';
+import { extractAttachmentRefs } from '@tidynotebook/markdown';
 import {
   abortWorkspaceImport,
   completeWorkspaceImport,
@@ -44,7 +44,7 @@ import {
   sendWorkspaceImportPart,
   startWorkspaceImport,
   updateFile,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   archiveDiskReserveBytes,
   bootstrapOwner,
@@ -57,7 +57,7 @@ import {
   createObjectCleanup,
   loadServerConfig,
   sessionAllowedBy,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   ArchiveCommitUnknownError,
   createDocumentService,
@@ -71,7 +71,7 @@ import {
   provisionAccounts,
   provisionWorkspace,
   type ObjectStore,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   memberActor,
@@ -105,7 +105,7 @@ const database = await createDisposableDatabase();
 cleanup.defer(() => database.destroy());
 const diagnostics = archiveDiagnostics(database.migrationUrl);
 cleanup.defer(() => diagnostics.close());
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-import-parts-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-import-parts-'));
 cleanup.defer(() => rm(storageRoot, { recursive: true, force: true }));
 
 /** The room that the store states, which each test sets. */
@@ -991,8 +991,8 @@ await test(
           '--eval',
           `
         import { join } from 'node:path';
-        import { createObjectCleanup } from '@notesapp/server';
-        import { openCoordination, openFileObjectStore } from '@notesapp/storage-server';
+        import { createObjectCleanup } from '@tidynotebook/server';
+        import { openCoordination, openFileObjectStore } from '@tidynotebook/storage-server';
         const [url, root] = process.argv.slice(1);
         const jobs = openCoordination(url);
         const files = openFileObjectStore(root);

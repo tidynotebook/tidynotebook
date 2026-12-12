@@ -1,7 +1,7 @@
 /** A real editor and synthetic data for viewport lifecycle checks. */
 import { createEditor } from '../../../packages/editor/src/create-editor.ts';
 import * as grid from '../../../packages/editor/src/table-grid.ts';
-import { applyThemeToDocument, defaultThemeFor } from '@notesapp/ui';
+import { applyThemeToDocument, defaultThemeFor } from '@tidynotebook/ui';
 
 const host = document.createElement('main');
 document.body.append(host);

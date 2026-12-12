@@ -16,7 +16,7 @@ import {
   defaultAnalyticsPolicy,
   readDisabledEvents,
   type AnalyticsPolicy,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 
 export const analyticsSinks = ['off', 'log', 'posthog'] as const;
 

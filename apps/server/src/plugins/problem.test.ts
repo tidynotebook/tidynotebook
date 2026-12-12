@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { OperationalError } from '@notesapp/core';
-import { MarkdownLimitError } from '@notesapp/markdown';
-import { DatabaseFailure } from '@notesapp/storage-server';
+import { OperationalError } from '@tidynotebook/core';
+import { MarkdownLimitError } from '@tidynotebook/markdown';
+import { DatabaseFailure } from '@tidynotebook/storage-server';
 import {
   classifyError,
   createProblem,

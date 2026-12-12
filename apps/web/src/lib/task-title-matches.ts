@@ -1,4 +1,4 @@
-import type { TaskPart } from '@notesapp/core';
+import type { TaskPart } from '@tidynotebook/core';
 
 export function taskTitleMatches(line: string, parts: readonly TaskPart[]) {
   const matches: { start: number; end: number; parts: TaskPart[] }[] = [];

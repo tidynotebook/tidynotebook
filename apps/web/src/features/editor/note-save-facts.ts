@@ -12,7 +12,7 @@ import type {
   FileSaveSnapshot,
   LocalStorageErrorKind,
   LocalStore,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import {
   noteSaveReport,
   resolveSaveState,

@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorState } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
-import { parseMarkdown } from '@notesapp/markdown';
+import { parseMarkdown } from '@tidynotebook/markdown';
 import { containerDepth } from './math-syntax.ts';
 import { noteMarkdown, parsedWhole } from './language.ts';
 import { findRichRegions } from './widgets.ts';

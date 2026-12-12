@@ -19,7 +19,7 @@
 import type {
   PublicationCleanupResult,
   WorkspaceStoreHandle,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 
 export function createPublicationCleanup(
   store: Pick<WorkspaceStoreHandle, 'cleanupPublications'>,

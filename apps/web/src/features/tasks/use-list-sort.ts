@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { updatePreferences } from '@notesapp/api-client';
-import type { TaskListSort } from '@notesapp/core';
+import { updatePreferences } from '@tidynotebook/api-client';
+import type { TaskListSort } from '@tidynotebook/core';
 import { useSession } from '../../app.tsx';
 import type { TaskListId } from './lists.ts';
 

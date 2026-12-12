@@ -3,7 +3,7 @@ import { EditorSelection, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { createEditor } from '../../../packages/editor/src/create-editor.ts';
 import { measurableRange } from '../../../packages/editor/src/table-grid.ts';
-import { applyThemeToDocument, defaultThemeFor } from '@notesapp/ui';
+import { applyThemeToDocument, defaultThemeFor } from '@tidynotebook/ui';
 
 const params = new URLSearchParams(location.search);
 // `layout=nested` puts the editor, at its full height, inside an outer box

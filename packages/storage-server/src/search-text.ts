@@ -5,12 +5,12 @@
  * `text_rule` names the version of the rule that made it. Every writer of a
  * row reads this module, so a row always states the rule it follows.
  */
-import { indexNote, type NoteLink } from '@notesapp/markdown';
+import { indexNote, type NoteLink } from '@tidynotebook/markdown';
 
 /**
  * The version of the rule that makes the body of a row.
  *
- * Raise it when `readableText` of `@notesapp/markdown` changes what it keeps.
+ * Raise it when `readableText` of `@tidynotebook/markdown` changes what it keeps.
  * `src/search-index-migration.ts` then makes every row of an earlier rule
  * again, before the server serves.
  */

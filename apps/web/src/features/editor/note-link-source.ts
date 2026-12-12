@@ -3,7 +3,7 @@ import {
   setNoteLinkSource,
   type EditorView,
   type NoteLinkSource,
-} from '@notesapp/editor';
+} from '@tidynotebook/editor';
 import { useLocalLinkNotes } from '../../shell/files.tsx';
 
 export function useNoteLinkSource(

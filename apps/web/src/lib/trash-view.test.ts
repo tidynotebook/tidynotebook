@@ -1,7 +1,7 @@
 /** The visible Trash list is stable while a server change reaches the store. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pageListClassName } from '@notesapp/ui';
+import { pageListClassName } from '@tidynotebook/ui';
 import {
   mergeTrash,
   trashActionLayerClassName,

@@ -8,7 +8,7 @@
  */
 import type pg from 'pg';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { Actor, DocumentService } from '@notesapp/core';
+import type { Actor, DocumentService } from '@tidynotebook/core';
 
 /** The bound scope of one repository inside one open transaction. */
 export type RepositoryContext = {

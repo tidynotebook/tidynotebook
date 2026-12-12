@@ -15,7 +15,7 @@
  * The rules are here and not in the screen, because a rule the screen writes
  * is a rule no test can read.
  */
-import type { FileSaveSnapshot, NoteDocument } from '@notesapp/sync';
+import type { FileSaveSnapshot, NoteDocument } from '@tidynotebook/sync';
 
 /** What one open editor knows about the note it holds. */
 export type OpenNote = {

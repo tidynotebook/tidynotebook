@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import { DisclosureRow, MenuInformation } from '@notesapp/ui';
+import { DisclosureRow, MenuInformation } from '@tidynotebook/ui';
 import { useActiveNote } from './active-note.tsx';
 import {
   useLongNoteMetrics,

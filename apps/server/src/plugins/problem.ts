@@ -5,7 +5,7 @@
  * id, and a short explanation. It never carries note content, a secret, a
  * rejected value, or a stack trace.
  */
-import type { ValidationIssue } from '@notesapp/api-contract';
+import type { ValidationIssue } from '@tidynotebook/api-contract';
 import {
   accountPlanMessages,
   isNoteRefusal,
@@ -15,7 +15,7 @@ import {
   type Result,
   type UsageLimit,
   type UsageRefusal,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   ArchiveCommitUnknownError,
   writeRefusalCode,
@@ -23,7 +23,7 @@ import {
   isDatabaseUnavailable,
   markdownLimitCode,
   WorkspaceUnavailableError,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import { readProperty } from '../values.ts';
 
 /** Media type of every error response. */

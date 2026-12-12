@@ -1,4 +1,4 @@
-import type { OutlineHeading } from '@notesapp/editor';
+import type { OutlineHeading } from '@tidynotebook/editor';
 
 const prefix = '#heading-';
 

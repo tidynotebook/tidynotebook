@@ -33,8 +33,8 @@ import {
   updateFile,
   updatePreferences,
   updateProfile,
-} from '@notesapp/api-client';
-import { createApp, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import { createApp, loadServerConfig } from '@tidynotebook/server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 import {
   deletionForHead,
@@ -57,7 +57,7 @@ function cookieHeader(values: readonly string[]): string {
     .join('; ');
 }
 const database = await createDisposableDatabase();
-const root = await mkdtemp(join(tmpdir(), 'notesapp-api-keys-'));
+const root = await mkdtemp(join(tmpdir(), 'tidynotebook-api-keys-'));
 const logs = new LogRecorder();
 const operatorToken = `operator-${randomUUID()}-${randomUUID()}`;
 const app = await createApp(

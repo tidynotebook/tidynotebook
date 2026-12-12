@@ -29,11 +29,11 @@ import {
   getAccount,
   importTheme,
   updatePreferences,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   customThemeLimit,
   importedFamilyPrefix as coreImportedFamilyPrefix,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   bootstrapOwner,
   createAuth,
@@ -44,14 +44,14 @@ import {
   loadServerConfig,
   type ServerConfig,
   sessionAllowedBy,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   createDocumentService,
   openAttachmentStore,
   openFileObjectStore,
   openIdentityStore,
   openWorkspaceStore,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   findThemeFamily,
   importedFamilyPrefix,
@@ -59,7 +59,7 @@ import {
   themeFileText,
   themeNameMaximumLength,
   type ThemeFileData,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { createDisposableDatabase } from './support/database.ts';
 import { startTestServer } from './support/server.ts';
 import { signInForSetup } from './support/session.ts';
@@ -73,7 +73,7 @@ function responseOf(response: Response | undefined): Response {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-themes-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-themes-'));
 const environment = (): Record<string, string> => ({
   TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

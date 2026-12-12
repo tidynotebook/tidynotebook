@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { maxPathBytes, maxSegmentBytes, normalizePath } from '@notesapp/core';
+import {
+  maxPathBytes,
+  maxSegmentBytes,
+  normalizePath,
+} from '@tidynotebook/core';
 import {
   baseNameOf,
   cleanNoteBaseName,

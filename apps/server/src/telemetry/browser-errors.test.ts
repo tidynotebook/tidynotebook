@@ -202,7 +202,7 @@ await test('a report without an exception is dropped', () => {
 await test('the envelope names the project of the DSN', () => {
   assert.deepEqual(envelopeTarget(settings.dsn), {
     url: 'https://o1.ingest.de.sentry.io/api/42/envelope/',
-    auth: 'Sentry sentry_version=7, sentry_key=webkey, sentry_client=notesapp-ingest/1',
+    auth: 'Sentry sentry_version=7, sentry_key=webkey, sentry_client=tidynotebook-ingest/1',
   });
   const lines = eventEnvelope(settings.dsn, { event_id: 'e1' }, 0).split('\n');
   assert.deepEqual(

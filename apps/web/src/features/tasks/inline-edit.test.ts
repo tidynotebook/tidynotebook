@@ -5,7 +5,7 @@ import {
   type InputRange,
   type Task,
   type TaskParseContext,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   rollPastWeekday,
   taskEditFields,

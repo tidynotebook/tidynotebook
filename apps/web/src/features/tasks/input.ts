@@ -4,8 +4,8 @@ import {
   type RepeatRule,
   type Role,
   type Task,
-} from '@notesapp/core';
-import type { CreateTaskInput, TaskRepeat } from '@notesapp/api-client';
+} from '@tidynotebook/core';
+import type { CreateTaskInput, TaskRepeat } from '@tidynotebook/api-client';
 import { taskDestination, type TaskListId } from './lists.ts';
 import { deadlineLabel } from './date-labels.ts';
 

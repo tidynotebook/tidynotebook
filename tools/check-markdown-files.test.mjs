@@ -25,7 +25,7 @@ const checker = fileURLToPath(
  * @returns {{ status: number; output: string }}
  */
 function check(files, ignore = '') {
-  const directory = mkdtempSync(join(tmpdir(), 'notesapp-markdown-files-'));
+  const directory = mkdtempSync(join(tmpdir(), 'tidynotebook-markdown-files-'));
   try {
     spawnSync('git', ['init', '-q'], { cwd: directory });
     writeFileSync(join(directory, '.gitignore'), ignore);

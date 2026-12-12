@@ -3,9 +3,9 @@ import {
   declineWorkspaceInvite,
   type PendingWorkspaceInvite,
   type WorkspaceInviteRole,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import type { ReactNode } from 'react';
-import type { MenuItem } from '@notesapp/ui';
+import type { MenuItem } from '@tidynotebook/ui';
 
 import { problemMessage } from '../app.tsx';
 

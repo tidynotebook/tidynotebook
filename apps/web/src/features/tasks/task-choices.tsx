@@ -1,5 +1,5 @@
-import type { Priority, TaskMember } from '@notesapp/core';
-import type { TaskDirectoryMember } from '@notesapp/sync';
+import type { Priority, TaskMember } from '@tidynotebook/core';
+import type { TaskDirectoryMember } from '@tidynotebook/sync';
 import {
   PriorityMark,
   Inline,
@@ -11,7 +11,7 @@ import {
   TextField,
   ChoiceRow,
   Picker,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import {
   useId,
   useRef,

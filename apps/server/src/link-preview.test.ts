@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { productName } from '@notesapp/core';
+import { productName } from '@tidynotebook/core';
 import {
   linkPreviewBlock,
   linkPreviewCardHref,
@@ -64,7 +64,7 @@ await test('every value is an escaped attribute', () => {
 });
 
 await test('the card of a build is found by its hashed name, once', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'notesapp-card-'));
+  const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-card-'));
   try {
     assert.equal(linkPreviewCardHref(directory), null);
     await mkdir(join(directory, 'assets'));

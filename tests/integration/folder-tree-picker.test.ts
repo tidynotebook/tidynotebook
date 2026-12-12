@@ -3,7 +3,7 @@ import test, { after } from 'node:test';
 import { registerHooks } from 'node:module';
 import { Window } from 'happy-dom';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
-import { openLocalStore } from '@notesapp/storage-browser';
+import { openLocalStore } from '@tidynotebook/storage-browser';
 import { act, createElement, useState } from 'react';
 import {
   dailySaves,

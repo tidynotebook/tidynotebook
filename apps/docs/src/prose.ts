@@ -10,7 +10,7 @@
  * a paragraph moves, with the quote markers of the next line: a hard break, a
  * code block, inline code and a table stay exactly as written.
  */
-import { alertToneOf, parseMarkdown } from '@notesapp/markdown';
+import { alertToneOf, parseMarkdown } from '@tidynotebook/markdown';
 import type { Nodes } from 'mdast';
 
 /**

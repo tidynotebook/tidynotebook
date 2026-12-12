@@ -11,7 +11,7 @@
  * that the note, its history, the file list and the link list are unchanged.
  *
  * **The drive reads the contract, not a list.** `operations` of
- * `@notesapp/api-contract` is the one registry of the boundary, so a write
+ * `@tidynotebook/api-contract` is the one registry of the boundary, so a write
  * operation that a later change adds is driven here on the day it lands. An
  * operation that declares a session is expected to refuse; the operations
  * that declare none are named below with the reason each one may, and the
@@ -49,9 +49,13 @@ import {
   listPublishedLinks,
   listWorkspaces,
   unlockPublishedLink,
-} from '@notesapp/api-client';
-import { operations, type OperationEntry } from '@notesapp/api-contract';
-import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import { operations, type OperationEntry } from '@tidynotebook/api-contract';
+import {
+  bootstrapOwner,
+  createApp,
+  loadServerConfig,
+} from '@tidynotebook/server';
 import { createDisposableDatabase } from './support/database.ts';
 import { signInForSetup } from './support/session.ts';
 
@@ -69,7 +73,9 @@ function problemCodeOf(body: string): string {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-write-refusal-'));
+const storageRoot = await mkdtemp(
+  join(tmpdir(), 'tidynotebook-write-refusal-'),
+);
 const config = loadServerConfig({
   TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
   // Keep the opt-in credential operations in the guarded write drive.

@@ -5,12 +5,12 @@ import {
   workspaceText,
   type DocumentService,
   verifyActor,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   MarkdownLimitError,
   markdownLimits,
   prepareLegacyReferenceMigration,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 import type pg from 'pg';
 import { withMigrationSession } from './migration-session.ts';
 import {

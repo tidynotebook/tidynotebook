@@ -25,7 +25,11 @@ import {
 /** The version mark of a sealed value, so a later scheme can sit beside it. */
 const sealVersion = 'v1';
 
-/** The purpose of each key, which the key derivation binds. */
+/**
+ * The purpose of each key, which the key derivation binds. The values keep the
+ * old code name: a changed purpose derives another key, and the values that
+ * are sealed already would no longer open.
+ */
 const keyPurposes = {
   address: 'notesapp report address',
   mailPassword: 'notesapp mail password',

@@ -11,7 +11,7 @@ import {
   logContextSchema,
   logEventCatalog,
   redactText,
-} from '@notesapp/logging';
+} from '@tidynotebook/logging';
 import { redactPath } from '../request-log.ts';
 
 /** The marker that replaces a message that can hold content. */

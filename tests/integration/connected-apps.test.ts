@@ -17,19 +17,19 @@ import {
   revokeConnectedApp,
   serveMcp,
   type ConnectedApp,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   analyticsOffRecorder,
   bootstrapOwner,
   createApp,
   loadServerConfig,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   openPool,
   resolveOAuthToken,
   oauthRequestTransaction,
-} from '@notesapp/storage-server';
-import { defaultAnalyticsPolicy, maxOAuthGrants } from '@notesapp/core';
+} from '@tidynotebook/storage-server';
+import { defaultAnalyticsPolicy, maxOAuthGrants } from '@tidynotebook/core';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 import { testEnvironment } from './support/server.ts';
 import { signInForSetup } from './support/session.ts';
@@ -43,7 +43,7 @@ import {
 } from '../../apps/web/src/lib/page-sections.ts';
 
 const database = await createDisposableDatabase();
-const root = await mkdtemp(join(tmpdir(), 'notesapp-connected-apps-'));
+const root = await mkdtemp(join(tmpdir(), 'tidynotebook-connected-apps-'));
 const config = loadServerConfig({
   ...testEnvironment(root),
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

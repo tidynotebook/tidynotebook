@@ -4,8 +4,8 @@ import {
   parseCalendarDate,
   type Task,
   type TaskFields,
-} from '@notesapp/core';
-import type { TaskDue, TaskRepeat } from '@notesapp/api-client';
+} from '@tidynotebook/core';
+import type { TaskDue, TaskRepeat } from '@tidynotebook/api-client';
 import { writableRepeat } from './input.ts';
 
 export type TaskRowFields = {

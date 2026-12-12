@@ -12,11 +12,11 @@ import {
   type ReactNode,
 } from 'react';
 import { MemoryRouter } from 'react-router';
-import type { WorkspaceFile } from '@notesapp/api-client';
-import { contentDigest, type AcceptedChangeset } from '@notesapp/core';
-import { createDatabase, openLocalStore } from '@notesapp/storage-browser';
-import type { Draft, LocalStore, LocalChange } from '@notesapp/sync';
-import { replaceDocumentText } from '@notesapp/note-document';
+import type { WorkspaceFile } from '@tidynotebook/api-client';
+import { contentDigest, type AcceptedChangeset } from '@tidynotebook/core';
+import { createDatabase, openLocalStore } from '@tidynotebook/storage-browser';
+import type { Draft, LocalStore, LocalChange } from '@tidynotebook/sync';
+import { replaceDocumentText } from '@tidynotebook/note-document';
 
 // Install the DOM before loading React DOM and CodeMirror. Layout and OS
 // handlers still need the separate checks in the real browser.
@@ -74,7 +74,7 @@ const { createRoot } = await import('react-dom/client');
 const { EditorView } = await import('@codemirror/view');
 const { forceParsing } = await import('@codemirror/language');
 const { setEditorReadOnly, editorHistoryState } =
-  await import('@notesapp/editor');
+  await import('@tidynotebook/editor');
 const { NoteEditor } =
   await import('../../apps/web/dist/features/editor/note-editor.js');
 const { DeletedNotePage } =

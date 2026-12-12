@@ -1,5 +1,5 @@
 {
-  "name": "@notesapp/sync",
+  "name": "@tidynotebook/sync",
   "version": "0.0.0",
   "private": true,
   "license": "AGPL-3.0-only",
@@ -17,9 +17,9 @@
     "test:unit": "node --config-file=../../node-test.config.json \"src/**/*.test.{ts,mjs}\""
   },
   "dependencies": {
-    "@notesapp/api-client": "workspace:*",
-    "@notesapp/core": "workspace:*",
-    "@notesapp/markdown": "workspace:*"
+    "@tidynotebook/api-client": "workspace:*",
+    "@tidynotebook/core": "workspace:*",
+    "@tidynotebook/markdown": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

@@ -1,4 +1,4 @@
-import { PreviewBlock, Inline, Stack, Inset } from '@notesapp/ui';
+import { PreviewBlock, Inline, Stack, Inset } from '@tidynotebook/ui';
 
 /**
  * One unified line comparison of two texts.
@@ -9,7 +9,7 @@ import { PreviewBlock, Inline, Stack, Inset } from '@notesapp/ui';
  * line whose only change is its line ending reads as unchanged (record 0166).
  */
 import { useMemo, type ReactNode } from 'react';
-import type { DiffHunk } from '@notesapp/editor';
+import type { DiffHunk } from '@tidynotebook/editor';
 import {
   diffBlockHeading,
   diffBlocks,

@@ -5,9 +5,9 @@ import {
   emptyTaskTrash,
   floatingTimeAt,
   reopenTask,
-} from '@notesapp/core';
-import { type Role, type Task, type TaskCompletion } from '@notesapp/core';
-import type { TaskQueueEntry } from '@notesapp/sync';
+} from '@tidynotebook/core';
+import { type Role, type Task, type TaskCompletion } from '@tidynotebook/core';
+import type { TaskQueueEntry } from '@tidynotebook/sync';
 
 export function applyPendingTasks(
   tasks: readonly Task[],

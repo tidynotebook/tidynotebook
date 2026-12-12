@@ -1,15 +1,15 @@
 /** A template preview uses the same sanitized Markdown renderer as published notes. */
 import '../../lib/markdown.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { classifyUrl, renderMarkdown } from '@notesapp/markdown';
-import type { LocalStore } from '@notesapp/sync';
+import { classifyUrl, renderMarkdown } from '@tidynotebook/markdown';
+import type { LocalStore } from '@tidynotebook/sync';
 import {
   Stack,
   PreviewSurface,
   LoadingState,
   Notice,
   observeInlineMathScroll,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { useAttachmentUrls } from '../editor/note-editor-attachments.ts';
 
 const noUploads: ReadonlyMap<string, string> = new Map();

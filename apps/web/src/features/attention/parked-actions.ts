@@ -12,8 +12,8 @@
  * store, and the sync engine sends the save that an action queues.
  * `tests/integration/sync.test.ts` drives these functions against a server.
  */
-import { generateUUID } from '@notesapp/core';
-import type { CheckpointSource, Draft, LocalStore } from '@notesapp/sync';
+import { generateUUID } from '@tidynotebook/core';
+import type { CheckpointSource, Draft, LocalStore } from '@tidynotebook/sync';
 import { storageNotePath } from '../../lib/note-name.ts';
 import { recoveredNoteName, type ParkedSave } from '../../lib/parked-saves.ts';
 

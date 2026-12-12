@@ -15,7 +15,7 @@ import {
   type WorkspaceInviteRole,
   type WorkspaceMember,
   type WorkspaceSeats,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   AlertCircleIcon,
   Button,
@@ -49,9 +49,9 @@ import {
   type MenuItem,
   SectionAddAction,
   useValidationFocus,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { problemMessage, useSession, useWorkspace } from '../../app.tsx';
-import { normalizeEmail, workspacePresenceColor } from '@notesapp/core';
+import { normalizeEmail, workspacePresenceColor } from '@tidynotebook/core';
 import { relativeTime } from '../../lib/relative-time.ts';
 import { useNow } from '../../shell/now.ts';
 import { initialOf } from '../../lib/initial.ts';

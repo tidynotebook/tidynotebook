@@ -1,4 +1,4 @@
-import { Stack, Inset, Button, rowClassName } from '@notesapp/ui';
+import { Stack, Inset, Button, rowClassName } from '@tidynotebook/ui';
 /**
  * The notes that link to the open note.
  *
@@ -15,8 +15,8 @@ import { Stack, Inset, Button, rowClassName } from '@notesapp/ui';
  * tree (record 0065).
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { listBacklinks } from '@notesapp/api-client';
-import { localBacklinks, type LocalStore } from '@notesapp/sync';
+import { listBacklinks } from '@tidynotebook/api-client';
+import { localBacklinks, type LocalStore } from '@tidynotebook/sync';
 
 import { Link } from 'react-router';
 import { baseNameOf, displayNoteName, folderOf } from '../../lib/note-name.ts';

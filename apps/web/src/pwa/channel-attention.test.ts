@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { NotificationChannel } from '@notesapp/api-client';
+import type { NotificationChannel } from '@tidynotebook/api-client';
 import {
   channelReach,
   channelSession,

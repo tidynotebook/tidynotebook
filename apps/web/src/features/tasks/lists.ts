@@ -5,7 +5,7 @@ import {
   type Task,
   type TaskCompletion,
   type TaskListSort,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 
 export const taskLists = [
   { id: 'inbox', label: 'Inbox' },

@@ -13,7 +13,7 @@
  * none of it helps the person. The log record names the boundary, the cause
  * and the name of the error, and nothing else.
  */
-import { productName } from '@notesapp/core';
+import { productName } from '@tidynotebook/core';
 
 /** The boundary that held the failure. */
 export type RouteErrorScope = 'application' | 'page';

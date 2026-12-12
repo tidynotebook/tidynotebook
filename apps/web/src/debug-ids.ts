@@ -66,7 +66,7 @@ export async function writeDebugIds(
 export function debugIds(): Plugin {
   let outDir = '';
   return {
-    name: 'notesapp-debug-ids',
+    name: 'tidynotebook-debug-ids',
     apply: 'build',
     configResolved(config): void {
       outDir = resolve(config.root, config.build.outDir);

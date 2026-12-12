@@ -12,7 +12,7 @@ import {
   measureParts,
   vouchedPartMarks,
   withinParseLimits,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 import {
   checkedInsertLength,
   gatedMarkdown,

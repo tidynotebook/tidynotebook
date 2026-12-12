@@ -1,7 +1,7 @@
 /** Checks the searchable text of a note (record 0167). */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MarkdownLimitError, markdownLimits } from '@notesapp/markdown';
+import { MarkdownLimitError, markdownLimits } from '@tidynotebook/markdown';
 import { noteTitle, searchableNote, searchTextRule } from './search-text.ts';
 
 await test('the title is the last segment of the path without its suffix', () => {

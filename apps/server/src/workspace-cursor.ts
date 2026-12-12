@@ -1,4 +1,4 @@
-import type { WorkspaceBoundary } from '@notesapp/core';
+import type { WorkspaceBoundary } from '@tidynotebook/core';
 
 export const maxWorkspaceCursorLength = 2048;
 const tag = 'workspaces-v1';

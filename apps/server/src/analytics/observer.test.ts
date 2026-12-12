@@ -4,7 +4,7 @@ import {
   analyticsToolNames,
   defaultAnalyticsPolicy,
   verifyActor,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { createMcpTools } from '../mcp/registry.ts';
 import type { ResolvedActor } from '../auth/actor.ts';
 import {

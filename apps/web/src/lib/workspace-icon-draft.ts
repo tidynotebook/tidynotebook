@@ -1,4 +1,4 @@
-import type { WorkspaceIcon, WorkspaceIconColor } from '@notesapp/core';
+import type { WorkspaceIcon, WorkspaceIconColor } from '@tidynotebook/core';
 
 /**
  * The icon that the Edit workspace dialog sends, and whether it changed.

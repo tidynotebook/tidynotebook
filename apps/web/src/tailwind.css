@@ -133,7 +133,7 @@
  * cannot: the editor writes its styles in TypeScript, so it needs the
  * variables to exist in the stylesheet. Everything the editor adapter reads
  * therefore lives in this static block, and `editorThemeVariables` in
- * `@notesapp/editor` names the same list for the test that keeps the two in
+ * `@tidynotebook/editor` names the same list for the test that keeps the two in
  * step.
  *
  * The note surface block is the typography of a note: 16 px body text on a

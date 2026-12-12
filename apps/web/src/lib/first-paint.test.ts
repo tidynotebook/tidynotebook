@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultThemeFor, themeProperties } from '@notesapp/ui';
+import { defaultThemeFor, themeProperties } from '@tidynotebook/ui';
 import { devicePaletteCss, devicePaletteRoot } from './first-paint.ts';
 
 /** The declarations of one rule body, as a map from name to value. */

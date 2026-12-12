@@ -23,7 +23,7 @@ await test('a manifest keeps only script names with a UUID', () => {
 });
 
 await test('the server reads the manifest beside its served directory', async (t) => {
-  const dist = await mkdtemp(join(tmpdir(), 'notesapp-dist-'));
+  const dist = await mkdtemp(join(tmpdir(), 'tidynotebook-dist-'));
   t.after(() => rm(dist, { recursive: true, force: true }));
   const web = join(dist, 'web');
   await mkdir(web);

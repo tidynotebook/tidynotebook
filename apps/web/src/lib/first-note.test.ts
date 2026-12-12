@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { legacyWelcomeNotePath, welcomeNotePath } from '@notesapp/core';
+import { legacyWelcomeNotePath, welcomeNotePath } from '@tidynotebook/core';
 import { hasOnlyWelcomeNote } from './first-note.ts';
 import type { NoteSummary } from './note-list.ts';
 

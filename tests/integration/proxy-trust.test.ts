@@ -15,8 +15,8 @@ import {
   configureClient,
   getSetupStatus,
   signInWithPassword,
-} from '@notesapp/api-client';
-import { createApp, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import { createApp, loadServerConfig } from '@tidynotebook/server';
 import { createDisposableDatabase } from './support/database.ts';
 import { startTestServer } from './support/server.ts';
 
@@ -127,7 +127,9 @@ await test('the identity routes count one client for a forged header', async () 
   // adapter writes, so a caller that names a new address for each attempt
   // still meets the same attempt limit.
   const database = await createDisposableDatabase();
-  const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-proxy-trust-'));
+  const storageRoot = await mkdtemp(
+    join(tmpdir(), 'tidynotebook-proxy-trust-'),
+  );
   const config = loadServerConfig({
     TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
     TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

@@ -4,7 +4,7 @@
  * The palette offers the action, and the open note runs it, because it owns
  * the one editor view of its working copy. The rule and its sentences live in
  * `lib/copy-note.ts`. The palette closes before the action runs, so the
- * sentence of the result shows in the one `Toast` of `@notesapp/ui` and goes
+ * sentence of the result shows in the one `Toast` of `@tidynotebook/ui` and goes
  * away by itself.
  */
 import {
@@ -14,8 +14,8 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import type { EditorView } from '@notesapp/editor';
-import { Toast } from '@notesapp/ui';
+import type { EditorView } from '@tidynotebook/editor';
+import { Toast } from '@tidynotebook/ui';
 import { copyNote, copyNoticeMs } from '../../lib/copy-note.ts';
 import { copyNoteLink, noteAddress } from '../../lib/copy-link.ts';
 import { copyText } from '../../platform.ts';

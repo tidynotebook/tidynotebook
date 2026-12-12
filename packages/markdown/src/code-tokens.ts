@@ -24,7 +24,7 @@ import { tagHighlighter, tags, type Tag } from '@lezer/highlight';
  * The code tokens, in a fixed order.
  *
  * Every name but `invalid` is a name of the syntax group of a theme in
- * `@notesapp/ui`. `invalid` takes the danger text colour of the palette.
+ * `@tidynotebook/ui`. `invalid` takes the danger text colour of the palette.
  */
 export const codeTokenNames = [
   'keyword',

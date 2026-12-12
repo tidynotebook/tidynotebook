@@ -13,7 +13,7 @@ import {
   encodeFileCursor,
   type FileCursor,
   type FileSort,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { files } from '../schema.ts';
 
 export function listingFolder(folder: string | undefined): SQL | undefined {

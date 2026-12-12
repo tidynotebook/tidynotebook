@@ -1,4 +1,4 @@
-import type { TaskQueueEntry } from '@notesapp/sync';
+import type { TaskQueueEntry } from '@tidynotebook/sync';
 import type { applyPendingTasks } from './pending-commands.ts';
 
 export function unappliedTaskChecks(queue: readonly TaskQueueEntry[]) {

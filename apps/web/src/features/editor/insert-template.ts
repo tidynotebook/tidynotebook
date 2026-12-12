@@ -5,15 +5,15 @@
  * it owns the one editor view of its working copy. The text comes from this
  * device first and from the server second. The placeholders take the date
  * and the time of now and the name of this note, once, through the one
- * engine of `@notesapp/core`, and the result is one edit of the editor view
+ * engine of `@tidynotebook/core`, and the result is one edit of the editor view
  * over the selection, so one undo takes it back and the save model of record
  * 0022 holds.
  */
 import { useCallback, type RefObject } from 'react';
-import { fillTemplate } from '@notesapp/core';
+import { fillTemplate } from '@tidynotebook/core';
 import { track } from '../../lib/product-analytics.ts';
-import { insertText, type EditorView } from '@notesapp/editor';
-import type { LocalStore } from '@notesapp/sync';
+import { insertText, type EditorView } from '@tidynotebook/editor';
+import type { LocalStore } from '@tidynotebook/sync';
 import { readNoteText } from '../../shell/note-text.ts';
 import { baseNameOf, displayNoteName } from '../../lib/note-name.ts';
 import { templateContextAt, templateProblems } from '../../lib/templates.ts';

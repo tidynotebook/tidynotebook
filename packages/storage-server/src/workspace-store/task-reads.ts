@@ -7,7 +7,7 @@ import {
   type TaskCompletion,
   type TaskListQuery,
   type TaskRepository,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type { RepositoryContext } from './context.ts';
 import { taskProjection, completionProjection } from './task-projections.ts';
 import { membershipRepository } from './membership-repository.ts';

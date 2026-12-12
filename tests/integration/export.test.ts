@@ -49,7 +49,7 @@ import {
   listWorkspaces,
   updateFile,
   uploadAttachment,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   archiveJobsPerInstallation,
   bootstrapOwner,
@@ -62,7 +62,7 @@ import {
   loadServerConfig,
   type ServerConfig,
   sessionAllowedBy,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   ArchiveBackendUnconfirmedError,
   createDocumentService,
@@ -75,7 +75,7 @@ import {
   openWorkspaceStore,
   provisionAccounts,
   WorkspaceUnavailableError,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   commitChangeset,
   importPartBytes,
@@ -86,7 +86,7 @@ import {
   maxPathBytes,
   maxSegmentBytes,
   workspaceText,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import sharp from 'sharp';
 import {
   createDisposableDatabase,
@@ -141,7 +141,7 @@ const metadataPaths = [
 ];
 const database = await createDisposableDatabase();
 const diagnostics = archiveDiagnostics(database.migrationUrl);
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-export-test-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-export-test-'));
 const identity = openIdentityStore(database.runtimeUrl);
 const content = openWorkspaceStore(
   database.runtimeUrl,

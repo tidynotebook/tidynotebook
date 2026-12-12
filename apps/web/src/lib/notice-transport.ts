@@ -1,6 +1,6 @@
-import { getSyncProtocol, syncNoticesProtocol } from '@notesapp/api-client';
+import { getSyncProtocol, syncNoticesProtocol } from '@tidynotebook/api-client';
 
-export { loadSyncNoticesTransport } from '@notesapp/api-client';
+export { loadSyncNoticesTransport } from '@tidynotebook/api-client';
 
 export async function noticesOffered(): Promise<boolean> {
   const answer = await getSyncProtocol();

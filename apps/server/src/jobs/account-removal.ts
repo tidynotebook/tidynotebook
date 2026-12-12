@@ -3,7 +3,7 @@
  *
  * It removes each locked account whose removal time has passed, through the
  * removal of record 0111, and sends the mail of `messages.ts` 30 days and 7
- * days before. The rule of each step is `runRemovals` of `@notesapp/core`, and
+ * days before. The rule of each step is `runRemovals` of `@tidynotebook/core`, and
  * the database reads the standing and the time again before it removes, so
  * an active account is never removed.
  *
@@ -17,7 +17,7 @@ import {
   runRemovals,
   type RemovalRun,
   type RemovalStore,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type { Mailer } from '../auth/mail.ts';
 import { removalNoticeMessage } from '../auth/messages.ts';
 

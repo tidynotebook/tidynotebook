@@ -6,13 +6,13 @@
  * can show, so the loop needs a stop. `loadBoundedFiles` collects pages until
  * it holds the bound, and then it stops and says that it stopped. The bound
  * arrives as an argument, and `loadNoteList` passes `maxNoteListFiles` of
- * `@notesapp/core`, the one value that the server and this device share.
+ * `@tidynotebook/core`, the one value that the server and this device share.
  *
  * The module knows nothing about the transport and nothing about React. It
  * calls the page reader that it is given, which is a generated operation in
  * the application and a small fake in the test.
  */
-import { maxNoteListFiles, maxPageSize } from '@notesapp/core';
+import { maxNoteListFiles, maxPageSize } from '@tidynotebook/core';
 
 /**
  * The number of rows that one list call of the area asks for.
@@ -76,7 +76,7 @@ export async function loadBoundedFiles<Row>(
  * Every file of a notes area, page after page (record 0165).
  *
  * The tree and All notes render a window of their rows, so the list reads
- * every page up to `maxNoteListFiles` of `@notesapp/core`, which only stops a
+ * every page up to `maxNoteListFiles` of `@tidynotebook/core`, which only stops a
  * server that never ends its pages. It stopped at `maxListedFiles`, and a
  * workspace of 1010 notes showed 1000 of them (issue 256).
  */

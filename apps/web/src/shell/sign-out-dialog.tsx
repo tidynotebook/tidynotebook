@@ -3,7 +3,13 @@
  * item 10). It loads only when the account menu needs it.
  */
 import { useId, useState, type ReactNode } from 'react';
-import { Button, Dialog, DialogBody, DialogFooter, Notice } from '@notesapp/ui';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogFooter,
+  Notice,
+} from '@tidynotebook/ui';
 import { problemMessage, useLocalStore, useSession } from '../app.tsx';
 import {
   signOut as endSession,

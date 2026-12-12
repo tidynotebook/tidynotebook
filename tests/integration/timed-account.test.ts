@@ -20,12 +20,12 @@ import {
   exportWorkspace,
   readOperatorAccount,
   setOperatorAccountControls,
-} from '@notesapp/api-client';
-import { createApp, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import { createApp, loadServerConfig } from '@tidynotebook/server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 
 const database = await createDisposableDatabase();
-const directory = await mkdtemp(join(tmpdir(), 'notesapp-trial-test-'));
+const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-trial-test-'));
 const operatorToken = `operator-${randomUUID()}-${randomUUID()}`;
 const app = await createApp(
   loadServerConfig({

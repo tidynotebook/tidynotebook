@@ -4,7 +4,7 @@ import { ApplicationShellError } from './plugins/static-assets.ts';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { importPartBytes, maxArchiveBytes } from '@notesapp/core';
+import { importPartBytes, maxArchiveBytes } from '@tidynotebook/core';
 import {
   ConfigError,
   loadLegalTexts,
@@ -306,7 +306,7 @@ await test('a field of the mail server that is not valid is refused', () => {
 });
 
 await test('the mail password can come from a protected file', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'notesapp-mail-'));
+  const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-mail-'));
   try {
     const path = join(directory, 'smtp_password');
     await writeFile(path, 'p@ss:w/rd?#%\n');
@@ -886,7 +886,7 @@ await test('a blank of the template is a word in double braces', () => {
 });
 
 await test('a legal file is read once, and an unfinished one stops the start', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'notesapp-legal-config-'));
+  const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-legal-config-'));
   try {
     const terms = join(directory, 'terms.md');
     const privacy = join(directory, 'privacy.md');
@@ -1067,7 +1067,7 @@ await test('a setting of an S3 store beside the file store stops startup', async
       ),
   );
   // A key names the variable that the operator set, and never the key.
-  const directory = await mkdtemp(join(tmpdir(), 'notesapp-s3-beside-'));
+  const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-s3-beside-'));
   try {
     const keyId = join(directory, 'id');
     await writeFile(keyId, 'key-identifier\n');
@@ -1107,7 +1107,7 @@ const environmentSecrets = [
 await test('each secret of the server comes from its variable or its file, never both', async () => {
   // Record 0207: a platform that mounts no file sets the variable, and
   // Compose sets the file. The rules of every protected file hold for each.
-  const directory = await mkdtemp(join(tmpdir(), 'notesapp-secret-forms-'));
+  const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-secret-forms-'));
   try {
     for (const [name, secret] of environmentSecrets) {
       const fileName = `${name}_FILE`;
@@ -1410,7 +1410,7 @@ await test('the open policy of the environment needs its mail and both documents
 
 await test('the operator token comes from its variable or its file, whole and long enough', async () => {
   assert.equal(loadServerConfig(environment({})).operatorToken, null);
-  const directory = await mkdtemp(join(tmpdir(), 'notesapp-operator-'));
+  const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-operator-'));
   try {
     const file = join(directory, 'operator_token');
     await writeFile(file, `${operatorSecret}\n`);

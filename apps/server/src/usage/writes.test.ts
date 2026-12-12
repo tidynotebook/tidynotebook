@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { OperationalError } from '@notesapp/core';
+import { OperationalError } from '@tidynotebook/core';
 import {
   closeWithLastWrite,
   startUsageWrites,

@@ -16,7 +16,7 @@ import {
   DialogFooter,
   Notice,
   buttonClassName,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { useSyncState } from '../../app.tsx';
 import { saveProblem } from '../../lib/save-status-words.ts';
 import { useFlushNoteDraft, useNoteSaveFact } from './save-status.tsx';

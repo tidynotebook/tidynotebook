@@ -29,13 +29,13 @@
 export const noteNameFieldPlaceholder = 'Note name';
 
 /** Both the input and its width span must use the same text metrics. */
-export { noteNameFieldText } from '@notesapp/ui';
+export { noteNameFieldText } from '@tidynotebook/ui';
 
 /** The span sets the width without a character minimum or script measurement. */
-export { noteNameFieldContainer } from '@notesapp/ui';
+export { noteNameFieldContainer } from '@tidynotebook/ui';
 
 /** Keep the width span out of sight and leave 1 px for the input caret. */
-export { noteNameFieldMeasure } from '@notesapp/ui';
+export { noteNameFieldMeasure } from '@tidynotebook/ui';
 
 /** The classes of the inline editable note name in the frame header. */
-export { noteNameFieldClassName } from '@notesapp/ui';
+export { noteNameFieldClassName } from '@tidynotebook/ui';

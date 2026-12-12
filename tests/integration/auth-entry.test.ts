@@ -54,7 +54,7 @@ const hooks = registerHooks({
     const parent = context.parentURL ?? '';
     if (parent.includes('/apps/web/dist/')) {
       if (
-        specifier === '@notesapp/api-client' ||
+        specifier === '@tidynotebook/api-client' ||
         /^(\.\.\/)+app\.js$/.test(specifier) ||
         specifier.endsWith('/lib/proof-of-work.js')
       )
@@ -71,7 +71,7 @@ const { LoginPage } =
   await import('../../apps/web/dist/features/accounts/accounts.js');
 const { useAuthValidationFocus } =
   await import('../../apps/web/dist/features/accounts/auth-validation-focus.js');
-const { Checkbox } = await import('@notesapp/ui');
+const { Checkbox } = await import('@tidynotebook/ui');
 const { SignUpPage, VerifyPage } =
   await import('../../apps/web/dist/features/accounts/sign-up.js');
 const { ForgotPasswordPage, ResetPasswordPage } =

@@ -1,7 +1,7 @@
 /** The rules that decide which workspace the application opens. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Workspace } from '@notesapp/api-client';
+import type { Workspace } from '@tidynotebook/api-client';
 import {
   addressInWorkspace,
   chooseWorkspace,

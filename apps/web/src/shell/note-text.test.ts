@@ -3,7 +3,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { LocalCachedNote } from '@notesapp/sync';
+import type { LocalCachedNote } from '@tidynotebook/sync';
 import { readNoteText } from './note-text.ts';
 
 /** One cached note of this device. */

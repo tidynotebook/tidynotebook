@@ -1,7 +1,7 @@
 /**
  * Public entry point of the Tidy Notebook server.
  *
- * The HTTP boundary is generated from `@notesapp/api-contract`. Nothing here
+ * The HTTP boundary is generated from `@tidynotebook/api-contract`. Nothing here
  * declares a route, a request shape, or a response shape by hand.
  */
 export type {
@@ -102,7 +102,7 @@ export {
 export type {
   AuthHandle,
   AuthOptions,
-  NotesappAuth,
+  TidyNotebookAuth,
 } from './auth/better-auth.ts';
 export { createSetupHandlers, type SetupDependencies } from './auth/setup.ts';
 export { createVerificationTokens } from './auth/verification.ts';

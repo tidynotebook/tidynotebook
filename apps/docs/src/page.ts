@@ -50,7 +50,7 @@ import {
   pageSideClassName,
   rowClassName,
   type IconProps,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import {
   searchDescription,
   slugOf,

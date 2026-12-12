@@ -17,8 +17,8 @@
  * in the same palette, with the same search field and the same keys, such as
  * the templates of Insert from template (record 0149).
  */
-import type { ExcerptPart, Task } from '@notesapp/core';
-import type { FormatActionId } from '@notesapp/editor';
+import type { ExcerptPart, Task } from '@tidynotebook/core';
+import type { FormatActionId } from '@tidynotebook/editor';
 import type { FormatPaletteRow } from './format-toolbar.ts';
 import { baseNameOf, displayNoteName, folderOf } from './note-name.ts';
 

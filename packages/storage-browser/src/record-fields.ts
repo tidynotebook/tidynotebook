@@ -7,7 +7,7 @@
  * The validators of `./migrations.ts` and `./legacy-records.ts` share these
  * readers, so one field reads the same way in both.
  */
-import { LocalStorageError } from '@notesapp/sync';
+import { LocalStorageError } from '@tidynotebook/sync';
 
 /** Refuses a stored value that does not match its declared shape. */
 export function corrupt(detail: string): never {

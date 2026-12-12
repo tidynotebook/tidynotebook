@@ -1,5 +1,5 @@
 /** Shared HTML and plain text email layout (design 028, record 0232). */
-import { productName } from '@notesapp/core';
+import { productName } from '@tidynotebook/core';
 import { emailLogoCids } from './email-logo.ts';
 
 /** Default theme colors used in email. */

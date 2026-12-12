@@ -5,7 +5,7 @@ import {
   createTask,
   reopenTask,
   type TaskDue,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { taskAfterCompletion } from '../../lib/task-completion-selection.ts';
 import { groupTaskRows, rowsForList, taskDestination } from './lists.ts';
 

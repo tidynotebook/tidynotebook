@@ -17,8 +17,8 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as pagefind from 'pagefind';
-import { adoptLegacyEnvironment } from '@notesapp/core';
-import { renderMarkdown } from '@notesapp/markdown';
+import { adoptLegacyEnvironment } from '@tidynotebook/core';
+import { renderMarkdown } from '@tidynotebook/markdown';
 import {
   llmsFull,
   llmsIndex,
@@ -136,7 +136,7 @@ async function compileClient(output: string): Promise<string> {
     if (name.endsWith('.js') && name !== 'docs.js')
       await cp(join(compiled, name), join(output, 'assets', name));
   await cp(
-    new URL('./focus-input.js', import.meta.resolve('@notesapp/ui')),
+    new URL('./focus-input.js', import.meta.resolve('@tidynotebook/ui')),
     join(output, 'assets', 'focus-input.js'),
   );
   await write(

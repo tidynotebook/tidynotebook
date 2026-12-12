@@ -32,7 +32,7 @@
  * finds it. The server index holds that link, so the merged panel still shows
  * it when the server answers.
  */
-import { extractLinks } from '@notesapp/markdown';
+import { extractLinks } from '@tidynotebook/markdown';
 import type { LocalSearchFile } from './local-search.ts';
 
 /** One note of this device that links to the note a person reads. */

@@ -5,13 +5,13 @@
  * holds no revision of it, so no later save may name it as a parent, and a
  * later save that carries all of its work makes its row in Needs attention
  * stale. The rule of which save supersedes which lives in
- * `@notesapp/sync` (`supersededSaves`). This module applies it inside the
+ * `@tidynotebook/sync` (`supersededSaves`). This module applies it inside the
  * transaction of the caller: `markConflict` and `acknowledge` of `queue.ts`.
  */
-import type { RevisionInput } from '@notesapp/core';
-import type { LocalChange } from '@notesapp/sync';
-import { supersededSaves } from '@notesapp/sync';
-import { observedCovers } from '@notesapp/note-document';
+import type { RevisionInput } from '@tidynotebook/core';
+import type { LocalChange } from '@tidynotebook/sync';
+import { supersededSaves } from '@tidynotebook/sync';
+import { observedCovers } from '@tidynotebook/note-document';
 import { partitionRange, type QueueRow } from '../database.ts';
 import {
   validateCheckpoint,

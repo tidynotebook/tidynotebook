@@ -11,7 +11,7 @@ import {
   fail,
   type OperationalErrorKind,
   type Result,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { markdownLimitCode } from '../markdown-limits.ts';
 import {
   isPoolConnectionFailure,

@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
-import { Page, LoadingState } from '@notesapp/ui';
+import { Page, LoadingState } from '@tidynotebook/ui';
 import { useSession } from '../../app.tsx';
 import { waitsForConsent } from '../../lib/legal.ts';
 import { isLocked } from '../../lib/locked.ts';

@@ -5,11 +5,11 @@
  * The account answers its themes with its settings. The server checks the
  * shape of each colour but not its contrast, so every stored theme goes
  * through the one reader of the theme file, `readThemeFile` of
- * `@notesapp/ui`, and a theme that it refuses is neither offered nor painted.
+ * `@tidynotebook/ui`, and a theme that it refuses is neither offered nor painted.
  * A family of an imported theme is `custom-` and the identifier of the
  * theme, so it never meets a family of the registry.
  */
-import type { ImportedTheme, ThemeImportInput } from '@notesapp/api-client';
+import type { ImportedTheme, ThemeImportInput } from '@tidynotebook/api-client';
 import {
   defaultThemeFamilyId,
   importedFamilyPrefix,
@@ -21,7 +21,7 @@ import {
   type Theme,
   type ThemeFamily,
   type ThemeFileData,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 /** The family identifier of one imported theme. */
 export function importedFamilyId(themeId: string): string {

@@ -16,8 +16,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { inspect } from 'node:util';
-import type { AcceptedChangeset, Result } from '@notesapp/core';
-import { acceptWithDocuments, isOperationalError } from '@notesapp/core';
+import type { AcceptedChangeset, Result } from '@tidynotebook/core';
+import { acceptWithDocuments, isOperationalError } from '@tidynotebook/core';
 import {
   createDocumentService,
   createTestDatabase,
@@ -31,7 +31,7 @@ import {
   WorkspaceUnavailableError,
   writeChargeBytes,
   type WorkspaceStoreHandle,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   changeset,
   createDisposableDatabase,
@@ -1408,7 +1408,7 @@ await test('operational failures: a refused connection stays an infrastructure f
 await test('operational failures: the reported cause carries no stored content', async () => {
   const { workspaceId, accountId } = await newWorkspace();
   const actor = memberActor(accountId, workspaceId);
-  const marker = 'NOTESAPP-CONTENT-MARKER-4f19';
+  const marker = 'TIDYNOTEBOOK-CONTENT-MARKER-4f19';
   // A null byte is valid in a JavaScript string and invalid in a PostgreSQL
   // text value, so the content insert fails with the note body still bound to
   // the statement.

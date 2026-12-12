@@ -1,4 +1,4 @@
-import { createDocumentService } from '@notesapp/storage-server';
+import { createDocumentService } from '@tidynotebook/storage-server';
 /**
  * Handlers of the file, revision, and changeset operations.
  *
@@ -44,7 +44,7 @@ import {
   type RevisionInput,
   type RevisionRecord,
   type WorkspaceStore,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { requireActor } from '../auth/actor.ts';
 import { readProperty } from '../values.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';

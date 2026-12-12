@@ -42,7 +42,7 @@ type StartProbe = {
 
 declare global {
   interface Window {
-    notesappStartProbe?: StartProbe;
+    tidynotebookStartProbe?: StartProbe;
   }
 }
 
@@ -65,7 +65,7 @@ function watchStart({
   expected: string;
 }): void {
   const probe: StartProbe = { paintAt: null, countAt: null, scripts: [] };
-  window.notesappStartProbe = probe;
+  window.tidynotebookStartProbe = probe;
   new PerformanceObserver((list) => {
     for (const entry of list.getEntries())
       if (entry.name === 'first-contentful-paint')
@@ -114,12 +114,12 @@ function watchStart({
 
 /** What the probe of the page saw. */
 function readStart(): StartProbe | null {
-  return window.notesappStartProbe ?? null;
+  return window.tidynotebookStartProbe ?? null;
 }
 
 /** Whether the count is on the screen yet. */
 function countShown(): boolean {
-  const probe = window.notesappStartProbe;
+  const probe = window.tidynotebookStartProbe;
   return probe?.countAt != null && probe.paintAt !== null;
 }
 

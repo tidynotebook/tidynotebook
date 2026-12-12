@@ -1,4 +1,4 @@
-import { listWorkspaces, type Workspace } from '@notesapp/api-client';
+import { listWorkspaces, type Workspace } from '@tidynotebook/api-client';
 
 /** Read the complete list before callers make membership decisions. */
 export async function readAllWorkspaces(

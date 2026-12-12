@@ -23,7 +23,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Window } from 'happy-dom';
-import { hasVisibleFocus, trackFocusInput } from '@notesapp/ui';
+import { hasVisibleFocus, trackFocusInput } from '@tidynotebook/ui';
 import {
   assetHashLength,
   cacheControlFor,
@@ -33,7 +33,7 @@ import {
   linkPreviewCardFile,
   linkPreviewImageSize,
   linkPreviewPlaceholder,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   diagramFontVariable,
   diagramFramePath,
@@ -372,9 +372,9 @@ await test('the built shell holds the screen of a start that failed', async () =
   // because no route boundary runs before React draws. The shell holds the
   // application screen of each cause and the script that shows it.
   const shell = await readFile(join(distribution, 'index.html'), 'utf8');
-  assert.doesNotMatch(shell, /__NOTESAPP_START_FAILURE_/);
+  assert.doesNotMatch(shell, /__TIDYNOTEBOOK_FAILURE_/);
   // Record 0187. The title reads the product name.
-  assert.doesNotMatch(shell, /__NOTESAPP_PRODUCT_NAME__/);
+  assert.doesNotMatch(shell, /__TIDYNOTEBOOK_PRODUCT_NAME__/);
   assert.match(shell, /<title>Tidy Notebook<\/title>/);
   const load = /<template id="start-failure-load">([\s\S]*?)<\/template>/.exec(
     shell,

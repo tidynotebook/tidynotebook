@@ -1,5 +1,5 @@
-import { LocalStorageError } from '@notesapp/sync';
-import type { FrozenTaskItem, TaskFeedRecord } from '@notesapp/core';
+import { LocalStorageError } from '@tidynotebook/sync';
+import type { FrozenTaskItem, TaskFeedRecord } from '@tidynotebook/core';
 import type { Tables } from '../database.ts';
 
 export type TaskPartition = {

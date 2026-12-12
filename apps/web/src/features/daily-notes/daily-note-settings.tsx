@@ -15,7 +15,7 @@ import {
   cleanFolderPath,
   dailyNoteLayoutProblem,
   type DailyNoteSettings,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   SettingEditRow,
   Button,
@@ -25,7 +25,7 @@ import {
   LoadingState,
   Notice,
   TextField,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { FolderTreePicker } from '../folders/folder-tree-picker.tsx';
 import { knownFolderPaths } from '../../lib/folder-selection.ts';
 import { useFiles } from '../../shell/files.tsx';

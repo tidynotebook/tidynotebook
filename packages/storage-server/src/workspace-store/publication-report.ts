@@ -9,7 +9,7 @@
  * apart, so a report walks no token.
  */
 import type pg from 'pg';
-import type { ReportReason } from '@notesapp/core';
+import type { ReportReason } from '@tidynotebook/core';
 import { isSecretDigest } from './publication-row.ts';
 import { operational } from './errors.ts';
 

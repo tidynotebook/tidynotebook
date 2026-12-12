@@ -10,7 +10,7 @@ import {
   limitsOfMeasure,
   measureParts,
   type PartsMeasure,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 import { changedParts, measureAfter, measureNote } from './note-measure.ts';
 
 /** A reader that counts the lines that it reads. */

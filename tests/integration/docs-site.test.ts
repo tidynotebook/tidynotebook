@@ -2,7 +2,7 @@
  * The documentation site, as a host serves it (records 0152 and 0153).
  *
  * The test builds the site under a base path into a temporary folder, the way
- * `pnpm docs:build` builds it for `https://docs.example.test/notesapp/`, and reads
+ * `pnpm docs:build` builds it for `https://docs.example.test/tidynotebook/`, and reads
  * the files a host would serve. It proves what the pure modules of
  * `apps/docs/src` cannot prove alone: every page of the guide is there, every
  * link of the site reaches a file and every fragment reaches a heading, every
@@ -31,9 +31,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { serverVariables } from '@notesapp/server';
-import { migrationVariables } from '@notesapp/storage-server';
-import { operations } from '@notesapp/api-contract';
+import { serverVariables } from '@tidynotebook/server';
+import { migrationVariables } from '@tidynotebook/storage-server';
+import { operations } from '@tidynotebook/api-contract';
 import {
   apiDocumentFile,
   apiDownload,
@@ -44,9 +44,9 @@ import { administrationSections } from '../../apps/web/src/lib/page-sections.ts'
 
 const root = resolve(fileURLToPath(import.meta.url), '../../..');
 const guide = join(root, 'docs/guide');
-const base = '/notesapp/';
+const base = '/tidynotebook/';
 const origin = 'https://docs.example.test';
-const output = await mkdtemp(join(tmpdir(), 'notesapp-docs-'));
+const output = await mkdtemp(join(tmpdir(), 'tidynotebook-docs-'));
 const result = await buildSite({
   settings: { base, origin },
   guide,
@@ -458,7 +458,7 @@ await test('the built documentation site', async (t) => {
           import {buildSite} from './apps/docs/src/build.ts';
           const [output, repository] = process.argv.slice(1);
           const result = await buildSite({
-            settings: {base: '/notesapp/', origin: 'https://docs.example.test'},
+            settings: {base: '/tidynotebook/', origin: 'https://docs.example.test'},
             guide: join(repository, 'guide'),
             web: join(process.cwd(), 'apps/web/dist/web'),
             output,

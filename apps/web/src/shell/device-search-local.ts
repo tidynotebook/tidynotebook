@@ -1,1 +1,1 @@
-export { createReadableCache, searchLocal } from '@notesapp/sync';
+export { createReadableCache, searchLocal } from '@tidynotebook/sync';

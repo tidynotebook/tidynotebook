@@ -21,7 +21,7 @@ import { TreeFragment } from '@lezer/common';
 import {
   codeLanguages as fenceLanguages,
   codeTokenNames,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 import {
   codeHighlightSpecs,
   codeLanguages,
@@ -202,7 +202,7 @@ await test('the code style still paints the code constructs', () => {
 
 await test('the fence languages are the one list of the renderer', () => {
   // Record 0159. The published page highlights a fence with the list of
-  // `@notesapp/markdown`, so the editor builds its languages from the same
+  // `@tidynotebook/markdown`, so the editor builds its languages from the same
   // entries, in the same order, and a new entry reaches both surfaces.
   assert.deepEqual(
     codeLanguages.map((description) => description.name),

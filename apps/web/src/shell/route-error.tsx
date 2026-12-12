@@ -4,7 +4,7 @@ import {
   buttonClassName,
   Page,
   PageHeader,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 /**
  * The screen of a route boundary (record 0161).
  *

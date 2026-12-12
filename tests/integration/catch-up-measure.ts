@@ -20,7 +20,7 @@ import {
   getAccount,
   listWorkspaces,
   updateFile,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   bootstrapOwner,
   createAuth,
@@ -30,16 +30,16 @@ import {
   createIdentityAdapter,
   loadServerConfig,
   sessionAllowedBy,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   createDocumentService,
   openAttachmentStore,
   openFileObjectStore,
   openIdentityStore,
   openWorkspaceStore,
-} from '@notesapp/storage-server';
-import { openLocalStore } from '@notesapp/storage-browser';
-import { createSyncEngine, type SyncNotice } from '@notesapp/sync';
+} from '@tidynotebook/storage-server';
+import { openLocalStore } from '@tidynotebook/storage-browser';
+import { createSyncEngine, type SyncNotice } from '@tidynotebook/sync';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 import {
   emptyDocument,
@@ -68,7 +68,7 @@ if (editCount > 0 && noteCount < 1)
 const hotNotes = Math.min(10, noteCount);
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-catch-up-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-catch-up-'));
 const identity = openIdentityStore(database.runtimeUrl);
 const content = openWorkspaceStore(
   database.runtimeUrl,
@@ -183,7 +183,7 @@ async function highWater(): Promise<string> {
 const tablet = await openLocalStore('https://notes.test', {
   indexedDB: new IDBFactory(),
   IDBKeyRange: FakeKeyRange,
-  databaseName: 'notesapp-catch-up-tablet',
+  databaseName: 'tidynotebook-catch-up-tablet',
   deviceId: 'tablet',
 });
 

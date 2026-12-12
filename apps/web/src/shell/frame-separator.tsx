@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { Inset, focusOutlineInset, frameEdgeHover } from '@notesapp/ui';
+import { Inset, focusOutlineInset, frameEdgeHover } from '@tidynotebook/ui';
 import {
   panelLimits,
   panelWidth,

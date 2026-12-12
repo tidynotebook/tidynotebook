@@ -8,7 +8,7 @@ import {
   Checkbox,
   Notice,
   TextField,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 /**
  * The pages of a password reset (record 0141).
@@ -23,7 +23,7 @@ import {
  */
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
-import { requestPasswordReset, resetPassword } from '@notesapp/api-client';
+import { requestPasswordReset, resetPassword } from '@tidynotebook/api-client';
 
 import { problemMessage, useSession } from '../../app.tsx';
 import { forgotPasswordRoute, resetTokenOf } from '../../lib/accounts.ts';
@@ -32,7 +32,7 @@ import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { AuthFrame } from './accounts.tsx';
 import { AccountFeature } from './account-feature.tsx';
-import type { LegalDocuments } from '@notesapp/api-client';
+import type { LegalDocuments } from '@tidynotebook/api-client';
 import { useAuthValidationFocus } from './auth-validation-focus.ts';
 
 /** The one sentence of a reset link that opens nothing. */

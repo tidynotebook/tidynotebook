@@ -5,7 +5,7 @@
  * the portal through this hook, so a person reads the same states in each.
  */
 import { useCallback, useState } from 'react';
-import { openAccountPortal } from '@notesapp/api-client';
+import { openAccountPortal } from '@tidynotebook/api-client';
 import { problemMessage } from '../../app.tsx';
 
 /** The handoff to the portal, and what a person reads while it runs. */

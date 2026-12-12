@@ -11,7 +11,7 @@ import {
   workspaceMemberPageSize,
   type CollaborationStore,
   type WorkspaceInvite,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   requireActor,
   requireSessionActor,

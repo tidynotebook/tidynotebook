@@ -1,7 +1,7 @@
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import { readWikiLink } from '@notesapp/markdown';
+import { readWikiLink } from '@tidynotebook/markdown';
 import { wikiLinkNode } from './wiki-link-syntax.ts';
 
 /** The heading level of an ATX or setext heading node name, or 0. */

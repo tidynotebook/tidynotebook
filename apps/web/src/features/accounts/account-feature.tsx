@@ -3,8 +3,13 @@ import { Link } from 'react-router';
 import {
   getSetupStatus,
   type GetSetupStatusResponse,
-} from '@notesapp/api-client';
-import { Button, buttonClassName, LoadingState, Notice } from '@notesapp/ui';
+} from '@tidynotebook/api-client';
+import {
+  Button,
+  buttonClassName,
+  LoadingState,
+  Notice,
+} from '@tidynotebook/ui';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { AuthFrame } from './auth-frame.tsx';
 

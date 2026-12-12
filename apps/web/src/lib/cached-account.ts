@@ -1,10 +1,10 @@
-import type { Account } from '@notesapp/api-client';
+import type { Account } from '@tidynotebook/api-client';
 import {
   defaultSpellCheck,
   defaultTaskPreferences,
   isTaskListSorts,
-} from '@notesapp/core';
-import { defaultThemeFamilyId } from '@notesapp/ui';
+} from '@tidynotebook/core';
+import { defaultThemeFamilyId } from '@tidynotebook/ui';
 import { cachedThemes } from './imported-themes.ts';
 import { openMonth } from './monthly-limits.ts';
 

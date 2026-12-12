@@ -31,7 +31,7 @@ import {
   listWorkspaces,
   searchFiles,
   signInWithPassword,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   commitChangeset,
   maxFilesPerChangeset,
@@ -40,8 +40,8 @@ import {
   type Actor,
   type ChangesetInput,
   type RevisionInput,
-} from '@notesapp/core';
-import { bootstrapOwner, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/core';
+import { bootstrapOwner, loadServerConfig } from '@tidynotebook/server';
 import {
   authRole,
   createDocumentService,
@@ -54,7 +54,7 @@ import {
   testDatabaseUrl,
   testRuntimePassword,
   withCredentials,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 
 const password = 'performance-password-0123456789';
 const ordinaryNotes = 1000;
@@ -189,7 +189,7 @@ function statedBytes(response: Response | undefined): number {
 const serverUrl = testDatabaseUrl;
 const name = `notesapp_test_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
 const migrationUrl = await createTestDatabase(serverUrl, name);
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-perf-reads-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-perf-reads-'));
 let server: ChildProcess | null = null;
 let failed = false;
 try {
@@ -246,7 +246,7 @@ try {
     createInterface({ input: child.stdout ?? process.stdin }).on(
       'line',
       (line) => {
-        if (line.startsWith('notesapp: listening on ')) resolve(child);
+        if (line.startsWith('Tidy Notebook: listening on ')) resolve(child);
       },
     );
     child.once('exit', () => {

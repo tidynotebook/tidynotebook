@@ -8,7 +8,7 @@ import {
   readWorkspaceInvite,
   type LegalDocuments,
   type PendingWorkspaceInvite,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   Button,
   Inline,
@@ -17,7 +17,7 @@ import {
   Stack,
   ActionGroup,
   buttonClassName,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import {
   problemMessage,
   useSession,

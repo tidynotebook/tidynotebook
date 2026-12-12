@@ -11,7 +11,7 @@ import {
   Notice,
   Stack,
   TextField,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import {
   createWorkspace,
   deleteWorkspace,
@@ -21,13 +21,13 @@ import {
   updateWorkspaceIcon,
   type Workspace,
   type WorkspaceIconColor,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   customIconPart,
   workspaceIconColors,
   workspaceMonogram,
   type WorkspaceIcon,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { WorkspaceMark } from './workspace-mark.tsx';
 import { problemMessage } from '../app.tsx';
 import { HostedPlanUpgrade } from '../features/accounts/hosted-plan-action.tsx';

@@ -77,7 +77,7 @@ const hooks = registerHooks({
       return { url: loaderModuleUrl, shortCircuit: true };
     if (parent.includes('/apps/web/dist/')) {
       if (
-        specifier === '@notesapp/api-client' ||
+        specifier === '@tidynotebook/api-client' ||
         /^(\.\.\/)+app\.js$/.test(specifier) ||
         specifier.endsWith('/lib/proof-of-work.js') ||
         specifier.endsWith('/shell/files.js') ||

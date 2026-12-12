@@ -9,19 +9,19 @@ import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import pg from 'pg';
 import type { LightMyRequestResponse } from 'fastify';
-import { syncNoticesProtocol } from '@notesapp/api-client';
+import { syncNoticesProtocol } from '@tidynotebook/api-client';
 import {
   operations,
   responseValidator,
   type OperationEntry,
-} from '@notesapp/api-contract';
+} from '@tidynotebook/api-contract';
 import {
   authRoutes,
   bootstrapOwner,
   createApp,
   createVerificationTokens,
   loadServerConfig,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 import { testEnvironment } from './support/server.ts';
 
@@ -166,7 +166,7 @@ await test(
     await using cleanup = new AsyncDisposableStack();
     const database = await createDisposableDatabase();
     cleanup.defer(() => database.destroy());
-    const root = await mkdtemp(join(tmpdir(), 'notesapp-db-routes-'));
+    const root = await mkdtemp(join(tmpdir(), 'tidynotebook-db-routes-'));
     cleanup.defer(() => rm(root, { recursive: true, force: true }));
     const email = 'route-faults@notes.invalid';
     const password = 'route-fault-test-password-123456';

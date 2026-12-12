@@ -55,7 +55,7 @@ import {
   type SyntaxNodeRef,
   type Tree,
 } from '@lezer/common';
-import { focusOutline, glyph } from '@notesapp/ui';
+import { focusOutline, glyph } from '@tidynotebook/ui';
 import {
   alertMarkerLength,
   alertTitle,
@@ -66,7 +66,7 @@ import {
   taskMarkPoints,
   type AlertTone,
   readWikiLink,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 import { codeBlockDrawn, codeSelected } from './code-block-shape.ts';
 import { taskToggleAt } from './commands.ts';
 import { wikiLinkNode } from './wiki-link-syntax.ts';
@@ -390,8 +390,8 @@ class RuleWidget extends WidgetType {
  * colour of the ink fill.
  *
  * The drawing is the line of `CheckIcon` on the one grid of the icon set,
- * which `glyph` of `@notesapp/ui` draws. Its points come from
- * `@notesapp/markdown`, which draws the same mark on the published page.
+ * which `glyph` of `@tidynotebook/ui` draws. Its points come from
+ * `@tidynotebook/markdown`, which draws the same mark on the published page.
  */
 function taskCheckMark(): SVGElement {
   return glyph('cm-np-task-mark', [
@@ -740,7 +740,7 @@ export function buildPreview(
   /**
    * The alert marker of one block quote, or `null`.
    *
-   * The rule is the rule of `@notesapp/markdown`: the first quoted line that
+   * The rule is the rule of `@tidynotebook/markdown`: the first quoted line that
    * holds any text carries the marker alone. An empty quoted line above it is
    * skipped, because the reference renderer reads the first paragraph and an
    * empty line makes no paragraph.

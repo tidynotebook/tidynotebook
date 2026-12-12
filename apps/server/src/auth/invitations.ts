@@ -7,8 +7,8 @@
  * the link, so a server log and a `Referer` header never hold it.
  */
 import { randomUUID } from 'node:crypto';
-import type { NewInvitation } from '@notesapp/core';
-import { invitationExpiry } from '@notesapp/core';
+import type { NewInvitation } from '@tidynotebook/core';
+import { invitationExpiry } from '@tidynotebook/core';
 import type { MailTransport } from './mail.ts';
 import { invitationMessage } from './messages.ts';
 import { newPublishedSecret, secretDigest } from './publication-secrets.ts';

@@ -1,4 +1,4 @@
-import type { NotificationHealth } from '@notesapp/core';
+import type { NotificationHealth } from '@tidynotebook/core';
 import type { FastifyInstance } from 'fastify';
 
 export function reminderDeliveryHealthy(health: NotificationHealth): boolean {

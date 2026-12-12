@@ -2,7 +2,7 @@
  * The footnote label rule of the product, in one place (record 0156).
  *
  * remark reads GFM footnotes through `micromark-extension-gfm-footnote`, and
- * the Lezer grammar of `@notesapp/editor` reads them through its own
+ * the Lezer grammar of `@tidynotebook/editor` reads them through its own
  * extension. Both must find the same labels, so the rule of the micromark
  * extension is stated here and the editor imports it. `footnote-syntax.test.ts`
  * compares the rule with `parseMarkdown`, so the two cannot drift apart.

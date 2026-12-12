@@ -43,13 +43,13 @@ import {
   purgeFiles,
   startSnapshot,
   updateFile,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   maxFilesPerChangeset,
   syncMaxLimit,
   startSnapshot as capture,
   getSnapshotPage as readPage,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   bootstrapOwner,
   createAuth,
@@ -61,14 +61,14 @@ import {
   loadServerConfig,
   type ServerConfig,
   sessionAllowedBy,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   createDocumentService,
   openAttachmentStore,
   openFileObjectStore,
   openIdentityStore,
   openWorkspaceStore,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   openSession,
@@ -102,7 +102,9 @@ function browser(cookie: string): Record<string, string> {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-snapshots-test-'));
+const storageRoot = await mkdtemp(
+  join(tmpdir(), 'tidynotebook-snapshots-test-'),
+);
 
 const identity = openIdentityStore(database.runtimeUrl);
 const content = openWorkspaceStore(

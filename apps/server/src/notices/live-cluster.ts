@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { CollaborationStore } from '@notesapp/core';
+import type { CollaborationStore } from '@tidynotebook/core';
 import type { Seal } from '../auth/seal.ts';
 import { readProperty } from '../values.ts';
 import { liveBounds } from './live-bounds.ts';

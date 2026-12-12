@@ -7,8 +7,8 @@
  * it is made (record 0104) and takes the first free name `Plan copy`,
  * `Plan copy 2` and so on in the folder of the note.
  */
-import { generateUUID } from '@notesapp/core';
-import { createNote, type LocalStore } from '@notesapp/sync';
+import { generateUUID } from '@tidynotebook/core';
+import { createNote, type LocalStore } from '@tidynotebook/sync';
 import { freeCopyPath, newNoteDraft } from '../../lib/new-note-draft.ts';
 import { baseNameOf, displayNoteName, folderOf } from '../../lib/note-name.ts';
 

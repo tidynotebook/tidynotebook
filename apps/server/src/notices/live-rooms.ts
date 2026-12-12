@@ -8,14 +8,14 @@ import {
   encodeNoteSync,
   updateActors,
   type AwarenessEntry,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   verifyActor,
   presenceColorSlot,
   workspacePresenceColor,
   type CollaborationStore,
   type Role,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { readProperty } from '../values.ts';
 import { liveBounds } from './live-bounds.ts';
 

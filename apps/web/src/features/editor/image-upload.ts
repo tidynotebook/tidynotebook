@@ -8,11 +8,11 @@
  * failure keeps the text and reports one notice.
  */
 import { useCallback, useRef, useState, type RefObject } from 'react';
-import { finalizeAttachment, uploadAttachment } from '@notesapp/api-client';
-import { generateUUID } from '@notesapp/core';
-import { insertText, type EditorView } from '@notesapp/editor';
-import { portableRelativePath } from '@notesapp/markdown';
-import type { LocalStore } from '@notesapp/sync';
+import { finalizeAttachment, uploadAttachment } from '@tidynotebook/api-client';
+import { generateUUID } from '@tidynotebook/core';
+import { insertText, type EditorView } from '@tidynotebook/editor';
+import { portableRelativePath } from '@tidynotebook/markdown';
+import type { LocalStore } from '@tidynotebook/sync';
 import { useRequestSync } from '../../app.tsx';
 import {
   imageUploadInterruption,

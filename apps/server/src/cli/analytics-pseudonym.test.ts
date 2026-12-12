@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
-import { defaultAnalyticsPolicy } from '@notesapp/core';
+import { defaultAnalyticsPolicy } from '@tidynotebook/core';
 import { analyticsOff } from '../analytics/config.ts';
 import { pseudonymOf } from '../analytics/pseudonym.ts';
 import {

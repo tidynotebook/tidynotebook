@@ -7,7 +7,7 @@ import { legacyPartitionSaves } from './legacy.ts';
  * the server holds. This area places that work when the document is here.
  *
  * Placement joins three texts with `recoverLegacyText` of
- * `@notesapp/note-document`: the text that the work started from, the text of
+ * `@tidynotebook/note-document`: the text that the work started from, the text of
  * the work, and the text that the document holds now. The joined text becomes
  * work on the document, so an edit that another device made meanwhile stays.
  * A moved save keeps its identity, its revisions and its order, and returns
@@ -15,9 +15,16 @@ import { legacyPartitionSaves } from './legacy.ts';
  * area in the same transaction that removes it, so nothing is lost and a
  * retry makes no copy (record 0084).
  */
-import type { DocumentSave, RevisionInput } from '@notesapp/core';
-import { readDocumentText, recoverLegacyText } from '@notesapp/note-document';
-import type { LegacyReceipt, LocalChange, LocalStore } from '@notesapp/sync';
+import type { DocumentSave, RevisionInput } from '@tidynotebook/core';
+import {
+  readDocumentText,
+  recoverLegacyText,
+} from '@tidynotebook/note-document';
+import type {
+  LegacyReceipt,
+  LocalChange,
+  LocalStore,
+} from '@tidynotebook/sync';
 import {
   guard,
   partitionRange,

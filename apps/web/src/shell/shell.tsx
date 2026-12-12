@@ -42,7 +42,7 @@ import {
   PanelLeftIcon,
   SearchIcon,
   transitionSurface,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 import { useNavigationDrawer } from './use-navigation-drawer.ts';
 import {
@@ -165,7 +165,7 @@ import {
 import { templatePalettePick } from '../lib/templates.ts';
 import { SidebarCalendar } from '../features/daily-notes/calendar-entry.tsx';
 import { useNow } from './now.ts';
-import { dailyNoteDate, type PublicationScope } from '@notesapp/core';
+import { dailyNoteDate, type PublicationScope } from '@tidynotebook/core';
 import { PublishDialog } from '../features/publishing/publish-dialog-entry.tsx';
 import { publishedLinksTitle } from '../features/publishing/published-links-title.ts';
 import { accountsTitle } from '../lib/accounts.ts';

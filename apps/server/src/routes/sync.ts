@@ -8,14 +8,14 @@
  * no request digest is needed.
  */
 import type { FastifyRequest } from 'fastify';
-import type { WorkspaceStore } from '@notesapp/core';
+import type { WorkspaceStore } from '@tidynotebook/core';
 import {
   getChanges,
   getSnapshotPage,
   getSnapshotRevisions,
   startSnapshot,
   supportedSyncVersions,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { readableAreas, requireActor } from '../auth/actor.ts';
 import { readProperty } from '../values.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';

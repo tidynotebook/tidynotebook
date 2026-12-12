@@ -9,9 +9,9 @@
  * of the one grammar gives, so a word matches and shows as a reader sees it,
  * and both excerpts follow one plain text rule (records 0162, 0167).
  */
-import { defaultSearchLimit } from '@notesapp/core';
-import type { ExcerptPart, SearchHit } from '@notesapp/core';
-import { MarkdownLimitError, readableText } from '@notesapp/markdown';
+import { defaultSearchLimit } from '@tidynotebook/core';
+import type { ExcerptPart, SearchHit } from '@tidynotebook/core';
+import { MarkdownLimitError, readableText } from '@tidynotebook/markdown';
 
 /** One accepted or draft note that is safe to search in the active partition. */
 export type LocalSearchFile = {

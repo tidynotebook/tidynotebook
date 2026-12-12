@@ -1,7 +1,7 @@
 /**
  * What the daily notes of a workspace are on this device (record 0099).
  *
- * A daily note is the note at the dated path of `@notesapp/core`, so every
+ * A daily note is the note at the dated path of `@tidynotebook/core`, so every
  * rule here reads the note list that the frame already holds: which note is
  * the note of a date, which days of a month have one, which note is the
  * template, and whether the note of today opens at start. The settings live
@@ -20,7 +20,7 @@ import {
   type DailyNoteLayoutProblem,
   type DailyNoteSettings,
   type StartView,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type { CalendarMonth } from './calendar-month.ts';
 import { cachedObject } from './member-settings.ts';
 import { baseNameOf, displayNoteName, folderOf } from './note-name.ts';

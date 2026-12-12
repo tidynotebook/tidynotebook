@@ -12,17 +12,17 @@ import {
   noMailer,
   type Mailer,
   type MailMessage,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   defaultAccountLimitBytes,
   registerAccount,
   removeOwnAccount,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   openCoordination,
   openIdentityStore,
   type IdentityStoreHandle,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   openSession,

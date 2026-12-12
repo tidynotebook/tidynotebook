@@ -5,7 +5,7 @@ import {
   codeBlockClass,
   codeLabelClass,
   renderMarkdown,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 import {
   copiedCode,
   publishedCodeLabel,

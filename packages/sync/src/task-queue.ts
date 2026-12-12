@@ -15,14 +15,14 @@ import {
   type RestoreTaskInput,
   type TrashTaskInput,
   type UpdateTaskInput,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   requestDigest,
   type Task,
   type TaskCompletion,
   type TaskMember,
   type TaskWriteResult,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { toProblem } from './problem.ts';
 import {
   sendWithRetry,

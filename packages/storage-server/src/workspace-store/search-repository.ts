@@ -12,7 +12,7 @@ import type {
   BacklinkBoundary,
   SearchHit,
   WorkspaceTransaction,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { noteLinks, searchIndex } from '../schema.ts';
 import { splitExcerpt } from '../excerpt.ts';
 import { assertUuid } from './errors.ts';

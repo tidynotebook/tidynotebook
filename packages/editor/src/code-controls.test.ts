@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { syntaxTreeAvailable } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
-import { measureParts } from '@notesapp/markdown';
+import { measureParts } from '@tidynotebook/markdown';
 import {
   barsOnScreen,
   codeBlockBars,

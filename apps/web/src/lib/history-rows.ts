@@ -6,7 +6,7 @@
  * a file, or an instant of the machine, so the text of a row is built here
  * from facts only and a unit test holds every sentence.
  */
-import type { LineChangeCount } from '@notesapp/editor';
+import type { LineChangeCount } from '@tidynotebook/editor';
 
 /** What one listed version changed, as far as the screen could find out. */
 export type RowChange =

@@ -25,7 +25,7 @@ import {
   getAccount,
   ingestClientBatch,
   signInWithPassword,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   AttemptCounters,
   bootstrapOwner,
@@ -37,12 +37,12 @@ import {
   createIdentityAdapter,
   loadServerConfig,
   sessionAllowedBy,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   createDocumentService,
   openIdentityStore,
   openWorkspaceStore,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import { createDisposableDatabase } from './support/database.ts';
 import { startTestServer } from './support/server.ts';
 
@@ -55,7 +55,7 @@ function responseOf(response: Response | undefined): Response {
 const dsn = 'https://webkey@o1.ingest.de.sentry.io/42';
 const commit = 'd'.repeat(40);
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-errors-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-errors-'));
 const environment = (reports: boolean): Record<string, string> => ({
   TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

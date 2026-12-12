@@ -304,37 +304,37 @@ importers:
       '@modelcontextprotocol/conformance':
         specifier: 0.1.16
         version: 0.1.16
-      '@notesapp/api-client':
+      '@tidynotebook/api-client':
         specifier: workspace:*
         version: link:packages/api-client
-      '@notesapp/api-contract':
+      '@tidynotebook/api-contract':
         specifier: workspace:*
         version: link:packages/api-contract
-      '@notesapp/core':
+      '@tidynotebook/core':
         specifier: workspace:*
         version: link:packages/core
-      '@notesapp/editor':
+      '@tidynotebook/editor':
         specifier: workspace:*
         version: link:packages/editor
-      '@notesapp/markdown':
+      '@tidynotebook/markdown':
         specifier: workspace:*
         version: link:packages/markdown
-      '@notesapp/note-document':
+      '@tidynotebook/note-document':
         specifier: workspace:*
         version: link:packages/note-document
-      '@notesapp/server':
+      '@tidynotebook/server':
         specifier: workspace:*
         version: link:apps/server
-      '@notesapp/storage-browser':
+      '@tidynotebook/storage-browser':
         specifier: workspace:*
         version: link:packages/storage-browser
-      '@notesapp/storage-server':
+      '@tidynotebook/storage-server':
         specifier: workspace:*
         version: link:packages/storage-server
-      '@notesapp/sync':
+      '@tidynotebook/sync':
         specifier: workspace:*
         version: link:packages/sync
-      '@notesapp/ui':
+      '@tidynotebook/ui':
         specifier: workspace:*
         version: link:packages/ui
       '@types/node':
@@ -403,13 +403,13 @@ importers:
 
   apps/docs:
     dependencies:
-      '@notesapp/core':
+      '@tidynotebook/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@notesapp/markdown':
+      '@tidynotebook/markdown':
         specifier: workspace:*
         version: link:../../packages/markdown
-      '@notesapp/ui':
+      '@tidynotebook/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       pagefind:
@@ -422,7 +422,7 @@ importers:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@notesapp/web':
+      '@tidynotebook/web':
         specifier: workspace:*
         version: link:../web
       '@types/mdast':
@@ -470,22 +470,22 @@ importers:
       '@modelcontextprotocol/server':
         specifier: 2.5.0
         version: 2.5.0
-      '@notesapp/api-contract':
+      '@tidynotebook/api-contract':
         specifier: workspace:*
         version: link:../../packages/api-contract
-      '@notesapp/core':
+      '@tidynotebook/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@notesapp/logging':
+      '@tidynotebook/logging':
         specifier: workspace:*
         version: link:../../packages/logging
-      '@notesapp/markdown':
+      '@tidynotebook/markdown':
         specifier: workspace:*
         version: link:../../packages/markdown
-      '@notesapp/storage-server':
+      '@tidynotebook/storage-server':
         specifier: workspace:*
         version: link:../../packages/storage-server
-      '@notesapp/ui':
+      '@tidynotebook/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@opentelemetry/api':
@@ -540,28 +540,28 @@ importers:
 
   apps/web:
     dependencies:
-      '@notesapp/api-client':
+      '@tidynotebook/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@notesapp/core':
+      '@tidynotebook/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@notesapp/editor':
+      '@tidynotebook/editor':
         specifier: workspace:*
         version: link:../../packages/editor
-      '@notesapp/logging':
+      '@tidynotebook/logging':
         specifier: workspace:*
         version: link:../../packages/logging
-      '@notesapp/markdown':
+      '@tidynotebook/markdown':
         specifier: workspace:*
         version: link:../../packages/markdown
-      '@notesapp/storage-browser':
+      '@tidynotebook/storage-browser':
         specifier: workspace:*
         version: link:../../packages/storage-browser
-      '@notesapp/sync':
+      '@tidynotebook/sync':
         specifier: workspace:*
         version: link:../../packages/sync
-      '@notesapp/ui':
+      '@tidynotebook/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@sentry/browser':
@@ -684,13 +684,13 @@ importers:
       '@lezer/markdown':
         specifier: 1.8.3
         version: 1.8.3(patch_hash=98c51c7d497133a10f8a279bc3fb03b7d015b4316a9c82f0bc8dfd92022b34ff)
-      '@notesapp/markdown':
+      '@tidynotebook/markdown':
         specifier: workspace:*
         version: link:../markdown
-      '@notesapp/note-document':
+      '@tidynotebook/note-document':
         specifier: workspace:*
         version: link:../note-document
-      '@notesapp/ui':
+      '@tidynotebook/ui':
         specifier: workspace:*
         version: link:../ui
       diff:
@@ -772,7 +772,7 @@ importers:
       '@lezer/highlight':
         specifier: 'catalog:'
         version: 1.2.5
-      '@notesapp/core':
+      '@tidynotebook/core':
         specifier: workspace:*
         version: link:../core
       '@types/hast':
@@ -861,13 +861,13 @@ importers:
 
   packages/storage-browser:
     dependencies:
-      '@notesapp/core':
+      '@tidynotebook/core':
         specifier: workspace:*
         version: link:../core
-      '@notesapp/note-document':
+      '@tidynotebook/note-document':
         specifier: workspace:*
         version: link:../note-document
-      '@notesapp/sync':
+      '@tidynotebook/sync':
         specifier: workspace:*
         version: link:../sync
       dexie:
@@ -886,13 +886,13 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 'catalog:'
         version: 3.1187.0
-      '@notesapp/core':
+      '@tidynotebook/core':
         specifier: workspace:*
         version: link:../core
-      '@notesapp/markdown':
+      '@tidynotebook/markdown':
         specifier: workspace:*
         version: link:../markdown
-      '@notesapp/note-document':
+      '@tidynotebook/note-document':
         specifier: workspace:*
         version: link:../note-document
       drizzle-orm:
@@ -920,13 +920,13 @@ importers:
 
   packages/sync:
     dependencies:
-      '@notesapp/api-client':
+      '@tidynotebook/api-client':
         specifier: workspace:*
         version: link:../api-client
-      '@notesapp/core':
+      '@tidynotebook/core':
         specifier: workspace:*
         version: link:../core
-      '@notesapp/markdown':
+      '@tidynotebook/markdown':
         specifier: workspace:*
         version: link:../markdown
     devDependencies:
@@ -964,7 +964,7 @@ importers:
       '@hey-api/openapi-ts':
         specifier: 0.99.0
         version: 0.99.0(typescript@6.0.3)
-      '@notesapp/api-contract':
+      '@tidynotebook/api-contract':
         specifier: workspace:*
         version: link:../../packages/api-contract
       '@redocly/cli':

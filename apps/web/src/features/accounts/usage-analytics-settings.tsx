@@ -8,8 +8,8 @@
  * last change counts, so two quick changes end on the second one.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Notice, Switch } from '@notesapp/ui';
-import { getSetupStatus, updatePreferences } from '@notesapp/api-client';
+import { Notice, Switch } from '@tidynotebook/ui';
+import { getSetupStatus, updatePreferences } from '@tidynotebook/api-client';
 
 import { useSession } from '../../app.tsx';
 import {

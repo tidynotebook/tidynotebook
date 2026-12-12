@@ -2,8 +2,8 @@
  * One Markdown grammar, checked from both ends.
  *
  * The product has two readers of a note. `renderMarkdown` in
- * `@notesapp/markdown` produces the reference HTML, and the live preview in
- * `@notesapp/editor` decorates the source in place. Decision D1 says they
+ * `@tidynotebook/markdown` produces the reference HTML, and the live preview in
+ * `@tidynotebook/editor` decorates the source in place. Decision D1 says they
  * are two views of one grammar, not two implementations of Markdown, and
  * this test is what holds them to it.
  *
@@ -28,9 +28,13 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { previewStructureOf } from '@notesapp/editor';
-import type { PreviewNode } from '@notesapp/editor';
-import { alertTones, renderMarkdown, type AlertTone } from '@notesapp/markdown';
+import { previewStructureOf } from '@tidynotebook/editor';
+import type { PreviewNode } from '@tidynotebook/editor';
+import {
+  alertTones,
+  renderMarkdown,
+  type AlertTone,
+} from '@tidynotebook/markdown';
 import {
   blockSyntaxMarkdown,
   corpusMarkdown,

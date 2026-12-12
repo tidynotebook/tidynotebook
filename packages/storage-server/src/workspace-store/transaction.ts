@@ -20,7 +20,7 @@ import type {
   TransactOptions,
   WorkspaceStore,
   WorkspaceTransaction,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { commitWithHints, deferHintsSetting } from '../sync-hints.ts';
 import {
   ArchiveCommitUnknownError,

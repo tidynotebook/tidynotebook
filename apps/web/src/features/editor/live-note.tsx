@@ -1,6 +1,6 @@
 import type { NoteWork } from './note-work.ts';
 import { registerAccessFlush } from '../../lib/workspace-recovery.ts';
-import { base64, bytesOfBase64, type LocalStore } from '@notesapp/sync';
+import { base64, bytesOfBase64, type LocalStore } from '@tidynotebook/sync';
 import {
   useCallback,
   useEffect,
@@ -19,7 +19,7 @@ import {
   encodeNoteSync,
   mergeDocumentUpdates,
   updateActors,
-} from '@notesapp/editor';
+} from '@tidynotebook/editor';
 import {
   Button,
   Dialog,
@@ -33,9 +33,9 @@ import {
   noticeStack,
   Inset,
   Stack,
-} from '@notesapp/ui';
-import { generateUUID, workspacePresenceColor } from '@notesapp/core';
-import type { Role } from '@notesapp/api-client';
+} from '@tidynotebook/ui';
+import { generateUUID, workspacePresenceColor } from '@tidynotebook/core';
+import type { Role } from '@tidynotebook/api-client';
 import { useSession, useTabNoticeStream, useWorkspace } from '../../app.tsx';
 import { initialOf } from '../../lib/initial.ts';
 import { createLiveNoteJoin, type NoteAcceptance } from './live-note-join.ts';

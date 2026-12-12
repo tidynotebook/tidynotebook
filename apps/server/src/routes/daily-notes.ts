@@ -11,7 +11,7 @@ import {
   updateDailyNoteSettings,
   type DailyNoteSettings,
   type WorkspaceStore,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { requireActor } from '../auth/actor.ts';
 import { unwrapDomain } from '../plugins/problem.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';

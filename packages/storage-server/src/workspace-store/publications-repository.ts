@@ -31,8 +31,8 @@ import {
   type PublishedNote,
   type PublishedNoteContent,
   type ReadingTicket,
-} from '@notesapp/core';
-import { extractAttachmentRefs } from '@notesapp/markdown';
+} from '@tidynotebook/core';
+import { extractAttachmentRefs } from '@tidynotebook/markdown';
 import { readingTickets } from '../schema.ts';
 import { isUuid } from './errors.ts';
 import {

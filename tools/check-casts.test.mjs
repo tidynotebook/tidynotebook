@@ -23,7 +23,7 @@ const cast = 'const name = /** @type {string} */ (value);\n';
  * @returns {{ status: number; output: string }}
  */
 function check(files) {
-  const directory = mkdtempSync(join(tmpdir(), 'notesapp-casts-'));
+  const directory = mkdtempSync(join(tmpdir(), 'tidynotebook-casts-'));
   try {
     spawnSync('git', ['init', '-q'], { cwd: directory });
     for (const [name, content] of Object.entries(files)) {

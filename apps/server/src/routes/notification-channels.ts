@@ -7,7 +7,7 @@ import {
   type NotificationChannel,
   type SavedChannel,
   type WorkspaceAdminStore,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { requireSessionActor } from '../auth/actor.ts';
 import type { Seal } from '../auth/seal.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';

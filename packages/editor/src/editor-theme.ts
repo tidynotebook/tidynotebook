@@ -28,13 +28,13 @@
  */
 import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { menuSurfaceStyle } from '@notesapp/ui';
+import { menuSurfaceStyle } from '@tidynotebook/ui';
 
 /**
  * Every custom property the adapter reads from the built stylesheet.
  *
  * The runtime palette (`--notes-*`) is written by `applyTheme` in
- * `@notesapp/ui` at run time and is deliberately not listed here.
+ * `@tidynotebook/ui` at run time and is deliberately not listed here.
  */
 export const editorThemeVariables: readonly string[] = [
   '--font-sans',
@@ -196,7 +196,7 @@ function quoteLevel(level: number): Record<string, string> {
  * The look of each inline HTML element that the live preview draws.
  *
  * `live-preview.ts` marks the text between the two tags of one element of
- * `previewHtmlElements` in `@notesapp/markdown` with `cm-np-html-<name>`
+ * `previewHtmlElements` in `@tidynotebook/markdown` with `cm-np-html-<name>`
  * (record 0157). Each rule here is the look that the published page gives the
  * same element in `apps/server/src/routes/published-document.ts`, so a key, a
  * mark and a subscript read alike on both surfaces. A subscript, a
@@ -649,7 +649,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     '.cm-np-quote-4': quoteLevel(4),
 
     // An alert is a block quote that states a tone (decision 0067 of the
-    // renderer and `alerts.ts` of `@notesapp/markdown`). It is content and not
+    // renderer and `alerts.ts` of `@tidynotebook/markdown`). It is content and not
     // a quotation, so it takes the ink of the note back, and its bar and its
     // title take the one colour of the tone.
     //

@@ -1,5 +1,5 @@
 /**
- * Starts a real listening notesapp server for integration tests.
+ * Starts a real listening Tidy Notebook server for integration tests.
  *
  * The server binds an ephemeral port on the loopback interface, so a test
  * exercises the generated client over real HTTP instead of an injected
@@ -18,7 +18,7 @@ import type {
   ProtocolAdapter,
   ProtocolResult,
   ServerConfig,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   authRoutes,
   betterAuthProtocol,
@@ -28,7 +28,7 @@ import {
   loadServerConfig,
   problemMediaType,
   UnauthenticatedError,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 
 /**
  * The identity resolver of a test that checks the boundary only.
@@ -234,7 +234,7 @@ export type TestServerOptions = {
 export async function startTestServer(
   options: TestServerOptions = {},
 ): Promise<TestServer> {
-  const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-storage-'));
+  const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-storage-'));
   const config = loadServerConfig({
     ...testEnvironment(storageRoot),
     ...options.environment,

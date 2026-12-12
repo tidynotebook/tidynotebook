@@ -15,7 +15,7 @@ import {
   SignOutIcon,
   TextField,
   focusOutline,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 /**
  * Account screens: first-run setup, login, and settings.
@@ -44,7 +44,7 @@ import {
   type LegalDocuments,
   getSetupStatus,
   signInWithPassword,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import { RemoveOwnAccountDialog } from './remove-account-dialog.tsx';
 
 import { actionIcon } from '../../shell/action-icons.tsx';
@@ -73,7 +73,7 @@ import {
 } from '../export/export.ts';
 
 import { useDocumentTitle } from '../../shell/document-title.ts';
-import { normalizeEmail } from '@notesapp/core';
+import { normalizeEmail } from '@tidynotebook/core';
 
 /** The title of the settings page, which is also its breadcrumb part. */
 export { settingsTitle } from '../../lib/settings-address.ts';

@@ -5,7 +5,7 @@
  * window can be told apart. The application name always closes the title,
  * so a narrow tab still shows the part that changes.
  */
-import { productName } from '@notesapp/core';
+import { productName } from '@tidynotebook/core';
 import { useEffect } from 'react';
 
 /** Joins a screen name and the application name into one tab title. */

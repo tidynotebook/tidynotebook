@@ -8,7 +8,7 @@
  * and writes the receipt. Parking a save moves its unsent children to its
  * parent (record 0183, `parked.ts`).
  */
-import type { AcceptedChangeset } from '@notesapp/core';
+import type { AcceptedChangeset } from '@tidynotebook/core';
 import {
   observedOf,
   type LocalChange,
@@ -16,8 +16,8 @@ import {
   type LocalStore,
   type ObservedSave,
   type QueueEntry,
-} from '@notesapp/sync';
-import { observeDocument, observedCovers } from '@notesapp/note-document';
+} from '@tidynotebook/sync';
+import { observeDocument, observedCovers } from '@tidynotebook/note-document';
 import {
   accountRange,
   guard,

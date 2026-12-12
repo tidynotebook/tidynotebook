@@ -1,4 +1,4 @@
-import { markdownGrammarOn } from '@notesapp/editor';
+import { markdownGrammarOn } from '@tidynotebook/editor';
 import {
   createContext,
   startTransition,

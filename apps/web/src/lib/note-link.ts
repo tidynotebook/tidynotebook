@@ -9,7 +9,7 @@
  * The shared Markdown policy checks external schemes and internal targets.
  */
 
-import { classifyUrl } from '@notesapp/markdown';
+import { classifyUrl } from '@tidynotebook/markdown';
 
 /** The one action that an activated link destination asks for. */
 export type LinkAction =

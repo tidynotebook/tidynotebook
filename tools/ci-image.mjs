@@ -6,7 +6,7 @@ const temporary = process.env.RUNNER_TEMP;
 const environmentPath = process.env.GITHUB_ENV;
 if (!environmentPath) throw new Error('GITHUB_ENV is required.');
 if (!temporary) throw new Error('RUNNER_TEMP is required.');
-const secrets = join(temporary, 'notesapp-secrets');
+const secrets = join(temporary, 'tidynotebook-secrets');
 mkdirSync(secrets, { recursive: true, mode: 0o700 });
 for (const name of [
   'postgres_password',

@@ -1,5 +1,5 @@
 /** Every server email, from one content value for both parts (record 0232). */
-import { productName, removalNoticeDays } from '@notesapp/core';
+import { productName, removalNoticeDays } from '@tidynotebook/core';
 import { renderEmail, type EmailContent } from './email-template.ts';
 import { emailLogoImages } from './email-logo.ts';
 import type { MailMessage } from './mail.ts';

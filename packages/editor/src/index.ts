@@ -148,4 +148,4 @@ export {
   encodeNoteSync,
   mergeDocumentUpdates,
   updateActors,
-} from '@notesapp/note-document';
+} from '@tidynotebook/note-document';

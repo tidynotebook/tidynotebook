@@ -2,7 +2,7 @@
  * The domain failure of a note that the Markdown package refuses.
  *
  * Storage reads the Markdown of an accepted revision to build the link index,
- * so a note above a limit of `@notesapp/markdown` reaches this layer as a
+ * so a note above a limit of `@tidynotebook/markdown` reaches this layer as a
  * thrown `MarkdownLimitError`. It is an expected outcome of a valid request,
  * not an infrastructure failure, so it becomes a domain result with a message
  * for the author instead of a 500.
@@ -12,11 +12,11 @@
  * turns it into a `Result`, and the HTTP boundary uses it as the answer for a
  * path that has no `Result` of its own.
  */
-import type { NoteRefusal } from '@notesapp/core';
+import type { NoteRefusal } from '@tidynotebook/core';
 import {
   MarkdownLimitError,
   type MarkdownLimitReason,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 
 /** The domain code of each limit of the Markdown package. */
 const refusals: Readonly<Record<MarkdownLimitReason, NoteRefusal>> = {

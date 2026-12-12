@@ -1,8 +1,8 @@
 /** Checks that a failed erase batch is a failed maintenance run. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { WorkspaceErasureStore } from '@notesapp/core';
-import { createLogger, type LogRecord } from '@notesapp/logging';
+import type { WorkspaceErasureStore } from '@tidynotebook/core';
+import { createLogger, type LogRecord } from '@tidynotebook/logging';
 import { runMaintenanceJob } from './maintenance-run.ts';
 import {
   createWorkspaceErasure,

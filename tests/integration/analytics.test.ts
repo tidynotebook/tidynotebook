@@ -27,8 +27,8 @@ import {
   ingestClientBatch,
   signInWithPassword,
   updatePreferences,
-} from '@notesapp/api-client';
-import { defaultAnalyticsPolicy } from '@notesapp/core';
+} from '@tidynotebook/api-client';
+import { defaultAnalyticsPolicy } from '@tidynotebook/core';
 import {
   AttemptCounters,
   bootstrapOwner,
@@ -46,7 +46,7 @@ import {
   type OutgoingEvent,
   type RecorderOptions,
   type ServerConfig,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   createDocumentService,
   openAttachmentStore,
@@ -54,7 +54,7 @@ import {
   openCoordination,
   openIdentityStore,
   openWorkspaceStore,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import { createDisposableDatabase } from './support/database.ts';
 import { startTestServer } from './support/server.ts';
 
@@ -73,7 +73,7 @@ function cookieHeader(values: readonly string[]): string {
 
 const idKey = 'analytics-test-pseudonym-key-0123456789';
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-analytics-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-analytics-'));
 const environment = (): Record<string, string> => ({
   TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

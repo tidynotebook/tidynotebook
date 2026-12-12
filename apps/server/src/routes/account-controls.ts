@@ -11,7 +11,7 @@ import {
   type AccountControls,
   type AccountMonthView,
   type ControlsChange,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { readProperty } from '../values.ts';
 import { RequestContractError } from '../plugins/problem.ts';
 

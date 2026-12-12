@@ -1,6 +1,6 @@
-import { countTasks, type Workspace } from '@notesapp/api-client';
-import { floatingTimeAt, type Task } from '@notesapp/core';
-import type { LocalStore } from '@notesapp/sync';
+import { countTasks, type Workspace } from '@tidynotebook/api-client';
+import { floatingTimeAt, type Task } from '@tidynotebook/core';
+import type { LocalStore } from '@tidynotebook/sync';
 import { tasksWithPending } from '../features/tasks/pending.ts';
 
 export async function taskBadgeCount(

@@ -10,7 +10,7 @@
  * Every function here reads text and answers data. The build reads the files.
  */
 import type { Nodes, Root } from 'mdast';
-import { headingSlug, parseMarkdown } from '@notesapp/markdown';
+import { headingSlug, parseMarkdown } from '@tidynotebook/markdown';
 
 /** The file name of the index page of the guide. */
 export const indexFile = 'README.md';

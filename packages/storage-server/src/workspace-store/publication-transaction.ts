@@ -18,7 +18,7 @@
  */
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
-import { OperationalError } from '@notesapp/core';
+import { OperationalError } from '@tidynotebook/core';
 import { isPoolQueryFailure } from '../pool.ts';
 import { assertUuid, operational, postgresFailure } from './errors.ts';
 

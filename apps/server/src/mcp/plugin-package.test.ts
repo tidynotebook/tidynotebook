@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { oauthScopes } from '@notesapp/core';
+import { oauthScopes } from '@tidynotebook/core';
 import { createMcpTools } from './registry.ts';
 
 const tools = createMcpTools('https://pages.notes.invalid');

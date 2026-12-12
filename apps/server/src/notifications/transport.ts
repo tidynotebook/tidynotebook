@@ -5,7 +5,7 @@ import { request } from 'node:https';
 import type { RequestOptions } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import ipaddr from 'ipaddr.js';
-import type { NotificationService, SendResult } from '@notesapp/core';
+import type { NotificationService, SendResult } from '@tidynotebook/core';
 
 function hostnameOf(url: URL): string {
   return url.hostname

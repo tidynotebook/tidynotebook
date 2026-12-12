@@ -14,8 +14,8 @@ import type {
   AccountSummary,
   Invitation,
   SettingSource,
-} from '@notesapp/api-client';
-import type { OpenRegistrationPart } from '@notesapp/core';
+} from '@tidynotebook/api-client';
+import type { OpenRegistrationPart } from '@tidynotebook/core';
 import { relativeTime } from './relative-time.ts';
 
 /** The title of the accounts page, which is also its breadcrumb part. */

@@ -10,12 +10,12 @@ import {
   type TaskParseContext,
   type TaskPart,
   type Priority,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type {
   CreateTaskInput,
   TaskRepeat,
   UpdateTaskInput,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   Button,
   Card,
@@ -30,7 +30,7 @@ import {
   horizontalScrollFadeClassName,
   observeHorizontalScrollEdges,
   PanelLeftIcon,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { TaskPanelMarks, type TaskPanelField } from './task-facts.tsx';
 import {
   AssigneeMemberRow,

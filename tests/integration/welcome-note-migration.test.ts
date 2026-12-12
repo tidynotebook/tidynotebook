@@ -6,7 +6,7 @@ import {
   commitChangeset,
   createFileChangeset,
   workspaceText,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   createDocumentService,
   createTestDatabase,
@@ -18,7 +18,7 @@ import {
   testRuntimePassword,
   testAuthPassword,
   withCredentials,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   memberActor,
   openSession,

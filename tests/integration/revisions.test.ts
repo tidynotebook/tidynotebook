@@ -36,10 +36,13 @@ import {
   listFiles,
   listWorkspaces,
   updateFile,
-} from '@notesapp/api-client';
-import { acceptWithDocuments, contentDigest } from '@notesapp/core';
-import type { WorkspaceStore } from '@notesapp/core';
-import { replaceDocumentText, startDocument } from '@notesapp/note-document';
+} from '@tidynotebook/api-client';
+import { acceptWithDocuments, contentDigest } from '@tidynotebook/core';
+import type { WorkspaceStore } from '@tidynotebook/core';
+import {
+  replaceDocumentText,
+  startDocument,
+} from '@tidynotebook/note-document';
 import {
   bootstrapOwner,
   createAuth,
@@ -50,12 +53,12 @@ import {
   loadServerConfig,
   type ServerConfig,
   sessionAllowedBy,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   createDocumentService,
   openIdentityStore,
   openWorkspaceStore,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   changeset,
   createDisposableDatabase,

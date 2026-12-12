@@ -39,7 +39,7 @@ await test('the OpenAI package declares dynamic registration and the production 
 });
 
 await test('both local clients use the requested address and the same skill and icons', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'notesapp-plugin-'));
+  const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-plugin-'));
   const output = join(directory, 'tidy-notebook');
   const url = 'http://127.0.0.1:40321/mcp';
   try {

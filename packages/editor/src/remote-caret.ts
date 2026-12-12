@@ -1,5 +1,5 @@
 import { EditorView, ViewPlugin } from '@codemirror/view';
-import type { EditorBinding } from '@notesapp/note-document/editor-bridge';
+import type { EditorBinding } from '@tidynotebook/note-document/editor-bridge';
 import type { Extension } from '@codemirror/state';
 
 const showForMs = 3000;

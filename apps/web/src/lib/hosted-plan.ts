@@ -4,7 +4,7 @@ import type {
   HostedPlanAction,
   HostedPlanLabel,
   HostedPlanView,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 
 const setupPollMs = 1000;
 const setupWindowMs = 6000;

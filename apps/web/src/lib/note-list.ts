@@ -6,8 +6,8 @@
  * browser. The provider in `files.tsx` is the only caller that reads them
  * from storage.
  */
-import type { WorkspaceFileSummary } from '@notesapp/api-client';
-import type { LocalFileSummary } from '@notesapp/sync';
+import type { WorkspaceFileSummary } from '@tidynotebook/api-client';
+import type { LocalFileSummary } from '@tidynotebook/sync';
 import { mergeFileSummaries } from '../local-state.ts';
 import {
   compareNames,

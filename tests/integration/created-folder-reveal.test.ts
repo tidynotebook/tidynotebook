@@ -7,8 +7,8 @@ import { registerHooks } from 'node:module';
 import { setImmediate } from 'node:timers/promises';
 import { Window } from 'happy-dom';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
-import { openLocalStore } from '@notesapp/storage-browser';
-import type { LocalStore } from '@notesapp/sync';
+import { openLocalStore } from '@tidynotebook/storage-browser';
+import type { LocalStore } from '@tidynotebook/sync';
 import type { ReactNode } from 'react';
 import {
   act,
@@ -103,7 +103,7 @@ const hooks = registerHooks({
     if (parent.includes('/apps/web/dist/')) {
       if (
         /^(\.\.\/)+app\.js$/.test(specifier) ||
-        specifier === '@notesapp/api-client'
+        specifier === '@tidynotebook/api-client'
       )
         return { url: fixtureUrl, shortCircuit: true };
       if (parent.endsWith('/tree.js') && specifier === './files.js')

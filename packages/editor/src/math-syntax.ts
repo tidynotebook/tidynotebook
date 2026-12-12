@@ -4,10 +4,10 @@
  * The Lezer Markdown parser that CodeMirror runs knows CommonMark and, with
  * the GFM bundle, tables, task items, strikethrough, and autolinks. It does
  * not know math. This extension adds it with the same delimiter rule that
- * `@notesapp/markdown` gives to remark, so the live preview and the reference
+ * `@tidynotebook/markdown` gives to remark, so the live preview and the reference
  * renderer open math at the same places.
  *
- * The rule, from `@notesapp/markdown`:
+ * The rule, from `@tidynotebook/markdown`:
  *
  * - A display block opens on a line whose only content is a run of two or
  *   more dollars plus an optional info string that holds no dollar, and
@@ -19,7 +19,7 @@
  *   of its paragraph, as remark-math reads it. One dollar
  *   opens by the rule of Pandoc (record 0171), so a price stays text: no
  *   space after the opening dollar, no space before the closing dollar, and
- *   no digit after it. `dollarMathEnd` of `@notesapp/markdown` is the scan.
+ *   no digit after it. `dollarMathEnd` of `@tidynotebook/markdown` is the scan.
  *
  * The `\(...\)` parser is declared before `Escape`, because CommonMark reads
  * `\(` as an escaped parenthesis. Inside the delimiters a backslash escapes
@@ -29,7 +29,7 @@ import {
   closingDisplayMathFence,
   dollarMathEnd,
   openingDisplayMathFence,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 import { tags } from '@lezer/highlight';
 import type {
   BlockContext,
@@ -215,7 +215,7 @@ function parseInlineMath(
 /**
  * Parses one inline formula on one dollar, or answers -1.
  *
- * The rule and its scan are `dollarMathEnd` of `@notesapp/markdown`, which
+ * The rule and its scan are `dollarMathEnd` of `@tidynotebook/markdown`, which
  * reads the text of the inline section, so the characters before and after
  * each dollar are the ones the renderer reads. An escaped `\$` never reaches
  * here, because `Escape` reads the backslash first.

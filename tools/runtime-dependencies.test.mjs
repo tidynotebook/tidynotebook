@@ -55,7 +55,7 @@ async function fixture(action) {
   await mkdir(join(root, '.tooling'), { recursive: true });
   const directory = await mkdtemp(join(root, '.tooling/runtime-graph-'));
   try {
-    await manifest(directory, { name: '@notesapp/fixture' });
+    await manifest(directory, { name: '@tidynotebook/fixture' });
     await action(directory);
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -71,7 +71,7 @@ async function manifest(directory, value) {
 await test('the runtime graph resolves dependencies, aliases and required peers through its virtual store', async () => {
   await fixture(async (directory) => {
     await manifest(directory, {
-      name: '@notesapp/fixture',
+      name: '@tidynotebook/fixture',
       dependencies: { consumer: '1.0.0', alias: 'npm:provider@1.0.0' },
     });
     const consumer = join(
@@ -105,7 +105,7 @@ await test('a first-party runtime package cannot ship its source directory', asy
     await mkdir(join(directory, 'src'));
     await assert.rejects(
       checkRuntimeDependencies(directory),
-      /runtime package ships its source directory: @notesapp\/fixture/,
+      /runtime package ships its source directory: @tidynotebook\/fixture/,
     );
   });
 });
@@ -114,7 +114,7 @@ await test('a missing required dependency and a missing required peer stop the r
   for (const group of ['dependencies', 'peerDependencies']) {
     await fixture(async (directory) => {
       await manifest(directory, {
-        name: '@notesapp/fixture',
+        name: '@tidynotebook/fixture',
         [group]: { missing: '1.0.0' },
       });
       await assert.rejects(
@@ -128,7 +128,7 @@ await test('a missing required dependency and a missing required peer stop the r
 await test('absent optional dependencies and peers are allowed but present ones need complete dependencies', async () => {
   await fixture(async (directory) => {
     await manifest(directory, {
-      name: '@notesapp/fixture',
+      name: '@tidynotebook/fixture',
       dependencies: { optional: '1.0.0' },
       optionalDependencies: { optional: '1.0.0' },
       peerDependencies: { peer: '1.0.0' },
@@ -222,7 +222,7 @@ await test('a renamed directory cannot hide an excluded package and leftover com
 await test('broken optional links and links outside the deployed server are refused', async () => {
   await fixture(async (directory) => {
     await manifest(directory, {
-      name: '@notesapp/fixture',
+      name: '@tidynotebook/fixture',
       optionalDependencies: { optional: '1.0.0' },
     });
     await mkdir(join(directory, 'node_modules'));

@@ -1,4 +1,4 @@
-import { Inset, Button, Notice } from '@notesapp/ui';
+import { Inset, Button, Notice } from '@tidynotebook/ui';
 /**
  * The notice that one open note shows while a Review waits (record 0087).
  *
@@ -10,7 +10,7 @@ import { Inset, Button, Notice } from '@notesapp/ui';
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import type { LocalStore, ReviewRecord } from '@notesapp/sync';
+import type { LocalStore, ReviewRecord } from '@tidynotebook/sync';
 
 import { reviewDismissFailed, reviewNotice } from '../../lib/review.ts';
 

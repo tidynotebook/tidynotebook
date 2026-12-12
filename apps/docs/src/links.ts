@@ -7,7 +7,7 @@
  * link out of the guide, for example to `SECURITY.md`, names a file that the
  * site does not serve, so it opens that file on GitHub.
  */
-import type { NoteTarget } from '@notesapp/markdown';
+import type { NoteTarget } from '@tidynotebook/markdown';
 import { guideFolder, slugOf } from './guide.ts';
 import {
   absoluteAddress,

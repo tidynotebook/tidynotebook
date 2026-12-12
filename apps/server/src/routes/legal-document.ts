@@ -2,7 +2,7 @@ import {
   renderPublicFooter,
   installationFooterColumns,
   type PublicFooterOptions,
-} from '@notesapp/ui/public-footer';
+} from '@tidynotebook/ui/public-footer';
 /**
  * The page of one legal document of the installation (record 0140).
  *

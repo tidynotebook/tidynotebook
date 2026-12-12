@@ -2,7 +2,7 @@
  * The row of formatting tools above the note text, and its palette rows.
  *
  * A person who does not know Markdown formats a note from this row (record
- * 0094). Each tool names a format action of `@notesapp/editor`, and the
+ * 0094). Each tool names a format action of `@tidynotebook/editor`, and the
  * command of that action is the one its key runs, so a tool never holds a
  * formatting rule of its own. The label and the key of a tool come from the
  * same action.
@@ -27,7 +27,7 @@ import {
   type FormatActionId,
   type FormatContext,
   type SlashCommand,
-} from '@notesapp/editor';
+} from '@tidynotebook/editor';
 
 import type { ActionIconName } from './palette-items.ts';
 import { tableActionRows } from './table-menu.ts';
@@ -275,10 +275,10 @@ export function pressKeepsTextFocus(press: ToolbarPress): boolean {
  * of the system, so a finger that scrolled the row left the application, and
  * with the keyboard closed the row was out of reach.
  */
-export { formatToolbarFrameClassName } from '@notesapp/ui';
+export { formatToolbarFrameClassName } from '@tidynotebook/ui';
 
 /** The classes of the column that holds the row and its scroll cues. */
-export { formatToolbarColumnClassName } from '@notesapp/ui';
+export { formatToolbarColumnClassName } from '@tidynotebook/ui';
 
 /**
  * The classes of the row itself.
@@ -286,7 +286,7 @@ export { formatToolbarColumnClassName } from '@notesapp/ui';
  * The row scrolls sideways when its tools use all the available width.
  * The gap between tools is the same within and between groups at every width.
  */
-export { formatToolbarClassName } from '@notesapp/ui';
+export { formatToolbarClassName } from '@tidynotebook/ui';
 
 /** The classes of one group of the row, which never shrinks in the strip. */
-export { formatToolGroupClassName } from '@notesapp/ui';
+export { formatToolGroupClassName } from '@tidynotebook/ui';

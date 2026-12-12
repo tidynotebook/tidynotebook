@@ -7,14 +7,19 @@ await test('an empty environment serves the site at the root', () => {
 });
 
 await test('a base gains its two slashes once', () => {
-  for (const value of ['notesapp', '/notesapp', '/notesapp/', ' notesapp/ '])
+  for (const value of [
+    'tidynotebook',
+    '/tidynotebook',
+    '/tidynotebook/',
+    ' tidynotebook/ ',
+  ])
     assert.equal(
       readSiteSettings({ TIDYNOTEBOOK_DOCS_BASE: value }).base,
-      '/notesapp/',
+      '/tidynotebook/',
     );
   assert.equal(
-    readSiteSettings({ TIDYNOTEBOOK_DOCS_BASE: '/docs/notesapp' }).base,
-    '/docs/notesapp/',
+    readSiteSettings({ TIDYNOTEBOOK_DOCS_BASE: '/docs/tidynotebook' }).base,
+    '/docs/tidynotebook/',
   );
 });
 
@@ -39,7 +44,7 @@ await test('an origin is https, or http on the loopback host', () => {
   );
   for (const value of [
     'http://docs.example.com',
-    'https://docs.example.com/notesapp',
+    'https://docs.example.com/tidynotebook',
     'https://docs.example.com/?a=1',
     'docs.example.com',
     'https://user@docs.example.com',
@@ -57,9 +62,9 @@ await test('an address is in full only when the origin is known', () => {
   );
   assert.equal(
     absoluteAddress(
-      { base: '/notesapp/', origin: 'https://docs.example.test' },
-      '/notesapp/llms.txt',
+      { base: '/tidynotebook/', origin: 'https://docs.example.test' },
+      '/tidynotebook/llms.txt',
     ),
-    'https://docs.example.test/notesapp/llms.txt',
+    'https://docs.example.test/tidynotebook/llms.txt',
   );
 });

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { registerHooks } from 'node:module';
 import { Window } from 'happy-dom';
-import { configureClient } from '@notesapp/api-client';
+import { configureClient } from '@tidynotebook/api-client';
 import {
   act,
   createElement,
@@ -151,7 +151,7 @@ const hooks = registerHooks({
       if (
         (parent.endsWith('/administration.js') ||
           parent.endsWith('/installation-settings.js')) &&
-        specifier === '@notesapp/api-client'
+        specifier === '@tidynotebook/api-client'
       )
         return { url: adminFixture, shortCircuit: true };
       if (
@@ -159,7 +159,7 @@ const hooks = registerHooks({
           parent.endsWith('/legal-links.js') ||
           parent.endsWith('/account-settings.js') ||
           parent.endsWith('/usage-analytics-settings.js')) &&
-        specifier === '@notesapp/api-client'
+        specifier === '@tidynotebook/api-client'
       )
         return { url: fixture, shortCircuit: true };
       if (/^(\.\.\/)+app\.js$/.test(specifier))

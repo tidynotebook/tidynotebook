@@ -17,7 +17,7 @@ import {
   commitChangeset,
   defaultAccountLimitBytes,
   registerAccount,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   createDocumentService,
   createTestDatabase,
@@ -33,7 +33,7 @@ import {
   testRuntimePassword,
   type IdentityStoreHandle,
   type WorkspaceStoreHandle,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   changeset,
   createDisposableDatabase,
@@ -538,7 +538,7 @@ await test('a new account takes the controls of the configuration', async () => 
 await test('an upgraded installation splits its usage and keeps every account active', async () => {
   // Stop at the release before the controls: a copy of the migrations
   // without the entry of migration 0030, then the rows that release wrote.
-  const earlier = await mkdtemp(join(tmpdir(), 'notesapp-migrations-'));
+  const earlier = await mkdtemp(join(tmpdir(), 'tidynotebook-migrations-'));
   const serverUrl = testServerUrl();
   const name = `notesapp_test_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
   const migrationUrl = await createTestDatabase(serverUrl, name);
@@ -718,7 +718,7 @@ await test('the database refuses the staged upload and the finalize of a locked 
   // database, so the guard of attachment_objects must refuse it when the
   // store is called directly, with the use case bypassed.
   const made = await owner();
-  const root = await mkdtemp(join(tmpdir(), 'notesapp-locked-objects-'));
+  const root = await mkdtemp(join(tmpdir(), 'tidynotebook-locked-objects-'));
   const objects = openFileObjectStore(root);
   const attachments = openAttachmentStore(database.runtimeUrl, objects, {
     poolSize: 2,

@@ -1,4 +1,4 @@
-import type { IdentityStoreHandle } from '@notesapp/storage-server';
+import type { IdentityStoreHandle } from '@tidynotebook/storage-server';
 import type { Analytics } from '../analytics/recorder.ts';
 import { recordTrialEnded } from '../analytics/trial-end.ts';
 

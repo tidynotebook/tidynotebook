@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { leadingZeroBits, proofInput } from '@notesapp/core';
+import { leadingZeroBits, proofInput } from '@tidynotebook/core';
 import { createSignUpChallenges } from './proof-of-work.ts';
 
 const secret = 'proof-test-secret-0123456789abcdefghij';

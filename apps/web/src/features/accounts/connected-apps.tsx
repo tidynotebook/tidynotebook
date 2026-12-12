@@ -7,7 +7,7 @@ import {
   LoadingState,
   Notice,
   focusOutline,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 import { SettingsDialog } from './settings-dialog.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -15,7 +15,7 @@ import {
   listConnectedApps,
   revokeConnectedApp,
   type ConnectedApp,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 
 import { problemMessage } from '../../app.tsx';
 import {

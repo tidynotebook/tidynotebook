@@ -30,19 +30,19 @@ import {
   updateInstallation,
   updateLegalDocument,
   verifyAddress,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   defaultAccountLimitBytes,
   leadingZeroBits,
   proofInput,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   createApp,
   createAuth,
   createVerificationTokens,
   loadServerConfig,
   type MailMessage,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   authRole,
   createDocumentService,
@@ -55,7 +55,7 @@ import {
   testAuthPassword,
   testRuntimePassword,
   withCredentials,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   openSession,
@@ -114,7 +114,7 @@ function environment(
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-open-test-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-open-test-'));
 const config = loadServerConfig({
   ...environment(database.runtimeUrl, database.authUrl, storageRoot),
   TIDYNOTEBOOK_ACCOUNT_LIMIT_BYTES: '10000000000',
@@ -854,7 +854,7 @@ await test('an upgraded installation still signs in its existing accounts', asyn
   const serverUrl = testServerUrl();
   const name = `notesapp_test_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
   const migrationUrl = await createTestDatabase(serverUrl, name);
-  const root = await mkdtemp(join(tmpdir(), 'notesapp-upgrade-'));
+  const root = await mkdtemp(join(tmpdir(), 'tidynotebook-upgrade-'));
   try {
     const run = {
       documents: createDocumentService(),

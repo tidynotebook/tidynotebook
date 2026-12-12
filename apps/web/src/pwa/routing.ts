@@ -1,5 +1,5 @@
 /**
- * The decisions of the installed worker of notesapp.
+ * The decisions of the installed worker of Tidy Notebook.
  *
  * Every function here reads its inputs and returns an answer. None of them
  * opens a cache, calls the network, or touches a worker scope, so each rule of

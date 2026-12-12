@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Role } from '@notesapp/core';
+import type { Role } from '@tidynotebook/core';
 import { useWorkspace } from '../app.tsx';
 
 export function useWorkspaceRoleChange(workspaceId: string) {

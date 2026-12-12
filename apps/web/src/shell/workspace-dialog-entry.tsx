@@ -1,4 +1,4 @@
-import { deferredDialog } from '@notesapp/ui';
+import { deferredDialog } from '@tidynotebook/ui';
 export const NewWorkspaceDialog = deferredDialog(
   async () => ({
     default: (await import('./workspace-dialogs.tsx')).NewWorkspaceDialog,

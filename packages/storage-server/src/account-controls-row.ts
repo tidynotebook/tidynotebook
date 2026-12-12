@@ -13,7 +13,7 @@ import {
   OperationalError,
   type AccountControls,
   type ControlStanding,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 
 /** The columns of the controls, as the driver answers them. */
 export type AccountControlsRow = {

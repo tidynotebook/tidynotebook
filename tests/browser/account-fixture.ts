@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { signInWithPassword } from '@notesapp/api-client';
+import { signInWithPassword } from '@tidynotebook/api-client';
 
 export const email = 'owner@example.com';
 export const password =

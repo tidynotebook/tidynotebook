@@ -3,8 +3,8 @@
  * the handler of each operation and never changes or delays the answer.
  */
 import type { FastifyRequest } from 'fastify';
-import type { OperationId } from '@notesapp/api-contract';
-import { analyticsToolNames, type AssistantProvider } from '@notesapp/core';
+import type { OperationId } from '@tidynotebook/api-contract';
+import { analyticsToolNames, type AssistantProvider } from '@tidynotebook/core';
 import { requestActor, type ResolvedActor } from '../auth/actor.ts';
 import type { HandlerResult, OperationObserver } from '../plugins/register.ts';
 import type { ToolCallListener } from '../mcp/protocol.ts';

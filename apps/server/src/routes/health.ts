@@ -14,13 +14,13 @@
  * The database probes share one read through a pool reserved for readiness.
  */
 import { access, constants } from 'node:fs/promises';
-import type { OperationId } from '@notesapp/api-contract';
-import type { Logger } from '@notesapp/logging';
+import type { OperationId } from '@tidynotebook/api-contract';
+import type { Logger } from '@tidynotebook/logging';
 import type {
   DatabaseProbeResult,
   ObjectStore,
-} from '@notesapp/storage-server';
-import { requiredSchemaVersion } from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
+import { requiredSchemaVersion } from '@tidynotebook/storage-server';
 import type { ServerConfig } from '../config.ts';
 import type { ServiceLifecycle } from '../lifecycle.ts';
 import { createServerLogger } from '../logging.ts';

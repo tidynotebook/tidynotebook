@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { maxPageSize } from '@notesapp/core';
+import { maxPageSize } from '@tidynotebook/core';
 import {
   fileListLimitNotice,
   fileListPageSize,

@@ -21,7 +21,7 @@ import {
   openS3ObjectStore,
   type ObjectStore,
   type S3StoreSettings,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 
 /** The address of the test MinIO service. */
 export const testS3Endpoint = 'http://127.0.0.1:59000';
@@ -56,7 +56,7 @@ export type TestBucket = {
 /** Makes a bucket of its own on the test service. */
 export async function createTestBucket(): Promise<TestBucket> {
   const settings: S3StoreSettings = {
-    bucket: `notesapp-test-${randomBytes(8).toString('hex')}`,
+    bucket: `tidynotebook-test-${randomBytes(8).toString('hex')}`,
     region: 'us-east-1',
     endpoint: testS3Endpoint,
     ...testKeys,

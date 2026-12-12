@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { defaultThemeFor } from '@notesapp/ui';
+import { defaultThemeFor } from '@tidynotebook/ui';
 import { appIcons } from '../../apps/web/src/pwa/icons.ts';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../..');

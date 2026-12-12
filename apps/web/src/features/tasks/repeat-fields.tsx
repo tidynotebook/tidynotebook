@@ -4,8 +4,8 @@ import {
   monthlyWeekdayOf,
   parseCalendarDate,
   type Weekday,
-} from '@notesapp/core';
-import type { TaskRepeat } from '@notesapp/api-client';
+} from '@tidynotebook/core';
+import type { TaskRepeat } from '@tidynotebook/api-client';
 import {
   Button,
   RepeatIcon,
@@ -15,7 +15,7 @@ import {
   SelectField,
   Stack,
   fieldClassName,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 import { repeatLabel } from './task-facts.tsx';
 import { moveTaskChoiceFocus } from './task-choices.tsx';

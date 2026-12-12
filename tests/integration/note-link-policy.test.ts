@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorState } from '@codemirror/state';
-import { renderMarkdown } from '@notesapp/markdown';
-import { linkSpanAt } from '@notesapp/editor';
+import { renderMarkdown } from '@tidynotebook/markdown';
+import { linkSpanAt } from '@tidynotebook/editor';
 import {
   noteMarkdown,
   parsedWhole,

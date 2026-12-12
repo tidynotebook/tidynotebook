@@ -7,7 +7,7 @@
  * and content presence. `applyRemoteChanges` folds the change feed into the
  * mirror without overwriting unsubmitted local work.
  */
-import { syncProtocolVersion, type TaskFeedRecord } from '@notesapp/core';
+import { syncProtocolVersion, type TaskFeedRecord } from '@tidynotebook/core';
 import { applyTaskRecord, replaceTaskMirror } from './task-mirror.ts';
 import { confirmTaskAnswers, confirmTaskFeed } from './tasks.ts';
 import {
@@ -23,7 +23,7 @@ import {
   type LocalStore,
   type RemoteChange,
   type ServerNote,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import {
   guard,
   partitionRange,

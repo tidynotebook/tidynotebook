@@ -1,7 +1,7 @@
 import {
   listMyWorkspaceInvites,
   type PendingWorkspaceInvite,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   Button,
   CheckIcon,
@@ -14,7 +14,7 @@ import {
   type MenuSearch,
   rowClassName,
   SignOutIcon,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 /**
  * The workspaces of the account, and the control that moves between them.

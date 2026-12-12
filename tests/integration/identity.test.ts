@@ -19,8 +19,12 @@ import {
   recordNotificationReceipt,
   signInWithPassword,
   signOut,
-} from '@notesapp/api-client';
-import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import {
+  bootstrapOwner,
+  createApp,
+  loadServerConfig,
+} from '@tidynotebook/server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 
 function responseOf(response: Response | undefined): Response {
@@ -44,7 +48,9 @@ function cookieHeader(values: readonly string[]): string {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-identity-test-'));
+const storageRoot = await mkdtemp(
+  join(tmpdir(), 'tidynotebook-identity-test-'),
+);
 const config = loadServerConfig({
   TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

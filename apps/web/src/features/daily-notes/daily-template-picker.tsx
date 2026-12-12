@@ -10,7 +10,7 @@ import {
   TextField,
   TemplateIcon,
   rowClassName,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 /** Daily notes use the same template list rules and preview as note creation. */
 import {
@@ -22,7 +22,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useParams } from 'react-router';
-import type { DailyNoteSettings } from '@notesapp/core';
+import type { DailyNoteSettings } from '@tidynotebook/core';
 
 import { useLocalStore, useSession } from '../../app.tsx';
 import { useFiles } from '../../shell/files.tsx';

@@ -13,7 +13,7 @@
  *   `._` file of macOS. Every other hidden name is a note or a picture like
  *   any other, because an export writes it, so a backup comes back whole.
  * - A note is a `.md` file and a picture is an image type of
- *   `@notesapp/core`. Every other file is left out. The answer names what
+ *   `@tidynotebook/core`. Every other file is left out. The answer names what
  *   was left out, so nothing goes in silence.
  * - A picture outside `attachments/` goes to `attachments/<its path>`, under
  *   another free name when that path is taken, and a standard link to it
@@ -21,21 +21,21 @@
  *   product and the note keeps its picture.
  * - A wiki link becomes a standard link when its target is a note or a
  *   picture of the archive, through `convertWikiLinks` of
- *   `@notesapp/markdown`, the one converter. A target resolves among the
+ *   `@tidynotebook/markdown`, the one converter. A target resolves among the
  *   paths of the archive, where the folder of a picture is the folder that
  *   the vault states, and only then takes the path the picture moves to.
  *
  * A note whose new text would grow past the limits of the grammar keeps the
  * text of the archive, which the import already checked.
  */
-import { attachmentMediaTypeOf } from '@notesapp/core';
+import { attachmentMediaTypeOf } from '@tidynotebook/core';
 import {
   convertWikiLinks,
   markdownLimits,
   rewriteRelativeReferences,
   wikiLinkResolver,
   type WikiResolver,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 
 /** The folder that holds every picture of a workspace. */
 export const attachmentsFolder = 'attachments/';

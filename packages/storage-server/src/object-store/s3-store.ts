@@ -323,7 +323,7 @@ export function openS3ObjectStore(
       if (kind !== null) count(kind);
       return next(args);
     },
-    { step: 'initialize', name: 'notesappCountCalls' },
+    { step: 'initialize', name: 'tidynotebookCountCalls' },
   );
   const Bucket = settings.bucket;
   let multipartCheck:

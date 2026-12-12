@@ -12,9 +12,9 @@ import {
   type Task,
   type TaskCompletion,
   type TaskMember,
-} from '@notesapp/core';
-import type { UpdateTaskInput } from '@notesapp/api-client';
-import { Inline, Inset, Stack, WorkspaceIcon } from '@notesapp/ui';
+} from '@tidynotebook/core';
+import type { UpdateTaskInput } from '@tidynotebook/api-client';
+import { Inline, Inset, Stack, WorkspaceIcon } from '@tidynotebook/ui';
 import { TaskFieldRow } from './task-choices.tsx';
 import { dayLabel } from './date-labels.ts';
 import { TaskRepeatChoice } from './repeat-fields.tsx';

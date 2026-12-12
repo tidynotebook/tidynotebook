@@ -1,6 +1,6 @@
 /** Measure complete outline reads and document cache reuse without Docker. */
 import { EditorState } from '@codemirror/state';
-import { noteMarkdown, outlineOf } from '@notesapp/editor';
+import { noteMarkdown, outlineOf } from '@tidynotebook/editor';
 
 const source = Array.from(
   { length: 42 },

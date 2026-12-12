@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { Button, Toast } from '@notesapp/ui';
+import { Button, Toast } from '@tidynotebook/ui';
 
 export function WorkspaceJoinedToastView({
   message,

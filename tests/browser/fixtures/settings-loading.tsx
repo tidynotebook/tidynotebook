@@ -5,7 +5,7 @@ import {
   SettingsLoading,
   applyThemeToDocument,
   defaultThemeFor,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 const query = new URLSearchParams(location.search);
 applyThemeToDocument(

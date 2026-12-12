@@ -20,7 +20,7 @@
  * - It never leaks object URLs. Every successful load returns `dispose`, and
  *   the editor calls it when the widget unmounts or its revision changes.
  */
-import { getAttachmentRevision } from '@notesapp/api-client';
+import { getAttachmentRevision } from '@tidynotebook/api-client';
 
 /** One loaded attachment with its revocation action. */
 export type LoadedAttachment = {
@@ -63,7 +63,7 @@ export async function loadAttachmentBinary(
   });
   if (result.error !== undefined || result.data === undefined)
     throw new Error(
-      `notesapp attachment ${problemCode(result.error) === '' ? 'unavailable' : problemCode(result.error)}: revision ${revisionId} did not load`,
+      `Tidy Notebook attachment ${problemCode(result.error) === '' ? 'unavailable' : problemCode(result.error)}: revision ${revisionId} did not load`,
     );
   const body: Blob = result.data;
   const url = URL.createObjectURL(body);

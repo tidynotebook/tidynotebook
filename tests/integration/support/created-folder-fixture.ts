@@ -1,6 +1,6 @@
 /** Context boundaries for the real folder dialog, Shell creation hook and tree. */
 import { createContext, useContext } from 'react';
-import type { LocalStore } from '@notesapp/sync';
+import type { LocalStore } from '@tidynotebook/sync';
 import type { CreateFolderReveal } from '../../../apps/web/dist/features/folders/created-folder-reveal.js';
 import type { FilesValue } from '../../../apps/web/dist/shell/files.js';
 import type {
@@ -9,7 +9,7 @@ import type {
 } from '../../../apps/web/dist/shell/tree.js';
 export * from '../../../apps/web/dist/app.js';
 export * from '../../../apps/web/dist/shell/files.js';
-export * from '@notesapp/api-client';
+export * from '@tidynotebook/api-client';
 
 // The test loader exposes private existing bindings without changing their bodies.
 declare module '../../../apps/web/dist/shell/shell.js' {

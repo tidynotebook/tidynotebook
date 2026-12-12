@@ -8,7 +8,10 @@
  * two keys again.
  */
 import { and, eq, sql } from 'drizzle-orm';
-import type { DailyNoteSettings, WorkspaceTransaction } from '@notesapp/core';
+import type {
+  DailyNoteSettings,
+  WorkspaceTransaction,
+} from '@tidynotebook/core';
 import { dailyNoteSettings } from '../schema.ts';
 import { assertUuid } from './errors.ts';
 import type { RepositoryContext } from './context.ts';

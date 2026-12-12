@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Menu, type MenuItem } from '@notesapp/ui';
+import { Menu, type MenuItem } from '@tidynotebook/ui';
 
 function menuBrowser(phone = false) {
   const browser = phone

@@ -5,14 +5,14 @@
  * revisions, restore, and permanent deletion.
  */
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { WorkspaceStore } from '@notesapp/core';
+import type { WorkspaceStore } from '@tidynotebook/core';
 import {
   listHistory,
   previewPurge,
   purgeFiles,
   requestDigest,
   restoreRevision,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { requireActor } from '../auth/actor.ts';
 import { readProperty } from '../values.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';

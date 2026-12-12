@@ -2,7 +2,7 @@
  * The one Markdown grammar of the editor.
  *
  * `@codemirror/lang-markdown` runs the Lezer Markdown parser. This module
- * configures it to the flavor that `@notesapp/markdown` defines: CommonMark,
+ * configures it to the flavor that `@tidynotebook/markdown` defines: CommonMark,
  * the GFM bundle (tables, task items, strikethrough, autolinks), YAML front
  * matter, the shared math delimiter rule, and GFM footnotes (record 0156). The maintained YAML front
  * matter wrapper gives the body to the Markdown parser and parses the leading
@@ -12,7 +12,7 @@
  *
  * Code inside a fence is parsed by a second language when one is known for
  * the info string. The list of those languages and the map of their tokens
- * live in `@notesapp/markdown`, which highlights the published page with the
+ * live in `@tidynotebook/markdown`, which highlights the published page with the
  * same languages (records 0159 and 0173), so a fence reads one way on both
  * surfaces, and its indentation and comment markers are those of its
  * language. The languages load on demand, so the initial bundle carries none
@@ -37,7 +37,7 @@ import {
   loadCodeLanguage,
   type CodeLanguage,
   type CodeToken,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 
 /**
  * The CodeMirror language of one entry of the shared list.
@@ -54,7 +54,7 @@ async function fenceSupport(language: CodeLanguage): Promise<LanguageSupport> {
 /**
  * The languages a fenced code block can be highlighted with.
  *
- * One description for each entry of the shared list of `@notesapp/markdown`,
+ * One description for each entry of the shared list of `@tidynotebook/markdown`,
  * in its order. Each entry loads on first use. An unknown info string is not
  * an error: the fence body stays plain monospaced text with the language
  * label visible.
@@ -96,7 +96,7 @@ export function fenceLanguageOf(info: string): LanguageDescription | null {
  * the code of an open note without reconfiguring the editor.
  *
  * `syntaxTokenNames` is the shared contract of colour names between this
- * package and the `syntax` group of a theme in `@notesapp/ui`. A unit test
+ * package and the `syntax` group of a theme in `@tidynotebook/ui`. A unit test
  * asserts the two lists agree, so the editor and the registry name the same
  * colours. `heading` and `link` stay in the contract because every theme still
  * declares them, but the code style below no longer reads them: a Markdown
@@ -125,7 +125,7 @@ function tokenColour(token: CodeToken): string {
 /**
  * The highlight specs for code inside a fence.
  *
- * One spec for each token of `codeTokenTags` in `@notesapp/markdown`, which
+ * One spec for each token of `codeTokenTags` in `@tidynotebook/markdown`, which
  * is the one map from a Lezer tag to a code token. The renderer writes its
  * classes from the same map, so a token of the editor and a token of the
  * published page take one colour. A comment leans, on both surfaces.

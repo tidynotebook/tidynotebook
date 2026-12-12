@@ -15,7 +15,7 @@
  * message on the note and this field points at it.
  */
 import { useRef, type ReactNode } from 'react';
-import { noteNameReadOnlyClassName } from '@notesapp/ui';
+import { noteNameReadOnlyClassName } from '@tidynotebook/ui';
 import {
   noteNameFieldClassName,
   noteNameFieldContainer,

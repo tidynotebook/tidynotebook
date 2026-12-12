@@ -38,12 +38,12 @@ import {
   revokeSession,
   syncNoticesProtocol,
   updateFile,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   createApp,
   loadServerConfig,
   type NoticeBounds,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   deferHintsSetting,
   openSyncListener,
@@ -51,7 +51,7 @@ import {
   syncHintsSetting,
   syncListenerName,
   type SyncHint,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 import {
   firstSave,
@@ -74,7 +74,7 @@ function responseOf(response: Response | undefined): Response {
 
 const origin = 'http://127.0.0.1';
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-sync-notices-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-sync-notices-'));
 const config = loadServerConfig({
   TIDYNOTEBOOK_ORIGIN: origin,
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

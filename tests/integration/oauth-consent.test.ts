@@ -15,8 +15,12 @@ import {
   giveOAuthConsent,
   registerOAuthClient,
   signInWithPassword,
-} from '@notesapp/api-client';
-import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import {
+  bootstrapOwner,
+  createApp,
+  loadServerConfig,
+} from '@tidynotebook/server';
 import {
   oauthConsentRoute,
   oauthSignInRoute,
@@ -35,7 +39,7 @@ import { webRequire } from './support/tailwind.ts';
 
 const root = resolve(import.meta.dirname, '../..');
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-consent-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-consent-'));
 const config = loadServerConfig({
   ...testEnvironment(storageRoot),
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

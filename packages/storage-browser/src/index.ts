@@ -1,7 +1,7 @@
 /**
- * Public entry point of the notesapp browser storage package.
+ * Public entry point of the Tidy Notebook browser storage package.
  *
- * It implements the local persistence port of `@notesapp/sync` with IndexedDB
+ * It implements the local persistence port of `@tidynotebook/sync` with IndexedDB
  * through Dexie. The web application composes the two; nothing else opens a
  * browser database.
  */
@@ -57,4 +57,4 @@ export {
 export type { LocalStoreOptions } from './local-store/index.ts';
 export { openLocalStore } from './local-store/index.ts';
 
-export { observeDocument, startDocument } from '@notesapp/note-document';
+export { observeDocument, startDocument } from '@tidynotebook/note-document';

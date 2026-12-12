@@ -4,7 +4,7 @@
  * The handle of a row and the handle of a column open a menu of these
  * actions (record 0097), and the command palette offers the same list while
  * the caret is in a table, so a person meets one action with one name by two
- * roads. Each action is a format action of `@notesapp/editor`, so the menu and
+ * roads. Each action is a format action of `@tidynotebook/editor`, so the menu and
  * the palette run the one edit of the table model.
  *
  * This module is pure, so a unit test holds the list, the menu of each handle
@@ -15,7 +15,7 @@ import {
   formatActionOf,
   type FormatContext,
   type TableActionId,
-} from '@notesapp/editor';
+} from '@tidynotebook/editor';
 import type { ActionIconName } from './palette-items.ts';
 
 /** Which handle a menu belongs to. */

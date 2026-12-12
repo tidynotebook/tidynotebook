@@ -15,7 +15,7 @@ await test('an installed graph retains notices and refuses a missing required pa
     await writeFile(
       join(directory, 'package.json'),
       JSON.stringify({
-        name: '@notesapp/fixture',
+        name: '@tidynotebook/fixture',
         dependencies: { fixture: '1.0.0' },
         optionalDependencies: { absent: '1.0.0' },
       }),
@@ -76,7 +76,7 @@ await test('an installed graph retains notices and refuses a missing required pa
     await writeFile(
       join(directory, 'package.json'),
       JSON.stringify({
-        name: '@notesapp/fixture',
+        name: '@tidynotebook/fixture',
         dependencies: { missingRequiredFixture: '1.0.0' },
       }),
     );

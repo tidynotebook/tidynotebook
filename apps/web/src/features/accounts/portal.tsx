@@ -4,7 +4,7 @@ import {
   buttonClassName,
   LoadingState,
   Notice,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 /**
  * The route `/portal`, the way back to the account portal of the operator
  * (records 0190 and 0201).

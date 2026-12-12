@@ -25,14 +25,14 @@ import {
   metaKey,
   openLocalStore,
   type LocalStoreOptions,
-} from '@notesapp/storage-browser';
+} from '@tidynotebook/storage-browser';
 import {
   isLeaseExpired,
   LocalStorageError,
   readWorkerLease,
   type Draft,
   type LocalStore,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import {
   copyPendingToRecovery,
   describeStorageFailure,
@@ -98,7 +98,7 @@ type Backend = {
 
 function createBackend(prefix: string): Backend {
   const factory = new IDBFactory();
-  const name = `notesapp-lifecycle-${prefix}`;
+  const name = `tidynotebook-lifecycle-${prefix}`;
   return {
     name,
     factory,
@@ -296,7 +296,7 @@ await test('a non-schema local failure is not a blocked upgrade', () => {
 });
 
 await test('a store that cannot open reads as a sentence, not an engine notice', () => {
-  // Release 0.5.0 showed "notesapp local storage corrupt: no migration step
+  // Release 0.5.0 showed "Tidy Notebook local storage corrupt: no migration step
   // leads away from schema version 4" in the sidebar. The person reads the
   // cause and the next step instead, and never the notice of the engine.
   const refusals = [
@@ -314,7 +314,7 @@ await test('a store that cannot open reads as a sentence, not an engine notice',
   ];
   for (const refusal of refusals) {
     const sentence = describeStorageFailure(refusal);
-    assert.equal(sentence.includes('notesapp local storage'), false);
+    assert.equal(sentence.includes('Tidy Notebook local storage'), false);
     assert.equal(sentence.includes(refusal.message), false);
   }
   assert.equal(describeStorageFailure(refusals[0]), blockedUpgradeInstructions);

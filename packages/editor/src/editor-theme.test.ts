@@ -9,7 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { menuSurfaceStyle } from '@notesapp/ui';
+import { menuSurfaceStyle } from '@tidynotebook/ui';
 import {
   editorTheme,
   gripPointerQuery,

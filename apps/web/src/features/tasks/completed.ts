@@ -5,8 +5,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { Task, TaskCompletion } from '@notesapp/core';
-import type { LocalStore } from '@notesapp/sync';
+import type { Task, TaskCompletion } from '@tidynotebook/core';
+import type { LocalStore } from '@tidynotebook/sync';
 
 type Item = { task: Task; completion: TaskCompletion };
 

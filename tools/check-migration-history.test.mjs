@@ -7,7 +7,9 @@ import test from 'node:test';
 import { migrationHistoryFailures } from './check-migration-history.mjs';
 
 await test('migrations on main can only be extended', (t) => {
-  const directory = mkdtempSync(join(tmpdir(), 'notesapp-migration-history-'));
+  const directory = mkdtempSync(
+    join(tmpdir(), 'tidynotebook-migration-history-'),
+  );
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   /** @param {string[]} args */
   const git = (args) =>

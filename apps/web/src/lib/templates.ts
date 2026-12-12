@@ -2,7 +2,7 @@
  * What the templates of a workspace are on this device (record 0149).
  *
  * A template is a live note below the template folder of the member, and
- * `isTemplatePath` of `@notesapp/core` is the one test of that. Every rule
+ * `isTemplatePath` of `@tidynotebook/core` is the one test of that. Every rule
  * here reads the note list that the frame already holds: which notes the
  * palette lists, what each row states, what a fill reads from the clock of
  * the device, and how this device keeps the last answer of the server. The
@@ -16,7 +16,7 @@ import {
   type ClockTime,
   type TemplateFolderProblem,
   type TemplateSettings,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { cachedObject, type MemberSettingsState } from './member-settings.ts';
 import { baseNameOf, displayNoteName, folderOf } from './note-name.ts';
 import type { PaletteChoice, PalettePick } from './palette-items.ts';
@@ -156,7 +156,7 @@ export function timeOfInstant(instant: Date): ClockTime {
   return calendarClockAt(instant).time;
 }
 
-export { templateContextAt } from '@notesapp/core';
+export { templateContextAt } from '@tidynotebook/core';
 
 /**
  * The folder to store from what the person typed, or `null` when there is

@@ -29,14 +29,14 @@ import {
   getReadiness,
   getRootHealth,
   getRootReadiness,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   createDrain,
   createHandlers,
   createServiceLifecycle,
   type HandlerMap,
   type HandlerResult,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import { createDisposableDatabase } from './support/database.ts';
 import { startTestServer } from './support/server.ts';
 
@@ -152,7 +152,9 @@ async function startServerProcess(
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-shutdown-test-'));
+const storageRoot = await mkdtemp(
+  join(tmpdir(), 'tidynotebook-shutdown-test-'),
+);
 
 await test('the server drains on a stop signal and ignores the second one', async (t) => {
   const server = await startServerProcess({

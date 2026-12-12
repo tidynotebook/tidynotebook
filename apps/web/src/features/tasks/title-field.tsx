@@ -1,6 +1,9 @@
 import { Fragment, useLayoutEffect, type RefObject } from 'react';
-import type { TaskPart } from '@notesapp/core';
-import { inlineTextAreaClassName, taskTitleMatchClasses } from '@notesapp/ui';
+import type { TaskPart } from '@tidynotebook/core';
+import {
+  inlineTextAreaClassName,
+  taskTitleMatchClasses,
+} from '@tidynotebook/ui';
 import { taskTitleMatches } from '../../lib/task-title-matches.ts';
 import { repeatLabel } from './task-facts.tsx';
 import { dayLabel } from './date-labels.ts';

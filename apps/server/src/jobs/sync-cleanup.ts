@@ -5,7 +5,7 @@
  * days. Revisions, contents, receipts, and purge markers are left alone, so
  * saved history stays valid beyond the event window.
  */
-import type { WorkspaceStoreHandle } from '@notesapp/storage-server';
+import type { WorkspaceStoreHandle } from '@tidynotebook/storage-server';
 
 export function createSyncCleanup(
   store: Pick<WorkspaceStoreHandle, 'cleanupSync'>,

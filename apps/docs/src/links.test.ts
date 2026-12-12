@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mapRelativeReferences, renderMarkdown } from '@notesapp/markdown';
+import { mapRelativeReferences, renderMarkdown } from '@tidynotebook/markdown';
 import {
   editHref,
   guideFileOf,
@@ -13,18 +13,21 @@ import {
 } from './links.ts';
 
 const root = { base: '/', origin: null };
-const hosted = { base: '/notesapp/', origin: 'https://docs.example.test' };
+const hosted = { base: '/tidynotebook/', origin: 'https://docs.example.test' };
 const files = new Set(['README.md', 'quickstart.md', 'self-hosting.md']);
 
 await test('a page has an address under the base and a Markdown copy', () => {
   assert.equal(pageHref(root, ''), '/');
-  assert.equal(pageHref(hosted, 'quickstart'), '/notesapp/quickstart/');
+  assert.equal(pageHref(hosted, 'quickstart'), '/tidynotebook/quickstart/');
   assert.equal(
     pageHref(hosted, 'self-hosting', '#user-content-mail'),
-    '/notesapp/self-hosting/#user-content-mail',
+    '/tidynotebook/self-hosting/#user-content-mail',
   );
-  assert.equal(markdownHref(hosted, ''), '/notesapp/index.md');
-  assert.equal(markdownHref(hosted, 'quickstart'), '/notesapp/quickstart.md');
+  assert.equal(markdownHref(hosted, ''), '/tidynotebook/index.md');
+  assert.equal(
+    markdownHref(hosted, 'quickstart'),
+    '/tidynotebook/quickstart.md',
+  );
 });
 
 await test('only a file directly in the guide is a guide page', () => {
@@ -47,8 +50,8 @@ await test('a rendered link between guide pages opens the page', async () => {
       noteHref: (target) => htmlDestination(hosted, files, target),
     },
   );
-  assert.match(html, /href="\/notesapp\/quickstart\/"/);
-  assert.match(html, /href="\/notesapp\/self-hosting\/#user-content-mail"/);
+  assert.match(html, /href="\/tidynotebook\/quickstart\/"/);
+  assert.match(html, /href="\/tidynotebook\/self-hosting\/#user-content-mail"/);
   assert.match(html, /href="#user-content-logs"/);
   assert.match(
     html,
@@ -83,7 +86,7 @@ await test('a Markdown copy links the other copies in full', () => {
   );
   assert.equal(
     mapped.text,
-    '[Quick start](https://docs.example.test/notesapp/quickstart.md#open) and [Rules](https://github.com/tidynotebook/tidynotebook/blob/main/SECURITY.md).',
+    '[Quick start](https://docs.example.test/tidynotebook/quickstart.md#open) and [Rules](https://github.com/tidynotebook/tidynotebook/blob/main/SECURITY.md).',
   );
   assert.equal(
     markdownDestination(root, files, 'docs/guide/README.md', ''),
@@ -123,7 +126,7 @@ await test('contract source links open the generated reference and bundle downlo
       path: apiContractSource,
       fragment: '',
     }),
-    '/notesapp/api-reference/',
+    '/tidynotebook/api-reference/',
   );
   assert.equal(
     htmlDestination(hosted, files, {
@@ -131,11 +134,11 @@ await test('contract source links open the generated reference and bundle downlo
       path: apiDocumentFile,
       fragment: '',
     }),
-    '/notesapp/api/openapi.json',
+    '/tidynotebook/api/openapi.json',
   );
   assert.equal(
     markdownDestination(hosted, files, apiContractSource, ''),
-    'https://docs.example.test/notesapp/api-reference.md',
+    'https://docs.example.test/tidynotebook/api-reference.md',
   );
   assert.equal(
     markdownDestination(root, files, apiDocumentFile, ''),

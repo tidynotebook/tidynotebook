@@ -10,14 +10,14 @@ import {
   verifyActor,
   tombstoneContent,
   type RevisionInput,
-} from '@notesapp/core';
-import { openLocalStore } from '@notesapp/storage-browser';
+} from '@tidynotebook/core';
+import { openLocalStore } from '@tidynotebook/storage-browser';
 import {
   createDocumentService,
   openWorkspaceStore,
   runMigrations,
-} from '@notesapp/storage-server';
-import { searchLocal } from '@notesapp/sync';
+} from '@tidynotebook/storage-server';
+import { searchLocal } from '@tidynotebook/sync';
 import {
   changeset,
   memberActor,
@@ -674,7 +674,7 @@ await test('local draft search stays inside its account and workspace', async ()
   const local = await openLocalStore('https://local-search.test', {
     indexedDB: new IDBFactory(),
     IDBKeyRange,
-    databaseName: `notesapp-search-${randomUUID()}`,
+    databaseName: `tidynotebook-search-${randomUUID()}`,
     deviceId: 'search-device',
   });
   const otherAccount = randomUUID();

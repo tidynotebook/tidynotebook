@@ -6,7 +6,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { Dialog, DialogBody } from '@notesapp/ui';
+import { Dialog, DialogBody } from '@tidynotebook/ui';
 import { usePhoneSettings } from './settings-section.tsx';
 import { SettingsActionContext } from './settings-action-context.ts';
 const SettingsAction = lazy(() => import('./settings-action.tsx'));

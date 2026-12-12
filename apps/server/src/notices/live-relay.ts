@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
-import { openPool, poolSizes } from '@notesapp/storage-server';
+import { openPool, poolSizes } from '@tidynotebook/storage-server';
 import type { Seal } from '../auth/seal.ts';
 import { readProperty } from '../values.ts';
 import { liveBounds } from './live-bounds.ts';

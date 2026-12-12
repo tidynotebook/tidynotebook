@@ -3,13 +3,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { loadServerConfig } from '@notesapp/server';
+import { loadServerConfig } from '@tidynotebook/server';
 import { createDisposableDatabase } from './support/database.ts';
 import { devEnvironment, devSettings } from './support/dev-app.ts';
 
 await test('the local server config uses the selected port and separate roles', async () => {
   const database = await createDisposableDatabase();
-  const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-dev-config-'));
+  const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-dev-config-'));
   try {
     const environment = devEnvironment(
       database,

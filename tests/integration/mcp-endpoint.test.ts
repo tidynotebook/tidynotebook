@@ -8,7 +8,7 @@ import {
   commitChangeset,
   formatCalendarDate,
   type WorkspaceStore,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -45,7 +45,7 @@ import {
   deleteFile,
   purgeFiles,
   commitChangeset as sendChangeset,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   bootstrapOwner,
   createApp,
@@ -59,13 +59,13 @@ import {
   withToolDelegation,
   type McpTool,
   createMcpTools,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import {
   openIdentityStore,
   openCoordination,
   openWorkspaceStore,
   createDocumentService,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   openSession,
@@ -84,7 +84,7 @@ import {
 import { signInForSetup } from './support/session.ts';
 
 const database = await createDisposableDatabase();
-const root = await mkdtemp(join(tmpdir(), 'notesapp-mcp-'));
+const root = await mkdtemp(join(tmpdir(), 'tidynotebook-mcp-'));
 const logs: string[] = [];
 const notices: unknown[][] = [];
 const environment = {

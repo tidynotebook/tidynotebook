@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { renderMarkdown } from '@notesapp/markdown';
+import { renderMarkdown } from '@tidynotebook/markdown';
 import {
   searchDescription,
   indexProblems,

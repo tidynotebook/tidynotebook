@@ -25,12 +25,12 @@ import {
   requestPasswordReset,
   resetPassword,
   signInWithPassword,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   createApp,
   loadServerConfig,
   type MailMessage,
-} from '@notesapp/server';
+} from '@tidynotebook/server';
 import { createDisposableDatabase } from './support/database.ts';
 
 function responseOf(response: Response | undefined): Response {
@@ -47,7 +47,7 @@ function cookieHeader(values: readonly string[]): string {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-reset-test-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-reset-test-'));
 const config = loadServerConfig({
   TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

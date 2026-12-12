@@ -2,7 +2,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
-builder=notesapp-local-v0351
+builder=tidynotebook-local-v0351
 buildkit=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/tidynotebook/docker"
 mkdir -p "$cache"
@@ -21,4 +21,4 @@ if ! docker buildx inspect "$builder" | grep -E '^Driver:[[:space:]]+docker-cont
 fi
 
 docker buildx build --builder "$builder" --provenance=false --sbom=false \
-  --load --tag "${1:-notesapp-local:latest}" .
+  --load --tag "${1:-tidynotebook-local:latest}" .

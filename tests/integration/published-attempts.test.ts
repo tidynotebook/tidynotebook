@@ -34,8 +34,12 @@ import {
   listWorkspaces,
   openPublishedPage,
   unlockPublishedLink,
-} from '@notesapp/api-client';
-import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import {
+  bootstrapOwner,
+  createApp,
+  loadServerConfig,
+} from '@tidynotebook/server';
 import { createDisposableDatabase } from './support/database.ts';
 import { signInForSetup } from './support/session.ts';
 
@@ -53,7 +57,7 @@ function readProperty(value: unknown, key: string): unknown {
 }
 
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-attempts-'));
+const storageRoot = await mkdtemp(join(tmpdir(), 'tidynotebook-attempts-'));
 const config = loadServerConfig({
   TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

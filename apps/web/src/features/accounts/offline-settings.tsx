@@ -6,8 +6,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { LocalStore } from '@notesapp/sync';
-import { Button, LoadingState, Notice } from '@notesapp/ui';
+import type { LocalStore } from '@tidynotebook/sync';
+import { Button, LoadingState, Notice } from '@tidynotebook/ui';
 import {
   offlineTargets,
   allOfflineTargetsPinned,

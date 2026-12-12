@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { canonicalJson } from '@notesapp/core';
+import { canonicalJson } from '@tidynotebook/core';
 import { ToolFailure } from './read-support.ts';
 
 /** RFC 9562 version 5, in a private namespace for MCP call identities. */

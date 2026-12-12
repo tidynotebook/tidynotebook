@@ -28,7 +28,7 @@
  * `packages/ui`: `textStrong` meets 4.5 to 1 on the sidebar surface and on
  * both fills, and `focus` meets the 3 to 1 non-text minimum.
  */
-import { rowClassName } from '@notesapp/ui';
+import { rowClassName } from '@tidynotebook/ui';
 
 /** What one row of the tree is right now. */
 export type TreeRowState = {

@@ -1,4 +1,4 @@
-import { listCompletions } from '@notesapp/api-client';
+import { listCompletions } from '@tidynotebook/api-client';
 
 export async function* completionPages(
   workspaceId: string,

@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
-import { Inset, railBadgeClassName } from '@notesapp/ui';
-import { floatingTimeAt, type Task } from '@notesapp/core';
+import { Inset, railBadgeClassName } from '@tidynotebook/ui';
+import { floatingTimeAt, type Task } from '@tidynotebook/core';
 import { useNow } from '../../shell/now.ts';
 import { useTasks } from './use-tasks.ts';
 

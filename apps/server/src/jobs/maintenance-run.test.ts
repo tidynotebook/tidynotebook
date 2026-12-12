@@ -1,7 +1,11 @@
 /** Checks the records of one run of a maintenance job. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createLogger, type Logger, type LogRecord } from '@notesapp/logging';
+import {
+  createLogger,
+  type Logger,
+  type LogRecord,
+} from '@tidynotebook/logging';
 import { runMaintenanceJob } from './maintenance-run.ts';
 
 function recorded(): { readonly events: string[]; readonly logger: Logger } {

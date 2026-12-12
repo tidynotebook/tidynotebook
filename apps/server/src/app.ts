@@ -11,7 +11,7 @@ import {
   createNotificationChannelSeal,
   createWorkspaceInvitationSeal,
 } from './auth/seal.ts';
-import { installationFooterColumns } from '@notesapp/ui/public-footer';
+import { installationFooterColumns } from '@tidynotebook/ui/public-footer';
 /**
  * Server composition.
  *
@@ -28,7 +28,7 @@ import Fastify, { LogController } from 'fastify';
 import rateLimit from '@fastify/rate-limit';
 import type pg from 'pg';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { ReaderRefusalCause, UsageMeter } from '@notesapp/core';
+import type { ReaderRefusalCause, UsageMeter } from '@tidynotebook/core';
 import {
   applyEnvironmentPolicy,
   canonicalEmail,
@@ -36,13 +36,13 @@ import {
   consentPendingKeeps,
   lockedAccountKeeps,
   readConsent,
-} from '@notesapp/core';
-import type { OperationId } from '@notesapp/api-contract';
+} from '@tidynotebook/core';
+import type { OperationId } from '@tidynotebook/api-contract';
 import {
   findChannel,
   findOperation,
   requestValidator,
-} from '@notesapp/api-contract';
+} from '@tidynotebook/api-contract';
 import {
   ConfigError,
   loadLegalTexts,
@@ -122,7 +122,7 @@ import {
   canonicalAddressUsers,
   type ListenerSchedule,
   type ObjectStoreSettings,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   classifyError,
   createProblem,

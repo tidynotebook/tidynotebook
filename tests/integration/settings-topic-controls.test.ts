@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Window } from 'happy-dom';
-import { Switch } from '@notesapp/ui';
+import { Switch } from '@tidynotebook/ui';
 import {
   SettingsSection,
   SettingsTopicContext,

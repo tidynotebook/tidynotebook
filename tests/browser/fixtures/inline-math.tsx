@@ -1,8 +1,8 @@
 import { createRoot } from 'react-dom/client';
-import { createEditor } from '@notesapp/editor';
-import { renderMath } from '@notesapp/markdown';
-import { openLocalStore } from '@notesapp/storage-browser';
-import { applyThemeToDocument, defaultThemeFor } from '@notesapp/ui';
+import { createEditor } from '@tidynotebook/editor';
+import { renderMath } from '@tidynotebook/markdown';
+import { openLocalStore } from '@tidynotebook/storage-browser';
+import { applyThemeToDocument, defaultThemeFor } from '@tidynotebook/ui';
 import TemplatePreview from '../../../apps/web/src/features/templates/template-preview.tsx';
 import {
   linkedFormulaLine,

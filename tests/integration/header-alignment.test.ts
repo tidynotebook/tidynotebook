@@ -15,7 +15,7 @@ import {
   MenuIcon,
   Menu,
   pageGutter,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { loadCompiler, webRequire } from './support/tailwind.ts';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../..');

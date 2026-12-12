@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { floatingTimeAt, resolveTaskTime } from '@notesapp/core';
+import { floatingTimeAt, resolveTaskTime } from '@tidynotebook/core';
 import { absoluteReminderTime, timeBeforeDeadline } from './reminder-time.ts';
 
 await test('reminder date and 24 hour time round trip in the task time zone', () => {

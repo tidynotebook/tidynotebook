@@ -11,7 +11,7 @@
  * note text.
  */
 import pg from 'pg';
-import type { CoordinationHandle } from '@notesapp/storage-server';
+import type { CoordinationHandle } from '@tidynotebook/storage-server';
 import { LogRecorder } from './server.ts';
 import { setupDiagnostics } from './session.ts';
 

@@ -1,5 +1,5 @@
-import { productName } from '@notesapp/core';
-import { AppMarkIcon, IdentityMark, Stack, Viewport } from '@notesapp/ui';
+import { productName } from '@tidynotebook/core';
+import { AppMarkIcon, IdentityMark, Stack, Viewport } from '@tidynotebook/ui';
 import { createElement, type ReactNode } from 'react';
 
 export function StartupScreen({

@@ -23,7 +23,7 @@ import {
   updateAccount,
   verifyActor,
   type Actor,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   createDocumentService,
   createTestDatabase,
@@ -36,7 +36,7 @@ import {
   testRuntimePassword,
   type IdentityStoreHandle,
   type WorkspaceStoreHandle,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   changeset,
   createDisposableDatabase,
@@ -673,7 +673,7 @@ await test('the operator promotes an account when no administrator signs in', as
 await test('an upgraded installation keeps its account as an administrator', async () => {
   // Stop at the release before accounts: a copy of the migrations without the
   // entry of migration 0012, then the rows that release wrote.
-  const earlier = await mkdtemp(join(tmpdir(), 'notesapp-migrations-'));
+  const earlier = await mkdtemp(join(tmpdir(), 'tidynotebook-migrations-'));
   const serverUrl = testServerUrl();
   const name = `notesapp_test_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
   const migrationUrl = await createTestDatabase(serverUrl, name);

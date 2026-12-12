@@ -41,7 +41,7 @@ usage() {
 }
 
 fail() {
-  printf 'notesapp secrets: %s\n' "$1" >&2
+  printf 'Tidy Notebook secrets: %s\n' "$1" >&2
   exit 1
 }
 
@@ -115,8 +115,8 @@ for name in "${SECRET_NAMES[@]}"; do
   mv "$STAGING/$name" "$DIR/$name"
 done
 
-printf 'notesapp secrets: wrote %s files to %s.\n' "${#SECRET_NAMES[@]}" "$DIR"
+printf 'Tidy Notebook secrets: wrote %s files to %s.\n' "${#SECRET_NAMES[@]}" "$DIR"
 "$push_only" && exit 0
 printf '%s\n' \
-  'notesapp secrets: copy backup_key and installation_id to a safe place off this host.' \
-  'notesapp secrets: without them, no backup of this installation can be restored.'
+  'Tidy Notebook secrets: copy backup_key and installation_id to a safe place off this host.' \
+  'Tidy Notebook secrets: without them, no backup of this installation can be restored.'

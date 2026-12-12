@@ -18,9 +18,9 @@ import {
   getReadiness,
   listWorkspaces,
   startSnapshot,
-} from '@notesapp/api-client';
-import { createApp, loadServerConfig } from '@notesapp/server';
-import { OperationalError } from '@notesapp/core';
+} from '@tidynotebook/api-client';
+import { createApp, loadServerConfig } from '@tidynotebook/server';
+import { OperationalError } from '@tidynotebook/core';
 import {
   authRole,
   createDocumentService,
@@ -33,7 +33,7 @@ import {
   testAuthPassword,
   testRuntimePassword,
   withCredentials,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import pg from 'pg';
 import {
   databaseWorkloads,
@@ -98,7 +98,7 @@ await test(
     await using cleanup = new AsyncDisposableStack();
     const image =
       'postgres@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37';
-    const container = `notesapp-restart-${randomUUID()}`;
+    const container = `tidynotebook-restart-${randomUUID()}`;
     await exec('docker', ['pull', image], { cwd: repo, timeout: 45_000 });
     await docker(
       'run',
@@ -321,7 +321,7 @@ await test(
         });
         const recovery = createTaskArchiveRecovery(control);
         const restartRoot = await mkdtemp(
-          resolve(tmpdir(), 'notesapp-cursor-restart-'),
+          resolve(tmpdir(), 'tidynotebook-cursor-restart-'),
         );
         let replacement: Awaited<ReturnType<typeof createApp>> | undefined;
         const controller = new AbortController();
@@ -669,7 +669,7 @@ await test(
   { timeout: 90_000 },
   async (t) => {
     await using cleanup = new AsyncDisposableStack();
-    const container = `notesapp-restart-${randomUUID()}`;
+    const container = `tidynotebook-restart-${randomUUID()}`;
     const image = await docker(
       'compose',
       '-f',
@@ -736,7 +736,7 @@ await test(
       await store.close();
     }
     const storageRoot = await mkdtemp(
-      resolve(tmpdir(), 'notesapp-db-restart-'),
+      resolve(tmpdir(), 'tidynotebook-db-restart-'),
     );
     cleanup.defer(() => rm(storageRoot, { recursive: true, force: true }));
     const config = loadServerConfig({

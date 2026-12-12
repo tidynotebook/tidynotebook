@@ -56,7 +56,7 @@ import {
   UploadIcon,
   UsersIcon,
   type PageSection,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 import {
   SettingsActionContext,
@@ -109,7 +109,7 @@ import {
   updatePreferences,
   updateProfile,
   type AccountSession,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 
 import {
   problemMessage,

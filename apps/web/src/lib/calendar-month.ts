@@ -7,7 +7,7 @@
  * words are tested without a browser. The component in
  * `features/daily-notes/calendar.tsx` draws what these functions decide.
  *
- * The day arithmetic belongs to `@notesapp/core`, because the name format of
+ * The day arithmetic belongs to `@tidynotebook/core`, because the name format of
  * a daily note writes the weekday of a date with the same count (record
  * 0101). This module adds what the grid needs on top of it.
  */
@@ -20,7 +20,7 @@ import {
   weekdays,
   type CalendarDate,
   type Weekday,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 
 /** One month of one year. `month` runs from 1 to 12. */
 export type CalendarMonth = {

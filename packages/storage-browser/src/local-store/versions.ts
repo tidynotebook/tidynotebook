@@ -26,9 +26,9 @@ import {
   applyDocumentUpdate,
   documentStateVector,
   startDocument,
-} from '@notesapp/note-document';
-import { contentDigest } from '@notesapp/core';
-import type { ChangesetInput } from '@notesapp/core';
+} from '@tidynotebook/note-document';
+import { contentDigest } from '@tidynotebook/core';
+import type { ChangesetInput } from '@tidynotebook/core';
 import {
   LocalStorageError,
   shouldCheckpoint,
@@ -38,7 +38,7 @@ import {
   type LocalStore,
   type NoteDocument,
   type QueueEntry,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import {
   guard,
   type CheckpointRow,

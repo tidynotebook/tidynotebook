@@ -57,7 +57,7 @@ components:
 
 /** Lints a message contract whose payload has the given members. */
 async function lint(payload: string, nested = ''): Promise<number | null> {
-  const directory = await mkdtemp(join(tmpdir(), 'notesapp-dialect-'));
+  const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-dialect-'));
   try {
     await mkdir(directory, { recursive: true });
     await writeFile(join(directory, 'asyncapi.yaml'), root, 'utf8');

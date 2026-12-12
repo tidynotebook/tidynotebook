@@ -8,7 +8,7 @@
     />
     <!-- The server writes the one link preview of the installation here at
          start, from its configured origin. See design 028. -->
-    <!-- __NOTESAPP_LINK_PREVIEW__ -->
+    <!-- __TIDYNOTEBOOK_LINK_PREVIEW__ -->
     <script>
       // iOS Safari stops automatic field focus zoom but still allows pinch zoom.
       // Other devices keep their viewport limits. Run before the first paint.
@@ -23,7 +23,7 @@
         viewport.content += ', maximum-scale=1';
       }
     </script>
-    <meta name="theme-color" content="__NOTESAPP_THEME_COLOUR__" />
+    <meta name="theme-color" content="__TIDYNOTEBOOK_THEME_COLOUR__" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link
       rel="preload"
@@ -34,15 +34,15 @@
     />
     <!-- The build gives each icon a URL based on its bytes so a browser
          cannot reuse a cached icon after the image changes. -->
-    __NOTESAPP_ICON_LINKS__
-    <title>__NOTESAPP_PRODUCT_NAME__</title>
+    __TIDYNOTEBOOK_ICON_LINKS__
+    <title>__TIDYNOTEBOOK_PRODUCT_NAME__</title>
     <script>
       // Apply the saved theme before the first paint so the page never
       // flashes the wrong palette. The palette data is written here at
-      // build time from the theme registry of `@notesapp/ui`, so no colour
+      // build time from the theme registry of `@tidynotebook/ui`, so no colour
       // value is kept in this file.
       try {
-        var themes = __NOTESAPP_THEMES__;
+        var themes = __TIDYNOTEBOOK_THEMES__;
         var appearance = localStorage.getItem('notesapp.theme') || 'system';
         var family = localStorage.getItem('notesapp.theme-family') || '';
         var dark =
@@ -144,10 +144,10 @@
     </script>
   </head>
   <body class="m-0 bg-app font-sans text-body text-strong antialiased">
-    <template id="start-failure-load">__NOTESAPP_START_FAILURE_LOAD__</template>
-    <template id="start-failure-stop">__NOTESAPP_START_FAILURE_STOP__</template>
+    <template id="start-failure-load">__TIDYNOTEBOOK_FAILURE_LOAD__</template>
+    <template id="start-failure-stop">__TIDYNOTEBOOK_FAILURE_STOP__</template>
     <div id="root" class="min-h-viewport">
-      <div id="start-loading">__NOTESAPP_START_LOADING__</div>
+      <div id="start-loading">__TIDYNOTEBOOK_START_LOADING__</div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

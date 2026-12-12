@@ -9,20 +9,20 @@
  * already say.
  */
 import { Dexie } from 'dexie';
-import { contentDigest } from '@notesapp/core';
+import { contentDigest } from '@tidynotebook/core';
 import {
   documentStateVector,
   readDocumentText,
   stateVectorCovers,
   stateVectorHasInserts,
-} from '@notesapp/note-document';
+} from '@tidynotebook/note-document';
 import {
   LocalStorageError,
   type Draft,
   type LocalCachedNote,
   type LocalStore,
   type NoteDocument,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import {
   guard,
   partitionRange,

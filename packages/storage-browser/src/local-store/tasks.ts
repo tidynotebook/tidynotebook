@@ -4,8 +4,8 @@ import {
   type QueuedTaskCommand,
   type TaskQueueEntry,
   type TaskQueueStore,
-} from '@notesapp/sync';
-import type { TaskFeedRecord } from '@notesapp/core';
+} from '@tidynotebook/sync';
+import type { TaskFeedRecord } from '@tidynotebook/core';
 import { Dexie } from 'dexie';
 import { guard, type Tables } from '../database.ts';
 import type { LocalStoreContext } from './shared.ts';

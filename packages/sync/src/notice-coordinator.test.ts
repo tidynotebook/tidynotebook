@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { SyncNoticesServerMessage } from '@notesapp/api-client';
+import type { SyncNoticesServerMessage } from '@tidynotebook/api-client';
 import type { LeaseKeeper, Schedule } from './lease-keeper.ts';
 import {
   closeWakeSpreadMs,

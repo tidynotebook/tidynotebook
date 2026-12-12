@@ -1131,7 +1131,7 @@ export const searchIndex = pgTable(
     path: text('path').notNull(),
     title: text('title').notNull(),
     // The readable text of the note, from `readableText` of
-    // `@notesapp/markdown`: the words a reader sees, with no mark and no link
+    // `@tidynotebook/markdown`: the words a reader sees, with no mark and no link
     // address (record 0167).
     body: text('body').notNull(),
     // The version of the rule that made `body`. A row of an earlier rule is
@@ -1668,9 +1668,9 @@ export const accountAuditEvents = pgTable(
  * client also defaults to (record 0056), which this file cannot read, because
  * the registry is browser code. `spell_check` states whether the editor asks
  * the browser to check the spelling of a note (record 0103). Its default is
- * `defaultSpellCheck` of `@notesapp/core`, which SQL cannot read.
+ * `defaultSpellCheck` of `@tidynotebook/core`, which SQL cannot read.
  * `usage_analytics` states whether the account allows product analytics. Its
- * default is `defaultUsageAnalytics` of `@notesapp/core`.
+ * default is `defaultUsageAnalytics` of `@tidynotebook/core`.
  * `usage_analytics_since` and `usage_analytics_period` name the current
  * consent period. Only a trigger of record 0077 sets them.
  * `start_view` is null until the person chooses the page that opens first.

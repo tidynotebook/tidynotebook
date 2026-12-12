@@ -1,7 +1,7 @@
 /**
  * Reports what the HTTP contract costs at server startup.
  *
- * Loading `@notesapp/api-contract` compiles one Ajv validator for every
+ * Loading `@tidynotebook/api-contract` compiles one Ajv validator for every
  * request slot and every declared response of the contract. That work happens
  * once, before the server can accept traffic, so it is the startup cost of the
  * boundary. The script runs the load in a fresh child process each time, so no

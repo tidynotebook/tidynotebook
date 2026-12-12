@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { IconButton, FolderIcon } from '@notesapp/ui';
+import { IconButton, FolderIcon } from '@tidynotebook/ui';
 
 await test('the active rail button has current and pressed semantics', () => {
   const active = renderToStaticMarkup(

@@ -20,7 +20,7 @@ import {
   proofLifetimeMs,
   proofRefusal,
   type ProofRefusal,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 
 /** The version mark of a challenge, so a later scheme can sit beside it. */
 const challengeVersion = 'v1';

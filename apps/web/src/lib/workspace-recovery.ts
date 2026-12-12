@@ -1,6 +1,6 @@
-import { createWorkspace, type Workspace } from '@notesapp/api-client';
-import { contentDigest } from '@notesapp/core';
-import type { LocalStore } from '@notesapp/sync';
+import { createWorkspace, type Workspace } from '@tidynotebook/api-client';
+import { contentDigest } from '@tidynotebook/core';
+import type { LocalStore } from '@tidynotebook/sync';
 import { newNoteDraft } from './new-note-draft.ts';
 import { persistRecoveredNote } from './persist-recovered-note.ts';
 import { baseNameOf, cleanNoteBaseName } from './note-name.ts';

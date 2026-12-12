@@ -5,7 +5,7 @@
  * boundary that reads it: each member is read through a guard, and a member
  * of an unknown shape reads as absent, so no assertion stands anywhere.
  */
-import { isNoteRefusal } from '@notesapp/core';
+import { isNoteRefusal } from '@tidynotebook/core';
 import { transportFailedCode, type Problem } from './queue.ts';
 
 /** Reading one unknown property without asserting its shape. */

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { syncNoticesPath } from '@notesapp/api-client';
+import { syncNoticesPath } from '@tidynotebook/api-client';
 import { narrowCoarseWidth } from '../../packages/ui/src/spacing.ts';
 import {
   hasChromium,

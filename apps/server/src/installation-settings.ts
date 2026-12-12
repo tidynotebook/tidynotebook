@@ -16,8 +16,8 @@ import type {
   LegalDocuments,
   StoredInstallationSettings,
   StoredLegalDocument,
-} from '@notesapp/core';
-import { legalTemplate } from '@notesapp/core';
+} from '@tidynotebook/core';
+import { legalTemplate } from '@tidynotebook/core';
 import {
   connectMailTransport,
   MailUnavailableError,

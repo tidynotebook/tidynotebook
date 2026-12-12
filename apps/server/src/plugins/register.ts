@@ -23,7 +23,7 @@ import type {
   RequestSlot,
   SecurityRequirement,
   ValidationIssue,
-} from '@notesapp/api-contract';
+} from '@tidynotebook/api-contract';
 import {
   describeIssues,
   findOperation,
@@ -32,7 +32,7 @@ import {
   responseMediaTypes,
   responseValidator,
   validateLegacyTaskReorder,
-} from '@notesapp/api-contract';
+} from '@tidynotebook/api-contract';
 import {
   classifyError,
   storageRetryAfterSeconds,

@@ -20,7 +20,7 @@ import {
   createPublishedLink,
   listWorkspaces,
   signInWithPassword,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import { startLocalApplication } from './support/dev-app.ts';
 import { firstSave } from './support/documents.ts';
 

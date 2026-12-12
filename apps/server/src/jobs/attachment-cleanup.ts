@@ -3,7 +3,7 @@
  *
  * Reclaims temporary and unreferenced finalized objects older than 24 hours.
  */
-import type { AttachmentStore } from '@notesapp/storage-server';
+import type { AttachmentStore } from '@tidynotebook/storage-server';
 
 export function createAttachmentCleanup(
   store: AttachmentStore,

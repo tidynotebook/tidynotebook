@@ -22,8 +22,8 @@ import { createReadStream, createWriteStream, existsSync } from 'node:fs';
 import { mkdir, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Busboy } from '@fastify/busboy';
-import type { AttachmentStore } from '@notesapp/storage-server';
-import type { WorkspaceStore } from '@notesapp/core';
+import type { AttachmentStore } from '@tidynotebook/storage-server';
+import type { WorkspaceStore } from '@tidynotebook/core';
 import {
   commitChangeset,
   createAttachmentChangeset,
@@ -32,7 +32,7 @@ import {
   readMutationReceipt,
   requestDigest,
   replayedOutcome,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { requireActor } from '../auth/actor.ts';
 import { mebibyte } from '../config.ts';
 import { inspectImage } from '../jobs/inspect-image.ts';

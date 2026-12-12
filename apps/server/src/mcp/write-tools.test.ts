@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { createDocumentService } from '@notesapp/storage-server';
+import { createDocumentService } from '@tidynotebook/storage-server';
 import { createMcpTools, type ContractCall } from './registry.ts';
 import { record, maxToolResultBytes } from './read-support.ts';
 import { toolMutationId } from './mutation-id.ts';
@@ -688,7 +688,7 @@ await test('used receipt returns only earlier-attempt fields without reading any
 });
 await test('identity and probe depend only on canonical input and grant, never on note state', async () => {
   const { incrementalProbe } = await import('./incremental-tools.ts');
-  const { requestDigest } = await import('@notesapp/core');
+  const { requestDigest } = await import('@tidynotebook/core');
   const input = { ...existing, text: 'new' };
   assert.equal(
     toolMutationId(grantId, 'append_to_note', input),

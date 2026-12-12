@@ -13,7 +13,7 @@ IMAGE='ghcr.io/tidynotebook/tidynotebook'
 LEGACY_IMAGE='ghcr.io/tidynotebook/core'
 
 fail() {
-  printf 'notesapp image: %s\n' "$1" >&2
+  printf 'Tidy Notebook image: %s\n' "$1" >&2
   exit 1
 }
 

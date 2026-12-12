@@ -2,7 +2,7 @@
  * Handlers of the administration operations and of the removal of an own
  * account (records 0108 to 0112).
  *
- * Every handler maps validated input to one use case of `@notesapp/core` and
+ * Every handler maps validated input to one use case of `@tidynotebook/core` and
  * maps the result back. The use case reads the installation role in the
  * transaction of the change, and a database function checks it again, so no
  * handler decides who may administer.
@@ -13,7 +13,7 @@ import type {
   InvitationRecord,
   LegalDocumentName,
   StoredInstallationSettings,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   createInvitation,
   legalDocumentNames,
@@ -38,7 +38,7 @@ import {
   setRegistrationPolicy,
   takeDownReportedLink,
   updateAccount,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { requireActor } from '../auth/actor.ts';
 import { issueInvitation, mailInvitation } from '../auth/invitations.ts';
 import { mailFailureReason } from '../auth/mail.ts';

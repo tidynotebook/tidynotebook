@@ -5,7 +5,7 @@ import type {
   Dispatch,
   NotificationWork,
   SendResult,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { createNotificationChannelSeal } from '../auth/seal.ts';
 import { setImmediate } from 'node:timers/promises';
 import {

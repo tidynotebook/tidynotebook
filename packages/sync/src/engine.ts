@@ -43,7 +43,7 @@ import {
   startSnapshot,
   observeResponseProgress,
   type AcceptedChangeset as GeneratedAccepted,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import {
   generateUUID,
   requestDigest,
@@ -51,7 +51,7 @@ import {
   type AcceptedChangeset,
   type ChangesetInput,
   type ContentRef,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type { LocalStore } from './local-port.ts';
 import { acquireWorkerLease, releaseWorkerLease } from './lease.ts';
 import { isLocalStorageError } from './local-port.ts';

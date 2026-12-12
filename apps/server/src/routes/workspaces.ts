@@ -10,7 +10,7 @@ import type {
   WorkspaceAdminStore,
   WorkspaceIcon,
   WorkspaceSummary,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   createWorkspace,
   deleteWorkspace,
@@ -19,9 +19,9 @@ import {
   normalizeWorkspaceIconText,
   updateWorkspace,
   updateWorkspaceIcon,
-} from '@notesapp/core';
-import { WorkspaceUnavailableError } from '@notesapp/storage-server';
-import type { AttachmentStore } from '@notesapp/storage-server';
+} from '@tidynotebook/core';
+import { WorkspaceUnavailableError } from '@tidynotebook/storage-server';
+import type { AttachmentStore } from '@tidynotebook/storage-server';
 import { requireActor } from '../auth/actor.ts';
 import {
   drainArchiveDeletes,

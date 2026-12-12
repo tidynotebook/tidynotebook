@@ -1,5 +1,5 @@
-import type { Task } from '@notesapp/core';
-import type { QueuedTaskCommand } from '@notesapp/sync';
+import type { Task } from '@tidynotebook/core';
+import type { QueuedTaskCommand } from '@tidynotebook/sync';
 import type { TaskCompletionContext } from '../../lib/task-completion-selection.ts';
 import type { groupTaskRows } from './lists.ts';
 

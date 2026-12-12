@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
-import { Toast } from '@notesapp/ui';
+import { Toast } from '@tidynotebook/ui';
 import { useLocation } from 'react-router';
-import { EditorView, outlineOf } from '@notesapp/editor';
+import { EditorView, outlineOf } from '@tidynotebook/editor';
 import { headingLinkPosition, headingLinks } from '../../lib/heading-link.ts';
 import { noteAddress } from '../../lib/copy-link.ts';
 import { copyNoticeMs } from '../../lib/copy-note.ts';

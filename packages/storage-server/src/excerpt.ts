@@ -8,7 +8,7 @@
  * part as text. No markup crosses the boundary, so no reader has to trust the
  * excerpt or escape it.
  */
-import type { ExcerptPart } from '@notesapp/core';
+import type { ExcerptPart } from '@tidynotebook/core';
 
 /** The marker that opens a matched word in a headline. */
 export const excerptStartMarker = '\u0001';

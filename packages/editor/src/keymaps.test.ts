@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import { EditorState, type TransactionSpec } from '@codemirror/state';
-import { parseMarkdown } from '@notesapp/markdown';
+import { parseMarkdown } from '@tidynotebook/markdown';
 import { noteMarkdownExtensions, parsedWhole } from './language.ts';
 import { parseListLine } from './list-line.ts';
 import { moveListItemDownSpec, moveListItemUpSpec } from './list-move.ts';

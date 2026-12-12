@@ -38,7 +38,7 @@ import {
   type TransactionSpec,
 } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import { openingDisplayMathFence } from '@notesapp/markdown';
+import { openingDisplayMathFence } from '@tidynotebook/markdown';
 import { mathBlockNode, mathMarkNode, mathTextNode } from './math-syntax.ts';
 
 /**

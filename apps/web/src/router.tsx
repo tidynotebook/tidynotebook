@@ -28,7 +28,7 @@ import {
   useRoutes,
   type RouteObject,
 } from 'react-router';
-import { LoadingState, Page } from '@notesapp/ui';
+import { LoadingState, Page } from '@tidynotebook/ui';
 import { RouteBoundary } from './shell/route-error.tsx';
 import { StartupScreen } from './shell/startup-screen.ts';
 import { RequireSession } from './features/accounts/require-session.tsx';

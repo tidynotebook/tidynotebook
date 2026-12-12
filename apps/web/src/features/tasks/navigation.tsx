@@ -10,7 +10,7 @@ import {
   Inline,
   rowClassName,
   SectionHeading,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import { DueCount } from './rail-count.tsx';
 import { useTaskScope } from './scope.ts';
 import { useNow } from '../../shell/now.ts';

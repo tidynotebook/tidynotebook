@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { IngestTransport } from '@notesapp/api-client';
-import { defaultAnalyticsPolicy, readAnalyticsPolicy } from '@notesapp/core';
+import type { IngestTransport } from '@tidynotebook/api-client';
+import {
+  defaultAnalyticsPolicy,
+  readAnalyticsPolicy,
+} from '@tidynotebook/core';
 import {
   browserRefusesTracking,
   createAnalyticsClient,

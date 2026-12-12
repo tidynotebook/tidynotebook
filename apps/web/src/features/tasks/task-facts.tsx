@@ -10,13 +10,13 @@ import {
   taskBoxClassName,
   taskCheckTargetClassName,
   taskMarkClassName,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 import {
   taskDueState,
   type RepeatRule,
   type Task,
   type TaskCompletion,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { sourceAddress, sourceHost } from './source-link.ts';
 import { deadlineLabel } from './date-labels.ts';
 

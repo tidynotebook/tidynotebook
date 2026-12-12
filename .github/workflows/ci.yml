@@ -149,7 +149,7 @@ jobs:
           timeout 120s pnpm exec node --test tests/integration/task-row-overflow.browser.ts
           timeout 120s pnpm exec node --test tests/integration/task-row-wrap.browser.ts
       - if: always()
-        run: docker compose -p notesapp-test -f compose.test.yaml down --volumes
+        run: docker compose -p tidynotebook-test -f compose.test.yaml down --volumes
 
   image:
     name: Image smoke
@@ -214,7 +214,7 @@ jobs:
           CACHE_WRITE: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
         run: |
           node tools/ci-cache.mjs native --load --platform linux/arm64 \
-            --build-arg "SOURCE_COMMIT=$GITHUB_SHA" --tag notesapp:latest .
+            --build-arg "SOURCE_COMMIT=$GITHUB_SHA" --tag tidynotebook:latest .
       - name: Check arm64 native libraries and notices
         run: node --test tests/image/distribution-notices.test.ts
 
@@ -289,4 +289,4 @@ jobs:
           pnpm test:unit:run
           node tools/run-tests.mjs integration
       - if: always()
-        run: docker compose -p notesapp-test -f compose.test.yaml down --volumes
+        run: docker compose -p tidynotebook-test -f compose.test.yaml down --volumes

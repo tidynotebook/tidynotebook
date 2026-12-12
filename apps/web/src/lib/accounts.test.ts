@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { AccountSummary, Invitation } from '@notesapp/api-client';
+import type { AccountSummary, Invitation } from '@tidynotebook/api-client';
 import {
   accountActionLabel,
   accountActions,

@@ -1,9 +1,9 @@
-import type { SearchHit } from '@notesapp/core';
+import type { SearchHit } from '@tidynotebook/core';
 import type {
   LocalChange,
   LocalSearchFile,
   ReadableCache,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import {
   staleness,
   type DeviceSearchMessage,

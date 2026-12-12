@@ -11,7 +11,7 @@ import {
   deleteWorkspace,
   finalizeAttachment,
   uploadAttachment,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 import sharp from 'sharp';
 import { firstSave } from '../integration/support/documents.ts';
 import { data, signIn } from './account-fixture.ts';

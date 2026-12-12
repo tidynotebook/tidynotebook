@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { AccountSession } from '@notesapp/api-client';
+import type { AccountSession } from '@tidynotebook/api-client';
 import {
   deviceName,
   otherSessionsEndedText,

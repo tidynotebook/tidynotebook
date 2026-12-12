@@ -12,7 +12,7 @@
  * the feed on its own schedule.
  */
 import type { FastifyRequest } from 'fastify';
-import { findChannel } from '@notesapp/api-contract';
+import { findChannel } from '@tidynotebook/api-contract';
 import { requireSessionActor } from '../auth/actor.ts';
 import type { NoticeGateway } from '../notices/gateway.ts';
 import type {

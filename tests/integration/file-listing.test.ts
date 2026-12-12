@@ -24,11 +24,11 @@ import {
   type Actor,
   type FileSort,
   type RevisionInput,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   createDocumentService,
   openWorkspaceStore,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   markdown,
   changeset,

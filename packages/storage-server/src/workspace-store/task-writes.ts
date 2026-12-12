@@ -19,7 +19,7 @@ import {
   type TaskWriteRequest,
   type TaskWriteResult,
   type Result,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   mutationReceipts,
   taskEvents,

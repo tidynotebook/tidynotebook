@@ -8,11 +8,11 @@ import {
   legacyWelcomeNotePath,
   welcomeNotePath,
   workspaceText,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   createDocumentService,
   openWorkspaceStore,
-} from '@notesapp/storage-server';
+} from '@tidynotebook/storage-server';
 import {
   createDisposableDatabase,
   memberActor,

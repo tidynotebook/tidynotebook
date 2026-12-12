@@ -2,7 +2,7 @@
  * The Markdown language of the editor, kept only for a note that the one
  * grammar reads (record 0182).
  *
- * A note over a limit of `@notesapp/markdown` is a note that the renderer
+ * A note over a limit of `@tidynotebook/markdown` is a note that the renderer
  * refuses and that a reader sees as its source. The Lezer parser of the
  * editor met the same notes: a long run of inline marks in one paragraph ran
  * it out of stack and froze the tab. The editor therefore shows such a note
@@ -49,7 +49,7 @@ import {
   measureParts,
   withinParseLimits,
   type PartsMeasure,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 import { measureAfter, measureNote, type ReadParts } from './note-measure.ts';
 
 /**
@@ -67,7 +67,7 @@ export const plainRecheckMs = 1000;
 
 /**
  * The checks that the gate runs. The editor uses those of
- * `@notesapp/markdown`, and a test passes checks that count their work.
+ * `@tidynotebook/markdown`, and a test passes checks that count their work.
  */
 export type GateChecks = {
   /** Reads a run of lines of the note, as `measureParts` does. */
@@ -76,7 +76,7 @@ export type GateChecks = {
   readonly whole: (source: string) => boolean;
 };
 
-/** The checks of `@notesapp/markdown`. */
+/** The checks of `@tidynotebook/markdown`. */
 const markdownChecks: GateChecks = {
   read: measureParts,
   whole: withinParseLimits,
@@ -290,7 +290,7 @@ const plainRecheck = ViewPlugin.fromClass(
  *
  * `within` is the answer for the first document, which the caller reads
  * before it builds the state, because the compartment takes its first
- * content then. `checks` are the checks of `@notesapp/markdown` unless a
+ * content then. `checks` are the checks of `@tidynotebook/markdown` unless a
  * test counts them.
  */
 export function gatedMarkdown(

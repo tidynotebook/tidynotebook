@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Task } from '@notesapp/core';
-import type { TaskQueueEntry } from '@notesapp/sync';
+import type { Task } from '@tidynotebook/core';
+import type { TaskQueueEntry } from '@tidynotebook/sync';
 import {
   completionPauseMs,
   createCompletionFeedback,

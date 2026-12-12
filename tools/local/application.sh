@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 workspace=$(pwd -P)
-project=notesapp-local
+project=tidynotebook-local
 state="$workspace/.local-app"
 settings="$state/compose.env"
 action="${1:---help}"
@@ -75,7 +75,7 @@ case "$action" in
         'TIDYNOTEBOOK_ORIGIN=http://localhost:3000' \
         'TIDYNOTEBOOK_BIND_HOST=127.0.0.1' \
         'TIDYNOTEBOOK_PORT=3000' \
-        'TIDYNOTEBOOK_IMAGE=notesapp-local:latest' \
+        'TIDYNOTEBOOK_IMAGE=tidynotebook-local:latest' \
         'TIDYNOTEBOOK_BREACH_CHECK=off' \
         'TIDYNOTEBOOK_PUSH_SUBJECT=mailto:owner@example.com'
       printf "TIDYNOTEBOOK_SECRETS_DIR='%s'\n" "$state/secrets"

@@ -13,7 +13,7 @@ import { root } from './workspace.mjs';
 
 /** @param {string | undefined} dsn */
 function serve(dsn) {
-  const appRoot = mkdtempSync(join(tmpdir(), 'notesapp-entrypoint-'));
+  const appRoot = mkdtempSync(join(tmpdir(), 'tidynotebook-entrypoint-'));
   try {
     mkdirSync(join(appRoot, 'server/dist/telemetry'), { recursive: true });
     writeFileSync(

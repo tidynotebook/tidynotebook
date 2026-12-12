@@ -19,7 +19,7 @@ await test('the image has source links and complete notices', async () => {
         ? ['--env', `TIDYNOTEBOOK_SOURCE_COMMIT=${process.env['GITHUB_SHA']}`]
         : []),
       '--entrypoint=node',
-      process.env['TIDYNOTEBOOK_IMAGE'] || 'notesapp:latest',
+      process.env['TIDYNOTEBOOK_IMAGE'] || 'tidynotebook:latest',
       '--input-type=module',
       '-e',
       source,

@@ -1,4 +1,4 @@
-import { Notice } from '@notesapp/ui';
+import { Notice } from '@tidynotebook/ui';
 import { AttentionLink } from '../attention/attention-link.tsx';
 
 export default function TaskRefusalNotice({

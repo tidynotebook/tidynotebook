@@ -16,8 +16,11 @@ import {
   operations,
   responseMediaTypes,
   responseValidator,
-} from '@notesapp/api-contract';
-import { lockedAccountKeeps, lockedAccountOperations } from '@notesapp/core';
+} from '@tidynotebook/api-contract';
+import {
+  lockedAccountKeeps,
+  lockedAccountOperations,
+} from '@tidynotebook/core';
 import { AccountLockedError } from '../plugins/problem.ts';
 import { refuseLocked } from './actor.ts';
 import { oauthRoutes, oauthCookieWritePaths } from './better-auth.ts';

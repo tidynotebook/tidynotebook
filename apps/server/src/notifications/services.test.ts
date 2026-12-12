@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { createServer, request as localRequest } from 'node:http';
 import { json } from 'node:stream/consumers';
 import test from 'node:test';
-import { notificationService, type NotificationMessage } from '@notesapp/core';
+import {
+  notificationService,
+  type NotificationMessage,
+} from '@tidynotebook/core';
 import { createServiceAdapter, serviceSettings } from './service.ts';
 import { channelResponse, type ChannelTransport } from './transport.ts';
 

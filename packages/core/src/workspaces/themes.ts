@@ -29,7 +29,7 @@ export const customThemeLimit = 20;
 /**
  * The prefix of the family of an imported theme, before its identifier.
  *
- * The browser reader states the same prefix in `@notesapp/ui`, which this
+ * The browser reader states the same prefix in `@tidynotebook/ui`, which this
  * package cannot import, and `tests/integration/account-themes.test.ts`
  * holds the two together.
  */

@@ -7,7 +7,7 @@ import {
   Notice,
   Page,
   PageHeader,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 /**
  * The Review of one note: the text that caused it, beside the note now.
  *
@@ -26,8 +26,8 @@ import {
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
-import type { DiffHunk } from '@notesapp/editor';
-import type { LocalStore, ReviewRecord } from '@notesapp/sync';
+import type { DiffHunk } from '@tidynotebook/editor';
+import type { LocalStore, ReviewRecord } from '@tidynotebook/sync';
 
 import { useLocalStore, useSession } from '../../app.tsx';
 import { attentionTitle } from '../attention/attention-link.tsx';

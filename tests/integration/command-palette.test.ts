@@ -90,7 +90,7 @@ await test('the actual command palette exposes its list and keeps its interactio
     resolve(specifier, context, next) {
       if (
         context.parentURL?.endsWith('/shell/command-palette.js') &&
-        specifier === '@notesapp/api-client'
+        specifier === '@tidynotebook/api-client'
       )
         return { url: fixtureUrl, shortCircuit: true };
       return next(specifier, context);

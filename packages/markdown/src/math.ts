@@ -67,7 +67,7 @@ export class MathRenderError extends Error {
   readonly reason: MathRenderReason;
 
   constructor(reason: MathRenderReason, detail: string) {
-    super(`notesapp math ${reason}: ${detail}`);
+    super(`Tidy Notebook math ${reason}: ${detail}`);
     this.name = 'MathRenderError';
     this.reason = reason;
   }

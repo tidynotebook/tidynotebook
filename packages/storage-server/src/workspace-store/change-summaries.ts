@@ -7,7 +7,7 @@ import {
   type ChangeSummaryPage,
   type ChangeSummaryQuery,
   type Result,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import type { RepositoryContext } from './context.ts';
 import { changeSummaries } from '../key-lookup-queries.ts';
 

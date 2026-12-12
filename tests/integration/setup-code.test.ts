@@ -9,8 +9,8 @@ import {
   configureClient,
   createOwner,
   getSetupStatus,
-} from '@notesapp/api-client';
-import { createApp, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import { createApp, loadServerConfig } from '@tidynotebook/server';
 import { createDisposableDatabase } from './support/database.ts';
 import { LogRecorder } from './support/server.ts';
 
@@ -29,7 +29,9 @@ function problemCode(error: unknown): string {
 const setupCode = 'f00dfacec0ffee0123456789abcdef42';
 const rateLimitMax = 10;
 const database = await createDisposableDatabase();
-const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-setup-code-test-'));
+const storageRoot = await mkdtemp(
+  join(tmpdir(), 'tidynotebook-setup-code-test-'),
+);
 const config = loadServerConfig({
   TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
   TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,

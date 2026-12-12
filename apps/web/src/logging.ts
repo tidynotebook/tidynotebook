@@ -5,7 +5,7 @@ import type {
   Logger,
   LogRecord,
   LogSink,
-} from '@notesapp/logging';
+} from '@tidynotebook/logging';
 
 const browserSink: LogSink = {
   write(record: LogRecord): void {
@@ -27,7 +27,7 @@ export const webLogger: Pick<Logger, 'emit'> = {
     event: Event,
     fields: LogEventFields[Event],
   ): void {
-    loading ??= import('@notesapp/logging').then(({ createLogger }) =>
+    loading ??= import('@tidynotebook/logging').then(({ createLogger }) =>
       createLogger(browserSink),
     );
     loading.then(

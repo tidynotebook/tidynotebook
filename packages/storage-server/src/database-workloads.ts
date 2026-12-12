@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { maxArchiveBytes } from '@notesapp/core';
+import { maxArchiveBytes } from '@tidynotebook/core';
 
 export const queryTimeoutMarginMs = 150;
 

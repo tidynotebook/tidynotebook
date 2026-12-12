@@ -10,19 +10,19 @@ import {
 } from './daily-note.ts';
 import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
-import { compileSchema, type OperationId } from '@notesapp/api-contract';
+import { compileSchema, type OperationId } from '@tidynotebook/api-contract';
 import {
   isTemplatePath,
   newNoteTemplateText,
   requestDigest,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   mapRelativeReferences,
   MarkdownLimitError,
   portableRelativePath,
-} from '@notesapp/markdown';
+} from '@tidynotebook/markdown';
 import type { Tool } from '@modelcontextprotocol/server';
-import { createDocumentService } from '@notesapp/storage-server';
+import { createDocumentService } from '@tidynotebook/storage-server';
 import { toolMutationId } from './mutation-id.ts';
 import type { ContractCall, ContractInput, McpTool } from './registry.ts';
 import {

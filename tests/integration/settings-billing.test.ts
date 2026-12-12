@@ -19,8 +19,8 @@ import {
   createOwner,
   getAccount,
   openAccountPortal,
-} from '@notesapp/api-client';
-import { createApp, loadServerConfig } from '@notesapp/server';
+} from '@tidynotebook/api-client';
+import { createApp, loadServerConfig } from '@tidynotebook/server';
 import { directoryFiles } from '../../apps/web/src/pwa/precache.ts';
 import {
   settingsSections,
@@ -49,7 +49,7 @@ async function withInstallation(
   check: (headers: { origin: string; cookie: string }) => Promise<void>,
 ): Promise<void> {
   const database = await createDisposableDatabase();
-  const directory = await mkdtemp(join(tmpdir(), 'notesapp-billing-test-'));
+  const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-billing-test-'));
   const app = await createApp(
     loadServerConfig({
       TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',

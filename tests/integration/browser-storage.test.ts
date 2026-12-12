@@ -19,8 +19,8 @@ import {
   readDocumentText,
   replaceDocumentText,
   startDocument,
-} from '@notesapp/note-document';
-import { editorBinding } from '@notesapp/note-document/editor-bridge';
+} from '@tidynotebook/note-document';
+import { editorBinding } from '@tidynotebook/note-document/editor-bridge';
 import { markRelease04, storeRelease04Save } from './support/release-0-4.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -39,7 +39,7 @@ import {
   type AcceptedRevision,
   type Task,
   type TaskFeedRecord,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import {
   createNote,
   isLocalStorageError,
@@ -50,7 +50,7 @@ import {
   type LocalChange,
   type LocalStore,
   type QueueEntry,
-} from '@notesapp/sync';
+} from '@tidynotebook/sync';
 import {
   createDatabase,
   currentSchemaVersion,
@@ -60,7 +60,7 @@ import {
   partitionRange,
   type LocalStoreOptions,
   type MetaRow,
-} from '@notesapp/storage-browser';
+} from '@tidynotebook/storage-browser';
 import {
   parkedSaveLines,
   parkedSaveReason,
@@ -111,7 +111,7 @@ type Backend = {
 
 function createBackend(prefix: string): Backend {
   const factory = new IDBFactory();
-  const name = `notesapp-${prefix}`;
+  const name = `tidynotebook-${prefix}`;
   return {
     name,
     factory,

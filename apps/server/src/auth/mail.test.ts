@@ -231,7 +231,7 @@ await test('every email type reaches the wire with both alternatives', async () 
     assert.match(wire, /Content-Type: multipart\/related;/, name);
     for (const appearance of ['light', 'dark']) {
       assert.ok(
-        wire.includes(`Content-ID: <notebook-${appearance}@notesapp>`),
+        wire.includes(`Content-ID: <notebook-${appearance}@tidynotebook>`),
         name,
       );
       assert.ok(

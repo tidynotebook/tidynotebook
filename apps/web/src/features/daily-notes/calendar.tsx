@@ -9,7 +9,7 @@ import {
   ChevronRightIcon,
   Button,
   HeaderSlot,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 /**
  * The calendar view of the sidebar (records 0099, 0100 and 0105).
@@ -25,7 +25,11 @@ import {
  * reads the row recipe and a day reads `calendarDayClassName` (record 0065).
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { addMonths, sameCalendarDate, type CalendarDate } from '@notesapp/core';
+import {
+  addMonths,
+  sameCalendarDate,
+  type CalendarDate,
+} from '@tidynotebook/core';
 
 import {
   dateAfterKey,

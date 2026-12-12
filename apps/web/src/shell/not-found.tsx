@@ -6,7 +6,7 @@
  * sentence, and the back control of every page to the notes (record 0138).
  */
 import type { ReactNode } from 'react';
-import { Page, PageHeader, buttonClassName } from '@notesapp/ui';
+import { Page, PageHeader, buttonClassName } from '@tidynotebook/ui';
 import { Link, useParams } from 'react-router';
 import { useDocumentTitle } from './document-title.ts';
 

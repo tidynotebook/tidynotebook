@@ -10,7 +10,7 @@
  * `theme.test.ts` walks the whole registry, so a new family is held to the
  * same contrast rules as the families that ship today.
  *
- * This module is also the entry point that `@notesapp/ui/themes` publishes:
+ * This module is also the entry point that `@tidynotebook/ui/themes` publishes:
  * it re-exports the theme contract, so a consumer that must not load React,
  * such as the build step and the sandboxed diagram frame, reads the palette
  * from here.

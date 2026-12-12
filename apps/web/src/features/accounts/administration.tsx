@@ -26,7 +26,7 @@ import {
   UsersIcon,
   SectionAddAction,
   useValidationFocus,
-} from '@notesapp/ui';
+} from '@tidynotebook/ui';
 
 /**
  * The accounts page of an administrator (records 0108 to 0112).
@@ -73,7 +73,7 @@ import {
   type Installation,
   type Invitation,
   type LinkReport,
-} from '@notesapp/api-client';
+} from '@tidynotebook/api-client';
 
 import { problemMessage, useSession } from '../../app.tsx';
 import { problemCode } from '../../lib/problem-text.ts';

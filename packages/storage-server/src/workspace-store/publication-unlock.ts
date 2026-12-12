@@ -31,7 +31,7 @@ import {
   readingTicketExpiry,
   type ReaderRefusalCause,
   type ReadingTicket,
-} from '@notesapp/core';
+} from '@tidynotebook/core';
 import { isSecretDigest, parsePublicationRow } from './publication-row.ts';
 import type { PublicationLookupRow } from './publication-row.ts';
 import { isPoolQueryFailure } from '../pool.ts';

@@ -5,7 +5,7 @@
  * itself, so no control shows this state. The note screen states it on its
  * root for automation, and the frame reads only `NoteSaveReport`.
  */
-import type { LocalStorageErrorKind, QueueState } from '@notesapp/sync';
+import type { LocalStorageErrorKind, QueueState } from '@tidynotebook/sync';
 import { localWriteFailed } from './local-write.ts';
 
 export type SaveState =
