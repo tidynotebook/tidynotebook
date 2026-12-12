@@ -1,7 +1,7 @@
 # Accounts and invitations
 
-Invite people, open sign-up, set up mail, and manage the accounts of your
-installation.
+Invite people, let anybody sign up, set up mail, and manage the accounts of
+your installation. Only an administrator can do these things.
 
 ## Open the accounts page
 

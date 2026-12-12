@@ -69,9 +69,9 @@ updates:
           - '*'
 
   - package-ecosystem: docker-compose
-    # docker-compose.yml and compose.test.yaml, which pin PostgreSQL by major
-    # tag and digest.
-    directory: /
+    # docker-compose.yml, compose.test.yaml and deploy/compose.yaml, which pin
+    # PostgreSQL by major tag and digest.
+    directories: [/, /deploy]
     schedule:
       interval: monthly
     open-pull-requests-limit: 1
