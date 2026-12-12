@@ -15,31 +15,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkResults } from './ci-check.mjs';
 
-await test('only named documents take the short path', () => {
-  assert.equal(
-    classifyImpact(['docs/design/notes.md', 'docs/audits/report.md'])
-      .documentsOnly,
-    true,
-  );
-  for (const path of [
-    'unknown.md',
-    'docs/guide/quickstart.md',
-    'README.md',
-    'AGENTS.md',
-    'docs/development/verification.md',
-    'docs/example.mjs',
-    'apps/docs/src/main.ts',
-    '.github/workflows/ci.yml',
-    'package.json',
-  ])
-    assert.equal(
-      classifyImpact(['docs/design/notes.md', path]).documentsOnly,
-      false,
-      path,
-    );
-  assert.equal(classifyImpact([]).documentsOnly, false);
-});
-
 await test('only image infrastructure selects image smoke', () => {
   for (const path of [
     'Dockerfile',
@@ -97,20 +72,18 @@ await test('only image infrastructure selects image smoke', () => {
   );
 });
 
-/** @param {boolean} source */
-function results(source) {
+function results() {
   return {
     scope: {
       result: 'success',
       outputs: {
-        source: String(source),
         image: 'false',
         workflows: 'false',
       },
     },
     static: { result: 'success' },
-    unit: { result: source ? 'success' : 'skipped' },
-    integration: { result: source ? 'success' : 'skipped' },
+    unit: { result: 'success' },
+    integration: { result: 'success' },
     image: { result: 'skipped' },
     image_main: { result: 'skipped' },
     image_arm64: { result: 'skipped' },
@@ -119,24 +92,23 @@ function results(source) {
 }
 
 await test('Check accepts correct skips and rejects missing, failed or cancelled jobs', () => {
-  checkResults(results(false));
-  checkResults(results(true));
+  checkResults(results());
   for (const result of ['failure', 'cancelled', 'skipped', '']) {
-    const jobs = results(true);
+    const jobs = results();
     jobs.unit.result = result;
     assert.throws(() => checkResults(jobs), /unit/);
   }
-  const unexpected = results(false);
+  const unexpected = results();
   unexpected.image.result = 'success';
   assert.throws(() => checkResults(unexpected), /image/);
-  const invalid = results(false);
-  invalid.scope.outputs.source = '';
+  const invalid = results();
+  invalid.scope.outputs.image = '';
   assert.throws(() => checkResults(invalid), /scope/);
   assert.throws(() => checkResults({}), /scope/);
 });
 
 await test('only main selects the image job with write access', () => {
-  const jobs = results(true);
+  const jobs = results();
   jobs.scope.outputs.image = 'true';
   jobs.image_arm64.result = 'success';
   jobs.image_main.result = 'success';
@@ -176,8 +148,7 @@ await test('only a successful Check from CI push or manual proof permits a short
       { workflow_runs: [workflow] },
     );
     assert.equal(passed, false);
-    assert.deepEqual(checkedImpact(['docs/design/note.md'], passed), {
-      documentsOnly: false,
+    assert.deepEqual(checkedImpact(['docs/guide/note.md'], passed), {
       image: true,
       workflows: true,
     });
@@ -203,11 +174,14 @@ await test('only a successful Check from CI push or manual proof permits a short
       }),
       false,
     );
-  assert.equal(
-    checkedImpact(['docs/design/note.md'], true).documentsOnly,
-    true,
-  );
-  assert.equal(checkedImpact(null, true).documentsOnly, false);
+  assert.deepEqual(checkedImpact(['docs/guide/note.md'], true), {
+    image: false,
+    workflows: false,
+  });
+  assert.deepEqual(checkedImpact(null, true), {
+    image: true,
+    workflows: true,
+  });
 });
 
 await test('root build inputs copied by the Dockerfile select image smoke', () => {
@@ -269,7 +243,6 @@ await test('push proof is bounded and fails closed on missing or failed access',
     undefined,
   );
   assert.deepEqual(checkedImpact(null, false), {
-    documentsOnly: false,
     image: true,
     workflows: true,
   });
@@ -303,7 +276,6 @@ await test('first-parent history excludes merged side commits and carries source
   assert.equal(base, proven);
   const paths = git('diff', '--name-only', base ?? '', 'HEAD').split('\n');
   assert.ok(paths.includes('source.ts'));
-  assert.equal(checkedImpact(paths, true).documentsOnly, false);
   for (let index = 0; index < 22; index++)
     git('commit', '--allow-empty', '-m', 'docs: extra');
   assert.equal(firstParentAncestors(cwd).length, 20);
@@ -311,12 +283,11 @@ await test('first-parent history excludes merged side commits and carries source
   assert.equal(changedPaths('f'.repeat(40)), null);
 });
 
-await test('document checks use the complete proven diff and the fork guard stays in place', () => {
+await test('the fork guard stays in place', () => {
   const workflow = readFileSync(
     new URL('../.github/workflows/ci.yml', import.meta.url),
     'utf8',
   );
-  assert.ok(workflow.includes('DOCS_BASE: ${{ needs.scope.outputs.base }}'));
   assert.ok(
     workflow.includes(
       "if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository",
@@ -443,7 +414,7 @@ await test('comparison uses the protected tree without treating it as push proof
     });
     assert.equal(
       readFileSync(output, 'utf8'),
-      `base=\ncomparison=${comparison}\nsource=true\nimage=true\nworkflows=true\n`,
+      `comparison=${comparison}\nimage=true\nworkflows=true\n`,
     );
     rmSync(output);
   }

@@ -48,11 +48,6 @@ const imageFiles = new Set([
  * @param {string[]} paths */
 export function classifyImpact(paths) {
   return {
-    documentsOnly:
-      paths.length > 0 &&
-      paths.every((path) =>
-        /^docs\/(?:decisions|design|plans|audits)\/.*\.md$/.test(path),
-      ),
     image: paths.some(
       (path) =>
         imageFiles.has(path) ||
@@ -133,7 +128,7 @@ export function hasPassingCheck(payload, base, workflows) {
 export function checkedImpact(paths, basePassed) {
   return paths !== null && basePassed
     ? classifyImpact(paths)
-    : { documentsOnly: false, image: true, workflows: true };
+    : { image: true, workflows: true };
 }
 
 /** API errors, missing access and timeouts all select the full scope.
@@ -268,13 +263,11 @@ if (import.meta.main) {
   const paths = changedPaths(baseSha);
   const basePassed = pullRequest || baseSha !== undefined;
   const impact = checkedImpact(paths, basePassed);
-  const comparison = impact.documentsOnly
-    ? baseSha
-    : migrationBase(
-        process.env.GITHUB_EVENT_NAME,
-        process.env.GITHUB_REF,
-        event,
-      );
+  const comparison = migrationBase(
+    process.env.GITHUB_EVENT_NAME,
+    process.env.GITHUB_REF,
+    event,
+  );
   if (
     typeof comparison !== 'string' ||
     !/^[a-f0-9]{40}$/.test(comparison) ||
@@ -283,6 +276,6 @@ if (import.meta.main) {
     throw new Error('The comparison commit is missing.');
   appendFileSync(
     outputPath,
-    `base=${baseSha ?? ''}\ncomparison=${comparison}\nsource=${!impact.documentsOnly}\nimage=${impact.image}\nworkflows=${impact.workflows}\n`,
+    `comparison=${comparison}\nimage=${impact.image}\nworkflows=${impact.workflows}\n`,
   );
 }

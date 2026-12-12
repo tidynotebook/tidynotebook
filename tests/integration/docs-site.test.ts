@@ -86,7 +86,6 @@ const idsOf = (html: string): Set<string> =>
 await test('the README links to the repository guide and names its build command', async () => {
   const readme = await readFile(join(root, 'README.md'), 'utf8');
   assert.match(readme, /\[docs\/guide\/\]\(docs\/guide\/README\.md\)/);
-  assert.match(readme, /\[Documentation\]\(docs\/README\.md\)/);
   assert.match(readme, /`pnpm docs:build`/);
 });
 

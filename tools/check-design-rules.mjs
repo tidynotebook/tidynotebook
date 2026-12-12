@@ -1,8 +1,8 @@
 /**
  * Design and copy rules of the user interface.
  *
- * The root `AGENTS.md` states that Tailwind utilities, the named scales, and
- * the theme registry decide presentation, and that no identifier reaches the
+ * The project rule is that Tailwind utilities, the named scales, and the
+ * theme registry decide presentation, and that no identifier reaches the
  * person who reads a screen. This check makes those rules fail `pnpm lint`
  * instead of a review.
  *
@@ -600,7 +600,7 @@ function isDialogElement(node) {
  *
  * `0.5` is the 2 px hairline step. `10`, `16` and `20` (40, 64 and 80 px) are
  * the page steps of a document, such as the space above a heading of the
- * guide. See `docs/design/2026-12-spacing/README.md`.
+ * guide.
  */
 export const spacingSteps = new Set([
   '0',
@@ -793,7 +793,7 @@ function spacingNode(path, source, node, add) {
 }
 
 /*
- * The spacing standard of `docs/design/2026-12-spacing/README.md`.
+ * The spacing standard.
  *
  * The rules below read every scanned tree, the guide and the server pages
  * too, and they have no allow list: a value that cannot sit on the scale is a

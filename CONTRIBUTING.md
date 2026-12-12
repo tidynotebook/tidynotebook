@@ -1,7 +1,6 @@
 # Contributing
 
-Use the scripts in [package.json](package.json) for development checks.
-The repository owner selects changes and merges PRs.
+Use the scripts in [package.json](package.json) to build and test.
 Follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) in project spaces.
 
 ## Setup
@@ -39,40 +38,12 @@ pnpm exec prettier --write tools/mcp-tool-contract-changes.json
 node tools/check-mcp-contract.mjs
 ```
 
-## Project rules
+## Open a pull request
 
-Write each project rule that a tool can check as an oxlint rule or as a
-`tools/check-*.mjs` script with a test. Put explanations for people in
-`docs/`, the README or this file. The root `AGENTS.md` holds only the few
-guidelines that no tool can check. `node tools/check-agent-files.mjs` refuses
-other instruction files for coding tools, such as `CLAUDE.md`, `.claude/`,
-`.cursor/` or a nested `AGENTS.md`.
-
-## Review and merge
-
-CodeRabbit posts review comments. Automatic approvals and requests for
-changes are disabled.
-
-The owner merges PRs with GitHub's **Create a merge commit** option after
-`Check` passes and all review threads are resolved. Merge commits keep the
-branch commits and record the PR merge in `main`. Squash and rebase merges
-are disabled. Main does not require linear history. Force pushes and branch
-deletion remain blocked, and no actor can bypass the rules.
-
-The fast-forward workflows and the `ff-merge` and `/ff-merge` comment commands
-are retired. Use the GitHub merge action, or `gh pr merge --merge`, instead.
-A merge to `main` starts push CI.
-
-## Core releases
-
-With release authorization, run `node tools/core-release.mjs prepare vMAJOR.MINOR.PATCH`.
-It requires passing CI on the current `main` commit and prints the tag
-commands for that commit. Pushing the version tag builds and publishes the
-image. Then run `node tools/core-release.mjs verify vMAJOR.MINOR.PATCH` to
-verify public access and provenance, and get the release notes command.
-If publication fails after the registry accepts a version, preserve the
-tag and the image digest. Recovery of that digest needs a separate reviewed
-workflow.
+Open the PR against `main`. Use a conventional commit title, fill in the PR
+template, and add screenshots for visible changes. `Check` must pass.
+Write a new check as an oxlint rule or as a `tools/check-*.mjs` script with a
+test.
 
 ## License
 

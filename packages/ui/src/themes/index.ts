@@ -95,8 +95,7 @@ export const themes: readonly Theme[] = themeFamilies.flatMap(
  * The family a new installation starts with.
  *
  * Default states no taste, so a person who has not chosen meets a neutral
- * surface. See
- * [decision 0056](../../../../docs/decisions/0056-the-default-theme-has-no-opinion.md).
+ * surface.
  */
 export const defaultThemeFamilyId = 'default';
 

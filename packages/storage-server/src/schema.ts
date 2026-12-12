@@ -9,8 +9,7 @@
  * Drizzle owns the tables, columns, keys, and indexes below. It cannot express
  * roles, row level security, immutability triggers, or a deferrable unique
  * constraint. The handwritten half of the single migration
- * `migrations/0000_initial.sql` carries those statements. See
- * `docs/development/database.md`.
+ * `migrations/0000_initial.sql` carries those statements.
  */
 import {
   bigint,

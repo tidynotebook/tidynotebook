@@ -3,15 +3,15 @@
  * @param {boolean} main */
 export function checkResults(jobs, main = false) {
   const scope = jobs.scope?.outputs;
-  for (const key of ['source', 'image', 'workflows']) {
+  for (const key of ['image', 'workflows']) {
     if (!['true', 'false'].includes(scope?.[key] ?? ''))
       throw new Error(`Change scope has no valid ${key} output.`);
   }
   const selected = {
     scope: true,
     static: true,
-    unit: scope?.source === 'true',
-    integration: scope?.source === 'true',
+    unit: true,
+    integration: true,
     image: scope?.image === 'true' && !main,
     image_main: scope?.image === 'true' && main,
     image_arm64: scope?.image === 'true',
