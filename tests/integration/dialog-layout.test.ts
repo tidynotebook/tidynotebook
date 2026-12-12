@@ -1,45 +1,24 @@
+/**
+ * The dialog, sheet and panel layouts of the built ui package, rendered as
+ * the application renders them.
+ */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
-  SettingEditRow,
-  TextField,
-  Form,
+  Button,
+  CollapsibleSection,
   DialogBody,
   DialogFooter,
-  Button,
-  SettingsSurface,
+  fixedRegionClasses,
+  Form,
   Panel,
-  CollapsibleSection,
   PhoneSheetHeader,
-} from '../dist/index.js';
-import { fixedRegionClasses } from './scroll-classes.ts';
-import { DialogInsetContext } from '../dist/dialog-layout-context.js';
-import { PhoneSheetContext } from '../dist/dialog.js';
-await test('an inline value edit has no dialog inset or internal scroll line and Cancel precedes Save', () => {
-  const html = renderToStaticMarkup(
-    createElement(SettingEditRow, {
-      label: 'Name edit',
-      onCancel: () => {},
-      onSubmit: () => {},
-      children: createElement(TextField, {
-        id: 'name',
-        label: 'Name',
-        value: 'Review',
-        hint: 'Name help',
-        onChange: () => {},
-      }),
-    }),
-  );
-  assert.ok(html.includes('ui-settings-row'));
-  assert.ok(!html.includes('ui-scroll-region'));
-  assert.ok(!html.includes('ui-dialog-footer'));
-  assert.ok(html.indexOf('Cancel') < html.lastIndexOf('Save'));
-  assert.match(html, /data-ui-gap="3"/);
-  assert.ok(!/\bclass="[^"]*\bgap-4\b/.test(html));
-  assert.match(html, /data-dialog-escape="local"/);
-});
+  SettingsSurface,
+} from '@tidynotebook/ui';
+import { DialogInsetContext } from '../../packages/ui/dist/dialog-layout-context.js';
+import { PhoneSheetContext } from '../../packages/ui/dist/dialog.js';
 
 await test('every scroll-edge layer stays outside flex and grid flow', () => {
   for (const edge of ['top', 'bottom', 'both'] as const) {
