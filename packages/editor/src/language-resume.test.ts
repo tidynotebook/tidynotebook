@@ -6,8 +6,9 @@
  * parse reuses them. A block parser that depends on where a parse stopped
  * draws a wrong note only after a reload or a scroll, which is what the audit
  * of 2026-10-02 reported for display math. Each case here stops a parse at
- * every offset of a note, continues it, and requires the tree of one pass,
- * node by node with positions, the trees of a fence language included.
+ * many offsets of a note (`stopOffsets`), continues it, and requires the
+ * tree of one pass, node by node with positions, the trees of a fence
+ * language included.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -96,10 +97,28 @@ function resumedParse(doc: string, stop: number, steps: number): Tree {
   );
 }
 
+/**
+ * The offsets that a case stops at: every seventh offset and both ends of
+ * each line, where a Markdown block starts and ends. With
+ * `TIDYNOTEBOOK_FULL_RESUME=1`, as in the nightly run, every offset.
+ */
+function stopOffsets(doc: string): readonly number[] {
+  if (process.env.TIDYNOTEBOOK_FULL_RESUME === '1')
+    return Array.from({ length: doc.length + 1 }, (_, offset) => offset);
+  const offsets = new Set<number>([doc.length]);
+  for (let offset = 0; offset <= doc.length; offset += 7) offsets.add(offset);
+  for (let offset = 0; offset < doc.length; offset += 1)
+    if (doc[offset] === '\n') {
+      offsets.add(offset);
+      offsets.add(offset + 1);
+    }
+  return [...offsets].sort((left, right) => left - right);
+}
+
 /** The first offset at which a resumed parse differs, or null. */
 function firstDifference(doc: string, steps: number): number | null {
   const whole = shapeOf(parser.parse(doc));
-  for (let stop = 0; stop <= doc.length; stop += 1)
+  for (const stop of stopOffsets(doc))
     if (shapeOf(resumedParse(doc, stop, steps)) !== whole) return stop;
   return null;
 }
@@ -170,7 +189,7 @@ for (const [name, doc] of [
 await test('a note typed up to any offset and then completed parses the same', () => {
   const doc = blockSyntaxMarkdown;
   const whole = shapeOf(parser.parse(doc));
-  for (let at = 0; at <= doc.length; at += 1) {
+  for (const at of stopOffsets(doc)) {
     const typed = parsedWhole(
       EditorState.create({ doc: doc.slice(0, at), extensions: [support] }),
     );

@@ -299,6 +299,7 @@ jobs:
       - name: Measure unit and integration coverage
         env:
           TIDYNOTEBOOK_COVERAGE: 'on'
+          TIDYNOTEBOOK_FULL_RESUME: '1'
         run: |
           pnpm test:unit:run
           node tools/run-tests.mjs integration

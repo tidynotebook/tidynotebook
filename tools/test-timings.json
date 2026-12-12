@@ -11,7 +11,7 @@
     "apps/web/src/shell/device-search-worker.test.ts": 1.1,
     "packages/editor/src/code-controls.test.ts": 0.8,
     "packages/editor/src/grammar-gate.test.ts": 2.1,
-    "packages/editor/src/language-resume.test.ts": 11.3,
+    "packages/editor/src/language-resume.test.ts": 2.3,
     "packages/editor/src/live-preview.test.ts": 1.1,
     "packages/editor/src/note-measure.test.ts": 0.9,
     "packages/editor/src/outline.test.ts": 1,
