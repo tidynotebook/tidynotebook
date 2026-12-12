@@ -1,4 +1,5 @@
 node_modules/
+.worktrees/
 # The application, the browser and the drive scripts of one worktree, from
 # the test-application skill.
 .local-app/
