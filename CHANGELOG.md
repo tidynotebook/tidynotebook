@@ -7,18 +7,20 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.38.22 - 2026-12-12
+
 ### Added
 
 - CI checks the plugin package against the MCP tools. A test fails when a tool needs an OAuth scope that the plugin does not request, or when the plugin requests a scope that the server does not support. A second test fails when a positive review case names a tool that does not exist, or a tool that needs a plan feature such as publishing. ([PR 997](https://github.com/tidynotebook/tidynotebook/pull/997))
 
 ### Changed
 
-- The repository holds only the Markdown that the product or the platform needs. Decision records, design notes, development notes and the manual browser test notes are removed. `CONTRIBUTING.md` now gives only the build, test and pull request steps. The lint check `tools/check-markdown-files.mjs` replaces `tools/check-agent-files.mjs` and refuses a Markdown file outside its allowlist. CI no longer has a separate path for changes to documents only.
+- The repository holds only the Markdown that the product or the platform needs. Decision records, design notes, development notes and the manual browser test notes are removed. `CONTRIBUTING.md` now gives only the build, test and pull request steps. The lint check `tools/check-markdown-files.mjs` replaces `tools/check-agent-files.mjs` and refuses a Markdown file outside its allowlist. CI no longer has a separate path for changes to documents only. ([PR 996](https://github.com/tidynotebook/tidynotebook/pull/996))
 
 ### Fixed
 
-- Task rows on a phone no longer have a large gap between the task box and the title. The 44 px touch targets of the task box and of the actions button were part of the layout, so the box was 14 px in from the content edge and 22 px from the title, and the actions glyph was 14 px in from the other edge. Now the box and the actions glyph are on the two content edges and the title starts 12 px after the box, on a phone and on a desktop. Both touch targets stay 44 px and go into the page gutter, and the box target stops at the title. The task title is now 16 px on a 24 px line (`--text-task-title`), the size of the 16 px task box and of note text, and the box and the actions stay on the centre of the first title line. The task facts keep their size. At 360 px, more task facts fit on one line. The phone sheet close button and the task actions use one icon button edge token.
-- Remove the plan names from the publishing text of OpenAI plugin package 0.2.6. The listing now says that publishing is available on some plans, because the portal review does not allow pricing or subscription offers in the description.
+- Task rows on a phone no longer have a large gap between the task box and the title. The 44 px touch targets of the task box and of the actions button were part of the layout, so the box was 14 px in from the content edge and 22 px from the title, and the actions glyph was 14 px in from the other edge. Now the box and the actions glyph are on the two content edges and the title starts 12 px after the box, on a phone and on a desktop. Both touch targets stay 44 px and go into the page gutter, and the box target stops at the title. The task title is now 16 px on a 24 px line (`--text-task-title`), the size of the 16 px task box and of note text, and the box and the actions stay on the centre of the first title line. The task facts keep their size. At 360 px, more task facts fit on one line. The phone sheet close button and the task actions use one icon button edge token. ([PR 1001](https://github.com/tidynotebook/tidynotebook/pull/1001))
+- Remove the plan names from the publishing text of OpenAI plugin package 0.2.6. The listing now says that publishing is available on some plans, because the portal review does not allow pricing or subscription offers in the description. ([PR 998](https://github.com/tidynotebook/tidynotebook/pull/998))
 
 ## 0.38.21 - 2026-12-12
 
