@@ -172,6 +172,10 @@ command:
 Run `migrate` once for each new version, then start the `serve` containers. A
 `serve` container does not report ready until the database is up to date.
 
+Each `serve` container opens at most 33 PostgreSQL connections, and its start
+log states this number. Count them for each container when you set the
+connection limit of the database.
+
 A platform that mounts no file sets each secret as a variable. `migrate` reads
 `NOTESAPP_MIGRATION_DATABASE_URL`, `NOTESAPP_RUNTIME_PASSWORD` and
 `NOTESAPP_AUTH_PASSWORD`. `serve` reads `NOTESAPP_DATABASE_URL`,

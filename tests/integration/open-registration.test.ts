@@ -49,6 +49,7 @@ import {
   createTestDatabase,
   dropTestDatabase,
   openIdentityStore,
+  poolSizes,
   runMigrations,
   runtimeRole,
   testAuthPassword,
@@ -379,7 +380,7 @@ await test('sign-up returns 503 if storage fails before creating the pending ide
   assert.equal((await mailsTo(email)).length, 1);
 });
 
-await test('four waiting import starts leave a connection for a sign-up challenge', async () => {
+await test('import starts that fill their lock pool leave a connection for a sign-up challenge', async () => {
   const account = (await getAccount({ headers: owner })).data;
   const workspace = (await listWorkspaces({ headers: owner })).data
     ?.workspaces[0];
@@ -393,7 +394,7 @@ await test('four waiting import starts leave a connection for a sign-up challeng
     ]);
     imports = Promise.allSettled(
       Array.from(
-        { length: 4 },
+        { length: poolSizes.importLocks },
         async () =>
           responseOf(
             (
@@ -415,10 +416,10 @@ await test('four waiting import starts leave a connection for a sign-up challeng
         from pg_locks where locktype = 'advisory' and not granted
           and database = (select oid from pg_database where datname = current_database())
           and pg_backend_pid() = any(pg_blocking_pids(pid))`);
-      if (row?.waiting === 4) break;
+      if (row?.waiting === poolSizes.importLocks) break;
       assert.ok(
         performance.now() < deadline,
-        'four imports did not wait for the lock',
+        'the imports did not wait for the lock',
       );
       await delay(10);
     }
