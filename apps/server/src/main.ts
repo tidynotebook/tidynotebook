@@ -7,6 +7,7 @@
  * exit, so a test drives them.
  */
 import process from 'node:process';
+import { processConnectionLimit } from '@notesapp/storage-server';
 import { createApp } from './app.ts';
 import { listenOperator } from './operator-listener.ts';
 import { telemetry } from './telemetry.ts';
@@ -79,6 +80,9 @@ function reportStart(
       process.stdout.write(
         `notesapp: operator API on ${operatorListen.host}:${String(operatorListen.port)}\n`,
       );
+    process.stdout.write(
+      `notesapp: this process opens at most ${String(processConnectionLimit)} PostgreSQL connections\n`,
+    );
     return;
   }
   process.stderr.write(
