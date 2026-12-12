@@ -163,15 +163,28 @@ async function member(
     signal,
   });
   const token = new URL(made.data?.link ?? 'http://x/').hash.slice(1);
-  const registered = await registerAccount({
-    headers: origin,
-    body: {
-      invitation: token,
-      password: 'member-password-123456',
-      ...(name === undefined ? {} : { name }),
-    },
-    signal,
-  });
+  const register = () =>
+    registerAccount({
+      headers: origin,
+      body: {
+        invitation: token,
+        password: 'member-password-123456',
+        ...(name === undefined ? {} : { name }),
+      },
+      signal,
+    });
+  let registered = await register();
+  // A busy CI runner can pass the one second database limit while several
+  // members register at once. The server then answers the retryable
+  // storage_unavailable, and a client registers again.
+  for (
+    let retries = 0;
+    retries < 3 &&
+    responseOf(registered.response).status === 503 &&
+    registered.error?.code === 'storage_unavailable';
+    retries += 1
+  )
+    registered = await register();
   assert.equal(responseOf(registered.response).status, 201);
   const headers = {
     ...origin,
