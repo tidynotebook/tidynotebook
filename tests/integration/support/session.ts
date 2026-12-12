@@ -6,7 +6,7 @@
  * refusal became dozens of 401 answers and foreign key errors that hid the
  * cause. These helpers stop the file at the step that failed.
  *
- * `NOTESAPP_TEST_DIAGNOSTICS=1` prints one line for each setup request: the
+ * `TIDYNOTEBOOK_TEST_DIAGNOSTICS=1` prints one line for each setup request: the
  * step, the status, the elapsed time, a recognized problem code, and whether
  * a session cookie arrived. No body and no cookie value is printed.
  */
@@ -16,7 +16,8 @@ import { signInWithPassword } from '@notesapp/api-client';
 /** The name of the session cookie of the server (`better-auth.ts`). */
 export const sessionCookieName = 'notesapp_session';
 
-export const setupDiagnostics = process.env.NOTESAPP_TEST_DIAGNOSTICS === '1';
+export const setupDiagnostics =
+  process.env.TIDYNOTEBOOK_TEST_DIAGNOSTICS === '1';
 
 /** The `Cookie` header that a browser sends for these `Set-Cookie` values. */
 export function cookieHeader(values: readonly string[]): string {

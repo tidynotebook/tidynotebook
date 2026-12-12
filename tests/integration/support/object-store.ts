@@ -73,12 +73,12 @@ export async function createTestBucket(): Promise<TestBucket> {
     settings,
     store,
     environment: {
-      NOTESAPP_OBJECT_STORE: 's3',
-      NOTESAPP_S3_BUCKET: settings.bucket,
-      NOTESAPP_S3_REGION: settings.region,
-      NOTESAPP_S3_ENDPOINT: testS3Endpoint,
-      NOTESAPP_S3_ACCESS_KEY_ID: testKeys.accessKeyId,
-      NOTESAPP_S3_SECRET_ACCESS_KEY: testKeys.secretAccessKey,
+      TIDYNOTEBOOK_OBJECT_STORE: 's3',
+      TIDYNOTEBOOK_S3_BUCKET: settings.bucket,
+      TIDYNOTEBOOK_S3_REGION: settings.region,
+      TIDYNOTEBOOK_S3_ENDPOINT: testS3Endpoint,
+      TIDYNOTEBOOK_S3_ACCESS_KEY_ID: testKeys.accessKeyId,
+      TIDYNOTEBOOK_S3_SECRET_ACCESS_KEY: testKeys.secretAccessKey,
     },
     abortBehindTheStore: async (key) => {
       const uploads = await client.send(

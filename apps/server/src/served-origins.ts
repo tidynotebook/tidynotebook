@@ -75,9 +75,9 @@ function schemeOf(origin: string): string {
  * application origin uses, because a browser sends a cookie to every port of
  * one host name.
  *
- * @param canonical the value of `NOTESAPP_ORIGIN`.
- * @param additional the value of `NOTESAPP_ADDITIONAL_ORIGINS`, or undefined.
- * @param published the value of `NOTESAPP_PUBLISHED_ORIGIN`, or undefined.
+ * @param canonical the value of `TIDYNOTEBOOK_ORIGIN`.
+ * @param additional the value of `TIDYNOTEBOOK_ADDITIONAL_ORIGINS`, or undefined.
+ * @param published the value of `TIDYNOTEBOOK_PUBLISHED_ORIGIN`, or undefined.
  */
 export function readServedOrigins(
   canonical: string,
@@ -88,7 +88,7 @@ export function readServedOrigins(
   const canonicalOrigin = readOrigin(canonical);
   if (canonicalOrigin === null)
     issues.push(
-      'NOTESAPP_ORIGIN: name one full origin, with its scheme and, when the port is not the default port of that scheme, its port. An example is https://notes.example.com.',
+      'TIDYNOTEBOOK_ORIGIN: name one full origin, with its scheme and, when the port is not the default port of that scheme, its port. An example is https://notes.example.com.',
     );
   const origins: string[] = canonicalOrigin === null ? [] : [canonicalOrigin];
   for (const entry of (additional ?? '').split(',')) {
@@ -96,13 +96,13 @@ export function readServedOrigins(
     const origin = readOrigin(entry);
     if (origin === null) {
       issues.push(
-        'NOTESAPP_ADDITIONAL_ORIGINS: name each full origin, with its scheme and, when the port is not the default port of that scheme, its port. Separate two origins with a comma.',
+        'TIDYNOTEBOOK_ADDITIONAL_ORIGINS: name each full origin, with its scheme and, when the port is not the default port of that scheme, its port. Separate two origins with a comma.',
       );
       continue;
     }
     if (origins.includes(origin)) {
       issues.push(
-        'NOTESAPP_ADDITIONAL_ORIGINS: name each origin one time only.',
+        'TIDYNOTEBOOK_ADDITIONAL_ORIGINS: name each origin one time only.',
       );
       continue;
     }
@@ -111,7 +111,7 @@ export function readServedOrigins(
       schemeOf(origin) !== schemeOf(canonicalOrigin)
     ) {
       issues.push(
-        'NOTESAPP_ADDITIONAL_ORIGINS: use the scheme of NOTESAPP_ORIGIN for each origin. One installation serves HTTP or HTTPS, because one cookie policy serves all of its origins.',
+        'TIDYNOTEBOOK_ADDITIONAL_ORIGINS: use the scheme of TIDYNOTEBOOK_ORIGIN for each origin. One installation serves HTTP or HTTPS, because one cookie policy serves all of its origins.',
       );
       continue;
     }
@@ -125,18 +125,18 @@ export function readServedOrigins(
     const origin = readOrigin(published);
     if (origin === null)
       issues.push(
-        'NOTESAPP_PUBLISHED_ORIGIN: name one full origin, with its scheme and, when the port is not the default port of that scheme, its port. An example is https://pages.example.net.',
+        'TIDYNOTEBOOK_PUBLISHED_ORIGIN: name one full origin, with its scheme and, when the port is not the default port of that scheme, its port. An example is https://pages.example.net.',
       );
     else if (
       canonicalOrigin !== null &&
       schemeOf(origin) !== schemeOf(canonicalOrigin)
     )
       issues.push(
-        'NOTESAPP_PUBLISHED_ORIGIN: use the scheme of NOTESAPP_ORIGIN.',
+        'TIDYNOTEBOOK_PUBLISHED_ORIGIN: use the scheme of TIDYNOTEBOOK_ORIGIN.',
       );
     else if (servedHostNames(served).includes(new URL(origin).hostname))
       issues.push(
-        'NOTESAPP_PUBLISHED_ORIGIN: use a host name that no other origin of this installation uses. A browser sends a cookie to every port of one host name.',
+        'TIDYNOTEBOOK_PUBLISHED_ORIGIN: use a host name that no other origin of this installation uses. A browser sends a cookie to every port of one host name.',
       );
     else served.push({ origin, role: 'published' });
   }

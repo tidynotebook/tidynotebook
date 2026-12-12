@@ -76,15 +76,15 @@ const origin = 'http://127.0.0.1';
 const database = await createDisposableDatabase();
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-sync-notices-'));
 const config = loadServerConfig({
-  NOTESAPP_ORIGIN: origin,
-  NOTESAPP_DATABASE_URL: database.runtimeUrl,
-  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-  NOTESAPP_STORAGE_ROOT: storageRoot,
-  NOTESAPP_AUTH_SECRET: 'sync-notices-test-secret-0123456789abcdef',
-  NOTESAPP_LOG_LEVEL: 'debug',
-  NOTESAPP_MAX_BODY_BYTES: '1048576',
-  NOTESAPP_MAX_HEADER_BYTES: '16384',
-  NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
+  TIDYNOTEBOOK_ORIGIN: origin,
+  TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+  TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+  TIDYNOTEBOOK_AUTH_SECRET: 'sync-notices-test-secret-0123456789abcdef',
+  TIDYNOTEBOOK_LOG_LEVEL: 'debug',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+  TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+  TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
 });
 
 /** Every log line that the instances wrote. */

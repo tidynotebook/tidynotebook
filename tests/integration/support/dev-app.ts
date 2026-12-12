@@ -12,7 +12,7 @@ import { createTestBucket, type TestBucket } from './object-store.ts';
 /**
  * The name of the variable that carries more settings of a local run.
  *
- * The run passes no `NOTESAPP_` variable of the shell to the server, so a
+ * The run passes no `TIDYNOTEBOOK_` variable of the shell to the server, so a
  * setting of the shell of a developer never reaches it by chance. A setting
  * that a run needs, such as the account portal of a check in a browser, comes
  * in this one variable instead, as a JSON object, and `app.mjs start
@@ -23,7 +23,7 @@ export const devSettingsVariable = 'DEV_APP_SETTINGS';
 /**
  * The extra settings of a local run, from the text of `DEV_APP_SETTINGS`.
  *
- * Each name is a `NOTESAPP_` setting and each value a text. A setting that
+ * Each name is a `TIDYNOTEBOOK_` setting and each value a text. A setting that
  * the run states itself, such as the database or the origin, cannot be
  * replaced, because the run owns those. Anything else stops the start.
  */
@@ -37,9 +37,9 @@ export function devSettings(
     throw new Error(`${devSettingsVariable} must be a JSON object.`);
   const settings: Record<string, string> = {};
   for (const [name, setting] of Object.entries(value)) {
-    if (!/^NOTESAPP_[A-Z0-9_]+$/.test(name) || typeof setting !== 'string')
+    if (!/^TIDYNOTEBOOK_[A-Z0-9_]+$/.test(name) || typeof setting !== 'string')
       throw new Error(
-        `${devSettingsVariable} names ${name}, which is not a NOTESAPP_ setting with a text value.`,
+        `${devSettingsVariable} names ${name}, which is not a TIDYNOTEBOOK_ setting with a text value.`,
       );
     if (owned.includes(name))
       throw new Error(
@@ -58,18 +58,18 @@ export function devEnvironment(
   authSecret: string,
 ): Record<string, string> {
   return {
-    NOTESAPP_ORIGIN: `http://127.0.0.1:${port}`,
-    NOTESAPP_HOST: '127.0.0.1',
-    NOTESAPP_PORT: String(port),
-    NOTESAPP_DATABASE_URL: database.runtimeUrl,
-    NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-    NOTESAPP_STORAGE_ROOT: storageRoot,
-    NOTESAPP_AUTH_SECRET: authSecret,
-    NOTESAPP_LOG_LEVEL: 'info',
-    NOTESAPP_MAX_BODY_BYTES: '8388608',
-    NOTESAPP_MAX_HEADER_BYTES: '16384',
-    NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-    NOTESAPP_SHUTDOWN_GRACE_MS: '0',
+    TIDYNOTEBOOK_ORIGIN: `http://127.0.0.1:${port}`,
+    TIDYNOTEBOOK_HOST: '127.0.0.1',
+    TIDYNOTEBOOK_PORT: String(port),
+    TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+    TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+    TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+    TIDYNOTEBOOK_AUTH_SECRET: authSecret,
+    TIDYNOTEBOOK_LOG_LEVEL: 'info',
+    TIDYNOTEBOOK_MAX_BODY_BYTES: '8388608',
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+    TIDYNOTEBOOK_SHUTDOWN_GRACE_MS: '0',
   };
 }
 
@@ -86,7 +86,7 @@ async function serve(
     env: {
       ...Object.fromEntries(
         Object.entries(process.env).filter(
-          ([name]) => !name.startsWith('NOTESAPP_'),
+          ([name]) => !/^(TIDYNOTEBOOK|NOTESAPP)_/.test(name),
         ),
       ),
       ...environment,
@@ -156,7 +156,7 @@ export async function startLocalApplication(
     });
     const server = await serve(environment, () => {}, onLine);
     return {
-      origin: environment['NOTESAPP_ORIGIN'] ?? '',
+      origin: environment['TIDYNOTEBOOK_ORIGIN'] ?? '',
       email,
       password,
       stop: async () => {
@@ -234,7 +234,7 @@ export async function main(
       },
     );
     process.stdout.write(
-      `Open ${environment['NOTESAPP_ORIGIN']}\nEmail: ${email}\nPassword: ${password}\nPress Ctrl+C to stop and remove this run.\n`,
+      `Open ${environment['TIDYNOTEBOOK_ORIGIN']}\nEmail: ${email}\nPassword: ${password}\nPress Ctrl+C to stop and remove this run.\n`,
     );
     const code = await server.exited;
     if (!interrupted || code !== 0) process.exitCode = 1;

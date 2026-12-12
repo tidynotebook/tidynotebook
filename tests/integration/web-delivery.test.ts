@@ -172,8 +172,8 @@ await test('every answer carries the base security headers', async () => {
 await test('an https deployment declares strict transport security', async () => {
   const server = await startTestServer({
     environment: {
-      NOTESAPP_ORIGIN: 'https://notes.invalid',
-      NOTESAPP_ADDITIONAL_ORIGINS: '',
+      TIDYNOTEBOOK_ORIGIN: 'https://notes.invalid',
+      TIDYNOTEBOOK_ADDITIONAL_ORIGINS: '',
     },
   });
   try {
@@ -224,9 +224,9 @@ await test('the shell names the configured origin in its preview, whatever the r
   const server = await startTestServer({
     webDist: directory,
     environment: {
-      NOTESAPP_ORIGIN: 'https://notes.example.com:8443',
-      NOTESAPP_ADDITIONAL_ORIGINS: 'https://other.example.com:8443',
-      NOTESAPP_PORT: '3000',
+      TIDYNOTEBOOK_ORIGIN: 'https://notes.example.com:8443',
+      TIDYNOTEBOOK_ADDITIONAL_ORIGINS: 'https://other.example.com:8443',
+      TIDYNOTEBOOK_PORT: '3000',
     },
   });
   const expected = shellOf('https://notes.example.com:8443');
@@ -344,9 +344,9 @@ await test('a new configured origin gives a new shell tag', async () => {
   const second = await startTestServer({
     webDist: directory,
     environment: {
-      NOTESAPP_ORIGIN: 'http://127.0.0.1:8080',
-      NOTESAPP_ADDITIONAL_ORIGINS: '',
-      NOTESAPP_PORT: '3000',
+      TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1:8080',
+      TIDYNOTEBOOK_ADDITIONAL_ORIGINS: '',
+      TIDYNOTEBOOK_PORT: '3000',
     },
   });
   try {
@@ -855,7 +855,7 @@ await test('an unexpected server error is logged with the failure', async () => 
   const recorder = new LogRecorder();
   const failure = 'the readiness probe pool is closed';
   const server = await startTestServer({
-    environment: { NOTESAPP_LOG_LEVEL: 'error' },
+    environment: { TIDYNOTEBOOK_LOG_LEVEL: 'error' },
     logStream: recorder,
     handlers: (config): HandlerMap => ({
       ...createHandlers(config),
@@ -904,7 +904,7 @@ await test('a refused client request writes no error record', async () => {
   // would hide the real faults and use the error budget of the platform.
   const recorder = new LogRecorder();
   const server = await startTestServer({
-    environment: { NOTESAPP_LOG_LEVEL: 'error' },
+    environment: { TIDYNOTEBOOK_LOG_LEVEL: 'error' },
     logStream: recorder,
   });
   try {

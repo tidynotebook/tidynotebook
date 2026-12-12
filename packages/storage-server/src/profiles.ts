@@ -102,9 +102,9 @@ export function parseProfile(argv: readonly string[]): MigrationProfile {
  * that only serves holds none (record 0202).
  */
 export const migrationSecrets = [
-  'NOTESAPP_MIGRATION_DATABASE_URL',
-  'NOTESAPP_RUNTIME_PASSWORD',
-  'NOTESAPP_AUTH_PASSWORD',
+  'TIDYNOTEBOOK_MIGRATION_DATABASE_URL',
+  'TIDYNOTEBOOK_RUNTIME_PASSWORD',
+  'TIDYNOTEBOOK_AUTH_PASSWORD',
 ] as const;
 
 /** The name of one secret of the deploy profile. */
@@ -166,17 +166,17 @@ export async function readDeploySecrets(
   return {
     databaseUrl: await readMigrationSecret(
       environment,
-      'NOTESAPP_MIGRATION_DATABASE_URL',
+      'TIDYNOTEBOOK_MIGRATION_DATABASE_URL',
       read,
     ),
     runtimePassword: await readMigrationSecret(
       environment,
-      'NOTESAPP_RUNTIME_PASSWORD',
+      'TIDYNOTEBOOK_RUNTIME_PASSWORD',
       read,
     ),
     authPassword: await readMigrationSecret(
       environment,
-      'NOTESAPP_AUTH_PASSWORD',
+      'TIDYNOTEBOOK_AUTH_PASSWORD',
       read,
     ),
   };

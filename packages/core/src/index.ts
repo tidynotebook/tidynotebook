@@ -18,6 +18,13 @@ export {
   productNameUnbroken,
   productShortName,
 } from './product.ts';
+export {
+  adoptLegacyEnvironment,
+  adoptLegacyEnvironmentNames,
+  environmentPrefix,
+  legacyEnvironmentPrefix,
+  legacyEnvironmentWarning,
+} from './environment-names.ts';
 export type {
   Action,
   Actor,

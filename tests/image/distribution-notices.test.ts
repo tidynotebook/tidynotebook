@@ -16,10 +16,10 @@ await test('the image has source links and complete notices', async () => {
       '--rm',
       '--network=none',
       ...(process.env['GITHUB_SHA']
-        ? ['--env', `NOTESAPP_SOURCE_COMMIT=${process.env['GITHUB_SHA']}`]
+        ? ['--env', `TIDYNOTEBOOK_SOURCE_COMMIT=${process.env['GITHUB_SHA']}`]
         : []),
       '--entrypoint=node',
-      process.env['NOTESAPP_IMAGE'] || 'notesapp:latest',
+      process.env['TIDYNOTEBOOK_IMAGE'] || 'notesapp:latest',
       '--input-type=module',
       '-e',
       source,

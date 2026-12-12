@@ -19,14 +19,15 @@ import {
 
 const secret = 'installation-settings-test-secret-0123456789';
 const base = {
-  NOTESAPP_ORIGIN: 'https://notes.example.com',
-  NOTESAPP_DATABASE_URL: 'postgres://app:app@127.0.0.1:5432/notesapp',
-  NOTESAPP_AUTH_DATABASE_URL: 'postgres://auth:auth@127.0.0.1:5432/notesapp',
-  NOTESAPP_STORAGE_ROOT: '/var/lib/notesapp',
-  NOTESAPP_AUTH_SECRET: secret,
-  NOTESAPP_MAX_BODY_BYTES: '1048576',
-  NOTESAPP_MAX_HEADER_BYTES: '16384',
-  NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
+  TIDYNOTEBOOK_ORIGIN: 'https://notes.example.com',
+  TIDYNOTEBOOK_DATABASE_URL: 'postgres://app:app@127.0.0.1:5432/notesapp',
+  TIDYNOTEBOOK_AUTH_DATABASE_URL:
+    'postgres://auth:auth@127.0.0.1:5432/notesapp',
+  TIDYNOTEBOOK_STORAGE_ROOT: '/var/lib/notesapp',
+  TIDYNOTEBOOK_AUTH_SECRET: secret,
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+  TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+  TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
 };
 const seal = createMailPasswordSeal(secret);
 const message: MailMessage = {
@@ -167,8 +168,8 @@ await test('the environment wins over the stored row and is locked', async () =>
   const { settings, connected } = decider(
     stored,
     {
-      NOTESAPP_SMTP_URL: 'smtps://user:secret@smtp.env.example:465',
-      NOTESAPP_MAIL_FROM: 'Env <env@example.com>',
+      TIDYNOTEBOOK_SMTP_URL: 'smtps://user:secret@smtp.env.example:465',
+      TIDYNOTEBOOK_MAIL_FROM: 'Env <env@example.com>',
     },
     {
       send: (next) => {
@@ -195,12 +196,12 @@ await test('the mail fields of the environment show as written and lock the row'
   const { settings } = decider(
     stored,
     {
-      NOTESAPP_SMTP_HOST: 'smtp.env.example',
-      NOTESAPP_SMTP_PORT: '587',
-      NOTESAPP_SMTP_SECURITY: 'starttls',
-      NOTESAPP_SMTP_USERNAME: 'me@env.example',
-      NOTESAPP_SMTP_PASSWORD: 'p@ss:w/rd',
-      NOTESAPP_MAIL_FROM: 'Env <env@example.com>',
+      TIDYNOTEBOOK_SMTP_HOST: 'smtp.env.example',
+      TIDYNOTEBOOK_SMTP_PORT: '587',
+      TIDYNOTEBOOK_SMTP_SECURITY: 'starttls',
+      TIDYNOTEBOOK_SMTP_USERNAME: 'me@env.example',
+      TIDYNOTEBOOK_SMTP_PASSWORD: 'p@ss:w/rd',
+      TIDYNOTEBOOK_MAIL_FROM: 'Env <env@example.com>',
     },
     { send: () => Promise.resolve() },
   );
@@ -253,10 +254,10 @@ await test('documents that the environment names win', async () => {
       terms: { kind: 'text', text: '# Stored', version: 's' },
     },
     {
-      NOTESAPP_TERMS_URL: 'https://example.com/terms',
-      NOTESAPP_TERMS_VERSION: 'e1',
-      NOTESAPP_PRIVACY_URL: 'https://example.com/privacy',
-      NOTESAPP_PRIVACY_VERSION: 'e2',
+      TIDYNOTEBOOK_TERMS_URL: 'https://example.com/terms',
+      TIDYNOTEBOOK_TERMS_VERSION: 'e1',
+      TIDYNOTEBOOK_PRIVACY_URL: 'https://example.com/privacy',
+      TIDYNOTEBOOK_PRIVACY_VERSION: 'e2',
     },
   );
   const legal = await settings.legal();
@@ -274,7 +275,7 @@ await test('a registration policy that the environment names is locked', () => {
   );
   assert.equal(
     decider(emptyInstallationSettings, {
-      NOTESAPP_REGISTRATION_POLICY: 'invitation',
+      TIDYNOTEBOOK_REGISTRATION_POLICY: 'invitation',
     }).settings.environment.registrationPolicy,
     true,
   );
@@ -294,7 +295,7 @@ await test('a template takes the host of the origin', () => {
 
 await test('the support address reaches stored transports and the mailer', async () => {
   const url = 'https://help.example.test/';
-  const { settings } = decider(stored, { NOTESAPP_MAIL_SUPPORT_URL: url });
+  const { settings } = decider(stored, { TIDYNOTEBOOK_MAIL_SUPPORT_URL: url });
   assert.equal(settings.mailer.supportUrl, url);
   assert.equal((await settings.mailer.current())?.supportUrl, url);
 });
@@ -312,7 +313,7 @@ await test('stored transports keep prototype methods and their receiver', async 
   const settings = createInstallationSettings({
     config: loadServerConfig({
       ...base,
-      NOTESAPP_MAIL_SUPPORT_URL: supportUrl,
+      TIDYNOTEBOOK_MAIL_SUPPORT_URL: supportUrl,
     }),
     reader: { installationSettings: () => Promise.resolve(stored) },
     environmentMail: null,

@@ -8,8 +8,8 @@
  * Pagefind (records 0152 and 0153). Every decision it carries out is made by a
  * pure module beside it.
  *
- * Run it with `pnpm docs:build` after `pnpm build`. `NOTESAPP_DOCS_BASE` and
- * `NOTESAPP_DOCS_ORIGIN` name the address the site is served from.
+ * Run it with `pnpm docs:build` after `pnpm build`. `TIDYNOTEBOOK_DOCS_BASE` and
+ * `TIDYNOTEBOOK_DOCS_ORIGIN` name the address the site is served from.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -17,6 +17,7 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as pagefind from 'pagefind';
+import { adoptLegacyEnvironment } from '@notesapp/core';
 import { renderMarkdown } from '@notesapp/markdown';
 import {
   llmsFull,
@@ -278,6 +279,7 @@ export async function buildSite(input: BuildInput): Promise<BuildResult> {
 
 /** The build of the command line, from the environment of the process. */
 async function main(): Promise<void> {
+  adoptLegacyEnvironment(process.env, (line) => process.stderr.write(line));
   const settings = readSiteSettings(process.env);
   const output = resolve(process.argv[2] ?? defaultOutput);
   const result = await buildSite({

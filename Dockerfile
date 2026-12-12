@@ -81,14 +81,12 @@ COPY --chown=notesapp:notesapp tools/runtime-dependencies.mjs /app/runtime-depen
 COPY --chown=notesapp:notesapp --chmod=755 docker/entrypoint.sh /app/entrypoint.sh
 COPY --chown=notesapp:notesapp docker/healthcheck.mjs /app/healthcheck.mjs
 COPY --chmod=755 docker/init.sh /app/init.sh
+COPY --chmod=644 docker/legacy-environment.sh /app/legacy-environment.sh
 
 USER notesapp:notesapp
 
 ENV NODE_ENV=production
-ENV NOTESAPP_BUILD_COMMIT=$SOURCE_COMMIT
-ENV NOTESAPP_HOST=0.0.0.0
-ENV NOTESAPP_PORT=3000
-ENV NOTESAPP_STORAGE_ROOT=/var/lib/notesapp
+ENV TIDYNOTEBOOK_BUILD_COMMIT=$SOURCE_COMMIT
 
 EXPOSE 3000
 

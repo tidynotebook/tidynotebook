@@ -27,19 +27,19 @@ const secret = `edge-${randomUUID()}-${randomUUID()}`;
 const nextSecret = `edge-${randomUUID()}-${randomUUID()}`;
 const operatorToken = `operator-${randomUUID()}-${randomUUID()}`;
 const config = loadServerConfig({
-  NOTESAPP_ORIGIN: 'http://notes.example.test',
-  NOTESAPP_DATABASE_URL: database.runtimeUrl,
-  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-  NOTESAPP_STORAGE_ROOT: directory,
-  NOTESAPP_AUTH_SECRET: 'edge-gate-test-secret-0123456789abcdef',
-  NOTESAPP_LOG_LEVEL: 'silent',
-  NOTESAPP_MAX_BODY_BYTES: '1048576',
-  NOTESAPP_MAX_HEADER_BYTES: '16384',
-  NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-  NOTESAPP_OPERATOR_TOKEN: operatorToken,
-  NOTESAPP_EDGE_PROOF_SECRETS: `${secret},${nextSecret}`,
-  NOTESAPP_HOST: '127.0.0.1',
-  NOTESAPP_OPERATOR_PORT: '3001',
+  TIDYNOTEBOOK_ORIGIN: 'http://notes.example.test',
+  TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+  TIDYNOTEBOOK_STORAGE_ROOT: directory,
+  TIDYNOTEBOOK_AUTH_SECRET: 'edge-gate-test-secret-0123456789abcdef',
+  TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+  TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+  TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+  TIDYNOTEBOOK_OPERATOR_TOKEN: operatorToken,
+  TIDYNOTEBOOK_EDGE_PROOF_SECRETS: `${secret},${nextSecret}`,
+  TIDYNOTEBOOK_HOST: '127.0.0.1',
+  TIDYNOTEBOOK_OPERATOR_PORT: '3001',
 });
 const owner = await bootstrapOwner({
   config,

@@ -303,7 +303,7 @@ await test('a guide page starts with its task and names the product', () => {
     '',
     'This page is for the person who plans work.',
     '',
-    'Clone it into notesapp, then set `NOTESAPP_ORIGIN`.',
+    'Clone it into notesapp, then set `TIDYNOTEBOOK_ORIGIN`.',
     '',
     '```sh',
     'docker exec notesapp-postgres-1 psql',
@@ -314,7 +314,7 @@ await test('a guide page starts with its task and names the product', () => {
     [3, 5],
   );
   assert.deepEqual(
-    styleProblems('Set `NOTESAPP_ORIGIN` and `notesapp_app`.'),
+    styleProblems('Set `TIDYNOTEBOOK_ORIGIN` and `notesapp_app`.'),
     [],
   );
   const result = check({

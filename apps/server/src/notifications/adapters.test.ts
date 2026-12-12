@@ -30,9 +30,9 @@ function pair() {
 await test('the push settings accept only a complete matching key pair and contact', () => {
   const keys = pair();
   const input = {
-    NOTESAPP_PUSH_SUBJECT: 'mailto:owner@example.com',
-    NOTESAPP_PUSH_VAPID_PUBLIC_KEY: keys.publicKey,
-    NOTESAPP_PUSH_VAPID_PRIVATE_KEY: keys.privateKey,
+    TIDYNOTEBOOK_PUSH_SUBJECT: 'mailto:owner@example.com',
+    TIDYNOTEBOOK_PUSH_VAPID_PUBLIC_KEY: keys.publicKey,
+    TIDYNOTEBOOK_PUSH_VAPID_PRIVATE_KEY: keys.privateKey,
   };
   assert.equal(readNotificationSettings(input).ok, true);
   assert.deepEqual(readNotificationSettings({}), {
@@ -40,9 +40,9 @@ await test('the push settings accept only a complete matching key pair and conta
     value: { vapid: null, privateHosts: [] },
   });
   for (const changes of [
-    { NOTESAPP_PUSH_VAPID_PRIVATE_KEY: '' },
-    { NOTESAPP_PUSH_VAPID_PUBLIC_KEY: pair().publicKey },
-    { NOTESAPP_PUSH_SUBJECT: 'contact' },
+    { TIDYNOTEBOOK_PUSH_VAPID_PRIVATE_KEY: '' },
+    { TIDYNOTEBOOK_PUSH_VAPID_PUBLIC_KEY: pair().publicKey },
+    { TIDYNOTEBOOK_PUSH_SUBJECT: 'contact' },
   ])
     assert.equal(readNotificationSettings({ ...input, ...changes }).ok, false);
 });

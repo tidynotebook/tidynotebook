@@ -7,7 +7,7 @@ import test from 'node:test';
 import { startTestServer } from './support/server.ts';
 
 const repository =
-  process.env['NOTESAPP_DISTRIBUTION_ROOT'] ??
+  process.env['TIDYNOTEBOOK_DISTRIBUTION_ROOT'] ??
   join(import.meta.dirname, '../..');
 
 async function filesIn(directory: string): Promise<readonly string[]> {

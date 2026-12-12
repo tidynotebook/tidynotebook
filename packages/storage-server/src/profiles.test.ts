@@ -203,11 +203,11 @@ await test('migration secrets: the deploy profile reads the names of the image',
   // the migration address, so the profile reads no setting of the server.
   const secrets = await readDeploySecrets(
     {
-      NOTESAPP_DATABASE_URL: 'postgres://runtime@db/notesapp',
-      NOTESAPP_DATABASE_URL_FILE: '/run/secrets/runtime_database_url',
-      NOTESAPP_MIGRATION_DATABASE_URL: 'postgres://migrate@db/notesapp',
-      NOTESAPP_RUNTIME_PASSWORD_FILE: '/run/secrets/runtime',
-      NOTESAPP_AUTH_PASSWORD: 'identity-password',
+      TIDYNOTEBOOK_DATABASE_URL: 'postgres://runtime@db/notesapp',
+      TIDYNOTEBOOK_DATABASE_URL_FILE: '/run/secrets/runtime_database_url',
+      TIDYNOTEBOOK_MIGRATION_DATABASE_URL: 'postgres://migrate@db/notesapp',
+      TIDYNOTEBOOK_RUNTIME_PASSWORD_FILE: '/run/secrets/runtime',
+      TIDYNOTEBOOK_AUTH_PASSWORD: 'identity-password',
     },
     filesOf({ '/run/secrets/runtime': 'runtime-password\n' }),
   );
@@ -217,11 +217,11 @@ await test('migration secrets: the deploy profile reads the names of the image',
     authPassword: 'identity-password',
   });
   assert.deepEqual(migrationVariables, [
-    'NOTESAPP_MIGRATION_DATABASE_URL',
-    'NOTESAPP_MIGRATION_DATABASE_URL_FILE',
-    'NOTESAPP_RUNTIME_PASSWORD',
-    'NOTESAPP_RUNTIME_PASSWORD_FILE',
-    'NOTESAPP_AUTH_PASSWORD',
-    'NOTESAPP_AUTH_PASSWORD_FILE',
+    'TIDYNOTEBOOK_MIGRATION_DATABASE_URL',
+    'TIDYNOTEBOOK_MIGRATION_DATABASE_URL_FILE',
+    'TIDYNOTEBOOK_RUNTIME_PASSWORD',
+    'TIDYNOTEBOOK_RUNTIME_PASSWORD_FILE',
+    'TIDYNOTEBOOK_AUTH_PASSWORD',
+    'TIDYNOTEBOOK_AUTH_PASSWORD_FILE',
   ]);
 });

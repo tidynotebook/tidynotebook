@@ -1,7 +1,7 @@
 /**
  * The optional Cloudflare Turnstile check of a sign-up (record 0261).
  *
- * The check is off unless `NOTESAPP_SIGNUP_TURNSTILE` is `on`. A
+ * The check is off unless `TIDYNOTEBOOK_SIGNUP_TURNSTILE` is `on`. A
  * self-hosted installation that sets nothing loads no script of Cloudflare
  * and sends nothing to it. When the check is on, the sign-up form shows the
  * widget, and the server sends the token of the widget to the siteverify
@@ -19,9 +19,9 @@
  */
 
 export const turnstileVariables = [
-  'NOTESAPP_SIGNUP_TURNSTILE',
-  'NOTESAPP_TURNSTILE_SITE_KEY',
-  'NOTESAPP_TURNSTILE_SECRET_KEY',
+  'TIDYNOTEBOOK_SIGNUP_TURNSTILE',
+  'TIDYNOTEBOOK_TURNSTILE_SITE_KEY',
+  'TIDYNOTEBOOK_TURNSTILE_SECRET_KEY',
 ] as const;
 
 export type TurnstileEnvironment = Partial<
@@ -30,11 +30,11 @@ export type TurnstileEnvironment = Partial<
 
 /** The JSON Schema members of the variables, for the config schema. */
 export const turnstileSchemaProperties = {
-  NOTESAPP_SIGNUP_TURNSTILE: { type: 'string', enum: ['on', 'off'] },
-  NOTESAPP_TURNSTILE_SITE_KEY: { type: 'string', maxLength: 256 },
+  TIDYNOTEBOOK_SIGNUP_TURNSTILE: { type: 'string', enum: ['on', 'off'] },
+  TIDYNOTEBOOK_TURNSTILE_SITE_KEY: { type: 'string', maxLength: 256 },
   // A secret is checked where it is read, so no message of the schema
   // describes it.
-  NOTESAPP_TURNSTILE_SECRET_KEY: { type: 'string' },
+  TIDYNOTEBOOK_TURNSTILE_SECRET_KEY: { type: 'string' },
 } as const;
 
 /** The Turnstile check of the installation, or `null` when it is off. */
@@ -66,17 +66,18 @@ export function readTurnstileConfig(
   raw: TurnstileEnvironment,
   secretSource: string,
 ): TurnstileRead {
-  if (raw.NOTESAPP_SIGNUP_TURNSTILE !== 'on') return { ok: true, config: null };
+  if (raw.TIDYNOTEBOOK_SIGNUP_TURNSTILE !== 'on')
+    return { ok: true, config: null };
   const issues: string[] = [];
-  const siteKey = raw.NOTESAPP_TURNSTILE_SITE_KEY;
-  const secretKey = raw.NOTESAPP_TURNSTILE_SECRET_KEY;
+  const siteKey = raw.TIDYNOTEBOOK_TURNSTILE_SITE_KEY;
+  const secretKey = raw.TIDYNOTEBOOK_TURNSTILE_SECRET_KEY;
   if (!isKeyText(siteKey))
     issues.push(
-      'NOTESAPP_TURNSTILE_SITE_KEY: the Turnstile check needs the site key of the widget. Copy it from the Turnstile page of the Cloudflare dashboard, or set NOTESAPP_SIGNUP_TURNSTILE to off.',
+      'TIDYNOTEBOOK_TURNSTILE_SITE_KEY: the Turnstile check needs the site key of the widget. Copy it from the Turnstile page of the Cloudflare dashboard, or set TIDYNOTEBOOK_SIGNUP_TURNSTILE to off.',
     );
   if (!isKeyText(secretKey))
     issues.push(
-      `${secretSource}: the Turnstile check needs the secret key of the widget, as printable characters with no spaces. Copy it from the Turnstile page of the Cloudflare dashboard, or set NOTESAPP_SIGNUP_TURNSTILE to off.`,
+      `${secretSource}: the Turnstile check needs the secret key of the widget, as printable characters with no spaces. Copy it from the Turnstile page of the Cloudflare dashboard, or set TIDYNOTEBOOK_SIGNUP_TURNSTILE to off.`,
     );
   if (issues.length > 0 || siteKey === undefined || secretKey === undefined)
     return { ok: false, issues };

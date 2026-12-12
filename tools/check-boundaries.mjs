@@ -62,7 +62,7 @@ const allowed = {
   // The documentation site of record 0152 renders the guide with the one
   // renderer and the recipes of the interface, and it reads the stylesheet
   // that the build of the web application writes, so it builds after it.
-  docs: ['markdown', 'ui', 'web'],
+  docs: ['core', 'markdown', 'ui', 'web'],
 };
 // Core belongs here. The design requires core to run in the browser, so core
 // must stay free of Node built-in modules and server-only packages.

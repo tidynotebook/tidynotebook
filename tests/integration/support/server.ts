@@ -190,20 +190,20 @@ export class LogRecorder {
 /** Environment of a valid test deployment. */
 export function testEnvironment(storageRoot: string): Record<string, string> {
   return {
-    NOTESAPP_ORIGIN: 'http://127.0.0.1',
-    NOTESAPP_DATABASE_URL:
+    TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+    TIDYNOTEBOOK_DATABASE_URL:
       'postgres://notesapp:notesapp@127.0.0.1:5432/notesapp',
-    NOTESAPP_AUTH_DATABASE_URL:
+    TIDYNOTEBOOK_AUTH_DATABASE_URL:
       'postgres://notesapp_auth:notesapp_auth@127.0.0.1:5432/notesapp',
-    NOTESAPP_STORAGE_ROOT: storageRoot,
-    NOTESAPP_AUTH_SECRET: 'test-secret-value-for-integration-checks',
-    NOTESAPP_ADDITIONAL_ORIGINS: 'http://localhost',
-    NOTESAPP_LOG_LEVEL: 'silent',
-    NOTESAPP_MAX_BODY_BYTES: '1024',
-    NOTESAPP_MAX_HEADER_BYTES: '16384',
-    NOTESAPP_REQUEST_TIMEOUT_MS: '5000',
+    TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+    TIDYNOTEBOOK_AUTH_SECRET: 'test-secret-value-for-integration-checks',
+    TIDYNOTEBOOK_ADDITIONAL_ORIGINS: 'http://localhost',
+    TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+    TIDYNOTEBOOK_MAX_BODY_BYTES: '1024',
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '5000',
     // The idle bound of an upload must stay shorter than the request bound.
-    NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS: '2000',
+    TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS: '2000',
   };
 }
 

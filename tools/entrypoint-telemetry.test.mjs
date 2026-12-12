@@ -25,8 +25,11 @@ function serve(dsn) {
       'process.stdout.write(globalThis.adapterLoaded ? "adapter" : "plain");\n',
     );
     /** @type {Record<string, string | undefined>} */
-    const environment = { PATH: process.env.PATH, NOTESAPP_APP_ROOT: appRoot };
-    if (dsn !== undefined) environment.NOTESAPP_SENTRY_DSN = dsn;
+    const environment = {
+      PATH: process.env.PATH,
+      TIDYNOTEBOOK_APP_ROOT: appRoot,
+    };
+    if (dsn !== undefined) environment.TIDYNOTEBOOK_SENTRY_DSN = dsn;
     const result = spawnSync(
       'sh',
       [join(root, 'docker/entrypoint.sh'), 'serve'],

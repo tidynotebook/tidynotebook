@@ -47,7 +47,7 @@
     "test:unit:run": "node --config-file=node-test.config.json \"apps/*/src/**/*.test.{ts,mjs}\" \"packages/*/src/**/*.test.{ts,mjs}\" \"tools/*.test.{ts,mjs}\" \"tools/sdk-codegen/src/**/*.test.{ts,mjs}\"",
     "test:services": "pnpm test:services:start && pnpm test:services:migrate",
     "test:services:start": "docker compose -p notesapp-test -f compose.test.yaml up -d --wait",
-    "test:services:migrate": "env -u NOTESAPP_TEST_DATABASE_URL -u NOTESAPP_RUNTIME_PASSWORD -u NOTESAPP_AUTH_DATABASE_PASSWORD pnpm db:migrate --profile test"
+    "test:services:migrate": "env -u TIDYNOTEBOOK_TEST_DATABASE_URL -u TIDYNOTEBOOK_RUNTIME_PASSWORD -u TIDYNOTEBOOK_AUTH_DATABASE_PASSWORD -u NOTESAPP_TEST_DATABASE_URL -u NOTESAPP_RUNTIME_PASSWORD -u NOTESAPP_AUTH_DATABASE_PASSWORD pnpm db:migrate --profile test"
   },
   "devDependencies": {
     "@aws-sdk/client-s3": "catalog:",

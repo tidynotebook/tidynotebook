@@ -2,7 +2,7 @@
  * The optional Sentry adapter of the server.
  *
  * Only `instrument.ts` imports this module, and the entry point loads that
- * module only when `NOTESAPP_SENTRY_DSN` holds a value. An installation that
+ * module only when `TIDYNOTEBOOK_SENTRY_DSN` holds a value. An installation that
  * sets no DSN never loads the SDK and sends nothing.
  */
 import { setTimeout as delay } from 'node:timers/promises';

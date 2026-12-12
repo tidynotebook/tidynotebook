@@ -68,7 +68,7 @@ function startServer(
       env: {
         ...Object.fromEntries(
           Object.entries(process.env).filter(
-            ([key]) => !key.startsWith('NOTESAPP_'),
+            ([key]) => !/^(TIDYNOTEBOOK|NOTESAPP)_/.test(key),
           ),
         ),
         ...environment,
@@ -117,31 +117,34 @@ try {
   const [proxyPort, firstPort, secondPort] = [base, base + 1, base + 2];
   const origin = `http://127.0.0.1:${String(proxyPort)}`;
   const shared = {
-    NOTESAPP_ORIGIN: origin,
-    NOTESAPP_HOST: '127.0.0.1',
-    NOTESAPP_DATABASE_URL: withCredentials(
+    TIDYNOTEBOOK_ORIGIN: origin,
+    TIDYNOTEBOOK_HOST: '127.0.0.1',
+    TIDYNOTEBOOK_DATABASE_URL: withCredentials(
       migrationUrl,
       runtimeRole,
       testRuntimePassword,
     ),
-    NOTESAPP_AUTH_DATABASE_URL: withCredentials(
+    TIDYNOTEBOOK_AUTH_DATABASE_URL: withCredentials(
       migrationUrl,
       authRole,
       testAuthPassword,
     ),
-    NOTESAPP_STORAGE_ROOT: storageRoot,
-    NOTESAPP_AUTH_SECRET: randomBytes(32).toString('base64url'),
-    NOTESAPP_LOG_LEVEL: 'warn',
-    NOTESAPP_MAX_BODY_BYTES: '1048576',
-    NOTESAPP_MAX_HEADER_BYTES: '16384',
-    NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-    NOTESAPP_BREACH_CHECK: 'off',
-    NOTESAPP_SHUTDOWN_GRACE_MS: '0',
-    NOTESAPP_TRUSTED_PROXIES: '127.0.0.1',
+    TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+    TIDYNOTEBOOK_AUTH_SECRET: randomBytes(32).toString('base64url'),
+    TIDYNOTEBOOK_LOG_LEVEL: 'warn',
+    TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+    TIDYNOTEBOOK_BREACH_CHECK: 'off',
+    TIDYNOTEBOOK_SHUTDOWN_GRACE_MS: '0',
+    TIDYNOTEBOOK_TRUSTED_PROXIES: '127.0.0.1',
   };
   const email = 'proxy@notes.invalid';
   await bootstrapOwner({
-    config: loadServerConfig({ ...shared, NOTESAPP_PORT: String(firstPort) }),
+    config: loadServerConfig({
+      ...shared,
+      TIDYNOTEBOOK_PORT: String(firstPort),
+    }),
     email,
     name: 'Proxy',
     password,
@@ -149,12 +152,12 @@ try {
 
   const first = await startServer({
     ...shared,
-    NOTESAPP_PORT: String(firstPort),
+    TIDYNOTEBOOK_PORT: String(firstPort),
   });
   children.push(first);
   const second = await startServer({
     ...shared,
-    NOTESAPP_PORT: String(secondPort),
+    TIDYNOTEBOOK_PORT: String(secondPort),
   });
   children.push(second);
 

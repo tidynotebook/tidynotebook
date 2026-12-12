@@ -14,11 +14,11 @@ The Compose file has an optional HTTPS proxy, as
 instead, send each request to port 3000 of the app and do these three things:
 
 - **Pass the original `Host` header.** The app refuses a host that is not in
-  `NOTESAPP_ORIGIN`. Caddy and Traefik pass it. nginx passes it when you set it.
+  `TIDYNOTEBOOK_ORIGIN`. Caddy and Traefik pass it. nginx passes it when you set it.
 - **Pass WebSocket connections** on `/api/sync/notices`, with a read timeout
   above one minute. Without them, devices sync about every 15 seconds instead
   of at once.
-- **Name the proxy in `NOTESAPP_TRUSTED_PROXIES`**, for example its IP address
+- **Name the proxy in `TIDYNOTEBOOK_TRUSTED_PROXIES`**, for example its IP address
   or `uniquelocal`. The app then believes its forwarded headers, and the
   sign-in limits count each client apart. Name a range only when the proxy is
   the only caller that reaches the port.
@@ -27,7 +27,7 @@ instead, send each request to port 3000 of the app and do these three things:
 
 A content delivery network does not stop a caller that connects to your server
 directly. To close that path, make the edge add the `x-edge-proof` header with
-a long random secret, and set the same secret in `NOTESAPP_EDGE_PROOF_SECRETS`.
+a long random secret, and set the same secret in `TIDYNOTEBOOK_EDGE_PROOF_SECRETS`.
 The app then refuses a request without it. To change the secret, name the old
 and the new secret with a comma between them, change the edge, then remove the
 old secret.
@@ -45,18 +45,18 @@ To set mail in `.env` instead, add these lines. The app then shows the mail
 server and offers no change.
 
 ```bash
-NOTESAPP_SMTP_HOST=smtp.example.com
-NOTESAPP_SMTP_PORT=465
-NOTESAPP_SMTP_SECURITY=tls
-NOTESAPP_SMTP_USERNAME=notes@example.com
-NOTESAPP_SMTP_PASSWORD=your-password
-NOTESAPP_MAIL_FROM=Tidy Notebook <notes@example.com>
+TIDYNOTEBOOK_SMTP_HOST=smtp.example.com
+TIDYNOTEBOOK_SMTP_PORT=465
+TIDYNOTEBOOK_SMTP_SECURITY=tls
+TIDYNOTEBOOK_SMTP_USERNAME=notes@example.com
+TIDYNOTEBOOK_SMTP_PASSWORD=your-password
+TIDYNOTEBOOK_MAIL_FROM=Tidy Notebook <notes@example.com>
 ```
 
 Use `tls` for port 465 and `starttls` for port 587. To keep the password out of
 `.env`, write it to `data/secrets/smtp_password` with `sudo`, then give it to
-the app user and set `NOTESAPP_SMTP_PASSWORD_FILE=/secrets/smtp_password`
-instead of `NOTESAPP_SMTP_PASSWORD`:
+the app user and set `TIDYNOTEBOOK_SMTP_PASSWORD_FILE=/secrets/smtp_password`
+instead of `TIDYNOTEBOOK_SMTP_PASSWORD`:
 
 ```bash
 sudo chown 10001:10001 data/secrets/smtp_password
@@ -73,9 +73,9 @@ By default, a person needs an invitation. To let anybody sign up:
 1. Set up [mail](#mail) and the three domain records.
 2. Add the terms and the privacy notice on the accounts page. See
    [Accounts and invitations](accounts.md#legal-documents).
-3. Set up HTTPS and `NOTESAPP_TRUSTED_PROXIES`.
+3. Set up HTTPS and `TIDYNOTEBOOK_TRUSTED_PROXIES`.
 4. Optional: show published pages on a host name of their own. Set
-   `NOTESAPP_PUBLISHED_ORIGIN`, for example `https://pages.example.net`, and
+   `TIDYNOTEBOOK_PUBLISHED_ORIGIN`, for example `https://pages.example.net`, and
    point that name at the server. A harmful published page then cannot affect
    the app.
 5. Check that your backups work.
@@ -92,15 +92,15 @@ compatible store, such as Cloudflare R2, MinIO or AWS S3, add these lines to
 `.env`:
 
 ```bash
-NOTESAPP_OBJECT_STORE=s3
-NOTESAPP_S3_BUCKET=tidynotebook-images
-NOTESAPP_S3_REGION=auto
-NOTESAPP_S3_ENDPOINT=https://<account>.r2.cloudflarestorage.com
-NOTESAPP_S3_ACCESS_KEY_ID=your-key-id
-NOTESAPP_S3_SECRET_ACCESS_KEY=your-secret
+TIDYNOTEBOOK_OBJECT_STORE=s3
+TIDYNOTEBOOK_S3_BUCKET=tidynotebook-images
+TIDYNOTEBOOK_S3_REGION=auto
+TIDYNOTEBOOK_S3_ENDPOINT=https://<account>.r2.cloudflarestorage.com
+TIDYNOTEBOOK_S3_ACCESS_KEY_ID=your-key-id
+TIDYNOTEBOOK_S3_SECRET_ACCESS_KEY=your-secret
 ```
 
-Leave `NOTESAPP_S3_ENDPOINT` empty for AWS. Keep the bucket private. The key
+Leave `TIDYNOTEBOOK_S3_ENDPOINT` empty for AWS. Keep the bucket private. The key
 pair must read, write, list and delete in the bucket, including
 `s3:ListBucketMultipartUploads`. Add a lifecycle rule that removes incomplete
 multipart uploads after one day.
@@ -141,8 +141,8 @@ Compose file rotates the logs at 10 MB, and keeps five files.
 ## Telemetry
 
 The server sends nothing to a telemetry service by default. Set
-`NOTESAPP_SENTRY_DSN` to send server errors, a share of request traces and
-logs to a Sentry project. Set `NOTESAPP_SENTRY_WEB_DSN` to send browser errors
+`TIDYNOTEBOOK_SENTRY_DSN` to send server errors, a share of request traces and
+logs to a Sentry project. Set `TIDYNOTEBOOK_SENTRY_WEB_DSN` to send browser errors
 through the server to a second project. No item holds note text, an email
 address or a client address. The whole installation sends at most 15 errors in
 one hour and 90 in one day.
@@ -156,8 +156,8 @@ protocol read, the session read (`/api/auth/get-session`), the event intake
 ## Stop the server
 
 `docker compose down` stops the server. The app first reports that it is not
-ready, finishes the open requests, and then stops. `NOTESAPP_SHUTDOWN_GRACE_MS`
-and `NOTESAPP_SHUTDOWN_DEADLINE_MS` set the two times.
+ready, finishes the open requests, and then stops. `TIDYNOTEBOOK_SHUTDOWN_GRACE_MS`
+and `TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS` set the two times.
 
 ## Run without Compose
 
@@ -177,12 +177,12 @@ log states this number. Count them for each container when you set the
 connection limit of the database.
 
 A platform that mounts no file sets each secret as a variable. `migrate` reads
-`NOTESAPP_MIGRATION_DATABASE_URL`, `NOTESAPP_RUNTIME_PASSWORD` and
-`NOTESAPP_AUTH_PASSWORD`. `serve` reads `NOTESAPP_DATABASE_URL`,
-`NOTESAPP_AUTH_DATABASE_URL` and `NOTESAPP_AUTH_SECRET`. Set a secret or its
+`TIDYNOTEBOOK_MIGRATION_DATABASE_URL`, `TIDYNOTEBOOK_RUNTIME_PASSWORD` and
+`TIDYNOTEBOOK_AUTH_PASSWORD`. `serve` reads `TIDYNOTEBOOK_DATABASE_URL`,
+`TIDYNOTEBOOK_AUTH_DATABASE_URL` and `TIDYNOTEBOOK_AUTH_SECRET`. Set a secret or its
 `_FILE` variable, never both. [Configuration](configuration.md) lists the
 other settings that the Compose file sets for you.
 
 The operator API serves a billing service or another service of the operator.
-Set `NOTESAPP_OPERATOR_TOKEN` to turn it on, and `NOTESAPP_OPERATOR_PORT` to
+Set `TIDYNOTEBOOK_OPERATOR_TOKEN` to turn it on, and `TIDYNOTEBOOK_OPERATOR_PORT` to
 serve it on a private port only.

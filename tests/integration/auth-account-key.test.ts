@@ -47,25 +47,25 @@ const run = {
 await runMigrations({ ...run, migrationsFolder: earlier.folder });
 
 const config = loadServerConfig({
-  NOTESAPP_ORIGIN: 'http://127.0.0.1',
-  NOTESAPP_DATABASE_URL: withCredentials(
+  TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+  TIDYNOTEBOOK_DATABASE_URL: withCredentials(
     migrationUrl,
     runtimeRole,
     testRuntimePassword,
   ),
-  NOTESAPP_AUTH_DATABASE_URL: withCredentials(
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: withCredentials(
     migrationUrl,
     authRole,
     testAuthPassword,
   ),
-  NOTESAPP_STORAGE_ROOT: storageRoot,
-  NOTESAPP_AUTH_SECRET: 'auth-account-key-test-secret-0123456789',
-  NOTESAPP_LOG_LEVEL: 'silent',
-  NOTESAPP_MAX_BODY_BYTES: '1048576',
-  NOTESAPP_MAX_HEADER_BYTES: '16384',
-  NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-  NOTESAPP_RATE_LIMIT_MAX: '10000',
-  NOTESAPP_BREACH_CHECK: 'off',
+  TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+  TIDYNOTEBOOK_AUTH_SECRET: 'auth-account-key-test-secret-0123456789',
+  TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+  TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+  TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+  TIDYNOTEBOOK_RATE_LIMIT_MAX: '10000',
+  TIDYNOTEBOOK_BREACH_CHECK: 'off',
 });
 const identity = openIdentityStore(config.databaseUrl, { poolSize: 1 });
 const auth = await createAuth(config, {

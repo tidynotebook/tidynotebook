@@ -3,7 +3,7 @@
 #
 # Run it from a checkout of that release. It downloads the release manifest
 # over HTTPS without a login, checks that the manifest belongs to this repository,
-# this tag and this checkout, and prints one NOTESAPP_IMAGE line with the
+# this tag and this checkout, and prints one TIDYNOTEBOOK_IMAGE line with the
 # image digest. The digest names one image for good, so a later pull cannot
 # get a different image.
 set -euo pipefail
@@ -19,7 +19,7 @@ fail() {
 
 if [[ "${1:-}" == --help ]]; then
   printf '%s\n' 'Usage: tools/ops/select-image.sh TAG' \
-    '  Prints the NOTESAPP_IMAGE line of one release, for example v1.2.3.'
+    '  Prints the TIDYNOTEBOOK_IMAGE line of one release, for example v1.2.3.'
   exit 0
 fi
 [[ $# -eq 1 ]] || fail 'name one release tag, for example v1.2.3.'
@@ -53,4 +53,4 @@ image="$(jq -ser --arg tag "$TAG" --arg commit "$commit" \
   "$directory/release-manifest.json")" || fail "the manifest of $TAG does not match this checkout."
 [[ -n "$image" ]] || fail "the manifest of $TAG does not match this checkout."
 
-printf 'NOTESAPP_IMAGE=%s\n' "$image"
+printf 'TIDYNOTEBOOK_IMAGE=%s\n' "$image"

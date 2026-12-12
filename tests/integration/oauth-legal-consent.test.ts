@@ -34,16 +34,16 @@ const database = await createDisposableDatabase();
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-oauth-legal-'));
 const environment = (termsVersion: string) => ({
   ...testEnvironment(storageRoot),
-  NOTESAPP_DATABASE_URL: database.runtimeUrl,
-  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-  NOTESAPP_MCP_ORIGIN: 'https://mcp.notes.invalid',
-  NOTESAPP_MAX_BODY_BYTES: '1048576',
-  NOTESAPP_RATE_LIMIT_MAX: '2000',
-  NOTESAPP_BREACH_CHECK: 'off',
-  NOTESAPP_TERMS_URL: 'https://example.test/terms',
-  NOTESAPP_TERMS_VERSION: termsVersion,
-  NOTESAPP_PRIVACY_URL: 'https://example.test/privacy',
-  NOTESAPP_PRIVACY_VERSION: 'p1',
+  TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+  TIDYNOTEBOOK_MCP_ORIGIN: 'https://mcp.notes.invalid',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+  TIDYNOTEBOOK_RATE_LIMIT_MAX: '2000',
+  TIDYNOTEBOOK_BREACH_CHECK: 'off',
+  TIDYNOTEBOOK_TERMS_URL: 'https://example.test/terms',
+  TIDYNOTEBOOK_TERMS_VERSION: termsVersion,
+  TIDYNOTEBOOK_PRIVACY_URL: 'https://example.test/privacy',
+  TIDYNOTEBOOK_PRIVACY_VERSION: 'p1',
 });
 const config = loadServerConfig(environment('t1'));
 const email = 'oauth-legal@notes.invalid';

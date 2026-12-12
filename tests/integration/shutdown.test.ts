@@ -123,9 +123,9 @@ async function startServerProcess(
       env: {
         PATH: process.env['PATH'] ?? '',
         ...environment,
-        NOTESAPP_ORIGIN: baseUrl,
-        NOTESAPP_HOST: '127.0.0.1',
-        NOTESAPP_PORT: String(port),
+        TIDYNOTEBOOK_ORIGIN: baseUrl,
+        TIDYNOTEBOOK_HOST: '127.0.0.1',
+        TIDYNOTEBOOK_PORT: String(port),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -156,17 +156,17 @@ const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-shutdown-test-'));
 
 await test('the server drains on a stop signal and ignores the second one', async (t) => {
   const server = await startServerProcess({
-    NOTESAPP_DATABASE_URL: database.runtimeUrl,
-    NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-    NOTESAPP_STORAGE_ROOT: storageRoot,
-    NOTESAPP_AUTH_SECRET: 'shutdown-test-secret-value-0123456789ab',
-    NOTESAPP_LOG_LEVEL: 'silent',
-    NOTESAPP_MAX_BODY_BYTES: '1048576',
-    NOTESAPP_MAX_HEADER_BYTES: '16384',
-    NOTESAPP_REQUEST_TIMEOUT_MS: '5000',
-    NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS: '2000',
-    NOTESAPP_SHUTDOWN_GRACE_MS: String(gracePeriodMs),
-    NOTESAPP_SHUTDOWN_DEADLINE_MS: '15000',
+    TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+    TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+    TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+    TIDYNOTEBOOK_AUTH_SECRET: 'shutdown-test-secret-value-0123456789ab',
+    TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+    TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '5000',
+    TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS: '2000',
+    TIDYNOTEBOOK_SHUTDOWN_GRACE_MS: String(gracePeriodMs),
+    TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS: '15000',
   });
   t.after(() => {
     if (server.child.exitCode === null) server.child.kill('SIGKILL');

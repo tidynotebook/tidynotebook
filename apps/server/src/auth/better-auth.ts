@@ -289,7 +289,7 @@ export type AuthOptions = {
   /**
    * Reads one range of the breach service. The configuration decides the
    * default: the service of Have I Been Pwned, or no check when
-   * `NOTESAPP_BREACH_CHECK` is `off`. A test passes its own.
+   * `TIDYNOTEBOOK_BREACH_CHECK` is `off`. A test passes its own.
    */
   readonly breachQuery?: RangeQuery | null;
   /** Receives the fact that the breach service did not answer. */
@@ -298,7 +298,7 @@ export type AuthOptions = {
    * Receives the protocol library's own log records.
    *
    * The composition points this at the Fastify logger, so
-   * `NOTESAPP_LOG_LEVEL` governs it and nothing writes to the console.
+   * `TIDYNOTEBOOK_LOG_LEVEL` governs it and nothing writes to the console.
    */
   readonly log?: (record: AuthLogRecord) => void;
 };

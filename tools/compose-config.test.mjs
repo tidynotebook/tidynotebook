@@ -9,7 +9,7 @@ import { record, root } from './workspace.mjs';
 function cleanEnvironment() {
   return Object.fromEntries(
     Object.entries(process.env).filter(
-      ([name]) => !/^(NOTESAPP_|POSTGRES_|COMPOSE_)/.test(name),
+      ([name]) => !/^(TIDYNOTEBOOK_|POSTGRES_|COMPOSE_)/.test(name),
     ),
   );
 }
@@ -67,7 +67,7 @@ await test('the self-hosting Compose file starts with no setting and keeps data 
   }
   const app = record(services.app);
   assert.equal(
-    record(app.environment).NOTESAPP_ORIGIN,
+    record(app.environment).TIDYNOTEBOOK_ORIGIN,
     'http://localhost:3000',
   );
   assert.ok(Array.isArray(app.ports));
@@ -75,7 +75,7 @@ await test('the self-hosting Compose file starts with no setting and keeps data 
   // interface.
   assert.equal(record(app.ports[0]).host_ip, '0.0.0.0');
   assert.equal(
-    record(app.environment).NOTESAPP_SETUP_CODE_FILE,
+    record(app.environment).TIDYNOTEBOOK_SETUP_CODE_FILE,
     '/secrets/setup_code',
   );
   assert.deepEqual(
@@ -101,10 +101,10 @@ await test('local Docker uses the production application with disposable data', 
   await writeFile(
     join(directory, '.env'),
     [
-      'NOTESAPP_ORIGIN=http://127.0.0.1:3000',
-      `NOTESAPP_DATABASE_DIR=${directory}/postgres`,
-      `NOTESAPP_STORAGE_DIR=${directory}/storage`,
-      `NOTESAPP_SECRETS_DIR=${secrets}`,
+      'TIDYNOTEBOOK_ORIGIN=http://127.0.0.1:3000',
+      `TIDYNOTEBOOK_DATABASE_DIR=${directory}/postgres`,
+      `TIDYNOTEBOOK_STORAGE_DIR=${directory}/storage`,
+      `TIDYNOTEBOOK_SECRETS_DIR=${secrets}`,
       '',
     ].join('\n'),
     { mode: 0o600 },

@@ -44,8 +44,8 @@ export type SiteSettings = {
 
 /** The variables that a person sets to build for one address. */
 export const settingNames = {
-  base: 'NOTESAPP_DOCS_BASE',
-  origin: 'NOTESAPP_DOCS_ORIGIN',
+  base: 'TIDYNOTEBOOK_DOCS_BASE',
+  origin: 'TIDYNOTEBOOK_DOCS_ORIGIN',
 } as const;
 
 /** A base path segment: letters, digits, a dot, a hyphen or an underscore. */

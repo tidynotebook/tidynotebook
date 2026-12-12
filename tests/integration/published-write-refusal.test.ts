@@ -71,18 +71,18 @@ function problemCodeOf(body: string): string {
 const database = await createDisposableDatabase();
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-write-refusal-'));
 const config = loadServerConfig({
-  NOTESAPP_ORIGIN: 'http://127.0.0.1',
+  TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
   // Keep the opt-in credential operations in the guarded write drive.
-  NOTESAPP_MCP_ORIGIN: 'https://mcp.notes.invalid',
-  NOTESAPP_DATABASE_URL: database.runtimeUrl,
-  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-  NOTESAPP_STORAGE_ROOT: storageRoot,
-  NOTESAPP_AUTH_SECRET: 'write-refusal-secret-value-0123456789abcd',
-  NOTESAPP_LOG_LEVEL: 'silent',
-  NOTESAPP_MAX_BODY_BYTES: '1048576',
-  NOTESAPP_MAX_HEADER_BYTES: '16384',
-  NOTESAPP_REQUEST_TIMEOUT_MS: '10000',
-  NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS: '5000',
+  TIDYNOTEBOOK_MCP_ORIGIN: 'https://mcp.notes.invalid',
+  TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+  TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+  TIDYNOTEBOOK_AUTH_SECRET: 'write-refusal-secret-value-0123456789abcd',
+  TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+  TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+  TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '10000',
+  TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS: '5000',
 });
 
 const ownerEmail = 'write-refusal-owner@notes.invalid';

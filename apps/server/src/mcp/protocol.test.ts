@@ -16,14 +16,14 @@ const grant: OAuthTokenIdentity = {
 };
 
 const environment = {
-  NOTESAPP_ORIGIN: 'http://127.0.0.1',
-  NOTESAPP_DATABASE_URL: 'postgres://test:test@127.0.0.1/test',
-  NOTESAPP_AUTH_DATABASE_URL: 'postgres://auth:auth@127.0.0.1/test',
-  NOTESAPP_STORAGE_ROOT: '/tmp',
-  NOTESAPP_AUTH_SECRET: 'mcp-challenge-test-value-0123456789',
-  NOTESAPP_MAX_BODY_BYTES: '1048576',
-  NOTESAPP_MAX_HEADER_BYTES: '16384',
-  NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
+  TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+  TIDYNOTEBOOK_DATABASE_URL: 'postgres://test:test@127.0.0.1/test',
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: 'postgres://auth:auth@127.0.0.1/test',
+  TIDYNOTEBOOK_STORAGE_ROOT: '/tmp',
+  TIDYNOTEBOOK_AUTH_SECRET: 'mcp-challenge-test-value-0123456789',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+  TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+  TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
 };
 
 await test('the OpenAI challenge serves exact bytes only on the MCP host', async () => {
@@ -33,8 +33,8 @@ await test('the OpenAI challenge serves exact bytes only on the MCP host', async
     const app = Fastify();
     const config = loadServerConfig({
       ...environment,
-      NOTESAPP_MCP_ORIGIN: 'https://mcp.notes.invalid',
-      NOTESAPP_OPENAI_APPS_CHALLENGE: setting,
+      TIDYNOTEBOOK_MCP_ORIGIN: 'https://mcp.notes.invalid',
+      TIDYNOTEBOOK_OPENAI_APPS_CHALLENGE: setting,
     });
     const protocol = createMcpProtocol({
       config,
@@ -84,7 +84,7 @@ await test('Bearer discovery and token refusal have distinct challenges', async 
   const app = Fastify();
   const config = loadServerConfig({
     ...environment,
-    NOTESAPP_MCP_ORIGIN: 'https://mcp.notes.invalid',
+    TIDYNOTEBOOK_MCP_ORIGIN: 'https://mcp.notes.invalid',
   });
   let lookups = 0;
   const protocol = createMcpProtocol({
@@ -139,7 +139,7 @@ await test('both MCP protocols advertise icons from the configured HTTPS origin'
       const app = Fastify();
       const config = loadServerConfig({
         ...environment,
-        NOTESAPP_MCP_ORIGIN: origin,
+        TIDYNOTEBOOK_MCP_ORIGIN: origin,
       });
       const protocol = createMcpProtocol({
         config,

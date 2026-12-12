@@ -94,7 +94,7 @@ await test('the guide pins the image by a digest that the release workflow built
   assert.match(guide, /--repo tidynotebook\/tidynotebook/);
   assert.match(
     guide,
-    /&&\s+echo "NOTESAPP_IMAGE=ghcr\.io\/tidynotebook\/tidynotebook:\S+@\$digest" >> \.env/,
+    /&&\s+echo "TIDYNOTEBOOK_IMAGE=ghcr\.io\/tidynotebook\/tidynotebook:\S+@\$digest" >> \.env/,
   );
 });
 
@@ -104,7 +104,7 @@ await test('the script selects the official digest from the fixed checkout and m
   assert.match(
     result.stdout,
     new RegExp(
-      '^NOTESAPP_IMAGE=ghcr.io/tidynotebook/tidynotebook@sha256:' +
+      '^TIDYNOTEBOOK_IMAGE=ghcr.io/tidynotebook/tidynotebook@sha256:' +
         'b'.repeat(64) +
         '\\n$',
     ),
@@ -209,6 +209,6 @@ await test('historical core manifests keep their original image address', () => 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(
     result.stdout,
-    `NOTESAPP_IMAGE=${historical.image.reference}@${historical.image.digest}\n`,
+    `TIDYNOTEBOOK_IMAGE=${historical.image.reference}@${historical.image.digest}\n`,
   );
 });

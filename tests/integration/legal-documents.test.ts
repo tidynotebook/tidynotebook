@@ -63,23 +63,23 @@ const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-legal-test-'));
 /** The environment of a server that names one version of the terms. */
 function environment(termsVersion: string): Record<string, string | undefined> {
   return {
-    NOTESAPP_ORIGIN: 'http://127.0.0.1',
-    NOTESAPP_PUBLISHED_ORIGIN: 'http://pages.test',
-    NOTESAPP_DATABASE_URL: database.runtimeUrl,
-    NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-    NOTESAPP_STORAGE_ROOT: storageRoot,
-    NOTESAPP_AUTH_SECRET: 'legal-documents-test-secret-0123456789',
-    NOTESAPP_LOG_LEVEL: 'silent',
-    NOTESAPP_MAX_BODY_BYTES: '1048576',
-    NOTESAPP_MAX_HEADER_BYTES: '16384',
-    NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-    NOTESAPP_RATE_LIMIT_MAX: '10000',
-    NOTESAPP_BREACH_CHECK: 'off',
-    NOTESAPP_SIGNUP_DIFFICULTY: '8',
-    NOTESAPP_TERMS_URL: 'https://example.test/terms',
-    NOTESAPP_TERMS_VERSION: termsVersion,
-    NOTESAPP_PRIVACY_URL: 'https://example.test/privacy',
-    NOTESAPP_PRIVACY_VERSION: 'p1',
+    TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+    TIDYNOTEBOOK_PUBLISHED_ORIGIN: 'http://pages.test',
+    TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+    TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+    TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+    TIDYNOTEBOOK_AUTH_SECRET: 'legal-documents-test-secret-0123456789',
+    TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+    TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+    TIDYNOTEBOOK_RATE_LIMIT_MAX: '10000',
+    TIDYNOTEBOOK_BREACH_CHECK: 'off',
+    TIDYNOTEBOOK_SIGNUP_DIFFICULTY: '8',
+    TIDYNOTEBOOK_TERMS_URL: 'https://example.test/terms',
+    TIDYNOTEBOOK_TERMS_VERSION: termsVersion,
+    TIDYNOTEBOOK_PRIVACY_URL: 'https://example.test/privacy',
+    TIDYNOTEBOOK_PRIVACY_VERSION: 'p1',
   };
 }
 
@@ -360,8 +360,8 @@ await test('the server serves a document from its file, and only that one', asyn
   );
   const config = loadServerConfig({
     ...environment('t1'),
-    NOTESAPP_TERMS_URL: undefined,
-    NOTESAPP_TERMS_FILE: terms,
+    TIDYNOTEBOOK_TERMS_URL: undefined,
+    TIDYNOTEBOOK_TERMS_FILE: terms,
   });
   const served = await createApp(config, { mail });
   try {

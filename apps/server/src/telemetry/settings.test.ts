@@ -11,24 +11,24 @@ const dsn = 'https://public@o1.ingest.de.sentry.io/42';
 
 await test('no DSN means no adapter', () => {
   assert.equal(readSentrySettings({}), null);
-  assert.equal(readSentrySettings({ NOTESAPP_SENTRY_DSN: '' }), null);
+  assert.equal(readSentrySettings({ TIDYNOTEBOOK_SENTRY_DSN: '' }), null);
 });
 
 await test('a setting without a DSN is refused', () => {
   assert.throws(
-    () => readSentrySettings({ NOTESAPP_SENTRY_ENVIRONMENT: 'staging' }),
+    () => readSentrySettings({ TIDYNOTEBOOK_SENTRY_ENVIRONMENT: 'staging' }),
     (error: unknown) =>
       error instanceof SentrySettingsError &&
       error.issues[0] ===
-        'NOTESAPP_SENTRY_ENVIRONMENT: set NOTESAPP_SENTRY_DSN or NOTESAPP_SENTRY_WEB_DSN too.',
+        'TIDYNOTEBOOK_SENTRY_ENVIRONMENT: set TIDYNOTEBOOK_SENTRY_DSN or TIDYNOTEBOOK_SENTRY_WEB_DSN too.',
   );
 });
 
 await test('the browser DSN alone names the environment of its reports', () => {
   const settings = {
-    NOTESAPP_SENTRY_WEB_DSN: dsn,
-    NOTESAPP_SENTRY_ENVIRONMENT: 'staging',
-    NOTESAPP_BUILD_COMMIT: 'b'.repeat(40),
+    TIDYNOTEBOOK_SENTRY_WEB_DSN: dsn,
+    TIDYNOTEBOOK_SENTRY_ENVIRONMENT: 'staging',
+    TIDYNOTEBOOK_BUILD_COMMIT: 'b'.repeat(40),
   };
   assert.equal(readSentrySettings(settings), null);
   assert.deepEqual(readBrowserErrorSettings(settings), {
@@ -36,26 +36,30 @@ await test('the browser DSN alone names the environment of its reports', () => {
     environment: 'staging',
     release: 'b'.repeat(40),
   });
-  assert.equal(readBrowserErrorSettings({ NOTESAPP_SENTRY_WEB_DSN: '' }), null);
+  assert.equal(
+    readBrowserErrorSettings({ TIDYNOTEBOOK_SENTRY_WEB_DSN: '' }),
+    null,
+  );
 });
 
 await test('a browser DSN that names no project is refused', () => {
   assert.throws(
     () =>
       readBrowserErrorSettings({
-        NOTESAPP_SENTRY_WEB_DSN: 'https://public@o1.ingest.de.sentry.io/web',
+        TIDYNOTEBOOK_SENTRY_WEB_DSN:
+          'https://public@o1.ingest.de.sentry.io/web',
       }),
     (error: unknown) =>
       error instanceof SentrySettingsError &&
-      error.issues[0]?.startsWith('NOTESAPP_SENTRY_WEB_DSN:') === true,
+      error.issues[0]?.startsWith('TIDYNOTEBOOK_SENTRY_WEB_DSN:') === true,
   );
 });
 
 await test('a full DSN reads with its defaults', () => {
   assert.deepEqual(
     readSentrySettings({
-      NOTESAPP_SENTRY_DSN: dsn,
-      NOTESAPP_BUILD_COMMIT: 'a'.repeat(40),
+      TIDYNOTEBOOK_SENTRY_DSN: dsn,
+      TIDYNOTEBOOK_BUILD_COMMIT: 'a'.repeat(40),
     }),
     {
       dsn,
@@ -66,8 +70,8 @@ await test('a full DSN reads with its defaults', () => {
   );
   assert.equal(
     readSentrySettings({
-      NOTESAPP_SENTRY_DSN: dsn,
-      NOTESAPP_SENTRY_TRACES_SAMPLE_RATE: '0.25',
+      TIDYNOTEBOOK_SENTRY_DSN: dsn,
+      TIDYNOTEBOOK_SENTRY_TRACES_SAMPLE_RATE: '0.25',
     })?.tracesSampleRate,
     0.25,
   );
@@ -75,13 +79,13 @@ await test('a full DSN reads with its defaults', () => {
 
 await test('a wrong value names its variable and never the value', () => {
   for (const [name, value] of [
-    ['NOTESAPP_SENTRY_DSN', 'http://public@host/1'],
-    ['NOTESAPP_SENTRY_DSN', 'https://host/1'],
-    ['NOTESAPP_SENTRY_ENVIRONMENT', 'Prod Env'],
-    ['NOTESAPP_SENTRY_TRACES_SAMPLE_RATE', '2'],
+    ['TIDYNOTEBOOK_SENTRY_DSN', 'http://public@host/1'],
+    ['TIDYNOTEBOOK_SENTRY_DSN', 'https://host/1'],
+    ['TIDYNOTEBOOK_SENTRY_ENVIRONMENT', 'Prod Env'],
+    ['TIDYNOTEBOOK_SENTRY_TRACES_SAMPLE_RATE', '2'],
   ] as const) {
     assert.throws(
-      () => readSentrySettings({ NOTESAPP_SENTRY_DSN: dsn, [name]: value }),
+      () => readSentrySettings({ TIDYNOTEBOOK_SENTRY_DSN: dsn, [name]: value }),
       (error: unknown) =>
         error instanceof SentrySettingsError &&
         error.issues.some((issue) => issue.startsWith(`${name}:`)) &&
@@ -92,9 +96,9 @@ await test('a wrong value names its variable and never the value', () => {
 
 await test('the Compose values of a DSN-only start read as the defaults', () => {
   const settings = readSentrySettings({
-    NOTESAPP_SENTRY_DSN: 'https://public@o1.ingest.de.sentry.io/42',
-    NOTESAPP_SENTRY_ENVIRONMENT: '',
-    NOTESAPP_SENTRY_TRACES_SAMPLE_RATE: '',
+    TIDYNOTEBOOK_SENTRY_DSN: 'https://public@o1.ingest.de.sentry.io/42',
+    TIDYNOTEBOOK_SENTRY_ENVIRONMENT: '',
+    TIDYNOTEBOOK_SENTRY_TRACES_SAMPLE_RATE: '',
   });
   assert.equal(settings?.environment, null);
   assert.equal(settings?.tracesSampleRate, 0.05);
@@ -112,9 +116,9 @@ await test('the real preload starts with the Compose values of a DSN-only start'
     {
       env: {
         PATH: process.env['PATH'] ?? '',
-        NOTESAPP_SENTRY_DSN: 'https://public@127.0.0.1:9/42',
-        NOTESAPP_SENTRY_ENVIRONMENT: '',
-        NOTESAPP_SENTRY_TRACES_SAMPLE_RATE: '',
+        TIDYNOTEBOOK_SENTRY_DSN: 'https://public@127.0.0.1:9/42',
+        TIDYNOTEBOOK_SENTRY_ENVIRONMENT: '',
+        TIDYNOTEBOOK_SENTRY_TRACES_SAMPLE_RATE: '',
       },
       encoding: 'utf8',
       timeout: 30_000,

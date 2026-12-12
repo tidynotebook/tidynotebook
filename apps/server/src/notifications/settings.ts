@@ -15,7 +15,9 @@ export function readNotificationSettings(
   raw: Readonly<Record<string, string | undefined>>,
 ): { ok: true; value: NotificationSettings } | { ok: false; issue: string } {
   const privateHosts: string[] = [];
-  for (const token of (raw['NOTESAPP_NOTIFY_PRIVATE_HOSTS'] ?? '').split(',')) {
+  for (const token of (raw['TIDYNOTEBOOK_NOTIFY_PRIVATE_HOSTS'] ?? '').split(
+    ',',
+  )) {
     const host = token.trim().toLowerCase().replace(/\.$/, '');
     if (!host) continue;
     const url = URL.parse('https://' + host);
@@ -33,20 +35,20 @@ export function readNotificationSettings(
       return {
         ok: false,
         issue:
-          'NOTESAPP_NOTIFY_PRIVATE_HOSTS: enter host names separated by commas.',
+          'TIDYNOTEBOOK_NOTIFY_PRIVATE_HOSTS: enter host names separated by commas.',
       };
     privateHosts.push(url.hostname.replace(/^\[|\]$/g, ''));
   }
-  const publicKey = raw['NOTESAPP_PUSH_VAPID_PUBLIC_KEY'],
-    privateKey = raw['NOTESAPP_PUSH_VAPID_PRIVATE_KEY'],
-    subject = raw['NOTESAPP_PUSH_SUBJECT'];
+  const publicKey = raw['TIDYNOTEBOOK_PUSH_VAPID_PUBLIC_KEY'],
+    privateKey = raw['TIDYNOTEBOOK_PUSH_VAPID_PRIVATE_KEY'],
+    subject = raw['TIDYNOTEBOOK_PUSH_SUBJECT'];
   if (!publicKey && !privateKey && !subject)
     return { ok: true, value: { privateHosts, vapid: null } };
   if (!publicKey || !privateKey || !subject)
     return {
       ok: false,
       issue:
-        'Set NOTESAPP_PUSH_VAPID_PUBLIC_KEY, NOTESAPP_PUSH_VAPID_PRIVATE_KEY and NOTESAPP_PUSH_SUBJECT together.',
+        'Set TIDYNOTEBOOK_PUSH_VAPID_PUBLIC_KEY, TIDYNOTEBOOK_PUSH_VAPID_PRIVATE_KEY and TIDYNOTEBOOK_PUSH_SUBJECT together.',
     };
   const url = URL.parse(subject);
   if (
@@ -60,7 +62,8 @@ export function readNotificationSettings(
   )
     return {
       ok: false,
-      issue: 'NOTESAPP_PUSH_SUBJECT: enter a contact mailto or HTTPS address.',
+      issue:
+        'TIDYNOTEBOOK_PUSH_SUBJECT: enter a contact mailto or HTTPS address.',
     };
   try {
     if (!/^[A-Za-z0-9_-]{43}$/.test(privateKey)) throw new Error();
@@ -72,7 +75,7 @@ export function readNotificationSettings(
     return {
       ok: false,
       issue:
-        'NOTESAPP_PUSH_VAPID_PUBLIC_KEY and NOTESAPP_PUSH_VAPID_PRIVATE_KEY must be a matching P-256 key pair.',
+        'TIDYNOTEBOOK_PUSH_VAPID_PUBLIC_KEY and TIDYNOTEBOOK_PUSH_VAPID_PRIVATE_KEY must be a matching P-256 key pair.',
     };
   }
   return {

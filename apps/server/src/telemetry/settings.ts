@@ -16,10 +16,10 @@ export type SentrySettings = {
 
 /** The variables of the adapter, for the configuration reference. */
 export const sentryVariables = [
-  'NOTESAPP_SENTRY_DSN',
-  'NOTESAPP_SENTRY_ENVIRONMENT',
-  'NOTESAPP_SENTRY_TRACES_SAMPLE_RATE',
-  'NOTESAPP_SENTRY_WEB_DSN',
+  'TIDYNOTEBOOK_SENTRY_DSN',
+  'TIDYNOTEBOOK_SENTRY_ENVIRONMENT',
+  'TIDYNOTEBOOK_SENTRY_TRACES_SAMPLE_RATE',
+  'TIDYNOTEBOOK_SENTRY_WEB_DSN',
 ] as const;
 
 /** The settings of the browser error reports, when the operator set a DSN. */
@@ -72,24 +72,24 @@ function readDsn(value: string): string | null {
 export function readSentrySettings(
   environment: Readonly<Record<string, string | undefined>>,
 ): SentrySettings | null {
-  const dsn = environment['NOTESAPP_SENTRY_DSN'];
-  const name = environment['NOTESAPP_SENTRY_ENVIRONMENT'];
-  const rate = environment['NOTESAPP_SENTRY_TRACES_SAMPLE_RATE'];
+  const dsn = environment['TIDYNOTEBOOK_SENTRY_DSN'];
+  const name = environment['TIDYNOTEBOOK_SENTRY_ENVIRONMENT'];
+  const rate = environment['TIDYNOTEBOOK_SENTRY_TRACES_SAMPLE_RATE'];
   const issues: string[] = [];
   if (!set(dsn)) {
-    if (set(name) && !set(environment['NOTESAPP_SENTRY_WEB_DSN']))
+    if (set(name) && !set(environment['TIDYNOTEBOOK_SENTRY_WEB_DSN']))
       issues.push(
-        'NOTESAPP_SENTRY_ENVIRONMENT: set NOTESAPP_SENTRY_DSN or NOTESAPP_SENTRY_WEB_DSN too.',
+        'TIDYNOTEBOOK_SENTRY_ENVIRONMENT: set TIDYNOTEBOOK_SENTRY_DSN or TIDYNOTEBOOK_SENTRY_WEB_DSN too.',
       );
     if (set(rate))
       issues.push(
-        'NOTESAPP_SENTRY_TRACES_SAMPLE_RATE: set NOTESAPP_SENTRY_DSN too.',
+        'TIDYNOTEBOOK_SENTRY_TRACES_SAMPLE_RATE: set TIDYNOTEBOOK_SENTRY_DSN too.',
       );
     if (issues.length > 0) throw new SentrySettingsError(issues);
     return null;
   }
   const parsedDsn = readDsn(dsn);
-  if (parsedDsn === null) issues.push(dsnIssue('NOTESAPP_SENTRY_DSN'));
+  if (parsedDsn === null) issues.push(dsnIssue('TIDYNOTEBOOK_SENTRY_DSN'));
   const environmentIssue = readEnvironmentName(name);
   if (environmentIssue !== null) issues.push(environmentIssue);
   const sampleRate = set(rate) ? Number(rate) : defaultTracesSampleRate;
@@ -97,7 +97,7 @@ export function readSentrySettings(
   // the default rate.
   if (set(rate) && !/^(0(\.\d{1,4})?|1(\.0{1,4})?)$/.test(rate))
     issues.push(
-      'NOTESAPP_SENTRY_TRACES_SAMPLE_RATE: name a number from 0 to 1, such as 0.05.',
+      'TIDYNOTEBOOK_SENTRY_TRACES_SAMPLE_RATE: name a number from 0 to 1, such as 0.05.',
     );
   if (issues.length > 0 || parsedDsn === null)
     throw new SentrySettingsError(issues);
@@ -115,7 +115,7 @@ function dsnIssue(variable: string): string {
 
 function readEnvironmentName(name: string | undefined): string | null {
   return set(name) && !/^[a-z0-9][a-z0-9-]{0,31}$/.test(name)
-    ? 'NOTESAPP_SENTRY_ENVIRONMENT: use up to 32 lowercase letters, digits and hyphens.'
+    ? 'TIDYNOTEBOOK_SENTRY_ENVIRONMENT: use up to 32 lowercase letters, digits and hyphens.'
     : null;
 }
 
@@ -123,13 +123,13 @@ function readEnvironmentName(name: string | undefined): string | null {
 function buildRelease(
   environment: Readonly<Record<string, string | undefined>>,
 ): string | null {
-  const commit = environment['NOTESAPP_BUILD_COMMIT'];
+  const commit = environment['TIDYNOTEBOOK_BUILD_COMMIT'];
   return set(commit) && /^[a-f0-9]{40}$/.test(commit) ? commit : null;
 }
 
 /**
  * Reads the settings of the browser error reports, or `null` when
- * `NOTESAPP_SENTRY_WEB_DSN` is empty.
+ * `TIDYNOTEBOOK_SENTRY_WEB_DSN` is empty.
  *
  * The browser project has its own DSN, so the browser reports can be on
  * while the server sends nothing, and the other way around.
@@ -137,12 +137,12 @@ function buildRelease(
 export function readBrowserErrorSettings(
   environment: Readonly<Record<string, string | undefined>>,
 ): BrowserErrorSettings | null {
-  const dsn = environment['NOTESAPP_SENTRY_WEB_DSN'];
+  const dsn = environment['TIDYNOTEBOOK_SENTRY_WEB_DSN'];
   if (!set(dsn)) return null;
-  const name = environment['NOTESAPP_SENTRY_ENVIRONMENT'];
+  const name = environment['TIDYNOTEBOOK_SENTRY_ENVIRONMENT'];
   const parsedDsn = readDsn(dsn);
   const issues = [
-    ...(parsedDsn === null ? [dsnIssue('NOTESAPP_SENTRY_WEB_DSN')] : []),
+    ...(parsedDsn === null ? [dsnIssue('TIDYNOTEBOOK_SENTRY_WEB_DSN')] : []),
     ...[readEnvironmentName(name)].filter((issue) => issue !== null),
   ];
   if (issues.length > 0 || parsedDsn === null)

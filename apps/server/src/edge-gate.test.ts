@@ -111,7 +111,7 @@ await test('an operator listener alone asks for no proof', () => {
 });
 
 await test('the proof needs one or two good secrets', () => {
-  const source = 'NOTESAPP_EDGE_PROOF_SECRETS';
+  const source = 'TIDYNOTEBOOK_EDGE_PROOF_SECRETS';
   assert.deepEqual(readEdgeProof(undefined, source), { ok: true, proof: null });
   assert.deepEqual(readEdgeProof(`${secret},${nextSecret}`, source), {
     ok: true,

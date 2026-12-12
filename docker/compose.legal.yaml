@@ -10,13 +10,13 @@
 # An administrator can set both documents in the application instead, with no
 # file and no restart. These files win over that page and lock it. Copy each
 # template from the Legal documents section of the application to
-# NOTESAPP_LEGAL_DIR as terms.md and privacy.md, fill each blank in double
+# TIDYNOTEBOOK_LEGAL_DIR as terms.md and privacy.md, fill each blank in double
 # braces, and set both versions in `.env`. The application refuses to start
 # while a blank is left. See docs/guide/operations.md.
 services:
   app:
     environment:
-      NOTESAPP_TERMS_FILE: /etc/notesapp/legal/terms.md
-      NOTESAPP_PRIVACY_FILE: /etc/notesapp/legal/privacy.md
+      TIDYNOTEBOOK_TERMS_FILE: /etc/notesapp/legal/terms.md
+      TIDYNOTEBOOK_PRIVACY_FILE: /etc/notesapp/legal/privacy.md
     volumes:
-      - ${NOTESAPP_LEGAL_DIR:?Set NOTESAPP_LEGAL_DIR in .env. It names the host directory that holds terms.md and privacy.md.}:/etc/notesapp/legal:ro
+      - ${TIDYNOTEBOOK_LEGAL_DIR:?Set TIDYNOTEBOOK_LEGAL_DIR in .env. It names the host directory that holds terms.md and privacy.md. Rename an old NOTESAPP_LEGAL_DIR line of .env to this name.}:/etc/notesapp/legal:ro

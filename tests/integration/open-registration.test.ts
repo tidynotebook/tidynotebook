@@ -97,19 +97,19 @@ function environment(
   storageRoot: string,
 ): Record<string, string> {
   return {
-    NOTESAPP_ORIGIN: 'http://127.0.0.1',
-    NOTESAPP_DATABASE_URL: runtimeUrl,
-    NOTESAPP_AUTH_DATABASE_URL: authUrl,
-    NOTESAPP_STORAGE_ROOT: storageRoot,
-    NOTESAPP_AUTH_SECRET: 'open-registration-test-secret-0123456789',
-    NOTESAPP_LOG_LEVEL: 'silent',
-    NOTESAPP_MAX_BODY_BYTES: '1048576',
-    NOTESAPP_MAX_HEADER_BYTES: '16384',
-    NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-    NOTESAPP_RATE_LIMIT_MAX: '10000',
-    NOTESAPP_BREACH_CHECK: 'off',
+    TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+    TIDYNOTEBOOK_DATABASE_URL: runtimeUrl,
+    TIDYNOTEBOOK_AUTH_DATABASE_URL: authUrl,
+    TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+    TIDYNOTEBOOK_AUTH_SECRET: 'open-registration-test-secret-0123456789',
+    TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+    TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+    TIDYNOTEBOOK_RATE_LIMIT_MAX: '10000',
+    TIDYNOTEBOOK_BREACH_CHECK: 'off',
     // The least difficulty, so each sign-up of this test costs little.
-    NOTESAPP_SIGNUP_DIFFICULTY: '8',
+    TIDYNOTEBOOK_SIGNUP_DIFFICULTY: '8',
   };
 }
 
@@ -117,14 +117,14 @@ const database = await createDisposableDatabase();
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-open-test-'));
 const config = loadServerConfig({
   ...environment(database.runtimeUrl, database.authUrl, storageRoot),
-  NOTESAPP_ACCOUNT_LIMIT_BYTES: '10000000000',
-  NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS: '1209600',
-  NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER: '30d',
-  NOTESAPP_NEW_ACCOUNT_TEXT_LIMIT_BYTES: '2000000000',
-  NOTESAPP_NEW_ACCOUNT_PUBLISHED_TRANSFER_LIMIT_BYTES: '10000000000',
-  NOTESAPP_NEW_ACCOUNT_DOWNLOAD_LIMIT_BYTES: '20000000000',
-  NOTESAPP_NEW_ACCOUNT_TEAMS: 'false',
-  NOTESAPP_NEW_ACCOUNT_COLLABORATION: 'false',
+  TIDYNOTEBOOK_ACCOUNT_LIMIT_BYTES: '10000000000',
+  TIDYNOTEBOOK_NEW_ACCOUNT_TRIAL_SECONDS: '1209600',
+  TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER: '30d',
+  TIDYNOTEBOOK_NEW_ACCOUNT_TEXT_LIMIT_BYTES: '2000000000',
+  TIDYNOTEBOOK_NEW_ACCOUNT_PUBLISHED_TRANSFER_LIMIT_BYTES: '10000000000',
+  TIDYNOTEBOOK_NEW_ACCOUNT_DOWNLOAD_LIMIT_BYTES: '20000000000',
+  TIDYNOTEBOOK_NEW_ACCOUNT_TEAMS: 'false',
+  TIDYNOTEBOOK_NEW_ACCOUNT_COLLABORATION: 'false',
 });
 const sent: MailMessage[] = [];
 let mailRefuses = false;
@@ -1429,7 +1429,7 @@ await test('production continuation cookies are secure and internal calls have n
   const secure = await createAuth(
     loadServerConfig({
       ...environment(database.runtimeUrl, database.authUrl, storageRoot),
-      NOTESAPP_ORIGIN: 'https://notes.example.test',
+      TIDYNOTEBOOK_ORIGIN: 'https://notes.example.test',
     }),
     { mail: null, allowSignUp: false, sessionAllowed: async () => false },
   );
@@ -1470,7 +1470,7 @@ await test('production continuation cookies are secure and internal calls have n
   const plain = await createAuth(
     loadServerConfig({
       ...environment(database.runtimeUrl, database.authUrl, storageRoot),
-      NOTESAPP_ORIGIN: 'http://127.0.0.1',
+      TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
     }),
     { mail: null, allowSignUp: false, sessionAllowed: async () => false },
   );
@@ -1832,7 +1832,7 @@ await test('the sign-up route reads the request host with the parser of the Host
   const served = await createApp(
     loadServerConfig({
       ...environment(database.runtimeUrl, database.authUrl, storageRoot),
-      NOTESAPP_ADDITIONAL_ORIGINS:
+      TIDYNOTEBOOK_ADDITIONAL_ORIGINS:
         'http://notes.example.test,http://localhost.',
     }),
     { mail: { send: () => Promise.resolve() } },
@@ -1897,9 +1897,9 @@ await test('a Turnstile check that is on refuses a sign-up without a passing tok
   const served = await createApp(
     loadServerConfig({
       ...environment(database.runtimeUrl, database.authUrl, storageRoot),
-      NOTESAPP_SIGNUP_TURNSTILE: 'on',
-      NOTESAPP_TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
-      NOTESAPP_TURNSTILE_SECRET_KEY: 'turnstile-test-secret',
+      TIDYNOTEBOOK_SIGNUP_TURNSTILE: 'on',
+      TIDYNOTEBOOK_TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+      TIDYNOTEBOOK_TURNSTILE_SECRET_KEY: 'turnstile-test-secret',
     }),
     {
       mail: {
@@ -1997,7 +1997,7 @@ await test('a sign-up over the daily message budget is paused and makes no accou
   const served = await createApp(
     loadServerConfig({
       ...environment(database.runtimeUrl, database.authUrl, storageRoot),
-      NOTESAPP_NEW_ACCOUNT_PLAN_LIMITS: '{"ownedWorkspaces":1}',
+      TIDYNOTEBOOK_NEW_ACCOUNT_PLAN_LIMITS: '{"ownedWorkspaces":1}',
     }),
     {
       mail: {

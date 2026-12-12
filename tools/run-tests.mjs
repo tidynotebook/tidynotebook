@@ -112,7 +112,7 @@ if (import.meta.main) {
       process.execPath,
       [
         '--config-file=' + resolve(root, 'node-test.config.json'),
-        ...(process.env.NOTESAPP_COVERAGE === 'off'
+        ...(process.env.TIDYNOTEBOOK_COVERAGE === 'off'
           ? ['--no-experimental-test-coverage']
           : []),
         ...files,

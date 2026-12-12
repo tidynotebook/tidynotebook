@@ -114,7 +114,7 @@ await test('a malformed canonical origin stops startup', () => {
     'https://user:secret@notes.example.com',
   ])
     assert.ok(
-      refusal(value).some((issue) => issue.startsWith('NOTESAPP_ORIGIN:')),
+      refusal(value).some((issue) => issue.startsWith('TIDYNOTEBOOK_ORIGIN:')),
       `the value was accepted: ${value}`,
     );
 });
@@ -122,7 +122,7 @@ await test('a malformed canonical origin stops startup', () => {
 await test('a malformed additional origin stops startup', () => {
   assert.ok(
     refusal('https://notes.example.com', 'notes.internal').some((issue) =>
-      issue.startsWith('NOTESAPP_ADDITIONAL_ORIGINS:'),
+      issue.startsWith('TIDYNOTEBOOK_ADDITIONAL_ORIGINS:'),
     ),
   );
 });
@@ -290,7 +290,7 @@ await test('a published origin on a host of the application stops startup', () =
   );
   assert.ok(
     refusal('https://notes.example.com', undefined, 'pages.example.net').some(
-      (issue) => issue.startsWith('NOTESAPP_PUBLISHED_ORIGIN:'),
+      (issue) => issue.startsWith('TIDYNOTEBOOK_PUBLISHED_ORIGIN:'),
     ),
   );
 });

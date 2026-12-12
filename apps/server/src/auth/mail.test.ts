@@ -165,22 +165,22 @@ await test('the mail fields of the environment build the transport of its URL', 
   // names this server. The fields name it with no percent encoding and reach
   // the transport with the same host, port, protection and sign-in.
   const config = loadServerConfig({
-    NOTESAPP_ORIGIN: 'http://127.0.0.1',
-    NOTESAPP_DATABASE_URL:
+    TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+    TIDYNOTEBOOK_DATABASE_URL:
       'postgres://notesapp:notesapp@127.0.0.1:5432/notesapp',
-    NOTESAPP_AUTH_DATABASE_URL:
+    TIDYNOTEBOOK_AUTH_DATABASE_URL:
       'postgres://notesapp_auth:notesapp_auth@127.0.0.1:5432/notesapp',
-    NOTESAPP_STORAGE_ROOT: '/var/lib/notesapp',
-    NOTESAPP_AUTH_SECRET: 'test-secret-value-for-integration-checks',
-    NOTESAPP_MAX_BODY_BYTES: '1048576',
-    NOTESAPP_MAX_HEADER_BYTES: '16384',
-    NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-    NOTESAPP_SMTP_HOST: 'smtp.example.com',
-    NOTESAPP_SMTP_PORT: '465',
-    NOTESAPP_SMTP_SECURITY: 'tls',
-    NOTESAPP_SMTP_USERNAME: 'me@example.com',
-    NOTESAPP_SMTP_PASSWORD: 'p@ss:w/rd?#%',
-    NOTESAPP_MAIL_FROM: 'me@example.com',
+    TIDYNOTEBOOK_STORAGE_ROOT: '/var/lib/notesapp',
+    TIDYNOTEBOOK_AUTH_SECRET: 'test-secret-value-for-integration-checks',
+    TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+    TIDYNOTEBOOK_SMTP_HOST: 'smtp.example.com',
+    TIDYNOTEBOOK_SMTP_PORT: '465',
+    TIDYNOTEBOOK_SMTP_SECURITY: 'tls',
+    TIDYNOTEBOOK_SMTP_USERNAME: 'me@example.com',
+    TIDYNOTEBOOK_SMTP_PASSWORD: 'p@ss:w/rd?#%',
+    TIDYNOTEBOOK_MAIL_FROM: 'me@example.com',
   });
   assert.equal(config.mail?.kind, 'fields');
   if (config.mail?.kind !== 'fields') return;

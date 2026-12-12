@@ -7,7 +7,11 @@
  * enabled administrator again, from a shell.
  */
 import process from 'node:process';
-import { controlsEndedTrial, usageMonth } from '@notesapp/core';
+import {
+  adoptLegacyEnvironment,
+  controlsEndedTrial,
+  usageMonth,
+} from '@notesapp/core';
 import { createLogger } from '@notesapp/logging';
 import {
   openIdentityStore,
@@ -92,6 +96,7 @@ export async function main(argv: readonly string[]): Promise<void> {
 }
 
 if (import.meta.main) {
+  adoptLegacyEnvironment(process.env, (line) => process.stderr.write(line));
   try {
     await main(process.argv.slice(2));
   } catch (error) {

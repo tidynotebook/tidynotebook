@@ -11,7 +11,7 @@
 -- runtime role's pooled connections. Both belong to this throwaway service.
 -- The migration then creates the two application roles, `notesapp_app` and
 -- `notesapp_auth`, and `pnpm db:migrate --profile test` sets their passwords
--- from `NOTESAPP_RUNTIME_PASSWORD` and `NOTESAPP_AUTH_DATABASE_PASSWORD`, or
+-- from `TIDYNOTEBOOK_RUNTIME_PASSWORD` and `TIDYNOTEBOOK_AUTH_DATABASE_PASSWORD`, or
 -- from the throwaway defaults of this local service.
 CREATE ROLE notesapp_migrate
   LOGIN PASSWORD 'notesapp_migrate_test'

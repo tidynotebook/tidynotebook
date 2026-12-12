@@ -64,17 +64,17 @@ const database = await createDisposableDatabase();
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-settings-test-'));
 // No published origin: the open policy needs none (record 0191).
 const environment = {
-  NOTESAPP_ORIGIN: 'http://127.0.0.1',
-  NOTESAPP_DATABASE_URL: database.runtimeUrl,
-  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-  NOTESAPP_STORAGE_ROOT: storageRoot,
-  NOTESAPP_AUTH_SECRET: 'installation-settings-test-secret-0123456789',
-  NOTESAPP_LOG_LEVEL: 'silent',
-  NOTESAPP_MAX_BODY_BYTES: '1048576',
-  NOTESAPP_MAX_HEADER_BYTES: '16384',
-  NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-  NOTESAPP_RATE_LIMIT_MAX: '10000',
-  NOTESAPP_BREACH_CHECK: 'off',
+  TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+  TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+  TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+  TIDYNOTEBOOK_AUTH_SECRET: 'installation-settings-test-secret-0123456789',
+  TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+  TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+  TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+  TIDYNOTEBOOK_RATE_LIMIT_MAX: '10000',
+  TIDYNOTEBOOK_BREACH_CHECK: 'off',
 };
 
 /** What each transport of the stored settings was built with, and sent. */
@@ -497,7 +497,7 @@ await test('a new server secret closes sign-up until the administrator repairs m
   // opens no more and no message can go.
   await current.served.close();
   current = await serve({
-    NOTESAPP_AUTH_SECRET: 'another-installation-settings-secret-0123456789',
+    TIDYNOTEBOOK_AUTH_SECRET: 'another-installation-settings-secret-0123456789',
   });
   try {
     const status = await getSetupStatus();
@@ -545,10 +545,10 @@ await test('the environment wins and locks each group it sets', async () => {
   const envSent: MailMessage[] = [];
   current = await serve(
     {
-      NOTESAPP_TERMS_URL: 'https://example.test/env-terms',
-      NOTESAPP_TERMS_VERSION: 'e1',
-      NOTESAPP_PRIVACY_URL: 'https://example.test/env-privacy',
-      NOTESAPP_PRIVACY_VERSION: 'e2',
+      TIDYNOTEBOOK_TERMS_URL: 'https://example.test/env-terms',
+      TIDYNOTEBOOK_TERMS_VERSION: 'e1',
+      TIDYNOTEBOOK_PRIVACY_URL: 'https://example.test/env-privacy',
+      TIDYNOTEBOOK_PRIVACY_VERSION: 'e2',
     },
     {
       send: (message) => {
@@ -586,13 +586,13 @@ await test('the environment names the registration policy, wins and locks it', a
   await current.served.close();
   current = await serve(
     {
-      NOTESAPP_REGISTRATION_POLICY: 'open',
-      NOTESAPP_SMTP_URL: 'smtp://relay.example.test:25',
-      NOTESAPP_MAIL_FROM: 'Notes <no-reply@example.test>',
-      NOTESAPP_TERMS_URL: 'https://example.test/env-terms',
-      NOTESAPP_TERMS_VERSION: 'e1',
-      NOTESAPP_PRIVACY_URL: 'https://example.test/env-privacy',
-      NOTESAPP_PRIVACY_VERSION: 'e2',
+      TIDYNOTEBOOK_REGISTRATION_POLICY: 'open',
+      TIDYNOTEBOOK_SMTP_URL: 'smtp://relay.example.test:25',
+      TIDYNOTEBOOK_MAIL_FROM: 'Notes <no-reply@example.test>',
+      TIDYNOTEBOOK_TERMS_URL: 'https://example.test/env-terms',
+      TIDYNOTEBOOK_TERMS_VERSION: 'e1',
+      TIDYNOTEBOOK_PRIVACY_URL: 'https://example.test/env-privacy',
+      TIDYNOTEBOOK_PRIVACY_VERSION: 'e2',
     },
     { send: () => Promise.resolve() },
   );

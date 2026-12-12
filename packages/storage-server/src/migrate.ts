@@ -14,7 +14,7 @@ import process from 'node:process';
 import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import type { DocumentService } from '@notesapp/core';
+import { adoptLegacyEnvironment, type DocumentService } from '@notesapp/core';
 import { createDocumentService } from './document-service.ts';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import type pg from 'pg';
@@ -269,11 +269,12 @@ export const testAuthPassword = 'notesapp_auth_test_password';
 async function loadProfile(profile: MigrationProfile): Promise<MigrationRun> {
   if (profile === 'test') {
     return {
-      databaseUrl: process.env['NOTESAPP_TEST_DATABASE_URL'] || testDatabaseUrl,
+      databaseUrl:
+        process.env['TIDYNOTEBOOK_TEST_DATABASE_URL'] || testDatabaseUrl,
       runtimePassword:
-        process.env['NOTESAPP_RUNTIME_PASSWORD'] || testRuntimePassword,
+        process.env['TIDYNOTEBOOK_RUNTIME_PASSWORD'] || testRuntimePassword,
       authPassword:
-        process.env['NOTESAPP_AUTH_DATABASE_PASSWORD'] || testAuthPassword,
+        process.env['TIDYNOTEBOOK_AUTH_DATABASE_PASSWORD'] || testAuthPassword,
       documents: createDocumentService(),
     };
   }
@@ -288,6 +289,7 @@ async function loadProfile(profile: MigrationProfile): Promise<MigrationRun> {
 
 /** The command entry point of `pnpm db:migrate --profile test|deploy`. */
 export async function main(argv: readonly string[]): Promise<void> {
+  adoptLegacyEnvironment(process.env, (line) => process.stderr.write(line));
   const profile = parseProfile(argv);
   const run = await loadProfile(profile);
   assertProfileDatabase(profile, run.databaseUrl);

@@ -423,7 +423,7 @@ export type AppOptions = {
   /**
    * The mail transport of the environment. The configuration decides it, and
    * a test supplies its own so that it reads every message without a mail
-   * server. A transport given here stands for `NOTESAPP_SMTP_URL`, so the
+   * server. A transport given here stands for `TIDYNOTEBOOK_SMTP_URL`, so the
    * mail settings of the application are locked (record 0148).
    */
   readonly mail?: MailTransport | null;
@@ -1164,7 +1164,7 @@ async function composeApp(
     );
     if (!applied.ok)
       throw new ConfigError([
-        'NOTESAPP_REGISTRATION_POLICY: the open policy needs a mail server and both legal documents in the environment.',
+        'TIDYNOTEBOOK_REGISTRATION_POLICY: the open policy needs a mail server and both legal documents in the environment.',
       ]);
   }
   // The published page reads the stylesheet of the built shell document, so

@@ -9,6 +9,7 @@
  * cannot list accounts or turn a pseudonym back into an account.
  */
 import process from 'node:process';
+import { adoptLegacyEnvironment } from '@notesapp/core';
 import { loadProtectedEnvironment, loadServerConfig } from '../config.ts';
 import type { AnalyticsConfig } from '../analytics/config.ts';
 import { pseudonymOf } from '../analytics/pseudonym.ts';
@@ -60,6 +61,7 @@ export async function main(
 }
 
 if (import.meta.main) {
+  adoptLegacyEnvironment(process.env, (line) => process.stderr.write(line));
   try {
     await main(process.argv.slice(2));
   } catch (error) {

@@ -101,17 +101,17 @@ function environment(
   caps: Readonly<Record<string, string>>,
 ): Record<string, string> {
   return {
-    NOTESAPP_ORIGIN: 'http://127.0.0.1',
-    NOTESAPP_DATABASE_URL: database.runtimeUrl,
-    NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-    NOTESAPP_STORAGE_ROOT: storageRoot,
-    NOTESAPP_AUTH_SECRET: 'monthly-limits-test-secret-0123456789',
-    NOTESAPP_LOG_LEVEL: 'silent',
-    NOTESAPP_MAX_BODY_BYTES: '8388608',
-    NOTESAPP_MAX_HEADER_BYTES: '16384',
-    NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-    NOTESAPP_RATE_LIMIT_MAX: '10000',
-    NOTESAPP_OPERATOR_TOKEN: operatorToken,
+    TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+    TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+    TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+    TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+    TIDYNOTEBOOK_AUTH_SECRET: 'monthly-limits-test-secret-0123456789',
+    TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+    TIDYNOTEBOOK_MAX_BODY_BYTES: '8388608',
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+    TIDYNOTEBOOK_RATE_LIMIT_MAX: '10000',
+    TIDYNOTEBOOK_OPERATOR_TOKEN: operatorToken,
     ...bucket.environment,
     ...caps,
   };
@@ -560,7 +560,7 @@ await test('past the download cap of the installation every account waits', asyn
   await settle();
   const start = (await totals()).downloadBytes;
   const { one, two, close } = await pair({
-    NOTESAPP_DOWNLOAD_CAP_BYTES: String(start + 1),
+    TIDYNOTEBOOK_DOWNLOAD_CAP_BYTES: String(start + 1),
   });
   try {
     const before = await exportNote({
@@ -596,7 +596,7 @@ await test('past the published transfer cap of the installation every link close
   await settle();
   const start = (await totals()).publishedTransferBytes;
   const { one, two, close } = await pair({
-    NOTESAPP_PUBLISHED_TRANSFER_CAP_BYTES: String(start + 1),
+    TIDYNOTEBOOK_PUBLISHED_TRANSFER_CAP_BYTES: String(start + 1),
   });
   try {
     assert.ok(!(await page(one, note.token)).includes(closedSentence));
@@ -620,7 +620,7 @@ await test('past the object write cap an upload and an import answer storage_bus
   await settle();
   const start = (await totals()).objectWrites;
   const { one, two, close } = await pair({
-    NOTESAPP_OBJECT_WRITE_CAP: String(start + 1),
+    TIDYNOTEBOOK_OBJECT_WRITE_CAP: String(start + 1),
   });
   try {
     const picture = await sharp({
@@ -678,7 +678,7 @@ await test('past the object read cap an attachment waits and a page shows no ima
   await settle();
   const start = (await totals()).objectReads;
   const { one, two, close } = await pair({
-    NOTESAPP_OBJECT_READ_CAP: String(start + 1),
+    TIDYNOTEBOOK_OBJECT_READ_CAP: String(start + 1),
   });
   try {
     const open = await page(two, note.token);

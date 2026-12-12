@@ -70,20 +70,20 @@ validate_backup_identity
 if [[ -n "$OBJECT_STORE_CONFIG_FILE" ]]; then
   protected_file "$OBJECT_STORE_CONFIG_FILE" '--object-store-config-file'
 fi
-export NOTESAPP_OBJECT_STORE_CONFIG_FILE="$OBJECT_STORE_CONFIG_FILE"
+export TIDYNOTEBOOK_OBJECT_STORE_CONFIG_FILE="$OBJECT_STORE_CONFIG_FILE"
 command -v gpg >/dev/null 2>&1 || fail 'gpg is required.'
 command -v tar >/dev/null 2>&1 || fail 'tar is required.'
 command -v flock >/dev/null 2>&1 || fail 'flock is required.'
 command -v sync >/dev/null 2>&1 || fail 'GNU coreutils sync 8.24 or later is required.'
 
 DATABASE_URL="$(<"$DATABASE_URL_FILE")"
-export NOTESAPP_OPS_DATABASE_URL="$DATABASE_URL"
+export TIDYNOTEBOOK_OPS_DATABASE_URL="$DATABASE_URL"
 INSTALLATION_HASH="$(sha256sum "$INSTALLATION_ID_FILE" | awk '{print $1}')"
 [[ "$DATABASE_URL" == postgres://* || "$DATABASE_URL" == postgresql://* ]] || fail 'the database URL file is invalid.'
 
 container_url() {
   node --input-type=module -e "
-    const value = new URL(process.env.NOTESAPP_OPS_DATABASE_URL);
+    const value = new URL(process.env.TIDYNOTEBOOK_OPS_DATABASE_URL);
     value.hostname = '127.0.0.1';
     value.port = '5432';
     process.stdout.write(value.toString());
@@ -172,10 +172,10 @@ run_psql --tuples-only --no-align --field-separator=$'\t' --command="
 run_pg_dump > "$CONTENT_DIR/database.sql"
 [[ -s "$CONTENT_DIR/database.sql" ]] || fail 'pg_dump produced an empty database file.'
 
-NOTESAPP_STORAGE_ROOT="$STORAGE_ROOT" \
-NOTESAPP_CONTENT_DIR="$CONTENT_DIR" \
-NOTESAPP_ROWS_PATH="$STAGE_DIR/referenced.tsv" \
-NOTESAPP_INSTALLATION_HASH="$INSTALLATION_HASH" \
+TIDYNOTEBOOK_STORAGE_ROOT="$STORAGE_ROOT" \
+TIDYNOTEBOOK_CONTENT_DIR="$CONTENT_DIR" \
+TIDYNOTEBOOK_ROWS_PATH="$STAGE_DIR/referenced.tsv" \
+TIDYNOTEBOOK_INSTALLATION_HASH="$INSTALLATION_HASH" \
 node "$OBJECTS_TOOL" backup
 
 tar --format=posix -C "$CONTENT_DIR" -cf "$STAGE_DIR/backup.tar" .
@@ -191,10 +191,10 @@ sync -- "$PARTIAL_FILE"
 mv -- "$PARTIAL_FILE" "$ARCHIVE_FILE"
 sync -f -- "$BACKUP_ROOT"
 
-NOTESAPP_BACKUP_ROOT="$BACKUP_ROOT" node --input-type=module -e "
+TIDYNOTEBOOK_BACKUP_ROOT="$BACKUP_ROOT" node --input-type=module -e "
   import fs from 'node:fs';
   import path from 'node:path';
-  const root = process.env.NOTESAPP_BACKUP_ROOT;
+  const root = process.env.TIDYNOTEBOOK_BACKUP_ROOT;
   const files = fs.readdirSync(root)
     .filter((name) => /^backup-[0-9]{8}-[0-9]{6}Z[.]tar[.]gpg$/.test(name))
     .sort().reverse();

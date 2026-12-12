@@ -10650,7 +10650,7 @@ export type GetSetupStatusResponses = {
          */
         analytics: AnalyticsPolicy | null;
         /**
-         * Whether the browser sends its error reports to this server in `errors` ingest batches. It is true only when the operator set `NOTESAPP_SENTRY_WEB_DSN`.
+         * Whether the browser sends its error reports to this server in `errors` ingest batches. It is true only when the operator set `TIDYNOTEBOOK_SENTRY_WEB_DSN`.
          */
         readonly errorReports: boolean;
     };

@@ -175,13 +175,13 @@ await test(
     const challengeToken = 'test-openai-challenge';
     const config = loadServerConfig({
       ...testEnvironment(root),
-      NOTESAPP_DATABASE_URL: database.runtimeUrl,
-      NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-      NOTESAPP_MCP_ORIGIN: 'https://mcp.notes.invalid',
-      NOTESAPP_OPENAI_APPS_CHALLENGE: challengeToken,
-      NOTESAPP_OPERATOR_TOKEN: operator,
-      NOTESAPP_RATE_LIMIT_MAX: '2000',
-      NOTESAPP_BREACH_CHECK: 'off',
+      TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+      TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+      TIDYNOTEBOOK_MCP_ORIGIN: 'https://mcp.notes.invalid',
+      TIDYNOTEBOOK_OPENAI_APPS_CHALLENGE: challengeToken,
+      TIDYNOTEBOOK_OPERATOR_TOKEN: operator,
+      TIDYNOTEBOOK_RATE_LIMIT_MAX: '2000',
+      TIDYNOTEBOOK_BREACH_CHECK: 'off',
     });
     await bootstrapOwner({
       config,

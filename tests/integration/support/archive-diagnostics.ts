@@ -16,7 +16,7 @@ import { LogRecorder } from './server.ts';
 import { setupDiagnostics } from './session.ts';
 
 /**
- * Keeps the server log for a report. With NOTESAPP_TEST_DIAGNOSTICS=1 it
+ * Keeps the server log for a report. With TIDYNOTEBOOK_TEST_DIAGNOSTICS=1 it
  * also writes each line to stderr, as the server did before it had a
  * recorder.
  */
