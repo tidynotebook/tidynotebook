@@ -1,12 +1,15 @@
 {
   "$schema": "https://nodejs.org/dist/v26.14.0/docs/node-config-schema.json",
+  "nodeOptions": {
+    "enable-source-maps": true
+  },
   "test": {
     "experimental-test-coverage": true,
     "test-coverage-exclude": [
       "**/*.test.ts",
       "**/*.test.mjs",
       "**/generated/**",
-      "**/dist/**",
+      "**/node_modules/**",
       "tests/**"
     ]
   }
