@@ -9,7 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
-- Request the task scopes in OpenAI plugin package 0.2.5, so the consent screen can grant task access and the task tools work in ChatGPT.
+- Request the task scopes in OpenAI plugin package 0.2.5, so the consent screen can grant task access and the task tools work in ChatGPT. Replace the publish review case with a rename case that works on the Free plan.
 
 ## 0.38.20 - 2026-12-11
 
