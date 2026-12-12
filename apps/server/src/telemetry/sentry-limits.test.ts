@@ -6,7 +6,11 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import test from 'node:test';
 import { createErrorBudget } from './error-budget.ts';
-import { createDeadlineTransport, createTracesSampler } from './sentry.ts';
+import {
+  createDeadlineTransport,
+  createTracesSampler,
+  isUntracedPath,
+} from './sentry.ts';
 
 await test('a probe is never traced, also when its span has no path', () => {
   const sample = createTracesSampler(1);
@@ -32,6 +36,42 @@ await test('a probe is never traced, also when its span has no path', () => {
     sample({ name: 'GET', attributes: { 'url.path': '/healthy' } }),
     true,
   );
+});
+
+await test('the high-volume paths with no trace value are never traced', () => {
+  const sample = createTracesSampler(1);
+  for (const path of [
+    '/api/workspaces/ws_1/sync/changes',
+    '/api/sync/notices',
+    '/api/sync/protocol',
+    '/api/auth/get-session',
+    '/api/ingest',
+    '/assets/index-abc123.js',
+    '/sw.js',
+    '/favicon.ico',
+    '/manifest.webmanifest',
+  ]) {
+    assert.equal(isUntracedPath(path), true, path);
+    assert.equal(
+      sample({
+        name: 'GET',
+        attributes: {},
+        normalizedRequest: { url: `http://localhost${path}?cursor=9` },
+      }),
+      false,
+      path,
+    );
+  }
+  for (const path of [
+    '/api/workspaces/ws_1/sync/revisions',
+    '/api/workspaces/ws_1/sync/snapshots',
+    '/api/workspaces/ws_1/changes',
+    '/api/auth/sign-in/email',
+    '/api/registrations/open',
+    '/mcp',
+    '/published/token',
+  ])
+    assert.equal(isUntracedPath(path), false, path);
 });
 
 await test('the local random value decides, never an incoming trace', () => {

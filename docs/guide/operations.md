@@ -147,6 +147,12 @@ through the server to a second project. No item holds note text, an email
 address or a client address. The whole installation sends at most 15 errors in
 one hour and 90 in one day.
 
+The server never traces the requests that come often, because their request
+metric shows the same: the health and readiness probes, the sync feed poll
+(`GET /api/workspaces/{workspaceId}/sync/changes`), the sync notice stream and
+protocol read, the session read (`/api/auth/get-session`), the event intake
+(`/api/ingest`) and the static files.
+
 ## Stop the server
 
 `docker compose down` stops the server. The app first reports that it is not
