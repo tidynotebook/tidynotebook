@@ -7,6 +7,7 @@
     "apps/server/src/telemetry/sentry-close.test.ts": 2.3,
     "apps/server/src/telemetry/sentry-limits.test.ts": 0.8,
     "apps/server/src/telemetry/settings.test.ts": 0.9,
+    "apps/web/src/pwa/push-message.test.ts": 2.3,
     "apps/web/src/shell/device-search-worker.test.ts": 1.1,
     "packages/editor/src/code-controls.test.ts": 0.8,
     "packages/editor/src/grammar-gate.test.ts": 2.1,
