@@ -39,11 +39,11 @@ start the app again:
 ```bash
 docker compose stop app
 sudo ~/tidynotebook-tools/tools/ops/backup.sh \
-  --storage-root data/storage \
+  --storage-root "$PWD"/data/storage \
   --backup-root /mnt/backups/tidynotebook \
-  --database-url-file data/secrets/migration_database_url \
-  --key-file data/secrets/backup_key \
-  --installation-id-file data/secrets/installation_id \
+  --database-url-file "$PWD"/data/secrets/migration_database_url \
+  --key-file "$PWD"/data/secrets/backup_key \
+  --installation-id-file "$PWD"/data/secrets/installation_id \
   --postgres-container tidynotebook-postgres-1
 docker compose start app
 ```
@@ -67,8 +67,8 @@ This command decrypts one archive and checks it. It restores nothing.
 ```bash
 sudo ~/tidynotebook-tools/tools/ops/verify-backup.sh \
   --backup-file /mnt/backups/tidynotebook/backup-20260906-120000Z.tar.gpg \
-  --key-file data/secrets/backup_key \
-  --installation-id-file data/secrets/installation_id
+  --key-file "$PWD"/data/secrets/backup_key \
+  --installation-id-file "$PWD"/data/secrets/installation_id
 ```
 
 ## Restore
@@ -97,10 +97,10 @@ A restore fills a new, empty installation. It never replaces data.
    ```bash
    sudo ~/tidynotebook-tools/tools/ops/restore.sh \
      --backup-file /mnt/backups/tidynotebook/backup-20260906-120000Z.tar.gpg \
-     --storage-root data/storage \
-     --database-url-file data/secrets/migration_database_url \
-     --key-file data/secrets/backup_key \
-     --installation-id-file data/secrets/installation_id \
+     --storage-root "$PWD"/data/storage \
+     --database-url-file "$PWD"/data/secrets/migration_database_url \
+     --key-file "$PWD"/data/secrets/backup_key \
+     --installation-id-file "$PWD"/data/secrets/installation_id \
      --postgres-container tidynotebook-postgres-1
    sudo chown -R 10001:10001 data/storage
    ```

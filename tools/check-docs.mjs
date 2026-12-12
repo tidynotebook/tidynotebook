@@ -124,6 +124,43 @@ export function retiredNames(text) {
 }
 
 /**
+ * The style problems of one guide page.
+ *
+ * A page starts with its task, not with its reader, so an audience line is
+ * refused. The product is Tidy Notebook: the old code name may appear only as
+ * an exact identifier inside code, until the code renames it.
+ *
+ * @param {string} text
+ * @returns {{ line: number; problem: string }[]}
+ */
+export function styleProblems(text) {
+  /** @type {{ line: number; problem: string }[]} */
+  const found = [];
+  let fence = '';
+  text.split('\n').forEach((line, index) => {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (marker !== undefined && (fence === '' || marker.startsWith(fence))) {
+      fence = fence === '' ? marker : '';
+      return;
+    }
+    if (fence !== '') return;
+    const prose = line.replace(/`[^`]*`/g, '');
+    if (/\bThis page is for\b/i.test(prose))
+      found.push({
+        line: index + 1,
+        problem: 'Start with the task. Remove the audience line.',
+      });
+    if (/notesapp/i.test(prose))
+      found.push({
+        line: index + 1,
+        problem:
+          'Write Tidy Notebook. Use notesapp only as an exact identifier in code.',
+      });
+  });
+  return found;
+}
+
+/**
  * The repository paths that one document names inside a code span.
  *
  * A path is a value in backticks that starts with a directory of this
@@ -182,11 +219,14 @@ export async function main(directory) {
           );
       }
     }
-    if (kind === 'guide')
+    if (kind === 'guide') {
       for (const retired of retiredNames(text))
         failures.push(
           `${path}:${String(retired.line)}: ${retired.name} names an action the application calls Move to Trash.`,
         );
+      for (const style of styleProblems(text))
+        failures.push(`${path}:${String(style.line)}: ${style.problem}`);
+    }
   }
   for (const name of linkedRootFiles) {
     const text = await readFile(join(directory, name), 'utf8').catch(

@@ -1,76 +1,61 @@
-# Tidy Notebook guide
+# Tidy Notebook docs
 
-This page is for anyone who uses Tidy Notebook or runs it on their own server.
-Pick the group that fits your task.
+Tidy Notebook is a Markdown notes and tasks app. Your notes work offline, sync
+to your server, and export as plain Markdown files.
 
-Run Tidy Notebook on your own server or use the hosted service. Start with
-[Getting started](getting-started.md) to choose your path and save a first note.
+Use [Tidy Notebook cloud](https://app.tidynotebook.com) or run your own server.
 
-Tidy Notebook is a Markdown notes application. Each account has its own notes.
-Write in Markdown and organize notes in folders. Export your notes as ordinary Markdown files. Live
-notes and history are stored in PostgreSQL. Images use local or object storage.
-When you type, the application writes a draft on your device. A pause in typing
-or a manual save queues a version, and synchronization sends it to your server.
-History keeps each version.
+## Get started
 
-## Writing notes
+- [Getting started](getting-started.md) - make an account and write your first
+  note.
 
-For the person who writes the notes.
+## Notes and tasks
 
-- [Getting started](getting-started.md) - sign in and write your first note.
-- [Joining an installation](joining.md) - accept an invitation, or leave an
-  installation.
-- [Tasks](tasks.md) - set deadlines, repeat tasks, and check what is due.
-- [Notes and folders](notes-and-folders.md) - create, rename, move, and find
+- [Notes and folders](notes-and-folders.md) - make, name, move, link and delete
   notes.
-- [Workspaces](workspaces.md) - keep personal notes and work notes apart.
-- [Markdown](markdown.md) - the Markdown that the editor understands, and how
-  the editor shows it while you type.
-- [Saving and history](saving-and-history.md) - save a version, and bring an
-  older version back.
-- [Working offline](offline.md) - what you can do with no connection.
-- [Daily notes](daily-notes.md) - one note for each day, with a template and a
-  calendar in the sidebar.
-- [Templates](templates.md) - copy a template note into another note, with the
-  date and the time filled in.
-- [Trash](trash.md) - bring back a note that you moved to Trash, or delete it
-  for good.
-- [Published links](published-links.md) - show one note or one folder to a
-  person who has no account.
-- [Appearance and shortcuts](appearance-and-shortcuts.md) - themes, light and
-  dark, and the keyboard.
-- [Your own theme](custom-themes.md) - import a theme file with your own
-  colours.
-- [Spelling](spelling.md) - use the spell check, or turn it off.
-- [Export](export.md) - take every note out as plain Markdown files.
-- [API keys and programs](api.md) - connect a program to your account.
-- [Connect an AI assistant](mcp.md) - connect Claude, Codex or another MCP
-  client to your notes and tasks, choose its access, and end that access.
-- [Settings](settings.md) - each section of Settings, and where each
-  choice is kept.
+- [Markdown](markdown.md) - the Markdown that the editor supports.
+- [Search](search.md) - find notes, tasks and text.
+- [Tasks](tasks.md) - deadlines, repeats and reminders.
+- [Daily notes and templates](daily-notes.md) - a note for each day, and reusable
+  text.
+- [Sync, history and offline](saving-and-history.md) - how saving works, and how
+  to restore a version.
+- [Workspaces and sharing](workspaces.md) - keep notes apart, and work with other
+  people.
+- [Publishing](published-links.md) - share a read-only link with anyone.
+- [Import and export](export.md) - move your notes in and out as Markdown.
+- [Appearance and shortcuts](appearance-and-shortcuts.md) - themes, spelling and
+  the keyboard.
 
-## Hosting a server
+## Account
 
-For the person who runs the server. If you are new, do the pages in this order.
+- [Account and billing](account.md) - profile, password, devices, plans and
+  account deletion.
+- [Settings](settings.md) - every page of Settings.
+- [Privacy and security](privacy.md) - who can read your notes, and what the
+  app sends.
+- [Troubleshooting](troubleshooting.md) - fix common problems.
 
-- [Quick start](quickstart.md) - set up a local test installation.
-- [Self-hosting](self-hosting.md) - install a server for real use, step by
-  step.
-- [Server operations](operations.md) - set up a reverse proxy, mail, open
-  sign-up and object storage, and run the server day to day.
-- [Which version to run](which-version.md) - the stable release, the image
-  tags, and how often to upgrade.
-- [Published images](published-images.md) - choose an official image by its
-  fixed digest.
-- [Configuration reference](configuration.md) - look up a setting by name.
-- [Product analytics](analytics.md) - see the usage events that the server
-  can send. They are off by default.
-- [Backup and restore](backup-and-restore.md) - make encrypted backups, and
-  test that you can restore them.
-- [Upgrade](upgrade.md) - move to a new build, and go back if it fails.
-- [Accounts and invitations](accounts.md) - invite people and manage their
-  accounts as an administrator.
-- [Security model](security-model.md) - what the operator can see, and what
-  the product does not protect against.
+## AI and API
+
+- [Connect an AI assistant](mcp.md) - use your notes and tasks from Claude,
+  Codex or another MCP client.
+- [MCP tools](mcp-tools.md) - every tool that an assistant can call.
+- [API keys](api.md) - make a key and send your first request.
+
+## Self-hosting
+
+- [Self-hosting](self-hosting.md) - start a server with one Compose file, then
+  set up HTTPS, backups and upgrades.
+- [Server operations](operations.md) - mail, sign-up, S3 storage, your own
+  proxy and logs.
+- [Configuration reference](configuration.md) - every server setting.
+- [Accounts and invitations](accounts.md) - manage the accounts of an
+  installation.
+- [Backup and restore](backup-and-restore.md) - make and test encrypted backups.
+- [Releases and images](published-images.md) - release names, platforms and
+  digest pins.
+- [Product analytics](analytics.md) - the optional usage events.
 
 To report a security problem, read [SECURITY.md](../../SECURITY.md).

@@ -201,12 +201,19 @@ export const articleClasses = [
   '[&_blockquote[data-alert=tip]]:border-success',
   '[&_blockquote[data-alert=warning]]:border-danger [&_blockquote[data-alert=caution]]:border-danger',
   '[&_.notes-alert-title]:mb-1 [&_.notes-alert-title]:font-note-heading',
-  '[&_pre]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-surface [&_pre]:p-4 [&_pre]:pr-20 [&_pre]:font-mono [&_pre]:text-note-mono [&_pre]:leading-relaxed',
+  // The client wraps each block in a layer for its copy button, so the pre
+  // of a figure is not its child. The figure padding is more specific than
+  // the bare block padding, so the label never covers the first line.
+  '[&_pre]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-surface [&_pre]:p-4 [&_pre]:pr-20 [&_figure.notes-code_pre]:pt-12 [&_pre]:font-mono [&_pre]:text-note-mono [&_pre]:leading-relaxed',
   '[&_code]:font-mono [&_code]:text-note-mono',
   // A code block is a figure with its language at the top of the card, as the
   // renderer writes it and the published page shows it (record 0174), and
   // the copy button of the site stands at the other end of that top.
   codeFigureClassName,
+  // The code colours of record 0159, as the published page draws them.
+  '[&_.notes-code-keyword]:text-syntax-keyword [&_.notes-code-string]:text-syntax-string [&_.notes-code-comment]:text-syntax-comment [&_.notes-code-comment]:italic',
+  '[&_.notes-code-number]:text-syntax-number [&_.notes-code-tag]:text-syntax-tag [&_.notes-code-attribute]:text-syntax-attribute',
+  '[&_.notes-code-punctuation]:text-syntax-punctuation [&_.notes-code-invalid]:text-danger',
   '[&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:bg-surface [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:text-strong',
   '[&_hr]:my-8 [&_hr]:border-edge-line',
   'content-table-scroll:my-4 content-table-scroll:w-fit content-table-scroll:max-w-full content-table-scroll:overflow-x-auto content-table-scroll:focus-visible:outline-2 content-table-scroll:focus-visible:-outline-offset-2 content-table-scroll:focus-visible:outline-focus [&_table]:w-full content-table-cell:max-w-table-cell content-table-cell:min-w-table-cell-min content-table-cell:wrap-break-word [&_table]:border-collapse [&_table]:text-body',

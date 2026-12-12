@@ -1,77 +1,45 @@
 # Appearance and shortcuts
 
-This page is for the person who writes the notes. It shows how to change the
-theme, how to choose light or dark, and how to use the keyboard.
-
-## Switch between light and dark
-
-The fast way:
-
-1. Select your avatar at the right end of the header. This opens the account
-   menu.
-2. Select **Theme**. Each selection moves from **System** to **Light** to
-   **Dark**.
-
-You can also run **Toggle theme** in the command palette.
-
-The menu of the avatar holds **Theme**, **Settings**, **Keyboard shortcuts**
-and **Sign out**.
-
-To choose one setting directly:
-
-1. Open the account menu and select **Settings**.
-2. In **Appearance and editor**, under **Mode**, select the **System**,
-   **Light** or **Dark** card. **System** follows your device.
-
 ## Change the theme
 
-1. Open the account menu and select **Settings**.
-2. In **Appearance and editor**, select a theme card under **Theme**. Each
-   card shows how the theme looks in your current light or dark choice.
+In **Settings** > **Appearance and editor**, choose a **Mode** (**System**,
+**Light** or **Dark**) and a **Theme**. Your account keeps the choice for all
+your devices.
 
-A theme can have a light version and a dark version. Your light or dark choice
-keeps the same theme.
+**Theme** in the avatar menu switches the mode quickly.
 
-A change applies at once on this device. The application also sends it to your
-account in the background, so your other browsers follow it.
+## Use your own theme
 
-To use colours of your own, import a theme file. See
-[Your own theme](custom-themes.md).
+1. Choose a theme and select **Download this theme**.
+2. Edit the colours in the JSON file.
+3. Select **Import theme file**.
 
-## Choose what to keep on the device
+A theme file has a `name` and a `light` palette, a `dark` palette or both. Each
+palette has `tokens` for the app and `syntax` for code. Colours use the form
+`#1f2328`.
 
-The **Offline** page of **Settings** decides what the application
-keeps on this device besides the note text, which it always keeps. The **Images** and **Older versions** switches control these choices. Both use more space, so turn them off
-on a device with little room. See [Settings](settings.md#offline).
+If a colour is missing, or text is hard to read, the import fails and lists
+each problem.
 
-## Use keyboard shortcuts
+## Spelling
 
-To see every shortcut:
+Your browser checks spelling and holds the dictionary. Code, addresses and math
+are skipped. Turn off **Check spelling** in **Settings** > **Appearance and
+editor** to stop it.
 
-1. Press **Cmd + /** on Mac, or **Ctrl + /** on Windows and Linux. You can also
-   select **Keyboard shortcuts** in the account menu, or **Show keyboard
-   shortcuts** in the command palette.
-2. Read the list. It shows every key combination and what it does, for Windows
-   and for Mac keyboards. The list includes the keys of the sidebar tree, such
-   as **F2** to rename a row.
-3. To find a shortcut, type in **Search shortcuts**. Type a part of the action,
-   such as `link`, or the keys, such as `Ctrl + K` or `F2`. The list shows only
-   the shortcuts that match, and how many match.
+## Keyboard shortcuts
 
-Press **Escape** to close the list and return to your work. The shortcut
-does not open another modal while a modal is open.
+Press **Ctrl + /** (**Cmd + /** on a Mac) to see and search all shortcuts.
 
-Four shortcuts help most people:
+| Keys                       | Action                     |
+| -------------------------- | -------------------------- |
+| **Ctrl + P** (**Cmd + P**) | Command palette and search |
+| **Ctrl + K** (**Cmd + K**) | Insert a link              |
+| **Ctrl + S** (**Cmd + S**) | Save a version now         |
+| **Ctrl + F** (**Cmd + F**) | Find in the note           |
+| **Ctrl + ,** (**Cmd + ,**) | Open Settings              |
+| **F2**                     | Rename the selected row    |
 
-- **Ctrl + P** or **Cmd + P** opens the command palette. It finds notes,
-  tasks and common actions.
-- **Ctrl + K** or **Cmd + K** inserts a link in the note.
-- **Ctrl + S** or **Cmd + S** makes a version of the note at once. The note
-  also saves itself. See [Saving and history](saving-and-history.md).
-- **Ctrl + F** or **Cmd + F** finds text inside the note that you have open.
+## Install the app
 
-## Install the application
-
-Some browsers can install a web application. They offer their own install
-control, usually in the address bar. The application has no install button of
-its own.
+Use the install option of your browser, usually in the address bar.
