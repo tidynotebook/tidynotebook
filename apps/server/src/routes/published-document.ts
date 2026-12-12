@@ -309,7 +309,10 @@ export const noteBodyClasses = [
   // A code block is one card of the note: the chrome fill, the hairline of a
   // raised surface and the card radius, as `.cm-np-code-block-line` draws it.
   // The code inside it keeps the size of the block.
-  '[&_pre]:my-4 [&_pre]:rounded-lg [&_pre]:border [&_pre]:border-edge-subtle [&_pre]:bg-surface [&_pre]:px-4 [&_pre]:py-3 [&_pre]:font-mono [&_pre]:text-note-mono',
+  // The label lies over the top of a figure, and the bare block padding is as
+  // specific as the room of the shared figure recipe, so the figure states its
+  // own top padding with a more specific selector.
+  '[&_pre]:my-4 [&_pre]:rounded-lg [&_pre]:border [&_pre]:border-edge-subtle [&_pre]:bg-surface [&_pre]:px-4 [&_pre]:py-3 [&_figure.notes-code_pre]:pt-12 [&_pre]:font-mono [&_pre]:text-note-mono',
   // A code block is a figure with its language in a bar at the top of the
   // card, and the script of the page puts the copy action at the other end
   // of the bar (record 0174), as `code-controls.ts` of the editor draws it.
