@@ -9,7 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
-- The server no longer traces the requests that come often and show nothing new in a trace: the sync feed poll (`GET /api/workspaces/{workspaceId}/sync/changes`), the sync notice stream, the sync protocol read, the session read (`/api/auth/get-session`), the event intake (`/api/ingest`) and the static files. Before, these requests used most of the Sentry span quota of the hosted service. The request metrics still count them.
+- The server no longer traces the requests that come often and show nothing new in a trace: the sync feed poll (`GET /api/workspaces/{workspaceId}/sync/changes`), the sync notice stream, the sync protocol read, the session read (`/api/auth/get-session`), the event intake (`/api/ingest`) and the static files. Before, these requests used most of the Sentry span quota of the hosted service. The request metrics still count them. ([PR 1006](https://github.com/tidynotebook/tidynotebook/pull/1006))
 
 ## 0.38.22 - 2026-12-12
 
