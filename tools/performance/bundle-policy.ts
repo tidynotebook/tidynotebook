@@ -1,4 +1,23 @@
 /** The first-screen JavaScript policy, shared by CI and production-build tests. */
+import { gzipSync } from 'node:zlib';
+
+/** The content hash that the build puts in the name of each emitted file. */
+const fileNameHash = /-[A-Za-z0-9_-]{8}(?=\.(?:js|css|mjs|wasm|woff2?)\b)/g;
+
+/**
+ * The gzip size of one first-screen script, with the content hash in each
+ * file name replaced by one constant. A change to a lazy chunk renames it,
+ * and its new name compresses differently in each script that imports it, so
+ * the same first-screen code moved by tens of bytes. With the constant, only
+ * a change of code changes the size.
+ */
+export function firstScreenGzipBytes(bytes: Uint8Array): number {
+  const text = Buffer.from(bytes)
+    .toString('utf8')
+    .replace(fileNameHash, '-00000000');
+  return gzipSync(text, { level: 9 }).byteLength;
+}
+
 export const firstScreenCeilingBytes = Math.floor(0.62 * 1024 * 1024);
 // 2026-10-30, DS1: after route and interaction splitting, 314,874 gzip bytes.
 // Sidebar/tree controls retain ui/primitives, layout, Region, Menu and their
@@ -33,9 +52,14 @@ export const firstScreenCeilingBytes = Math.floor(0.62 * 1024 * 1024);
 // 307268 bytes for Tasks (was 320809). The budget goes down to 308224, the
 // next KiB with a margin of about 1 KiB (956 bytes). Measurement and ceiling
 // stay unchanged.
+// 2026-12-12: the measurement replaces the content hash in each file name
+// with one constant before gzip, so a renamed lazy chunk no longer moves the
+// size by tens of bytes. The same main build measures 304591 bytes for Tasks
+// and 300559 for Notes (was 308213 and 304026). The owner set the budget to
+// 305152, the next KiB with 561 bytes of room. The ceiling stays unchanged.
 export const firstScreenBudgetBytes = Math.min(
   firstScreenCeilingBytes,
-  308_224,
+  305_152,
 );
 export function withinFirstScreenBudget(bytes: number): boolean {
   return (
