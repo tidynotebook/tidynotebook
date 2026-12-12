@@ -45,7 +45,6 @@ const sentences: Readonly<Record<string, string>> = {
   proof_invalid: 'The check of this browser did not finish. Try again.',
   human_check_failed:
     'The security check did not pass. Wait until the check above the button shows a tick, then try again.',
-  sign_ups_paused: 'Sign-ups are paused for today. Try again tomorrow.',
   controls_changed:
     'Somebody changed this account at the same time. Read the page again, then make the change.',
   consent_required:
