@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -121,6 +127,21 @@ await test('ignored files are not checked', () => {
   const result = check(
     { 'README.md': '# Project\n', 'scratch/notes.md': '# Notes\n' },
     'scratch/\n',
+  );
+  assert.equal(result.status, 0, result.output);
+});
+
+await test('the Markdown of a local worktree is not checked', () => {
+  const ignore = readFileSync(
+    new URL('../.gitignore', import.meta.url),
+    'utf8',
+  );
+  const result = check(
+    {
+      'README.md': '# Project\n',
+      '.worktrees/task/docs/runbook/deploy.md': '# Deploy\n',
+    },
+    ignore,
   );
   assert.equal(result.status, 0, result.output);
 });
