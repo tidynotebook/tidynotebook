@@ -1,15 +1,24 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { image } from './core-release.mjs';
-import { composeFor, composePath } from './release-compose.mjs';
+import { composeFor, composePath, namesVersion } from './release-compose.mjs';
+import { root } from './workspace.mjs';
 
 test('the release Compose file names the release image in both services', async () => {
   const text = await readFile(composePath, 'utf8');
   const released = composeFor(text, '9.8.7');
   assert.equal(released.split(`${image}:9.8.7`).length - 1, 2);
-  assert.doesNotMatch(released, new RegExp(`${image}:(?!9\\.8\\.7\\b)`));
+  assert.ok(namesVersion(released, '9.8.7'));
+  assert.equal(namesVersion(released, '9.8.6'), false);
   assert.equal(composeFor(released, '9.8.7'), released);
+});
+
+test('one service on another version does not name the release', () => {
+  const text = `image: ${image}:1.2.3\nimage: ${image}:1.2.4\n`;
+  assert.equal(namesVersion(text, '1.2.3'), false);
+  assert.ok(namesVersion(composeFor(text, '1.2.4'), '1.2.4'));
 });
 
 test('a version that is not a stable release is refused', async () => {
@@ -20,6 +29,17 @@ test('a version that is not a stable release is refused', async () => {
 
 test('a Compose file without both image pins is refused', () => {
   assert.throws(() => composeFor(`image: ${image}:1.2.3\n`, '1.2.4'), /twice/);
+  assert.equal(namesVersion(`image: ${image}:1.2.3\n`, '1.2.3'), false);
+});
+
+test('check fails when the repository file names another version', () => {
+  const result = spawnSync(
+    process.execPath,
+    ['tools/release-compose.mjs', 'check', '999.0.0'],
+    { cwd: root, encoding: 'utf8', timeout: 30_000 },
+  );
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /does not name .*:999\.0\.0/);
 });
 
 test('the published Compose file names no product code name', async () => {

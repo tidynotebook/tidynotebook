@@ -304,11 +304,23 @@ await test('release tag builds reach the registry by digest and publish one sign
   });
   const jobs = record(workflow.jobs);
   assert.deepEqual(Object.keys(jobs), [
+    'compose',
     'build_amd64',
     'build_arm64',
     'publish',
   ]);
+  // The pin check reads the tag commit and nothing else, and every build
+  // waits for it, so no image of a tag with a stale Compose file is pushed.
+  const compose = record(jobs.compose);
+  assert.deepEqual(compose.permissions, { contents: 'read' });
+  assert.match(String(compose.if), /github\.event\.created/);
+  assert.ok(Array.isArray(compose.steps));
+  assert.match(
+    compose.steps.map((step) => String(record(step).run)).join('\n'),
+    /node tools\/release-compose\.mjs check "\$\{TAG#v\}"/,
+  );
   for (const [name, raw] of Object.entries(jobs)) {
+    if (name === 'compose') continue;
     const job = record(raw);
     assert.equal(job.environment, 'release');
     assert.ok(typeof job['timeout-minutes'] === 'number');
@@ -330,7 +342,7 @@ await test('release tag builds reach the registry by digest and publish one sign
   ]) {
     const build = record(jobs[`build_${arch}`]);
     assert.equal(build['runs-on'], runner);
-    assert.equal(build.needs, undefined);
+    assert.deepEqual(build.needs, ['compose']);
     assert.match(String(build.if), /github\.event\.created/);
     assert.deepEqual(build.outputs, {
       digest: '${{ steps.image.outputs.digest }}',
@@ -388,4 +400,22 @@ await test('release tag builds reach the registry by digest and publish one sign
     ci,
     /actionlint" \.github\/workflows\/ci.yml \.github\/workflows\/release.yml/,
   );
+});
+
+await test('a published release gets the Compose file of its tag', async () => {
+  const workflow = await loadYaml('.github/workflows/release-compose.yml');
+  assert.deepEqual(Object.keys(record(workflow.on)), [
+    'release',
+    'workflow_dispatch',
+  ]);
+  assert.deepEqual(record(workflow.on).release, { types: ['published'] });
+  assert.deepEqual(workflow.permissions, { contents: 'read' });
+  const attach = record(record(workflow.jobs).attach);
+  assert.deepEqual(attach.permissions, { contents: 'write' });
+  assert.ok(Array.isArray(attach.steps));
+  const checkout = record(attach.steps[0]);
+  assert.match(String(record(checkout.with).ref), /^refs\/tags\//);
+  assert.equal(record(checkout.with)['persist-credentials'], false);
+  const upload = record(attach.steps.at(-1));
+  assert.equal(upload.run, 'node tools/release-compose.mjs upload "$TAG"');
 });

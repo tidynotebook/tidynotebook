@@ -1,21 +1,36 @@
 /**
  * The Compose file of a release.
  *
- * deploy/compose.yaml names the core image by its version tag. Each release
- * publishes that file as the release asset compose.yaml with the tag of the
- * release, so `releases/latest/download/compose.yaml` always starts the
- * latest release.
+ * deploy/compose.yaml names the core image by its version tag. The release
+ * notes pull request writes the tag of the next release into it, the release
+ * workflow refuses a tag whose file names another version, and the published
+ * GitHub Release gets the file as its asset compose.yaml. So
+ * `releases/latest/download/compose.yaml` always starts the latest release.
  *
- *   node tools/release-compose.mjs 1.2.3 > compose.yaml   # the release asset
- *   node tools/release-compose.mjs 1.2.3 --write          # the repository copy
+ *   node tools/release-compose.mjs write VERSION    # the release notes PR
+ *   node tools/release-compose.mjs check VERSION    # the release workflow
+ *   node tools/release-compose.mjs upload TAG       # the published release
  */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { image } from './core-release.mjs';
-import { root } from './workspace.mjs';
+import { image, versionFromRef } from './core-image.mjs';
+import { record, root } from './workspace.mjs';
 
 export const composePath = join(root, 'deploy', 'compose.yaml');
+export const assetName = 'compose.yaml';
+
+const versionPattern = '(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)';
+
+/** Every core image tag of a Compose file. @param {string} text */
+function pins(text) {
+  const pin = new RegExp(
+    `${image.replaceAll('.', '\\.')}:(${versionPattern})\\b`,
+    'g',
+  );
+  return [...text.matchAll(pin)];
+}
 
 /**
  * The text of the Compose file with every core image tag set to one version.
@@ -24,27 +39,77 @@ export const composePath = join(root, 'deploy', 'compose.yaml');
  * @param {string} version
  */
 export function composeFor(text, version) {
-  assert.match(version, /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/);
-  const pin = new RegExp(
-    `${image.replaceAll('.', '\\.')}:(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\b`,
-    'g',
-  );
+  assert.match(version, new RegExp(`^${versionPattern}$`));
+  const found = pins(text);
   // The init service and the application run the same image.
   assert.equal(
-    [...text.matchAll(pin)].length,
+    found.length,
     2,
     'deploy/compose.yaml must name the core image by version twice.',
   );
-  return text.replaceAll(pin, `${image}:${version}`);
+  let result = text;
+  for (const match of found)
+    result = result.replace(match[0], `${image}:${version}`);
+  return result;
+}
+
+/**
+ * Whether the Compose file names one version, and only that one.
+ *
+ * @param {string} text
+ * @param {string} version
+ */
+export function namesVersion(text, version) {
+  const found = pins(text);
+  return found.length === 2 && found.every((match) => match[1] === version);
+}
+
+/** @param {string} version */
+function requireNamed(version) {
+  assert.ok(
+    namesVersion(readFileSync(composePath, 'utf8'), version),
+    `deploy/compose.yaml does not name ${image}:${version}. Run node tools/release-compose.mjs write ${version} in the release notes pull request.`,
+  );
+}
+
+/** @param {string[]} args */
+function gh(args) {
+  return execFileSync('gh', args, { encoding: 'utf8', timeout: 60_000 });
+}
+
+/** Attach the file to a published release, and prove that it is there.
+ * @param {string} tag */
+function upload(tag) {
+  const version = versionFromRef('refs/tags/' + tag);
+  requireNamed(version);
+  const output = process.env.RUNNER_TEMP;
+  assert.ok(output, 'RUNNER_TEMP names the folder of the asset.');
+  const file = join(output, assetName);
+  writeFileSync(file, readFileSync(composePath, 'utf8'));
+  gh(['release', 'upload', tag, file, '--clobber']);
+  const assets = record(
+    JSON.parse(gh(['release', 'view', tag, '--json', 'assets'])),
+  ).assets;
+  assert.ok(Array.isArray(assets));
+  assert.ok(
+    assets.some((asset) => record(asset).name === assetName),
+    `The release ${tag} has no ${assetName} asset.`,
+  );
+  process.stdout.write(`Attached ${assetName} to ${tag}.\n`);
 }
 
 if (import.meta.main) {
-  const [version, flag, ...extra] = process.argv.slice(2);
+  const [action, value, ...extra] = process.argv.slice(2);
   assert.ok(
-    version && extra.length === 0 && (flag === undefined || flag === '--write'),
-    'Use node tools/release-compose.mjs VERSION [--write].',
+    value && extra.length === 0,
+    'Use node tools/release-compose.mjs write VERSION, check VERSION or upload TAG.',
   );
-  const text = composeFor(readFileSync(composePath, 'utf8'), version);
-  if (flag === '--write') writeFileSync(composePath, text);
-  else process.stdout.write(text);
+  if (action === 'write')
+    writeFileSync(
+      composePath,
+      composeFor(readFileSync(composePath, 'utf8'), value),
+    );
+  else if (action === 'check') requireNamed(value);
+  else if (action === 'upload') upload(value);
+  else assert.fail(`Unknown action ${String(action)}.`);
 }
