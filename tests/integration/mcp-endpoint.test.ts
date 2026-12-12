@@ -89,14 +89,14 @@ const logs: string[] = [];
 const notices: unknown[][] = [];
 const environment = {
   ...testEnvironment(root),
-  NOTESAPP_DATABASE_URL: database.runtimeUrl,
-  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-  NOTESAPP_MCP_ORIGIN: 'http://mcp.notes.invalid',
-  NOTESAPP_PUBLISHED_ORIGIN: 'http://pages.notes.invalid',
-  NOTESAPP_BREACH_CHECK: 'off',
-  NOTESAPP_MAX_BODY_BYTES: '8192',
-  NOTESAPP_RATE_LIMIT_MAX: '2000',
-  NOTESAPP_LOG_LEVEL: 'warn',
+  TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+  TIDYNOTEBOOK_MCP_ORIGIN: 'http://mcp.notes.invalid',
+  TIDYNOTEBOOK_PUBLISHED_ORIGIN: 'http://pages.notes.invalid',
+  TIDYNOTEBOOK_BREACH_CHECK: 'off',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '8192',
+  TIDYNOTEBOOK_RATE_LIMIT_MAX: '2000',
+  TIDYNOTEBOOK_LOG_LEVEL: 'warn',
 };
 const config = loadServerConfig(environment);
 const mcpTools = createMcpTools('http://pages.notes.invalid');
@@ -4574,9 +4574,10 @@ try {
       const tracked = await createApp(
         loadServerConfig({
           ...environment,
-          NOTESAPP_ANALYTICS: 'log',
-          NOTESAPP_ANALYTICS_ID_KEY: 'mcp-analytics-pseudonym-key-0123456789',
-          NOTESAPP_LOG_LEVEL: 'info',
+          TIDYNOTEBOOK_ANALYTICS: 'log',
+          TIDYNOTEBOOK_ANALYTICS_ID_KEY:
+            'mcp-analytics-pseudonym-key-0123456789',
+          TIDYNOTEBOOK_LOG_LEVEL: 'info',
         }),
         { logStream: { write: (line) => lines.push(line) } },
       );

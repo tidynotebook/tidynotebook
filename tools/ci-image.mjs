@@ -37,5 +37,5 @@ for (const cold of [false, true])
   );
 appendFileSync(
   environmentPath,
-  `NOTESAPP_SECRETS_DIR=${secrets}\nNOTESAPP_DATABASE_DIR=${temporary}/notesapp-postgres\nNOTESAPP_STORAGE_DIR=${temporary}/notesapp-storage\n`,
+  `TIDYNOTEBOOK_SECRETS_DIR=${secrets}\nTIDYNOTEBOOK_DATABASE_DIR=${temporary}/notesapp-postgres\nTIDYNOTEBOOK_STORAGE_DIR=${temporary}/notesapp-storage\n`,
 );

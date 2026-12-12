@@ -13,14 +13,21 @@
  */
 import http from 'node:http';
 
-const origin = process.env['NOTESAPP_ORIGIN'] ?? '';
-const port = Number(process.env['NOTESAPP_PORT'] ?? '3000');
+// The check runs outside the entry point, so it reads an old NOTESAPP_ name
+// itself when the new name is not set.
+const origin =
+  process.env['TIDYNOTEBOOK_ORIGIN'] ?? process.env['NOTESAPP_ORIGIN'] ?? '';
+const port = Number(
+  process.env['TIDYNOTEBOOK_PORT'] ?? process.env['NOTESAPP_PORT'] ?? '3000',
+);
 
 let host;
 try {
   host = new URL(origin).host;
 } catch {
-  process.stderr.write('Tidy Notebook: NOTESAPP_ORIGIN is not a usable URL.\n');
+  process.stderr.write(
+    'Tidy Notebook: TIDYNOTEBOOK_ORIGIN is not a usable URL.\n',
+  );
   process.exit(1);
 }
 

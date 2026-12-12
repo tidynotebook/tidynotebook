@@ -38,12 +38,12 @@ const database = await createDisposableDatabase();
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-consent-'));
 const config = loadServerConfig({
   ...testEnvironment(storageRoot),
-  NOTESAPP_DATABASE_URL: database.runtimeUrl,
-  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-  NOTESAPP_MCP_ORIGIN: 'https://mcp.notes.invalid',
-  NOTESAPP_MAX_BODY_BYTES: '1048576',
-  NOTESAPP_RATE_LIMIT_MAX: '2000',
-  NOTESAPP_BREACH_CHECK: 'off',
+  TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+  TIDYNOTEBOOK_MCP_ORIGIN: 'https://mcp.notes.invalid',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+  TIDYNOTEBOOK_RATE_LIMIT_MAX: '2000',
+  TIDYNOTEBOOK_BREACH_CHECK: 'off',
 });
 const email = 'consent@notes.invalid';
 const password = 'consent-owner-password-safe';

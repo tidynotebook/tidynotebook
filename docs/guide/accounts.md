@@ -53,7 +53,7 @@ This is what a new person does:
 
 A sign-up that nobody finishes goes away after a time that the server sets.
 
-When the server environment sets `NOTESAPP_NEW_ACCOUNT_PLAN_LIMITS`, the
+When the server environment sets `TIDYNOTEBOOK_NEW_ACCOUNT_PLAN_LIMITS`, the
 server sends at most 60 sign-up messages in 24 hours. After that, the form
 shows "Sign-ups are paused for today. Try again tomorrow." The server then
 makes no sign-up and sends no message until the 24 hours end. Invitations and
@@ -68,7 +68,7 @@ the message goes to the address of the account. Accounts that exist keep their
 addresses and sign in as before.
 
 The person who runs the server can set this choice in the server environment,
-with `NOTESAPP_REGISTRATION_POLICY`. Then the section shows the choice and
+with `TIDYNOTEBOOK_REGISTRATION_POLICY`. Then the section shows the choice and
 offers no change. See [Configuration reference](configuration.md#accounts).
 
 ## Mail

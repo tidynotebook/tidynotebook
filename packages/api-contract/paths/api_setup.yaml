@@ -88,7 +88,7 @@ get:
                 description: >-
                   Whether the browser sends its error reports to this server
                   in `errors` ingest batches. It is true only when the
-                  operator set `NOTESAPP_SENTRY_WEB_DSN`.
+                  operator set `TIDYNOTEBOOK_SENTRY_WEB_DSN`.
     '400':
       $ref: '../components/responses/BadRequest.yaml'
     '429':

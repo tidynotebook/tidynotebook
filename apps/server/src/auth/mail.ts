@@ -1,7 +1,7 @@
 /**
  * The mail transport of the server.
  *
- * The transport comes from `NOTESAPP_SMTP_URL`, or from the settings that an
+ * The transport comes from `TIDYNOTEBOOK_SMTP_URL`, or from the settings that an
  * administrator sets in the application (record 0148).
  * `installation-settings.ts` decides which one applies, and every sender
  * reads a `Mailer`, which asks that decider at each message. An installation

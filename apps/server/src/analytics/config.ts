@@ -1,14 +1,14 @@
 /**
  * The analytics settings of the environment.
  *
- * Analytics is off unless `NOTESAPP_ANALYTICS` names a sink. A self-hosted
+ * Analytics is off unless `TIDYNOTEBOOK_ANALYTICS` names a sink. A self-hosted
  * installation that sets nothing sends no event anywhere. A sink that is
  * named but not complete stops startup, so a half configured sink never runs.
  *
  * The `posthog` sink is the sink of the hosted service. It sends only to
- * PostHog Cloud EU, and it runs only when `NOTESAPP_ANALYTICS_HOSTED=true`,
+ * PostHog Cloud EU, and it runs only when `TIDYNOTEBOOK_ANALYTICS_HOSTED=true`,
  * a setting that only the cloud deployment sets, and when
- * `NOTESAPP_ANALYTICS_HOSTED_ORIGIN` is one of the origins that this
+ * `TIDYNOTEBOOK_ANALYTICS_HOSTED_ORIGIN` is one of the origins that this
  * deployment serves. Matching origins alone cannot turn it on.
  */
 import {
@@ -50,14 +50,14 @@ const environmentPattern = /^[a-z][a-z0-9-]{0,31}$/;
 export const minAnalyticsIdKeyLength = 32;
 
 export const analyticsVariables = [
-  'NOTESAPP_ANALYTICS',
-  'NOTESAPP_ANALYTICS_MIN_PRIORITY',
-  'NOTESAPP_ANALYTICS_DISABLED_EVENTS',
-  'NOTESAPP_ANALYTICS_HOSTED',
-  'NOTESAPP_ANALYTICS_HOSTED_ORIGIN',
-  'NOTESAPP_ANALYTICS_POSTHOG_KEY',
-  'NOTESAPP_ANALYTICS_ID_KEY',
-  'NOTESAPP_ANALYTICS_ENVIRONMENT',
+  'TIDYNOTEBOOK_ANALYTICS',
+  'TIDYNOTEBOOK_ANALYTICS_MIN_PRIORITY',
+  'TIDYNOTEBOOK_ANALYTICS_DISABLED_EVENTS',
+  'TIDYNOTEBOOK_ANALYTICS_HOSTED',
+  'TIDYNOTEBOOK_ANALYTICS_HOSTED_ORIGIN',
+  'TIDYNOTEBOOK_ANALYTICS_POSTHOG_KEY',
+  'TIDYNOTEBOOK_ANALYTICS_ID_KEY',
+  'TIDYNOTEBOOK_ANALYTICS_ENVIRONMENT',
 ] as const;
 
 export type AnalyticsEnvironment = Partial<
@@ -66,19 +66,19 @@ export type AnalyticsEnvironment = Partial<
 
 /** The JSON Schema members of the variables, for the config schema. */
 export const analyticsSchemaProperties = {
-  NOTESAPP_ANALYTICS: { type: 'string', enum: [...analyticsSinks] },
-  NOTESAPP_ANALYTICS_MIN_PRIORITY: {
+  TIDYNOTEBOOK_ANALYTICS: { type: 'string', enum: [...analyticsSinks] },
+  TIDYNOTEBOOK_ANALYTICS_MIN_PRIORITY: {
     type: 'string',
     enum: [...analyticsPriorities],
   },
-  NOTESAPP_ANALYTICS_DISABLED_EVENTS: { type: 'string', maxLength: 4096 },
-  NOTESAPP_ANALYTICS_HOSTED: { type: 'string', enum: ['true', 'false'] },
-  NOTESAPP_ANALYTICS_HOSTED_ORIGIN: { type: 'string', maxLength: 1024 },
+  TIDYNOTEBOOK_ANALYTICS_DISABLED_EVENTS: { type: 'string', maxLength: 4096 },
+  TIDYNOTEBOOK_ANALYTICS_HOSTED: { type: 'string', enum: ['true', 'false'] },
+  TIDYNOTEBOOK_ANALYTICS_HOSTED_ORIGIN: { type: 'string', maxLength: 1024 },
   // A secret is checked where it is read, so no message of the schema
   // describes it.
-  NOTESAPP_ANALYTICS_POSTHOG_KEY: { type: 'string' },
-  NOTESAPP_ANALYTICS_ID_KEY: { type: 'string' },
-  NOTESAPP_ANALYTICS_ENVIRONMENT: { type: 'string', maxLength: 1024 },
+  TIDYNOTEBOOK_ANALYTICS_POSTHOG_KEY: { type: 'string' },
+  TIDYNOTEBOOK_ANALYTICS_ID_KEY: { type: 'string' },
+  TIDYNOTEBOOK_ANALYTICS_ENVIRONMENT: { type: 'string', maxLength: 1024 },
 } as const;
 
 export type AnalyticsRead =
@@ -106,25 +106,27 @@ function isSecretText(value: string): boolean {
 export function readAnalyticsConfig(
   raw: AnalyticsEnvironment,
   sources: { readonly projectKey: string; readonly idKey: string },
-  /** The origins that this deployment serves, `NOTESAPP_ORIGIN` first. */
+  /** The origins that this deployment serves, `TIDYNOTEBOOK_ORIGIN` first. */
   origins: readonly string[],
 ): AnalyticsRead {
-  const sink = analyticsSinks.find((name) => name === raw.NOTESAPP_ANALYTICS);
+  const sink = analyticsSinks.find(
+    (name) => name === raw.TIDYNOTEBOOK_ANALYTICS,
+  );
   if (sink === undefined || sink === 'off')
     return { ok: true, config: analyticsOff };
   const issues: string[] = [];
   const disabled = readDisabledEvents(
-    raw.NOTESAPP_ANALYTICS_DISABLED_EVENTS ?? '',
+    raw.TIDYNOTEBOOK_ANALYTICS_DISABLED_EVENTS ?? '',
   );
   if (!disabled.ok)
     issues.push(
-      `NOTESAPP_ANALYTICS_DISABLED_EVENTS: ${String(disabled.unknown.length)} name(s) are not events of the catalog. See the product analytics guide for the names.`,
+      `TIDYNOTEBOOK_ANALYTICS_DISABLED_EVENTS: ${String(disabled.unknown.length)} name(s) are not events of the catalog. See the product analytics guide for the names.`,
     );
   const minPriority =
     analyticsPriorities.find(
-      (priority) => priority === raw.NOTESAPP_ANALYTICS_MIN_PRIORITY,
+      (priority) => priority === raw.TIDYNOTEBOOK_ANALYTICS_MIN_PRIORITY,
     ) ?? defaultAnalyticsPolicy.minPriority;
-  const idKey = raw.NOTESAPP_ANALYTICS_ID_KEY;
+  const idKey = raw.TIDYNOTEBOOK_ANALYTICS_ID_KEY;
   if (
     idKey === undefined ||
     idKey.length < minAnalyticsIdKeyLength ||
@@ -137,19 +139,19 @@ export function readAnalyticsConfig(
   let projectKey: string | undefined;
   let environment = '';
   if (sink === 'posthog') {
-    if (raw.NOTESAPP_ANALYTICS_HOSTED !== 'true')
+    if (raw.TIDYNOTEBOOK_ANALYTICS_HOSTED !== 'true')
       issues.push(
-        'NOTESAPP_ANALYTICS_HOSTED: the PostHog sink belongs to the hosted service and is off on a self-hosted server. Use the log sink, or turn analytics off.',
+        'TIDYNOTEBOOK_ANALYTICS_HOSTED: the PostHog sink belongs to the hosted service and is off on a self-hosted server. Use the log sink, or turn analytics off.',
       );
-    const hostedOrigin = originOf(raw.NOTESAPP_ANALYTICS_HOSTED_ORIGIN);
+    const hostedOrigin = originOf(raw.TIDYNOTEBOOK_ANALYTICS_HOSTED_ORIGIN);
     if (
       hostedOrigin === null ||
       !origins.some((served) => originOf(served) === hostedOrigin)
     )
       issues.push(
-        'NOTESAPP_ANALYTICS_HOSTED_ORIGIN: the PostHog sink belongs to the hosted service. Set it to an origin that this deployment serves, such as NOTESAPP_ORIGIN.',
+        'TIDYNOTEBOOK_ANALYTICS_HOSTED_ORIGIN: the PostHog sink belongs to the hosted service. Set it to an origin that this deployment serves, such as TIDYNOTEBOOK_ORIGIN.',
       );
-    projectKey = raw.NOTESAPP_ANALYTICS_POSTHOG_KEY;
+    projectKey = raw.TIDYNOTEBOOK_ANALYTICS_POSTHOG_KEY;
     if (
       projectKey === undefined ||
       projectKey.length > 256 ||
@@ -158,10 +160,10 @@ export function readAnalyticsConfig(
       issues.push(
         `${sources.projectKey}: the PostHog sink needs the project API key, up to 256 characters with no space.`,
       );
-    environment = raw.NOTESAPP_ANALYTICS_ENVIRONMENT ?? '';
+    environment = raw.TIDYNOTEBOOK_ANALYTICS_ENVIRONMENT ?? '';
     if (environment !== '' && !environmentPattern.test(environment))
       issues.push(
-        'NOTESAPP_ANALYTICS_ENVIRONMENT: use 1 to 32 lowercase letters, digits and hyphens that start with a letter, such as staging, or leave it empty.',
+        'TIDYNOTEBOOK_ANALYTICS_ENVIRONMENT: use 1 to 32 lowercase letters, digits and hyphens that start with a letter, such as staging, or leave it empty.',
       );
   }
   if (issues.length > 0 || idKey === undefined || !disabled.ok)

@@ -1,6 +1,6 @@
 # Production Compose file for one Tidy Notebook instance.
 #
-# Five values are required and have no default: NOTESAPP_ORIGIN and the three
+# Five values are required and have no default: TIDYNOTEBOOK_ORIGIN and the three
 # host directories that hold the database, the stored files, and the secrets.
 # A directory has no safe default, because a default inside this checkout is
 # what an installation took when nobody stated one, and the services write
@@ -26,14 +26,14 @@ services:
     volumes:
       # A host directory, not a named volume, so the host encryption check and
       # the backup and restore scripts can name the same path.
-      - ${NOTESAPP_DATABASE_DIR:?Set NOTESAPP_DATABASE_DIR in .env. It names the host directory that holds the database, and it belongs outside this checkout.}:/var/lib/postgresql
+      - ${TIDYNOTEBOOK_DATABASE_DIR:?Set TIDYNOTEBOOK_DATABASE_DIR in .env. It names the host directory that holds the database, and it belongs outside this checkout. Rename an old NOTESAPP_DATABASE_DIR line of .env to this name.}:/var/lib/postgresql
     networks:
       - database
     logging:
       driver: json-file
       options:
-        max-size: ${NOTESAPP_LOG_MAX_SIZE:-10m}
-        max-file: ${NOTESAPP_LOG_MAX_FILE:-5}
+        max-size: ${TIDYNOTEBOOK_LOG_MAX_SIZE:-${NOTESAPP_LOG_MAX_SIZE:-10m}}
+        max-file: ${TIDYNOTEBOOK_LOG_MAX_FILE:-${NOTESAPP_LOG_MAX_FILE:-5}}
     healthcheck:
       test:
         [
@@ -49,147 +49,147 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: ${NOTESAPP_IMAGE:-notesapp:latest}
+    image: ${TIDYNOTEBOOK_IMAGE:-${NOTESAPP_IMAGE:-notesapp:latest}}
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      NOTESAPP_ORIGIN: ${NOTESAPP_ORIGIN:?set NOTESAPP_ORIGIN in .env to the public URL of this installation, for example https://notes.example.com}
-      NOTESAPP_ARCHIVE_INTAKE_V2: ${NOTESAPP_ARCHIVE_INTAKE_V2:-on}
-      NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP: ${NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP:-off}
-      NOTESAPP_PUSH_VAPID_PUBLIC_KEY: ${NOTESAPP_PUSH_VAPID_PUBLIC_KEY:-}
-      NOTESAPP_PUSH_SUBJECT: ${NOTESAPP_PUSH_SUBJECT:-}
-      NOTESAPP_NOTIFY_PRIVATE_HOSTS: ${NOTESAPP_NOTIFY_PRIVATE_HOSTS:-}
-      NOTESAPP_DATABASE_URL_FILE: /run/secrets/runtime_database_url
-      NOTESAPP_AUTH_DATABASE_URL_FILE: /run/secrets/auth_database_url
-      NOTESAPP_STORAGE_ROOT: /var/lib/notesapp
-      NOTESAPP_AUTH_SECRET_FILE: /run/secrets/auth_secret
+      TIDYNOTEBOOK_ORIGIN: ${TIDYNOTEBOOK_ORIGIN:?set TIDYNOTEBOOK_ORIGIN in .env to the public URL of this installation, for example https://notes.example.com Rename an old NOTESAPP_ORIGIN line of .env to this name.}
+      TIDYNOTEBOOK_ARCHIVE_INTAKE_V2: ${TIDYNOTEBOOK_ARCHIVE_INTAKE_V2:-${NOTESAPP_ARCHIVE_INTAKE_V2:-on}}
+      TIDYNOTEBOOK_ARCHIVE_INACTIVITY_CLEANUP: ${TIDYNOTEBOOK_ARCHIVE_INACTIVITY_CLEANUP:-${NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP:-off}}
+      TIDYNOTEBOOK_PUSH_VAPID_PUBLIC_KEY: ${TIDYNOTEBOOK_PUSH_VAPID_PUBLIC_KEY:-${NOTESAPP_PUSH_VAPID_PUBLIC_KEY:-}}
+      TIDYNOTEBOOK_PUSH_SUBJECT: ${TIDYNOTEBOOK_PUSH_SUBJECT:-${NOTESAPP_PUSH_SUBJECT:-}}
+      TIDYNOTEBOOK_NOTIFY_PRIVATE_HOSTS: ${TIDYNOTEBOOK_NOTIFY_PRIVATE_HOSTS:-${NOTESAPP_NOTIFY_PRIVATE_HOSTS:-}}
+      TIDYNOTEBOOK_DATABASE_URL_FILE: /run/secrets/runtime_database_url
+      TIDYNOTEBOOK_AUTH_DATABASE_URL_FILE: /run/secrets/auth_database_url
+      TIDYNOTEBOOK_STORAGE_ROOT: /var/lib/notesapp
+      TIDYNOTEBOOK_AUTH_SECRET_FILE: /run/secrets/auth_secret
       # An empty list serves the origin above and nothing else. Add a full
       # origin, with its scheme and its port, only when a second address
       # reaches this installation.
-      NOTESAPP_ADDITIONAL_ORIGINS: ${NOTESAPP_ADDITIONAL_ORIGINS:-}
+      TIDYNOTEBOOK_ADDITIONAL_ORIGINS: ${TIDYNOTEBOOK_ADDITIONAL_ORIGINS:-${NOTESAPP_ADDITIONAL_ORIGINS:-}}
       # A public installation serves each published page from an origin of
       # its own, on a host name that the application does not use. An empty
       # value serves published pages from the origin above.
-      NOTESAPP_PUBLISHED_ORIGIN: ${NOTESAPP_PUBLISHED_ORIGIN:-}
+      TIDYNOTEBOOK_PUBLISHED_ORIGIN: ${TIDYNOTEBOOK_PUBLISHED_ORIGIN:-${NOTESAPP_PUBLISHED_ORIGIN:-}}
       # Empty keeps MCP authorization off. The application origin is the issuer.
-      NOTESAPP_MCP_ORIGIN: ${NOTESAPP_MCP_ORIGIN:-}
-      NOTESAPP_OPENAI_APPS_CHALLENGE: ${NOTESAPP_OPENAI_APPS_CHALLENGE:-}
-      NOTESAPP_LOG_LEVEL: ${NOTESAPP_LOG_LEVEL:-info}
+      TIDYNOTEBOOK_MCP_ORIGIN: ${TIDYNOTEBOOK_MCP_ORIGIN:-${NOTESAPP_MCP_ORIGIN:-}}
+      TIDYNOTEBOOK_OPENAI_APPS_CHALLENGE: ${TIDYNOTEBOOK_OPENAI_APPS_CHALLENGE:-${NOTESAPP_OPENAI_APPS_CHALLENGE:-}}
+      TIDYNOTEBOOK_LOG_LEVEL: ${TIDYNOTEBOOK_LOG_LEVEL:-${NOTESAPP_LOG_LEVEL:-info}}
       # An empty DSN keeps the optional Sentry adapter off, and the entry point
       # then never loads it. The trace rate needs the DSN. An empty web DSN
       # keeps the browser error reports off. The environment needs one DSN.
-      NOTESAPP_SENTRY_DSN: ${NOTESAPP_SENTRY_DSN:-}
-      NOTESAPP_SENTRY_WEB_DSN: ${NOTESAPP_SENTRY_WEB_DSN:-}
-      NOTESAPP_SENTRY_ENVIRONMENT: ${NOTESAPP_SENTRY_ENVIRONMENT:-}
-      NOTESAPP_SENTRY_TRACES_SAMPLE_RATE: ${NOTESAPP_SENTRY_TRACES_SAMPLE_RATE:-}
-      NOTESAPP_MAX_BODY_BYTES: ${NOTESAPP_MAX_BODY_BYTES:-1048576}
-      NOTESAPP_MAX_HEADER_BYTES: ${NOTESAPP_MAX_HEADER_BYTES:-16384}
+      TIDYNOTEBOOK_SENTRY_DSN: ${TIDYNOTEBOOK_SENTRY_DSN:-${NOTESAPP_SENTRY_DSN:-}}
+      TIDYNOTEBOOK_SENTRY_WEB_DSN: ${TIDYNOTEBOOK_SENTRY_WEB_DSN:-${NOTESAPP_SENTRY_WEB_DSN:-}}
+      TIDYNOTEBOOK_SENTRY_ENVIRONMENT: ${TIDYNOTEBOOK_SENTRY_ENVIRONMENT:-${NOTESAPP_SENTRY_ENVIRONMENT:-}}
+      TIDYNOTEBOOK_SENTRY_TRACES_SAMPLE_RATE: ${TIDYNOTEBOOK_SENTRY_TRACES_SAMPLE_RATE:-${NOTESAPP_SENTRY_TRACES_SAMPLE_RATE:-}}
+      TIDYNOTEBOOK_MAX_BODY_BYTES: ${TIDYNOTEBOOK_MAX_BODY_BYTES:-${NOTESAPP_MAX_BODY_BYTES:-1048576}}
+      TIDYNOTEBOOK_MAX_HEADER_BYTES: ${TIDYNOTEBOOK_MAX_HEADER_BYTES:-${NOTESAPP_MAX_HEADER_BYTES:-16384}}
       # The whole request must arrive inside this time, and that includes the
       # body of an image upload over a slow link. The bound that refuses a
       # sender which delivers almost nothing is the idle bound below.
-      NOTESAPP_REQUEST_TIMEOUT_MS: ${NOTESAPP_REQUEST_TIMEOUT_MS:-60000}
+      TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: ${TIDYNOTEBOOK_REQUEST_TIMEOUT_MS:-${NOTESAPP_REQUEST_TIMEOUT_MS:-60000}}
       # The longest gap between two chunks of an upload body. It must stay
-      # shorter than NOTESAPP_REQUEST_TIMEOUT_MS. An empty value keeps the
+      # shorter than TIDYNOTEBOOK_REQUEST_TIMEOUT_MS. An empty value keeps the
       # default that apps/server/src/config.ts states.
-      NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS: ${NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS:-}
-      NOTESAPP_RATE_LIMIT_WINDOW_S: ${NOTESAPP_RATE_LIMIT_WINDOW_S:-60}
-      NOTESAPP_RATE_LIMIT_MAX: ${NOTESAPP_RATE_LIMIT_MAX:-100}
-      NOTESAPP_INGEST_RATE_LIMIT_MAX: ${NOTESAPP_INGEST_RATE_LIMIT_MAX:-30}
+      TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS: ${TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS:-${NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS:-}}
+      TIDYNOTEBOOK_RATE_LIMIT_WINDOW_S: ${TIDYNOTEBOOK_RATE_LIMIT_WINDOW_S:-${NOTESAPP_RATE_LIMIT_WINDOW_S:-60}}
+      TIDYNOTEBOOK_RATE_LIMIT_MAX: ${TIDYNOTEBOOK_RATE_LIMIT_MAX:-${NOTESAPP_RATE_LIMIT_MAX:-100}}
+      TIDYNOTEBOOK_INGEST_RATE_LIMIT_MAX: ${TIDYNOTEBOOK_INGEST_RATE_LIMIT_MAX:-${NOTESAPP_INGEST_RATE_LIMIT_MAX:-30}}
       # The limits of single routes. An empty value keeps the limit above, and
       # the mail limit of one address keeps 3 messages in an hour. The account
       # limit of a sign-in is off until its maximum has a value.
-      NOTESAPP_SIGNUP_RATE_LIMIT_MAX: ${NOTESAPP_SIGNUP_RATE_LIMIT_MAX:-}
-      NOTESAPP_SIGNUP_RATE_LIMIT_WINDOW_S: ${NOTESAPP_SIGNUP_RATE_LIMIT_WINDOW_S:-}
-      NOTESAPP_SIGNIN_RATE_LIMIT_MAX: ${NOTESAPP_SIGNIN_RATE_LIMIT_MAX:-}
-      NOTESAPP_SIGNIN_RATE_LIMIT_WINDOW_S: ${NOTESAPP_SIGNIN_RATE_LIMIT_WINDOW_S:-}
-      NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_MAX: ${NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_MAX:-}
-      NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S: ${NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S:-}
-      NOTESAPP_PASSWORD_RESET_RATE_LIMIT_MAX: ${NOTESAPP_PASSWORD_RESET_RATE_LIMIT_MAX:-}
-      NOTESAPP_PASSWORD_RESET_RATE_LIMIT_WINDOW_S: ${NOTESAPP_PASSWORD_RESET_RATE_LIMIT_WINDOW_S:-}
-      NOTESAPP_ADDRESS_MAIL_LIMIT_MAX: ${NOTESAPP_ADDRESS_MAIL_LIMIT_MAX:-}
-      NOTESAPP_ADDRESS_MAIL_LIMIT_WINDOW_S: ${NOTESAPP_ADDRESS_MAIL_LIMIT_WINDOW_S:-}
+      TIDYNOTEBOOK_SIGNUP_RATE_LIMIT_MAX: ${TIDYNOTEBOOK_SIGNUP_RATE_LIMIT_MAX:-${NOTESAPP_SIGNUP_RATE_LIMIT_MAX:-}}
+      TIDYNOTEBOOK_SIGNUP_RATE_LIMIT_WINDOW_S: ${TIDYNOTEBOOK_SIGNUP_RATE_LIMIT_WINDOW_S:-${NOTESAPP_SIGNUP_RATE_LIMIT_WINDOW_S:-}}
+      TIDYNOTEBOOK_SIGNIN_RATE_LIMIT_MAX: ${TIDYNOTEBOOK_SIGNIN_RATE_LIMIT_MAX:-${NOTESAPP_SIGNIN_RATE_LIMIT_MAX:-}}
+      TIDYNOTEBOOK_SIGNIN_RATE_LIMIT_WINDOW_S: ${TIDYNOTEBOOK_SIGNIN_RATE_LIMIT_WINDOW_S:-${NOTESAPP_SIGNIN_RATE_LIMIT_WINDOW_S:-}}
+      TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_MAX: ${TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_MAX:-${NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_MAX:-}}
+      TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S: ${TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S:-${NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S:-}}
+      TIDYNOTEBOOK_PASSWORD_RESET_RATE_LIMIT_MAX: ${TIDYNOTEBOOK_PASSWORD_RESET_RATE_LIMIT_MAX:-${NOTESAPP_PASSWORD_RESET_RATE_LIMIT_MAX:-}}
+      TIDYNOTEBOOK_PASSWORD_RESET_RATE_LIMIT_WINDOW_S: ${TIDYNOTEBOOK_PASSWORD_RESET_RATE_LIMIT_WINDOW_S:-${NOTESAPP_PASSWORD_RESET_RATE_LIMIT_WINDOW_S:-}}
+      TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_MAX: ${TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_MAX:-${NOTESAPP_ADDRESS_MAIL_LIMIT_MAX:-}}
+      TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_WINDOW_S: ${TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_WINDOW_S:-${NOTESAPP_ADDRESS_MAIL_LIMIT_WINDOW_S:-}}
       # The life of one session, in seconds. An empty value keeps the default
       # that apps/server/src/config.ts states.
-      NOTESAPP_SESSION_MAX_AGE_S: ${NOTESAPP_SESSION_MAX_AGE_S:-}
-      NOTESAPP_HOST: 0.0.0.0
-      NOTESAPP_PORT: 3000
+      TIDYNOTEBOOK_SESSION_MAX_AGE_S: ${TIDYNOTEBOOK_SESSION_MAX_AGE_S:-${NOTESAPP_SESSION_MAX_AGE_S:-}}
+      TIDYNOTEBOOK_HOST: 0.0.0.0
+      TIDYNOTEBOOK_PORT: 3000
       # The proxies whose forwarded headers this installation believes. An
       # empty value believes none of them, which is the default. Name the
       # address or the range of your proxy when one sits in front, and read
       # docs/guide/operations.md before you name a whole range.
-      NOTESAPP_TRUSTED_PROXIES: ${NOTESAPP_TRUSTED_PROXIES:-}
+      TIDYNOTEBOOK_TRUSTED_PROXIES: ${TIDYNOTEBOOK_TRUSTED_PROXIES:-${NOTESAPP_TRUSTED_PROXIES:-}}
       # The edge gate of a deployment behind a content delivery network. The
       # edge adds the x-edge-proof header with the secret of the file, and a
       # request without it is refused. The operator port is a second listener
       # that alone serves the operator API. Do not publish it. Empty values
       # turn the gate off. See docs/guide/operations.md.
-      NOTESAPP_EDGE_PROOF_SECRETS_FILE: ${NOTESAPP_EDGE_PROOF_SECRETS_FILE:-}
-      NOTESAPP_OPERATOR_PORT: ${NOTESAPP_OPERATOR_PORT:-}
+      TIDYNOTEBOOK_EDGE_PROOF_SECRETS_FILE: ${TIDYNOTEBOOK_EDGE_PROOF_SECRETS_FILE:-${NOTESAPP_EDGE_PROOF_SECRETS_FILE:-}}
+      TIDYNOTEBOOK_OPERATOR_PORT: ${TIDYNOTEBOOK_OPERATOR_PORT:-${NOTESAPP_OPERATOR_PORT:-}}
       # The stop of the server. An empty value keeps the default that
       # apps/server/src/config.ts states.
-      NOTESAPP_SHUTDOWN_GRACE_MS: ${NOTESAPP_SHUTDOWN_GRACE_MS:-}
-      NOTESAPP_SHUTDOWN_DEADLINE_MS: ${NOTESAPP_SHUTDOWN_DEADLINE_MS:-}
+      TIDYNOTEBOOK_SHUTDOWN_GRACE_MS: ${TIDYNOTEBOOK_SHUTDOWN_GRACE_MS:-${NOTESAPP_SHUTDOWN_GRACE_MS:-}}
+      TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS: ${TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS:-${NOTESAPP_SHUTDOWN_DEADLINE_MS:-}}
       # The storage limit of a new account, in bytes, and the life of a new
       # invitation, in hours. An empty value keeps the default that
       # apps/server/src/config.ts states.
-      NOTESAPP_ACCOUNT_LIMIT_BYTES: ${NOTESAPP_ACCOUNT_LIMIT_BYTES:-}
-      NOTESAPP_INVITATION_LIFETIME_HOURS: ${NOTESAPP_INVITATION_LIFETIME_HOURS:-}
-      NOTESAPP_PENDING_ACCOUNT_HOURS: ${NOTESAPP_PENDING_ACCOUNT_HOURS:-}
-      NOTESAPP_SIGNUP_DIFFICULTY: ${NOTESAPP_SIGNUP_DIFFICULTY:-}
+      TIDYNOTEBOOK_ACCOUNT_LIMIT_BYTES: ${TIDYNOTEBOOK_ACCOUNT_LIMIT_BYTES:-${NOTESAPP_ACCOUNT_LIMIT_BYTES:-}}
+      TIDYNOTEBOOK_INVITATION_LIFETIME_HOURS: ${TIDYNOTEBOOK_INVITATION_LIFETIME_HOURS:-${NOTESAPP_INVITATION_LIFETIME_HOURS:-}}
+      TIDYNOTEBOOK_PENDING_ACCOUNT_HOURS: ${TIDYNOTEBOOK_PENDING_ACCOUNT_HOURS:-${NOTESAPP_PENDING_ACCOUNT_HOURS:-}}
+      TIDYNOTEBOOK_SIGNUP_DIFFICULTY: ${TIDYNOTEBOOK_SIGNUP_DIFFICULTY:-${NOTESAPP_SIGNUP_DIFFICULTY:-}}
       # The standing of a new account and, for a locked one, its life before
       # the daily run removes it (record 0189). An empty value keeps every new
       # account active with no removal time.
-      NOTESAPP_NEW_ACCOUNT_TEXT_LIMIT_BYTES: ${NOTESAPP_NEW_ACCOUNT_TEXT_LIMIT_BYTES:-}
-      NOTESAPP_NEW_ACCOUNT_PUBLISHED_TRANSFER_LIMIT_BYTES: ${NOTESAPP_NEW_ACCOUNT_PUBLISHED_TRANSFER_LIMIT_BYTES:-}
-      NOTESAPP_NEW_ACCOUNT_DOWNLOAD_LIMIT_BYTES: ${NOTESAPP_NEW_ACCOUNT_DOWNLOAD_LIMIT_BYTES:-}
-      NOTESAPP_NEW_ACCOUNT_TEAMS: ${NOTESAPP_NEW_ACCOUNT_TEAMS:-}
-      NOTESAPP_NEW_ACCOUNT_PLAN_LIMITS: ${NOTESAPP_NEW_ACCOUNT_PLAN_LIMITS:-}
-      NOTESAPP_NEW_ACCOUNT_COLLABORATION: ${NOTESAPP_NEW_ACCOUNT_COLLABORATION:-}
-      NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS: ${NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS:-}
-      NOTESAPP_NEW_ACCOUNT_STANDING: ${NOTESAPP_NEW_ACCOUNT_STANDING:-}
-      NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER: ${NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER:-}
-      NOTESAPP_DISABLE_SCHEDULED_ACCOUNT_REMOVAL: ${NOTESAPP_DISABLE_SCHEDULED_ACCOUNT_REMOVAL:-}
+      TIDYNOTEBOOK_NEW_ACCOUNT_TEXT_LIMIT_BYTES: ${TIDYNOTEBOOK_NEW_ACCOUNT_TEXT_LIMIT_BYTES:-${NOTESAPP_NEW_ACCOUNT_TEXT_LIMIT_BYTES:-}}
+      TIDYNOTEBOOK_NEW_ACCOUNT_PUBLISHED_TRANSFER_LIMIT_BYTES: ${TIDYNOTEBOOK_NEW_ACCOUNT_PUBLISHED_TRANSFER_LIMIT_BYTES:-${NOTESAPP_NEW_ACCOUNT_PUBLISHED_TRANSFER_LIMIT_BYTES:-}}
+      TIDYNOTEBOOK_NEW_ACCOUNT_DOWNLOAD_LIMIT_BYTES: ${TIDYNOTEBOOK_NEW_ACCOUNT_DOWNLOAD_LIMIT_BYTES:-${NOTESAPP_NEW_ACCOUNT_DOWNLOAD_LIMIT_BYTES:-}}
+      TIDYNOTEBOOK_NEW_ACCOUNT_TEAMS: ${TIDYNOTEBOOK_NEW_ACCOUNT_TEAMS:-${NOTESAPP_NEW_ACCOUNT_TEAMS:-}}
+      TIDYNOTEBOOK_NEW_ACCOUNT_PLAN_LIMITS: ${TIDYNOTEBOOK_NEW_ACCOUNT_PLAN_LIMITS:-${NOTESAPP_NEW_ACCOUNT_PLAN_LIMITS:-}}
+      TIDYNOTEBOOK_NEW_ACCOUNT_COLLABORATION: ${TIDYNOTEBOOK_NEW_ACCOUNT_COLLABORATION:-${NOTESAPP_NEW_ACCOUNT_COLLABORATION:-}}
+      TIDYNOTEBOOK_NEW_ACCOUNT_TRIAL_SECONDS: ${TIDYNOTEBOOK_NEW_ACCOUNT_TRIAL_SECONDS:-${NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS:-}}
+      TIDYNOTEBOOK_NEW_ACCOUNT_STANDING: ${TIDYNOTEBOOK_NEW_ACCOUNT_STANDING:-${NOTESAPP_NEW_ACCOUNT_STANDING:-}}
+      TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER: ${TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER:-${NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER:-}}
+      TIDYNOTEBOOK_DISABLE_SCHEDULED_ACCOUNT_REMOVAL: ${TIDYNOTEBOOK_DISABLE_SCHEDULED_ACCOUNT_REMOVAL:-${NOTESAPP_DISABLE_SCHEDULED_ACCOUNT_REMOVAL:-}}
       # Who can make an account, invitation or open (record 0206). A value here
       # wins over the accounts page and locks it there. Open needs the mail
       # server and both legal documents in the environment too. An empty value
       # leaves the choice to an administrator.
-      NOTESAPP_REGISTRATION_POLICY: ${NOTESAPP_REGISTRATION_POLICY:-}
+      TIDYNOTEBOOK_REGISTRATION_POLICY: ${TIDYNOTEBOOK_REGISTRATION_POLICY:-${NOTESAPP_REGISTRATION_POLICY:-}}
       # The operator API of a service such as a billing service (record 0190).
       # The file holds one secret, so mount it and name its path in the
       # container. An empty value turns the operator API off.
-      NOTESAPP_OPERATOR_TOKEN_FILE: ${NOTESAPP_OPERATOR_TOKEN_FILE:-}
+      TIDYNOTEBOOK_OPERATOR_TOKEN_FILE: ${TIDYNOTEBOOK_OPERATOR_TOKEN_FILE:-${NOTESAPP_OPERATOR_TOKEN_FILE:-}}
       # The one-time code of the first account. Mount the file and name its
       # path in the container. An empty value lets setup go without a code.
-      NOTESAPP_SETUP_CODE_FILE: ${NOTESAPP_SETUP_CODE_FILE:-}
+      TIDYNOTEBOOK_SETUP_CODE_FILE: ${TIDYNOTEBOOK_SETUP_CODE_FILE:-${NOTESAPP_SETUP_CODE_FILE:-}}
       # The optional public support address in every email footer. An empty
       # value names the installation administrator.
-      NOTESAPP_MAIL_SUPPORT_URL: ${NOTESAPP_MAIL_SUPPORT_URL:-}
+      TIDYNOTEBOOK_MAIL_SUPPORT_URL: ${TIDYNOTEBOOK_MAIL_SUPPORT_URL:-${NOTESAPP_MAIL_SUPPORT_URL:-}}
       # The account portal that every account opens from Settings, and that a
       # locked account opens to unlock itself.
-      NOTESAPP_ACCOUNT_PORTAL_URL: ${NOTESAPP_ACCOUNT_PORTAL_URL:-}
-      NOTESAPP_HOSTED_PLAN_DISPLAY: ${NOTESAPP_HOSTED_PLAN_DISPLAY:-}
+      TIDYNOTEBOOK_ACCOUNT_PORTAL_URL: ${TIDYNOTEBOOK_ACCOUNT_PORTAL_URL:-${NOTESAPP_ACCOUNT_PORTAL_URL:-}}
+      TIDYNOTEBOOK_HOSTED_PLAN_DISPLAY: ${TIDYNOTEBOOK_HOSTED_PLAN_DISPLAY:-${NOTESAPP_HOSTED_PLAN_DISPLAY:-}}
       # The caps of the whole installation for one month (record 0193): the
       # bytes of the published pages, the bytes of the downloads, and the
       # write and read calls to an S3 store. An empty value sets no cap.
-      NOTESAPP_PUBLISHED_TRANSFER_CAP_BYTES: ${NOTESAPP_PUBLISHED_TRANSFER_CAP_BYTES:-}
-      NOTESAPP_DOWNLOAD_CAP_BYTES: ${NOTESAPP_DOWNLOAD_CAP_BYTES:-}
-      NOTESAPP_OBJECT_WRITE_CAP: ${NOTESAPP_OBJECT_WRITE_CAP:-}
-      NOTESAPP_OBJECT_READ_CAP: ${NOTESAPP_OBJECT_READ_CAP:-}
+      TIDYNOTEBOOK_PUBLISHED_TRANSFER_CAP_BYTES: ${TIDYNOTEBOOK_PUBLISHED_TRANSFER_CAP_BYTES:-${NOTESAPP_PUBLISHED_TRANSFER_CAP_BYTES:-}}
+      TIDYNOTEBOOK_DOWNLOAD_CAP_BYTES: ${TIDYNOTEBOOK_DOWNLOAD_CAP_BYTES:-${NOTESAPP_DOWNLOAD_CAP_BYTES:-}}
+      TIDYNOTEBOOK_OBJECT_WRITE_CAP: ${TIDYNOTEBOOK_OBJECT_WRITE_CAP:-${NOTESAPP_OBJECT_WRITE_CAP:-}}
+      TIDYNOTEBOOK_OBJECT_READ_CAP: ${TIDYNOTEBOOK_OBJECT_READ_CAP:-${NOTESAPP_OBJECT_READ_CAP:-}}
       # The mail transport has a secret, so `docker/compose.mail.yaml` adds
       # it with its sender, or `docker/compose.mail-url.yaml` as one URL.
       # The terms and the privacy notice of a public installation. Name both
       # or neither, each by an address or by a file, with its version.
       # `docker/compose.legal.yaml` mounts the files. A raised version asks
       # every account for consent again.
-      NOTESAPP_TERMS_URL: ${NOTESAPP_TERMS_URL:-}
-      NOTESAPP_TERMS_VERSION: ${NOTESAPP_TERMS_VERSION:-}
-      NOTESAPP_PRIVACY_URL: ${NOTESAPP_PRIVACY_URL:-}
-      NOTESAPP_PRIVACY_VERSION: ${NOTESAPP_PRIVACY_VERSION:-}
+      TIDYNOTEBOOK_TERMS_URL: ${TIDYNOTEBOOK_TERMS_URL:-${NOTESAPP_TERMS_URL:-}}
+      TIDYNOTEBOOK_TERMS_VERSION: ${TIDYNOTEBOOK_TERMS_VERSION:-${NOTESAPP_TERMS_VERSION:-}}
+      TIDYNOTEBOOK_PRIVACY_URL: ${TIDYNOTEBOOK_PRIVACY_URL:-${NOTESAPP_PRIVACY_URL:-}}
+      TIDYNOTEBOOK_PRIVACY_VERSION: ${TIDYNOTEBOOK_PRIVACY_VERSION:-${NOTESAPP_PRIVACY_VERSION:-}}
       # Whether a new password is checked against the range service of Have I
       # Been Pwned. Set it to off for an installation with no outbound network.
-      NOTESAPP_BREACH_CHECK: ${NOTESAPP_BREACH_CHECK:-on}
+      TIDYNOTEBOOK_BREACH_CHECK: ${TIDYNOTEBOOK_BREACH_CHECK:-${NOTESAPP_BREACH_CHECK:-on}}
     secrets:
       - runtime_database_url
       - auth_database_url
@@ -199,19 +199,19 @@ services:
       - auth_database_password
     ports:
       # Loopback only. Put an HTTPS reverse proxy in front of this address.
-      - '${NOTESAPP_BIND_HOST:-127.0.0.1}:${NOTESAPP_PORT:-3000}:3000'
+      - '${TIDYNOTEBOOK_BIND_HOST:-${NOTESAPP_BIND_HOST:-127.0.0.1}}:${TIDYNOTEBOOK_PORT:-${NOTESAPP_PORT:-3000}}:3000'
     volumes:
       # The storage root must belong to uid 10001, which is the notesapp user
       # of the image. See docs/guide/self-hosting.md.
-      - ${NOTESAPP_STORAGE_DIR:?Set NOTESAPP_STORAGE_DIR in .env. It names the host directory that holds the stored files, and it belongs outside this checkout.}:/var/lib/notesapp
+      - ${TIDYNOTEBOOK_STORAGE_DIR:?Set TIDYNOTEBOOK_STORAGE_DIR in .env. It names the host directory that holds the stored files, and it belongs outside this checkout. Rename an old NOTESAPP_STORAGE_DIR line of .env to this name.}:/var/lib/notesapp
     networks:
       - database
       - frontend
     logging:
       driver: json-file
       options:
-        max-size: ${NOTESAPP_LOG_MAX_SIZE:-10m}
-        max-file: ${NOTESAPP_LOG_MAX_FILE:-5}
+        max-size: ${TIDYNOTEBOOK_LOG_MAX_SIZE:-${NOTESAPP_LOG_MAX_SIZE:-10m}}
+        max-file: ${TIDYNOTEBOOK_LOG_MAX_FILE:-${NOTESAPP_LOG_MAX_FILE:-5}}
     # The server drains on SIGTERM: it reports that it is not ready, completes
     # the open requests, and closes its resources. This period must stay longer
     # than the stop deadline of the server, so Docker never kills a stop that
@@ -227,10 +227,10 @@ services:
   # Optional TLS front. It starts only with `--profile tls`, so a default
   # `docker compose up` runs the application alone, as before.
   #
-  # Caddy answers NOTESAPP_DOMAIN, gets the certificate on its own, and sends
+  # Caddy answers TIDYNOTEBOOK_DOMAIN, gets the certificate on its own, and sends
   # every request to the application container. It keeps the original Host
   # header, which the application requires, and it adds the forwarded headers.
-  # The application believes those headers only when NOTESAPP_TRUSTED_PROXIES
+  # The application believes those headers only when TIDYNOTEBOOK_TRUSTED_PROXIES
   # names this proxy. See docs/guide/operations.md.
   caddy:
     image: caddy@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
@@ -245,17 +245,17 @@ services:
       # cannot be a required one: that would stop a default start as well. With
       # no value the proxy answers `localhost` with a certificate that it makes
       # itself, which serves a local check and nothing else.
-      NOTESAPP_DOMAIN: ${NOTESAPP_DOMAIN:-localhost}
-      # The domain of NOTESAPP_PUBLISHED_ORIGIN, which a public installation
+      TIDYNOTEBOOK_DOMAIN: ${TIDYNOTEBOOK_DOMAIN:-${NOTESAPP_DOMAIN:-localhost}}
+      # The domain of TIDYNOTEBOOK_PUBLISHED_ORIGIN, which a public installation
       # needs before it opens registration. With no value the proxy answers
       # `pages.localhost`, which serves a local check and nothing else.
-      NOTESAPP_PUBLISHED_DOMAIN: ${NOTESAPP_PUBLISHED_DOMAIN:-pages.localhost}
+      TIDYNOTEBOOK_PUBLISHED_DOMAIN: ${TIDYNOTEBOOK_PUBLISHED_DOMAIN:-${NOTESAPP_PUBLISHED_DOMAIN:-pages.localhost}}
     volumes:
       - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
       # The certificate and its private key live here. Put this directory on
       # encrypted host storage, next to the other data directories.
-      - ${NOTESAPP_TLS_DIR:-./.tls}/data:/data
-      - ${NOTESAPP_TLS_DIR:-./.tls}/config:/config
+      - ${TIDYNOTEBOOK_TLS_DIR:-${NOTESAPP_TLS_DIR:-./.tls}}/data:/data
+      - ${TIDYNOTEBOOK_TLS_DIR:-${NOTESAPP_TLS_DIR:-./.tls}}/config:/config
     ports:
       # Port 80 answers the certificate challenge and sends a browser to HTTPS.
       - '80:80'
@@ -266,8 +266,8 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: ${NOTESAPP_LOG_MAX_SIZE:-10m}
-        max-file: ${NOTESAPP_LOG_MAX_FILE:-5}
+        max-size: ${TIDYNOTEBOOK_LOG_MAX_SIZE:-${NOTESAPP_LOG_MAX_SIZE:-10m}}
+        max-file: ${TIDYNOTEBOOK_LOG_MAX_FILE:-${NOTESAPP_LOG_MAX_FILE:-5}}
 
 networks:
   database:
@@ -276,16 +276,16 @@ networks:
 
 secrets:
   postgres_password:
-    file: ${NOTESAPP_SECRETS_DIR:?Set NOTESAPP_SECRETS_DIR in .env. It names the host directory that holds the secrets, and it belongs outside this checkout.}/postgres_password
+    file: ${TIDYNOTEBOOK_SECRETS_DIR:?Set TIDYNOTEBOOK_SECRETS_DIR in .env. It names the host directory that holds the secrets, and it belongs outside this checkout. Rename an old NOTESAPP_SECRETS_DIR line of .env to this name.}/postgres_password
   migration_database_url:
-    file: ${NOTESAPP_SECRETS_DIR:?Set NOTESAPP_SECRETS_DIR in .env. It names the host directory that holds the secrets, and it belongs outside this checkout.}/migration_database_url
+    file: ${TIDYNOTEBOOK_SECRETS_DIR:?Set TIDYNOTEBOOK_SECRETS_DIR in .env. It names the host directory that holds the secrets, and it belongs outside this checkout. Rename an old NOTESAPP_SECRETS_DIR line of .env to this name.}/migration_database_url
   runtime_database_password:
-    file: ${NOTESAPP_SECRETS_DIR:?Set NOTESAPP_SECRETS_DIR in .env. It names the host directory that holds the secrets, and it belongs outside this checkout.}/runtime_database_password
+    file: ${TIDYNOTEBOOK_SECRETS_DIR:?Set TIDYNOTEBOOK_SECRETS_DIR in .env. It names the host directory that holds the secrets, and it belongs outside this checkout. Rename an old NOTESAPP_SECRETS_DIR line of .env to this name.}/runtime_database_password
   auth_database_password:
-    file: ${NOTESAPP_SECRETS_DIR:?Set NOTESAPP_SECRETS_DIR in .env. It names the host directory that holds the secrets, and it belongs outside this checkout.}/auth_database_password
+    file: ${TIDYNOTEBOOK_SECRETS_DIR:?Set TIDYNOTEBOOK_SECRETS_DIR in .env. It names the host directory that holds the secrets, and it belongs outside this checkout. Rename an old NOTESAPP_SECRETS_DIR line of .env to this name.}/auth_database_password
   runtime_database_url:
-    file: ${NOTESAPP_SECRETS_DIR:?Set NOTESAPP_SECRETS_DIR in .env. It names the host directory that holds the secrets, and it belongs outside this checkout.}/runtime_database_url
+    file: ${TIDYNOTEBOOK_SECRETS_DIR:?Set TIDYNOTEBOOK_SECRETS_DIR in .env. It names the host directory that holds the secrets, and it belongs outside this checkout. Rename an old NOTESAPP_SECRETS_DIR line of .env to this name.}/runtime_database_url
   auth_database_url:
-    file: ${NOTESAPP_SECRETS_DIR:?Set NOTESAPP_SECRETS_DIR in .env. It names the host directory that holds the secrets, and it belongs outside this checkout.}/auth_database_url
+    file: ${TIDYNOTEBOOK_SECRETS_DIR:?Set TIDYNOTEBOOK_SECRETS_DIR in .env. It names the host directory that holds the secrets, and it belongs outside this checkout. Rename an old NOTESAPP_SECRETS_DIR line of .env to this name.}/auth_database_url
   auth_secret:
-    file: ${NOTESAPP_SECRETS_DIR:?Set NOTESAPP_SECRETS_DIR in .env. It names the host directory that holds the secrets, and it belongs outside this checkout.}/auth_secret
+    file: ${TIDYNOTEBOOK_SECRETS_DIR:?Set TIDYNOTEBOOK_SECRETS_DIR in .env. It names the host directory that holds the secrets, and it belongs outside this checkout. Rename an old NOTESAPP_SECRETS_DIR line of .env to this name.}/auth_secret

@@ -25,17 +25,17 @@ await test('Settings meters follow served account limits, and absent transfer li
   const token = 'settings-usage-operator-token-0123456789abcdef';
   const app = await createApp(
     loadServerConfig({
-      NOTESAPP_ORIGIN: 'http://127.0.0.1',
-      NOTESAPP_DATABASE_URL: database.runtimeUrl,
-      NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-      NOTESAPP_STORAGE_ROOT: directory,
-      NOTESAPP_AUTH_SECRET: 'settings-usage-secret-0123456789abcdef',
-      NOTESAPP_OPERATOR_TOKEN: token,
-      NOTESAPP_LOG_LEVEL: 'silent',
-      NOTESAPP_MAX_BODY_BYTES: '8388608',
-      NOTESAPP_MAX_HEADER_BYTES: '16384',
-      NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-      NOTESAPP_RATE_LIMIT_MAX: '10000',
+      TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+      TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+      TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+      TIDYNOTEBOOK_STORAGE_ROOT: directory,
+      TIDYNOTEBOOK_AUTH_SECRET: 'settings-usage-secret-0123456789abcdef',
+      TIDYNOTEBOOK_OPERATOR_TOKEN: token,
+      TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+      TIDYNOTEBOOK_MAX_BODY_BYTES: '8388608',
+      TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+      TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+      TIDYNOTEBOOK_RATE_LIMIT_MAX: '10000',
     }),
   );
   try {

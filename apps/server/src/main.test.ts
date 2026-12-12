@@ -38,7 +38,7 @@ await test('a failed start states where the operator looks', async () => {
   assert.ok(line !== undefined, 'no message covers a failed start');
   // A message states what happened and what the person can do next.
   assert.match(line, /database/);
-  assert.match(line, /NOTESAPP_STORAGE_ROOT/);
+  assert.match(line, /TIDYNOTEBOOK_STORAGE_ROOT/);
 });
 
 await test('a configuration that cannot be read states where to look', async () => {
@@ -50,5 +50,5 @@ await test('a configuration that cannot be read states where to look', async () 
     line !== undefined,
     'no message covers an unreadable configuration',
   );
-  assert.match(line, /NOTESAPP_/);
+  assert.match(line, /TIDYNOTEBOOK_/);
 });

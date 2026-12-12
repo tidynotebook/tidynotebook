@@ -5,7 +5,7 @@
  * finalizes, and the parts of an import all live behind this port, so any
  * server instance of an installation reads what another one wrote. Two
  * adapters implement it: `file-store.ts`, the directory of
- * `NOTESAPP_STORAGE_ROOT`, and `s3-store.ts`, an S3 compatible store such as
+ * `TIDYNOTEBOOK_STORAGE_ROOT`, and `s3-store.ts`, an S3 compatible store such as
  * Cloudflare R2, MinIO or AWS.
  *
  * A key is a relative path of lower case segments, built by `keys.ts` only.

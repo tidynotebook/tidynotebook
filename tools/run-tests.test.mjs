@@ -207,7 +207,7 @@ await test('integration command propagates failure and keeps coverage configurab
         ['tools/run-tests.mjs', 'integration'],
         {
           cwd: directory,
-          env: { ...env, NOTESAPP_COVERAGE: coverage },
+          env: { ...env, TIDYNOTEBOOK_COVERAGE: coverage },
           encoding: 'utf8',
         },
       );

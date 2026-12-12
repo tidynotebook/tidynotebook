@@ -261,7 +261,7 @@ await test('a request that names no served Host is rejected', async () => {
   // value is the closest reachable form of an absent Host. The unit tests
   // cover an absent and an empty header value directly.
   const narrow = await startTestServer({
-    environment: { NOTESAPP_ADDITIONAL_ORIGINS: '' },
+    environment: { TIDYNOTEBOOK_ADDITIONAL_ORIGINS: '' },
   });
   try {
     const response = await narrow.app.inject({
@@ -277,7 +277,7 @@ await test('a request that names no served Host is rejected', async () => {
 
 await test('a bracketed IPv6 Host with a port is served', async () => {
   const sixth = await startTestServer({
-    environment: { NOTESAPP_ADDITIONAL_ORIGINS: 'http://[::1]' },
+    environment: { TIDYNOTEBOOK_ADDITIONAL_ORIGINS: 'http://[::1]' },
   });
   try {
     const response = await sixth.app.inject({
@@ -559,7 +559,7 @@ await test('the receipt operation rejects a forged signature without a session',
 
 await test('the receipt operation limits repeated requests from the same address', async (t) => {
   const limited = await startTestServer({
-    environment: { NOTESAPP_RATE_LIMIT_MAX: '1' },
+    environment: { TIDYNOTEBOOK_RATE_LIMIT_MAX: '1' },
   });
   t.after(() => limited.close());
   const post = () =>
@@ -745,7 +745,7 @@ await degraded.close();
 // The injected handler answers with a member that the contract forbids.
 const recorder = new LogRecorder();
 const leaky = await startTestServer({
-  environment: { NOTESAPP_LOG_LEVEL: 'error' },
+  environment: { TIDYNOTEBOOK_LOG_LEVEL: 'error' },
   logStream: recorder,
   handlers: (config) => ({
     ...createHandlers(config),
@@ -786,7 +786,7 @@ await leaky.close();
 // A bearer token provider must reach the server without appearing in the log.
 const audited = new LogRecorder();
 const logged = await startTestServer({
-  environment: { NOTESAPP_LOG_LEVEL: 'info' },
+  environment: { TIDYNOTEBOOK_LOG_LEVEL: 'info' },
   logStream: audited,
 });
 configureClient(logged.baseUrl, () => Promise.resolve('bearer-token-value'));
@@ -804,7 +804,7 @@ await logged.close();
 // Fastify request serializer and the content-free request record see it.
 const resetAudit = new LogRecorder();
 const resetLogged = await startTestServer({
-  environment: { NOTESAPP_LOG_LEVEL: 'info' },
+  environment: { TIDYNOTEBOOK_LOG_LEVEL: 'info' },
   logStream: resetAudit,
 });
 
@@ -877,7 +877,7 @@ const leakingAnswers: readonly {
 for (const answer of leakingAnswers) {
   const audit = new LogRecorder();
   const rejecting = await startTestServer({
-    environment: { NOTESAPP_LOG_LEVEL: 'error' },
+    environment: { TIDYNOTEBOOK_LOG_LEVEL: 'error' },
     logStream: audit,
     handlers: (config) => ({
       ...createHandlers(config),
@@ -937,7 +937,7 @@ const rootAddresses: readonly {
 for (const address of rootAddresses) {
   const audit = new LogRecorder();
   const guarded = await startTestServer({
-    environment: { NOTESAPP_LOG_LEVEL: 'error' },
+    environment: { TIDYNOTEBOOK_LOG_LEVEL: 'error' },
     logStream: audit,
     handlers: (config) => ({
       ...createHandlers(config),

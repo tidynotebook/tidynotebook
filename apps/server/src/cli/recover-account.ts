@@ -11,6 +11,7 @@
  * free audit event.
  */
 import process from 'node:process';
+import { adoptLegacyEnvironment } from '@notesapp/core';
 import { openIdentityStore } from '@notesapp/storage-server';
 import type { ServerConfig } from '../config.ts';
 import { loadProtectedEnvironment, loadServerConfig } from '../config.ts';
@@ -101,7 +102,7 @@ export async function main(argv: readonly string[]): Promise<void> {
     throw new Error('Tidy Notebook: pass --email <address> of the account.');
   const password = await readSecret(
     {
-      fileVariable: 'NOTESAPP_RECOVERY_PASSWORD_FILE',
+      fileVariable: 'TIDYNOTEBOOK_RECOVERY_PASSWORD_FILE',
       label: 'New password for the account: ',
     },
     process.env,
@@ -115,6 +116,7 @@ export async function main(argv: readonly string[]): Promise<void> {
 }
 
 if (import.meta.main) {
+  adoptLegacyEnvironment(process.env, (line) => process.stderr.write(line));
   try {
     await main(process.argv.slice(2));
   } catch (error) {

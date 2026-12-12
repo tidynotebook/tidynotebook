@@ -621,15 +621,15 @@ await test('every pool of the server survives the end of its idle connections', 
   );
   const auth = createAuthPool(
     loadServerConfig({
-      NOTESAPP_ORIGIN: 'http://127.0.0.1',
-      NOTESAPP_DATABASE_URL: database.runtimeUrl,
-      NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-      NOTESAPP_STORAGE_ROOT: '/tmp',
-      NOTESAPP_AUTH_SECRET: 'pool-test-secret-value-0123456789abcdef',
-      NOTESAPP_LOG_LEVEL: 'silent',
-      NOTESAPP_MAX_BODY_BYTES: '1048576',
-      NOTESAPP_MAX_HEADER_BYTES: '16384',
-      NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
+      TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+      TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+      TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+      TIDYNOTEBOOK_STORAGE_ROOT: '/tmp',
+      TIDYNOTEBOOK_AUTH_SECRET: 'pool-test-secret-value-0123456789abcdef',
+      TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+      TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+      TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+      TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
     }),
   );
   try {

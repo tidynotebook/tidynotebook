@@ -11,7 +11,7 @@
  * can set up an account whose mailbox the operator cannot read.
  */
 import process from 'node:process';
-import { normalizeEmail } from '@notesapp/core';
+import { adoptLegacyEnvironment, normalizeEmail } from '@notesapp/core';
 import { openIdentityStore } from '@notesapp/storage-server';
 import type { ServerConfig } from '../config.ts';
 import { loadProtectedEnvironment, loadServerConfig } from '../config.ts';
@@ -195,6 +195,7 @@ export async function main(
 }
 
 if (import.meta.main) {
+  adoptLegacyEnvironment(process.env, (line) => process.stderr.write(line));
   try {
     await main(process.argv.slice(2));
   } catch (error) {

@@ -10,6 +10,7 @@
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
+import { adoptLegacyEnvironment } from '@notesapp/core';
 import { defaultOutput } from './build.ts';
 import { readSiteSettings } from './site.ts';
 
@@ -141,8 +142,9 @@ export async function serve(
 }
 
 if (import.meta.main) {
+  adoptLegacyEnvironment(process.env, (line) => process.stderr.write(line));
   const { base } = readSiteSettings(process.env);
-  const port = Number(process.env['NOTESAPP_DOCS_PORT'] ?? '4321');
+  const port = Number(process.env['TIDYNOTEBOOK_DOCS_PORT'] ?? '4321');
   const folder = resolve(process.argv[2] ?? defaultOutput);
   const { url } = await serve(folder, base, port);
   process.stdout.write(`Docs: serving ${folder} at ${url}\n`);

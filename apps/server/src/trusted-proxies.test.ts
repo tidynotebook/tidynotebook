@@ -44,7 +44,7 @@ await test('a value that names no address and no range stops startup', () => {
   ]) {
     const issues = issuesOf(value);
     assert.equal(issues.length, 1);
-    assert.match(String(issues[0]), /^NOTESAPP_TRUSTED_PROXIES: /);
+    assert.match(String(issues[0]), /^TIDYNOTEBOOK_TRUSTED_PROXIES: /);
   }
 });
 

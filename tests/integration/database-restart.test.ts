@@ -453,8 +453,8 @@ await test(
           replacement = await createApp(
             loadServerConfig({
               ...testEnvironment(restartRoot),
-              NOTESAPP_DATABASE_URL: atPort(direct, controlProxy.port),
-              NOTESAPP_AUTH_DATABASE_URL: withCredentials(
+              TIDYNOTEBOOK_DATABASE_URL: atPort(direct, controlProxy.port),
+              TIDYNOTEBOOK_AUTH_DATABASE_URL: withCredentials(
                 db.href,
                 authRole,
                 testAuthPassword,
@@ -741,8 +741,8 @@ await test(
     cleanup.defer(() => rm(storageRoot, { recursive: true, force: true }));
     const config = loadServerConfig({
       ...testEnvironment(storageRoot),
-      NOTESAPP_DATABASE_URL: atPort(database, proxy.port),
-      NOTESAPP_AUTH_DATABASE_URL: atPort(auth, proxy.port),
+      TIDYNOTEBOOK_DATABASE_URL: atPort(database, proxy.port),
+      TIDYNOTEBOOK_AUTH_DATABASE_URL: atPort(auth, proxy.port),
     });
     const app = await createApp(config);
     cleanup.defer(() => app.close());

@@ -179,8 +179,8 @@ function required(env, name) {
 /** @param {string} mode @param {NodeJS.ProcessEnv} env */
 export async function runBackupObjects(mode, env) {
   const storage = await openStore(
-    required(env, 'NOTESAPP_STORAGE_ROOT'),
-    env.NOTESAPP_OBJECT_STORE_CONFIG_FILE,
+    required(env, 'TIDYNOTEBOOK_STORAGE_ROOT'),
+    env.TIDYNOTEBOOK_OBJECT_STORE_CONFIG_FILE,
   );
   const { store } = storage;
   try {
@@ -188,7 +188,7 @@ export async function runBackupObjects(mode, env) {
       await storage.assertEmpty();
       return;
     }
-    const contentDir = required(env, 'NOTESAPP_CONTENT_DIR');
+    const contentDir = required(env, 'TIDYNOTEBOOK_CONTENT_DIR');
     if (mode === 'restore') {
       const manifest = record(
         JSON.parse(readFileSync(join(contentDir, 'manifest.json'), 'utf8')),
@@ -217,7 +217,7 @@ export async function runBackupObjects(mode, env) {
     }
     if (mode !== 'backup' && mode !== 'verify')
       throw new BackupObjectError('The backup storage command is invalid.');
-    const objects = referencedObjects(required(env, 'NOTESAPP_ROWS_PATH'));
+    const objects = referencedObjects(required(env, 'TIDYNOTEBOOK_ROWS_PATH'));
     for (const object of objects) {
       const bytes = await readChecked(store, object);
       if (mode === 'backup') {
@@ -234,7 +234,7 @@ export async function runBackupObjects(mode, env) {
           {
             version: 1,
             createdAt: new Date().toISOString(),
-            installationHash: required(env, 'NOTESAPP_INSTALLATION_HASH'),
+            installationHash: required(env, 'TIDYNOTEBOOK_INSTALLATION_HASH'),
             database: {
               file: 'database.sql',
               sha256: createHash('sha256').update(database).digest('hex'),

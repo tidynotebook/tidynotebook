@@ -27,12 +27,12 @@ To open the app from another device, make a file named `.env` next to
 server. Then run `docker compose up -d` again.
 
 ```bash
-NOTESAPP_ORIGIN=http://192.168.1.20:3000
+TIDYNOTEBOOK_ORIGIN=http://192.168.1.20:3000
 ```
 
-The app answers only the address in `NOTESAPP_ORIGIN`. The port is open on
+The app answers only the address in `TIDYNOTEBOOK_ORIGIN`. The port is open on
 every network interface of the host. To keep it on this host only, add
-`NOTESAPP_BIND_HOST=127.0.0.1`. Use HTTPS before you
+`TIDYNOTEBOOK_BIND_HOST=127.0.0.1`. Use HTTPS before you
 open the server to the internet. See [Set up HTTPS](#set-up-https).
 
 If the app does not start, read its log:
@@ -70,15 +70,15 @@ To invite other people, see [Accounts and invitations](accounts.md).
 Put settings in the `.env` file next to `compose.yaml`, one per line. Then run
 `docker compose up -d` to apply them.
 
-| Setting                    | Default                 | What it does                                                                 |
-| -------------------------- | ----------------------- | ---------------------------------------------------------------------------- |
-| `NOTESAPP_ORIGIN`          | `http://localhost:3000` | The address that people open. The app refuses other addresses.               |
-| `NOTESAPP_BIND_HOST`       | `0.0.0.0`               | The host address of the port. Use `127.0.0.1` to refuse other devices.       |
-| `NOTESAPP_PORT`            | `3000`                  | The port on the host.                                                        |
-| `NOTESAPP_DOMAIN`          | `localhost`             | The domain of the HTTPS proxy.                                               |
-| `NOTESAPP_TRUSTED_PROXIES` | empty                   | The proxy that the app believes. Set `uniquelocal` with the HTTPS proxy.     |
-| `NOTESAPP_SMTP_URL`        | empty                   | The mail server, for example `smtps://user:password@smtp.example.com:465`.   |
-| `NOTESAPP_MAIL_FROM`       | empty                   | The sender of each message, for example `Tidy Notebook <notes@example.com>`. |
+| Setting                        | Default                 | What it does                                                                 |
+| ------------------------------ | ----------------------- | ---------------------------------------------------------------------------- |
+| `TIDYNOTEBOOK_ORIGIN`          | `http://localhost:3000` | The address that people open. The app refuses other addresses.               |
+| `TIDYNOTEBOOK_BIND_HOST`       | `0.0.0.0`               | The host address of the port. Use `127.0.0.1` to refuse other devices.       |
+| `TIDYNOTEBOOK_PORT`            | `3000`                  | The port on the host.                                                        |
+| `TIDYNOTEBOOK_DOMAIN`          | `localhost`             | The domain of the HTTPS proxy.                                               |
+| `TIDYNOTEBOOK_TRUSTED_PROXIES` | empty                   | The proxy that the app believes. Set `uniquelocal` with the HTTPS proxy.     |
+| `TIDYNOTEBOOK_SMTP_URL`        | empty                   | The mail server, for example `smtps://user:password@smtp.example.com:465`.   |
+| `TIDYNOTEBOOK_MAIL_FROM`       | empty                   | The sender of each message, for example `Tidy Notebook <notes@example.com>`. |
 
 An administrator can also set the mail server in the app, with no setting
 here. For mail, sign-up, S3 storage and your own proxy, see
@@ -113,9 +113,9 @@ domain.
 2. Add these lines to `.env`:
 
    ```bash
-   NOTESAPP_DOMAIN=notes.example.com
-   NOTESAPP_ORIGIN=https://notes.example.com
-   NOTESAPP_TRUSTED_PROXIES=uniquelocal
+   TIDYNOTEBOOK_DOMAIN=notes.example.com
+   TIDYNOTEBOOK_ORIGIN=https://notes.example.com
+   TIDYNOTEBOOK_TRUSTED_PROXIES=uniquelocal
    ```
 
 3. Start the proxy with the app:
@@ -195,18 +195,18 @@ can move to the one-file layout. The data and the passwords stay the same.
    sudo cp -a /etc/tidynotebook/secrets data/secrets
    ```
 
-   Use the values of `NOTESAPP_DATABASE_DIR`, `NOTESAPP_STORAGE_DIR` and
-   `NOTESAPP_SECRETS_DIR` from the old `.env`.
+   Use the values of `TIDYNOTEBOOK_DATABASE_DIR`, `TIDYNOTEBOOK_STORAGE_DIR` and
+   `TIDYNOTEBOOK_SECRETS_DIR` from the old `.env`.
 
-3. Copy the settings that you changed, such as `NOTESAPP_ORIGIN`, from the old
+3. Copy the settings that you changed, such as `TIDYNOTEBOOK_ORIGIN`, from the old
    `.env` to a new `.env` in this folder. Do not copy the folder settings,
-   `NOTESAPP_IMAGE` or `COMPOSE_FILE`. For a secret file that an old Compose
+   `TIDYNOTEBOOK_IMAGE` or `COMPOSE_FILE`. For a secret file that an old Compose
    file mounted, such as `smtp_password`, set its `_FILE` setting to
-   `/secrets/<name>`, for example `NOTESAPP_SMTP_PASSWORD_FILE=/secrets/smtp_password`.
+   `/secrets/<name>`, for example `TIDYNOTEBOOK_SMTP_PASSWORD_FILE=/secrets/smtp_password`.
    An installation with `docker/compose.s3.yaml` also needs
-   `NOTESAPP_OBJECT_STORE=s3`,
-   `NOTESAPP_S3_ACCESS_KEY_ID_FILE=/secrets/s3_access_key_id` and
-   `NOTESAPP_S3_SECRET_ACCESS_KEY_FILE=/secrets/s3_secret_access_key`, because
+   `TIDYNOTEBOOK_OBJECT_STORE=s3`,
+   `TIDYNOTEBOOK_S3_ACCESS_KEY_ID_FILE=/secrets/s3_access_key_id` and
+   `TIDYNOTEBOOK_S3_SECRET_ACCESS_KEY_FILE=/secrets/s3_secret_access_key`, because
    that file set them.
 4. Download `compose.yaml` and start the server, as in
    [Start the server](#start-the-server).
@@ -217,7 +217,7 @@ MCP lets a person connect an AI assistant to their account. To turn it on, add
 the public HTTPS address of the app to `.env`, then run `docker compose up -d`:
 
 ```bash
-NOTESAPP_MCP_ORIGIN=https://notes.example.com
+TIDYNOTEBOOK_MCP_ORIGIN=https://notes.example.com
 ```
 
 Give people that address followed by `/mcp`. See

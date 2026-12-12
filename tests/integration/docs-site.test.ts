@@ -555,6 +555,14 @@ await test('the built documentation site', async (t) => {
         const text = await readFile(join(root, name), 'utf8');
         for (const match of text.matchAll(/\$\{([A-Z][A-Z0-9_]+)/g))
           interpolated.push(match[1] ?? '');
+        // An old NOTESAPP_ name is read only as the fallback of its new name.
+        for (const match of text.matchAll(/\$\{NOTESAPP_([A-Z0-9_]+)/g))
+          assert.ok(
+            text.includes(
+              `\${TIDYNOTEBOOK_${match[1] ?? ''}:-\${NOTESAPP_${match[1] ?? ''}:-`,
+            ),
+            `${name} reads NOTESAPP_${match[1] ?? ''} outside a fallback`,
+          );
       }
       const compose = [
         ...[...example.matchAll(/^([A-Z][A-Z0-9_]+)=/gm)].map(
@@ -569,6 +577,10 @@ await test('the built documentation site', async (t) => {
         ...migrationVariables,
         ...compose,
       ]);
+      for (const name of known)
+        if (name.startsWith('NOTESAPP_')) known.delete(name);
+      for (const name of page)
+        if (name.startsWith('NOTESAPP_')) page.delete(name);
       const missing = [...known].filter((name) => !page.has(name)).sort();
       assert.deepEqual(missing, []);
       const unknown = [...page].filter((name) => !known.has(name)).sort();

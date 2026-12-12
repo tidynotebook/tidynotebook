@@ -11,6 +11,7 @@
  * travels in a command argument and it is never written to standard output.
  */
 import process from 'node:process';
+import { adoptLegacyEnvironment } from '@notesapp/core';
 import {
   createDocumentService,
   openCoordination,
@@ -128,7 +129,7 @@ export async function main(argv: readonly string[]): Promise<void> {
     );
   const password = await readSecret(
     {
-      fileVariable: 'NOTESAPP_BOOTSTRAP_PASSWORD_FILE',
+      fileVariable: 'TIDYNOTEBOOK_BOOTSTRAP_PASSWORD_FILE',
       label: 'Password for the first account: ',
     },
     process.env,
@@ -144,6 +145,7 @@ export async function main(argv: readonly string[]): Promise<void> {
 }
 
 if (import.meta.main) {
+  adoptLegacyEnvironment(process.env, (line) => process.stderr.write(line));
   try {
     await main(process.argv.slice(2));
   } catch (error) {

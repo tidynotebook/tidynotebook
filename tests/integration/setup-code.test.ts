@@ -31,17 +31,17 @@ const rateLimitMax = 10;
 const database = await createDisposableDatabase();
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-setup-code-test-'));
 const config = loadServerConfig({
-  NOTESAPP_ORIGIN: 'http://127.0.0.1',
-  NOTESAPP_DATABASE_URL: database.runtimeUrl,
-  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-  NOTESAPP_STORAGE_ROOT: storageRoot,
-  NOTESAPP_AUTH_SECRET: 'setup-code-test-secret-value-0123456789',
-  NOTESAPP_LOG_LEVEL: 'debug',
-  NOTESAPP_MAX_BODY_BYTES: '8388608',
-  NOTESAPP_MAX_HEADER_BYTES: '16384',
-  NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-  NOTESAPP_RATE_LIMIT_MAX: String(rateLimitMax),
-  NOTESAPP_SETUP_CODE: setupCode,
+  TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+  TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+  TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+  TIDYNOTEBOOK_AUTH_SECRET: 'setup-code-test-secret-value-0123456789',
+  TIDYNOTEBOOK_LOG_LEVEL: 'debug',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '8388608',
+  TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+  TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+  TIDYNOTEBOOK_RATE_LIMIT_MAX: String(rateLimitMax),
+  TIDYNOTEBOOK_SETUP_CODE: setupCode,
 });
 const printed: string[] = [];
 const log = new LogRecorder();

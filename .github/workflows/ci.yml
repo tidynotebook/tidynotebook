@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NOTESAPP_COVERAGE: 'off'
+  TIDYNOTEBOOK_COVERAGE: 'off'
 
 jobs:
   scope:
@@ -160,9 +160,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      NOTESAPP_ORIGIN: https://notes.example.com
-      NOTESAPP_BIND_HOST: 127.0.0.1
-      NOTESAPP_PORT: '3000'
+      TIDYNOTEBOOK_ORIGIN: https://notes.example.com
+      TIDYNOTEBOOK_BIND_HOST: 127.0.0.1
+      TIDYNOTEBOOK_PORT: '3000'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -179,9 +179,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      NOTESAPP_ORIGIN: https://notes.example.com
-      NOTESAPP_BIND_HOST: 127.0.0.1
-      NOTESAPP_PORT: '3000'
+      TIDYNOTEBOOK_ORIGIN: https://notes.example.com
+      TIDYNOTEBOOK_BIND_HOST: 127.0.0.1
+      TIDYNOTEBOOK_PORT: '3000'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -284,7 +284,7 @@ jobs:
       - run: pnpm perf:service
       - name: Measure unit and integration coverage
         env:
-          NOTESAPP_COVERAGE: 'on'
+          TIDYNOTEBOOK_COVERAGE: 'on'
         run: |
           pnpm test:unit:run
           node tools/run-tests.mjs integration

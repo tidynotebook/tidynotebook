@@ -12,8 +12,11 @@
 # docker-compose.yml. No value is printed.
 set -eu
 
+. "$(dirname "$0")/legacy-environment.sh"
+adopt_legacy_environment
+
 secrets=/secrets
-storage="${NOTESAPP_STORAGE_ROOT:-/var/lib/notesapp}"
+storage="${TIDYNOTEBOOK_STORAGE_ROOT:-/var/lib/notesapp}"
 database="${POSTGRES_DB:-tidynotebook}"
 app_uid=10001
 # The postgres user of the official Debian PostgreSQL image. PostgreSQL reads

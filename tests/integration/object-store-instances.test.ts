@@ -110,15 +110,15 @@ function environment(
   store: Readonly<Record<string, string>>,
 ): Record<string, string> {
   return {
-    NOTESAPP_ORIGIN: 'http://127.0.0.1',
-    NOTESAPP_DATABASE_URL: database.runtimeUrl,
-    NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-    NOTESAPP_STORAGE_ROOT: storageRoot,
-    NOTESAPP_AUTH_SECRET: 'object-store-instances-secret-0123456789',
-    NOTESAPP_LOG_LEVEL: 'silent',
-    NOTESAPP_MAX_BODY_BYTES: '1048576',
-    NOTESAPP_MAX_HEADER_BYTES: '16384',
-    NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
+    TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+    TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+    TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+    TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+    TIDYNOTEBOOK_AUTH_SECRET: 'object-store-instances-secret-0123456789',
+    TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+    TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
     ...store,
   };
 }
@@ -453,7 +453,7 @@ async function testPair(pair: {
       pair.kind === 'filesystem' ? sharedRoot : await folder('rollout');
     const storeEnv = pair.kind === 's3' ? bucket.environment : {};
     const legacy = await instance(
-      environment(root, { ...storeEnv, NOTESAPP_ARCHIVE_INTAKE_V2: 'off' }),
+      environment(root, { ...storeEnv, TIDYNOTEBOOK_ARCHIVE_INTAKE_V2: 'off' }),
     );
     t.after(() => legacy.app.close());
     const workspaceId = await newWorkspace(
@@ -857,8 +857,8 @@ await test(
     const target = await instance(
       environment(await folder('s3-shutdown'), {
         ...bucket.environment,
-        NOTESAPP_S3_ENDPOINT: `http://127.0.0.1:${String(address.port)}`,
-        NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP: 'on',
+        TIDYNOTEBOOK_S3_ENDPOINT: `http://127.0.0.1:${String(address.port)}`,
+        TIDYNOTEBOOK_ARCHIVE_INACTIVITY_CLEANUP: 'on',
       }),
     );
     intervalMock.mock.restore();
@@ -938,7 +938,7 @@ await test('a legacy completion refusal aborts multipart storage before deleting
   const target = await instance(
     environment(await folder('legacy-refusal'), {
       ...bucket.environment,
-      NOTESAPP_ARCHIVE_INTAKE_V2: 'off',
+      TIDYNOTEBOOK_ARCHIVE_INTAKE_V2: 'off',
     }),
   );
   t.after(() => target.app.close());
@@ -1480,8 +1480,8 @@ await test('a deleted workspace scan resumes for a former member and keeps other
   assert.equal((await bucket.uploadsOf(kept)).length, 1);
 });
 
-// Set NOTESAPP_TEST_ROLLOUT_NETWORK to the network of the local Compose test stack.
-const rolloutNetwork = process.env.NOTESAPP_TEST_ROLLOUT_NETWORK;
+// Set TIDYNOTEBOOK_TEST_ROLLOUT_NETWORK to the network of the local Compose test stack.
+const rolloutNetwork = process.env.TIDYNOTEBOOK_TEST_ROLLOUT_NETWORK;
 await test(
   'the v0.35.10 image serves archive requests on the current schema',
   {
@@ -1505,10 +1505,10 @@ await test(
     };
     const env = environment('/var/lib/notesapp', {
       ...bucket.environment,
-      NOTESAPP_S3_ENDPOINT: 'http://minio:9000',
-      NOTESAPP_DATABASE_URL: inDocker(database.runtimeUrl),
-      NOTESAPP_AUTH_DATABASE_URL: inDocker(database.authUrl),
-      NOTESAPP_ARCHIVE_INTAKE_V2: 'off',
+      TIDYNOTEBOOK_S3_ENDPOINT: 'http://minio:9000',
+      TIDYNOTEBOOK_DATABASE_URL: inDocker(database.runtimeUrl),
+      TIDYNOTEBOOK_AUTH_DATABASE_URL: inDocker(database.authUrl),
+      TIDYNOTEBOOK_ARCHIVE_INTAKE_V2: 'off',
     });
     t.after(() =>
       docker('docker', ['rm', '-f', container], { timeout: 10_000 }).catch(

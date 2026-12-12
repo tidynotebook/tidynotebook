@@ -62,22 +62,22 @@ await test('an operator secret that is too short stops the start and names its v
   const tokenFile = join(directory, 'operator_token');
   await writeFile(tokenFile, `${secret}\n`);
   const result = await runToEnd({
-    NOTESAPP_ORIGIN: 'http://127.0.0.1',
-    NOTESAPP_HOST: '127.0.0.1',
-    NOTESAPP_PORT: '1',
-    NOTESAPP_DATABASE_URL: database.runtimeUrl,
-    NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-    NOTESAPP_STORAGE_ROOT: directory,
-    NOTESAPP_AUTH_SECRET: 'start-refusal-test-secret-0123456789ab',
-    NOTESAPP_LOG_LEVEL: 'silent',
-    NOTESAPP_MAX_BODY_BYTES: '1048576',
-    NOTESAPP_MAX_HEADER_BYTES: '16384',
-    NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-    NOTESAPP_OPERATOR_TOKEN_FILE: tokenFile,
+    TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+    TIDYNOTEBOOK_HOST: '127.0.0.1',
+    TIDYNOTEBOOK_PORT: '1',
+    TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+    TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+    TIDYNOTEBOOK_STORAGE_ROOT: directory,
+    TIDYNOTEBOOK_AUTH_SECRET: 'start-refusal-test-secret-0123456789ab',
+    TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+    TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+    TIDYNOTEBOOK_OPERATOR_TOKEN_FILE: tokenFile,
   });
   assert.equal(result.code, 1, result.output);
   assert.match(result.output, /Tidy Notebook: configuration error:/);
-  assert.match(result.output, /NOTESAPP_OPERATOR_TOKEN_FILE/);
+  assert.match(result.output, /TIDYNOTEBOOK_OPERATOR_TOKEN_FILE/);
   assert.doesNotMatch(
     result.output,
     /could not start/,

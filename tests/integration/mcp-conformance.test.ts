@@ -110,12 +110,12 @@ await test(
     const root = await mkdtemp(join(tmpdir(), 'notesapp-mcp-conformance-'));
     const initial = loadServerConfig({
       ...testEnvironment(root),
-      NOTESAPP_DATABASE_URL: database.runtimeUrl,
-      NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-      NOTESAPP_MCP_ORIGIN: 'http://127.0.0.1',
-      NOTESAPP_BREACH_CHECK: 'off',
-      NOTESAPP_MAX_BODY_BYTES: '1048576',
-      NOTESAPP_RATE_LIMIT_MAX: '2000',
+      TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+      TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+      TIDYNOTEBOOK_MCP_ORIGIN: 'http://127.0.0.1',
+      TIDYNOTEBOOK_BREACH_CHECK: 'off',
+      TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+      TIDYNOTEBOOK_RATE_LIMIT_MAX: '2000',
     });
     const served = [...initial.servedOrigins];
     const config = { ...initial, servedOrigins: served };

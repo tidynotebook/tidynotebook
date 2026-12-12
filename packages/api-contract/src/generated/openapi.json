@@ -5107,7 +5107,7 @@
                     "errorReports": {
                       "type": "boolean",
                       "readOnly": true,
-                      "description": "Whether the browser sends its error reports to this server in `errors` ingest batches. It is true only when the operator set `NOTESAPP_SENTRY_WEB_DSN`."
+                      "description": "Whether the browser sends its error reports to this server in `errors` ingest batches. It is true only when the operator set `TIDYNOTEBOOK_SENTRY_WEB_DSN`."
                     }
                   }
                 }
@@ -10187,7 +10187,7 @@
       "operatorToken": {
         "type": "http",
         "scheme": "bearer",
-        "description": "The one secret of the operator of the installation, from NOTESAPP_OPERATOR_TOKEN or from the file that NOTESAPP_OPERATOR_TOKEN_FILE names (records 0190 and 0207). A service of the operator sends it on each operator operation. The server compares it in constant time, and the attempt counters bound the failures. With no secret, every operator operation answers 404 with the code operator_off."
+        "description": "The one secret of the operator of the installation, from TIDYNOTEBOOK_OPERATOR_TOKEN or from the file that TIDYNOTEBOOK_OPERATOR_TOKEN_FILE names (records 0190 and 0207). A service of the operator sends it on each operator operation. The server compares it in constant time, and the attempt counters bound the failures. With no secret, every operator operation answers 404 with the code operator_off."
       }
     },
     "parameters": {

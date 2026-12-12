@@ -1,8 +1,8 @@
 # TLS front of one Tidy Notebook installation.
 #
 # The `tls` profile of `docker-compose.yml` starts this file. Caddy answers the
-# domain in NOTESAPP_DOMAIN and the domain of published pages in
-# NOTESAPP_PUBLISHED_DOMAIN, gets a certificate for each on its own, and sends
+# domain in TIDYNOTEBOOK_DOMAIN and the domain of published pages in
+# TIDYNOTEBOOK_PUBLISHED_DOMAIN, gets a certificate for each on its own, and sends
 # every request to the application container. The application decides what
 # each host serves: the published host serves published pages and nothing
 # else.
@@ -11,17 +11,17 @@
 # X-Forwarded-Proto and X-Forwarded-Host. The application answers the host name
 # of each origin it serves, so the Host header must stay as the browser wrote
 # it. The application believes the forwarded headers only when
-# NOTESAPP_TRUSTED_PROXIES names this proxy. See docs/guide/operations.md.
+# TIDYNOTEBOOK_TRUSTED_PROXIES names this proxy. See docs/guide/operations.md.
 #
 # No timeout is written here. The application bounds the whole request with
-# NOTESAPP_REQUEST_TIMEOUT_MS and the gap in an upload body with
-# NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS, and one place for those bounds is enough.
+# TIDYNOTEBOOK_REQUEST_TIMEOUT_MS and the gap in an upload body with
+# TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS, and one place for those bounds is enough.
 {
 	# The administration endpoint serves nothing that this installation needs.
 	admin off
 }
 
-{$NOTESAPP_DOMAIN}, {$NOTESAPP_PUBLISHED_DOMAIN} {
+{$TIDYNOTEBOOK_DOMAIN}, {$TIDYNOTEBOOK_PUBLISHED_DOMAIN} {
 	encode zstd gzip
 
 	# The container port of the application service. The published port of the

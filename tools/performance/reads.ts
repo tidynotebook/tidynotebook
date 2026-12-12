@@ -209,20 +209,20 @@ try {
   const port = 8000 + Math.floor(Math.random() * 1000);
   const baseUrl = `http://127.0.0.1:${String(port)}`;
   const environment = {
-    NOTESAPP_ORIGIN: baseUrl,
-    NOTESAPP_HOST: '127.0.0.1',
-    NOTESAPP_PORT: String(port),
-    NOTESAPP_DATABASE_URL: runtimeUrl,
-    NOTESAPP_AUTH_DATABASE_URL: authUrl,
-    NOTESAPP_STORAGE_ROOT: storageRoot,
-    NOTESAPP_AUTH_SECRET: randomBytes(32).toString('base64url'),
-    NOTESAPP_LOG_LEVEL: 'warn',
-    NOTESAPP_MAX_BODY_BYTES: '1048576',
-    NOTESAPP_MAX_HEADER_BYTES: '16384',
-    NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-    NOTESAPP_RATE_LIMIT_MAX: '1000000',
-    NOTESAPP_BREACH_CHECK: 'off',
-    NOTESAPP_SHUTDOWN_GRACE_MS: '0',
+    TIDYNOTEBOOK_ORIGIN: baseUrl,
+    TIDYNOTEBOOK_HOST: '127.0.0.1',
+    TIDYNOTEBOOK_PORT: String(port),
+    TIDYNOTEBOOK_DATABASE_URL: runtimeUrl,
+    TIDYNOTEBOOK_AUTH_DATABASE_URL: authUrl,
+    TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+    TIDYNOTEBOOK_AUTH_SECRET: randomBytes(32).toString('base64url'),
+    TIDYNOTEBOOK_LOG_LEVEL: 'warn',
+    TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+    TIDYNOTEBOOK_RATE_LIMIT_MAX: '1000000',
+    TIDYNOTEBOOK_BREACH_CHECK: 'off',
+    TIDYNOTEBOOK_SHUTDOWN_GRACE_MS: '0',
   };
   const config = loadServerConfig(environment);
   await bootstrapOwner({
@@ -236,7 +236,7 @@ try {
       env: {
         ...Object.fromEntries(
           Object.entries(process.env).filter(
-            ([key]) => !key.startsWith('NOTESAPP_'),
+            ([key]) => !/^(TIDYNOTEBOOK|NOTESAPP)_/.test(key),
           ),
         ),
         ...environment,

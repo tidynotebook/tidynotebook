@@ -38,12 +38,12 @@ docker buildx imagetools inspect ghcr.io/tidynotebook/tidynotebook:0.38.23
 digest=sha256:<hex>
 gh attestation verify "oci://ghcr.io/tidynotebook/tidynotebook@$digest" \
   --repo tidynotebook/tidynotebook &&
-  echo "NOTESAPP_IMAGE=ghcr.io/tidynotebook/tidynotebook:0.38.23@$digest" >> .env &&
+  echo "TIDYNOTEBOOK_IMAGE=ghcr.io/tidynotebook/tidynotebook:0.38.23@$digest" >> .env &&
   docker compose up -d
 ```
 
 Set `digest` to the `Digest` value of the first command, which starts with
 `sha256:`. When the check fails, `.env` does not change. Remove the
-`NOTESAPP_IMAGE` line before an upgrade, or name the digest of the new release.
+`TIDYNOTEBOOK_IMAGE` line before an upgrade, or name the digest of the new release.
 
 The image lists its sources and licenses in `/app/licenses`.

@@ -63,9 +63,9 @@ validate_backup_identity
 if [[ -n "$OBJECT_STORE_CONFIG_FILE" ]]; then
   protected_file "$OBJECT_STORE_CONFIG_FILE" '--object-store-config-file'
 fi
-export NOTESAPP_OBJECT_STORE_CONFIG_FILE="$OBJECT_STORE_CONFIG_FILE"
+export TIDYNOTEBOOK_OBJECT_STORE_CONFIG_FILE="$OBJECT_STORE_CONFIG_FILE"
 DATABASE_URL="$(<"$DATABASE_URL_FILE")"
-export NOTESAPP_OPS_DATABASE_URL="$DATABASE_URL"
+export TIDYNOTEBOOK_OPS_DATABASE_URL="$DATABASE_URL"
 
 if [[ -d "$STORAGE_ROOT" ]] && find "$STORAGE_ROOT" -mindepth 1 -print -quit | grep -q .; then
   fail 'the target storage root is not empty.'
@@ -73,7 +73,7 @@ fi
 
 container_url() {
   node --input-type=module -e "
-    const value = new URL(process.env.NOTESAPP_OPS_DATABASE_URL);
+    const value = new URL(process.env.TIDYNOTEBOOK_OPS_DATABASE_URL);
     value.hostname = '127.0.0.1';
     value.port = '5432';
     process.stdout.write(value.toString());
@@ -103,7 +103,7 @@ restore_database() {
   fi
 }
 
-NOTESAPP_STORAGE_ROOT="$STORAGE_ROOT" node "$OBJECTS_TOOL" empty
+TIDYNOTEBOOK_STORAGE_ROOT="$STORAGE_ROOT" node "$OBJECTS_TOOL" empty
 
 has_workspace_table="$(run_psql --tuples-only --no-align --command="SELECT to_regclass('public.workspaces') IS NOT NULL")"
 if [[ "$has_workspace_table" == 't' ]]; then
@@ -124,8 +124,8 @@ tar --no-same-owner --no-same-permissions -C "$TEMP_DIR" -xf "$TEMP_DIR/backup.t
 
 restore_database >/dev/null
 mkdir -p "$STORAGE_ROOT"
-NOTESAPP_STORAGE_ROOT="$STORAGE_ROOT" \
-NOTESAPP_CONTENT_DIR="$TEMP_DIR" \
+TIDYNOTEBOOK_STORAGE_ROOT="$STORAGE_ROOT" \
+TIDYNOTEBOOK_CONTENT_DIR="$TEMP_DIR" \
 node "$OBJECTS_TOOL" restore
 
 run_psql --tuples-only --no-align --field-separator=$'\t' --command="
@@ -137,9 +137,9 @@ run_psql --tuples-only --no-align --field-separator=$'\t' --command="
   ORDER BY ao.workspace_id::text, ao.digest
 " > "$TEMP_DIR/restored.tsv"
 
-NOTESAPP_STORAGE_ROOT="$STORAGE_ROOT" \
-NOTESAPP_ROWS_PATH="$TEMP_DIR/restored.tsv" \
-NOTESAPP_CONTENT_DIR="$TEMP_DIR" \
+TIDYNOTEBOOK_STORAGE_ROOT="$STORAGE_ROOT" \
+TIDYNOTEBOOK_ROWS_PATH="$TEMP_DIR/restored.tsv" \
+TIDYNOTEBOOK_CONTENT_DIR="$TEMP_DIR" \
 node "$OBJECTS_TOOL" verify
 
 printf 'Restoration completed successfully from %s\n' "$BACKUP_FILE"

@@ -37,17 +37,17 @@ function responseOf(response: Response | undefined): Response {
 const database = await createDisposableDatabase();
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-shared-limits-'));
 const config = loadServerConfig({
-  NOTESAPP_ORIGIN: 'http://127.0.0.1',
-  NOTESAPP_DATABASE_URL: database.runtimeUrl,
-  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-  NOTESAPP_STORAGE_ROOT: storageRoot,
-  NOTESAPP_AUTH_SECRET: 'shared-limits-test-secret-0123456789ab',
-  NOTESAPP_LOG_LEVEL: 'silent',
-  NOTESAPP_MAX_BODY_BYTES: '1048576',
-  NOTESAPP_MAX_HEADER_BYTES: '16384',
-  NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-  NOTESAPP_RATE_LIMIT_WINDOW_S: '60',
-  NOTESAPP_RATE_LIMIT_MAX: '2',
+  TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+  TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+  TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+  TIDYNOTEBOOK_AUTH_SECRET: 'shared-limits-test-secret-0123456789ab',
+  TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+  TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+  TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+  TIDYNOTEBOOK_RATE_LIMIT_WINDOW_S: '60',
+  TIDYNOTEBOOK_RATE_LIMIT_MAX: '2',
 });
 
 /** One listening instance and the base address that reaches it. */

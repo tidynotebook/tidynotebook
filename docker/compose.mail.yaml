@@ -10,22 +10,22 @@
 #
 # Set the host, the port, the security mode, the user name and the sender in
 # `.env`. Each value is written as it is, with no percent encoding. The
-# password is a secret: write it to `smtp_password` in NOTESAPP_SECRETS_DIR
+# password is a secret: write it to `smtp_password` in TIDYNOTEBOOK_SECRETS_DIR
 # with mode 0600 and owner uid 10001. An installation that keeps one SMTP URL,
 # or a relay with no sign-in such as `smtp://relay.internal:25`, uses
 # docker/compose.mail-url.yaml instead. See docs/guide/operations.md.
 services:
   app:
     environment:
-      NOTESAPP_SMTP_HOST: ${NOTESAPP_SMTP_HOST:?Set NOTESAPP_SMTP_HOST in .env. It names the host of the mail server, for example smtp.example.com. An installation that keeps one SMTP URL uses docker/compose.mail-url.yaml instead.}
-      NOTESAPP_SMTP_PORT: ${NOTESAPP_SMTP_PORT:?Set NOTESAPP_SMTP_PORT in .env, for example 465 or 587.}
-      NOTESAPP_SMTP_SECURITY: ${NOTESAPP_SMTP_SECURITY:?Set NOTESAPP_SMTP_SECURITY in .env to tls, starttls or none.}
-      NOTESAPP_SMTP_USERNAME: ${NOTESAPP_SMTP_USERNAME:?Set NOTESAPP_SMTP_USERNAME in .env. It is the user name that signs in to the mail server.}
-      NOTESAPP_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
-      NOTESAPP_MAIL_FROM: ${NOTESAPP_MAIL_FROM:?Set NOTESAPP_MAIL_FROM in .env. It names the sender of every message, for example Tidy Notebook <no-reply@notes.example.com>.}
+      TIDYNOTEBOOK_SMTP_HOST: ${TIDYNOTEBOOK_SMTP_HOST:?Set TIDYNOTEBOOK_SMTP_HOST in .env. It names the host of the mail server, for example smtp.example.com. An installation that keeps one SMTP URL uses docker/compose.mail-url.yaml instead. Rename an old NOTESAPP_SMTP_HOST line of .env to this name.}
+      TIDYNOTEBOOK_SMTP_PORT: ${TIDYNOTEBOOK_SMTP_PORT:?Set TIDYNOTEBOOK_SMTP_PORT in .env, for example 465 or 587. Rename an old NOTESAPP_SMTP_PORT line of .env to this name.}
+      TIDYNOTEBOOK_SMTP_SECURITY: ${TIDYNOTEBOOK_SMTP_SECURITY:?Set TIDYNOTEBOOK_SMTP_SECURITY in .env to tls, starttls or none. Rename an old NOTESAPP_SMTP_SECURITY line of .env to this name.}
+      TIDYNOTEBOOK_SMTP_USERNAME: ${TIDYNOTEBOOK_SMTP_USERNAME:?Set TIDYNOTEBOOK_SMTP_USERNAME in .env. It is the user name that signs in to the mail server. Rename an old NOTESAPP_SMTP_USERNAME line of .env to this name.}
+      TIDYNOTEBOOK_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+      TIDYNOTEBOOK_MAIL_FROM: ${TIDYNOTEBOOK_MAIL_FROM:?Set TIDYNOTEBOOK_MAIL_FROM in .env. It names the sender of every message, for example Tidy Notebook <no-reply@notes.example.com>. Rename an old NOTESAPP_MAIL_FROM line of .env to this name.}
     secrets:
       - smtp_password
 
 secrets:
   smtp_password:
-    file: ${NOTESAPP_SECRETS_DIR:?Set NOTESAPP_SECRETS_DIR in .env. It names the host directory that holds the secrets, and it belongs outside this checkout.}/smtp_password
+    file: ${TIDYNOTEBOOK_SECRETS_DIR:?Set TIDYNOTEBOOK_SECRETS_DIR in .env. It names the host directory that holds the secrets, and it belongs outside this checkout. Rename an old NOTESAPP_SECRETS_DIR line of .env to this name.}/smtp_password

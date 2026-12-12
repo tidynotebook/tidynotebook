@@ -2,7 +2,7 @@
  * One decider of the client address, over a real listening server.
  *
  * A forwarded header is a claim of the caller. The server believes it only
- * when `NOTESAPP_TRUSTED_PROXIES` names the sender, and every part of the
+ * when `TIDYNOTEBOOK_TRUSTED_PROXIES` names the sender, and every part of the
  * server then reads that one answer. See
  * [decision 0043](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0043-one-decider-of-the-client-address.md).
  */
@@ -35,9 +35,11 @@ async function startWithTrust(trusted?: string): Promise<{
   const addresses: string[] = [];
   const server = await startTestServer({
     environment: {
-      NOTESAPP_RATE_LIMIT_WINDOW_S: '60',
-      NOTESAPP_RATE_LIMIT_MAX: '2',
-      ...(trusted === undefined ? {} : { NOTESAPP_TRUSTED_PROXIES: trusted }),
+      TIDYNOTEBOOK_RATE_LIMIT_WINDOW_S: '60',
+      TIDYNOTEBOOK_RATE_LIMIT_MAX: '2',
+      ...(trusted === undefined
+        ? {}
+        : { TIDYNOTEBOOK_TRUSTED_PROXIES: trusted }),
     },
     // The hook reads the same field that the attempt limit keys on, so the
     // test observes the answer of the server and not a copy of it.
@@ -127,17 +129,17 @@ await test('the identity routes count one client for a forged header', async () 
   const database = await createDisposableDatabase();
   const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-proxy-trust-'));
   const config = loadServerConfig({
-    NOTESAPP_ORIGIN: 'http://127.0.0.1',
-    NOTESAPP_DATABASE_URL: database.runtimeUrl,
-    NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-    NOTESAPP_STORAGE_ROOT: storageRoot,
-    NOTESAPP_AUTH_SECRET: 'proxy-trust-test-secret-value-0123456789',
-    NOTESAPP_LOG_LEVEL: 'silent',
-    NOTESAPP_MAX_BODY_BYTES: '1048576',
-    NOTESAPP_MAX_HEADER_BYTES: '16384',
-    NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-    NOTESAPP_RATE_LIMIT_WINDOW_S: '60',
-    NOTESAPP_RATE_LIMIT_MAX: '2',
+    TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+    TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+    TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+    TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+    TIDYNOTEBOOK_AUTH_SECRET: 'proxy-trust-test-secret-value-0123456789',
+    TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+    TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+    TIDYNOTEBOOK_RATE_LIMIT_WINDOW_S: '60',
+    TIDYNOTEBOOK_RATE_LIMIT_MAX: '2',
   });
   const app = await createApp(config);
   try {

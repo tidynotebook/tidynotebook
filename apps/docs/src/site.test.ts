@@ -9,11 +9,11 @@ await test('an empty environment serves the site at the root', () => {
 await test('a base gains its two slashes once', () => {
   for (const value of ['notesapp', '/notesapp', '/notesapp/', ' notesapp/ '])
     assert.equal(
-      readSiteSettings({ NOTESAPP_DOCS_BASE: value }).base,
+      readSiteSettings({ TIDYNOTEBOOK_DOCS_BASE: value }).base,
       '/notesapp/',
     );
   assert.equal(
-    readSiteSettings({ NOTESAPP_DOCS_BASE: '/docs/notesapp' }).base,
+    readSiteSettings({ TIDYNOTEBOOK_DOCS_BASE: '/docs/notesapp' }).base,
     '/docs/notesapp/',
   );
 });
@@ -21,19 +21,20 @@ await test('a base gains its two slashes once', () => {
 await test('a base that leaves its folder or holds a query is refused', () => {
   for (const value of ['/../etc/', '/a?b/', '/a b/', '/./'])
     assert.throws(
-      () => readSiteSettings({ NOTESAPP_DOCS_BASE: value }),
-      /NOTESAPP_DOCS_BASE must be a path/,
+      () => readSiteSettings({ TIDYNOTEBOOK_DOCS_BASE: value }),
+      /TIDYNOTEBOOK_DOCS_BASE must be a path/,
     );
 });
 
 await test('an origin is https, or http on the loopback host', () => {
   assert.equal(
-    readSiteSettings({ NOTESAPP_DOCS_ORIGIN: 'https://docs.example.test' })
+    readSiteSettings({ TIDYNOTEBOOK_DOCS_ORIGIN: 'https://docs.example.test' })
       .origin,
     'https://docs.example.test',
   );
   assert.equal(
-    readSiteSettings({ NOTESAPP_DOCS_ORIGIN: 'http://localhost:4321/' }).origin,
+    readSiteSettings({ TIDYNOTEBOOK_DOCS_ORIGIN: 'http://localhost:4321/' })
+      .origin,
     'http://localhost:4321',
   );
   for (const value of [
@@ -44,8 +45,8 @@ await test('an origin is https, or http on the loopback host', () => {
     'https://user@docs.example.com',
   ])
     assert.throws(
-      () => readSiteSettings({ NOTESAPP_DOCS_ORIGIN: value }),
-      /NOTESAPP_DOCS_ORIGIN must be/,
+      () => readSiteSettings({ TIDYNOTEBOOK_DOCS_ORIGIN: value }),
+      /TIDYNOTEBOOK_DOCS_ORIGIN must be/,
     );
 });
 

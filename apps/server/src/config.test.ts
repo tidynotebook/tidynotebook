@@ -22,16 +22,17 @@ import {
 import { sentryVariables } from './telemetry/settings.ts';
 
 const valid: Record<string, string> = {
-  NOTESAPP_ORIGIN: 'http://127.0.0.1',
-  NOTESAPP_DATABASE_URL: 'postgres://notesapp:notesapp@127.0.0.1:5432/notesapp',
-  NOTESAPP_AUTH_DATABASE_URL:
+  TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+  TIDYNOTEBOOK_DATABASE_URL:
+    'postgres://notesapp:notesapp@127.0.0.1:5432/notesapp',
+  TIDYNOTEBOOK_AUTH_DATABASE_URL:
     'postgres://notesapp_auth:notesapp_auth@127.0.0.1:5432/notesapp',
-  NOTESAPP_STORAGE_ROOT: '/var/lib/notesapp',
-  NOTESAPP_AUTH_SECRET: 'test-secret-value-for-integration-checks',
-  NOTESAPP_LOG_LEVEL: 'warn',
-  NOTESAPP_MAX_BODY_BYTES: '1048576',
-  NOTESAPP_MAX_HEADER_BYTES: '16384',
-  NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
+  TIDYNOTEBOOK_STORAGE_ROOT: '/var/lib/notesapp',
+  TIDYNOTEBOOK_AUTH_SECRET: 'test-secret-value-for-integration-checks',
+  TIDYNOTEBOOK_LOG_LEVEL: 'warn',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+  TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+  TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
 };
 
 /** @param overrides values that replace or remove an entry. */
@@ -84,9 +85,9 @@ await test('the public route rate limit is explicit and configurable', () => {
   assert.deepEqual(
     loadServerConfig(
       environment({
-        NOTESAPP_RATE_LIMIT_WINDOW_S: '30',
-        NOTESAPP_RATE_LIMIT_MAX: '8',
-        NOTESAPP_INGEST_RATE_LIMIT_MAX: '12',
+        TIDYNOTEBOOK_RATE_LIMIT_WINDOW_S: '30',
+        TIDYNOTEBOOK_RATE_LIMIT_MAX: '8',
+        TIDYNOTEBOOK_INGEST_RATE_LIMIT_MAX: '12',
       }),
     ).rateLimit,
     {
@@ -107,15 +108,15 @@ await test('the public route rate limit is explicit and configurable', () => {
 await test('each route limit is configurable and keeps the shared one when unset', () => {
   const { routes } = loadServerConfig(
     environment({
-      NOTESAPP_RATE_LIMIT_WINDOW_S: '30',
-      NOTESAPP_RATE_LIMIT_MAX: '8',
-      NOTESAPP_SIGNUP_RATE_LIMIT_MAX: '5',
-      NOTESAPP_SIGNUP_RATE_LIMIT_WINDOW_S: '3600',
-      NOTESAPP_SIGNIN_RATE_LIMIT_MAX: '10',
-      NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_MAX: '6',
-      NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S: '900',
-      NOTESAPP_PASSWORD_RESET_RATE_LIMIT_WINDOW_S: '600',
-      NOTESAPP_ADDRESS_MAIL_LIMIT_MAX: '2',
+      TIDYNOTEBOOK_RATE_LIMIT_WINDOW_S: '30',
+      TIDYNOTEBOOK_RATE_LIMIT_MAX: '8',
+      TIDYNOTEBOOK_SIGNUP_RATE_LIMIT_MAX: '5',
+      TIDYNOTEBOOK_SIGNUP_RATE_LIMIT_WINDOW_S: '3600',
+      TIDYNOTEBOOK_SIGNIN_RATE_LIMIT_MAX: '10',
+      TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_MAX: '6',
+      TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S: '900',
+      TIDYNOTEBOOK_PASSWORD_RESET_RATE_LIMIT_WINDOW_S: '600',
+      TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_MAX: '2',
     }),
   ).rateLimit;
   assert.deepEqual(routes, {
@@ -128,31 +129,33 @@ await test('each route limit is configurable and keeps the shared one when unset
   // A window alone does not turn on the account limit of a sign-in.
   assert.equal(
     loadServerConfig(
-      environment({ NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S: '900' }),
+      environment({ TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S: '900' }),
     ).rateLimit.routes.signInAccount,
     null,
   );
   assert.throws(
     () =>
-      loadServerConfig(environment({ NOTESAPP_SIGNIN_RATE_LIMIT_MAX: '0' })),
+      loadServerConfig(
+        environment({ TIDYNOTEBOOK_SIGNIN_RATE_LIMIT_MAX: '0' }),
+      ),
     ConfigError,
   );
 });
 
 await test('a named analytics sink that is not complete stops startup', () => {
   assert.throws(
-    () => loadServerConfig(environment({ NOTESAPP_ANALYTICS: 'posthog' })),
+    () => loadServerConfig(environment({ TIDYNOTEBOOK_ANALYTICS: 'posthog' })),
     (error) =>
       error instanceof ConfigError &&
       error.issues.some((issue) =>
-        issue.startsWith('NOTESAPP_ANALYTICS_ID_KEY:'),
+        issue.startsWith('TIDYNOTEBOOK_ANALYTICS_ID_KEY:'),
       ),
   );
   assert.deepEqual(
     loadServerConfig(
       environment({
-        NOTESAPP_ANALYTICS: 'log',
-        NOTESAPP_ANALYTICS_ID_KEY: 'x'.repeat(32),
+        TIDYNOTEBOOK_ANALYTICS: 'log',
+        TIDYNOTEBOOK_ANALYTICS_ID_KEY: 'x'.repeat(32),
       }),
     ).analytics,
     {
@@ -168,13 +171,13 @@ await test('the identity connection must use its own role', () => {
     () =>
       loadServerConfig(
         environment({
-          NOTESAPP_AUTH_DATABASE_URL: valid.NOTESAPP_DATABASE_URL,
+          TIDYNOTEBOOK_AUTH_DATABASE_URL: valid.TIDYNOTEBOOK_DATABASE_URL,
         }),
       ),
     (error: unknown) =>
       error instanceof ConfigError &&
       error.issues.some((issue) =>
-        issue.includes('NOTESAPP_AUTH_DATABASE_URL'),
+        issue.includes('TIDYNOTEBOOK_AUTH_DATABASE_URL'),
       ),
   );
 });
@@ -183,23 +186,23 @@ await test('a mail transport needs a sender address', () => {
   assert.throws(
     () =>
       loadServerConfig(
-        environment({ NOTESAPP_SMTP_URL: 'smtps://mail.invalid' }),
+        environment({ TIDYNOTEBOOK_SMTP_URL: 'smtps://mail.invalid' }),
       ),
     (error: unknown) =>
       error instanceof ConfigError &&
-      error.issues.some((issue) => issue.includes('NOTESAPP_MAIL_FROM')),
+      error.issues.some((issue) => issue.includes('TIDYNOTEBOOK_MAIL_FROM')),
   );
   assert.equal(loadServerConfig(valid).mail, null);
 });
 
 /** The mail server of a Proton account, as separate fields. */
 const mailFields: Readonly<Record<string, string>> = {
-  NOTESAPP_SMTP_HOST: 'smtp.protonmail.ch',
-  NOTESAPP_SMTP_PORT: '587',
-  NOTESAPP_SMTP_SECURITY: 'starttls',
-  NOTESAPP_SMTP_USERNAME: 'me@example.com',
-  NOTESAPP_SMTP_PASSWORD: 'p@ss:w/rd?#%',
-  NOTESAPP_MAIL_FROM: 'Tidy Notebook <me@example.com>',
+  TIDYNOTEBOOK_SMTP_HOST: 'smtp.protonmail.ch',
+  TIDYNOTEBOOK_SMTP_PORT: '587',
+  TIDYNOTEBOOK_SMTP_SECURITY: 'starttls',
+  TIDYNOTEBOOK_SMTP_USERNAME: 'me@example.com',
+  TIDYNOTEBOOK_SMTP_PASSWORD: 'p@ss:w/rd?#%',
+  TIDYNOTEBOOK_MAIL_FROM: 'Tidy Notebook <me@example.com>',
 };
 
 /** The issues of an environment that must stop the start. */
@@ -233,9 +236,9 @@ await test('a mail server with no sign-in needs no user name', () => {
   const config = loadServerConfig(
     environment({
       ...mailFields,
-      NOTESAPP_SMTP_USERNAME: undefined,
-      NOTESAPP_SMTP_PASSWORD: undefined,
-      NOTESAPP_SMTP_SECURITY: 'none',
+      TIDYNOTEBOOK_SMTP_USERNAME: undefined,
+      TIDYNOTEBOOK_SMTP_PASSWORD: undefined,
+      TIDYNOTEBOOK_SMTP_SECURITY: 'none',
     }),
   );
   assert.equal(config.mail?.kind, 'fields');
@@ -247,44 +250,50 @@ await test('a mail server with no sign-in needs no user name', () => {
 await test('the mail server is one URL or the fields, never both', () => {
   const issues = refusal({
     ...mailFields,
-    NOTESAPP_SMTP_URL: 'smtps://user:secret@smtp.example.com:465',
+    TIDYNOTEBOOK_SMTP_URL: 'smtps://user:secret@smtp.example.com:465',
   });
   assert.equal(issues.length, 1);
-  assert.match(issues[0] ?? '', /^NOTESAPP_SMTP_URL: /);
-  assert.match(issues[0] ?? '', /NOTESAPP_SMTP_HOST/);
+  assert.match(issues[0] ?? '', /^TIDYNOTEBOOK_SMTP_URL: /);
+  assert.match(issues[0] ?? '', /TIDYNOTEBOOK_SMTP_HOST/);
   assert.ok(!issues.join('\n').includes('secret'));
   assert.ok(!issues.join('\n').includes('p@ss'));
 });
 
 await test('each missing field of the mail server is named', () => {
   assert.deepEqual(
-    refusal({ NOTESAPP_SMTP_USERNAME: 'me@example.com' }).map(
+    refusal({ TIDYNOTEBOOK_SMTP_USERNAME: 'me@example.com' }).map(
       (issue) => issue.split(':')[0],
     ),
     [
-      'NOTESAPP_SMTP_HOST',
-      'NOTESAPP_SMTP_PORT',
-      'NOTESAPP_SMTP_SECURITY',
-      'NOTESAPP_SMTP_PASSWORD',
-      'NOTESAPP_MAIL_FROM',
+      'TIDYNOTEBOOK_SMTP_HOST',
+      'TIDYNOTEBOOK_SMTP_PORT',
+      'TIDYNOTEBOOK_SMTP_SECURITY',
+      'TIDYNOTEBOOK_SMTP_PASSWORD',
+      'TIDYNOTEBOOK_MAIL_FROM',
     ],
   );
   assert.deepEqual(
-    refusal({ ...mailFields, NOTESAPP_SMTP_USERNAME: undefined }).map(
+    refusal({ ...mailFields, TIDYNOTEBOOK_SMTP_USERNAME: undefined }).map(
       (issue) => issue.split(':')[0],
     ),
-    ['NOTESAPP_SMTP_USERNAME'],
+    ['TIDYNOTEBOOK_SMTP_USERNAME'],
   );
 });
 
 await test('a field of the mail server that is not valid is refused', () => {
   const cases: readonly [Record<string, string>, string][] = [
-    [{ NOTESAPP_SMTP_HOST: 'smtps://smtp.example.com' }, 'NOTESAPP_SMTP_HOST'],
-    [{ NOTESAPP_SMTP_HOST: 'smtp.example.com:465' }, 'NOTESAPP_SMTP_HOST'],
-    [{ NOTESAPP_SMTP_PORT: '70000' }, 'NOTESAPP_SMTP_PORT'],
-    [{ NOTESAPP_SMTP_PORT: 'abc' }, '/NOTESAPP_SMTP_PORT'],
-    [{ NOTESAPP_SMTP_SECURITY: 'ssl' }, '/NOTESAPP_SMTP_SECURITY'],
-    [{ NOTESAPP_MAIL_FROM: 'not an address' }, 'NOTESAPP_MAIL_FROM'],
+    [
+      { TIDYNOTEBOOK_SMTP_HOST: 'smtps://smtp.example.com' },
+      'TIDYNOTEBOOK_SMTP_HOST',
+    ],
+    [
+      { TIDYNOTEBOOK_SMTP_HOST: 'smtp.example.com:465' },
+      'TIDYNOTEBOOK_SMTP_HOST',
+    ],
+    [{ TIDYNOTEBOOK_SMTP_PORT: '70000' }, 'TIDYNOTEBOOK_SMTP_PORT'],
+    [{ TIDYNOTEBOOK_SMTP_PORT: 'abc' }, '/TIDYNOTEBOOK_SMTP_PORT'],
+    [{ TIDYNOTEBOOK_SMTP_SECURITY: 'ssl' }, '/TIDYNOTEBOOK_SMTP_SECURITY'],
+    [{ TIDYNOTEBOOK_MAIL_FROM: 'not an address' }, 'TIDYNOTEBOOK_MAIL_FROM'],
   ];
   for (const [overrides, name] of cases) {
     const issues = refusal({ ...mailFields, ...overrides });
@@ -304,8 +313,8 @@ await test('the mail password can come from a protected file', async () => {
     const loaded = await loadProtectedEnvironment(
       environment({
         ...mailFields,
-        NOTESAPP_SMTP_PASSWORD: undefined,
-        NOTESAPP_SMTP_PASSWORD_FILE: path,
+        TIDYNOTEBOOK_SMTP_PASSWORD: undefined,
+        TIDYNOTEBOOK_SMTP_PASSWORD_FILE: path,
       }),
     );
     const config = loadServerConfig(loaded);
@@ -318,8 +327,8 @@ await test('the mail password can come from a protected file', async () => {
       await loadProtectedEnvironment(
         environment({
           ...mailFields,
-          NOTESAPP_SMTP_PASSWORD: undefined,
-          NOTESAPP_SMTP_PASSWORD_FILE: path,
+          TIDYNOTEBOOK_SMTP_PASSWORD: undefined,
+          TIDYNOTEBOOK_SMTP_PASSWORD_FILE: path,
         }),
       ),
     );
@@ -329,12 +338,12 @@ await test('the mail password can come from a protected file', async () => {
     );
     await assert.rejects(
       loadProtectedEnvironment(
-        environment({ ...mailFields, NOTESAPP_SMTP_PASSWORD_FILE: path }),
+        environment({ ...mailFields, TIDYNOTEBOOK_SMTP_PASSWORD_FILE: path }),
       ),
       (error: unknown) =>
         error instanceof ConfigError &&
         error.issues.some((issue) =>
-          issue.startsWith('NOTESAPP_SMTP_PASSWORD: '),
+          issue.startsWith('TIDYNOTEBOOK_SMTP_PASSWORD: '),
         ),
     );
   } finally {
@@ -349,7 +358,10 @@ await test('the listening socket has a default and takes named values', () => {
   });
   assert.deepEqual(
     loadServerConfig(
-      environment({ NOTESAPP_HOST: '127.0.0.1', NOTESAPP_PORT: '8080' }),
+      environment({
+        TIDYNOTEBOOK_HOST: '127.0.0.1',
+        TIDYNOTEBOOK_PORT: '8080',
+      }),
     ).listen,
     { host: '127.0.0.1', port: 8080 },
   );
@@ -361,8 +373,8 @@ await test('the public port of the origin is not the listening port', () => {
   assert.deepEqual(
     loadServerConfig(
       environment({
-        NOTESAPP_ORIGIN: 'https://notes.example.com:8443',
-        NOTESAPP_PORT: '3000',
+        TIDYNOTEBOOK_ORIGIN: 'https://notes.example.com:8443',
+        TIDYNOTEBOOK_PORT: '3000',
       }),
     ).listen,
     { host: '0.0.0.0', port: 3000 },
@@ -373,17 +385,17 @@ await test('an origin with a port needs a listening port', () => {
   assert.throws(
     () =>
       loadServerConfig(
-        environment({ NOTESAPP_ORIGIN: 'https://notes.example.com:8443' }),
+        environment({ TIDYNOTEBOOK_ORIGIN: 'https://notes.example.com:8443' }),
       ),
     (error: unknown) =>
       error instanceof ConfigError &&
-      error.issues.some((issue) => issue.startsWith('NOTESAPP_PORT:')),
+      error.issues.some((issue) => issue.startsWith('TIDYNOTEBOOK_PORT:')),
   );
   // The default port of the scheme names no port at all, so it asks for
   // nothing.
   assert.equal(
     loadServerConfig(
-      environment({ NOTESAPP_ORIGIN: 'https://notes.example.com:443' }),
+      environment({ TIDYNOTEBOOK_ORIGIN: 'https://notes.example.com:443' }),
     ).listen.port,
     3000,
   );
@@ -392,7 +404,7 @@ await test('an origin with a port needs a listening port', () => {
 await test('a listening port outside the range stops startup', () => {
   for (const value of ['0', '65536', '99999', 'http']) {
     assert.throws(
-      () => loadServerConfig(environment({ NOTESAPP_PORT: value })),
+      () => loadServerConfig(environment({ TIDYNOTEBOOK_PORT: value })),
       (error: unknown) => error instanceof ConfigError,
     );
   }
@@ -403,13 +415,17 @@ await test('the operator API has its own port only when one is named', () => {
   assert.equal(plain.operatorListen, null);
   assert.equal(plain.edgeGate.operatorListener, false);
   const split = loadServerConfig(
-    environment({ NOTESAPP_HOST: '::', NOTESAPP_OPERATOR_PORT: '3001' }),
+    environment({
+      TIDYNOTEBOOK_HOST: '::',
+      TIDYNOTEBOOK_OPERATOR_PORT: '3001',
+    }),
   );
   assert.deepEqual(split.operatorListen, { host: '::', port: 3001 });
   assert.equal(split.edgeGate.operatorListener, true);
   for (const value of ['0', '65536', 'http', '3000']) {
     assert.throws(
-      () => loadServerConfig(environment({ NOTESAPP_OPERATOR_PORT: value })),
+      () =>
+        loadServerConfig(environment({ TIDYNOTEBOOK_OPERATOR_PORT: value })),
       (error: unknown) => error instanceof ConfigError,
       value,
     );
@@ -419,13 +435,13 @@ await test('the operator API has its own port only when one is named', () => {
 await test('a deployment trusts no proxy until it names one', () => {
   assert.deepEqual(loadServerConfig(valid).trustedProxies, []);
   assert.deepEqual(
-    loadServerConfig(environment({ NOTESAPP_TRUSTED_PROXIES: '' }))
+    loadServerConfig(environment({ TIDYNOTEBOOK_TRUSTED_PROXIES: '' }))
       .trustedProxies,
     [],
   );
   assert.deepEqual(
     loadServerConfig(
-      environment({ NOTESAPP_TRUSTED_PROXIES: '10.5.0.2, uniquelocal' }),
+      environment({ TIDYNOTEBOOK_TRUSTED_PROXIES: '10.5.0.2, uniquelocal' }),
     ).trustedProxies,
     ['10.5.0.2', 'uniquelocal'],
   );
@@ -435,12 +451,12 @@ await test('a proxy that is not an address or a range stops startup', () => {
   assert.throws(
     () =>
       loadServerConfig(
-        environment({ NOTESAPP_TRUSTED_PROXIES: 'proxy.example.com' }),
+        environment({ TIDYNOTEBOOK_TRUSTED_PROXIES: 'proxy.example.com' }),
       ),
     (error: unknown) =>
       error instanceof ConfigError &&
       error.issues.some((issue) =>
-        issue.startsWith('NOTESAPP_TRUSTED_PROXIES:'),
+        issue.startsWith('TIDYNOTEBOOK_TRUSTED_PROXIES:'),
       ),
   );
 });
@@ -454,8 +470,8 @@ await test('the stop of the server has a default and takes a named value', () =>
   assert.deepEqual(
     loadServerConfig(
       environment({
-        NOTESAPP_SHUTDOWN_GRACE_MS: '0',
-        NOTESAPP_SHUTDOWN_DEADLINE_MS: '9000',
+        TIDYNOTEBOOK_SHUTDOWN_GRACE_MS: '0',
+        TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS: '9000',
       }),
     ).shutdown,
     { gracePeriodMs: 0, deadlineMs: 9000 },
@@ -467,26 +483,28 @@ await test('the stop deadline must be longer than the grace period', () => {
     () =>
       loadServerConfig(
         environment({
-          NOTESAPP_SHUTDOWN_GRACE_MS: '9000',
-          NOTESAPP_SHUTDOWN_DEADLINE_MS: '9000',
+          TIDYNOTEBOOK_SHUTDOWN_GRACE_MS: '9000',
+          TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS: '9000',
         }),
       ),
     (error: unknown) =>
       error instanceof ConfigError &&
       error.issues.some((issue) =>
-        issue.includes('NOTESAPP_SHUTDOWN_DEADLINE_MS'),
+        issue.includes('TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS'),
       ),
   );
   assert.throws(
-    () => loadServerConfig(environment({ NOTESAPP_SHUTDOWN_GRACE_MS: '-1' })),
+    () =>
+      loadServerConfig(environment({ TIDYNOTEBOOK_SHUTDOWN_GRACE_MS: '-1' })),
     (error: unknown) => error instanceof ConfigError,
   );
 });
 
 await test('the upload idle bound takes the configured value', () => {
   assert.equal(
-    loadServerConfig(environment({ NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS: '2500' }))
-      .limits.uploadIdleTimeoutMs,
+    loadServerConfig(
+      environment({ TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS: '2500' }),
+    ).limits.uploadIdleTimeoutMs,
     2500,
   );
 });
@@ -498,12 +516,12 @@ await test('the upload idle bound must be shorter than the request bound', () =>
     assert.throws(
       () =>
         loadServerConfig(
-          environment({ NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS: value }),
+          environment({ TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS: value }),
         ),
       (error: unknown) =>
         error instanceof ConfigError &&
         error.issues.some((issue) =>
-          issue.includes('NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS'),
+          issue.includes('TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS'),
         ),
       value,
     );
@@ -512,11 +530,13 @@ await test('the upload idle bound must be shorter than the request bound', () =>
   // bound, so a deployment that shortens one must state the other.
   assert.throws(
     () =>
-      loadServerConfig(environment({ NOTESAPP_REQUEST_TIMEOUT_MS: '5000' })),
+      loadServerConfig(
+        environment({ TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '5000' }),
+      ),
     (error: unknown) =>
       error instanceof ConfigError &&
       error.issues.some((issue) =>
-        issue.includes('NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS'),
+        issue.includes('TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS'),
       ),
   );
 });
@@ -527,7 +547,8 @@ await test('the session lifetime has a safe default', () => {
 
 await test('the log level defaults to info when it is absent', () => {
   assert.equal(
-    loadServerConfig(environment({ NOTESAPP_LOG_LEVEL: undefined })).logLevel,
+    loadServerConfig(environment({ TIDYNOTEBOOK_LOG_LEVEL: undefined }))
+      .logLevel,
     'info',
   );
 });
@@ -535,10 +556,10 @@ await test('the log level defaults to info when it is absent', () => {
 await test('an absent additional list serves the canonical origin only', () => {
   const config = loadServerConfig(
     environment({
-      NOTESAPP_ORIGIN: 'https://Notes.Example.com:8443',
+      TIDYNOTEBOOK_ORIGIN: 'https://Notes.Example.com:8443',
       // The public port of the origin is not the listening port, so a public
       // port asks for the listening value (decision 0042).
-      NOTESAPP_PORT: '3000',
+      TIDYNOTEBOOK_PORT: '3000',
     }),
   );
   assert.equal(config.origin, 'https://notes.example.com:8443');
@@ -551,8 +572,8 @@ await test('an additional origin joins the served list', () => {
   assert.deepEqual(
     loadServerConfig(
       environment({
-        NOTESAPP_ORIGIN: 'http://127.0.0.1',
-        NOTESAPP_ADDITIONAL_ORIGINS: 'http://localhost,http://[::1]:3000',
+        TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+        TIDYNOTEBOOK_ADDITIONAL_ORIGINS: 'http://localhost,http://[::1]:3000',
       }),
     ).servedOrigins.map((entry) => entry.origin),
     ['http://127.0.0.1', 'http://localhost', 'http://[::1]:3000'],
@@ -561,27 +582,29 @@ await test('an additional origin joins the served list', () => {
 
 await test('a missing variable stops startup', () => {
   assert.throws(
-    () => loadServerConfig(environment({ NOTESAPP_ORIGIN: undefined })),
+    () => loadServerConfig(environment({ TIDYNOTEBOOK_ORIGIN: undefined })),
     (error: unknown) =>
       error instanceof ConfigError &&
-      error.issues.some((issue) => issue.includes('NOTESAPP_ORIGIN')),
+      error.issues.some((issue) => issue.includes('TIDYNOTEBOOK_ORIGIN')),
   );
 });
 
 await test('an empty variable stops startup', () => {
   assert.throws(
-    () => loadServerConfig(environment({ NOTESAPP_AUTH_SECRET: '' })),
+    () => loadServerConfig(environment({ TIDYNOTEBOOK_AUTH_SECRET: '' })),
     ConfigError,
   );
 });
 
 await test('a short authentication secret stops startup', () => {
   assert.throws(
-    () => loadServerConfig(environment({ NOTESAPP_AUTH_SECRET: 'short' })),
+    () => loadServerConfig(environment({ TIDYNOTEBOOK_AUTH_SECRET: 'short' })),
     (error: unknown) =>
       error instanceof ConfigError &&
       error.issues.some((issue) =>
-        issue.includes('/NOTESAPP_AUTH_SECRET: must NOT have fewer than 32'),
+        issue.includes(
+          '/TIDYNOTEBOOK_AUTH_SECRET: must NOT have fewer than 32',
+        ),
       ),
   );
 });
@@ -590,12 +613,12 @@ await test('a malformed additional origin stops startup', () => {
   assert.throws(
     () =>
       loadServerConfig(
-        environment({ NOTESAPP_ADDITIONAL_ORIGINS: 'notes.test' }),
+        environment({ TIDYNOTEBOOK_ADDITIONAL_ORIGINS: 'notes.test' }),
       ),
     (error: unknown) =>
       error instanceof ConfigError &&
       error.issues.some((issue) =>
-        issue.startsWith('NOTESAPP_ADDITIONAL_ORIGINS:'),
+        issue.startsWith('TIDYNOTEBOOK_ADDITIONAL_ORIGINS:'),
       ),
   );
 });
@@ -607,36 +630,36 @@ await test('a removed host list stops startup and names the values to set', () =
   assert.throws(
     () =>
       loadServerConfig(
-        environment({ NOTESAPP_ALLOWED_HOSTS: '127.0.0.1,localhost' }),
+        environment({ TIDYNOTEBOOK_ALLOWED_HOSTS: '127.0.0.1,localhost' }),
       ),
     (error: unknown) =>
       error instanceof ConfigError &&
       error.issues.length === 1 &&
       error.issues.every(
         (issue) =>
-          issue.startsWith('NOTESAPP_ALLOWED_HOSTS:') &&
-          issue.includes('NOTESAPP_ADDITIONAL_ORIGINS'),
+          issue.startsWith('TIDYNOTEBOOK_ALLOWED_HOSTS:') &&
+          issue.includes('TIDYNOTEBOOK_ADDITIONAL_ORIGINS'),
       ),
   );
 });
 
 await test('an unknown log level stops startup', () => {
   assert.throws(
-    () => loadServerConfig(environment({ NOTESAPP_LOG_LEVEL: 'chatty' })),
+    () => loadServerConfig(environment({ TIDYNOTEBOOK_LOG_LEVEL: 'chatty' })),
     ConfigError,
   );
 });
 
 await test('a non numeric limit stops startup', () => {
   assert.throws(
-    () => loadServerConfig(environment({ NOTESAPP_MAX_BODY_BYTES: '0' })),
+    () => loadServerConfig(environment({ TIDYNOTEBOOK_MAX_BODY_BYTES: '0' })),
     ConfigError,
   );
 });
 
 await test('a configuration error never repeats a rejected value', () => {
   try {
-    loadServerConfig(environment({ NOTESAPP_AUTH_SECRET: 'super-secret' }));
+    loadServerConfig(environment({ TIDYNOTEBOOK_AUTH_SECRET: 'super-secret' }));
     assert.fail('the short secret was accepted');
   } catch (error) {
     assert.ok(error instanceof ConfigError);
@@ -650,12 +673,12 @@ await test('a failed start names each refused setting, and hides any other failu
   assert.equal(
     startFailureMessage(
       new ConfigError([
-        'NOTESAPP_OPERATOR_TOKEN_FILE: the file cannot be read.',
-        'NOTESAPP_REGISTRATION_POLICY: the open policy needs a mail server.',
+        'TIDYNOTEBOOK_OPERATOR_TOKEN_FILE: the file cannot be read.',
+        'TIDYNOTEBOOK_REGISTRATION_POLICY: the open policy needs a mail server.',
       ]),
       'the server could not start.',
     ),
-    'Tidy Notebook: configuration error:\nNOTESAPP_OPERATOR_TOKEN_FILE: the file cannot be read.\nNOTESAPP_REGISTRATION_POLICY: the open policy needs a mail server.\n',
+    'Tidy Notebook: configuration error:\nTIDYNOTEBOOK_OPERATOR_TOKEN_FILE: the file cannot be read.\nTIDYNOTEBOOK_REGISTRATION_POLICY: the open policy needs a mail server.\n',
   );
   // The message of a driver can name a host, a file or a stack, so the
   // operator reads the general sentence instead.
@@ -695,38 +718,39 @@ await test('every optional setting reaches the container of the Compose file', a
     readFile(new URL(`../../../${path}`, import.meta.url), 'utf8');
   const compose = await read('docker-compose.yml');
   const byOverride: Readonly<Record<string, string>> = {
-    NOTESAPP_PUSH_VAPID_PRIVATE_KEY: 'docker/compose.web-push.yaml',
-    NOTESAPP_SMTP_URL: 'docker/compose.mail-url.yaml',
-    NOTESAPP_SMTP_HOST: 'docker/compose.mail.yaml',
-    NOTESAPP_SMTP_PORT: 'docker/compose.mail.yaml',
-    NOTESAPP_SMTP_SECURITY: 'docker/compose.mail.yaml',
-    NOTESAPP_SMTP_USERNAME: 'docker/compose.mail.yaml',
-    NOTESAPP_SMTP_PASSWORD: 'docker/compose.mail.yaml',
-    NOTESAPP_MAIL_FROM: 'docker/compose.mail.yaml',
-    NOTESAPP_TERMS_FILE: 'docker/compose.legal.yaml',
-    NOTESAPP_PRIVACY_FILE: 'docker/compose.legal.yaml',
+    TIDYNOTEBOOK_PUSH_VAPID_PRIVATE_KEY: 'docker/compose.web-push.yaml',
+    TIDYNOTEBOOK_SMTP_URL: 'docker/compose.mail-url.yaml',
+    TIDYNOTEBOOK_SMTP_HOST: 'docker/compose.mail.yaml',
+    TIDYNOTEBOOK_SMTP_PORT: 'docker/compose.mail.yaml',
+    TIDYNOTEBOOK_SMTP_SECURITY: 'docker/compose.mail.yaml',
+    TIDYNOTEBOOK_SMTP_USERNAME: 'docker/compose.mail.yaml',
+    TIDYNOTEBOOK_SMTP_PASSWORD: 'docker/compose.mail.yaml',
+    TIDYNOTEBOOK_MAIL_FROM: 'docker/compose.mail.yaml',
+    TIDYNOTEBOOK_TERMS_FILE: 'docker/compose.legal.yaml',
+    TIDYNOTEBOOK_PRIVACY_FILE: 'docker/compose.legal.yaml',
     // An S3 compatible store has a key pair, which is a secret (record 0192).
-    NOTESAPP_OBJECT_STORE: 'docker/compose.s3.yaml',
-    NOTESAPP_S3_BUCKET: 'docker/compose.s3.yaml',
-    NOTESAPP_S3_REGION: 'docker/compose.s3.yaml',
-    NOTESAPP_S3_ENDPOINT: 'docker/compose.s3.yaml',
-    NOTESAPP_S3_ACCESS_KEY_ID: 'docker/compose.s3.yaml',
-    NOTESAPP_S3_SECRET_ACCESS_KEY: 'docker/compose.s3.yaml',
+    TIDYNOTEBOOK_OBJECT_STORE: 'docker/compose.s3.yaml',
+    TIDYNOTEBOOK_S3_BUCKET: 'docker/compose.s3.yaml',
+    TIDYNOTEBOOK_S3_REGION: 'docker/compose.s3.yaml',
+    TIDYNOTEBOOK_S3_ENDPOINT: 'docker/compose.s3.yaml',
+    TIDYNOTEBOOK_S3_ACCESS_KEY_ID: 'docker/compose.s3.yaml',
+    TIDYNOTEBOOK_S3_SECRET_ACCESS_KEY: 'docker/compose.s3.yaml',
     // Product analytics is off unless an operator adds its file. The keys
     // are secrets.
-    NOTESAPP_ANALYTICS: 'docker/compose.analytics.yaml',
-    NOTESAPP_ANALYTICS_ID_KEY: 'docker/compose.analytics.yaml',
-    NOTESAPP_ANALYTICS_MIN_PRIORITY: 'docker/compose.analytics.yaml',
-    NOTESAPP_ANALYTICS_DISABLED_EVENTS: 'docker/compose.analytics.yaml',
-    NOTESAPP_ANALYTICS_HOSTED: 'docker/compose.analytics-posthog.yaml',
-    NOTESAPP_ANALYTICS_HOSTED_ORIGIN: 'docker/compose.analytics-posthog.yaml',
-    NOTESAPP_ANALYTICS_ENVIRONMENT: 'docker/compose.analytics-posthog.yaml',
-    NOTESAPP_ANALYTICS_POSTHOG_KEY: 'docker/compose.analytics-posthog.yaml',
+    TIDYNOTEBOOK_ANALYTICS: 'docker/compose.analytics.yaml',
+    TIDYNOTEBOOK_ANALYTICS_ID_KEY: 'docker/compose.analytics.yaml',
+    TIDYNOTEBOOK_ANALYTICS_MIN_PRIORITY: 'docker/compose.analytics.yaml',
+    TIDYNOTEBOOK_ANALYTICS_DISABLED_EVENTS: 'docker/compose.analytics.yaml',
+    TIDYNOTEBOOK_ANALYTICS_HOSTED: 'docker/compose.analytics-posthog.yaml',
+    TIDYNOTEBOOK_ANALYTICS_HOSTED_ORIGIN:
+      'docker/compose.analytics-posthog.yaml',
+    TIDYNOTEBOOK_ANALYTICS_ENVIRONMENT: 'docker/compose.analytics-posthog.yaml',
+    TIDYNOTEBOOK_ANALYTICS_POSTHOG_KEY: 'docker/compose.analytics-posthog.yaml',
     // The Turnstile check of a sign-up is off unless an operator adds its
     // file. The secret key is a secret (record 0261).
-    NOTESAPP_SIGNUP_TURNSTILE: 'docker/compose.turnstile.yaml',
-    NOTESAPP_TURNSTILE_SITE_KEY: 'docker/compose.turnstile.yaml',
-    NOTESAPP_TURNSTILE_SECRET_KEY: 'docker/compose.turnstile.yaml',
+    TIDYNOTEBOOK_SIGNUP_TURNSTILE: 'docker/compose.turnstile.yaml',
+    TIDYNOTEBOOK_TURNSTILE_SITE_KEY: 'docker/compose.turnstile.yaml',
+    TIDYNOTEBOOK_TURNSTILE_SECRET_KEY: 'docker/compose.turnstile.yaml',
   };
   const protectedFile = (name: string): string | undefined =>
     Object.entries(protectedFiles).find(([secret]) => secret === name)?.[1];
@@ -754,10 +778,10 @@ await test('the legal documents come all four or not at all', () => {
   assert.equal(loadServerConfig(environment({})).legalDocuments, null);
   const named = loadServerConfig(
     environment({
-      NOTESAPP_TERMS_URL: 'https://example.test/terms',
-      NOTESAPP_TERMS_VERSION: '2026-09',
-      NOTESAPP_PRIVACY_URL: 'https://example.test/privacy',
-      NOTESAPP_PRIVACY_VERSION: '3',
+      TIDYNOTEBOOK_TERMS_URL: 'https://example.test/terms',
+      TIDYNOTEBOOK_TERMS_VERSION: '2026-09',
+      TIDYNOTEBOOK_PRIVACY_URL: 'https://example.test/privacy',
+      TIDYNOTEBOOK_PRIVACY_VERSION: '3',
     }),
   );
   assert.deepEqual(named.legalDocuments, {
@@ -768,8 +792,8 @@ await test('the legal documents come all four or not at all', () => {
     () =>
       loadServerConfig(
         environment({
-          NOTESAPP_TERMS_URL: 'https://example.test/terms',
-          NOTESAPP_TERMS_VERSION: '1',
+          TIDYNOTEBOOK_TERMS_URL: 'https://example.test/terms',
+          TIDYNOTEBOOK_TERMS_VERSION: '1',
         }),
       ),
     /each with an address or a file and a version, or name none of them/,
@@ -778,23 +802,23 @@ await test('the legal documents come all four or not at all', () => {
     () =>
       loadServerConfig(
         environment({
-          NOTESAPP_TERMS_URL: 'ftp://example.test/terms',
-          NOTESAPP_TERMS_VERSION: '1',
-          NOTESAPP_PRIVACY_URL: 'https://example.test/privacy',
-          NOTESAPP_PRIVACY_VERSION: '1',
+          TIDYNOTEBOOK_TERMS_URL: 'ftp://example.test/terms',
+          TIDYNOTEBOOK_TERMS_VERSION: '1',
+          TIDYNOTEBOOK_PRIVACY_URL: 'https://example.test/privacy',
+          TIDYNOTEBOOK_PRIVACY_VERSION: '1',
         }),
       ),
-    /NOTESAPP_TERMS_URL: name a full http or https address/,
+    /TIDYNOTEBOOK_TERMS_URL: name a full http or https address/,
   );
 });
 
 await test('a legal document comes from an address or a file, never both', () => {
   const served = loadServerConfig(
     environment({
-      NOTESAPP_TERMS_FILE: '/etc/notesapp/legal/terms.md',
-      NOTESAPP_TERMS_VERSION: '2026-10-01',
-      NOTESAPP_PRIVACY_URL: 'https://example.test/privacy',
-      NOTESAPP_PRIVACY_VERSION: '3',
+      TIDYNOTEBOOK_TERMS_FILE: '/etc/notesapp/legal/terms.md',
+      TIDYNOTEBOOK_TERMS_VERSION: '2026-10-01',
+      TIDYNOTEBOOK_PRIVACY_URL: 'https://example.test/privacy',
+      TIDYNOTEBOOK_PRIVACY_VERSION: '3',
     }),
   );
   // A document that a file holds takes the address of its page on the
@@ -815,36 +839,36 @@ await test('a legal document comes from an address or a file, never both', () =>
     () =>
       loadServerConfig(
         environment({
-          NOTESAPP_TERMS_URL: 'https://example.test/terms',
-          NOTESAPP_TERMS_FILE: '/etc/notesapp/legal/terms.md',
-          NOTESAPP_TERMS_VERSION: '1',
-          NOTESAPP_PRIVACY_FILE: '/etc/notesapp/legal/privacy.md',
-          NOTESAPP_PRIVACY_VERSION: '1',
+          TIDYNOTEBOOK_TERMS_URL: 'https://example.test/terms',
+          TIDYNOTEBOOK_TERMS_FILE: '/etc/notesapp/legal/terms.md',
+          TIDYNOTEBOOK_TERMS_VERSION: '1',
+          TIDYNOTEBOOK_PRIVACY_FILE: '/etc/notesapp/legal/privacy.md',
+          TIDYNOTEBOOK_PRIVACY_VERSION: '1',
         }),
       ),
-    /NOTESAPP_TERMS_FILE: name the document by NOTESAPP_TERMS_URL or by NOTESAPP_TERMS_FILE, not both/,
+    /TIDYNOTEBOOK_TERMS_FILE: name the document by TIDYNOTEBOOK_TERMS_URL or by TIDYNOTEBOOK_TERMS_FILE, not both/,
   );
   // A file with no version names nothing that a person can accept.
   assert.throws(
     () =>
       loadServerConfig(
         environment({
-          NOTESAPP_TERMS_FILE: '/etc/notesapp/legal/terms.md',
-          NOTESAPP_PRIVACY_FILE: '/etc/notesapp/legal/privacy.md',
-          NOTESAPP_PRIVACY_VERSION: '1',
+          TIDYNOTEBOOK_TERMS_FILE: '/etc/notesapp/legal/terms.md',
+          TIDYNOTEBOOK_PRIVACY_FILE: '/etc/notesapp/legal/privacy.md',
+          TIDYNOTEBOOK_PRIVACY_VERSION: '1',
         }),
       ),
-    /NOTESAPP_TERMS_VERSION: name the terms and the privacy notice/,
+    /TIDYNOTEBOOK_TERMS_VERSION: name the terms and the privacy notice/,
   );
   // A relative path depends on the directory that the server starts in.
   assert.throws(
     () =>
       loadServerConfig(
         environment({
-          NOTESAPP_TERMS_FILE: 'legal/terms.md',
-          NOTESAPP_TERMS_VERSION: '1',
-          NOTESAPP_PRIVACY_FILE: '/etc/notesapp/legal/privacy.md',
-          NOTESAPP_PRIVACY_VERSION: '1',
+          TIDYNOTEBOOK_TERMS_FILE: 'legal/terms.md',
+          TIDYNOTEBOOK_TERMS_VERSION: '1',
+          TIDYNOTEBOOK_PRIVACY_FILE: '/etc/notesapp/legal/privacy.md',
+          TIDYNOTEBOOK_PRIVACY_VERSION: '1',
         }),
       ),
     ConfigError,
@@ -881,23 +905,23 @@ await test('a legal file is read once, and an unfinished one stops the start', a
         error instanceof ConfigError &&
         error.issues.length === 1 &&
         error.issues[0] ===
-          'NOTESAPP_PRIVACY_FILE: fill each blank of the template first. The file still holds {{contact address}}.',
+          'TIDYNOTEBOOK_PRIVACY_FILE: fill each blank of the template first. The file still holds {{contact address}}.',
     );
     await writeFile(privacy, '  \n');
     await assert.rejects(
       loadLegalTexts({ legalFiles: { terms, privacy } }),
-      /NOTESAPP_PRIVACY_FILE: the file is empty/,
+      /TIDYNOTEBOOK_PRIVACY_FILE: the file is empty/,
     );
     await writeFile(privacy, 'a'.repeat(maxLegalDocumentBytes + 1));
     await assert.rejects(
       loadLegalTexts({ legalFiles: { terms, privacy } }),
-      /NOTESAPP_PRIVACY_FILE: the file is larger than 256 KiB/,
+      /TIDYNOTEBOOK_PRIVACY_FILE: the file is larger than 256 KiB/,
     );
     await assert.rejects(
       loadLegalTexts({
         legalFiles: { terms: join(directory, 'missing.md'), privacy: null },
       }),
-      /NOTESAPP_TERMS_FILE: the file cannot be read/,
+      /TIDYNOTEBOOK_TERMS_FILE: the file cannot be read/,
     );
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -907,45 +931,46 @@ await test('a legal file is read once, and an unfinished one stops the start', a
 await test('the list of every variable names each one once', () => {
   assert.equal(new Set(serverVariables).size, serverVariables.length);
   for (const name of [
-    'NOTESAPP_ORIGIN',
-    'NOTESAPP_AUTH_SECRET',
-    'NOTESAPP_AUTH_SECRET_FILE',
-    'NOTESAPP_SMTP_PASSWORD_FILE',
+    'TIDYNOTEBOOK_ORIGIN',
+    'TIDYNOTEBOOK_AUTH_SECRET',
+    'TIDYNOTEBOOK_AUTH_SECRET_FILE',
+    'TIDYNOTEBOOK_SMTP_PASSWORD_FILE',
     ...optionalVariables,
   ])
     assert.ok(serverVariables.includes(name), name);
-  // A digit is allowed, as in NOTESAPP_S3_BUCKET (record 0192).
+  // A digit is allowed, as in TIDYNOTEBOOK_S3_BUCKET (record 0192).
   assert.ok(
-    serverVariables.every((name) => /^NOTESAPP_[A-Z0-9_]+$/.test(name)),
+    serverVariables.every((name) => /^TIDYNOTEBOOK_[A-Z0-9_]+$/.test(name)),
   );
 });
 
 await test('archive intake is enabled by default and can be disabled for rollout', () => {
   assert.equal(loadServerConfig(valid).archiveIntakeV2, true);
   assert.equal(
-    loadServerConfig(environment({ NOTESAPP_ARCHIVE_INTAKE_V2: 'off' }))
+    loadServerConfig(environment({ TIDYNOTEBOOK_ARCHIVE_INTAKE_V2: 'off' }))
       .archiveIntakeV2,
     false,
   );
   assert.throws(
-    () => loadServerConfig(environment({ NOTESAPP_ARCHIVE_INTAKE_V2: 'auto' })),
-    /NOTESAPP_ARCHIVE_INTAKE_V2/,
+    () =>
+      loadServerConfig(environment({ TIDYNOTEBOOK_ARCHIVE_INTAKE_V2: 'auto' })),
+    /TIDYNOTEBOOK_ARCHIVE_INTAKE_V2/,
   );
 });
 
 /** The settings of an S3 compatible store, with its key pair. */
 const s3: Record<string, string> = {
-  NOTESAPP_OBJECT_STORE: 's3',
-  NOTESAPP_S3_BUCKET: 'notes-uploads',
-  NOTESAPP_S3_REGION: 'auto',
-  NOTESAPP_S3_ENDPOINT: 'https://account.r2.cloudflarestorage.com',
-  NOTESAPP_S3_ACCESS_KEY_ID: 'key-identifier',
-  NOTESAPP_S3_SECRET_ACCESS_KEY: 'secret-value',
+  TIDYNOTEBOOK_OBJECT_STORE: 's3',
+  TIDYNOTEBOOK_S3_BUCKET: 'notes-uploads',
+  TIDYNOTEBOOK_S3_REGION: 'auto',
+  TIDYNOTEBOOK_S3_ENDPOINT: 'https://account.r2.cloudflarestorage.com',
+  TIDYNOTEBOOK_S3_ACCESS_KEY_ID: 'key-identifier',
+  TIDYNOTEBOOK_S3_SECRET_ACCESS_KEY: 'secret-value',
 };
 
 await test('the object store is the directory of the server by default', () => {
   // Record 0192. An installation that names no store keeps every byte in
-  // NOTESAPP_STORAGE_ROOT, as it did before the record.
+  // TIDYNOTEBOOK_STORAGE_ROOT, as it did before the record.
   const config = loadServerConfig(valid);
   assert.deepEqual(config.objectStore, { kind: 'filesystem' });
   assert.deepEqual(objectStoreSettings(config), {
@@ -953,7 +978,7 @@ await test('the object store is the directory of the server by default', () => {
     root: '/var/lib/notesapp',
   });
   assert.deepEqual(
-    loadServerConfig(environment({ NOTESAPP_OBJECT_STORE: 'filesystem' }))
+    loadServerConfig(environment({ TIDYNOTEBOOK_OBJECT_STORE: 'filesystem' }))
       .objectStore,
     { kind: 'filesystem' },
   );
@@ -979,7 +1004,7 @@ await test('an S3 store names its bucket, its region, its endpoint and its key p
   });
   // AWS itself needs no endpoint.
   const aws = loadServerConfig(
-    environment({ ...s3, NOTESAPP_S3_ENDPOINT: undefined }),
+    environment({ ...s3, TIDYNOTEBOOK_S3_ENDPOINT: undefined }),
   ).objectStore;
   assert.equal(aws.kind === 's3' ? aws.endpoint : 'none', null);
 });
@@ -990,34 +1015,38 @@ await test('an S3 store with a missing setting stops startup and names it', () =
       loadServerConfig(
         environment({
           ...s3,
-          NOTESAPP_S3_BUCKET: undefined,
-          NOTESAPP_S3_SECRET_ACCESS_KEY: undefined,
+          TIDYNOTEBOOK_S3_BUCKET: undefined,
+          TIDYNOTEBOOK_S3_SECRET_ACCESS_KEY: undefined,
         }),
       ),
     (error: unknown) =>
       error instanceof ConfigError &&
       error.issues.length === 2 &&
-      error.issues.some((issue) => issue.startsWith('NOTESAPP_S3_BUCKET:')) &&
+      error.issues.some((issue) =>
+        issue.startsWith('TIDYNOTEBOOK_S3_BUCKET:'),
+      ) &&
       error.issues.some(
         (issue) =>
-          issue.startsWith('NOTESAPP_S3_SECRET_ACCESS_KEY:') &&
-          issue.includes('NOTESAPP_S3_SECRET_ACCESS_KEY_FILE'),
+          issue.startsWith('TIDYNOTEBOOK_S3_SECRET_ACCESS_KEY:') &&
+          issue.includes('TIDYNOTEBOOK_S3_SECRET_ACCESS_KEY_FILE'),
       ),
   );
   assert.throws(
     () =>
-      loadServerConfig(environment({ ...s3, NOTESAPP_S3_BUCKET: 'No_Bucket' })),
+      loadServerConfig(
+        environment({ ...s3, TIDYNOTEBOOK_S3_BUCKET: 'No_Bucket' }),
+      ),
     ConfigError,
   );
   assert.throws(
     () =>
       loadServerConfig(
-        environment({ ...s3, NOTESAPP_S3_ENDPOINT: 'ftp://store' }),
+        environment({ ...s3, TIDYNOTEBOOK_S3_ENDPOINT: 'ftp://store' }),
       ),
     ConfigError,
   );
   assert.throws(
-    () => loadServerConfig(environment({ NOTESAPP_OBJECT_STORE: 'gcs' })),
+    () => loadServerConfig(environment({ TIDYNOTEBOOK_OBJECT_STORE: 'gcs' })),
     ConfigError,
   );
 });
@@ -1027,11 +1056,13 @@ await test('a setting of an S3 store beside the file store stops startup', async
   // which, so it names the setting instead of a silent choice.
   assert.throws(
     () =>
-      loadServerConfig(environment({ NOTESAPP_S3_BUCKET: 'notes-uploads' })),
+      loadServerConfig(
+        environment({ TIDYNOTEBOOK_S3_BUCKET: 'notes-uploads' }),
+      ),
     (error: unknown) =>
       error instanceof ConfigError &&
       error.issues.length === 1 &&
-      /NOTESAPP_S3_BUCKET: set NOTESAPP_OBJECT_STORE to s3/.test(
+      /TIDYNOTEBOOK_S3_BUCKET: set TIDYNOTEBOOK_OBJECT_STORE to s3/.test(
         error.issues[0] ?? '',
       ),
   );
@@ -1042,12 +1073,12 @@ await test('a setting of an S3 store beside the file store stops startup', async
     await writeFile(keyId, 'key-identifier\n');
     for (const [overrides, named] of [
       [
-        { NOTESAPP_S3_ACCESS_KEY_ID: 'key-identifier' },
-        'NOTESAPP_S3_ACCESS_KEY_ID',
+        { TIDYNOTEBOOK_S3_ACCESS_KEY_ID: 'key-identifier' },
+        'TIDYNOTEBOOK_S3_ACCESS_KEY_ID',
       ],
       [
-        { NOTESAPP_S3_ACCESS_KEY_ID_FILE: keyId },
-        'NOTESAPP_S3_ACCESS_KEY_ID_FILE',
+        { TIDYNOTEBOOK_S3_ACCESS_KEY_ID_FILE: keyId },
+        'TIDYNOTEBOOK_S3_ACCESS_KEY_ID_FILE',
       ],
     ] as const)
       await assert.rejects(
@@ -1058,7 +1089,7 @@ await test('a setting of an S3 store beside the file store stops startup', async
         (error: unknown) =>
           error instanceof ConfigError &&
           error.issues.join('\n') ===
-            `${named}: set NOTESAPP_OBJECT_STORE to s3 to use an S3 compatible store, or remove ${named}.`,
+            `${named}: set TIDYNOTEBOOK_OBJECT_STORE to s3 to use an S3 compatible store, or remove ${named}.`,
       );
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -1067,10 +1098,10 @@ await test('a setting of an S3 store beside the file store stops startup', async
 
 /** The secrets of the server that record 0207 gives a variable form. */
 const environmentSecrets = [
-  ['NOTESAPP_OPERATOR_TOKEN', 'Zx9'.repeat(12)],
-  ['NOTESAPP_SETUP_CODE', 'c0de'.repeat(8)],
-  ['NOTESAPP_S3_ACCESS_KEY_ID', 'key-identifier'],
-  ['NOTESAPP_S3_SECRET_ACCESS_KEY', 'secret-value'],
+  ['TIDYNOTEBOOK_OPERATOR_TOKEN', 'Zx9'.repeat(12)],
+  ['TIDYNOTEBOOK_SETUP_CODE', 'c0de'.repeat(8)],
+  ['TIDYNOTEBOOK_S3_ACCESS_KEY_ID', 'key-identifier'],
+  ['TIDYNOTEBOOK_S3_SECRET_ACCESS_KEY', 'secret-value'],
 ] as const;
 
 await test('each secret of the server comes from its variable or its file, never both', async () => {
@@ -1170,46 +1201,49 @@ await test('a new account starts active with no removal time unless the operator
   assert.equal(plain.removeAfterSeconds, null);
   const locked = loadServerConfig(
     environment({
-      NOTESAPP_NEW_ACCOUNT_STANDING: 'locked',
-      NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER: '30d',
+      TIDYNOTEBOOK_NEW_ACCOUNT_STANDING: 'locked',
+      TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER: '30d',
     }),
   ).accounts;
   assert.equal(locked.standing, 'locked');
   assert.equal(locked.removeAfterSeconds, 30 * 24 * 60 * 60);
   // A locked account may have no removal time.
   assert.equal(
-    loadServerConfig(environment({ NOTESAPP_NEW_ACCOUNT_STANDING: 'locked' }))
-      .accounts.removeAfterSeconds,
+    loadServerConfig(
+      environment({ TIDYNOTEBOOK_NEW_ACCOUNT_STANDING: 'locked' }),
+    ).accounts.removeAfterSeconds,
     null,
   );
 });
 
 await test('a removal time needs a locked new account and a count of days', () => {
   for (const overrides of [
-    { NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER: '30d' },
+    { TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER: '30d' },
     {
-      NOTESAPP_NEW_ACCOUNT_STANDING: 'active',
-      NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER: '30d',
+      TIDYNOTEBOOK_NEW_ACCOUNT_STANDING: 'active',
+      TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER: '30d',
     },
     {
-      NOTESAPP_NEW_ACCOUNT_STANDING: 'locked',
-      NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER: '30',
+      TIDYNOTEBOOK_NEW_ACCOUNT_STANDING: 'locked',
+      TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER: '30',
     },
     {
-      NOTESAPP_NEW_ACCOUNT_STANDING: 'locked',
-      NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER: '0d',
+      TIDYNOTEBOOK_NEW_ACCOUNT_STANDING: 'locked',
+      TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER: '0d',
     },
     {
-      NOTESAPP_NEW_ACCOUNT_STANDING: 'locked',
-      NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER: '3651d',
+      TIDYNOTEBOOK_NEW_ACCOUNT_STANDING: 'locked',
+      TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER: '3651d',
     },
-    { NOTESAPP_NEW_ACCOUNT_STANDING: 'paused' },
+    { TIDYNOTEBOOK_NEW_ACCOUNT_STANDING: 'paused' },
   ])
     assert.throws(
       () => loadServerConfig(environment(overrides)),
       (error: unknown) =>
         error instanceof ConfigError &&
-        error.issues.some((issue) => issue.includes('NOTESAPP_NEW_ACCOUNT_')),
+        error.issues.some((issue) =>
+          issue.includes('TIDYNOTEBOOK_NEW_ACCOUNT_'),
+        ),
       JSON.stringify(overrides),
     );
 });
@@ -1222,8 +1256,8 @@ await test('the account portal is a full address that a path can follow', () => 
   assert.equal(
     loadServerConfig(
       environment({
-        NOTESAPP_ACCOUNT_PORTAL_URL: 'https://billing.example.test/portal/',
-        NOTESAPP_OPERATOR_TOKEN: operatorSecret,
+        TIDYNOTEBOOK_ACCOUNT_PORTAL_URL: 'https://billing.example.test/portal/',
+        TIDYNOTEBOOK_OPERATOR_TOKEN: operatorSecret,
       }),
     ).accountPortal,
     'https://billing.example.test/portal',
@@ -1237,12 +1271,14 @@ await test('the account portal is a full address that a path can follow', () => 
   ])
     assert.throws(
       () =>
-        loadServerConfig(environment({ NOTESAPP_ACCOUNT_PORTAL_URL: value })),
+        loadServerConfig(
+          environment({ TIDYNOTEBOOK_ACCOUNT_PORTAL_URL: value }),
+        ),
       (error: unknown) =>
         error instanceof ConfigError &&
         error.issues.every(
           (issue) =>
-            issue.startsWith('NOTESAPP_ACCOUNT_PORTAL_URL') &&
+            issue.startsWith('TIDYNOTEBOOK_ACCOUNT_PORTAL_URL') &&
             !issue.includes('secret'),
         ),
       value,
@@ -1256,7 +1292,7 @@ await test('an account portal needs the operator API to redeem its handoff', () 
     () =>
       loadServerConfig(
         environment({
-          NOTESAPP_ACCOUNT_PORTAL_URL: 'https://billing.example.test',
+          TIDYNOTEBOOK_ACCOUNT_PORTAL_URL: 'https://billing.example.test',
         }),
       ),
     (error: unknown) =>
@@ -1264,15 +1300,15 @@ await test('an account portal needs the operator API to redeem its handoff', () 
       error.issues.length === 1 &&
       error.issues.every(
         (issue) =>
-          issue.startsWith('NOTESAPP_ACCOUNT_PORTAL_URL') &&
-          issue.includes('NOTESAPP_OPERATOR_TOKEN or') &&
-          issue.includes('NOTESAPP_OPERATOR_TOKEN_FILE'),
+          issue.startsWith('TIDYNOTEBOOK_ACCOUNT_PORTAL_URL') &&
+          issue.includes('TIDYNOTEBOOK_OPERATOR_TOKEN or') &&
+          issue.includes('TIDYNOTEBOOK_OPERATOR_TOKEN_FILE'),
       ),
   );
   // The operator API alone stays allowed: a service can set the controls
   // with no portal.
   const alone = loadServerConfig(
-    environment({ NOTESAPP_OPERATOR_TOKEN: operatorSecret }),
+    environment({ TIDYNOTEBOOK_OPERATOR_TOKEN: operatorSecret }),
   );
   assert.equal(alone.accountPortal, null);
   assert.equal(alone.operatorToken, operatorSecret);
@@ -1284,16 +1320,16 @@ await test('a setup code is off unless the environment names one', () => {
   assert.equal(loadServerConfig(valid).setupCode, null);
   const code = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
   assert.equal(
-    loadServerConfig(environment({ NOTESAPP_SETUP_CODE: code })).setupCode,
+    loadServerConfig(environment({ TIDYNOTEBOOK_SETUP_CODE: code })).setupCode,
     code,
   );
   for (const refused of ['short', 'has a space 0123456789', 'x'.repeat(257)])
     assert.throws(
-      () => loadServerConfig(environment({ NOTESAPP_SETUP_CODE: refused })),
+      () => loadServerConfig(environment({ TIDYNOTEBOOK_SETUP_CODE: refused })),
       (error: unknown) =>
         error instanceof ConfigError &&
         error.issues.some((issue) =>
-          issue.startsWith('NOTESAPP_SETUP_CODE: the setup code must have'),
+          issue.startsWith('TIDYNOTEBOOK_SETUP_CODE: the setup code must have'),
         ) &&
         !error.issues.join('\n').includes(refused),
     );
@@ -1301,62 +1337,63 @@ await test('a setup code is off unless the environment names one', () => {
 
 /** A mail server and both legal documents, as the environment names them. */
 const openParts = {
-  NOTESAPP_SMTP_URL: 'smtps://mail.invalid',
-  NOTESAPP_MAIL_FROM: 'Notes <no-reply@example.test>',
-  NOTESAPP_TERMS_URL: 'https://example.test/terms',
-  NOTESAPP_TERMS_VERSION: '1',
-  NOTESAPP_PRIVACY_URL: 'https://example.test/privacy',
-  NOTESAPP_PRIVACY_VERSION: '1',
+  TIDYNOTEBOOK_SMTP_URL: 'smtps://mail.invalid',
+  TIDYNOTEBOOK_MAIL_FROM: 'Notes <no-reply@example.test>',
+  TIDYNOTEBOOK_TERMS_URL: 'https://example.test/terms',
+  TIDYNOTEBOOK_TERMS_VERSION: '1',
+  TIDYNOTEBOOK_PRIVACY_URL: 'https://example.test/privacy',
+  TIDYNOTEBOOK_PRIVACY_VERSION: '1',
 };
 
 await test('the environment can name the registration policy', () => {
   assert.equal(loadServerConfig(environment({})).registrationPolicy, null);
   assert.equal(
     loadServerConfig(
-      environment({ NOTESAPP_REGISTRATION_POLICY: 'invitation' }),
+      environment({ TIDYNOTEBOOK_REGISTRATION_POLICY: 'invitation' }),
     ).registrationPolicy,
     'invitation',
   );
   assert.equal(
     loadServerConfig(
-      environment({ NOTESAPP_REGISTRATION_POLICY: 'open', ...openParts }),
+      environment({ TIDYNOTEBOOK_REGISTRATION_POLICY: 'open', ...openParts }),
     ).registrationPolicy,
     'open',
   );
   assert.throws(
     () =>
       loadServerConfig(
-        environment({ NOTESAPP_REGISTRATION_POLICY: 'approval-secret' }),
+        environment({ TIDYNOTEBOOK_REGISTRATION_POLICY: 'approval-secret' }),
       ),
     (error: unknown) =>
       error instanceof ConfigError &&
       error.issues.every(
         (issue) =>
-          issue.includes('NOTESAPP_REGISTRATION_POLICY') &&
+          issue.includes('TIDYNOTEBOOK_REGISTRATION_POLICY') &&
           !issue.includes('approval-secret'),
       ),
   );
 });
 
 await test('the open policy of the environment needs its mail and both documents', () => {
-  const { NOTESAPP_SMTP_URL, NOTESAPP_MAIL_FROM, ...documents } = openParts;
-  const mail = { NOTESAPP_SMTP_URL, NOTESAPP_MAIL_FROM };
+  const { TIDYNOTEBOOK_SMTP_URL, TIDYNOTEBOOK_MAIL_FROM, ...documents } =
+    openParts;
+  const mail = { TIDYNOTEBOOK_SMTP_URL, TIDYNOTEBOOK_MAIL_FROM };
   for (const [parts, names] of [
-    [documents, ['NOTESAPP_SMTP_']],
-    [mail, ['NOTESAPP_TERMS_']],
-    [{}, ['NOTESAPP_SMTP_', 'NOTESAPP_TERMS_']],
+    [documents, ['TIDYNOTEBOOK_SMTP_']],
+    [mail, ['TIDYNOTEBOOK_TERMS_']],
+    [{}, ['TIDYNOTEBOOK_SMTP_', 'TIDYNOTEBOOK_TERMS_']],
   ] as const)
     assert.throws(
       () =>
         loadServerConfig(
-          environment({ NOTESAPP_REGISTRATION_POLICY: 'open', ...parts }),
+          environment({ TIDYNOTEBOOK_REGISTRATION_POLICY: 'open', ...parts }),
         ),
       (error: unknown) =>
         error instanceof ConfigError &&
         error.issues.length === names.length &&
         error.issues.every(
           (issue, index) =>
-            issue.startsWith('NOTESAPP_REGISTRATION_POLICY: ') &&
+            issue.startsWith('TIDYNOTEBOOK_REGISTRATION_POLICY: ') &&
             issue.includes(names[index] ?? '') &&
             !issue.includes('mail.invalid') &&
             !issue.includes('example.test'),
@@ -1367,7 +1404,7 @@ await test('the open policy of the environment needs its mail and both documents
   // the configuration cannot read them, and the application could remove
   // them while the environment keeps the policy open.
   assert.throws(() =>
-    loadServerConfig(environment({ NOTESAPP_REGISTRATION_POLICY: 'open' })),
+    loadServerConfig(environment({ TIDYNOTEBOOK_REGISTRATION_POLICY: 'open' })),
   );
 });
 
@@ -1380,13 +1417,14 @@ await test('the operator token comes from its variable or its file, whole and lo
     const fromFile = async (): Promise<string | null> =>
       loadServerConfig(
         await loadProtectedEnvironment(
-          environment({ NOTESAPP_OPERATOR_TOKEN_FILE: file }),
+          environment({ TIDYNOTEBOOK_OPERATOR_TOKEN_FILE: file }),
         ),
       ).operatorToken;
     assert.equal(await fromFile(), operatorSecret);
     assert.equal(
-      loadServerConfig(environment({ NOTESAPP_OPERATOR_TOKEN: operatorSecret }))
-        .operatorToken,
+      loadServerConfig(
+        environment({ TIDYNOTEBOOK_OPERATOR_TOKEN: operatorSecret }),
+      ).operatorToken,
       operatorSecret,
     );
     // Each refusal names the form that the operator set, and never the
@@ -1398,17 +1436,19 @@ await test('the operator token comes from its variable or its file, whole and lo
     ]) {
       await writeFile(file, text);
       await assert.rejects(fromFile, (error: unknown) =>
-        refusedAs(error, 'NOTESAPP_OPERATOR_TOKEN_FILE', text),
+        refusedAs(error, 'TIDYNOTEBOOK_OPERATOR_TOKEN_FILE', text),
       );
       assert.throws(
-        () => loadServerConfig(environment({ NOTESAPP_OPERATOR_TOKEN: text })),
-        (error: unknown) => refusedAs(error, 'NOTESAPP_OPERATOR_TOKEN', text),
+        () =>
+          loadServerConfig(environment({ TIDYNOTEBOOK_OPERATOR_TOKEN: text })),
+        (error: unknown) =>
+          refusedAs(error, 'TIDYNOTEBOOK_OPERATOR_TOKEN', text),
       );
     }
     await assert.rejects(
       loadProtectedEnvironment(
         environment({
-          NOTESAPP_OPERATOR_TOKEN_FILE: join(directory, 'missing'),
+          TIDYNOTEBOOK_OPERATOR_TOKEN_FILE: join(directory, 'missing'),
         }),
       ),
       ConfigError,
@@ -1438,8 +1478,8 @@ await test('with no cap of a month the installation caps nothing', () => {
   });
   // An empty value in a Compose file is no cap.
   assert.equal(
-    loadServerConfig(environment({ NOTESAPP_OBJECT_WRITE_CAP: '' })).usageCaps
-      .objectWrites,
+    loadServerConfig(environment({ TIDYNOTEBOOK_OBJECT_WRITE_CAP: '' }))
+      .usageCaps.objectWrites,
     null,
   );
 });
@@ -1448,10 +1488,10 @@ await test('each cap of a month reads a whole count above zero', () => {
   assert.deepEqual(
     loadServerConfig(
       environment({
-        NOTESAPP_PUBLISHED_TRANSFER_CAP_BYTES: '50000000000',
-        NOTESAPP_DOWNLOAD_CAP_BYTES: '9007199254740991',
-        NOTESAPP_OBJECT_WRITE_CAP: '1000000',
-        NOTESAPP_OBJECT_READ_CAP: '10000000',
+        TIDYNOTEBOOK_PUBLISHED_TRANSFER_CAP_BYTES: '50000000000',
+        TIDYNOTEBOOK_DOWNLOAD_CAP_BYTES: '9007199254740991',
+        TIDYNOTEBOOK_OBJECT_WRITE_CAP: '1000000',
+        TIDYNOTEBOOK_OBJECT_READ_CAP: '10000000',
       }),
     ).usageCaps,
     {
@@ -1462,11 +1502,11 @@ await test('each cap of a month reads a whole count above zero', () => {
     },
   );
   for (const [name, value] of [
-    ['NOTESAPP_PUBLISHED_TRANSFER_CAP_BYTES', '0'],
-    ['NOTESAPP_DOWNLOAD_CAP_BYTES', '9007199254740992'],
-    ['NOTESAPP_OBJECT_WRITE_CAP', '-1'],
-    ['NOTESAPP_OBJECT_READ_CAP', '1e6'],
-    ['NOTESAPP_OBJECT_READ_CAP', '12345678901234567'],
+    ['TIDYNOTEBOOK_PUBLISHED_TRANSFER_CAP_BYTES', '0'],
+    ['TIDYNOTEBOOK_DOWNLOAD_CAP_BYTES', '9007199254740992'],
+    ['TIDYNOTEBOOK_OBJECT_WRITE_CAP', '-1'],
+    ['TIDYNOTEBOOK_OBJECT_READ_CAP', '1e6'],
+    ['TIDYNOTEBOOK_OBJECT_READ_CAP', '12345678901234567'],
   ] as const)
     assert.throws(
       () => loadServerConfig(environment({ [name]: value })),
@@ -1480,12 +1520,12 @@ await test('each cap of a month reads a whole count above zero', () => {
 await test('MCP authorization is opt-in and its setting is one origin', () => {
   assert.equal(loadServerConfig(valid).mcpOrigin, null);
   assert.equal(
-    loadServerConfig(environment({ NOTESAPP_MCP_ORIGIN: '' })).mcpOrigin,
+    loadServerConfig(environment({ TIDYNOTEBOOK_MCP_ORIGIN: '' })).mcpOrigin,
     null,
   );
   assert.equal(
     loadServerConfig(
-      environment({ NOTESAPP_MCP_ORIGIN: 'https://mcp.example/' }),
+      environment({ TIDYNOTEBOOK_MCP_ORIGIN: 'https://mcp.example/' }),
     ).mcpOrigin,
     'https://mcp.example',
   );
@@ -1496,31 +1536,34 @@ await test('MCP authorization is opt-in and its setting is one origin', () => {
     'https://user:pass@mcp.example',
   ])
     assert.throws(
-      () => loadServerConfig(environment({ NOTESAPP_MCP_ORIGIN: origin })),
+      () => loadServerConfig(environment({ TIDYNOTEBOOK_MCP_ORIGIN: origin })),
       ConfigError,
     );
 });
 
 await test('MCP accepts the application origin and excludes the published host', () => {
   const origins = {
-    NOTESAPP_ORIGIN: 'https://notes.example',
-    NOTESAPP_PUBLISHED_ORIGIN: 'https://read.example',
+    TIDYNOTEBOOK_ORIGIN: 'https://notes.example',
+    TIDYNOTEBOOK_PUBLISHED_ORIGIN: 'https://read.example',
   };
   const same = loadServerConfig(
-    environment({ ...origins, NOTESAPP_MCP_ORIGIN: origins.NOTESAPP_ORIGIN }),
+    environment({
+      ...origins,
+      TIDYNOTEBOOK_MCP_ORIGIN: origins.TIDYNOTEBOOK_ORIGIN,
+    }),
   );
   assert.equal(same.mcpOrigin, same.origin);
   for (const origin of ['https://read.example', 'https://read.example:8443'])
     assert.throws(
       () =>
         loadServerConfig(
-          environment({ ...origins, NOTESAPP_MCP_ORIGIN: origin }),
+          environment({ ...origins, TIDYNOTEBOOK_MCP_ORIGIN: origin }),
         ),
       (error: unknown) =>
         error instanceof ConfigError &&
         error.issues.some(
           (issue) =>
-            issue.includes('NOTESAPP_MCP_ORIGIN') &&
+            issue.includes('TIDYNOTEBOOK_MCP_ORIGIN') &&
             issue.includes('published host'),
         ),
     );
@@ -1529,13 +1572,13 @@ await test('MCP accepts the application origin and excludes the published host',
 await test('the email support URL is optional and must be safe to open', () => {
   assert.equal(loadServerConfig(valid).mailSupportUrl, null);
   assert.equal(
-    loadServerConfig(environment({ NOTESAPP_MAIL_SUPPORT_URL: '' }))
+    loadServerConfig(environment({ TIDYNOTEBOOK_MAIL_SUPPORT_URL: '' }))
       .mailSupportUrl,
     null,
   );
   const url = 'https://support.example.test/help?topic=account&from=email';
   assert.equal(
-    loadServerConfig(environment({ NOTESAPP_MAIL_SUPPORT_URL: url }))
+    loadServerConfig(environment({ TIDYNOTEBOOK_MAIL_SUPPORT_URL: url }))
       .mailSupportUrl,
     url,
   );
@@ -1547,8 +1590,10 @@ await test('the email support URL is optional and must be safe to open', () => {
   ]) {
     assert.throws(
       () =>
-        loadServerConfig(environment({ NOTESAPP_MAIL_SUPPORT_URL: invalid })),
-      /NOTESAPP_MAIL_SUPPORT_URL/,
+        loadServerConfig(
+          environment({ TIDYNOTEBOOK_MAIL_SUPPORT_URL: invalid }),
+        ),
+      /TIDYNOTEBOOK_MAIL_SUPPORT_URL/,
     );
   }
 });
@@ -1556,24 +1601,24 @@ await test('the email support URL is optional and must be safe to open', () => {
 await test('timed registration accepts an active trial with the original day-30 deadline', () => {
   const config = loadServerConfig(
     environment({
-      NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS: '1209600',
-      NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER: '30d',
+      TIDYNOTEBOOK_NEW_ACCOUNT_TRIAL_SECONDS: '1209600',
+      TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER: '30d',
     }),
   );
   assert.equal(config.accounts.trialSeconds, 1209600);
   assert.equal(config.accounts.removeAfterSeconds, 30 * 86400);
   assert.equal(loadServerConfig(environment({})).accounts.trialSeconds, null);
   for (const extra of [
-    { NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS: '0' },
-    { NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS: '1.5' },
-    { NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS: '315360001' },
+    { TIDYNOTEBOOK_NEW_ACCOUNT_TRIAL_SECONDS: '0' },
+    { TIDYNOTEBOOK_NEW_ACCOUNT_TRIAL_SECONDS: '1.5' },
+    { TIDYNOTEBOOK_NEW_ACCOUNT_TRIAL_SECONDS: '315360001' },
     {
-      NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS: '1209600',
-      NOTESAPP_NEW_ACCOUNT_STANDING: 'locked',
+      TIDYNOTEBOOK_NEW_ACCOUNT_TRIAL_SECONDS: '1209600',
+      TIDYNOTEBOOK_NEW_ACCOUNT_STANDING: 'locked',
     },
     {
-      NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS: '1209600',
-      NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER: '14d',
+      TIDYNOTEBOOK_NEW_ACCOUNT_TRIAL_SECONDS: '1209600',
+      TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER: '14d',
     },
   ])
     assert.throws(() => loadServerConfig(environment(extra)), ConfigError);
@@ -1587,12 +1632,12 @@ await test('new member controls are optional installation settings with bounded 
   assert.deepEqual(defaults.features, { teams: true, collaboration: true });
   const standard = loadServerConfig(
     environment({
-      NOTESAPP_ACCOUNT_LIMIT_BYTES: '10000000000',
-      NOTESAPP_NEW_ACCOUNT_TEXT_LIMIT_BYTES: '2000000000',
-      NOTESAPP_NEW_ACCOUNT_PUBLISHED_TRANSFER_LIMIT_BYTES: '10000000000',
-      NOTESAPP_NEW_ACCOUNT_DOWNLOAD_LIMIT_BYTES: '20000000000',
-      NOTESAPP_NEW_ACCOUNT_TEAMS: 'false',
-      NOTESAPP_NEW_ACCOUNT_COLLABORATION: 'false',
+      TIDYNOTEBOOK_ACCOUNT_LIMIT_BYTES: '10000000000',
+      TIDYNOTEBOOK_NEW_ACCOUNT_TEXT_LIMIT_BYTES: '2000000000',
+      TIDYNOTEBOOK_NEW_ACCOUNT_PUBLISHED_TRANSFER_LIMIT_BYTES: '10000000000',
+      TIDYNOTEBOOK_NEW_ACCOUNT_DOWNLOAD_LIMIT_BYTES: '20000000000',
+      TIDYNOTEBOOK_NEW_ACCOUNT_TEAMS: 'false',
+      TIDYNOTEBOOK_NEW_ACCOUNT_COLLABORATION: 'false',
     }),
   ).accounts;
   assert.equal(standard.limitBytes, 10000000000n);
@@ -1604,14 +1649,16 @@ await test('new member controls are optional installation settings with bounded 
     assert.throws(
       () =>
         loadServerConfig(
-          environment({ NOTESAPP_NEW_ACCOUNT_TEXT_LIMIT_BYTES: value }),
+          environment({ TIDYNOTEBOOK_NEW_ACCOUNT_TEXT_LIMIT_BYTES: value }),
         ),
       ConfigError,
     );
   }
   assert.throws(
     () =>
-      loadServerConfig(environment({ NOTESAPP_NEW_ACCOUNT_TEAMS: 'disabled' })),
+      loadServerConfig(
+        environment({ TIDYNOTEBOOK_NEW_ACCOUNT_TEAMS: 'disabled' }),
+      ),
     ConfigError,
   );
 });
@@ -1622,28 +1669,29 @@ await test('hosted plan display requires a portal and defaults to off', () => {
     () =>
       loadServerConfig({
         ...valid,
-        NOTESAPP_HOSTED_PLAN_DISPLAY: 'true',
+        TIDYNOTEBOOK_HOSTED_PLAN_DISPLAY: 'true',
       }),
-    /hosted plan display needs NOTESAPP_ACCOUNT_PORTAL_URL/,
+    /hosted plan display needs TIDYNOTEBOOK_ACCOUNT_PORTAL_URL/,
   );
 });
 await test('archive inactivity cleanup requires its own rollout setting', () => {
   assert.equal(loadServerConfig(valid).archiveInactivityCleanup, false);
   assert.equal(
-    loadServerConfig(environment({ NOTESAPP_ARCHIVE_INTAKE_V2: 'on' }))
+    loadServerConfig(environment({ TIDYNOTEBOOK_ARCHIVE_INTAKE_V2: 'on' }))
       .archiveInactivityCleanup,
     false,
   );
   assert.equal(
-    loadServerConfig(environment({ NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP: 'on' }))
-      .archiveInactivityCleanup,
+    loadServerConfig(
+      environment({ TIDYNOTEBOOK_ARCHIVE_INACTIVITY_CLEANUP: 'on' }),
+    ).archiveInactivityCleanup,
     true,
   );
   assert.throws(
     () =>
       loadServerConfig(
-        environment({ NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP: 'auto' }),
+        environment({ TIDYNOTEBOOK_ARCHIVE_INACTIVITY_CLEANUP: 'auto' }),
       ),
-    /NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP/,
+    /TIDYNOTEBOOK_ARCHIVE_INACTIVITY_CLEANUP/,
   );
 });

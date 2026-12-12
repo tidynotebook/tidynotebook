@@ -56,8 +56,8 @@ await test('all storage commands reject remote HTTP before reading credentials',
     for (const mode of ['backup', 'restore', 'empty'])
       await assert.rejects(
         runBackupObjects(mode, {
-          NOTESAPP_STORAGE_ROOT: directory,
-          NOTESAPP_OBJECT_STORE_CONFIG_FILE: settings,
+          TIDYNOTEBOOK_STORAGE_ROOT: directory,
+          TIDYNOTEBOOK_OBJECT_STORE_CONFIG_FILE: settings,
         }),
         /HTTPS/,
       );
@@ -119,10 +119,10 @@ await test('both backup clients ignore inherited endpoints and keep explicit end
     const digest = 'a'.repeat(64);
     writeFileSync(rows, `${workspace}\t${digest}\t3\n`);
     const env = {
-      NOTESAPP_STORAGE_ROOT: directory,
-      NOTESAPP_CONTENT_DIR: directory,
-      NOTESAPP_ROWS_PATH: rows,
-      NOTESAPP_OBJECT_STORE_CONFIG_FILE: settings,
+      TIDYNOTEBOOK_STORAGE_ROOT: directory,
+      TIDYNOTEBOOK_CONTENT_DIR: directory,
+      TIDYNOTEBOOK_ROWS_PATH: rows,
+      TIDYNOTEBOOK_OBJECT_STORE_CONFIG_FILE: settings,
     };
     for (const source of [
       'environment',

@@ -35,17 +35,21 @@ await test('a local run takes more settings of its own and never replaces its ow
   assert.deepEqual(
     devSettings(
       JSON.stringify({
-        NOTESAPP_ACCOUNT_PORTAL_URL: 'https://billing.example.test',
+        TIDYNOTEBOOK_ACCOUNT_PORTAL_URL: 'https://billing.example.test',
       }),
-      ['NOTESAPP_ORIGIN'],
+      ['TIDYNOTEBOOK_ORIGIN'],
     ),
-    { NOTESAPP_ACCOUNT_PORTAL_URL: 'https://billing.example.test' },
+    { TIDYNOTEBOOK_ACCOUNT_PORTAL_URL: 'https://billing.example.test' },
   );
   for (const text of [
     '[]',
     JSON.stringify({ PATH: '/bin' }),
-    JSON.stringify({ NOTESAPP_PORT: 3 }),
-    JSON.stringify({ NOTESAPP_ORIGIN: 'http://evil.test' }),
+    JSON.stringify({ TIDYNOTEBOOK_PORT: 3 }),
+    JSON.stringify({ TIDYNOTEBOOK_ORIGIN: 'http://evil.test' }),
   ])
-    assert.throws(() => devSettings(text, ['NOTESAPP_ORIGIN']), Error, text);
+    assert.throws(
+      () => devSettings(text, ['TIDYNOTEBOOK_ORIGIN']),
+      Error,
+      text,
+    );
 });

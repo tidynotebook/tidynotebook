@@ -140,7 +140,7 @@ for (const item of await readdir('/app/server/node_modules', {
 }
 
 const source = await readFile('/app/licenses/SOURCE.txt', 'utf8');
-const commit = process.env.NOTESAPP_SOURCE_COMMIT;
+const commit = process.env.TIDYNOTEBOOK_SOURCE_COMMIT;
 if (commit)
   assert.ok(
     source.includes(

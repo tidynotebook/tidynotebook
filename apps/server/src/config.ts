@@ -297,16 +297,16 @@ export type ServerConfig = {
   /**
    * Whether a new password is checked against the range service of Have I
    * Been Pwned (record 0116). An installation with no outbound network sets
-   * `NOTESAPP_BREACH_CHECK` to `off`.
+   * `TIDYNOTEBOOK_BREACH_CHECK` to `off`.
    */
   readonly breachCheck: boolean;
   /**
    * The Cloudflare Turnstile check of a sign-up, or `null` when it is off
-   * (record 0261). It is off unless `NOTESAPP_SIGNUP_TURNSTILE` is `on`.
+   * (record 0261). It is off unless `TIDYNOTEBOOK_SIGNUP_TURNSTILE` is `on`.
    */
   readonly turnstile: TurnstileConfig | null;
   /**
-   * The browser error reports, or `null` when `NOTESAPP_SENTRY_WEB_DSN` is
+   * The browser error reports, or `null` when `TIDYNOTEBOOK_SENTRY_WEB_DSN` is
    * empty. The browser sends each report to the ingest of this server, which
    * sends it on to this DSN.
    */
@@ -328,14 +328,14 @@ export type ServerConfig = {
   /**
    * The one secret of the operator API, or `null` for none (record 0190).
    * With no secret every operator operation answers 404 with the code
-   * `operator_off`. It comes from `NOTESAPP_OPERATOR_TOKEN` or from the file
-   * of `NOTESAPP_OPERATOR_TOKEN_FILE` (record 0207).
+   * `operator_off`. It comes from `TIDYNOTEBOOK_OPERATOR_TOKEN` or from the file
+   * of `TIDYNOTEBOOK_OPERATOR_TOKEN_FILE` (record 0207).
    */
   readonly operatorToken: string | null;
   /**
    * The one-time code that the first account must give, or `null` when the
-   * first account needs no code. It comes from `NOTESAPP_SETUP_CODE` or from
-   * the file of `NOTESAPP_SETUP_CODE_FILE`, which the init command of
+   * first account needs no code. It comes from `TIDYNOTEBOOK_SETUP_CODE` or from
+   * the file of `TIDYNOTEBOOK_SETUP_CODE_FILE`, which the init command of
    * `deploy/compose.yaml` writes. A hosted installation sets neither, so its
    * setup does not change.
    */
@@ -371,7 +371,7 @@ export type ServerConfig = {
   readonly usageCaps: UsageCaps;
   /**
    * The product analytics sink and its policy. It is off unless
-   * `NOTESAPP_ANALYTICS` names a sink, so a self-hosted installation sends
+   * `TIDYNOTEBOOK_ANALYTICS` names a sink, so a self-hosted installation sends
    * no usage event unless its operator chooses to.
    */
   readonly analytics: AnalyticsConfig;
@@ -452,15 +452,15 @@ export function startFailureMessage(error: unknown, general: string): string {
 }
 
 const variables = [
-  'NOTESAPP_ORIGIN',
-  'NOTESAPP_DATABASE_URL',
-  'NOTESAPP_AUTH_DATABASE_URL',
-  'NOTESAPP_STORAGE_ROOT',
-  'NOTESAPP_AUTH_SECRET',
-  'NOTESAPP_LOG_LEVEL',
-  'NOTESAPP_MAX_BODY_BYTES',
-  'NOTESAPP_MAX_HEADER_BYTES',
-  'NOTESAPP_REQUEST_TIMEOUT_MS',
+  'TIDYNOTEBOOK_ORIGIN',
+  'TIDYNOTEBOOK_DATABASE_URL',
+  'TIDYNOTEBOOK_AUTH_DATABASE_URL',
+  'TIDYNOTEBOOK_STORAGE_ROOT',
+  'TIDYNOTEBOOK_AUTH_SECRET',
+  'TIDYNOTEBOOK_LOG_LEVEL',
+  'TIDYNOTEBOOK_MAX_BODY_BYTES',
+  'TIDYNOTEBOOK_MAX_HEADER_BYTES',
+  'TIDYNOTEBOOK_REQUEST_TIMEOUT_MS',
 ] as const;
 
 /**
@@ -473,82 +473,82 @@ const variables = [
  * configured transport and cannot grant trust that nobody named.
  */
 export const optionalVariables = [
-  'NOTESAPP_ADDITIONAL_ORIGINS',
-  'NOTESAPP_PUBLISHED_ORIGIN',
-  'NOTESAPP_MCP_ORIGIN',
-  'NOTESAPP_OPENAI_APPS_CHALLENGE',
-  'NOTESAPP_HOST',
-  'NOTESAPP_PORT',
-  'NOTESAPP_TRUSTED_PROXIES',
-  'NOTESAPP_EDGE_PROOF_SECRETS',
-  'NOTESAPP_OPERATOR_PORT',
-  'NOTESAPP_SMTP_URL',
-  'NOTESAPP_SMTP_HOST',
-  'NOTESAPP_SMTP_PORT',
-  'NOTESAPP_SMTP_SECURITY',
-  'NOTESAPP_SMTP_USERNAME',
-  'NOTESAPP_SMTP_PASSWORD',
-  'NOTESAPP_MAIL_FROM',
-  'NOTESAPP_MAIL_SUPPORT_URL',
-  'NOTESAPP_SESSION_MAX_AGE_S',
-  'NOTESAPP_RATE_LIMIT_WINDOW_S',
-  'NOTESAPP_RATE_LIMIT_MAX',
-  'NOTESAPP_INGEST_RATE_LIMIT_MAX',
-  'NOTESAPP_SIGNUP_RATE_LIMIT_MAX',
-  'NOTESAPP_SIGNUP_RATE_LIMIT_WINDOW_S',
-  'NOTESAPP_SIGNIN_RATE_LIMIT_MAX',
-  'NOTESAPP_SIGNIN_RATE_LIMIT_WINDOW_S',
-  'NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_MAX',
-  'NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S',
-  'NOTESAPP_PASSWORD_RESET_RATE_LIMIT_MAX',
-  'NOTESAPP_PASSWORD_RESET_RATE_LIMIT_WINDOW_S',
-  'NOTESAPP_ADDRESS_MAIL_LIMIT_MAX',
-  'NOTESAPP_ADDRESS_MAIL_LIMIT_WINDOW_S',
-  'NOTESAPP_SHUTDOWN_GRACE_MS',
-  'NOTESAPP_SHUTDOWN_DEADLINE_MS',
-  'NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS',
-  'NOTESAPP_ACCOUNT_LIMIT_BYTES',
-  'NOTESAPP_INVITATION_LIFETIME_HOURS',
-  'NOTESAPP_PENDING_ACCOUNT_HOURS',
-  'NOTESAPP_SIGNUP_DIFFICULTY',
-  'NOTESAPP_TERMS_URL',
-  'NOTESAPP_TERMS_FILE',
-  'NOTESAPP_TERMS_VERSION',
-  'NOTESAPP_PRIVACY_URL',
-  'NOTESAPP_PRIVACY_FILE',
-  'NOTESAPP_PRIVACY_VERSION',
-  'NOTESAPP_BREACH_CHECK',
-  'NOTESAPP_OBJECT_STORE',
-  'NOTESAPP_ARCHIVE_INTAKE_V2',
-  'NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP',
-  'NOTESAPP_S3_BUCKET',
-  'NOTESAPP_S3_REGION',
-  'NOTESAPP_S3_ENDPOINT',
-  'NOTESAPP_S3_ACCESS_KEY_ID',
-  'NOTESAPP_S3_SECRET_ACCESS_KEY',
-  'NOTESAPP_NEW_ACCOUNT_TEXT_LIMIT_BYTES',
-  'NOTESAPP_NEW_ACCOUNT_PUBLISHED_TRANSFER_LIMIT_BYTES',
-  'NOTESAPP_NEW_ACCOUNT_DOWNLOAD_LIMIT_BYTES',
-  'NOTESAPP_NEW_ACCOUNT_TEAMS',
-  'NOTESAPP_NEW_ACCOUNT_PLAN_LIMITS',
-  'NOTESAPP_NEW_ACCOUNT_COLLABORATION',
-  'NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS',
-  'NOTESAPP_NEW_ACCOUNT_STANDING',
-  'NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER',
-  'NOTESAPP_DISABLE_SCHEDULED_ACCOUNT_REMOVAL',
-  'NOTESAPP_OPERATOR_TOKEN',
-  'NOTESAPP_SETUP_CODE',
-  'NOTESAPP_PUSH_VAPID_PUBLIC_KEY',
-  'NOTESAPP_PUSH_VAPID_PRIVATE_KEY',
-  'NOTESAPP_PUSH_SUBJECT',
-  'NOTESAPP_NOTIFY_PRIVATE_HOSTS',
-  'NOTESAPP_ACCOUNT_PORTAL_URL',
-  'NOTESAPP_HOSTED_PLAN_DISPLAY',
-  'NOTESAPP_REGISTRATION_POLICY',
-  'NOTESAPP_PUBLISHED_TRANSFER_CAP_BYTES',
-  'NOTESAPP_DOWNLOAD_CAP_BYTES',
-  'NOTESAPP_OBJECT_WRITE_CAP',
-  'NOTESAPP_OBJECT_READ_CAP',
+  'TIDYNOTEBOOK_ADDITIONAL_ORIGINS',
+  'TIDYNOTEBOOK_PUBLISHED_ORIGIN',
+  'TIDYNOTEBOOK_MCP_ORIGIN',
+  'TIDYNOTEBOOK_OPENAI_APPS_CHALLENGE',
+  'TIDYNOTEBOOK_HOST',
+  'TIDYNOTEBOOK_PORT',
+  'TIDYNOTEBOOK_TRUSTED_PROXIES',
+  'TIDYNOTEBOOK_EDGE_PROOF_SECRETS',
+  'TIDYNOTEBOOK_OPERATOR_PORT',
+  'TIDYNOTEBOOK_SMTP_URL',
+  'TIDYNOTEBOOK_SMTP_HOST',
+  'TIDYNOTEBOOK_SMTP_PORT',
+  'TIDYNOTEBOOK_SMTP_SECURITY',
+  'TIDYNOTEBOOK_SMTP_USERNAME',
+  'TIDYNOTEBOOK_SMTP_PASSWORD',
+  'TIDYNOTEBOOK_MAIL_FROM',
+  'TIDYNOTEBOOK_MAIL_SUPPORT_URL',
+  'TIDYNOTEBOOK_SESSION_MAX_AGE_S',
+  'TIDYNOTEBOOK_RATE_LIMIT_WINDOW_S',
+  'TIDYNOTEBOOK_RATE_LIMIT_MAX',
+  'TIDYNOTEBOOK_INGEST_RATE_LIMIT_MAX',
+  'TIDYNOTEBOOK_SIGNUP_RATE_LIMIT_MAX',
+  'TIDYNOTEBOOK_SIGNUP_RATE_LIMIT_WINDOW_S',
+  'TIDYNOTEBOOK_SIGNIN_RATE_LIMIT_MAX',
+  'TIDYNOTEBOOK_SIGNIN_RATE_LIMIT_WINDOW_S',
+  'TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_MAX',
+  'TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S',
+  'TIDYNOTEBOOK_PASSWORD_RESET_RATE_LIMIT_MAX',
+  'TIDYNOTEBOOK_PASSWORD_RESET_RATE_LIMIT_WINDOW_S',
+  'TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_MAX',
+  'TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_WINDOW_S',
+  'TIDYNOTEBOOK_SHUTDOWN_GRACE_MS',
+  'TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS',
+  'TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS',
+  'TIDYNOTEBOOK_ACCOUNT_LIMIT_BYTES',
+  'TIDYNOTEBOOK_INVITATION_LIFETIME_HOURS',
+  'TIDYNOTEBOOK_PENDING_ACCOUNT_HOURS',
+  'TIDYNOTEBOOK_SIGNUP_DIFFICULTY',
+  'TIDYNOTEBOOK_TERMS_URL',
+  'TIDYNOTEBOOK_TERMS_FILE',
+  'TIDYNOTEBOOK_TERMS_VERSION',
+  'TIDYNOTEBOOK_PRIVACY_URL',
+  'TIDYNOTEBOOK_PRIVACY_FILE',
+  'TIDYNOTEBOOK_PRIVACY_VERSION',
+  'TIDYNOTEBOOK_BREACH_CHECK',
+  'TIDYNOTEBOOK_OBJECT_STORE',
+  'TIDYNOTEBOOK_ARCHIVE_INTAKE_V2',
+  'TIDYNOTEBOOK_ARCHIVE_INACTIVITY_CLEANUP',
+  'TIDYNOTEBOOK_S3_BUCKET',
+  'TIDYNOTEBOOK_S3_REGION',
+  'TIDYNOTEBOOK_S3_ENDPOINT',
+  'TIDYNOTEBOOK_S3_ACCESS_KEY_ID',
+  'TIDYNOTEBOOK_S3_SECRET_ACCESS_KEY',
+  'TIDYNOTEBOOK_NEW_ACCOUNT_TEXT_LIMIT_BYTES',
+  'TIDYNOTEBOOK_NEW_ACCOUNT_PUBLISHED_TRANSFER_LIMIT_BYTES',
+  'TIDYNOTEBOOK_NEW_ACCOUNT_DOWNLOAD_LIMIT_BYTES',
+  'TIDYNOTEBOOK_NEW_ACCOUNT_TEAMS',
+  'TIDYNOTEBOOK_NEW_ACCOUNT_PLAN_LIMITS',
+  'TIDYNOTEBOOK_NEW_ACCOUNT_COLLABORATION',
+  'TIDYNOTEBOOK_NEW_ACCOUNT_TRIAL_SECONDS',
+  'TIDYNOTEBOOK_NEW_ACCOUNT_STANDING',
+  'TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER',
+  'TIDYNOTEBOOK_DISABLE_SCHEDULED_ACCOUNT_REMOVAL',
+  'TIDYNOTEBOOK_OPERATOR_TOKEN',
+  'TIDYNOTEBOOK_SETUP_CODE',
+  'TIDYNOTEBOOK_PUSH_VAPID_PUBLIC_KEY',
+  'TIDYNOTEBOOK_PUSH_VAPID_PRIVATE_KEY',
+  'TIDYNOTEBOOK_PUSH_SUBJECT',
+  'TIDYNOTEBOOK_NOTIFY_PRIVATE_HOSTS',
+  'TIDYNOTEBOOK_ACCOUNT_PORTAL_URL',
+  'TIDYNOTEBOOK_HOSTED_PLAN_DISPLAY',
+  'TIDYNOTEBOOK_REGISTRATION_POLICY',
+  'TIDYNOTEBOOK_PUBLISHED_TRANSFER_CAP_BYTES',
+  'TIDYNOTEBOOK_DOWNLOAD_CAP_BYTES',
+  'TIDYNOTEBOOK_OBJECT_WRITE_CAP',
+  'TIDYNOTEBOOK_OBJECT_READ_CAP',
   ...analyticsVariables,
   ...turnstileVariables,
 ] as const;
@@ -563,20 +563,21 @@ export const optionalVariables = [
  * every secret of the server follows one rule.
  */
 export const protectedFiles = {
-  NOTESAPP_DATABASE_URL: 'NOTESAPP_DATABASE_URL_FILE',
-  NOTESAPP_AUTH_DATABASE_URL: 'NOTESAPP_AUTH_DATABASE_URL_FILE',
-  NOTESAPP_AUTH_SECRET: 'NOTESAPP_AUTH_SECRET_FILE',
-  NOTESAPP_SMTP_URL: 'NOTESAPP_SMTP_URL_FILE',
-  NOTESAPP_SMTP_PASSWORD: 'NOTESAPP_SMTP_PASSWORD_FILE',
-  NOTESAPP_S3_ACCESS_KEY_ID: 'NOTESAPP_S3_ACCESS_KEY_ID_FILE',
-  NOTESAPP_S3_SECRET_ACCESS_KEY: 'NOTESAPP_S3_SECRET_ACCESS_KEY_FILE',
-  NOTESAPP_OPERATOR_TOKEN: 'NOTESAPP_OPERATOR_TOKEN_FILE',
-  NOTESAPP_SETUP_CODE: 'NOTESAPP_SETUP_CODE_FILE',
-  NOTESAPP_PUSH_VAPID_PRIVATE_KEY: 'NOTESAPP_PUSH_VAPID_PRIVATE_KEY_FILE',
-  NOTESAPP_EDGE_PROOF_SECRETS: 'NOTESAPP_EDGE_PROOF_SECRETS_FILE',
-  NOTESAPP_ANALYTICS_POSTHOG_KEY: 'NOTESAPP_ANALYTICS_POSTHOG_KEY_FILE',
-  NOTESAPP_ANALYTICS_ID_KEY: 'NOTESAPP_ANALYTICS_ID_KEY_FILE',
-  NOTESAPP_TURNSTILE_SECRET_KEY: 'NOTESAPP_TURNSTILE_SECRET_KEY_FILE',
+  TIDYNOTEBOOK_DATABASE_URL: 'TIDYNOTEBOOK_DATABASE_URL_FILE',
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: 'TIDYNOTEBOOK_AUTH_DATABASE_URL_FILE',
+  TIDYNOTEBOOK_AUTH_SECRET: 'TIDYNOTEBOOK_AUTH_SECRET_FILE',
+  TIDYNOTEBOOK_SMTP_URL: 'TIDYNOTEBOOK_SMTP_URL_FILE',
+  TIDYNOTEBOOK_SMTP_PASSWORD: 'TIDYNOTEBOOK_SMTP_PASSWORD_FILE',
+  TIDYNOTEBOOK_S3_ACCESS_KEY_ID: 'TIDYNOTEBOOK_S3_ACCESS_KEY_ID_FILE',
+  TIDYNOTEBOOK_S3_SECRET_ACCESS_KEY: 'TIDYNOTEBOOK_S3_SECRET_ACCESS_KEY_FILE',
+  TIDYNOTEBOOK_OPERATOR_TOKEN: 'TIDYNOTEBOOK_OPERATOR_TOKEN_FILE',
+  TIDYNOTEBOOK_SETUP_CODE: 'TIDYNOTEBOOK_SETUP_CODE_FILE',
+  TIDYNOTEBOOK_PUSH_VAPID_PRIVATE_KEY:
+    'TIDYNOTEBOOK_PUSH_VAPID_PRIVATE_KEY_FILE',
+  TIDYNOTEBOOK_EDGE_PROOF_SECRETS: 'TIDYNOTEBOOK_EDGE_PROOF_SECRETS_FILE',
+  TIDYNOTEBOOK_ANALYTICS_POSTHOG_KEY: 'TIDYNOTEBOOK_ANALYTICS_POSTHOG_KEY_FILE',
+  TIDYNOTEBOOK_ANALYTICS_ID_KEY: 'TIDYNOTEBOOK_ANALYTICS_ID_KEY_FILE',
+  TIDYNOTEBOOK_TURNSTILE_SECRET_KEY: 'TIDYNOTEBOOK_TURNSTILE_SECRET_KEY_FILE',
 } as const;
 
 /** The name of one secret of the server. */
@@ -623,7 +624,7 @@ export const serverVariables: readonly string[] = [
  * a secret that holds no space, so it loses the space around it.
  */
 function protectedValue(name: string, text: string): string {
-  return name === 'NOTESAPP_SMTP_PASSWORD'
+  return name === 'TIDYNOTEBOOK_SMTP_PASSWORD'
     ? text.replace(/\r?\n$/, '')
     : text.trim();
 }
@@ -743,8 +744,8 @@ const highestPort = 65535;
  */
 const removedVariables: readonly (readonly [string, string])[] = [
   [
-    'NOTESAPP_ALLOWED_HOSTS',
-    'this installation does not read a host list. Name each full origin, with its scheme and its port, in NOTESAPP_ORIGIN and NOTESAPP_ADDITIONAL_ORIGINS.',
+    'TIDYNOTEBOOK_ALLOWED_HOSTS',
+    'this installation does not read a host list. Name each full origin, with its scheme and its port, in TIDYNOTEBOOK_ORIGIN and TIDYNOTEBOOK_ADDITIONAL_ORIGINS.',
   ],
 ];
 
@@ -754,109 +755,117 @@ const configSchema: SchemaObject = {
   additionalProperties: false,
   required: [...variables],
   properties: {
-    NOTESAPP_ORIGIN: {
+    TIDYNOTEBOOK_ORIGIN: {
       type: 'string',
       format: 'uri',
       pattern: '^https?://',
       maxLength: 256,
     },
-    NOTESAPP_DATABASE_URL: {
+    TIDYNOTEBOOK_DATABASE_URL: {
       type: 'string',
       pattern: '^postgres(ql)?://',
       maxLength: 1024,
     },
-    NOTESAPP_AUTH_DATABASE_URL: {
+    TIDYNOTEBOOK_AUTH_DATABASE_URL: {
       type: 'string',
       pattern: '^postgres(ql)?://',
       maxLength: 1024,
     },
-    NOTESAPP_STORAGE_ROOT: { type: 'string', pattern: '^/', maxLength: 1024 },
+    TIDYNOTEBOOK_STORAGE_ROOT: {
+      type: 'string',
+      pattern: '^/',
+      maxLength: 1024,
+    },
     // A short secret cannot protect a session cookie.
-    NOTESAPP_AUTH_SECRET: { type: 'string', minLength: 32, maxLength: 512 },
+    TIDYNOTEBOOK_AUTH_SECRET: { type: 'string', minLength: 32, maxLength: 512 },
     // The shape of one entry is decided by `served-origins.ts`, which refuses
     // a value that is not exactly one origin and names what to write instead.
-    NOTESAPP_ADDITIONAL_ORIGINS: { type: 'string', maxLength: 1024 },
-    NOTESAPP_PUBLISHED_ORIGIN: { type: 'string', maxLength: 1024 },
-    NOTESAPP_MCP_ORIGIN: { type: 'string', maxLength: 1024 },
-    NOTESAPP_OPENAI_APPS_CHALLENGE: {
+    TIDYNOTEBOOK_ADDITIONAL_ORIGINS: { type: 'string', maxLength: 1024 },
+    TIDYNOTEBOOK_PUBLISHED_ORIGIN: { type: 'string', maxLength: 1024 },
+    TIDYNOTEBOOK_MCP_ORIGIN: { type: 'string', maxLength: 1024 },
+    TIDYNOTEBOOK_OPENAI_APPS_CHALLENGE: {
       type: 'string',
       pattern: '^[A-Za-z0-9_-]+$',
       maxLength: 1024,
     },
-    NOTESAPP_HOST: { type: 'string', minLength: 1, maxLength: 255 },
-    NOTESAPP_PORT: positiveInteger,
+    TIDYNOTEBOOK_HOST: { type: 'string', minLength: 1, maxLength: 255 },
+    TIDYNOTEBOOK_PORT: positiveInteger,
     // The shape of one entry is decided by `trusted-proxies.ts`, which refuses
     // a value that names no address and no range, and names what to write.
-    NOTESAPP_TRUSTED_PROXIES: { type: 'string', maxLength: 1024 },
-    NOTESAPP_EDGE_PROOF_SECRETS: { type: 'string', maxLength: 1025 },
-    NOTESAPP_OPERATOR_PORT: positiveInteger,
-    NOTESAPP_LOG_LEVEL: { type: 'string', enum: [...logLevels] },
-    NOTESAPP_MAX_BODY_BYTES: positiveInteger,
-    NOTESAPP_MAX_HEADER_BYTES: positiveInteger,
-    NOTESAPP_REQUEST_TIMEOUT_MS: positiveInteger,
-    NOTESAPP_SMTP_URL: {
+    TIDYNOTEBOOK_TRUSTED_PROXIES: { type: 'string', maxLength: 1024 },
+    TIDYNOTEBOOK_EDGE_PROOF_SECRETS: { type: 'string', maxLength: 1025 },
+    TIDYNOTEBOOK_OPERATOR_PORT: positiveInteger,
+    TIDYNOTEBOOK_LOG_LEVEL: { type: 'string', enum: [...logLevels] },
+    TIDYNOTEBOOK_MAX_BODY_BYTES: positiveInteger,
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: positiveInteger,
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: positiveInteger,
+    TIDYNOTEBOOK_SMTP_URL: {
       type: 'string',
       pattern: '^smtps?://',
       maxLength: 1024,
     },
-    NOTESAPP_SMTP_HOST: { type: 'string', maxLength: 255 },
-    NOTESAPP_SMTP_PORT: positiveInteger,
-    NOTESAPP_SMTP_SECURITY: { type: 'string', enum: [...mailSecurities] },
-    NOTESAPP_SMTP_USERNAME: { type: 'string', maxLength: 320 },
-    NOTESAPP_SMTP_PASSWORD: { type: 'string', maxLength: 1024 },
-    NOTESAPP_MAIL_SUPPORT_URL: { type: 'string', maxLength: 2048 },
-    NOTESAPP_MAIL_FROM: { type: 'string', minLength: 3, maxLength: 320 },
-    NOTESAPP_SESSION_MAX_AGE_S: positiveInteger,
-    NOTESAPP_RATE_LIMIT_WINDOW_S: positiveInteger,
-    NOTESAPP_RATE_LIMIT_MAX: positiveInteger,
-    NOTESAPP_INGEST_RATE_LIMIT_MAX: positiveInteger,
-    NOTESAPP_SIGNUP_RATE_LIMIT_MAX: positiveInteger,
-    NOTESAPP_SIGNUP_RATE_LIMIT_WINDOW_S: positiveInteger,
-    NOTESAPP_SIGNIN_RATE_LIMIT_MAX: positiveInteger,
-    NOTESAPP_SIGNIN_RATE_LIMIT_WINDOW_S: positiveInteger,
-    NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_MAX: positiveInteger,
-    NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S: positiveInteger,
-    NOTESAPP_PASSWORD_RESET_RATE_LIMIT_MAX: positiveInteger,
-    NOTESAPP_PASSWORD_RESET_RATE_LIMIT_WINDOW_S: positiveInteger,
-    NOTESAPP_ADDRESS_MAIL_LIMIT_MAX: positiveInteger,
-    NOTESAPP_ADDRESS_MAIL_LIMIT_WINDOW_S: positiveInteger,
-    NOTESAPP_SHUTDOWN_GRACE_MS: wholeNumber,
-    NOTESAPP_SHUTDOWN_DEADLINE_MS: positiveInteger,
-    NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS: positiveInteger,
-    NOTESAPP_ACCOUNT_LIMIT_BYTES: {
+    TIDYNOTEBOOK_SMTP_HOST: { type: 'string', maxLength: 255 },
+    TIDYNOTEBOOK_SMTP_PORT: positiveInteger,
+    TIDYNOTEBOOK_SMTP_SECURITY: { type: 'string', enum: [...mailSecurities] },
+    TIDYNOTEBOOK_SMTP_USERNAME: { type: 'string', maxLength: 320 },
+    TIDYNOTEBOOK_SMTP_PASSWORD: { type: 'string', maxLength: 1024 },
+    TIDYNOTEBOOK_MAIL_SUPPORT_URL: { type: 'string', maxLength: 2048 },
+    TIDYNOTEBOOK_MAIL_FROM: { type: 'string', minLength: 3, maxLength: 320 },
+    TIDYNOTEBOOK_SESSION_MAX_AGE_S: positiveInteger,
+    TIDYNOTEBOOK_RATE_LIMIT_WINDOW_S: positiveInteger,
+    TIDYNOTEBOOK_RATE_LIMIT_MAX: positiveInteger,
+    TIDYNOTEBOOK_INGEST_RATE_LIMIT_MAX: positiveInteger,
+    TIDYNOTEBOOK_SIGNUP_RATE_LIMIT_MAX: positiveInteger,
+    TIDYNOTEBOOK_SIGNUP_RATE_LIMIT_WINDOW_S: positiveInteger,
+    TIDYNOTEBOOK_SIGNIN_RATE_LIMIT_MAX: positiveInteger,
+    TIDYNOTEBOOK_SIGNIN_RATE_LIMIT_WINDOW_S: positiveInteger,
+    TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_MAX: positiveInteger,
+    TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S: positiveInteger,
+    TIDYNOTEBOOK_PASSWORD_RESET_RATE_LIMIT_MAX: positiveInteger,
+    TIDYNOTEBOOK_PASSWORD_RESET_RATE_LIMIT_WINDOW_S: positiveInteger,
+    TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_MAX: positiveInteger,
+    TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_WINDOW_S: positiveInteger,
+    TIDYNOTEBOOK_SHUTDOWN_GRACE_MS: wholeNumber,
+    TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS: positiveInteger,
+    TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS: positiveInteger,
+    TIDYNOTEBOOK_ACCOUNT_LIMIT_BYTES: {
       type: 'string',
       pattern: '^[1-9][0-9]{0,15}$',
     },
-    NOTESAPP_INVITATION_LIFETIME_HOURS: positiveInteger,
-    NOTESAPP_PENDING_ACCOUNT_HOURS: positiveInteger,
-    NOTESAPP_SIGNUP_DIFFICULTY: positiveInteger,
-    NOTESAPP_TERMS_URL: { type: 'string', maxLength: 2048 },
-    NOTESAPP_TERMS_FILE: { type: 'string', pattern: '^/', maxLength: 1024 },
-    NOTESAPP_TERMS_VERSION: {
+    TIDYNOTEBOOK_INVITATION_LIFETIME_HOURS: positiveInteger,
+    TIDYNOTEBOOK_PENDING_ACCOUNT_HOURS: positiveInteger,
+    TIDYNOTEBOOK_SIGNUP_DIFFICULTY: positiveInteger,
+    TIDYNOTEBOOK_TERMS_URL: { type: 'string', maxLength: 2048 },
+    TIDYNOTEBOOK_TERMS_FILE: { type: 'string', pattern: '^/', maxLength: 1024 },
+    TIDYNOTEBOOK_TERMS_VERSION: {
       type: 'string',
       maxLength: maxLegalVersionLength,
     },
-    NOTESAPP_PRIVACY_URL: { type: 'string', maxLength: 2048 },
-    NOTESAPP_PRIVACY_FILE: { type: 'string', pattern: '^/', maxLength: 1024 },
-    NOTESAPP_PRIVACY_VERSION: {
+    TIDYNOTEBOOK_PRIVACY_URL: { type: 'string', maxLength: 2048 },
+    TIDYNOTEBOOK_PRIVACY_FILE: {
+      type: 'string',
+      pattern: '^/',
+      maxLength: 1024,
+    },
+    TIDYNOTEBOOK_PRIVACY_VERSION: {
       type: 'string',
       maxLength: maxLegalVersionLength,
     },
-    NOTESAPP_BREACH_CHECK: { type: 'string', enum: ['on', 'off'] },
-    NOTESAPP_OBJECT_STORE: { type: 'string', enum: ['filesystem', 's3'] },
-    NOTESAPP_ARCHIVE_INTAKE_V2: { type: 'string', enum: ['on', 'off'] },
-    NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP: {
+    TIDYNOTEBOOK_BREACH_CHECK: { type: 'string', enum: ['on', 'off'] },
+    TIDYNOTEBOOK_OBJECT_STORE: { type: 'string', enum: ['filesystem', 's3'] },
+    TIDYNOTEBOOK_ARCHIVE_INTAKE_V2: { type: 'string', enum: ['on', 'off'] },
+    TIDYNOTEBOOK_ARCHIVE_INACTIVITY_CLEANUP: {
       type: 'string',
       enum: ['on', 'off'],
     },
     // The rule of a bucket name that every S3 compatible store shares.
-    NOTESAPP_S3_BUCKET: {
+    TIDYNOTEBOOK_S3_BUCKET: {
       type: 'string',
       pattern: '^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$',
     },
     // R2 names `auto`, and AWS and MinIO name a region such as `us-east-1`.
-    NOTESAPP_S3_REGION: { type: 'string', pattern: '^[a-z0-9-]{1,32}$' },
-    NOTESAPP_S3_ENDPOINT: {
+    TIDYNOTEBOOK_S3_REGION: { type: 'string', pattern: '^[a-z0-9-]{1,32}$' },
+    TIDYNOTEBOOK_S3_ENDPOINT: {
       type: 'string',
       format: 'uri',
       pattern: '^https?://',
@@ -864,60 +873,63 @@ const configSchema: SchemaObject = {
     },
     // A secret is checked where it is read, so no message of the schema
     // describes it.
-    NOTESAPP_S3_ACCESS_KEY_ID: { type: 'string' },
-    NOTESAPP_S3_SECRET_ACCESS_KEY: { type: 'string' },
-    NOTESAPP_NEW_ACCOUNT_TEXT_LIMIT_BYTES: {
+    TIDYNOTEBOOK_S3_ACCESS_KEY_ID: { type: 'string' },
+    TIDYNOTEBOOK_S3_SECRET_ACCESS_KEY: { type: 'string' },
+    TIDYNOTEBOOK_NEW_ACCOUNT_TEXT_LIMIT_BYTES: {
       type: 'string',
       pattern: '^[1-9][0-9]{0,15}$',
     },
-    NOTESAPP_NEW_ACCOUNT_PUBLISHED_TRANSFER_LIMIT_BYTES: {
+    TIDYNOTEBOOK_NEW_ACCOUNT_PUBLISHED_TRANSFER_LIMIT_BYTES: {
       type: 'string',
       pattern: '^[1-9][0-9]{0,15}$',
     },
-    NOTESAPP_NEW_ACCOUNT_DOWNLOAD_LIMIT_BYTES: {
+    TIDYNOTEBOOK_NEW_ACCOUNT_DOWNLOAD_LIMIT_BYTES: {
       type: 'string',
       pattern: '^[1-9][0-9]{0,15}$',
     },
-    NOTESAPP_NEW_ACCOUNT_PLAN_LIMITS: { type: 'string', maxLength: 256 },
-    NOTESAPP_NEW_ACCOUNT_TEAMS: { type: 'string', enum: ['true', 'false'] },
-    NOTESAPP_NEW_ACCOUNT_COLLABORATION: {
+    TIDYNOTEBOOK_NEW_ACCOUNT_PLAN_LIMITS: { type: 'string', maxLength: 256 },
+    TIDYNOTEBOOK_NEW_ACCOUNT_TEAMS: { type: 'string', enum: ['true', 'false'] },
+    TIDYNOTEBOOK_NEW_ACCOUNT_COLLABORATION: {
       type: 'string',
       enum: ['true', 'false'],
     },
-    NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS: {
+    TIDYNOTEBOOK_NEW_ACCOUNT_TRIAL_SECONDS: {
       type: 'string',
       pattern: '^[1-9][0-9]{0,8}$',
     },
-    NOTESAPP_NEW_ACCOUNT_STANDING: {
+    TIDYNOTEBOOK_NEW_ACCOUNT_STANDING: {
       type: 'string',
       enum: [...controlStandings],
     },
-    NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER: {
+    TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER: {
       type: 'string',
       pattern: '^[1-9][0-9]{0,3}d$',
     },
-    NOTESAPP_DISABLE_SCHEDULED_ACCOUNT_REMOVAL: {
+    TIDYNOTEBOOK_DISABLE_SCHEDULED_ACCOUNT_REMOVAL: {
       type: 'string',
       enum: ['true', 'false'],
     },
-    NOTESAPP_OPERATOR_TOKEN: { type: 'string' },
-    NOTESAPP_SETUP_CODE: { type: 'string' },
-    NOTESAPP_PUSH_VAPID_PUBLIC_KEY: { type: 'string', maxLength: 128 },
-    NOTESAPP_PUSH_VAPID_PRIVATE_KEY: { type: 'string', maxLength: 128 },
-    NOTESAPP_PUSH_SUBJECT: { type: 'string', maxLength: 512 },
-    NOTESAPP_NOTIFY_PRIVATE_HOSTS: { type: 'string', maxLength: 4096 },
-    NOTESAPP_ACCOUNT_PORTAL_URL: { type: 'string', maxLength: 2048 },
-    NOTESAPP_HOSTED_PLAN_DISPLAY: { type: 'string', enum: ['true', 'false'] },
-    NOTESAPP_REGISTRATION_POLICY: {
+    TIDYNOTEBOOK_OPERATOR_TOKEN: { type: 'string' },
+    TIDYNOTEBOOK_SETUP_CODE: { type: 'string' },
+    TIDYNOTEBOOK_PUSH_VAPID_PUBLIC_KEY: { type: 'string', maxLength: 128 },
+    TIDYNOTEBOOK_PUSH_VAPID_PRIVATE_KEY: { type: 'string', maxLength: 128 },
+    TIDYNOTEBOOK_PUSH_SUBJECT: { type: 'string', maxLength: 512 },
+    TIDYNOTEBOOK_NOTIFY_PRIVATE_HOSTS: { type: 'string', maxLength: 4096 },
+    TIDYNOTEBOOK_ACCOUNT_PORTAL_URL: { type: 'string', maxLength: 2048 },
+    TIDYNOTEBOOK_HOSTED_PLAN_DISPLAY: {
+      type: 'string',
+      enum: ['true', 'false'],
+    },
+    TIDYNOTEBOOK_REGISTRATION_POLICY: {
       type: 'string',
       enum: [...registrationPolicies],
     },
     // A cap of a month is a whole count that a JSON number carries (record
     // 0193), so at most sixteen digits.
-    NOTESAPP_PUBLISHED_TRANSFER_CAP_BYTES: monthlyCap,
-    NOTESAPP_DOWNLOAD_CAP_BYTES: monthlyCap,
-    NOTESAPP_OBJECT_WRITE_CAP: monthlyCap,
-    NOTESAPP_OBJECT_READ_CAP: monthlyCap,
+    TIDYNOTEBOOK_PUBLISHED_TRANSFER_CAP_BYTES: monthlyCap,
+    TIDYNOTEBOOK_DOWNLOAD_CAP_BYTES: monthlyCap,
+    TIDYNOTEBOOK_OBJECT_WRITE_CAP: monthlyCap,
+    TIDYNOTEBOOK_OBJECT_READ_CAP: monthlyCap,
     ...analyticsSchemaProperties,
     ...turnstileSchemaProperties,
   },
@@ -965,7 +977,7 @@ export function loadServerConfig(
       throw new ConfigError(error.issues);
     throw error;
   }
-  const raw: Record<string, string> = { NOTESAPP_LOG_LEVEL: 'info' };
+  const raw: Record<string, string> = { TIDYNOTEBOOK_LOG_LEVEL: 'info' };
   for (const name of [...variables, ...optionalVariables]) {
     const value = environment[name];
     if (value !== undefined && value !== '') raw[name] = value;
@@ -979,23 +991,23 @@ export function loadServerConfig(
   const mail = readMail(raw);
   if (!mail.ok) throw new ConfigError(mail.issues);
   const served = readServedOrigins(
-    raw.NOTESAPP_ORIGIN,
-    raw.NOTESAPP_ADDITIONAL_ORIGINS,
-    raw.NOTESAPP_PUBLISHED_ORIGIN,
+    raw.TIDYNOTEBOOK_ORIGIN,
+    raw.TIDYNOTEBOOK_ADDITIONAL_ORIGINS,
+    raw.TIDYNOTEBOOK_PUBLISHED_ORIGIN,
   );
   if (!served.ok) throw new ConfigError(served.issues);
   const canonical = served.origins[0]?.origin;
   if (canonical === undefined)
     throw new ConfigError([
-      'NOTESAPP_ORIGIN: name the origin of this installation.',
+      'TIDYNOTEBOOK_ORIGIN: name the origin of this installation.',
     ]);
   const mcpOrigin =
-    raw.NOTESAPP_MCP_ORIGIN === undefined
+    raw.TIDYNOTEBOOK_MCP_ORIGIN === undefined
       ? null
-      : readOrigin(raw.NOTESAPP_MCP_ORIGIN);
-  if (raw.NOTESAPP_MCP_ORIGIN !== undefined && mcpOrigin === null)
+      : readOrigin(raw.TIDYNOTEBOOK_MCP_ORIGIN);
+  if (raw.TIDYNOTEBOOK_MCP_ORIGIN !== undefined && mcpOrigin === null)
     throw new ConfigError([
-      'NOTESAPP_MCP_ORIGIN: name one full origin with no path or query.',
+      'TIDYNOTEBOOK_MCP_ORIGIN: name one full origin with no path or query.',
     ]);
   if (
     mcpOrigin !== null &&
@@ -1006,112 +1018,117 @@ export function loadServerConfig(
     )
   )
     throw new ConfigError([
-      'NOTESAPP_MCP_ORIGIN: use a host that is not the published host.',
+      'TIDYNOTEBOOK_MCP_ORIGIN: use a host that is not the published host.',
     ]);
-  const trusted = readTrustedProxies(raw.NOTESAPP_TRUSTED_PROXIES);
+  const trusted = readTrustedProxies(raw.TIDYNOTEBOOK_TRUSTED_PROXIES);
   if (!trusted.ok) throw new ConfigError(trusted.issues);
   const edgeProof = readEdgeProof(
-    raw.NOTESAPP_EDGE_PROOF_SECRETS,
-    secretSource(environment, 'NOTESAPP_EDGE_PROOF_SECRETS'),
+    raw.TIDYNOTEBOOK_EDGE_PROOF_SECRETS,
+    secretSource(environment, 'TIDYNOTEBOOK_EDGE_PROOF_SECRETS'),
   );
   if (!edgeProof.ok) throw new ConfigError([edgeProof.issue]);
   const listen = {
-    host: raw.NOTESAPP_HOST ?? defaultListenHost,
+    host: raw.TIDYNOTEBOOK_HOST ?? defaultListenHost,
     port:
-      raw.NOTESAPP_PORT === undefined
+      raw.TIDYNOTEBOOK_PORT === undefined
         ? defaultListenPort
-        : Number(raw.NOTESAPP_PORT),
+        : Number(raw.TIDYNOTEBOOK_PORT),
   };
   const shutdown = {
     gracePeriodMs:
-      raw.NOTESAPP_SHUTDOWN_GRACE_MS === undefined
+      raw.TIDYNOTEBOOK_SHUTDOWN_GRACE_MS === undefined
         ? defaultShutdownGraceMs
-        : Number(raw.NOTESAPP_SHUTDOWN_GRACE_MS),
+        : Number(raw.TIDYNOTEBOOK_SHUTDOWN_GRACE_MS),
     deadlineMs:
-      raw.NOTESAPP_SHUTDOWN_DEADLINE_MS === undefined
+      raw.TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS === undefined
         ? defaultShutdownDeadlineMs
-        : Number(raw.NOTESAPP_SHUTDOWN_DEADLINE_MS),
+        : Number(raw.TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS),
   };
   const operatorListen =
-    raw.NOTESAPP_OPERATOR_PORT === undefined
+    raw.TIDYNOTEBOOK_OPERATOR_PORT === undefined
       ? null
-      : { host: listen.host, port: Number(raw.NOTESAPP_OPERATOR_PORT) };
+      : { host: listen.host, port: Number(raw.TIDYNOTEBOOK_OPERATOR_PORT) };
   const partial: string[] = [];
   if (listen.port > highestPort)
-    partial.push('NOTESAPP_PORT: name a port between 1 and 65535.');
+    partial.push('TIDYNOTEBOOK_PORT: name a port between 1 and 65535.');
   if (operatorListen !== null && operatorListen.port > highestPort)
-    partial.push('NOTESAPP_OPERATOR_PORT: name a port between 1 and 65535.');
+    partial.push(
+      'TIDYNOTEBOOK_OPERATOR_PORT: name a port between 1 and 65535.',
+    );
   if (operatorListen !== null && operatorListen.port === listen.port)
     partial.push(
-      'NOTESAPP_OPERATOR_PORT: name a port other than NOTESAPP_PORT, so that the operator API has a listener of its own.',
+      'TIDYNOTEBOOK_OPERATOR_PORT: name a port other than TIDYNOTEBOOK_PORT, so that the operator API has a listener of its own.',
     );
   // The public port of the origin was the listening port before decision 0042.
   // A deployment that named one and no listening port would move from that
   // port to 3000 in silence, so it stops here instead and reads which value
   // states the listening port now.
-  if (raw.NOTESAPP_PORT === undefined && new URL(canonical).port !== '')
+  if (raw.TIDYNOTEBOOK_PORT === undefined && new URL(canonical).port !== '')
     partial.push(
-      'NOTESAPP_PORT: name the port that this server listens on. NOTESAPP_ORIGIN names the public address of this installation, and a proxy in front of the server can publish it on another port.',
+      'TIDYNOTEBOOK_PORT: name the port that this server listens on. TIDYNOTEBOOK_ORIGIN names the public address of this installation, and a proxy in front of the server can publish it on another port.',
     );
   if (shutdown.deadlineMs <= shutdown.gracePeriodMs)
     partial.push(
-      'NOTESAPP_SHUTDOWN_DEADLINE_MS: the stop deadline must be longer than NOTESAPP_SHUTDOWN_GRACE_MS.',
+      'TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS: the stop deadline must be longer than TIDYNOTEBOOK_SHUTDOWN_GRACE_MS.',
     );
-  const requestTimeoutMs = Number(raw.NOTESAPP_REQUEST_TIMEOUT_MS);
+  const requestTimeoutMs = Number(raw.TIDYNOTEBOOK_REQUEST_TIMEOUT_MS);
   const uploadIdleTimeoutMs =
-    raw.NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS === undefined
+    raw.TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS === undefined
       ? defaultUploadIdleTimeoutMs
-      : Number(raw.NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS);
+      : Number(raw.TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS);
   if (uploadIdleTimeoutMs >= requestTimeoutMs)
     partial.push(
-      'NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS: the idle bound of an upload must be shorter than NOTESAPP_REQUEST_TIMEOUT_MS. The request bound covers the whole body, so an idle bound that is not shorter never applies.',
+      'TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS: the idle bound of an upload must be shorter than TIDYNOTEBOOK_REQUEST_TIMEOUT_MS. The request bound covers the whole body, so an idle bound that is not shorter never applies.',
     );
-  if (raw.NOTESAPP_AUTH_DATABASE_URL === raw.NOTESAPP_DATABASE_URL)
+  if (raw.TIDYNOTEBOOK_AUTH_DATABASE_URL === raw.TIDYNOTEBOOK_DATABASE_URL)
     partial.push(
-      'NOTESAPP_AUTH_DATABASE_URL: the identity connection must use its own role, not the runtime role.',
+      'TIDYNOTEBOOK_AUTH_DATABASE_URL: the identity connection must use its own role, not the runtime role.',
     );
   if (partial.length > 0) throw new ConfigError(partial);
-  const accountPortal = readAccountPortal(raw.NOTESAPP_ACCOUNT_PORTAL_URL);
+  const accountPortal = readAccountPortal(raw.TIDYNOTEBOOK_ACCOUNT_PORTAL_URL);
   const notifications = readNotificationSettings(raw);
   if (!notifications.ok) throw new ConfigError([notifications.issue]);
   const operatorToken = readOperatorToken(
-    raw.NOTESAPP_OPERATOR_TOKEN,
-    secretSource(environment, 'NOTESAPP_OPERATOR_TOKEN'),
+    raw.TIDYNOTEBOOK_OPERATOR_TOKEN,
+    secretSource(environment, 'TIDYNOTEBOOK_OPERATOR_TOKEN'),
   );
   // The portal gives each handoff token back to the operator API, so a
   // portal with the API off could never unlock an account (record 0190).
   if (accountPortal !== null && operatorToken === null)
     throw new ConfigError([
-      'NOTESAPP_ACCOUNT_PORTAL_URL: the portal needs the operator API to unlock an account. Set NOTESAPP_OPERATOR_TOKEN or NOTESAPP_OPERATOR_TOKEN_FILE too, or remove NOTESAPP_ACCOUNT_PORTAL_URL.',
+      'TIDYNOTEBOOK_ACCOUNT_PORTAL_URL: the portal needs the operator API to unlock an account. Set TIDYNOTEBOOK_OPERATOR_TOKEN or TIDYNOTEBOOK_OPERATOR_TOKEN_FILE too, or remove TIDYNOTEBOOK_ACCOUNT_PORTAL_URL.',
     ]);
-  const hostedPlanDisplay = raw.NOTESAPP_HOSTED_PLAN_DISPLAY === 'true';
+  const hostedPlanDisplay = raw.TIDYNOTEBOOK_HOSTED_PLAN_DISPLAY === 'true';
   if (hostedPlanDisplay && accountPortal === null)
     throw new ConfigError([
-      'NOTESAPP_HOSTED_PLAN_DISPLAY: the hosted plan display needs NOTESAPP_ACCOUNT_PORTAL_URL.',
+      'TIDYNOTEBOOK_HOSTED_PLAN_DISPLAY: the hosted plan display needs TIDYNOTEBOOK_ACCOUNT_PORTAL_URL.',
     ]);
   const analytics = readAnalyticsConfig(
     raw,
     {
-      projectKey: secretSource(environment, 'NOTESAPP_ANALYTICS_POSTHOG_KEY'),
-      idKey: secretSource(environment, 'NOTESAPP_ANALYTICS_ID_KEY'),
+      projectKey: secretSource(
+        environment,
+        'TIDYNOTEBOOK_ANALYTICS_POSTHOG_KEY',
+      ),
+      idKey: secretSource(environment, 'TIDYNOTEBOOK_ANALYTICS_ID_KEY'),
     },
     served.origins.map((entry) => entry.origin),
   );
   if (!analytics.ok) throw new ConfigError([...analytics.issues]);
   const turnstile = readTurnstileConfig(
     raw,
-    secretSource(environment, 'NOTESAPP_TURNSTILE_SECRET_KEY'),
+    secretSource(environment, 'TIDYNOTEBOOK_TURNSTILE_SECRET_KEY'),
   );
   if (!turnstile.ok) throw new ConfigError([...turnstile.issues]);
   const rateLimit: RouteLimit = {
     windowSeconds:
-      raw.NOTESAPP_RATE_LIMIT_WINDOW_S === undefined
+      raw.TIDYNOTEBOOK_RATE_LIMIT_WINDOW_S === undefined
         ? 60
-        : Number(raw.NOTESAPP_RATE_LIMIT_WINDOW_S),
+        : Number(raw.TIDYNOTEBOOK_RATE_LIMIT_WINDOW_S),
     max:
-      raw.NOTESAPP_RATE_LIMIT_MAX === undefined
+      raw.TIDYNOTEBOOK_RATE_LIMIT_MAX === undefined
         ? 100
-        : Number(raw.NOTESAPP_RATE_LIMIT_MAX),
+        : Number(raw.TIDYNOTEBOOK_RATE_LIMIT_MAX),
   };
   const legal = readLegalDocuments(raw, canonical);
   const registrationPolicy = readRegistrationPolicy(
@@ -1121,16 +1138,17 @@ export function loadServerConfig(
   );
   return {
     origin: canonical,
-    mailSupportUrl: readMailSupportUrl(raw.NOTESAPP_MAIL_SUPPORT_URL),
+    mailSupportUrl: readMailSupportUrl(raw.TIDYNOTEBOOK_MAIL_SUPPORT_URL),
     mcpOrigin,
-    openaiAppsChallenge: raw.NOTESAPP_OPENAI_APPS_CHALLENGE ?? null,
-    databaseUrl: raw.NOTESAPP_DATABASE_URL,
-    authDatabaseUrl: raw.NOTESAPP_AUTH_DATABASE_URL,
-    storageRoot: raw.NOTESAPP_STORAGE_ROOT,
+    openaiAppsChallenge: raw.TIDYNOTEBOOK_OPENAI_APPS_CHALLENGE ?? null,
+    databaseUrl: raw.TIDYNOTEBOOK_DATABASE_URL,
+    authDatabaseUrl: raw.TIDYNOTEBOOK_AUTH_DATABASE_URL,
+    storageRoot: raw.TIDYNOTEBOOK_STORAGE_ROOT,
     objectStore: readObjectStore(raw, environment),
-    archiveIntakeV2: raw.NOTESAPP_ARCHIVE_INTAKE_V2 !== 'off',
-    archiveInactivityCleanup: raw.NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP === 'on',
-    authSecret: raw.NOTESAPP_AUTH_SECRET,
+    archiveIntakeV2: raw.TIDYNOTEBOOK_ARCHIVE_INTAKE_V2 !== 'off',
+    archiveInactivityCleanup:
+      raw.TIDYNOTEBOOK_ARCHIVE_INACTIVITY_CLEANUP === 'on',
+    authSecret: raw.TIDYNOTEBOOK_AUTH_SECRET,
     notifications: notifications.value,
     servedOrigins: withMcpOrigin(served.origins, mcpOrigin),
     listen,
@@ -1140,16 +1158,16 @@ export function loadServerConfig(
       proof: edgeProof.proof,
       operatorListener: operatorListen !== null,
     },
-    logLevel: isLogLevel(raw.NOTESAPP_LOG_LEVEL)
-      ? raw.NOTESAPP_LOG_LEVEL
+    logLevel: isLogLevel(raw.TIDYNOTEBOOK_LOG_LEVEL)
+      ? raw.TIDYNOTEBOOK_LOG_LEVEL
       : 'info',
     limits: {
-      bodyBytes: Number(raw.NOTESAPP_MAX_BODY_BYTES),
+      bodyBytes: Number(raw.TIDYNOTEBOOK_MAX_BODY_BYTES),
       attachmentBytes,
       uploadBodyBytes: attachmentBytes + multipartEnvelopeBytes,
       archiveBytes,
       importPartBytes,
-      headerBytes: Number(raw.NOTESAPP_MAX_HEADER_BYTES),
+      headerBytes: Number(raw.TIDYNOTEBOOK_MAX_HEADER_BYTES),
       requestTimeoutMs,
       uploadIdleTimeoutMs,
     },
@@ -1159,26 +1177,26 @@ export function loadServerConfig(
       // A client sends one batch each ten seconds, so 30 in a minute leaves
       // room for a few tabs of one address.
       ingestMax:
-        raw.NOTESAPP_INGEST_RATE_LIMIT_MAX === undefined
+        raw.TIDYNOTEBOOK_INGEST_RATE_LIMIT_MAX === undefined
           ? 30
-          : Number(raw.NOTESAPP_INGEST_RATE_LIMIT_MAX),
+          : Number(raw.TIDYNOTEBOOK_INGEST_RATE_LIMIT_MAX),
     },
     mail: mail.mail,
     sessionMaxAgeSeconds:
-      raw.NOTESAPP_SESSION_MAX_AGE_S === undefined
+      raw.TIDYNOTEBOOK_SESSION_MAX_AGE_S === undefined
         ? 60 * 60 * 24 * 7
-        : Number(raw.NOTESAPP_SESSION_MAX_AGE_S),
+        : Number(raw.TIDYNOTEBOOK_SESSION_MAX_AGE_S),
     shutdown,
     accounts: readAccounts(raw),
     disableScheduledAccountRemoval:
-      raw.NOTESAPP_DISABLE_SCHEDULED_ACCOUNT_REMOVAL === 'true',
-    breachCheck: raw.NOTESAPP_BREACH_CHECK !== 'off',
+      raw.TIDYNOTEBOOK_DISABLE_SCHEDULED_ACCOUNT_REMOVAL === 'true',
+    breachCheck: raw.TIDYNOTEBOOK_BREACH_CHECK !== 'off',
     turnstile: turnstile.config,
     browserErrors,
     operatorToken,
     setupCode: readSetupCode(
-      raw.NOTESAPP_SETUP_CODE,
-      secretSource(environment, 'NOTESAPP_SETUP_CODE'),
+      raw.TIDYNOTEBOOK_SETUP_CODE,
+      secretSource(environment, 'TIDYNOTEBOOK_SETUP_CODE'),
     ),
     hostedPlanWriterIdentity: {
       replicaId: hostedWriterIdentifier(environment['RAILWAY_REPLICA_ID']),
@@ -1186,9 +1204,9 @@ export function loadServerConfig(
         environment['RAILWAY_DEPLOYMENT_ID'],
       ),
       buildCommit: /^[a-f0-9]{40}$/.test(
-        environment['NOTESAPP_BUILD_COMMIT'] ?? '',
+        environment['TIDYNOTEBOOK_BUILD_COMMIT'] ?? '',
       )
-        ? (environment['NOTESAPP_BUILD_COMMIT'] ?? null)
+        ? (environment['TIDYNOTEBOOK_BUILD_COMMIT'] ?? null)
         : null,
     },
     accountPortal,
@@ -1231,24 +1249,24 @@ export type RouteLimits = {
 /** The settings of each route limit, as `[maximum, window]`. */
 export const routeLimitVariables = {
   signUp: [
-    'NOTESAPP_SIGNUP_RATE_LIMIT_MAX',
-    'NOTESAPP_SIGNUP_RATE_LIMIT_WINDOW_S',
+    'TIDYNOTEBOOK_SIGNUP_RATE_LIMIT_MAX',
+    'TIDYNOTEBOOK_SIGNUP_RATE_LIMIT_WINDOW_S',
   ],
   signIn: [
-    'NOTESAPP_SIGNIN_RATE_LIMIT_MAX',
-    'NOTESAPP_SIGNIN_RATE_LIMIT_WINDOW_S',
+    'TIDYNOTEBOOK_SIGNIN_RATE_LIMIT_MAX',
+    'TIDYNOTEBOOK_SIGNIN_RATE_LIMIT_WINDOW_S',
   ],
   signInAccount: [
-    'NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_MAX',
-    'NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S',
+    'TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_MAX',
+    'TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S',
   ],
   passwordReset: [
-    'NOTESAPP_PASSWORD_RESET_RATE_LIMIT_MAX',
-    'NOTESAPP_PASSWORD_RESET_RATE_LIMIT_WINDOW_S',
+    'TIDYNOTEBOOK_PASSWORD_RESET_RATE_LIMIT_MAX',
+    'TIDYNOTEBOOK_PASSWORD_RESET_RATE_LIMIT_WINDOW_S',
   ],
   addressMail: [
-    'NOTESAPP_ADDRESS_MAIL_LIMIT_MAX',
-    'NOTESAPP_ADDRESS_MAIL_LIMIT_WINDOW_S',
+    'TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_MAX',
+    'TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_WINDOW_S',
   ],
 } as const satisfies Record<keyof RouteLimits, readonly [string, string]>;
 
@@ -1284,9 +1302,9 @@ function readRouteLimits(
 
 /** What a missing part of the open policy names (records 0114, 0191). */
 const openPolicyIssues: Readonly<Record<OpenRegistrationPart, string>> = {
-  mail: 'NOTESAPP_REGISTRATION_POLICY: the open policy needs a mail server in the environment, so a sign-up can prove its address. Set NOTESAPP_SMTP_URL or the NOTESAPP_SMTP_HOST fields, or set NOTESAPP_REGISTRATION_POLICY to invitation.',
+  mail: 'TIDYNOTEBOOK_REGISTRATION_POLICY: the open policy needs a mail server in the environment, so a sign-up can prove its address. Set TIDYNOTEBOOK_SMTP_URL or the TIDYNOTEBOOK_SMTP_HOST fields, or set TIDYNOTEBOOK_REGISTRATION_POLICY to invitation.',
   'legal-documents':
-    'NOTESAPP_REGISTRATION_POLICY: the open policy needs the terms and the privacy notice in the environment. Set the NOTESAPP_TERMS_ and NOTESAPP_PRIVACY_ variables, or set NOTESAPP_REGISTRATION_POLICY to invitation.',
+    'TIDYNOTEBOOK_REGISTRATION_POLICY: the open policy needs the terms and the privacy notice in the environment. Set the TIDYNOTEBOOK_TERMS_ and TIDYNOTEBOOK_PRIVACY_ variables, or set TIDYNOTEBOOK_REGISTRATION_POLICY to invitation.',
 };
 
 /**
@@ -1303,7 +1321,7 @@ function readRegistrationPolicy(
   legalDocuments: LegalDocuments | null,
 ): RegistrationPolicy | null {
   const policy = registrationPolicies.find(
-    (entry) => entry === raw.NOTESAPP_REGISTRATION_POLICY,
+    (entry) => entry === raw.TIDYNOTEBOOK_REGISTRATION_POLICY,
   );
   if (policy === undefined) return null;
   if (policy === 'invitation') return policy;
@@ -1333,10 +1351,10 @@ function readUsageCaps(raw: RawConfig): UsageCaps {
     return null;
   };
   const caps = {
-    publishedTransferBytes: read('NOTESAPP_PUBLISHED_TRANSFER_CAP_BYTES'),
-    downloadBytes: read('NOTESAPP_DOWNLOAD_CAP_BYTES'),
-    objectWrites: read('NOTESAPP_OBJECT_WRITE_CAP'),
-    objectReads: read('NOTESAPP_OBJECT_READ_CAP'),
+    publishedTransferBytes: read('TIDYNOTEBOOK_PUBLISHED_TRANSFER_CAP_BYTES'),
+    downloadBytes: read('TIDYNOTEBOOK_DOWNLOAD_CAP_BYTES'),
+    objectWrites: read('TIDYNOTEBOOK_OBJECT_WRITE_CAP'),
+    objectReads: read('TIDYNOTEBOOK_OBJECT_READ_CAP'),
   };
   if (issues.length > 0) throw new ConfigError(issues);
   return caps;
@@ -1344,23 +1362,23 @@ function readUsageCaps(raw: RawConfig): UsageCaps {
 
 /** The four caps of a month, in the order of the guide. */
 const capVariables = [
-  'NOTESAPP_PUBLISHED_TRANSFER_CAP_BYTES',
-  'NOTESAPP_DOWNLOAD_CAP_BYTES',
-  'NOTESAPP_OBJECT_WRITE_CAP',
-  'NOTESAPP_OBJECT_READ_CAP',
+  'TIDYNOTEBOOK_PUBLISHED_TRANSFER_CAP_BYTES',
+  'TIDYNOTEBOOK_DOWNLOAD_CAP_BYTES',
+  'TIDYNOTEBOOK_OBJECT_WRITE_CAP',
+  'TIDYNOTEBOOK_OBJECT_READ_CAP',
 ] as const;
 
 /** The settings of an S3 store that are not secret, in the order of the guide. */
 const s3Settings = [
-  'NOTESAPP_S3_BUCKET',
-  'NOTESAPP_S3_REGION',
-  'NOTESAPP_S3_ENDPOINT',
+  'TIDYNOTEBOOK_S3_BUCKET',
+  'TIDYNOTEBOOK_S3_REGION',
+  'TIDYNOTEBOOK_S3_ENDPOINT',
 ] as const;
 
 /** The key pair of an S3 store, each a secret (record 0207). */
 const s3Secrets = [
-  'NOTESAPP_S3_ACCESS_KEY_ID',
-  'NOTESAPP_S3_SECRET_ACCESS_KEY',
+  'TIDYNOTEBOOK_S3_ACCESS_KEY_ID',
+  'TIDYNOTEBOOK_S3_SECRET_ACCESS_KEY',
 ] as const;
 
 /**
@@ -1377,7 +1395,7 @@ function readObjectStore(
   raw: RawConfig,
   environment: Readonly<Record<string, string | undefined>>,
 ): ObjectStoreConfig {
-  if (raw.NOTESAPP_OBJECT_STORE !== 's3') {
+  if (raw.TIDYNOTEBOOK_OBJECT_STORE !== 's3') {
     const named = [
       ...s3Settings.filter((name) => raw[name] !== undefined),
       ...s3Secrets
@@ -1388,16 +1406,16 @@ function readObjectStore(
       throw new ConfigError(
         named.map(
           (name) =>
-            `${name}: set NOTESAPP_OBJECT_STORE to s3 to use an S3 compatible store, or remove ${name}.`,
+            `${name}: set TIDYNOTEBOOK_OBJECT_STORE to s3 to use an S3 compatible store, or remove ${name}.`,
         ),
       );
     return { kind: 'filesystem' };
   }
   const {
-    NOTESAPP_S3_BUCKET: bucket,
-    NOTESAPP_S3_REGION: region,
-    NOTESAPP_S3_ACCESS_KEY_ID: accessKeyId,
-    NOTESAPP_S3_SECRET_ACCESS_KEY: secretAccessKey,
+    TIDYNOTEBOOK_S3_BUCKET: bucket,
+    TIDYNOTEBOOK_S3_REGION: region,
+    TIDYNOTEBOOK_S3_ACCESS_KEY_ID: accessKeyId,
+    TIDYNOTEBOOK_S3_SECRET_ACCESS_KEY: secretAccessKey,
   } = raw;
   if (
     bucket === undefined ||
@@ -1408,7 +1426,8 @@ function readObjectStore(
     throw new ConfigError([
       ...s3Settings
         .filter(
-          (name) => name !== 'NOTESAPP_S3_ENDPOINT' && raw[name] === undefined,
+          (name) =>
+            name !== 'TIDYNOTEBOOK_S3_ENDPOINT' && raw[name] === undefined,
         )
         .map((name) => `${name}: an S3 compatible store needs it.`),
       ...s3Secrets
@@ -1422,7 +1441,7 @@ function readObjectStore(
     kind: 's3',
     bucket,
     region,
-    endpoint: raw.NOTESAPP_S3_ENDPOINT ?? null,
+    endpoint: raw.TIDYNOTEBOOK_S3_ENDPOINT ?? null,
     accessKeyId,
     secretAccessKey,
   };
@@ -1447,23 +1466,23 @@ export function objectStoreSettings(
 
 /** The separate variables of the mail server, in the order of a message. */
 const mailFieldVariables = [
-  'NOTESAPP_SMTP_HOST',
-  'NOTESAPP_SMTP_PORT',
-  'NOTESAPP_SMTP_SECURITY',
-  'NOTESAPP_SMTP_USERNAME',
-  'NOTESAPP_SMTP_PASSWORD',
+  'TIDYNOTEBOOK_SMTP_HOST',
+  'TIDYNOTEBOOK_SMTP_PORT',
+  'TIDYNOTEBOOK_SMTP_SECURITY',
+  'TIDYNOTEBOOK_SMTP_USERNAME',
+  'TIDYNOTEBOOK_SMTP_PASSWORD',
 ] as const;
 
 /** What each refused field of the mail server names. */
 const mailFieldIssues: Readonly<Record<MailSettingsProblem, string>> = {
-  host: 'NOTESAPP_SMTP_HOST: name the host of the mail server, with no scheme and no port.',
-  port: 'NOTESAPP_SMTP_PORT: name a port between 1 and 65535.',
-  security: `NOTESAPP_SMTP_SECURITY: name one of ${mailSecurities.join(', ')}.`,
+  host: 'TIDYNOTEBOOK_SMTP_HOST: name the host of the mail server, with no scheme and no port.',
+  port: 'TIDYNOTEBOOK_SMTP_PORT: name a port between 1 and 65535.',
+  security: `TIDYNOTEBOOK_SMTP_SECURITY: name one of ${mailSecurities.join(', ')}.`,
   username:
-    'NOTESAPP_SMTP_USERNAME: the user name holds a character that a mail server cannot take.',
+    'TIDYNOTEBOOK_SMTP_USERNAME: the user name holds a character that a mail server cannot take.',
   password:
-    'NOTESAPP_SMTP_PASSWORD: the password holds a character that a mail server cannot take.',
-  sender: `NOTESAPP_MAIL_FROM: name one address, or a name and an address, for example ${productName} <no-reply@example.com>.`,
+    'TIDYNOTEBOOK_SMTP_PASSWORD: the password holds a character that a mail server cannot take.',
+  sender: `TIDYNOTEBOOK_MAIL_FROM: name one address, or a name and an address, for example ${productName} <no-reply@example.com>.`,
 };
 
 /**
@@ -1479,62 +1498,64 @@ function readMail(
   | { readonly ok: true; readonly mail: MailConfig | null }
   | { readonly ok: false; readonly issues: readonly string[] } {
   const named = mailFieldVariables.filter((name) => raw[name] !== undefined);
-  const from = raw.NOTESAPP_MAIL_FROM;
-  if (raw.NOTESAPP_SMTP_URL !== undefined) {
+  const from = raw.TIDYNOTEBOOK_MAIL_FROM;
+  if (raw.TIDYNOTEBOOK_SMTP_URL !== undefined) {
     if (named.length > 0)
       return {
         ok: false,
         issues: [
-          `NOTESAPP_SMTP_URL: set the mail server as one URL or as separate fields, not both. Remove NOTESAPP_SMTP_URL or ${named.join(', ')}.`,
+          `TIDYNOTEBOOK_SMTP_URL: set the mail server as one URL or as separate fields, not both. Remove TIDYNOTEBOOK_SMTP_URL or ${named.join(', ')}.`,
         ],
       };
     if (from === undefined)
       return {
         ok: false,
         issues: [
-          'NOTESAPP_MAIL_FROM: a mail transport also needs a sender address.',
+          'TIDYNOTEBOOK_MAIL_FROM: a mail transport also needs a sender address.',
         ],
       };
     return {
       ok: true,
-      mail: { kind: 'url', smtpUrl: raw.NOTESAPP_SMTP_URL, from },
+      mail: { kind: 'url', smtpUrl: raw.TIDYNOTEBOOK_SMTP_URL, from },
     };
   }
   if (named.length === 0) return { ok: true, mail: null };
   const issues: string[] = [];
-  if (raw.NOTESAPP_SMTP_HOST === undefined)
-    issues.push('NOTESAPP_SMTP_HOST: a mail server needs a host.');
-  if (raw.NOTESAPP_SMTP_PORT === undefined)
-    issues.push('NOTESAPP_SMTP_PORT: a mail server needs a port.');
-  if (raw.NOTESAPP_SMTP_SECURITY === undefined)
+  if (raw.TIDYNOTEBOOK_SMTP_HOST === undefined)
+    issues.push('TIDYNOTEBOOK_SMTP_HOST: a mail server needs a host.');
+  if (raw.TIDYNOTEBOOK_SMTP_PORT === undefined)
+    issues.push('TIDYNOTEBOOK_SMTP_PORT: a mail server needs a port.');
+  if (raw.TIDYNOTEBOOK_SMTP_SECURITY === undefined)
     issues.push(
-      `NOTESAPP_SMTP_SECURITY: a mail server needs a security mode, one of ${mailSecurities.join(', ')}.`,
+      `TIDYNOTEBOOK_SMTP_SECURITY: a mail server needs a security mode, one of ${mailSecurities.join(', ')}.`,
     );
   // A password with no user name signs in as nobody, and a user name with
   // no password fails at the first message. Both stop here instead.
   if (
-    raw.NOTESAPP_SMTP_USERNAME !== undefined &&
-    raw.NOTESAPP_SMTP_PASSWORD === undefined
+    raw.TIDYNOTEBOOK_SMTP_USERNAME !== undefined &&
+    raw.TIDYNOTEBOOK_SMTP_PASSWORD === undefined
   )
     issues.push(
-      'NOTESAPP_SMTP_PASSWORD: a user name also needs a password. Set NOTESAPP_SMTP_PASSWORD or NOTESAPP_SMTP_PASSWORD_FILE.',
+      'TIDYNOTEBOOK_SMTP_PASSWORD: a user name also needs a password. Set TIDYNOTEBOOK_SMTP_PASSWORD or TIDYNOTEBOOK_SMTP_PASSWORD_FILE.',
     );
   if (
-    raw.NOTESAPP_SMTP_PASSWORD !== undefined &&
-    raw.NOTESAPP_SMTP_USERNAME === undefined
+    raw.TIDYNOTEBOOK_SMTP_PASSWORD !== undefined &&
+    raw.TIDYNOTEBOOK_SMTP_USERNAME === undefined
   )
-    issues.push('NOTESAPP_SMTP_USERNAME: a password also needs a user name.');
+    issues.push(
+      'TIDYNOTEBOOK_SMTP_USERNAME: a password also needs a user name.',
+    );
   if (from === undefined)
     issues.push(
-      'NOTESAPP_MAIL_FROM: a mail transport also needs a sender address.',
+      'TIDYNOTEBOOK_MAIL_FROM: a mail transport also needs a sender address.',
     );
   if (issues.length > 0) return { ok: false, issues };
   const read = readMailSettings({
-    host: raw.NOTESAPP_SMTP_HOST ?? '',
-    port: Number(raw.NOTESAPP_SMTP_PORT),
-    security: raw.NOTESAPP_SMTP_SECURITY ?? '',
-    username: raw.NOTESAPP_SMTP_USERNAME ?? null,
-    password: raw.NOTESAPP_SMTP_PASSWORD ?? null,
+    host: raw.TIDYNOTEBOOK_SMTP_HOST ?? '',
+    port: Number(raw.TIDYNOTEBOOK_SMTP_PORT),
+    security: raw.TIDYNOTEBOOK_SMTP_SECURITY ?? '',
+    username: raw.TIDYNOTEBOOK_SMTP_USERNAME ?? null,
+    password: raw.TIDYNOTEBOOK_SMTP_PASSWORD ?? null,
     sender: from ?? '',
   });
   if (!read.ok) return { ok: false, issues: [mailFieldIssues[read.problem]] };
@@ -1555,7 +1576,7 @@ function readAccountPortal(value: string | undefined): string | null {
     url = new URL(value);
   } catch {
     throw new ConfigError([
-      'NOTESAPP_ACCOUNT_PORTAL_URL: name a full http or https address.',
+      'TIDYNOTEBOOK_ACCOUNT_PORTAL_URL: name a full http or https address.',
     ]);
   }
   if (
@@ -1566,7 +1587,7 @@ function readAccountPortal(value: string | undefined): string | null {
     url.password !== ''
   )
     throw new ConfigError([
-      'NOTESAPP_ACCOUNT_PORTAL_URL: name a full http or https address with no query, no fragment and no user, for example https://billing.example.com.',
+      'TIDYNOTEBOOK_ACCOUNT_PORTAL_URL: name a full http or https address with no query, no fragment and no user, for example https://billing.example.com.',
     ]);
   return url.href.replace(/\/+$/, '');
 }
@@ -1644,14 +1665,14 @@ export function legalDocumentPath(name: LegalDocumentName): string {
 /** The three variables of one legal document. */
 const legalVariables = {
   terms: {
-    url: 'NOTESAPP_TERMS_URL',
-    file: 'NOTESAPP_TERMS_FILE',
-    version: 'NOTESAPP_TERMS_VERSION',
+    url: 'TIDYNOTEBOOK_TERMS_URL',
+    file: 'TIDYNOTEBOOK_TERMS_FILE',
+    version: 'TIDYNOTEBOOK_TERMS_VERSION',
   },
   privacy: {
-    url: 'NOTESAPP_PRIVACY_URL',
-    file: 'NOTESAPP_PRIVACY_FILE',
-    version: 'NOTESAPP_PRIVACY_VERSION',
+    url: 'TIDYNOTEBOOK_PRIVACY_URL',
+    file: 'TIDYNOTEBOOK_PRIVACY_FILE',
+    version: 'TIDYNOTEBOOK_PRIVACY_VERSION',
   },
 } as const;
 
@@ -1773,63 +1794,63 @@ export async function loadLegalTexts(
  */
 function readAccounts(raw: RawConfig): ServerConfig['accounts'] {
   const limitBytes =
-    raw.NOTESAPP_ACCOUNT_LIMIT_BYTES === undefined
+    raw.TIDYNOTEBOOK_ACCOUNT_LIMIT_BYTES === undefined
       ? defaultAccountLimitBytes
-      : BigInt(raw.NOTESAPP_ACCOUNT_LIMIT_BYTES);
+      : BigInt(raw.TIDYNOTEBOOK_ACCOUNT_LIMIT_BYTES);
   const invitationLifetimeHours =
-    raw.NOTESAPP_INVITATION_LIFETIME_HOURS === undefined
+    raw.TIDYNOTEBOOK_INVITATION_LIFETIME_HOURS === undefined
       ? defaultInvitationLifetimeHours
-      : Number(raw.NOTESAPP_INVITATION_LIFETIME_HOURS);
+      : Number(raw.TIDYNOTEBOOK_INVITATION_LIFETIME_HOURS);
   const pendingHours =
-    raw.NOTESAPP_PENDING_ACCOUNT_HOURS === undefined
+    raw.TIDYNOTEBOOK_PENDING_ACCOUNT_HOURS === undefined
       ? defaultPendingAccountHours
-      : Number(raw.NOTESAPP_PENDING_ACCOUNT_HOURS);
+      : Number(raw.TIDYNOTEBOOK_PENDING_ACCOUNT_HOURS);
   const proofDifficulty =
-    raw.NOTESAPP_SIGNUP_DIFFICULTY === undefined
+    raw.TIDYNOTEBOOK_SIGNUP_DIFFICULTY === undefined
       ? defaultProofDifficulty
-      : Number(raw.NOTESAPP_SIGNUP_DIFFICULTY);
+      : Number(raw.TIDYNOTEBOOK_SIGNUP_DIFFICULTY);
   const issues: string[] = [];
   if (
     proofDifficulty < minProofDifficulty ||
     proofDifficulty > maxProofDifficulty
   )
     issues.push(
-      `NOTESAPP_SIGNUP_DIFFICULTY: name a number from ${String(minProofDifficulty)} to ${String(maxProofDifficulty)}.`,
+      `TIDYNOTEBOOK_SIGNUP_DIFFICULTY: name a number from ${String(minProofDifficulty)} to ${String(maxProofDifficulty)}.`,
     );
   if (limitBytes > maxAccountLimitBytes)
     issues.push(
-      `NOTESAPP_ACCOUNT_LIMIT_BYTES: name at most ${maxAccountLimitBytes.toString()} bytes.`,
+      `TIDYNOTEBOOK_ACCOUNT_LIMIT_BYTES: name at most ${maxAccountLimitBytes.toString()} bytes.`,
     );
   if (invitationLifetimeHours > maxInvitationLifetimeHours)
     issues.push(
-      `NOTESAPP_INVITATION_LIFETIME_HOURS: name at most ${String(maxInvitationLifetimeHours)} hours.`,
+      `TIDYNOTEBOOK_INVITATION_LIFETIME_HOURS: name at most ${String(maxInvitationLifetimeHours)} hours.`,
     );
   if (pendingHours > maxPendingAccountHours)
     issues.push(
-      `NOTESAPP_PENDING_ACCOUNT_HOURS: name at most ${String(maxPendingAccountHours)} hours.`,
+      `TIDYNOTEBOOK_PENDING_ACCOUNT_HOURS: name at most ${String(maxPendingAccountHours)} hours.`,
     );
   // The controls of a new account (record 0189). With no setting a new
   // account is active and has no removal time, as before. Only a locked
   // account has a removal time, so a time with no locked standing stops
   // startup rather than doing nothing.
   const standing =
-    raw.NOTESAPP_NEW_ACCOUNT_STANDING === 'locked' ? 'locked' : 'active';
+    raw.TIDYNOTEBOOK_NEW_ACCOUNT_STANDING === 'locked' ? 'locked' : 'active';
   const removeAfterDays =
-    raw.NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER === undefined
+    raw.TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER === undefined
       ? null
-      : Number(raw.NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER.slice(0, -1));
+      : Number(raw.TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER.slice(0, -1));
   const initialLimit = (
     name:
       | 'TEXT_LIMIT_BYTES'
       | 'PUBLISHED_TRANSFER_LIMIT_BYTES'
       | 'DOWNLOAD_LIMIT_BYTES',
   ): bigint | null => {
-    const value = raw[`NOTESAPP_NEW_ACCOUNT_${name}`];
+    const value = raw[`TIDYNOTEBOOK_NEW_ACCOUNT_${name}`];
     if (value === undefined) return null;
     const limit = BigInt(value);
     if (limit > maxAccountLimitBytes)
       issues.push(
-        `NOTESAPP_NEW_ACCOUNT_${name}: name at most ${maxAccountLimitBytes.toString()} bytes.`,
+        `TIDYNOTEBOOK_NEW_ACCOUNT_${name}: name at most ${maxAccountLimitBytes.toString()} bytes.`,
       );
     return limit;
   };
@@ -1839,9 +1860,9 @@ function readAccounts(raw: RawConfig): ServerConfig['accounts'] {
   );
   const downloadLimitBytes = initialLimit('DOWNLOAD_LIMIT_BYTES');
   const trialSeconds =
-    raw.NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS === undefined
+    raw.TIDYNOTEBOOK_NEW_ACCOUNT_TRIAL_SECONDS === undefined
       ? null
-      : Number(raw.NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS);
+      : Number(raw.TIDYNOTEBOOK_NEW_ACCOUNT_TRIAL_SECONDS);
   if (
     trialSeconds !== null &&
     (standing !== 'active' ||
@@ -1849,7 +1870,7 @@ function readAccounts(raw: RawConfig): ServerConfig['accounts'] {
       (removeAfterDays !== null && removeAfterDays * 86400 <= trialSeconds))
   )
     issues.push(
-      'NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS: use active standing and a removal deadline after the trial.',
+      'TIDYNOTEBOOK_NEW_ACCOUNT_TRIAL_SECONDS: use active standing and a removal deadline after the trial.',
     );
   if (
     removeAfterDays !== null &&
@@ -1857,23 +1878,23 @@ function readAccounts(raw: RawConfig): ServerConfig['accounts'] {
     trialSeconds === null
   )
     issues.push(
-      'NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER: only a locked account has a removal time. Set NOTESAPP_NEW_ACCOUNT_STANDING to locked, or remove this setting.',
+      'TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER: only a locked account has a removal time. Set TIDYNOTEBOOK_NEW_ACCOUNT_STANDING to locked, or remove this setting.',
     );
   if (removeAfterDays !== null && removeAfterDays > maxRemoveAfterDays)
     issues.push(
-      `NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER: name at most ${String(maxRemoveAfterDays)} days, for example 30d.`,
+      `TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER: name at most ${String(maxRemoveAfterDays)} days, for example 30d.`,
     );
   let planLimits: unknown = null;
-  if (raw.NOTESAPP_NEW_ACCOUNT_PLAN_LIMITS !== undefined) {
+  if (raw.TIDYNOTEBOOK_NEW_ACCOUNT_PLAN_LIMITS !== undefined) {
     try {
-      planLimits = JSON.parse(raw.NOTESAPP_NEW_ACCOUNT_PLAN_LIMITS);
+      planLimits = JSON.parse(raw.TIDYNOTEBOOK_NEW_ACCOUNT_PLAN_LIMITS);
     } catch {
       planLimits = undefined;
     }
   }
   if (planLimits !== null && !isAccountPlanLimits(planLimits)) {
     throw new ConfigError([
-      'NOTESAPP_NEW_ACCOUNT_PLAN_LIMITS: use a JSON object with valid plan limits.',
+      'TIDYNOTEBOOK_NEW_ACCOUNT_PLAN_LIMITS: use a JSON object with valid plan limits.',
     ]);
   }
   if (issues.length > 0) throw new ConfigError(issues);
@@ -1886,8 +1907,8 @@ function readAccounts(raw: RawConfig): ServerConfig['accounts'] {
     publishedTransferLimitBytes,
     downloadLimitBytes,
     features: {
-      teams: raw.NOTESAPP_NEW_ACCOUNT_TEAMS !== 'false',
-      collaboration: raw.NOTESAPP_NEW_ACCOUNT_COLLABORATION !== 'false',
+      teams: raw.TIDYNOTEBOOK_NEW_ACCOUNT_TEAMS !== 'false',
+      collaboration: raw.TIDYNOTEBOOK_NEW_ACCOUNT_COLLABORATION !== 'false',
     },
     removeAfterSeconds:
       removeAfterDays === null ? null : removeAfterDays * 24 * 60 * 60,
@@ -1912,6 +1933,6 @@ function readMailSupportUrl(value: string | undefined): string | null {
     /* The same safe message covers all invalid values. */
   }
   throw new ConfigError([
-    'NOTESAPP_MAIL_SUPPORT_URL: name a full http or https address with no user.',
+    'TIDYNOTEBOOK_MAIL_SUPPORT_URL: name a full http or https address with no user.',
   ]);
 }

@@ -403,6 +403,9 @@ importers:
 
   apps/docs:
     dependencies:
+      '@notesapp/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@notesapp/markdown':
         specifier: workspace:*
         version: link:../../packages/markdown

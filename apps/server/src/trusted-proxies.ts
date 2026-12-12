@@ -53,7 +53,7 @@ function isAddressOrRange(value: string): boolean {
 /**
  * Builds the trusted proxy list of one deployment.
  *
- * @param configured the value of `NOTESAPP_TRUSTED_PROXIES`, or undefined.
+ * @param configured the value of `TIDYNOTEBOOK_TRUSTED_PROXIES`, or undefined.
  */
 export function readTrustedProxies(
   configured: string | undefined,
@@ -65,12 +65,14 @@ export function readTrustedProxies(
     if (value === '') continue;
     if (!isNamedRange(value) && !isAddressOrRange(value)) {
       issues.push(
-        'NOTESAPP_TRUSTED_PROXIES: name each proxy as an IP address, as a range in CIDR form, or as one of loopback, linklocal and uniquelocal. Separate two entries with a comma.',
+        'TIDYNOTEBOOK_TRUSTED_PROXIES: name each proxy as an IP address, as a range in CIDR form, or as one of loopback, linklocal and uniquelocal. Separate two entries with a comma.',
       );
       continue;
     }
     if (proxies.includes(value)) {
-      issues.push('NOTESAPP_TRUSTED_PROXIES: name each proxy one time only.');
+      issues.push(
+        'TIDYNOTEBOOK_TRUSTED_PROXIES: name each proxy one time only.',
+      );
       continue;
     }
     proxies.push(value);

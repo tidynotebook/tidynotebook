@@ -69,18 +69,18 @@ function cookieHeader(values: readonly string[]): string {
 const database = await createDisposableDatabase();
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-admin-test-'));
 const environment = {
-  NOTESAPP_ORIGIN: 'http://127.0.0.1',
-  NOTESAPP_DATABASE_URL: database.runtimeUrl,
-  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-  NOTESAPP_STORAGE_ROOT: storageRoot,
-  NOTESAPP_AUTH_SECRET: 'administration-test-secret-0123456789',
-  NOTESAPP_ADDITIONAL_ORIGINS: 'http://localhost',
-  NOTESAPP_LOG_LEVEL: 'silent',
-  NOTESAPP_MAX_BODY_BYTES: '8388608',
-  NOTESAPP_MAX_HEADER_BYTES: '16384',
-  NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
+  TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+  TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+  TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+  TIDYNOTEBOOK_AUTH_SECRET: 'administration-test-secret-0123456789',
+  TIDYNOTEBOOK_ADDITIONAL_ORIGINS: 'http://localhost',
+  TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '8388608',
+  TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+  TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
   // Each check signs in often, so the attempt limit stays out of the way.
-  NOTESAPP_RATE_LIMIT_MAX: '10000',
+  TIDYNOTEBOOK_RATE_LIMIT_MAX: '10000',
 };
 const config = loadServerConfig(environment);
 const app = await createApp(config);
@@ -606,8 +606,8 @@ await test('the shell command with --print-link prints one link and opens no mai
       ['--email', email, '--print-link'],
       {
         ...environment,
-        NOTESAPP_SMTP_URL: `smtp://127.0.0.1:${String(smtpAddress.port)}/?logger=true&debug=true`,
-        NOTESAPP_MAIL_FROM: 'Tidy Notebook <notes@notes.invalid>',
+        TIDYNOTEBOOK_SMTP_URL: `smtp://127.0.0.1:${String(smtpAddress.port)}/?logger=true&debug=true`,
+        TIDYNOTEBOOK_MAIL_FROM: 'Tidy Notebook <notes@notes.invalid>',
       },
       (text) => output.push(text),
     );

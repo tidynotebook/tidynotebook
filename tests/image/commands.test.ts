@@ -23,7 +23,7 @@
  * node --test tests/image/
  * ```
  *
- * `NOTESAPP_IMAGE` names the image, as it does for `docker-compose.yml`.
+ * `TIDYNOTEBOOK_IMAGE` names the image, as it does for `docker-compose.yml`.
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -35,7 +35,7 @@ import process from 'node:process';
 import test from 'node:test';
 
 /** The image under test. */
-const image = process.env['NOTESAPP_IMAGE'] || 'notesapp:latest';
+const image = process.env['TIDYNOTEBOOK_IMAGE'] || 'notesapp:latest';
 
 /** The result of one finished command. */
 type Finished = {
@@ -146,15 +146,15 @@ const servingSecrets = await secretDirectory('serving', {
 
 /** The settings that the server reads, as `docker-compose.yml` gives them. */
 const serverEnvironment = [
-  ['NOTESAPP_ORIGIN', 'http://localhost:3000'],
-  ['NOTESAPP_DATABASE_URL_FILE', '/run/secrets/runtime_database_url'],
-  ['NOTESAPP_AUTH_DATABASE_URL_FILE', '/run/secrets/auth_database_url'],
-  ['NOTESAPP_AUTH_SECRET_FILE', '/run/secrets/auth_secret'],
-  ['NOTESAPP_LOG_LEVEL', 'warn'],
-  ['NOTESAPP_MAX_BODY_BYTES', '1048576'],
-  ['NOTESAPP_MAX_HEADER_BYTES', '16384'],
-  ['NOTESAPP_REQUEST_TIMEOUT_MS', '60000'],
-  ['NOTESAPP_SHUTDOWN_GRACE_MS', '0'],
+  ['TIDYNOTEBOOK_ORIGIN', 'http://localhost:3000'],
+  ['TIDYNOTEBOOK_DATABASE_URL_FILE', '/run/secrets/runtime_database_url'],
+  ['TIDYNOTEBOOK_AUTH_DATABASE_URL_FILE', '/run/secrets/auth_database_url'],
+  ['TIDYNOTEBOOK_AUTH_SECRET_FILE', '/run/secrets/auth_secret'],
+  ['TIDYNOTEBOOK_LOG_LEVEL', 'warn'],
+  ['TIDYNOTEBOOK_MAX_BODY_BYTES', '1048576'],
+  ['TIDYNOTEBOOK_MAX_HEADER_BYTES', '16384'],
+  ['TIDYNOTEBOOK_REQUEST_TIMEOUT_MS', '60000'],
+  ['TIDYNOTEBOOK_SHUTDOWN_GRACE_MS', '0'],
 ].flatMap(([name, value]) => ['--env', `${name ?? ''}=${value ?? ''}`]);
 
 /**
@@ -347,9 +347,12 @@ function environmentOptions(
 
 /** The three secrets of the migration, as variables (record 0207). */
 const migrationVariables = [
-  ['NOTESAPP_MIGRATION_DATABASE_URL', migrationFiles.migration_database_url],
-  ['NOTESAPP_RUNTIME_PASSWORD', runtimePassword],
-  ['NOTESAPP_AUTH_PASSWORD', authPassword],
+  [
+    'TIDYNOTEBOOK_MIGRATION_DATABASE_URL',
+    migrationFiles.migration_database_url,
+  ],
+  ['TIDYNOTEBOOK_RUNTIME_PASSWORD', runtimePassword],
+  ['TIDYNOTEBOOK_AUTH_PASSWORD', authPassword],
 ] as const;
 
 /** An operator secret that the server takes. */
@@ -358,22 +361,22 @@ const operatorToken = randomBytes(24).toString('hex');
 /** The settings of the server with every secret as a variable. */
 function servingVariables(token: string): string[] {
   return environmentOptions([
-    ['NOTESAPP_ORIGIN', 'http://localhost:3000'],
+    ['TIDYNOTEBOOK_ORIGIN', 'http://localhost:3000'],
     [
-      'NOTESAPP_DATABASE_URL',
+      'TIDYNOTEBOOK_DATABASE_URL',
       `postgres://notesapp_app:${runtimePassword}@${database}:5432/notesapp`,
     ],
     [
-      'NOTESAPP_AUTH_DATABASE_URL',
+      'TIDYNOTEBOOK_AUTH_DATABASE_URL',
       `postgres://notesapp_auth:${authPassword}@${database}:5432/notesapp`,
     ],
-    ['NOTESAPP_AUTH_SECRET', randomBytes(32).toString('hex')],
-    ['NOTESAPP_OPERATOR_TOKEN', token],
-    ['NOTESAPP_LOG_LEVEL', 'warn'],
-    ['NOTESAPP_MAX_BODY_BYTES', '1048576'],
-    ['NOTESAPP_MAX_HEADER_BYTES', '16384'],
-    ['NOTESAPP_REQUEST_TIMEOUT_MS', '60000'],
-    ['NOTESAPP_SHUTDOWN_GRACE_MS', '0'],
+    ['TIDYNOTEBOOK_AUTH_SECRET', randomBytes(32).toString('hex')],
+    ['TIDYNOTEBOOK_OPERATOR_TOKEN', token],
+    ['TIDYNOTEBOOK_LOG_LEVEL', 'warn'],
+    ['TIDYNOTEBOOK_MAX_BODY_BYTES', '1048576'],
+    ['TIDYNOTEBOOK_MAX_HEADER_BYTES', '16384'],
+    ['TIDYNOTEBOOK_REQUEST_TIMEOUT_MS', '60000'],
+    ['TIDYNOTEBOOK_SHUTDOWN_GRACE_MS', '0'],
   ]);
 }
 
@@ -414,6 +417,45 @@ await test('migrate and serve take every secret from a variable, with no secret 
   assert.doesNotMatch(await dockerOk(['exec', name, 'env']), /MIGRATION/);
 });
 
+await test('an installation with the old NOTESAPP_ names migrates, serves and is warned', async () => {
+  // Installations set up before the rename, such as the hosted service, set
+  // every setting with the old prefix, and the hosted service listens on ::.
+  // The image defaults must not hide an old name.
+  const legacy = (options: readonly string[]): string[] =>
+    options.map((option) => option.replace(/^TIDYNOTEBOOK_/, 'NOTESAPP_'));
+  const migration = `notesapp-image-test-migrate-legacy-${run}`;
+  await startContainer(migration, {
+    environment: legacy(environmentOptions(migrationVariables)),
+    secrets: [],
+    command: ['/app/entrypoint.sh', 'migrate'],
+  });
+  const migrated = await finish(migration);
+  assert.equal(migrated.code, 0, migrated.output);
+  assert.match(migrated.output, /old NOTESAPP_ prefix: NOTESAPP_AUTH_PASSWORD/);
+  for (const [, value] of migrationVariables)
+    assert.equal(migrated.output.includes(value), false, 'no secret is shown');
+
+  const name = `notesapp-image-test-serve-legacy-${run}`;
+  await startContainer(name, {
+    environment: [
+      ...legacy(servingVariables(operatorToken)),
+      ...environmentOptions([['NOTESAPP_HOST', '::']]),
+    ],
+    secrets: [],
+    command: ['/app/entrypoint.sh', 'serve'],
+  });
+  await until('the replica with old names is ready', async () => {
+    if (!(await running(name))) throw new Error(await dockerOk(['logs', name]));
+    return await ready(name);
+  });
+  const log = await dockerOk(['logs', name]);
+  assert.match(log, /listening on :::3000/);
+  const warnings = log.match(/old NOTESAPP_ prefix/g) ?? [];
+  assert.equal(warnings.length, 1, log);
+  assert.match(log, /NOTESAPP_OPERATOR_TOKEN/);
+  assert.equal(log.includes(operatorToken), false, 'no secret is shown');
+});
+
 await test('a secret in a variable is checked as its file is', async () => {
   // The server reads the operator secret from its variable, so a secret
   // that is too short stops the start and names the variable, not the value.
@@ -426,7 +468,7 @@ await test('a secret in a variable is checked as its file is', async () => {
   });
   const refused = await finish(short);
   assert.equal(refused.code, 1, refused.output);
-  assert.match(refused.output, /NOTESAPP_OPERATOR_TOKEN: /);
+  assert.match(refused.output, /TIDYNOTEBOOK_OPERATOR_TOKEN: /);
   assert.equal(refused.output.includes(shortToken), false);
 
   // A secret of the migration in both forms stops the migration.
@@ -434,7 +476,10 @@ await test('a secret in a variable is checked as its file is', async () => {
   await startContainer(both, {
     environment: environmentOptions([
       ...migrationVariables,
-      ['NOTESAPP_AUTH_PASSWORD_FILE', '/run/secrets/auth_database_password'],
+      [
+        'TIDYNOTEBOOK_AUTH_PASSWORD_FILE',
+        '/run/secrets/auth_database_password',
+      ],
     ]),
     secrets: [migrationSecrets],
     command: ['/app/entrypoint.sh', 'migrate'],
@@ -443,7 +488,7 @@ await test('a secret in a variable is checked as its file is', async () => {
   assert.equal(doubled.code, 1, doubled.output);
   assert.match(
     doubled.output,
-    /set either NOTESAPP_AUTH_PASSWORD or NOTESAPP_AUTH_PASSWORD_FILE, not both/,
+    /set either TIDYNOTEBOOK_AUTH_PASSWORD or TIDYNOTEBOOK_AUTH_PASSWORD_FILE, not both/,
   );
   assert.equal(doubled.output.includes(authPassword), false);
   assert.doesNotMatch(doubled.output, /migrations applied/);
@@ -523,7 +568,7 @@ await test('init writes the secret files once and never replaces them', async ()
     '--volume',
     `${volume}-storage:/var/lib/tidynotebook`,
     '--env',
-    'NOTESAPP_STORAGE_ROOT=/var/lib/tidynotebook',
+    'TIDYNOTEBOOK_STORAGE_ROOT=/var/lib/tidynotebook',
   ];
   const init = async (): Promise<Finished> =>
     await docker([

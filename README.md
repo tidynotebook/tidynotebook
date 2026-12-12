@@ -85,7 +85,7 @@ Both editions run the same code.
   operator can see.
 - The project is young and releases often. Read
   [Releases and images](docs/guide/published-images.md) before you install.
-- Settings use the prefix `NOTESAPP_`. It is the earlier name of the project.
+- Settings use the prefix `TIDYNOTEBOOK_`. It is the earlier name of the project.
 
 ## Documentation
 

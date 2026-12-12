@@ -72,16 +72,16 @@ fi
 tar --no-same-owner --no-same-permissions -C "$TEMP_DIR" -xf "$TEMP_DIR/backup.tar"
 
 INSTALLATION_HASH="$(sha256sum "$INSTALLATION_ID_FILE" | awk '{print $1}')"
-NOTESAPP_VERIFY_ROOT="$TEMP_DIR" \
-NOTESAPP_INSTALLATION_HASH="$INSTALLATION_HASH" \
+TIDYNOTEBOOK_VERIFY_ROOT="$TEMP_DIR" \
+TIDYNOTEBOOK_INSTALLATION_HASH="$INSTALLATION_HASH" \
 node --input-type=module -e "
   import crypto from 'node:crypto';
   import fs from 'node:fs';
   import path from 'node:path';
-  const root = process.env.NOTESAPP_VERIFY_ROOT;
+  const root = process.env.TIDYNOTEBOOK_VERIFY_ROOT;
   const manifestPath = path.join(root, 'manifest.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  if (manifest.version !== 1 || manifest.installationHash !== process.env.NOTESAPP_INSTALLATION_HASH) {
+  if (manifest.version !== 1 || manifest.installationHash !== process.env.TIDYNOTEBOOK_INSTALLATION_HASH) {
     throw new Error('The backup identity or format does not match this installation.');
   }
   if (!manifest.database || !Array.isArray(manifest.objects)) {

@@ -292,18 +292,18 @@ await test('protected configuration files load without exposing their values', a
     const secretFile = join(tempDir, 'auth-secret');
     writeFileSync(secretFile, 'a-protected-secret-with-at-least-32-characters');
     const loaded = await loadProtectedEnvironment({
-      NOTESAPP_AUTH_SECRET_FILE: secretFile,
+      TIDYNOTEBOOK_AUTH_SECRET_FILE: secretFile,
     });
     assert.equal(
-      loaded['NOTESAPP_AUTH_SECRET'],
+      loaded['TIDYNOTEBOOK_AUTH_SECRET'],
       'a-protected-secret-with-at-least-32-characters',
     );
     await assert.rejects(
       loadProtectedEnvironment({
-        NOTESAPP_AUTH_SECRET: 'direct-value',
-        NOTESAPP_AUTH_SECRET_FILE: secretFile,
+        TIDYNOTEBOOK_AUTH_SECRET: 'direct-value',
+        TIDYNOTEBOOK_AUTH_SECRET_FILE: secretFile,
       }),
-      /set either NOTESAPP_AUTH_SECRET or NOTESAPP_AUTH_SECRET_FILE/,
+      /set either TIDYNOTEBOOK_AUTH_SECRET or TIDYNOTEBOOK_AUTH_SECRET_FILE/,
     );
   } finally {
     await rm(tempDir, { recursive: true, force: true });

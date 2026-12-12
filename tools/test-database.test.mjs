@@ -30,7 +30,7 @@ await test('test services wait for Compose health, migrate once, and stop on fai
         'test:services:start) exec sh -c "$SERVICE_START";;',
         'test:services:migrate) exec sh -c "$SERVICE_MIGRATE";;',
         'db:migrate)',
-        '  test -z "${NOTESAPP_TEST_DATABASE_URL+x}${NOTESAPP_RUNTIME_PASSWORD+x}${NOTESAPP_AUTH_DATABASE_PASSWORD+x}" || exit 44',
+        '  test -z "${TIDYNOTEBOOK_TEST_DATABASE_URL+x}${TIDYNOTEBOOK_RUNTIME_PASSWORD+x}${TIDYNOTEBOOK_AUTH_DATABASE_PASSWORD+x}" || exit 44',
         '  echo "pnpm $*" >> calls',
         '  exit "$MIGRATE_EXIT";;',
         '*) exit 43;;',
@@ -53,9 +53,10 @@ await test('test services wait for Compose health, migrate once, and stop on fai
           SERVICE_START: String(scripts['test:services:start']),
           SERVICE_MIGRATE: String(scripts['test:services:migrate']),
           COMPOSE_EXIT: String(compose),
-          NOTESAPP_TEST_DATABASE_URL: 'postgres://stale.invalid/notesapp_test',
-          NOTESAPP_RUNTIME_PASSWORD: 'stale-runtime',
-          NOTESAPP_AUTH_DATABASE_PASSWORD: 'stale-auth',
+          TIDYNOTEBOOK_TEST_DATABASE_URL:
+            'postgres://stale.invalid/notesapp_test',
+          TIDYNOTEBOOK_RUNTIME_PASSWORD: 'stale-runtime',
+          TIDYNOTEBOOK_AUTH_DATABASE_PASSWORD: 'stale-auth',
           MIGRATE_EXIT: String(migrate),
         },
       });
@@ -170,17 +171,17 @@ S3Client.prototype.send = async function () {
       ),
       PATH: `${directory}:${process.env.PATH}`,
       NODE_OPTIONS: `--import=${pathToFileURL(hook).href}`,
-      NOTESAPP_TEST_DATABASE_URL:
+      TIDYNOTEBOOK_TEST_DATABASE_URL:
         'postgres://stale:stale@stale.invalid:6543/notesapp_test',
-      NOTESAPP_TEST_S3_ENDPOINT: 'https://stale.invalid:9443',
+      TIDYNOTEBOOK_TEST_S3_ENDPOINT: 'https://stale.invalid:9443',
       AWS_ENDPOINT_URL: 'https://stale.invalid:9443',
       AWS_ENDPOINT_URL_S3: 'https://stale.invalid:9443',
       PGHOST: 'stale.invalid',
       PGPORT: '6543',
       PGDATABASE: 'notesapp_test',
       PGUSER: 'stale',
-      NOTESAPP_RUNTIME_PASSWORD: 'stale-runtime',
-      NOTESAPP_AUTH_DATABASE_PASSWORD: 'stale-auth',
+      TIDYNOTEBOOK_RUNTIME_PASSWORD: 'stale-runtime',
+      TIDYNOTEBOOK_AUTH_DATABASE_PASSWORD: 'stale-auth',
     };
     const manifest = record(
       JSON.parse(

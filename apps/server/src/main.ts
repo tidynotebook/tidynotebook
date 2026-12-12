@@ -7,6 +7,7 @@
  * exit, so a test drives them.
  */
 import process from 'node:process';
+import { adoptLegacyEnvironment } from '@notesapp/core';
 import { processConnectionLimit } from '@notesapp/storage-server';
 import { createApp } from './app.ts';
 import { listenOperator } from './operator-listener.ts';
@@ -86,12 +87,13 @@ function reportStart(
     return;
   }
   process.stderr.write(
-    'Tidy Notebook: the server cannot use the configured listening address. Check NOTESAPP_HOST, NOTESAPP_PORT and NOTESAPP_OPERATOR_PORT, and check that no other process holds that port.\n',
+    'Tidy Notebook: the server cannot use the configured listening address. Check TIDYNOTEBOOK_HOST, TIDYNOTEBOOK_PORT and TIDYNOTEBOOK_OPERATOR_PORT, and check that no other process holds that port.\n',
   );
 }
 
 /** Starts the HTTP server and gives the stop signals to the drain. */
 export async function main(): Promise<void> {
+  adoptLegacyEnvironment(process.env, (line) => process.stderr.write(line));
   let config;
   let legalTexts;
   try {
@@ -106,7 +108,7 @@ export async function main(): Promise<void> {
     process.stderr.write(
       startFailureMessage(
         error,
-        'the configuration could not be read. Check that every NOTESAPP_ value is set and that each file a _FILE value names exists and can be read.',
+        'the configuration could not be read. Check that every TIDYNOTEBOOK_ value is set and that each file a _FILE value names exists and can be read.',
       ),
     );
     process.exit(1);
@@ -130,7 +132,7 @@ export async function main(): Promise<void> {
     process.stderr.write(
       startFailureMessage(
         error,
-        'the server could not start. Check that the database accepts connections, that NOTESAPP_STORAGE_ROOT exists and can be written, that the object store answers, and that the mail settings are complete.',
+        'the server could not start. Check that the database accepts connections, that TIDYNOTEBOOK_STORAGE_ROOT exists and can be written, that the object store answers, and that the mail settings are complete.',
       ),
     );
     process.exit(1);

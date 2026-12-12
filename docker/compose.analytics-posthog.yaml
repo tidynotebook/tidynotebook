@@ -1,15 +1,15 @@
 # The PostHog sink of product analytics. Use it with
-# docker/compose.analytics.yaml and NOTESAPP_ANALYTICS=posthog. The project
-# key is a file in NOTESAPP_SECRETS_DIR.
+# docker/compose.analytics.yaml and TIDYNOTEBOOK_ANALYTICS=posthog. The project
+# key is a file in TIDYNOTEBOOK_SECRETS_DIR.
 services:
   app:
     environment:
-      NOTESAPP_ANALYTICS_HOSTED: ${NOTESAPP_ANALYTICS_HOSTED:-false}
-      NOTESAPP_ANALYTICS_HOSTED_ORIGIN: ${NOTESAPP_ANALYTICS_HOSTED_ORIGIN:-}
-      NOTESAPP_ANALYTICS_ENVIRONMENT: ${NOTESAPP_ANALYTICS_ENVIRONMENT:-}
-      NOTESAPP_ANALYTICS_POSTHOG_KEY_FILE: /run/secrets/analytics_posthog_key
+      TIDYNOTEBOOK_ANALYTICS_HOSTED: ${TIDYNOTEBOOK_ANALYTICS_HOSTED:-${NOTESAPP_ANALYTICS_HOSTED:-false}}
+      TIDYNOTEBOOK_ANALYTICS_HOSTED_ORIGIN: ${TIDYNOTEBOOK_ANALYTICS_HOSTED_ORIGIN:-${NOTESAPP_ANALYTICS_HOSTED_ORIGIN:-}}
+      TIDYNOTEBOOK_ANALYTICS_ENVIRONMENT: ${TIDYNOTEBOOK_ANALYTICS_ENVIRONMENT:-${NOTESAPP_ANALYTICS_ENVIRONMENT:-}}
+      TIDYNOTEBOOK_ANALYTICS_POSTHOG_KEY_FILE: /run/secrets/analytics_posthog_key
     secrets:
       - analytics_posthog_key
 secrets:
   analytics_posthog_key:
-    file: ${NOTESAPP_SECRETS_DIR:?Set NOTESAPP_SECRETS_DIR in .env.}/analytics_posthog_key
+    file: ${TIDYNOTEBOOK_SECRETS_DIR:?Set TIDYNOTEBOOK_SECRETS_DIR in .env. Rename an old NOTESAPP_SECRETS_DIR line of .env to this name.}/analytics_posthog_key

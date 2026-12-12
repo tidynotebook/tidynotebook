@@ -67,8 +67,8 @@ export const noTransferLimits: TransferLimits = Object.freeze({
 
 /**
  * The caps of the installation for one month, from
- * `NOTESAPP_PUBLISHED_TRANSFER_CAP_BYTES`, `NOTESAPP_DOWNLOAD_CAP_BYTES`,
- * `NOTESAPP_OBJECT_WRITE_CAP` and `NOTESAPP_OBJECT_READ_CAP`.
+ * `TIDYNOTEBOOK_PUBLISHED_TRANSFER_CAP_BYTES`, `TIDYNOTEBOOK_DOWNLOAD_CAP_BYTES`,
+ * `TIDYNOTEBOOK_OBJECT_WRITE_CAP` and `TIDYNOTEBOOK_OBJECT_READ_CAP`.
  */
 export type UsageCaps = {
   readonly publishedTransferBytes: number | null;

@@ -8,7 +8,7 @@
  */
 import { join } from 'node:path';
 
-/** The folder of the files of one request under `NOTESAPP_STORAGE_ROOT`. */
+/** The folder of the files of one request under `TIDYNOTEBOOK_STORAGE_ROOT`. */
 export function scratchFolder(storageRoot: string): string {
   return join(storageRoot, 'tmp');
 }

@@ -121,19 +121,19 @@ const uploadIdleTimeoutMs = 1500;
 /** The environment of this test deployment. */
 function environment(): Record<string, string> {
   return {
-    NOTESAPP_ORIGIN: 'http://127.0.0.1',
-    NOTESAPP_DATABASE_URL: database.runtimeUrl,
-    NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-    NOTESAPP_STORAGE_ROOT: storageRoot,
-    NOTESAPP_AUTH_SECRET: 'attachment-test-secret-value-0123456789abcd',
-    NOTESAPP_ADDITIONAL_ORIGINS: 'http://localhost',
-    NOTESAPP_LOG_LEVEL: 'silent',
-    NOTESAPP_MAX_BODY_BYTES: '8388608',
-    NOTESAPP_MAX_HEADER_BYTES: '16384',
-    NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
+    TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+    TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+    TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+    TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+    TIDYNOTEBOOK_AUTH_SECRET: 'attachment-test-secret-value-0123456789abcd',
+    TIDYNOTEBOOK_ADDITIONAL_ORIGINS: 'http://localhost',
+    TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+    TIDYNOTEBOOK_MAX_BODY_BYTES: '8388608',
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
     // Short enough to keep the slow upload test quick, and far longer than
     // the gap between two chunks of any other upload in this file.
-    NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS: String(uploadIdleTimeoutMs),
+    TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS: String(uploadIdleTimeoutMs),
   };
 }
 
@@ -158,7 +158,7 @@ const logs = new LogRecorder();
 const server = await startTestServer({
   environment: {
     ...environment(),
-    NOTESAPP_LOG_LEVEL: 'info',
+    TIDYNOTEBOOK_LOG_LEVEL: 'info',
   },
   handlers: (value) =>
     createHandlers(value, undefined, {

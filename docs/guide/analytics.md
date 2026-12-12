@@ -38,18 +38,18 @@ event and answers for its meaning: `core`, `web` or `billing`.
    log.
 
    ```sh
-   NOTESAPP_ANALYTICS=log
-   NOTESAPP_ANALYTICS_ID_KEY_FILE=/secrets/analytics_id_key
+   TIDYNOTEBOOK_ANALYTICS=log
+   TIDYNOTEBOOK_ANALYTICS_ID_KEY_FILE=/secrets/analytics_id_key
    ```
 
-3. Optional: set `NOTESAPP_ANALYTICS_MIN_PRIORITY` or
-   `NOTESAPP_ANALYTICS_DISABLED_EVENTS` to send fewer events.
+3. Optional: set `TIDYNOTEBOOK_ANALYTICS_MIN_PRIORITY` or
+   `TIDYNOTEBOOK_ANALYTICS_DISABLED_EVENTS` to send fewer events.
 4. Run `docker compose up -d`.
 
 The `posthog` sink belongs to the hosted service and sends only to PostHog
-Cloud EU. It runs only with `NOTESAPP_ANALYTICS_HOSTED=true` and a served
-`NOTESAPP_ANALYTICS_HOSTED_ORIGIN`. A self-hosted server that names it does
-not start. `NOTESAPP_ANALYTICS_ENVIRONMENT` adds an `environment` property to
+Cloud EU. It runs only with `TIDYNOTEBOOK_ANALYTICS_HOSTED=true` and a served
+`TIDYNOTEBOOK_ANALYTICS_HOSTED_ORIGIN`. A self-hosted server that names it does
+not start. `TIDYNOTEBOOK_ANALYTICS_ENVIRONMENT` adds an `environment` property to
 each PostHog event.
 
 The [configuration reference](configuration.md#product-analytics) describes
@@ -62,7 +62,7 @@ The browser sends its events only to your server, at `/api/ingest`, never
 to the analytics service. It sends a batch about each ten seconds, and the
 last batch when the page hides. The server checks each event again, turns
 the account id into its pseudonym, and sends the events on.
-`NOTESAPP_INGEST_RATE_LIMIT_MAX` limits how many batches one client address
+`TIDYNOTEBOOK_INGEST_RATE_LIMIT_MAX` limits how many batches one client address
 sends.
 
 ## What a person can stop

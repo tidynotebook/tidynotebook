@@ -46,11 +46,11 @@ const database = await createDisposableDatabase();
 const root = await mkdtemp(join(tmpdir(), 'notesapp-connected-apps-'));
 const config = loadServerConfig({
   ...testEnvironment(root),
-  NOTESAPP_DATABASE_URL: database.runtimeUrl,
-  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-  NOTESAPP_MCP_ORIGIN: 'https://mcp.notes.invalid',
-  NOTESAPP_RATE_LIMIT_MAX: '10000',
-  NOTESAPP_BREACH_CHECK: 'off',
+  TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+  TIDYNOTEBOOK_MCP_ORIGIN: 'https://mcp.notes.invalid',
+  TIDYNOTEBOOK_RATE_LIMIT_MAX: '10000',
+  TIDYNOTEBOOK_BREACH_CHECK: 'off',
 });
 await bootstrapOwner({
   config,

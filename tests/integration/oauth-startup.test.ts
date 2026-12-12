@@ -46,11 +46,11 @@ async function until(
 function environment(database: TestDatabase, root: string) {
   return {
     ...testEnvironment(root),
-    NOTESAPP_DATABASE_URL: database.runtimeUrl,
-    NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-    NOTESAPP_MCP_ORIGIN: 'https://mcp.notes.invalid',
-    NOTESAPP_BREACH_CHECK: 'off',
-    NOTESAPP_LOG_LEVEL: 'warn',
+    TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+    TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+    TIDYNOTEBOOK_MCP_ORIGIN: 'https://mcp.notes.invalid',
+    TIDYNOTEBOOK_BREACH_CHECK: 'off',
+    TIDYNOTEBOOK_LOG_LEVEL: 'warn',
   };
 }
 
@@ -287,8 +287,8 @@ await test('a seed failure closes owned pools and stops startup', async (t) => {
           env: {
             PATH: process.env['PATH'] ?? '',
             ...values,
-            NOTESAPP_HOST: '127.0.0.1',
-            NOTESAPP_PORT: '1',
+            TIDYNOTEBOOK_HOST: '127.0.0.1',
+            TIDYNOTEBOOK_PORT: '1',
           },
           stdio: ['ignore', 'pipe', 'pipe'],
         },
@@ -343,8 +343,8 @@ await test('a seed failure closes owned pools and stops startup', async (t) => {
               PATH: process.env['PATH'] ?? '',
               ...values,
               [command === 'bootstrap'
-                ? 'NOTESAPP_BOOTSTRAP_PASSWORD_FILE'
-                : 'NOTESAPP_RECOVERY_PASSWORD_FILE']: passwordFile,
+                ? 'TIDYNOTEBOOK_BOOTSTRAP_PASSWORD_FILE'
+                : 'TIDYNOTEBOOK_RECOVERY_PASSWORD_FILE']: passwordFile,
             },
             stdio: ['ignore', 'pipe', 'pipe'],
           },
@@ -382,8 +382,8 @@ await test('a seed failure closes owned pools and stops startup', async (t) => {
           resource,
           password,
           loadServerConfig(values).authSecret,
-          values.NOTESAPP_DATABASE_URL,
-          values.NOTESAPP_AUTH_DATABASE_URL,
+          values.TIDYNOTEBOOK_DATABASE_URL,
+          values.TIDYNOTEBOOK_AUTH_DATABASE_URL,
           'unhandled',
           'Drizzle',
         ])

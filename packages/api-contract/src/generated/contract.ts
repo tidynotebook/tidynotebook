@@ -14184,7 +14184,7 @@ export const operations: readonly OperationEntry[] = [
             "errorReports": {
               "type": "boolean",
               "readOnly": true,
-              "description": "Whether the browser sends its error reports to this server in `errors` ingest batches. It is true only when the operator set `NOTESAPP_SENTRY_WEB_DSN`."
+              "description": "Whether the browser sends its error reports to this server in `errors` ingest batches. It is true only when the operator set `TIDYNOTEBOOK_SENTRY_WEB_DSN`."
             }
           }
         }

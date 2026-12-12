@@ -8,8 +8,8 @@
 #   docker compose logs app | grep 'setup code'
 #
 # Settings are optional. Put them in a .env file next to this file, for
-# example NOTESAPP_ORIGIN=https://notes.example.com. The application reads
-# every NOTESAPP_ setting of that file.
+# example TIDYNOTEBOOK_ORIGIN=https://notes.example.com. The application reads
+# every TIDYNOTEBOOK_ setting of that file.
 #
 # Guide: https://docs.tidynotebook.com/self-hosting/
 
@@ -25,13 +25,13 @@ services:
   # Runs once at each start. It makes the missing secret files in
   # ./data/secrets and never replaces one.
   init:
-    image: ${NOTESAPP_IMAGE:-ghcr.io/tidynotebook/tidynotebook:0.38.26}
+    image: ${TIDYNOTEBOOK_IMAGE:-${NOTESAPP_IMAGE:-ghcr.io/tidynotebook/tidynotebook:0.38.26}}
     command: ['/app/entrypoint.sh', 'init']
     user: '0:0'
     network_mode: none
     restart: 'no'
     environment:
-      NOTESAPP_STORAGE_ROOT: /var/lib/tidynotebook
+      TIDYNOTEBOOK_STORAGE_ROOT: /var/lib/tidynotebook
     volumes:
       - ./data/secrets:/secrets
       - ./data/storage:/var/lib/tidynotebook
@@ -61,7 +61,7 @@ services:
 
   # Applies the database migrations, then serves the app on port 3000.
   app:
-    image: ${NOTESAPP_IMAGE:-ghcr.io/tidynotebook/tidynotebook:0.38.26}
+    image: ${TIDYNOTEBOOK_IMAGE:-${NOTESAPP_IMAGE:-ghcr.io/tidynotebook/tidynotebook:0.38.26}}
     restart: unless-stopped
     depends_on:
       init:
@@ -72,28 +72,28 @@ services:
       - path: .env
         required: false
     environment:
-      NOTESAPP_ORIGIN: ${NOTESAPP_ORIGIN:-http://localhost:${NOTESAPP_PORT:-3000}}
-      NOTESAPP_HOST: 0.0.0.0
-      NOTESAPP_PORT: 3000
-      NOTESAPP_STORAGE_ROOT: /var/lib/tidynotebook
-      NOTESAPP_LOG_LEVEL: ${NOTESAPP_LOG_LEVEL:-info}
-      NOTESAPP_MAX_BODY_BYTES: ${NOTESAPP_MAX_BODY_BYTES:-1048576}
-      NOTESAPP_MAX_HEADER_BYTES: ${NOTESAPP_MAX_HEADER_BYTES:-16384}
-      NOTESAPP_REQUEST_TIMEOUT_MS: ${NOTESAPP_REQUEST_TIMEOUT_MS:-60000}
-      NOTESAPP_DATABASE_URL_FILE: /secrets/runtime_database_url
-      NOTESAPP_AUTH_DATABASE_URL_FILE: /secrets/auth_database_url
-      NOTESAPP_AUTH_SECRET_FILE: /secrets/auth_secret
-      NOTESAPP_MIGRATION_DATABASE_URL_FILE: /secrets/migration_database_url
-      NOTESAPP_RUNTIME_PASSWORD_FILE: /secrets/runtime_database_password
-      NOTESAPP_AUTH_PASSWORD_FILE: /secrets/auth_database_password
-      NOTESAPP_SETUP_CODE_FILE: /secrets/setup_code
+      TIDYNOTEBOOK_ORIGIN: ${TIDYNOTEBOOK_ORIGIN:-${NOTESAPP_ORIGIN:-http://localhost:${TIDYNOTEBOOK_PORT:-${NOTESAPP_PORT:-3000}}}}
+      TIDYNOTEBOOK_HOST: 0.0.0.0
+      TIDYNOTEBOOK_PORT: 3000
+      TIDYNOTEBOOK_STORAGE_ROOT: /var/lib/tidynotebook
+      TIDYNOTEBOOK_LOG_LEVEL: ${TIDYNOTEBOOK_LOG_LEVEL:-${NOTESAPP_LOG_LEVEL:-info}}
+      TIDYNOTEBOOK_MAX_BODY_BYTES: ${TIDYNOTEBOOK_MAX_BODY_BYTES:-${NOTESAPP_MAX_BODY_BYTES:-1048576}}
+      TIDYNOTEBOOK_MAX_HEADER_BYTES: ${TIDYNOTEBOOK_MAX_HEADER_BYTES:-${NOTESAPP_MAX_HEADER_BYTES:-16384}}
+      TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: ${TIDYNOTEBOOK_REQUEST_TIMEOUT_MS:-${NOTESAPP_REQUEST_TIMEOUT_MS:-60000}}
+      TIDYNOTEBOOK_DATABASE_URL_FILE: /secrets/runtime_database_url
+      TIDYNOTEBOOK_AUTH_DATABASE_URL_FILE: /secrets/auth_database_url
+      TIDYNOTEBOOK_AUTH_SECRET_FILE: /secrets/auth_secret
+      TIDYNOTEBOOK_MIGRATION_DATABASE_URL_FILE: /secrets/migration_database_url
+      TIDYNOTEBOOK_RUNTIME_PASSWORD_FILE: /secrets/runtime_database_password
+      TIDYNOTEBOOK_AUTH_PASSWORD_FILE: /secrets/auth_database_password
+      TIDYNOTEBOOK_SETUP_CODE_FILE: /secrets/setup_code
     ports:
       # Every interface. The first account needs the setup code from the log,
       # so a stranger who reaches a new installation cannot make it. To open
-      # the app from another device, set NOTESAPP_ORIGIN in .env to the
-      # address that you type in the browser. Set NOTESAPP_BIND_HOST=127.0.0.1
+      # the app from another device, set TIDYNOTEBOOK_ORIGIN in .env to the
+      # address that you type in the browser. Set TIDYNOTEBOOK_BIND_HOST=127.0.0.1
       # to keep the port on this host only.
-      - '${NOTESAPP_BIND_HOST:-0.0.0.0}:${NOTESAPP_PORT:-3000}:3000'
+      - '${TIDYNOTEBOOK_BIND_HOST:-${NOTESAPP_BIND_HOST:-0.0.0.0}}:${TIDYNOTEBOOK_PORT:-${NOTESAPP_PORT:-3000}}:3000'
     volumes:
       - ./data/storage:/var/lib/tidynotebook
       - ./data/secrets:/secrets:ro
@@ -108,8 +108,8 @@ services:
     logging: *logging
 
   # Optional HTTPS. Start it with: docker compose --profile https up -d
-  # Set NOTESAPP_DOMAIN, NOTESAPP_ORIGIN=https://<domain> and
-  # NOTESAPP_TRUSTED_PROXIES=uniquelocal in .env first. Ports 80 and 443 must
+  # Set TIDYNOTEBOOK_DOMAIN, TIDYNOTEBOOK_ORIGIN=https://<domain> and
+  # TIDYNOTEBOOK_TRUSTED_PROXIES=uniquelocal in .env first. Ports 80 and 443 must
   # reach this host. Caddy gets the certificate and keeps it in ./data/caddy.
   caddy:
     image: caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
@@ -120,7 +120,7 @@ services:
       - caddy
       - reverse-proxy
       - --from
-      - ${NOTESAPP_DOMAIN:-localhost}
+      - ${TIDYNOTEBOOK_DOMAIN:-${NOTESAPP_DOMAIN:-localhost}}
       - --to
       - app:3000
     ports:

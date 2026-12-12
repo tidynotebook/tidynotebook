@@ -57,19 +57,22 @@ const commit = 'd'.repeat(40);
 const database = await createDisposableDatabase();
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-errors-'));
 const environment = (reports: boolean): Record<string, string> => ({
-  NOTESAPP_ORIGIN: 'http://127.0.0.1',
-  NOTESAPP_DATABASE_URL: database.runtimeUrl,
-  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-  NOTESAPP_STORAGE_ROOT: storageRoot,
-  NOTESAPP_AUTH_SECRET: 'errors-test-secret-value-0123456789',
-  NOTESAPP_LOG_LEVEL: 'error',
-  NOTESAPP_MAX_BODY_BYTES: '1048576',
-  NOTESAPP_MAX_HEADER_BYTES: '16384',
-  NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-  NOTESAPP_TRUSTED_PROXIES: 'loopback',
-  NOTESAPP_BUILD_COMMIT: commit,
+  TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+  TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+  TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+  TIDYNOTEBOOK_AUTH_SECRET: 'errors-test-secret-value-0123456789',
+  TIDYNOTEBOOK_LOG_LEVEL: 'error',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+  TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+  TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+  TIDYNOTEBOOK_TRUSTED_PROXIES: 'loopback',
+  TIDYNOTEBOOK_BUILD_COMMIT: commit,
   ...(reports
-    ? { NOTESAPP_SENTRY_WEB_DSN: dsn, NOTESAPP_SENTRY_ENVIRONMENT: 'test' }
+    ? {
+        TIDYNOTEBOOK_SENTRY_WEB_DSN: dsn,
+        TIDYNOTEBOOK_SENTRY_ENVIRONMENT: 'test',
+      }
     : {}),
 });
 const config = loadServerConfig(environment(true));

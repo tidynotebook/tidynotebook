@@ -76,7 +76,7 @@ export type ProofResult =
   | { readonly ok: true; readonly proof: EdgeProof | null }
   | { readonly ok: false; readonly issue: string };
 
-/** Reads the secrets of `NOTESAPP_EDGE_PROOF_SECRETS`, or no proof. */
+/** Reads the secrets of `TIDYNOTEBOOK_EDGE_PROOF_SECRETS`, or no proof. */
 export function readEdgeProof(
   secrets: string | undefined,
   secretSource: string,

@@ -24,7 +24,7 @@ case "$action" in
   *) usage >&2; exit 1 ;;
 esac
 
-for variable in ${!NOTESAPP_@}; do unset "$variable"; done
+for variable in ${!TIDYNOTEBOOK_@} ${!NOTESAPP_@}; do unset "$variable"; done
 unset POSTGRES_USER POSTGRES_DB COMPOSE_PROFILES
 if command -v flock >/dev/null 2>&1; then
   lock_dir="${XDG_CACHE_HOME:-$HOME/.cache}/tidynotebook/docker"
@@ -72,16 +72,16 @@ case "$action" in
     key=$(sudo cat "$state/secrets/push_vapid_public_key")
     {
       printf '%s\n' \
-        'NOTESAPP_ORIGIN=http://localhost:3000' \
-        'NOTESAPP_BIND_HOST=127.0.0.1' \
-        'NOTESAPP_PORT=3000' \
-        'NOTESAPP_IMAGE=notesapp-local:latest' \
-        'NOTESAPP_BREACH_CHECK=off' \
-        'NOTESAPP_PUSH_SUBJECT=mailto:owner@example.com'
-      printf "NOTESAPP_SECRETS_DIR='%s'\n" "$state/secrets"
-      printf "NOTESAPP_DATABASE_DIR='%s'\n" "$state/unused-database"
-      printf "NOTESAPP_STORAGE_DIR='%s'\n" "$state/unused-storage"
-      printf 'NOTESAPP_PUSH_VAPID_PUBLIC_KEY=%s\n' "$key"
+        'TIDYNOTEBOOK_ORIGIN=http://localhost:3000' \
+        'TIDYNOTEBOOK_BIND_HOST=127.0.0.1' \
+        'TIDYNOTEBOOK_PORT=3000' \
+        'TIDYNOTEBOOK_IMAGE=notesapp-local:latest' \
+        'TIDYNOTEBOOK_BREACH_CHECK=off' \
+        'TIDYNOTEBOOK_PUSH_SUBJECT=mailto:owner@example.com'
+      printf "TIDYNOTEBOOK_SECRETS_DIR='%s'\n" "$state/secrets"
+      printf "TIDYNOTEBOOK_DATABASE_DIR='%s'\n" "$state/unused-database"
+      printf "TIDYNOTEBOOK_STORAGE_DIR='%s'\n" "$state/unused-storage"
+      printf 'TIDYNOTEBOOK_PUSH_VAPID_PUBLIC_KEY=%s\n' "$key"
     } > "$settings"
     tools/local/build-image.sh
     "${compose[@]}" down --volumes --remove-orphans

@@ -12,8 +12,8 @@
 #            container does.
 #
 # The migration runs with the migration role and its own three secrets:
-# NOTESAPP_MIGRATION_DATABASE_URL, NOTESAPP_RUNTIME_PASSWORD and
-# NOTESAPP_AUTH_PASSWORD. Each one comes from its variable or from the file
+# TIDYNOTEBOOK_MIGRATION_DATABASE_URL, TIDYNOTEBOOK_RUNTIME_PASSWORD and
+# TIDYNOTEBOOK_AUTH_PASSWORD. Each one comes from its variable or from the file
 # that its _FILE variable names, never both (record 0207). A secret with
 # neither form reads its default file under /run/secrets, where Compose puts
 # it. The migration checks the forms and never prints a value. When a
@@ -28,7 +28,16 @@
 # path inside the package manager store is written here.
 set -eu
 
-app_root="${NOTESAPP_APP_ROOT:-/app}"
+. "$(dirname "$0")/legacy-environment.sh"
+adopt_legacy_environment
+
+# The defaults of the image apply after the old names are adopted, so an old
+# name that an installation sets still wins over a default.
+export TIDYNOTEBOOK_HOST="${TIDYNOTEBOOK_HOST-0.0.0.0}"
+export TIDYNOTEBOOK_PORT="${TIDYNOTEBOOK_PORT-3000}"
+export TIDYNOTEBOOK_STORAGE_ROOT="${TIDYNOTEBOOK_STORAGE_ROOT-/var/lib/notesapp}"
+
+app_root="${TIDYNOTEBOOK_APP_ROOT:-/app}"
 cd "$app_root/server"
 
 # Names the default file of one migration secret when neither its variable
@@ -44,9 +53,9 @@ default_secret_file() {
 
 # The migration runs in a subshell, so a default file never reaches serve.
 migrate() (
-  default_secret_file NOTESAPP_MIGRATION_DATABASE_URL /run/secrets/migration_database_url
-  default_secret_file NOTESAPP_RUNTIME_PASSWORD /run/secrets/runtime_database_password
-  default_secret_file NOTESAPP_AUTH_PASSWORD /run/secrets/auth_database_password
+  default_secret_file TIDYNOTEBOOK_MIGRATION_DATABASE_URL /run/secrets/migration_database_url
+  default_secret_file TIDYNOTEBOOK_RUNTIME_PASSWORD /run/secrets/runtime_database_password
+  default_secret_file TIDYNOTEBOOK_AUTH_PASSWORD /run/secrets/auth_database_password
   node --input-type=module -e "
       const { runMigrationCommand } = await import('@notesapp/storage-server');
       try {
@@ -65,7 +74,7 @@ migrate() (
 # The telemetry adapter loads only when the operator set a Sentry DSN, so an
 # installation without one never loads the SDK.
 serve() {
-  if [ -n "${NOTESAPP_SENTRY_DSN-}" ]; then
+  if [ -n "${TIDYNOTEBOOK_SENTRY_DSN-}" ]; then
     exec node --import "$app_root/server/dist/telemetry/instrument.js" "$app_root/server/dist/main.js"
   fi
   exec node "$app_root/server/dist/main.js"

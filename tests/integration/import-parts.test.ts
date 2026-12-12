@@ -135,16 +135,16 @@ const coordination = openCoordination(database.runtimeUrl, {
 });
 cleanup.defer(() => coordination.close());
 const environment: Record<string, string> = {
-  NOTESAPP_ORIGIN: 'http://127.0.0.1',
-  NOTESAPP_DATABASE_URL: database.runtimeUrl,
-  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-  NOTESAPP_STORAGE_ROOT: storageRoot,
-  NOTESAPP_AUTH_SECRET: 'import-parts-test-secret-0123456789abcdef',
-  NOTESAPP_LOG_LEVEL: 'warn',
-  NOTESAPP_MAX_BODY_BYTES: '1048576',
-  NOTESAPP_MAX_HEADER_BYTES: '16384',
-  NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-  NOTESAPP_RATE_LIMIT_MAX: '250',
+  TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+  TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+  TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+  TIDYNOTEBOOK_AUTH_SECRET: 'import-parts-test-secret-0123456789abcdef',
+  TIDYNOTEBOOK_LOG_LEVEL: 'warn',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+  TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+  TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+  TIDYNOTEBOOK_RATE_LIMIT_MAX: '250',
 };
 const config = loadServerConfig(environment);
 const authPool = createAuthPool(config);
@@ -3324,7 +3324,7 @@ for (const operation of ['write', 'promote'] as const) {
 
 function startLegacyImportServer() {
   return startTestServer({
-    environment: { ...environment, NOTESAPP_ARCHIVE_INTAKE_V2: 'off' },
+    environment: { ...environment, TIDYNOTEBOOK_ARCHIVE_INTAKE_V2: 'off' },
     handlers: (value) =>
       createHandlers(value, undefined, {
         store: identity,

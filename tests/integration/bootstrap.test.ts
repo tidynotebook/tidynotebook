@@ -24,16 +24,16 @@ await test('operator bootstrap seeds the welcome note', async () => {
   const database = await createDisposableDatabase();
   const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-bootstrap-test-'));
   const config = loadServerConfig({
-    NOTESAPP_ORIGIN: 'http://127.0.0.1',
-    NOTESAPP_DATABASE_URL: database.runtimeUrl,
-    NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-    NOTESAPP_STORAGE_ROOT: storageRoot,
-    NOTESAPP_AUTH_SECRET: 'bootstrap-test-secret-value-0123456789',
-    NOTESAPP_ADDITIONAL_ORIGINS: 'http://localhost',
-    NOTESAPP_LOG_LEVEL: 'silent',
-    NOTESAPP_MAX_BODY_BYTES: '8388608',
-    NOTESAPP_MAX_HEADER_BYTES: '16384',
-    NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
+    TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+    TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+    TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+    TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+    TIDYNOTEBOOK_AUTH_SECRET: 'bootstrap-test-secret-value-0123456789',
+    TIDYNOTEBOOK_ADDITIONAL_ORIGINS: 'http://localhost',
+    TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+    TIDYNOTEBOOK_MAX_BODY_BYTES: '8388608',
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
   });
   const email = 'bootstrap-owner@notes.invalid';
   const password = 'bootstrap-owner-password';

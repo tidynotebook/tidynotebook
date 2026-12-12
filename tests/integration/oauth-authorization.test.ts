@@ -55,13 +55,13 @@ const database = await createDisposableDatabase();
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-oauth-'));
 const config = loadServerConfig({
   ...testEnvironment(storageRoot),
-  NOTESAPP_DATABASE_URL: database.runtimeUrl,
-  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-  NOTESAPP_MCP_ORIGIN: 'https://mcp.notes.invalid',
-  NOTESAPP_LOG_LEVEL: 'warn',
-  NOTESAPP_MAX_BODY_BYTES: '1048576',
-  NOTESAPP_RATE_LIMIT_MAX: '2000',
-  NOTESAPP_BREACH_CHECK: 'off',
+  TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+  TIDYNOTEBOOK_MCP_ORIGIN: 'https://mcp.notes.invalid',
+  TIDYNOTEBOOK_LOG_LEVEL: 'warn',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+  TIDYNOTEBOOK_RATE_LIMIT_MAX: '2000',
+  TIDYNOTEBOOK_BREACH_CHECK: 'off',
 });
 await bootstrapOwner({
   config,

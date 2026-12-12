@@ -40,7 +40,7 @@ open your notes. Nobody can read your password. The server stores only a hash.
 Encrypt the disks, serve HTTPS, name your proxy, and keep your backup keys.
 See [Self-hosting](self-hosting.md) and [Backup and restore](backup-and-restore.md).
 
-MCP is off until you set `NOTESAPP_MCP_ORIGIN`. It accepts only OAuth tokens,
+MCP is off until you set `TIDYNOTEBOOK_MCP_ORIGIN`. It accepts only OAuth tokens,
 not sessions or API keys.
 
 ## Report a vulnerability

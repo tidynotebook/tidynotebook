@@ -22,18 +22,18 @@ function responseOf(response: Response | undefined): Response {
 const database = await createDisposableDatabase();
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-rate-limit-'));
 const config = loadServerConfig({
-  NOTESAPP_ORIGIN: 'http://127.0.0.1',
-  NOTESAPP_DATABASE_URL: database.runtimeUrl,
-  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-  NOTESAPP_STORAGE_ROOT: storageRoot,
-  NOTESAPP_AUTH_SECRET: 'rate-limit-test-secret-value-0123456789',
-  NOTESAPP_ADDITIONAL_ORIGINS: 'http://localhost',
-  NOTESAPP_LOG_LEVEL: 'silent',
-  NOTESAPP_MAX_BODY_BYTES: '1048576',
-  NOTESAPP_MAX_HEADER_BYTES: '16384',
-  NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-  NOTESAPP_RATE_LIMIT_WINDOW_S: '60',
-  NOTESAPP_RATE_LIMIT_MAX: '2',
+  TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+  TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+  TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+  TIDYNOTEBOOK_AUTH_SECRET: 'rate-limit-test-secret-value-0123456789',
+  TIDYNOTEBOOK_ADDITIONAL_ORIGINS: 'http://localhost',
+  TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+  TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+  TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+  TIDYNOTEBOOK_RATE_LIMIT_WINDOW_S: '60',
+  TIDYNOTEBOOK_RATE_LIMIT_MAX: '2',
 });
 const app = await createApp(config);
 await app.listen({ host: '127.0.0.1', port: 0 });
@@ -86,23 +86,23 @@ await test('the authentication routes return 429 after the configured limit', as
 await test('each route limit and the account limit of a sign-in apply on their own', async () => {
   const routed = await createApp(
     loadServerConfig({
-      NOTESAPP_ORIGIN: 'http://127.0.0.1',
-      NOTESAPP_DATABASE_URL: database.runtimeUrl,
-      NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-      NOTESAPP_STORAGE_ROOT: storageRoot,
-      NOTESAPP_AUTH_SECRET: 'rate-limit-test-secret-value-0123456789',
-      NOTESAPP_LOG_LEVEL: 'silent',
-      NOTESAPP_MAX_BODY_BYTES: '1048576',
-      NOTESAPP_MAX_HEADER_BYTES: '16384',
-      NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
-      NOTESAPP_RATE_LIMIT_MAX: '100',
-      NOTESAPP_SIGNIN_RATE_LIMIT_MAX: '3',
-      NOTESAPP_SIGNIN_ACCOUNT_RATE_LIMIT_MAX: '2',
-      NOTESAPP_PASSWORD_RESET_RATE_LIMIT_MAX: '1',
-      NOTESAPP_SIGNUP_RATE_LIMIT_MAX: '1',
+      TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+      TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+      TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+      TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+      TIDYNOTEBOOK_AUTH_SECRET: 'rate-limit-test-secret-value-0123456789',
+      TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+      TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+      TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+      TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+      TIDYNOTEBOOK_RATE_LIMIT_MAX: '100',
+      TIDYNOTEBOOK_SIGNIN_RATE_LIMIT_MAX: '3',
+      TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_MAX: '2',
+      TIDYNOTEBOOK_PASSWORD_RESET_RATE_LIMIT_MAX: '1',
+      TIDYNOTEBOOK_SIGNUP_RATE_LIMIT_MAX: '1',
       // The test reaches the server from one host, so the loopback proxy
       // gives each attempt the client address that the test names.
-      NOTESAPP_TRUSTED_PROXIES: 'loopback',
+      TIDYNOTEBOOK_TRUSTED_PROXIES: 'loopback',
     }),
   );
   try {

@@ -83,21 +83,21 @@ const operatorToken = `operator-${randomUUID()}-${randomUUID()}`;
 await writeFile(tokenFile, `${operatorToken}\n`);
 const portal = 'https://billing.example.test/portal';
 const baseEnvironment = {
-  NOTESAPP_ORIGIN: 'http://127.0.0.1',
-  NOTESAPP_DATABASE_URL: database.runtimeUrl,
-  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-  NOTESAPP_STORAGE_ROOT: directory,
-  NOTESAPP_AUTH_SECRET: 'operator-test-secret-0123456789abcdef',
-  NOTESAPP_ADDITIONAL_ORIGINS: 'http://localhost',
-  NOTESAPP_LOG_LEVEL: 'silent',
+  TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+  TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+  TIDYNOTEBOOK_STORAGE_ROOT: directory,
+  TIDYNOTEBOOK_AUTH_SECRET: 'operator-test-secret-0123456789abcdef',
+  TIDYNOTEBOOK_ADDITIONAL_ORIGINS: 'http://localhost',
+  TIDYNOTEBOOK_LOG_LEVEL: 'silent',
   RAILWAY_REPLICA_ID: 'operator-test-replica',
   RAILWAY_DEPLOYMENT_ID: 'operator-test-deployment',
-  NOTESAPP_BUILD_COMMIT: 'a'.repeat(40),
-  NOTESAPP_MAX_BODY_BYTES: '8388608',
-  NOTESAPP_MAX_HEADER_BYTES: '16384',
-  NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
+  TIDYNOTEBOOK_BUILD_COMMIT: 'a'.repeat(40),
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '8388608',
+  TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+  TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
   // Each check makes accounts, so the attempt limit stays out of the way.
-  NOTESAPP_RATE_LIMIT_MAX: '10000',
+  TIDYNOTEBOOK_RATE_LIMIT_MAX: '10000',
 };
 // The secret reaches this server through its file, as Compose gives it, and
 // the limited server below through its variable, as a platform with no file
@@ -106,8 +106,8 @@ const app = await createApp(
   loadServerConfig(
     await loadProtectedEnvironment({
       ...baseEnvironment,
-      NOTESAPP_OPERATOR_TOKEN_FILE: tokenFile,
-      NOTESAPP_ACCOUNT_PORTAL_URL: portal,
+      TIDYNOTEBOOK_OPERATOR_TOKEN_FILE: tokenFile,
+      TIDYNOTEBOOK_ACCOUNT_PORTAL_URL: portal,
     }),
   ),
 );
@@ -118,8 +118,8 @@ await offApp.listen({ host: '127.0.0.1', port: 0 });
 const limitedApp = await createApp(
   loadServerConfig({
     ...baseEnvironment,
-    NOTESAPP_RATE_LIMIT_MAX: '10',
-    NOTESAPP_OPERATOR_TOKEN: operatorToken,
+    TIDYNOTEBOOK_RATE_LIMIT_MAX: '10',
+    TIDYNOTEBOOK_OPERATOR_TOKEN: operatorToken,
   }),
 );
 await limitedApp.listen({ host: '127.0.0.1', port: 0 });
@@ -1105,8 +1105,8 @@ await test('the hosted plan is private, revision-bound, and independent of its d
   const hosted = await createApp({
     ...loadServerConfig({
       ...baseEnvironment,
-      NOTESAPP_OPERATOR_TOKEN: operatorToken,
-      NOTESAPP_ACCOUNT_PORTAL_URL: portal,
+      TIDYNOTEBOOK_OPERATOR_TOKEN: operatorToken,
+      TIDYNOTEBOOK_ACCOUNT_PORTAL_URL: portal,
     }),
     hostedPlanDisplay: true,
   });

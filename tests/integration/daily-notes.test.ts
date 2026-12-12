@@ -86,15 +86,15 @@ function readProperty(value: unknown, key: string): unknown {
 const database = await createDisposableDatabase();
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-daily-test-'));
 const environment = (): Record<string, string> => ({
-  NOTESAPP_ORIGIN: 'http://127.0.0.1',
-  NOTESAPP_DATABASE_URL: database.runtimeUrl,
-  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
-  NOTESAPP_STORAGE_ROOT: storageRoot,
-  NOTESAPP_AUTH_SECRET: 'daily-test-secret-value-000123456789abcd',
-  NOTESAPP_LOG_LEVEL: 'error',
-  NOTESAPP_MAX_BODY_BYTES: '8388608',
-  NOTESAPP_MAX_HEADER_BYTES: '16384',
-  NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
+  TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+  TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+  TIDYNOTEBOOK_STORAGE_ROOT: storageRoot,
+  TIDYNOTEBOOK_AUTH_SECRET: 'daily-test-secret-value-000123456789abcd',
+  TIDYNOTEBOOK_LOG_LEVEL: 'error',
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '8388608',
+  TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+  TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
 });
 const config: ServerConfig = loadServerConfig(environment());
 const identity = openIdentityStore(database.runtimeUrl);

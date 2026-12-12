@@ -7,6 +7,7 @@
   },
   "include": ["src/**/*.ts"],
   "references": [
+    { "path": "../../packages/core/tsconfig.build.json" },
     { "path": "../../packages/markdown/tsconfig.build.json" },
     { "path": "../../packages/ui/tsconfig.build.json" }
   ]
