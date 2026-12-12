@@ -59,7 +59,7 @@ Compose, Git, Bash, `curl`, `jq`, `openssl` and `sudo` on Linux `amd64` or
 `arm64`, or on macOS or Windows with Docker Linux containers.
 
 ```bash
-git clone --branch v0.38.21 --depth 1 \
+git clone --branch v0.38.22 --depth 1 \
   https://github.com/tidynotebook/tidynotebook.git notesapp
 cd notesapp
 tools/ops/quickstart.sh

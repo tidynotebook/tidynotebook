@@ -65,7 +65,7 @@ This command copies the code to a folder named `tidynotebook`. The second comman
 goes into that folder. Run all later commands in it.
 
 ```bash
-git clone --branch v0.38.21 --depth 1 \
+git clone --branch v0.38.22 --depth 1 \
   https://github.com/tidynotebook/tidynotebook.git
 cd tidynotebook
 ```
