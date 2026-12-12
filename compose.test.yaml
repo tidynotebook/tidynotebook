@@ -42,7 +42,7 @@ services:
   # service as they share PostgreSQL. The key pair is a test value of a
   # throwaway local service.
   minio:
-    image: cgr.dev/chainguard/minio@sha256:b76ffa2ab2e8ce1e2616995370c6c512c8acca40643f3c4240be6b1a67ae504c
+    image: cgr.dev/chainguard/minio@sha256:8f5871e8b468f4495c6c25abd7823e8b41dd8e74eb3c6befc0447a22bcb24ad5
     command: ['server', '/data', '--address', ':9000']
     environment:
       MINIO_ROOT_USER: notesapp
