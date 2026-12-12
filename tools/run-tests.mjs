@@ -155,21 +155,27 @@ export function junitSeconds(report, kind) {
 
 const usage =
   'Usage: node tools/run-tests.mjs unit|integration [--shard=index/count]\n' +
-  '       node tools/run-tests.mjs timings unit|integration <junit.xml>';
+  '       node tools/run-tests.mjs timings unit|integration [--print] <junit.xml>...';
 
 if (import.meta.main) {
   const [kind, ...args] = process.argv.slice(2);
   if (kind === 'timings') {
-    const [timed, report] = args;
-    if (
-      (timed !== 'unit' && timed !== 'integration') ||
-      report === undefined ||
-      args.length > 2
-    )
+    const [timed, ...rest] = args;
+    const print = rest[0] === '--print';
+    const reports = print ? rest.slice(1) : rest;
+    if ((timed !== 'unit' && timed !== 'integration') || reports.length === 0)
       throw new Error(usage);
-    const timings = readTimings();
-    timings[timed] = junitSeconds(readFileSync(report, 'utf8'), timed);
-    writeFileSync(timingsFile, JSON.stringify(timings, undefined, 2) + '\n');
+    const seconds = junitSeconds(
+      reports.map((report) => readFileSync(report, 'utf8')).join('\n'),
+      timed,
+    );
+    if (print)
+      process.stdout.write(JSON.stringify(seconds, undefined, 2) + '\n');
+    else {
+      const timings = readTimings();
+      timings[timed] = seconds;
+      writeFileSync(timingsFile, JSON.stringify(timings, undefined, 2) + '\n');
+    }
   } else {
     if (
       (kind !== 'unit' && kind !== 'integration') ||
@@ -182,6 +188,7 @@ if (import.meta.main) {
       args[0]?.slice('--shard='.length),
       kind,
     );
+    const report = process.env.TIDYNOTEBOOK_TEST_REPORT || undefined;
     if (files.length > 0) {
       const result = spawnSync(
         process.execPath,
@@ -190,6 +197,14 @@ if (import.meta.main) {
           ...(process.env.TIDYNOTEBOOK_COVERAGE === 'off'
             ? ['--no-experimental-test-coverage']
             : []),
+          ...(report === undefined
+            ? []
+            : [
+                '--test-reporter=spec',
+                '--test-reporter-destination=stdout',
+                '--test-reporter=junit',
+                `--test-reporter-destination=${report}`,
+              ]),
           ...files,
         ],
         { cwd: root, stdio: 'inherit' },

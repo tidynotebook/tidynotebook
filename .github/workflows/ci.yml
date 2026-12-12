@@ -116,23 +116,15 @@ jobs:
         run: node tools/run-tests.mjs unit --shard="$SHARD/3"
 
   integration:
-    name: Integration ${{ matrix.shard }}/4
+    name: Integration ${{ matrix.shard }}/6
     # It needs no scope output, so it starts with Change scope and not after it.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - shard: 1
-            runner: ubuntu-24.04-arm
-          - shard: 2
-            runner: ubuntu-24.04-arm
-          - shard: 3
-            runner: ubuntu-24.04
-          - shard: 4
-            runner: ubuntu-24.04-arm
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -154,9 +146,38 @@ jobs:
       - name: Run integration shard
         env:
           SHARD: ${{ matrix.shard }}
-        run: node tools/run-tests.mjs integration --shard="$SHARD/4"
+          TIDYNOTEBOOK_TEST_REPORT: ${{ runner.temp }}/integration.xml
+        run: node tools/run-tests.mjs integration --shard="$SHARD/6"
+      # The seconds of each file on this runner, for tools/test-timings.json.
+      - name: Print file times
+        if: always()
+        run: node tools/run-tests.mjs timings integration --print "$RUNNER_TEMP/integration.xml"
+      - if: always()
+        run: docker compose -p tidynotebook-test -f compose.test.yaml down --volumes
+
+  browser:
+    name: Browser layout
+    # Chrome is installed on the x64 runner only.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The action is part of the checked out event commit.
+      - uses: ./.github/actions/setup # zizmor: ignore[self-repository]
+      - name: Build and prepare integration services
+        shell: bash
+        run: |
+          pnpm test:services:start &
+          services_pid=$!
+          trap 'kill "$services_pid" 2>/dev/null || true' EXIT
+          pnpm build
+          wait "$services_pid"
+          trap - EXIT
+          pnpm test:services:migrate
       - name: Check task row layout in Chrome
-        if: matrix.shard == 3
         run: |
           AGENT_BROWSER_EXECUTABLE_PATH="$(command -v google-chrome)"
           export AGENT_BROWSER_EXECUTABLE_PATH
@@ -265,6 +286,7 @@ jobs:
         static,
         unit,
         integration,
+        browser,
         image,
         image_main,
         image_arm64,
