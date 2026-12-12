@@ -11,14 +11,19 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
-import { selectedTests } from './run-tests.mjs';
-import { record } from './workspace.mjs';
+import {
+  fileOverhead,
+  junitSeconds,
+  selectedTests,
+  testFiles,
+} from './run-tests.mjs';
+import { record, root } from './workspace.mjs';
 
 const env = Object.fromEntries(
   Object.entries(process.env).filter(([key]) => key !== 'NODE_TEST_CONTEXT'),
 );
 
-await test('native unit patterns cover each selected file once across three shards', () => {
+await test('unit patterns select each test file once across three shards', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'unit-patterns-'));
   try {
     const selected = [
@@ -38,106 +43,56 @@ await test('native unit patterns cover each selected file once across three shar
     ];
     for (const file of [...selected, ...excluded]) {
       mkdirSync(dirname(join(directory, file)), { recursive: true });
-      writeFileSync(
-        join(directory, file),
-        `import test from 'node:test'; test(${JSON.stringify(file)}, () => {});`,
-      );
+      writeFileSync(join(directory, file), '');
     }
-    copyFileSync(
-      new URL('../node-test.config.json', import.meta.url),
-      join(directory, 'node-test.config.json'),
-    );
-    const manifest = record(
-      JSON.parse(
-        readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
-      ),
-    );
-    const command = String(record(manifest.scripts)['test:unit:run']);
+    const files = await testFiles('unit', directory);
+    assert.deepEqual(files, [...selected].sort());
     const seen = [];
-    for (let index = 1; index <= 3; index++) {
-      const result = spawnSync(
-        'sh',
-        [
-          '-c',
-          command.replace(
-            'node ',
-            `node --test-reporter=tap --no-experimental-test-coverage --test-shard=${index}/3 `,
-          ),
-        ],
-        { cwd: directory, env, encoding: 'utf8' },
-      );
-      assert.equal(result.status, 0, result.stderr);
-      seen.push(
-        ...[
-          ...result.stdout.matchAll(/^ok \d+ - (.+\.test\.(?:ts|mjs))$/gm),
-        ].map((match) => match[1] ?? ''),
-      );
-    }
-    assert.deepEqual(
-      seen.sort((left, right) => left.localeCompare(right)),
-      selected.sort((left, right) => left.localeCompare(right)),
-    );
-    writeFileSync(
-      join(directory, selected[0] ?? ''),
-      "throw new Error('deliberate unit failure');",
-    );
-    assert.notEqual(
-      spawnSync(
-        'sh',
-        [
-          '-c',
-          command.replace('node ', 'node --no-experimental-test-coverage '),
-        ],
-        {
-          cwd: directory,
-          env,
-          encoding: 'utf8',
-        },
-      ).status,
-      0,
-    );
+    for (let index = 1; index <= 3; index++)
+      seen.push(...selectedTests(files, `${index}/3`, 'unit', {}));
+    assert.deepEqual(seen.sort(), [...selected].sort());
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
 });
 
-await test('integration scheduling covers every file once and separates the slow files', () => {
+await test('scheduling balances measured seconds and covers every file once', () => {
+  const seconds = {
+    'tests/integration/slow.test.ts': 60,
+    'tests/integration/mid.test.ts': 30,
+    'tests/integration/mid-two.test.ts': 30,
+  };
   const files = [
-    'a.test.ts',
-    'sync.test.ts',
-    'b.test.ts',
-    'oauth-startup.test.ts',
-    'revisions.test.ts',
-    'c.test.ts',
+    'tests/integration/a.test.ts',
+    'tests/integration/slow.test.ts',
+    'tests/integration/b.test.ts',
+    'tests/integration/mid.test.ts',
+    'tests/integration/mid-two.test.ts',
+    'tests/integration/c.test.ts',
   ];
-  assert.deepEqual(selectedTests(files, undefined).slice(0, 3), [
-    'sync.test.ts',
-    'oauth-startup.test.ts',
-    'revisions.test.ts',
-  ]);
-  const seen = [];
-  for (let index = 1; index <= 4; index++) {
-    const selected = selectedTests(files, `${index}/4`);
-    assert.ok(
-      selected.filter((file) =>
-        ['sync.test.ts', 'oauth-startup.test.ts', 'revisions.test.ts'].includes(
-          file,
-        ),
-      ).length <= 1,
-    );
-    seen.push(...selected);
-  }
   assert.deepEqual(
-    seen.sort((left, right) => left.localeCompare(right)),
-    [...files].sort((left, right) => left.localeCompare(right)),
+    selectedTests(files, undefined, 'integration', seconds).slice(0, 3),
+    [
+      'tests/integration/slow.test.ts',
+      'tests/integration/mid-two.test.ts',
+      'tests/integration/mid.test.ts',
+    ],
   );
-  assert.deepEqual(selectedTests(files, '1/4'), ['sync.test.ts']);
-  assert.deepEqual(selectedTests(files, '4/4'), [
-    'a.test.ts',
-    'b.test.ts',
-    'c.test.ts',
+  const seen = [];
+  for (let index = 1; index <= 2; index++)
+    seen.push(...selectedTests(files, `${index}/2`, 'integration', seconds));
+  assert.deepEqual(seen.sort(), [...files].sort());
+  assert.deepEqual(selectedTests(files, '1/2', 'integration', seconds), [
+    'tests/integration/slow.test.ts',
+    'tests/integration/a.test.ts',
+    'tests/integration/c.test.ts',
   ]);
-  assert.deepEqual(selectedTests(files, '7/7'), []);
+  assert.deepEqual(selectedTests(files, '2/2', 'integration', seconds), [
+    'tests/integration/mid-two.test.ts',
+    'tests/integration/mid.test.ts',
+    'tests/integration/b.test.ts',
+  ]);
+  assert.deepEqual(selectedTests(files, '7/7', 'integration', seconds), []);
   for (const shard of [
     '0/4',
     '5/4',
@@ -146,7 +101,37 @@ await test('integration scheduling covers every file once and separates the slow
     '1/2/3',
     '9007199254740992/9007199254740992',
   ])
-    assert.throws(() => selectedTests(files, shard));
+    assert.throws(() => selectedTests(files, shard, 'integration', seconds));
+});
+
+await test('measured timings name existing test files', async () => {
+  const timings = record(
+    JSON.parse(
+      readFileSync(new URL('test-timings.json', import.meta.url), 'utf8'),
+    ),
+  );
+  for (const kind of /** @type {const} */ (['unit', 'integration'])) {
+    const files = new Set(await testFiles(kind));
+    for (const name of Object.keys(record(timings[kind])))
+      assert.ok(files.has(name), `${name} is not a ${kind} test file`);
+  }
+});
+
+await test('JUnit seconds add the file overhead to each top-level test', () => {
+  const report = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<testsuites>',
+    `\t<testcase name="a" time="2.000000" classname="test" file="${join(root, 'tools/a.test.mjs')}"/>`,
+    '\t<testsuite name="b" time="3.000000" tests="2">',
+    `\t\t<testcase name="b1" time="1.000000" classname="test" file="${join(root, 'tools/a.test.mjs')}"/>`,
+    `\t\t<testcase name="b2" time="2.000000" classname="test" file="${join(root, 'tools/a.test.mjs')}"/>`,
+    '\t</testsuite>',
+    `\t<testcase name="c" time="0.010000" classname="test" file="${join(root, 'tools/c.test.mjs')}"/>`,
+    '</testsuites>',
+  ].join('\n');
+  assert.deepEqual(junitSeconds(report, 'unit'), {
+    'tools/a.test.mjs': 5 + fileOverhead.unit,
+  });
 });
 
 await test('integration scheduling keeps import parts away from PostgreSQL disruptors', () => {
@@ -166,7 +151,12 @@ await test('integration scheduling keeps import parts away from PostgreSQL disru
   for (const count of [2, 3, 4]) {
     const seen = [];
     for (let index = 1; index <= count; index++) {
-      const selected = selectedTests(files, `${index}/${count}`);
+      const selected = selectedTests(
+        files,
+        `${index}/${count}`,
+        'integration',
+        {},
+      );
       if (selected.includes('import-parts.test.ts'))
         assert.deepEqual(
           selected.filter((file) => disruptors.includes(file)),
@@ -179,7 +169,10 @@ await test('integration scheduling keeps import parts away from PostgreSQL disru
       [...files].sort((left, right) => left.localeCompare(right)),
     );
   }
-  assert.deepEqual(selectedTests(files, '1/1').length, files.length);
+  assert.deepEqual(
+    selectedTests(files, '1/1', 'integration', {}).length,
+    files.length,
+  );
 });
 
 await test('integration command propagates failure and keeps coverage configurable', () => {
@@ -187,7 +180,7 @@ await test('integration command propagates failure and keeps coverage configurab
   try {
     mkdirSync(join(directory, 'tools'));
     mkdirSync(join(directory, 'tests/integration'), { recursive: true });
-    for (const name of ['run-tests.mjs', 'workspace.mjs'])
+    for (const name of ['run-tests.mjs', 'workspace.mjs', 'test-timings.json'])
       copyFileSync(
         new URL(name, import.meta.url),
         join(directory, 'tools', name),
@@ -230,7 +223,8 @@ await test('integration command propagates failure and keeps coverage configurab
       /deliberate integration failure/,
     );
     for (const args of [
-      ['unit'],
+      ['other'],
+      ['timings', 'unit'],
       ['integration', '--shard=x'],
       ['integration', '--shard=1/4', '--shard=2/4'],
     ])
