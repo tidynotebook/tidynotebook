@@ -1,6 +1,25 @@
+/**
+ * The import and export client of the web app against the served routes.
+ *
+ * Each upload goes from `apps/web/src/features/export/export.ts` through the
+ * generated client to a real server. A check that needs a failure the server
+ * does not give on demand (a busy server, a lost connection, a gateway page)
+ * answers that one request in the browser fetch and passes every other
+ * request to the server, so the server state after the failure is real.
+ */
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
-import { configureClient } from '@tidynotebook/api-client';
+import {
+  configureClient,
+  createOwner,
+  listFiles,
+  listWorkspaces,
+} from '@tidynotebook/api-client';
+import { createApp, loadServerConfig } from '@tidynotebook/server';
 import {
   completeWithRetries,
   completionRetryDelaysMs,
@@ -15,7 +34,418 @@ import {
   ResumableImportError,
   resumeImport,
   transferFailureMessage,
-} from './export.ts';
+} from '../../apps/web/src/features/export/export.ts';
+import { createDisposableDatabase } from './support/database.ts';
+import { storedArchive } from './support/zip.ts';
+
+const database = await createDisposableDatabase();
+const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-web-import-'));
+const app = await createApp(
+  loadServerConfig({
+    TIDYNOTEBOOK_ORIGIN: 'http://127.0.0.1',
+    TIDYNOTEBOOK_DATABASE_URL: database.runtimeUrl,
+    TIDYNOTEBOOK_AUTH_DATABASE_URL: database.authUrl,
+    TIDYNOTEBOOK_STORAGE_ROOT: directory,
+    TIDYNOTEBOOK_AUTH_SECRET: 'web-import-test-secret-0123456789',
+    TIDYNOTEBOOK_LOG_LEVEL: 'silent',
+    TIDYNOTEBOOK_MAX_BODY_BYTES: '8388608',
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+  }),
+);
+await app.listen({ host: '127.0.0.1', port: 0 });
+const bound: string | AddressInfo | null = app.server.address();
+if (bound === null || typeof bound === 'string')
+  throw new Error('The test server did not bind a TCP port.');
+const base = `http://127.0.0.1:${String(bound.port)}`;
+configureClient(base, undefined);
+const origin = 'http://127.0.0.1';
+const created = await createOwner({
+  headers: { origin },
+  body: { email: 'owner@notes.invalid', password: 'owner-password-123456' },
+});
+const session = (created.response?.headers.getSetCookie() ?? [])
+  .map((value) => value.split(';')[0] ?? '')
+  .join('; ');
+
+/** One request as the browser sends it, and an answer that replaces it. */
+type Fault = (request: {
+  readonly method: string;
+  readonly path: string;
+  readonly body: string;
+}) => Response | undefined;
+
+const serverFetch = globalThis.fetch;
+let fault: Fault = () => undefined;
+let signedIn = true;
+/** Each request of the browser: method and the last part of the path. */
+const requests: string[] = [];
+/** The import of the last request that names one, and its last part. */
+let lastImport = '';
+let lastPart: ArrayBuffer | undefined;
+// The browser sends the session cookie and the origin of the page. The body
+// goes as bytes, so it has its length, as a browser sends a part.
+globalThis.fetch = async (input, init) => {
+  const request = new Request(input, init);
+  const body = ['GET', 'HEAD'].includes(request.method)
+    ? undefined
+    : await request.arrayBuffer();
+  const path = new URL(request.url).pathname;
+  lastImport = /\/imports\/([0-9a-f-]{36})/.exec(path)?.[1] ?? lastImport;
+  if (request.method === 'PUT') lastPart = body;
+  requests.push(`${request.method} ${path.split('/').at(-1) ?? ''}`);
+  const replaced = fault({
+    method: request.method,
+    path,
+    body: new TextDecoder().decode(body),
+  });
+  if (replaced !== undefined) return replaced;
+  const headers = new Headers(request.headers);
+  headers.set('origin', origin);
+  if (signedIn) headers.set('cookie', session);
+  return serverFetch(request.url, {
+    method: request.method,
+    headers,
+    body: body ?? null,
+    signal: request.signal,
+  });
+};
+
+const workspaceId =
+  (await listWorkspaces({})).data?.workspaces[0]?.workspaceId ?? '';
+assert.notEqual(workspaceId, '');
+
+/** A problem answer of the server, with its status and code. */
+function problem(
+  status: number,
+  code: string,
+  extra: Record<string, unknown> = {},
+  headers: Record<string, string> = {},
+): Response {
+  return Response.json(
+    {
+      type: 'about:blank',
+      title: code,
+      status,
+      code,
+      requestId: 'browser-test',
+      ...extra,
+    },
+    {
+      status,
+      headers: { 'content-type': 'application/problem+json', ...headers },
+    },
+  );
+}
+
+let notes = 0;
+/** A zip file of one new note. */
+function archive(): File {
+  notes += 1;
+  return new File(
+    [
+      storedArchive([
+        [`note-${String(notes)}.md`, `# Note ${String(notes)}\n`],
+      ]),
+    ],
+    'archive.zip',
+  );
+}
+
+/**
+ * Whether the server still holds the last import, read by sending its part
+ * again: an open upload takes it, and a removed one is not found.
+ */
+async function importOpen(): Promise<boolean> {
+  assert.ok(lastPart);
+  const answer = await serverFetch(
+    `${base}/api/workspaces/${workspaceId}/imports/${lastImport}/parts/1`,
+    {
+      method: 'PUT',
+      headers: {
+        origin,
+        cookie: session,
+        'content-type': 'application/octet-stream',
+      },
+      body: lastPart,
+    },
+  );
+  assert.ok([200, 404].includes(answer.status), String(answer.status));
+  return answer.status === 200;
+}
+
+async function noteCount(): Promise<number> {
+  return (
+    (await listFiles({ path: { workspaceId } })).data?.files.filter(
+      (file) => file.kind === 'note',
+    ).length ?? 0
+  );
+}
+
+function reset(): void {
+  fault = () => undefined;
+  signedIn = true;
+  requests.length = 0;
+}
+
+try {
+  await test('an import of a zip file through the served routes creates its note', async () => {
+    const before = await noteCount();
+    reset();
+    assert.equal((await importAll(workspaceId, archive())).notes, 1);
+    assert.deepEqual(requests, ['POST imports', 'PUT 1', 'POST complete']);
+    assert.equal(await noteCount(), before + 1);
+    assert.equal(await importOpen(), false);
+  });
+
+  await test('a transient part error retries that part without restarting the upload', async () => {
+    reset();
+    const parts: string[] = [];
+    let failed = false;
+    fault = ({ method, body }) => {
+      if (method !== 'PUT') return undefined;
+      parts.push(body);
+      if (failed) return undefined;
+      failed = true;
+      return problem(503, 'storage_unavailable', {}, { 'retry-after': '0' });
+    };
+    assert.equal((await importAll(workspaceId, archive())).notes, 1);
+    assert.deepEqual(requests, [
+      'POST imports',
+      'PUT 1',
+      'PUT 1',
+      'POST complete',
+    ]);
+    assert.equal(parts.length, 2);
+    assert.equal(parts[0], parts[1]);
+  });
+
+  await test('part retry exhaustion resumes at the failed part on the same upload', async () => {
+    reset();
+    let failures = 0;
+    fault = ({ method }) =>
+      method === 'PUT' && ++failures <= 4
+        ? problem(503, 'storage_unavailable', {}, { 'retry-after': '0' })
+        : undefined;
+    const failure: unknown = await importAll(workspaceId, archive()).then(
+      () => assert.fail('The part must stop the upload.'),
+      (error: unknown) => error,
+    );
+    assert.ok(failure instanceof ResumableImportError);
+    assert.equal(await importOpen(), true);
+    assert.ok(failure.retry);
+    assert.equal((await failure.retry()).notes, 1);
+    assert.deepEqual(requests, [
+      'POST imports',
+      'PUT 1',
+      'PUT 1',
+      'PUT 1',
+      'PUT 1',
+      'PUT 1',
+      'POST complete',
+    ]);
+    assert.equal(await importOpen(), false);
+  });
+
+  await test('a terminal part refusal deletes the failed upload', async () => {
+    reset();
+    fault = ({ method }) =>
+      method === 'PUT' ? problem(400, 'invalid_request') : undefined;
+    await assert.rejects(
+      importAll(workspaceId, archive()),
+      (error: unknown) =>
+        error instanceof Error && !(error instanceof ResumableImportError),
+    );
+    assert.deepEqual(requests.slice(0, 2), ['POST imports', 'PUT 1']);
+    assert.match(requests[2] ?? '', /^DELETE /);
+    assert.equal(requests.length, 3);
+    assert.equal(await importOpen(), false);
+  });
+
+  await test('a file that is not a zip file is refused at completion and its upload is deleted', async () => {
+    reset();
+    const failure: unknown = await importAll(
+      workspaceId,
+      new File(['This is text, not a zip file.'], 'archive.zip'),
+    ).then(
+      () => assert.fail('The server must refuse the file.'),
+      (error: unknown) => error,
+    );
+    assert.ok(failure instanceof Error);
+    assert.ok(!(failure instanceof ResumableImportError));
+    assert.equal(
+      failure.message,
+      importRefusalMessage({ code: 'archive_invalid' }),
+    );
+    assert.equal(transferFailureMessage(failure), failure.message);
+    assert.equal(requests.at(-2), 'POST complete');
+    assert.match(requests.at(-1) ?? '', /^DELETE /);
+    assert.equal(await importOpen(), false);
+  });
+
+  for (const [step, closed] of [
+    ['part', false],
+    ['complete', false],
+    ['complete', true],
+  ] as const)
+    await test(`cleanup after a ${step} refusal retries DELETE only until closure is confirmed (${String(closed)})`, async () => {
+      reset();
+      let deletes = 0;
+      fault = ({ method }) => {
+        if (step === 'part' && method === 'PUT')
+          return problem(413, 'payload_too_large');
+        if (method !== 'DELETE' || ++deletes > 1) return undefined;
+        return closed
+          ? problem(
+              503,
+              'storage_unavailable',
+              { reason: 'import_closed' },
+              { 'retry-after': '0' },
+            )
+          : problem(429, 'archive_job_running', {}, { 'retry-after': '0' });
+      };
+      const file =
+        step === 'part'
+          ? archive()
+          : new File(['This is text, not a zip file.'], 'archive.zip');
+      await assert.rejects(
+        importAll(workspaceId, file),
+        (error) =>
+          error instanceof Error && !(error instanceof ResumableImportError),
+      );
+      const cleanup = requests.filter((request) =>
+        request.startsWith('DELETE '),
+      );
+      assert.equal(cleanup.length, 2);
+      assert.equal(cleanup[0], cleanup[1]);
+      assert.equal(await importOpen(), false);
+    });
+
+  await test('a refused upload keeps cancellation available while the closed upload awaits cleanup', async () => {
+    reset();
+    let deletes = 0;
+    fault = ({ method }) => {
+      if (method === 'PUT') return problem(413, 'payload_too_large');
+      if (method !== 'DELETE' || ++deletes > 4) return undefined;
+      return deletes <= 2
+        ? problem(429, 'archive_job_running', {}, { 'retry-after': '0' })
+        : problem(
+            503,
+            'storage_unavailable',
+            { reason: 'import_closed' },
+            { 'retry-after': '0' },
+          );
+    };
+    const failure: unknown = await importAll(workspaceId, archive()).then(
+      () => assert.fail('The refused part must stop the upload.'),
+      (error: unknown) => error,
+    );
+    assert.equal(deletes, 2);
+    assert.ok(failure instanceof ImportCancellationPendingError);
+    assert.equal(await importOpen(), true);
+    const pending: unknown = await failure.retryCancellation().then(
+      () => assert.fail('The parts still need cleanup.'),
+      (error: unknown) => error,
+    );
+    assert.equal(deletes, 4);
+    assert.ok(pending instanceof ImportCancellationPendingError);
+    await pending.retryCancellation();
+    assert.equal(deletes, 5);
+    const cleanup = requests.filter((request) => request.startsWith('DELETE '));
+    assert.equal(new Set(cleanup).size, 1);
+    assert.equal(await importOpen(), false);
+  });
+
+  await test('a refused upload tells the user to sign in when cancellation returns 401', async () => {
+    reset();
+    fault = ({ method }) => {
+      if (method !== 'PUT') return undefined;
+      // The session ends before the cleanup, so the server refuses the DELETE.
+      signedIn = false;
+      return problem(413, 'payload_too_large');
+    };
+    const failure: unknown = await importAll(workspaceId, archive()).then(
+      () => assert.fail('The refused upload must stop.'),
+      (error: unknown) => error,
+    );
+    assert.ok(failure instanceof ImportCancellationPendingError);
+    assert.match(failure.message, /Sign in, then retry cancellation/);
+    assert.ok(failure.cause instanceof Error);
+    assert.equal(
+      failure.cause.message,
+      importRefusalMessage({ code: 'payload_too_large' }),
+    );
+    assert.equal(await importOpen(), true);
+    signedIn = true;
+    await failure.retryCancellation();
+    assert.equal(await importOpen(), false);
+  });
+
+  for (const retained of [false, true])
+    await test(`a path conflict offers a retry only for a retained upload (${String(retained)})`, async () => {
+      reset();
+      fault = ({ path }) =>
+        path.endsWith('/complete')
+          ? problem(409, 'path_conflict', {
+              ...(retained ? { reason: 'import_retained' } : {}),
+            })
+          : undefined;
+      const failure: unknown = await importAll(workspaceId, archive()).then(
+        () => assert.fail('The conflict must stop the import.'),
+        (error: unknown) => error,
+      );
+      assert.ok(failure instanceof Error);
+      assert.equal(failure instanceof ResumableImportError, retained);
+      if (failure instanceof ResumableImportError) {
+        fault = () => undefined;
+        assert.equal(
+          (await resumeImport(workspaceId, failure.importId)).notes,
+          1,
+        );
+      }
+      assert.equal(await importOpen(), false);
+    });
+
+  for (const [name, answer] of [
+    [
+      'a partial import',
+      () =>
+        problem(503, 'import_incomplete', {
+          detail: '1 of 2 files were saved.',
+        }),
+    ],
+    [
+      'a gateway timeout',
+      () =>
+        new Response('<h1>Gateway timeout</h1>', {
+          status: 504,
+          headers: { 'content-type': 'text/html' },
+        }),
+    ],
+  ] as const)
+    await test(`retrying after ${name} completes the same upload`, async () => {
+      reset();
+      fault = ({ path }) => (path.endsWith('/complete') ? answer() : undefined);
+      const failure: unknown = await importAll(workspaceId, archive()).then(
+        () => assert.fail('The completion must stop the import.'),
+        (error: unknown) => error,
+      );
+      assert.ok(failure instanceof ResumableImportError);
+      fault = () => undefined;
+      const before = requests.length;
+      assert.equal(
+        (await resumeImport(workspaceId, failure.importId)).notes,
+        1,
+      );
+      assert.deepEqual(requests.slice(before), ['POST complete']);
+      assert.equal(await importOpen(), false);
+    });
+} finally {
+  globalThis.fetch = serverFetch;
+  await app.close();
+  await database.destroy();
+  await rm(directory, { recursive: true, force: true });
+}
 
 await test('each import response rule states the upload state and browser action', () => {
   const cases = [
@@ -156,410 +586,8 @@ await test('each import response rule states the upload state and browser action
         ...(code === undefined ? {} : { error: { code, reason } }),
       }),
       { state, action },
-      `${step} ${status} ${code ?? ''} ${reason ?? ''}`,
+      `${step} ${String(status)} ${code ?? ''} ${reason ?? ''}`,
     );
-});
-
-for (const [step, closed] of [
-  ['part', false],
-  ['complete', false],
-  ['complete', true],
-] as const)
-  await test(`cleanup after a ${step} refusal retries DELETE only until closure is confirmed (${String(closed)})`, async (t) => {
-    configureClient('https://notes.invalid', undefined);
-    const workspaceId = '10000000-0000-4000-8000-000000000000';
-    const importId = '20000000-0000-4000-8000-000000000000';
-    const deletes: string[] = [];
-    t.mock.method(globalThis, 'fetch', async (request: Request) => {
-      if (step === 'part' && request.method === 'POST')
-        return Response.json({ importId, partBytes: 1 }, { status: 201 });
-      if (step === 'part' && request.url.endsWith('/parts/1'))
-        return Response.json({ partNumber: 1, size: 1 });
-      if (request.method !== 'DELETE')
-        return Response.json(
-          {
-            type: 'about:blank',
-            title: 'Import refused',
-            status: step === 'part' ? 413 : 422,
-            code: step === 'part' ? 'payload_too_large' : 'archive_invalid',
-            requestId: 'completion-refused',
-          },
-          { status: step === 'part' ? 413 : 422 },
-        );
-      deletes.push(request.url);
-      if (deletes.length > 1) return Response.json({ removed: true });
-      return Response.json(
-        {
-          type: 'about:blank',
-          title: closed ? 'Storage unavailable' : 'Archive job running',
-          status: closed ? 503 : 429,
-          code: closed ? 'storage_unavailable' : 'archive_job_running',
-          ...(closed ? { reason: 'import_closed' } : {}),
-          requestId: 'cancel-delete',
-        },
-        {
-          status: closed ? 503 : 429,
-          headers: {
-            'content-type': 'application/problem+json',
-            'retry-after': '0',
-          },
-        },
-      );
-    });
-    await assert.rejects(
-      step === 'part'
-        ? importAll(workspaceId, new File(['ab'], 'archive.zip'))
-        : resumeImport(workspaceId, importId),
-      (error) =>
-        error instanceof Error && !(error instanceof ResumableImportError),
-    );
-    assert.equal(deletes.length, 2);
-    assert.ok(deletes[0]?.endsWith(`/imports/${importId}`));
-    assert.equal(deletes[0], deletes[1]);
-  });
-
-await test('a refused upload keeps cancellation available while the closed upload awaits cleanup', async (t) => {
-  configureClient('https://notes.invalid', undefined);
-  const workspaceId = '10000000-0000-4000-8000-000000000000';
-  const importId = '20000000-0000-4000-8000-000000000000';
-  const deletes: string[] = [];
-  t.mock.method(globalThis, 'fetch', async (request: Request) => {
-    if (request.method === 'POST')
-      return Response.json({ importId, partBytes: 1 }, { status: 201 });
-    if (request.url.endsWith('/parts/1'))
-      return Response.json({ partNumber: 1, size: 1 });
-    if (request.url.endsWith('/parts/2'))
-      return Response.json(
-        { status: 413, code: 'payload_too_large', requestId: 'part-refused' },
-        { status: 413 },
-      );
-    assert.equal(request.method, 'DELETE');
-    deletes.push(request.url);
-    if (deletes.length > 4) return Response.json({ removed: true });
-    const busy = deletes.length <= 2;
-    const status = busy ? 429 : 503;
-    return Response.json(
-      {
-        status,
-        code: busy ? 'archive_job_running' : 'storage_unavailable',
-        ...(busy ? {} : { reason: 'import_closed' }),
-        requestId: 'cancel-pending',
-      },
-      { status, headers: { 'retry-after': '0' } },
-    );
-  });
-  const failure: unknown = await importAll(
-    workspaceId,
-    new File(['ab'], 'archive.zip'),
-  ).then(
-    () => assert.fail('The refused part must stop the upload.'),
-    (error: unknown) => error,
-  );
-  assert.equal(deletes.length, 2);
-  assert.ok(failure instanceof ImportCancellationPendingError);
-  const pending: unknown = await failure.retryCancellation().then(
-    () => assert.fail('The parts still need cleanup.'),
-    (error: unknown) => error,
-  );
-  assert.equal(deletes.length, 4);
-  assert.ok(pending instanceof ImportCancellationPendingError);
-  await pending.retryCancellation();
-  assert.deepEqual(
-    deletes,
-    Array(5).fill(
-      `https://notes.invalid/api/workspaces/${workspaceId}/imports/${importId}`,
-    ),
-  );
-});
-
-await test('a refused upload tells the user to sign in when cancellation returns 401', async (t) => {
-  configureClient('https://notes.invalid', undefined);
-  const workspaceId = '10000000-0000-4000-8000-000000000000';
-  const importId = '20000000-0000-4000-8000-000000000000';
-  let signedIn = false;
-  t.mock.method(globalThis, 'fetch', async (request: Request) => {
-    if (request.method === 'POST')
-      return Response.json({ importId, partBytes: 1 }, { status: 201 });
-    if (request.method === 'PUT')
-      return Response.json(
-        {
-          type: 'about:blank',
-          title: 'Part too large',
-          status: 413,
-          code: 'payload_too_large',
-          requestId: 'part-refused',
-        },
-        { status: 413 },
-      );
-    assert.equal(request.method, 'DELETE');
-    return signedIn
-      ? Response.json({ removed: true })
-      : Response.json(
-          {
-            type: 'about:blank',
-            title: 'Sign-in required',
-            status: 401,
-            code: 'unauthenticated',
-            requestId: 'cancel-refused',
-          },
-          { status: 401 },
-        );
-  });
-  const failure: unknown = await importAll(
-    workspaceId,
-    new File(['a'], 'archive.zip'),
-  ).then(
-    () => assert.fail('The refused upload must stop.'),
-    (error: unknown) => error,
-  );
-  assert.ok(failure instanceof ImportCancellationPendingError);
-  assert.match(failure.message, /Sign in, then retry cancellation/);
-  assert.ok(failure.cause instanceof Error);
-  assert.equal(
-    failure.cause.message,
-    importRefusalMessage({ code: 'payload_too_large' }),
-  );
-  signedIn = true;
-  await failure.retryCancellation();
-});
-
-await test('a terminal completion refusal deletes a staged upload', async (t) => {
-  configureClient('https://notes.invalid', undefined);
-  const workspaceId = '10000000-0000-4000-8000-000000000000';
-  const importId = '20000000-0000-4000-8000-000000000000';
-  const requests: string[] = [];
-  t.mock.method(globalThis, 'fetch', async (request: Request) => {
-    requests.push(request.method);
-    if (request.method === 'DELETE') return Response.json({ removed: true });
-    return Response.json(
-      { status: 422, code: 'archive_invalid', requestId: 'completion-refused' },
-      { status: 422 },
-    );
-  });
-  await assert.rejects(
-    resumeImport(workspaceId, importId),
-    (error) =>
-      error instanceof Error && !(error instanceof ResumableImportError),
-  );
-  assert.deepEqual(requests, ['POST', 'DELETE']);
-});
-
-await test('a transient part error retries that part without restarting the upload', async (t) => {
-  configureClient('https://notes.invalid', undefined);
-  const workspaceId = '10000000-0000-4000-8000-000000000000';
-  const importId = '20000000-0000-4000-8000-000000000000';
-  const requests: string[] = [];
-  const parts: string[] = [];
-  let retried = false;
-  t.mock.method(globalThis, 'fetch', async (request: Request) => {
-    const action = request.url.split('/').at(-1) ?? '';
-    requests.push(`${request.method} ${action}`);
-    if (action === 'imports') return Response.json({ importId, partBytes: 1 });
-    if (action === 'complete')
-      return Response.json({
-        notes: 1,
-        attachments: 0,
-        skipped: { files: 0, kinds: [] },
-      });
-    parts.push(await request.text());
-    if (action === '2' && !retried) {
-      retried = true;
-      return Response.json(
-        {
-          type: 'about:blank',
-          title: 'Storage unavailable',
-          status: 503,
-          code: 'storage_unavailable',
-          requestId: 'test',
-        },
-        { status: 503, headers: { 'retry-after': '0' } },
-      );
-    }
-    return Response.json({ partNumber: Number(action), size: 1 });
-  });
-  assert.equal(
-    (await importAll(workspaceId, new File(['ab'], 'archive.zip'))).notes,
-    1,
-  );
-  assert.deepEqual(requests, [
-    'POST imports',
-    'PUT 1',
-    'PUT 2',
-    'PUT 2',
-    'POST complete',
-  ]);
-  assert.deepEqual(parts, ['a', 'b', 'b']);
-});
-
-await test('part retry exhaustion resumes at the failed part on the same upload', async (t) => {
-  configureClient('https://notes.invalid', undefined);
-  const workspaceId = '10000000-0000-4000-8000-000000000000';
-  const importId = '20000000-0000-4000-8000-000000000000';
-  const requests: string[] = [];
-  let partFailures = 0;
-  t.mock.method(globalThis, 'fetch', async (request: Request) => {
-    const action = request.url.split('/').at(-1);
-    requests.push(`${request.method} ${action}`);
-    if (action === 'imports') return Response.json({ importId, partBytes: 1 });
-    assert.ok(request.url.includes(`/imports/${importId}/`));
-    if (action === 'complete')
-      return Response.json({
-        notes: 1,
-        attachments: 0,
-        skipped: { files: 0, kinds: [] },
-      });
-    const bytes = await request.text();
-    if (action === '2' && ++partFailures <= 4) {
-      assert.equal(bytes, 'b');
-      return Response.json(
-        {
-          type: 'about:blank',
-          title: 'Storage unavailable',
-          status: 503,
-          code: 'storage_unavailable',
-          requestId: 'retry-exhausted',
-        },
-        { status: 503, headers: { 'retry-after': '0' } },
-      );
-    }
-    return Response.json({ partNumber: Number(action), size: 1 });
-  });
-  let retry: ResumableImportError['retry'];
-  await assert.rejects(
-    importAll(workspaceId, new File(['abc'], 'archive.zip')),
-    (error: unknown) => {
-      assert.ok(error instanceof ResumableImportError);
-      assert.equal(error.importId, importId);
-      retry = error.retry;
-      return true;
-    },
-  );
-  assert.ok(retry);
-  assert.equal((await retry()).notes, 1);
-  assert.deepEqual(requests, [
-    'POST imports',
-    'PUT 1',
-    'PUT 2',
-    'PUT 2',
-    'PUT 2',
-    'PUT 2',
-    'PUT 2',
-    'PUT 3',
-    'POST complete',
-  ]);
-});
-
-await test('a terminal part refusal deletes the failed upload', async (t) => {
-  configureClient('https://notes.invalid', undefined);
-  const workspaceId = '10000000-0000-4000-8000-000000000000';
-  const importId = '20000000-0000-4000-8000-000000000000';
-  const requests: string[] = [];
-  t.mock.method(globalThis, 'fetch', async (request: Request) => {
-    requests.push(request.method);
-    if (request.method === 'POST')
-      return Response.json({ importId, partBytes: 1 });
-    if (request.method === 'DELETE') return Response.json({ removed: true });
-    return Response.json(
-      {
-        type: 'about:blank',
-        title: 'Invalid part',
-        status: 400,
-        code: 'invalid_request',
-        requestId: 'part-refused',
-      },
-      { status: 400 },
-    );
-  });
-  await assert.rejects(
-    importAll(workspaceId, new File(['x'], 'archive.zip')),
-    (error: unknown) =>
-      error instanceof Error && !(error instanceof ResumableImportError),
-  );
-  assert.deepEqual(requests, ['POST', 'PUT', 'DELETE']);
-});
-
-for (const retained of [false, true])
-  await test(`a path conflict offers a retry only for a retained upload (${String(retained)})`, async (t) => {
-    configureClient('https://notes.invalid', undefined);
-    const workspaceId = '10000000-0000-4000-8000-000000000000';
-    const importId = '20000000-0000-4000-8000-000000000000';
-    t.mock.method(globalThis, 'fetch', async () =>
-      Response.json(
-        {
-          type: 'about:blank',
-          title: 'Path conflict',
-          status: 409,
-          code: 'path_conflict',
-          requestId: 'test',
-          ...(retained ? { reason: 'import_retained' } : {}),
-        },
-        { status: 409 },
-      ),
-    );
-    await assert.rejects(
-      resumeImport(workspaceId, importId),
-      (error) =>
-        error instanceof Error &&
-        error instanceof ResumableImportError === retained,
-    );
-  });
-
-await test('retrying a partial import completes the same upload', async (t) => {
-  const workspaceId = '10000000-0000-4000-8000-000000000000';
-  const importId = '20000000-0000-4000-8000-000000000000';
-  const result = { notes: 1, attachments: 1, skipped: { files: 0, kinds: [] } };
-  configureClient('https://notes.invalid', undefined);
-  const requests: string[] = [];
-  t.mock.method(globalThis, 'fetch', async (request: Request) => {
-    requests.push(request.url);
-    return requests.length === 1
-      ? Response.json(
-          {
-            type: 'about:blank',
-            title: 'Import incomplete',
-            status: 503,
-            code: 'import_incomplete',
-            requestId: 'test',
-            detail: '1 of 2 files were saved.',
-          },
-          { status: 503 },
-        )
-      : Response.json(result);
-  });
-  await assert.rejects(
-    resumeImport(workspaceId, importId),
-    (error) =>
-      error instanceof ResumableImportError && error.importId === importId,
-  );
-  assert.deepEqual(await resumeImport(workspaceId, importId), result);
-  assert.equal(requests.length, 2);
-  assert.equal(requests[0], requests[1]);
-  assert.ok(requests[0]?.includes(`/imports/${importId}/complete`));
-});
-
-await test('a gateway timeout keeps the upload ID for a completion retry', async (t) => {
-  configureClient('https://notes.invalid', undefined);
-  const workspaceId = '10000000-0000-4000-8000-000000000000';
-  const importId = '20000000-0000-4000-8000-000000000000';
-  const result = { notes: 1, attachments: 0, skipped: { files: 0, kinds: [] } };
-  const requests: string[] = [];
-  t.mock.method(globalThis, 'fetch', async (request: Request) => {
-    requests.push(request.url);
-    if (requests.length > 1) return Response.json(result);
-    return new Response('<h1>Gateway timeout</h1>', {
-      status: 504,
-      headers: { 'content-type': 'text/html' },
-    });
-  });
-  await assert.rejects(
-    resumeImport(workspaceId, importId),
-    (error) =>
-      error instanceof ResumableImportError && error.importId === importId,
-  );
-  assert.deepEqual(await resumeImport(workspaceId, importId), result);
-  assert.equal(requests.length, 2);
-  assert.equal(requests[0], requests[1]);
-  assert.ok(requests[0]?.endsWith(`/imports/${importId}/complete`));
 });
 
 await test('the download name comes from the encoded form of the header', () => {

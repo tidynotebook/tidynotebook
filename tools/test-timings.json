@@ -122,6 +122,7 @@
     "tests/integration/sync.test.ts": 17.3,
     "tests/integration/task-schema.test.ts": 5.6,
     "tests/integration/trash.test.ts": 5.5,
+    "tests/integration/web-import.test.ts": 3.2,
     "tests/integration/welcome-note-migration.test.ts": 3.2,
     "tests/integration/welcome-note.test.ts": 8.5,
     "tests/integration/workspaces.test.ts": 9.9
