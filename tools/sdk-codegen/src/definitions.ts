@@ -21,7 +21,8 @@ import type { ContractIndex, OperationEntry } from './contract-index.ts';
  * own and has no base of its own. The reserved `.invalid` domain of RFC 2606
  * can never resolve, which states in the value itself that nothing fetches it.
  */
-export const definitionsId = 'https://notesapp.invalid/contract-definitions';
+export const definitionsId =
+  'https://tidynotebook.invalid/contract-definitions';
 
 /**
  * Smallest schema that is worth a definition, in JSON characters.

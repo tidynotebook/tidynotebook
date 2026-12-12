@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { OperationalError } from '@notesapp/core';
 import { MarkdownLimitError } from '@notesapp/markdown';
@@ -6,6 +7,8 @@ import { DatabaseFailure } from '@notesapp/storage-server';
 import {
   classifyError,
   createProblem,
+  problemTitles,
+  problemTypeBase,
   DomainProblemError,
   ImportNoteRefusedError,
   PublishedLinkUnavailableError,
@@ -221,7 +224,7 @@ await test('a problem carries its issues only when there are some', () => {
   assert.equal(withIssues.issues?.length, 1);
   assert.equal(
     withIssues.type,
-    'https://notesapp.invalid/problems/invalid_request',
+    'https://docs.tidynotebook.com/problems/#invalid_request',
   );
 });
 
@@ -245,7 +248,7 @@ await test('the one reader refusal names no cause', () => {
   assert.equal(problem.title, problem.detail);
   assert.equal(
     problem.type,
-    'https://notesapp.invalid/problems/published_link_unavailable',
+    'https://docs.tidynotebook.com/problems/#published_link_unavailable',
   );
 });
 
@@ -304,4 +307,34 @@ await test('a closure of the month answers its own code and status (record 0193)
     }).limit,
     'object_reads',
   );
+});
+
+await test('the guide page of problem codes names every code with its title, and no other', async () => {
+  const page = await readFile(
+    new URL('../../../../docs/guide/problems.md', import.meta.url),
+    'utf8',
+  );
+  const documented = new Map<string, string>();
+  for (const match of page.matchAll(
+    /^### `([a-z0-9_]+)`\n\n([\s\S]+?)(?=\n\n|\n?$(?![\s\S]))/gm,
+  ))
+    documented.set(match[1] ?? '', (match[2] ?? '').replace(/\s+/g, ' '));
+  assert.deepEqual(
+    [...documented.keys()].sort(),
+    Object.keys(problemTitles).sort(),
+  );
+  for (const [code, title] of Object.entries(problemTitles))
+    assert.equal(documented.get(code), title, code);
+});
+
+await test('every problem type is the guide page of its code', () => {
+  assert.equal(problemTypeBase, 'https://docs.tidynotebook.com/problems/#');
+  const problem = createProblem({
+    code: 'not_found',
+    status: 404,
+    detail: 'No such note.',
+    instance: '/api/notes/x',
+    requestId: 'trace-1',
+  });
+  assert.equal(problem.type, `${problemTypeBase}not_found`);
 });

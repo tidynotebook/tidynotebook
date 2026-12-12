@@ -37,6 +37,8 @@ workspace does not allow the action.
 
 ## API conventions
 
+- **Errors:** a refusal is a problem body with a stable `code`. See
+  [API problem types](problems.md) for every code.
 - **Pages:** a list returns `nextCursor`. Pass it as `cursor` with the same
   filters. `null` means the last page.
 - **Retries:** a write takes a mutation ID. Send the same request with the same

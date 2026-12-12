@@ -20,7 +20,7 @@ properties:
     type: string
     readOnly: true
     description: Stable URI reference that identifies the problem type.
-    const: https://notesapp.invalid/problems/published_link_unavailable
+    const: https://docs.tidynotebook.com/problems/#published_link_unavailable
     format: uri-reference
     maxLength: 256
   title:

@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Changed
+
+- The `type` of every API problem body is now the address of its code on the new guide page [API problem types](https://docs.tidynotebook.com/problems/), for example `https://docs.tidynotebook.com/problems/#not_found` (was `https://notesapp.invalid/problems/not_found`). The `published_link_unavailable` refusal of the reader path states the new address in the contract. The `code` member does not change, and it stays the member that a program compares; the generated client and the web app never compare `type`. The guide page lists every code with its title, and a unit test holds the page to the codes of the server. On the documentation site, a bare fragment such as `#not_found` now scrolls to its heading. The contact of the API contract is now the issue tracker of the repository, and the internal identifier of the shared contract definitions no longer names the old code name. ([PR 1020](https://github.com/tidynotebook/tidynotebook/pull/1020))
+
 ## 0.38.27 - 2026-12-12
 
 ### Changed

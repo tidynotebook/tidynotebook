@@ -204,7 +204,7 @@ await test('a schema that many slots share compiles once', () => {
  * author reads it first.
  */
 const refusal = {
-  type: 'https://notesapp.invalid/problems/published_link_unavailable',
+  type: 'https://docs.tidynotebook.com/problems/#published_link_unavailable',
   title: 'This link is not available.',
   status: 404,
   detail: 'This link is not available.',
@@ -256,7 +256,7 @@ await test('the refusal takes no member that tells the causes apart', () => {
   assert.equal(
     validate({
       ...refusal,
-      type: 'https://notesapp.invalid/problems/not_found',
+      type: 'https://docs.tidynotebook.com/problems/#not_found',
     }),
     false,
   );

@@ -1,10 +1,11 @@
 /**
  * The one client script of the documentation site.
  *
- * A page reads in full with no script. This script adds the four things that
+ * A page reads in full with no script. This script adds the five things that
  * need one: the search dialog over the static index of record 0153, the
- * contents on a phone, the control that copies a page as Markdown, and the
- * control that copies a code block. Every rule it follows lives in
+ * contents on a phone, the control that copies a page as Markdown, the
+ * control that copies a code block, and the scroll to a heading that a bare
+ * fragment names. Every rule it follows lives in
  * `./search-text.ts`, and every class it draws comes from a template that the
  * build wrote from the recipes of `packages/ui`, so the script names no class
  * of its own beyond the attribute that opens the contents.
@@ -19,6 +20,7 @@ import {
   resultSentence,
   resultTitle,
 } from './search-text.ts';
+import { namespacedHeading } from './fragment.ts';
 import { loadIndex } from './search-index.ts';
 
 /** How long a copy control states that it copied, in milliseconds. */
@@ -308,7 +310,17 @@ function copyCode(): void {
   }
 }
 
+/** Scrolls to the heading that a bare fragment of the address names. */
+function followFragment(): void {
+  const id = namespacedHeading(window.location.hash);
+  if (id === null || document.getElementById(id.slice('user-content-'.length)))
+    return;
+  document.getElementById(id)?.scrollIntoView();
+}
+
 contents();
+followFragment();
+window.addEventListener('hashchange', followFragment);
 search();
 copyPage();
 copyCode();

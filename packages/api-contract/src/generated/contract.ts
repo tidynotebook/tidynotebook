@@ -253,7 +253,7 @@ export const contractVersion = '0.1.0';
  * `packages/api-contract/src/validators.ts`.
  */
 export const sharedDefinitions: JsonSchema = {
-  "$id": "https://notesapp.invalid/contract-definitions",
+  "$id": "https://tidynotebook.invalid/contract-definitions",
   "$defs": {
     "AcceptedChangeset": {
       "type": "object",
@@ -268,19 +268,19 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "mutationId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared27"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared27"
         },
         "revisionIds": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared28"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared28"
         },
         "cursor": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared29"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared29"
         },
         "revisions": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared30"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared30"
         },
         "superseded": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared42"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared42"
         }
       }
     },
@@ -305,16 +305,16 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "revisionId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared31"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared31"
         },
         "fileId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared32"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared32"
         },
         "parents": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared33"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared33"
         },
         "path": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared34"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared34"
         },
         "deleted": {
           "type": "boolean",
@@ -322,7 +322,7 @@ export const sharedDefinitions: JsonSchema = {
           "description": "True for a tombstone, which is how a deletion is recorded."
         },
         "digest": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared35"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared35"
         },
         "size": {
           "type": "integer",
@@ -331,22 +331,22 @@ export const sharedDefinitions: JsonSchema = {
           "minimum": 0
         },
         "actorAccountId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared36"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared36"
         },
         "serverTime": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared37"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared37"
         },
         "message": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared38"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared38"
         },
         "epoch": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared39"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared39"
         },
         "acceptedState": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared40"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared40"
         },
         "merged": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared41"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared41"
         }
       }
     },
@@ -369,40 +369,40 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "revision": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared122"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared122"
         },
         "standing": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared123"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared123"
         },
         "removalAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared124"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared124"
         },
         "limitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared125"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared125"
         },
         "textLimitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared126"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared126"
         },
         "publishedTransferLimitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared127"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared127"
         },
         "downloadLimitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared128"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared128"
         },
         "memberLimit": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared129"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared129"
         },
         "planLimits": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared130"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared130"
         },
         "features": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared131"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared131"
         },
         "trialEndsAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared132"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared132"
         },
         "trialState": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared133"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared133"
         }
       }
     },
@@ -416,34 +416,34 @@ export const sharedDefinitions: JsonSchema = {
       "minProperties": 2,
       "properties": {
         "revision": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared229"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared229"
         },
         "standing": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared230"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared230"
         },
         "removalAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared231"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared231"
         },
         "limitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared232"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared232"
         },
         "textLimitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared233"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared233"
         },
         "publishedTransferLimitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared234"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared234"
         },
         "downloadLimitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared235"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared235"
         },
         "memberLimit": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared236"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared236"
         },
         "planLimits": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared237"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared237"
         },
         "features": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared238"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared238"
         }
       }
     },
@@ -508,28 +508,28 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "month": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared143"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared143"
         },
         "endsAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared144"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared144"
         },
         "publishedTransferBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared138"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared138"
         },
         "downloadBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared139"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared139"
         },
         "publishedPagesClosed": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared145"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared145"
         },
         "downloadsPaused": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared146"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared146"
         },
         "uploadsPaused": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared147"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared147"
         },
         "imagesPaused": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared148"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared148"
         }
       }
     },
@@ -577,10 +577,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "usedBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared135"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared135"
         },
         "limitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared142"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared142"
         }
       }
     },
@@ -602,7 +602,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "accountId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared117"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared117"
         },
         "email": {
           "type": [
@@ -623,22 +623,22 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 256
         },
         "installationRole": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared140"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared140"
         },
         "state": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared119"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared119"
         },
         "createdAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared120"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared120"
         },
         "lastActiveAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared208"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared208"
         },
         "storage": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared141"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared141"
         },
         "controls": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared209"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared209"
         },
         "self": {
           "type": "boolean",
@@ -660,19 +660,19 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "usedBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared135"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared135"
         },
         "textBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared136"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared136"
         },
         "month": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared137"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared137"
         },
         "publishedTransferBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared138"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared138"
         },
         "downloadBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared139"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared139"
         }
       }
     },
@@ -689,7 +689,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "keyId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared74"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared74"
         },
         "name": {
           "type": "string",
@@ -706,10 +706,10 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 64
         },
         "expiresAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared75"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared75"
         },
         "lastUsedAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared76"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared76"
         }
       }
     },
@@ -747,7 +747,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "id": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared150"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared150"
         },
         "email": {
           "type": "string",
@@ -824,10 +824,10 @@ export const sharedDefinitions: JsonSchema = {
     "CreateNotificationChannelInput": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared85"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared85"
         },
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared86"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared86"
         }
       ]
     },
@@ -843,7 +843,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "templateFileId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared152"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared152"
         },
         "openOnStart": {
           "type": "boolean",
@@ -851,10 +851,10 @@ export const sharedDefinitions: JsonSchema = {
           "description": "True when the note of today opens when the application starts."
         },
         "folder": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared153"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared153"
         },
         "format": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared154"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared154"
         }
       }
     },
@@ -887,13 +887,13 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "update": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared23"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
         },
         "epoch": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared24"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared24"
         },
         "observed": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared25"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared25"
         }
       }
     },
@@ -921,10 +921,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "revision": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared78"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared78"
         },
         "accepted": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared79"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared79"
         }
       }
     },
@@ -975,16 +975,16 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "revisionId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared160"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared160"
         },
         "fileId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared161"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared161"
         },
         "path": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared162"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared162"
         },
         "kind": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared163"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared163"
         },
         "deleted": {
           "type": "boolean",
@@ -992,10 +992,10 @@ export const sharedDefinitions: JsonSchema = {
           "description": "True for a tombstone, which is how a deletion is recorded."
         },
         "parents": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared164"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared164"
         },
         "digest": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared165"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared165"
         },
         "size": {
           "type": "integer",
@@ -1004,31 +1004,31 @@ export const sharedDefinitions: JsonSchema = {
           "minimum": 0
         },
         "text": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared166"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared166"
         },
         "attachmentObjectId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared167"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared167"
         },
         "message": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared168"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared168"
         },
         "restoredFrom": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared169"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared169"
         },
         "clientTime": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared170"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared170"
         },
         "serverTime": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared37"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared37"
         },
         "document": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared171"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared171"
         },
         "epoch": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared172"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared172"
         },
         "merged": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared173"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared173"
         }
       }
     },
@@ -1090,13 +1090,13 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "actions": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared174"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared174"
         },
         "payment": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared175"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared175"
         },
         "proMonthlyPriceCents": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared176"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared176"
         },
         "renewsAt": {
           "type": "string",
@@ -1138,16 +1138,16 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "themeId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared105"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared105"
         },
         "name": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared106"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared106"
         },
         "light": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared107"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared107"
         },
         "dark": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared107"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared107"
         }
       }
     },
@@ -1166,25 +1166,25 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "registrationPolicy": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared178"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared178"
         },
         "registrationPolicySource": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared179"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared179"
         },
         "mailConfigured": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared180"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared180"
         },
         "invitationLifetimeHours": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared181"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared181"
         },
         "defaultLimitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared182"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared182"
         },
         "mail": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared183"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared183"
         },
         "legalDocuments": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared187"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared187"
         }
       }
     },
@@ -1210,19 +1210,19 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "invitationId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared80"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared80"
         },
         "email": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared81"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared81"
         },
         "createdAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared82"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared82"
         },
         "expiresAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared83"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared83"
         },
         "state": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared84"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared84"
         },
         "mailed": {
           "type": "boolean",
@@ -1240,7 +1240,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "invitation": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared223"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared223"
         }
       }
     },
@@ -1269,7 +1269,7 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 2048
         },
         "version": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared190"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared190"
         }
       }
     },
@@ -1292,7 +1292,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "kind": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared189"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared189"
         },
         "url": {
           "type": "string",
@@ -1302,7 +1302,7 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 2048
         },
         "version": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared190"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared190"
         }
       }
     },
@@ -1317,13 +1317,13 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "source": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared184"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared184"
         },
         "terms": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared188"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared188"
         },
         "privacy": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared188"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared188"
         }
       }
     },
@@ -1356,7 +1356,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "source": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared184"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared184"
         },
         "host": {
           "type": [
@@ -1378,10 +1378,10 @@ export const sharedDefinitions: JsonSchema = {
           "maximum": 65535
         },
         "security": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared185"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared185"
         },
         "username": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared186"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared186"
         },
         "sender": {
           "type": [
@@ -1419,10 +1419,10 @@ export const sharedDefinitions: JsonSchema = {
           "const": "2.0"
         },
         "id": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared219"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared219"
         },
         "error": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared220"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared220"
         }
       }
     },
@@ -1446,13 +1446,13 @@ export const sharedDefinitions: JsonSchema = {
           "description": "The canonical MCP resource of this installation."
         },
         "authorization_servers": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared192"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared192"
         },
         "scopes_supported": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared193"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared193"
         },
         "bearer_methods_supported": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared194"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared194"
         }
       }
     },
@@ -1470,7 +1470,7 @@ export const sharedDefinitions: JsonSchema = {
       "additionalProperties": false,
       "properties": {
         "id": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "kind": {
           "type": "string"
@@ -1563,7 +1563,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "error": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared73"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared73"
         },
         "error_description": {
           "type": "string",
@@ -1616,7 +1616,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "accountId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared117"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared117"
         },
         "email": {
           "type": [
@@ -1628,19 +1628,19 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 320
         },
         "role": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared118"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared118"
         },
         "state": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared119"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared119"
         },
         "createdAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared120"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared120"
         },
         "controls": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared121"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared121"
         },
         "usage": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared134"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared134"
         }
       }
     },
@@ -1668,16 +1668,16 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "seatOwnerName": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared216"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared216"
         },
         "acceptanceMessage": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared217"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared217"
         },
         "invitationId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "workspaceId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "workspaceName": {
           "type": "string",
@@ -1692,7 +1692,7 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 320
         },
         "role": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceInviteRole"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceInviteRole"
         },
         "inviterName": {
           "type": [
@@ -1721,28 +1721,28 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "appearance": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared99"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared99"
         },
         "themeFamily": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared100"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared100"
         },
         "spellCheck": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared101"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared101"
         },
         "usageAnalytics": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared102"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared102"
         },
         "usageAnalyticsPeriod": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared103"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared103"
         },
         "themes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared104"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared104"
         },
         "startView": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared108"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared108"
         },
         "tasks": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared109"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared109"
         }
       }
     },
@@ -1759,7 +1759,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "type": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared3"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared3"
         },
         "title": {
           "type": "string",
@@ -1775,31 +1775,31 @@ export const sharedDefinitions: JsonSchema = {
           "maximum": 599
         },
         "detail": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared4"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared4"
         },
         "instance": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared5"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared5"
         },
         "code": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared6"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared6"
         },
         "requestId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared7"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared7"
         },
         "issues": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared8"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared8"
         },
         "fileIds": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared11"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared11"
         },
         "noteRefusal": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared12"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared12"
         },
         "limit": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared13"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared13"
         },
         "freePlaces": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared14"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared14"
         }
       }
     },
@@ -1823,7 +1823,7 @@ export const sharedDefinitions: JsonSchema = {
           "const": "folder"
         },
         "path": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared88"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared88"
         }
       }
     },
@@ -1841,16 +1841,16 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "publicationId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared89"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared89"
         },
         "scope": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared90"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared90"
         },
         "createdAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared91"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared91"
         },
         "expiresAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared92"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared92"
         },
         "passwordProtected": {
           "type": "boolean",
@@ -1858,7 +1858,7 @@ export const sharedDefinitions: JsonSchema = {
           "description": "Whether a reader gives a password before it reads the link."
         },
         "takenDown": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared93"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared93"
         }
       }
     },
@@ -1883,7 +1883,7 @@ export const sharedDefinitions: JsonSchema = {
           "const": "note"
         },
         "fileId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared87"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared87"
         }
       }
     },
@@ -1902,10 +1902,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "type": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared196"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared196"
         },
         "title": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared197"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared197"
         },
         "status": {
           "type": "integer",
@@ -1914,16 +1914,16 @@ export const sharedDefinitions: JsonSchema = {
           "const": 404
         },
         "detail": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared198"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared198"
         },
         "instance": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared199"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared199"
         },
         "code": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared200"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared200"
         },
         "requestId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared7"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared7"
         }
       }
     },
@@ -1931,10 +1931,10 @@ export const sharedDefinitions: JsonSchema = {
       "description": "What one published link opens.",
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedNoteScope"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedNoteScope"
         },
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedFolderScope"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedFolderScope"
         }
       ]
     },
@@ -1954,7 +1954,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "name": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared204"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared204"
         },
         "status": {
           "type": "string",
@@ -1966,7 +1966,7 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "detail": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared205"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared205"
         }
       }
     },
@@ -1980,10 +1980,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "status": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared202"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared202"
         },
         "checks": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared203"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared203"
         }
       }
     },
@@ -2045,10 +2045,10 @@ export const sharedDefinitions: JsonSchema = {
       "type": "object",
       "properties": {
         "workspaceId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "importId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       },
       "required": [
@@ -2066,7 +2066,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared100": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeFamily"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeFamily"
         }
       ],
       "readOnly": true,
@@ -2094,13 +2094,13 @@ export const sharedDefinitions: JsonSchema = {
       "description": "The themes that the account imported, oldest first.",
       "maxItems": 20,
       "items": {
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ImportedTheme"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ImportedTheme"
       }
     },
     "Shared105": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true,
@@ -2120,7 +2120,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared107": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemePalette"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemePalette"
         }
       ],
       "readOnly": true
@@ -2128,7 +2128,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared108": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/StartView"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/StartView"
         },
         {
           "type": "null"
@@ -2140,7 +2140,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared109": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskPreferences"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskPreferences"
         }
       ],
       "readOnly": true,
@@ -2152,7 +2152,7 @@ export const sharedDefinitions: JsonSchema = {
       "description": "The files that a content failure refers to, for example every file whose accepted head moved on. The list is absent when the failure names no file. It carries identifiers only, never a path or note content.",
       "maxItems": 4000,
       "items": {
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
       }
     },
     "Shared110": {
@@ -2204,7 +2204,7 @@ export const sharedDefinitions: JsonSchema = {
       "type": "object",
       "properties": {
         "reportId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       },
       "required": [
@@ -2227,7 +2227,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared116": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "description": "Identifier of the new revision."
@@ -2235,7 +2235,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared117": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true,
@@ -2244,7 +2244,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared118": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/InstallationRole"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/InstallationRole"
         }
       ],
       "readOnly": true,
@@ -2253,7 +2253,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared119": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountState"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountState"
         }
       ],
       "readOnly": true,
@@ -2280,7 +2280,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared121": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountControls"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountControls"
         }
       ],
       "readOnly": true,
@@ -2289,7 +2289,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared122": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ControlRevision"
         }
       ],
       "readOnly": true,
@@ -2298,7 +2298,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared123": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountStanding"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountStanding"
         }
       ],
       "readOnly": true,
@@ -2333,7 +2333,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared126": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ByteLimit"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ByteLimit"
         }
       ],
       "readOnly": true,
@@ -2342,7 +2342,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared127": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ByteLimit"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ByteLimit"
         }
       ],
       "readOnly": true,
@@ -2351,7 +2351,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared128": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ByteLimit"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ByteLimit"
         }
       ],
       "readOnly": true,
@@ -2360,7 +2360,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared129": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/MemberLimit"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/MemberLimit"
         }
       ],
       "readOnly": true
@@ -2368,7 +2368,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared13": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/UsageLimit"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/UsageLimit"
         }
       ],
       "readOnly": true,
@@ -2377,7 +2377,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared130": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountPlanLimits"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountPlanLimits"
         }
       ],
       "readOnly": true
@@ -2385,7 +2385,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared131": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountFeatures"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountFeatures"
         }
       ],
       "readOnly": true,
@@ -2419,7 +2419,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared134": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountUsage"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountUsage"
         }
       ],
       "readOnly": true,
@@ -2452,7 +2452,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared137": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/UsageMonth"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/UsageMonth"
         }
       ],
       "readOnly": true,
@@ -2492,7 +2492,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared140": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/InstallationRole"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/InstallationRole"
         }
       ],
       "readOnly": true,
@@ -2501,7 +2501,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared141": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountStorage"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountStorage"
         }
       ],
       "readOnly": true,
@@ -2522,7 +2522,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared143": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/UsageMonth"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/UsageMonth"
         }
       ],
       "readOnly": true,
@@ -2559,10 +2559,10 @@ export const sharedDefinitions: JsonSchema = {
       "type": "object",
       "properties": {
         "workspaceId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "revisionId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       },
       "required": [
@@ -2575,7 +2575,7 @@ export const sharedDefinitions: JsonSchema = {
       "type": "object",
       "properties": {
         "invitationId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       },
       "required": [
@@ -2593,7 +2593,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared151": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SyncCursorValue"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SyncCursorValue"
         }
       ],
       "readOnly": true,
@@ -2602,7 +2602,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared152": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         {
           "type": "null"
@@ -2628,7 +2628,7 @@ export const sharedDefinitions: JsonSchema = {
       "type": "object",
       "properties": {
         "content": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FileReadContent"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FileReadContent"
         }
       },
       "additionalProperties": false
@@ -2636,7 +2636,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared156": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
         }
       ],
       "readOnly": true,
@@ -2673,7 +2673,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared16": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true,
@@ -2682,7 +2682,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared160": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true,
@@ -2691,7 +2691,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared161": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true,
@@ -2700,7 +2700,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared162": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
         }
       ],
       "readOnly": true,
@@ -2726,13 +2726,13 @@ export const sharedDefinitions: JsonSchema = {
       "description": "The parents of this revision, in submitted order. A first revision has none, a normal revision has one, and an explicit merge has two.",
       "maxItems": 2,
       "items": {
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
       }
     },
     "Shared165": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ContentDigest"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ContentDigest"
         }
       ],
       "readOnly": true,
@@ -2741,7 +2741,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared166": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/MarkdownText"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/MarkdownText"
         },
         {
           "type": "null"
@@ -2753,7 +2753,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared167": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         {
           "type": "null"
@@ -2765,7 +2765,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared168": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/CheckpointMessage"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/CheckpointMessage"
         }
       ],
       "readOnly": true,
@@ -2774,7 +2774,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared169": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         {
           "type": "null"
@@ -2786,7 +2786,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared17": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Role"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Role"
         }
       ],
       "readOnly": true,
@@ -2802,7 +2802,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared171": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentUpdate"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentUpdate"
         },
         {
           "type": "null"
@@ -2814,7 +2814,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared172": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentEpoch"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentEpoch"
         },
         {
           "type": "null"
@@ -2892,7 +2892,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared177": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceSeats"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceSeats"
         },
         {
           "type": "null"
@@ -2902,7 +2902,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared178": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/RegistrationPolicy"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/RegistrationPolicy"
         }
       ],
       "readOnly": true,
@@ -2911,7 +2911,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared179": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SettingSource"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SettingSource"
         }
       ],
       "readOnly": true,
@@ -2920,7 +2920,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared18": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceIcon"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceIcon"
         }
       ],
       "readOnly": true,
@@ -2953,7 +2953,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared183": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/MailSettings"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/MailSettings"
         }
       ],
       "readOnly": true
@@ -2961,7 +2961,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared184": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SettingSource"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SettingSource"
         }
       ],
       "readOnly": true
@@ -2969,7 +2969,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared185": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/MailSecurity"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/MailSecurity"
         },
         {
           "type": "null"
@@ -2989,7 +2989,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared187": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/LegalSettings"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/LegalSettings"
         }
       ],
       "readOnly": true
@@ -2997,7 +2997,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared188": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/LegalDocumentSummary"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/LegalDocumentSummary"
         },
         {
           "type": "null"
@@ -3008,7 +3008,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared189": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/LegalDocumentKind"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/LegalDocumentKind"
         }
       ],
       "readOnly": true
@@ -3096,7 +3096,7 @@ export const sharedDefinitions: JsonSchema = {
       "type": "string",
       "readOnly": true,
       "description": "Stable URI reference that identifies the problem type.",
-      "const": "https://notesapp.invalid/problems/published_link_unavailable",
+      "const": "https://docs.tidynotebook.com/problems/#published_link_unavailable",
       "format": "uri-reference",
       "maxLength": 256
     },
@@ -3135,7 +3135,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared20": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceIconColor"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceIconColor"
         },
         {
           "type": "null"
@@ -3154,7 +3154,7 @@ export const sharedDefinitions: JsonSchema = {
       "type": "object",
       "properties": {
         "token": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedSecret"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedSecret"
         }
       },
       "required": [
@@ -3178,7 +3178,7 @@ export const sharedDefinitions: JsonSchema = {
       "minItems": 1,
       "maxItems": 32,
       "items": {
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ReadinessCheck"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ReadinessCheck"
       }
     },
     "Shared204": {
@@ -3241,7 +3241,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared209": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountControls"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountControls"
         }
       ],
       "readOnly": true,
@@ -3251,7 +3251,7 @@ export const sharedDefinitions: JsonSchema = {
       "type": "object",
       "properties": {
         "workspaceId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       },
       "required": [
@@ -3262,7 +3262,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared210": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true
@@ -3270,7 +3270,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared211": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
         }
       ],
       "readOnly": true
@@ -3278,7 +3278,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared212": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true,
@@ -3287,7 +3287,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared213": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePageToken"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePageToken"
         },
         {
           "type": "null"
@@ -3299,14 +3299,14 @@ export const sharedDefinitions: JsonSchema = {
     "Shared214": {
       "type": "array",
       "items": {
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
       }
     },
     "Shared215": {
       "type": "array",
       "maxItems": 100,
       "items": {
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PendingWorkspaceInvite"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PendingWorkspaceInvite"
       }
     },
     "Shared216": {
@@ -3346,7 +3346,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared22": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         {
           "type": "null"
@@ -3375,10 +3375,10 @@ export const sharedDefinitions: JsonSchema = {
     "Shared221": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         },
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       ]
     },
@@ -3387,13 +3387,13 @@ export const sharedDefinitions: JsonSchema = {
       "minItems": 1,
       "maxItems": 1000,
       "items": {
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
       }
     },
     "Shared223": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/InvitationToken"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/InvitationToken"
         }
       ],
       "description": "The token from the invitation link."
@@ -3402,7 +3402,7 @@ export const sharedDefinitions: JsonSchema = {
       "type": "object",
       "properties": {
         "accountId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       },
       "required": [
@@ -3414,10 +3414,10 @@ export const sharedDefinitions: JsonSchema = {
       "type": "object",
       "properties": {
         "workspaceId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "invitationId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       },
       "required": [
@@ -3429,7 +3429,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared226": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Password"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Password"
         }
       ],
       "description": "The password of the new account."
@@ -3448,10 +3448,10 @@ export const sharedDefinitions: JsonSchema = {
       "type": "object",
       "properties": {
         "workspaceId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "accountId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       },
       "required": [
@@ -3463,7 +3463,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared229": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ControlRevision"
         }
       ],
       "writeOnly": true,
@@ -3472,7 +3472,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared23": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentUpdate"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentUpdate"
         },
         {
           "type": "null"
@@ -3483,7 +3483,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared230": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountStanding"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountStanding"
         }
       ],
       "writeOnly": true,
@@ -3513,7 +3513,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared233": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ByteLimit"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ByteLimit"
         }
       ],
       "writeOnly": true,
@@ -3522,7 +3522,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared234": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ByteLimit"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ByteLimit"
         }
       ],
       "writeOnly": true,
@@ -3531,7 +3531,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared235": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ByteLimit"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ByteLimit"
         }
       ],
       "writeOnly": true,
@@ -3540,7 +3540,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared236": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/MemberLimit"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/MemberLimit"
         }
       ],
       "writeOnly": true
@@ -3548,7 +3548,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared237": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountPlanLimits"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountPlanLimits"
         },
         {
           "type": "null"
@@ -3559,7 +3559,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared238": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountFeaturesInput"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountFeaturesInput"
         }
       ],
       "writeOnly": true,
@@ -3568,7 +3568,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared24": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentEpoch"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentEpoch"
         }
       ],
       "description": "The generation that this update belongs to."
@@ -3576,7 +3576,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared25": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentObservedState"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentObservedState"
         }
       ],
       "description": "The complete state that the device had seen at the save. The workspace reads it to decide whether the save joins unseen work, and whether a deletion would hide an edit that the device never saw."
@@ -3584,7 +3584,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared26": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/CheckpointMessage"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/CheckpointMessage"
         }
       ],
       "description": "Name of this checkpoint, or null."
@@ -3592,7 +3592,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared27": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true,
@@ -3605,7 +3605,7 @@ export const sharedDefinitions: JsonSchema = {
       "minItems": 1,
       "maxItems": 4000,
       "items": {
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
       }
     },
     "Shared29": {
@@ -3630,13 +3630,13 @@ export const sharedDefinitions: JsonSchema = {
       "minItems": 1,
       "maxItems": 4000,
       "items": {
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AcceptedRevision"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AcceptedRevision"
       }
     },
     "Shared31": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true,
@@ -3645,7 +3645,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared32": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true,
@@ -3657,13 +3657,13 @@ export const sharedDefinitions: JsonSchema = {
       "description": "The parents of the revision, in submitted order.",
       "maxItems": 2,
       "items": {
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
       }
     },
     "Shared34": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
         }
       ],
       "readOnly": true,
@@ -3672,7 +3672,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared35": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ContentDigest"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ContentDigest"
         }
       ],
       "readOnly": true,
@@ -3681,7 +3681,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared36": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true,
@@ -3697,7 +3697,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared38": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/CheckpointMessage"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/CheckpointMessage"
         }
       ],
       "readOnly": true,
@@ -3706,7 +3706,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared39": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentEpoch"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentEpoch"
         },
         {
           "type": "null"
@@ -3724,7 +3724,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared40": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentObservedState"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentObservedState"
         },
         {
           "type": "null"
@@ -3744,13 +3744,13 @@ export const sharedDefinitions: JsonSchema = {
       "description": "Every file whose accepted head this changeset rebased, empty for the normal case. A client shows the person that a save from another device is now only in the history of the file.",
       "maxItems": 4000,
       "items": {
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SupersededHead"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SupersededHead"
       }
     },
     "Shared43": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true,
@@ -3759,7 +3759,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared44": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true,
@@ -3768,7 +3768,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared45": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true,
@@ -3778,10 +3778,10 @@ export const sharedDefinitions: JsonSchema = {
       "type": "object",
       "properties": {
         "workspaceId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "taskId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       },
       "required": [
@@ -3802,10 +3802,10 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "task": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceTask"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceTask"
         },
         "conflicts": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared66"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared66"
         }
       },
       "required": [
@@ -3817,7 +3817,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared48": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskDue"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskDue"
         },
         {
           "type": "null"
@@ -3827,7 +3827,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared49": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskRepeat"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskRepeat"
         },
         {
           "type": "null"
@@ -3844,19 +3844,19 @@ export const sharedDefinitions: JsonSchema = {
     "Shared50": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared51"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared51"
         },
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared52"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared52"
         },
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared53"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
         },
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared54"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared54"
         },
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared58"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared58"
         }
       ]
     },
@@ -3939,7 +3939,7 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "on": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared55"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared55"
         }
       },
       "required": [
@@ -3950,10 +3950,10 @@ export const sharedDefinitions: JsonSchema = {
     "Shared55": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared56"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared56"
         },
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared57"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared57"
         }
       ]
     },
@@ -4055,7 +4055,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared59": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared60"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared60"
         },
         {
           "type": "null"
@@ -4127,7 +4127,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared62": {
       "type": "array",
       "items": {
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskReminder"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskReminder"
       },
       "maxItems": 10
     },
@@ -4143,7 +4143,7 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "id": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       },
       "required": [
@@ -4163,7 +4163,7 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "id": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "minutes": {
           "type": "integer",
@@ -4189,7 +4189,7 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "id": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "date": {
           "type": "string",
@@ -4204,7 +4204,7 @@ export const sharedDefinitions: JsonSchema = {
           "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
         },
         "occurrenceId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "spent": {
           "type": "boolean"
@@ -4248,10 +4248,10 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "task": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceTask"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceTask"
         },
         "conflicts": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared66"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared66"
         }
       },
       "required": [
@@ -4272,10 +4272,10 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "task": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceTask"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceTask"
         },
         "completion": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskCompletion"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskCompletion"
         }
       },
       "required": [
@@ -4296,10 +4296,10 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "task": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceTask"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceTask"
         },
         "completionId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       },
       "required": [
@@ -4327,7 +4327,7 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "taskId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       },
       "required": [
@@ -4347,7 +4347,7 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "reason": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared72"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared72"
         }
       },
       "required": [
@@ -4395,7 +4395,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared74": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true,
@@ -4421,7 +4421,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared77": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DeviceId"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DeviceId"
         }
       ],
       "description": "The device that submitted the change."
@@ -4429,7 +4429,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared78": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AcceptedRevision"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AcceptedRevision"
         }
       ],
       "readOnly": true,
@@ -4438,7 +4438,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared79": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AcceptedChangeset"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AcceptedChangeset"
         }
       ],
       "readOnly": true,
@@ -4450,13 +4450,13 @@ export const sharedDefinitions: JsonSchema = {
       "description": "Values that a boundary check rejected. Each entry names the value by JSON Pointer and never repeats the value itself.",
       "maxItems": 64,
       "items": {
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ValidationIssue"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ValidationIssue"
       }
     },
     "Shared80": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true,
@@ -4548,7 +4548,7 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 120
         },
         "publicConfig": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/NtfyChannelConfig"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/NtfyChannelConfig"
         },
         "accessToken": {
           "type": "string",
@@ -4569,7 +4569,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared87": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "description": "The note that the link opens. A rename keeps the link, because the identifier of a note does not move."
@@ -4577,7 +4577,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared88": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
         }
       ],
       "description": "The folder that the link opens. Every note below it is published, now and later."
@@ -4585,7 +4585,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared89": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true,
@@ -4600,7 +4600,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared90": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedScope"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedScope"
         }
       ],
       "readOnly": true,
@@ -4648,10 +4648,10 @@ export const sharedDefinitions: JsonSchema = {
       "type": "object",
       "properties": {
         "workspaceId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "fileId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       },
       "required": [
@@ -4670,14 +4670,14 @@ export const sharedDefinitions: JsonSchema = {
           "pattern": "^[A-Za-z0-9._-]+$"
         },
         "if-match": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/EntityTagCondition"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/EntityTagCondition"
         }
       }
     },
     "Shared97": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "description": "Identity of this operation, which makes a retry safe."
@@ -4686,7 +4686,7 @@ export const sharedDefinitions: JsonSchema = {
       "type": "object",
       "properties": {
         "channelId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       },
       "required": [
@@ -4697,7 +4697,7 @@ export const sharedDefinitions: JsonSchema = {
     "Shared99": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Appearance"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Appearance"
         }
       ],
       "readOnly": true,
@@ -4723,13 +4723,13 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "fileId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared43"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared43"
         },
         "previousHeadRevisionId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared44"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared44"
         },
         "acceptedRevisionId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared45"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared45"
         }
       }
     },
@@ -4752,22 +4752,22 @@ export const sharedDefinitions: JsonSchema = {
       "additionalProperties": false,
       "properties": {
         "id": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "taskId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "workspaceId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "occurrenceId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "due": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared48"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared48"
         },
         "completedBy": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "completedAt": {
           "type": "string",
@@ -4829,19 +4829,19 @@ export const sharedDefinitions: JsonSchema = {
       "additionalProperties": false,
       "properties": {
         "inbox": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared112"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared112"
         },
         "today": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskListSort"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskListSort"
         },
         "upcoming": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskListSort"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskListSort"
         },
         "assigned-to-me": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskListSort"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskListSort"
         },
         "assigned-to-others": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskListSort"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskListSort"
         }
       }
     },
@@ -4849,22 +4849,22 @@ export const sharedDefinitions: JsonSchema = {
       "description": "The saved result of one task mutation.",
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared47"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared47"
         },
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared67"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared67"
         },
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared68"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared68"
         },
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared69"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared69"
         },
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared70"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared70"
         },
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared71"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared71"
         }
       ]
     },
@@ -4893,20 +4893,20 @@ export const sharedDefinitions: JsonSchema = {
           "description": "Whether the account takes the time zone of its device."
         },
         "version": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared110"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared110"
         },
         "showTaskName": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared111"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared111"
         },
         "allWorkspaces": {
           "type": "boolean",
           "description": "Whether task lists include the other workspaces of the account."
         },
         "listSorts": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskListSorts"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskListSorts"
         },
         "automaticReminderMinutes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared113"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared113"
         }
       }
     },
@@ -4914,13 +4914,13 @@ export const sharedDefinitions: JsonSchema = {
       "description": "One reminder of a task.",
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared63"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared63"
         },
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared64"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared64"
         },
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared65"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared65"
         }
       ]
     },
@@ -4930,7 +4930,7 @@ export const sharedDefinitions: JsonSchema = {
       "additionalProperties": false,
       "properties": {
         "pattern": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared50"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared50"
         },
         "anchor": {
           "type": "string",
@@ -4965,7 +4965,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "folder": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared206"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared206"
         }
       }
     },
@@ -4993,10 +4993,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "tokens": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemePaletteTokens"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemePaletteTokens"
         },
         "syntax": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemePaletteSyntax"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemePaletteSyntax"
         }
       }
     },
@@ -5017,31 +5017,31 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "keyword": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "string": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "comment": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "number": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "tag": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "attribute": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "heading": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "link": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "punctuation": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         }
       }
     },
@@ -5072,61 +5072,61 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "background": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "surface": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "surfaceCard": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "surfaceHover": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "surfaceActive": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "text": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "textStrong": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "textMuted": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "accentText": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "accentFill": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "accentOnFill": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "successText": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "dangerText": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "dangerFill": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "onDanger": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "border": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "borderSubtle": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "focus": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         },
         "scrim": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeColour"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeColour"
         }
       }
     },
@@ -5164,10 +5164,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "path": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared9"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared9"
         },
         "message": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared10"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared10"
         }
       }
     },
@@ -5183,7 +5183,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "workspaceId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared16"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared16"
         },
         "name": {
           "type": "string",
@@ -5193,7 +5193,7 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 200
         },
         "role": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared17"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared17"
         },
         "personal": {
           "type": "boolean",
@@ -5207,7 +5207,7 @@ export const sharedDefinitions: JsonSchema = {
           "description": "Current number of members."
         },
         "icon": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared18"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared18"
         }
       }
     },
@@ -5221,10 +5221,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "text": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared19"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared19"
         },
         "color": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared20"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared20"
         }
       }
     },
@@ -5260,10 +5260,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "emails": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared94"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared94"
         },
         "role": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceInviteRole"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceInviteRole"
         }
       }
     },
@@ -5285,7 +5285,7 @@ export const sharedDefinitions: JsonSchema = {
           "description": "The member's workspace count for this owner."
         },
         "accountId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "displayName": {
           "type": [
@@ -5303,7 +5303,7 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 320
         },
         "role": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Role"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Role"
         },
         "colorSlot": {
           "description": "The member's stable color slot in this workspace.",
@@ -5312,7 +5312,7 @@ export const sharedDefinitions: JsonSchema = {
           "maximum": 2147483647
         },
         "taskTimeZone": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared218"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared218"
         }
       }
     },
@@ -5386,7 +5386,7 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 10000
         },
         "due": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared48"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared48"
         },
         "priority": {
           "type": "integer",
@@ -5398,19 +5398,19 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "assigneeId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared22"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
         },
         "repeat": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared49"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared49"
         },
         "id": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "workspaceId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "occurrenceId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "position": {
           "type": "string",
@@ -5430,13 +5430,13 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "source": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared59"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared59"
         },
         "createdBy": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "createdAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared61"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared61"
         },
         "createdByGrant": {
           "oneOf": [
@@ -5464,10 +5464,10 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "trashToken": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared22"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
         },
         "reminders": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared62"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared62"
         }
       },
       "required": [
@@ -5534,7 +5534,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared1"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared1"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5544,7 +5544,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -5555,7 +5555,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Removed"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Removed"
         }
       },
       {
@@ -5563,7 +5563,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5571,7 +5571,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5579,7 +5579,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5587,7 +5587,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5595,7 +5595,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5603,7 +5603,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5611,7 +5611,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -5654,11 +5654,11 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ConsentInput"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ConsentInput"
       },
       "bodyMediaType": "application/json"
     },
@@ -5689,7 +5689,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5697,7 +5697,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5705,7 +5705,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5713,7 +5713,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5721,7 +5721,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5729,7 +5729,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5737,7 +5737,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5745,7 +5745,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -5780,7 +5780,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared15"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared15"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5790,7 +5790,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -5801,7 +5801,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Workspace"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Workspace"
         }
       },
       {
@@ -5809,7 +5809,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5817,7 +5817,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5825,7 +5825,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5833,7 +5833,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5841,7 +5841,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5849,7 +5849,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5857,7 +5857,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -5897,7 +5897,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -5915,7 +5915,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "writerEpoch": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ControlRevision"
             }
           }
         }
@@ -5925,7 +5925,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5933,7 +5933,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5941,7 +5941,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5949,7 +5949,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -5957,7 +5957,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -5995,7 +5995,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6005,7 +6005,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6022,7 +6022,7 @@ export const operations: readonly OperationEntry[] = [
           "mutationId": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
               }
             ],
             "description": "Identity of this operation. A retry with the same identity and the same body returns the first outcome."
@@ -6030,7 +6030,7 @@ export const operations: readonly OperationEntry[] = [
           "deviceId": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DeviceId"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DeviceId"
               }
             ],
             "description": "The device that submitted the changeset."
@@ -6045,7 +6045,7 @@ export const operations: readonly OperationEntry[] = [
                   "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
                 },
                 "additionalProperties": {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared22"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
                 }
               }
             ],
@@ -6077,7 +6077,7 @@ export const operations: readonly OperationEntry[] = [
                 "revisionId": {
                   "allOf": [
                     {
-                      "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                      "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                     }
                   ],
                   "description": "Identifier that the client assigned to this revision."
@@ -6085,7 +6085,7 @@ export const operations: readonly OperationEntry[] = [
                 "fileId": {
                   "allOf": [
                     {
-                      "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                      "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                     }
                   ],
                   "description": "The file that this revision belongs to."
@@ -6095,13 +6095,13 @@ export const operations: readonly OperationEntry[] = [
                   "description": "The parents of this revision. A parent is either an earlier revision of the same file in this submission or an accepted revision of that file.",
                   "maxItems": 2,
                   "items": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                   }
                 },
                 "path": {
                   "allOf": [
                     {
-                      "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
+                      "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
                     }
                   ],
                   "description": "The path that the file has after this revision."
@@ -6134,7 +6134,7 @@ export const operations: readonly OperationEntry[] = [
                             "document": {
                               "allOf": [
                                 {
-                                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentSave"
+                                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentSave"
                                 }
                               ],
                               "description": "The text work of this save."
@@ -6161,7 +6161,7 @@ export const operations: readonly OperationEntry[] = [
                             "digest": {
                               "allOf": [
                                 {
-                                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ContentDigest"
+                                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ContentDigest"
                                 }
                               ],
                               "description": "Digest of the bytes. The server recomputes it and refuses a revision that declares another value."
@@ -6169,7 +6169,7 @@ export const operations: readonly OperationEntry[] = [
                             "attachmentObjectId": {
                               "allOf": [
                                 {
-                                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                                 }
                               ],
                               "description": "The finalized attachment object of this revision."
@@ -6189,12 +6189,12 @@ export const operations: readonly OperationEntry[] = [
                   "maxLength": 64
                 },
                 "message": {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared26"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared26"
                 },
                 "restoredFrom": {
                   "oneOf": [
                     {
-                      "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                      "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                     },
                     {
                       "type": "null"
@@ -6215,7 +6215,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AcceptedChangeset"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AcceptedChangeset"
         }
       },
       {
@@ -6223,7 +6223,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6231,7 +6231,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6239,7 +6239,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6247,7 +6247,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6255,7 +6255,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6263,7 +6263,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6271,7 +6271,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6279,7 +6279,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6287,7 +6287,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6295,7 +6295,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6303,7 +6303,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6311,7 +6311,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6319,7 +6319,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -6364,7 +6364,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared46"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared46"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6374,7 +6374,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6383,10 +6383,10 @@ export const operations: readonly OperationEntry[] = [
         "additionalProperties": false,
         "properties": {
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "deviceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DeviceId"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DeviceId"
           },
           "seenRevision": {
             "type": "integer",
@@ -6394,10 +6394,10 @@ export const operations: readonly OperationEntry[] = [
             "maximum": 2147483647
           },
           "occurrenceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "completionId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           }
         },
         "required": [
@@ -6416,7 +6416,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskMutation"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskMutation"
         }
       },
       {
@@ -6424,7 +6424,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6432,7 +6432,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6440,7 +6440,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6448,7 +6448,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6456,7 +6456,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6464,7 +6464,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6472,7 +6472,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6480,7 +6480,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6488,7 +6488,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6496,7 +6496,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6504,7 +6504,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -6549,7 +6549,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared1"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared1"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6559,7 +6559,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -6620,7 +6620,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6628,7 +6628,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6636,7 +6636,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6644,7 +6644,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6652,7 +6652,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6660,7 +6660,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6668,7 +6668,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6676,7 +6676,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6684,7 +6684,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6692,7 +6692,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6700,7 +6700,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6708,7 +6708,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -6771,7 +6771,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthRedirect"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthRedirect"
         }
       },
       {
@@ -6779,7 +6779,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -6787,7 +6787,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -6795,7 +6795,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -6803,7 +6803,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6811,7 +6811,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -6819,7 +6819,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -6827,7 +6827,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -6835,7 +6835,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -6843,7 +6843,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       }
     ],
@@ -6888,7 +6888,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6906,7 +6906,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -6937,7 +6937,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6945,7 +6945,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6953,7 +6953,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6961,7 +6961,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6969,7 +6969,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6977,7 +6977,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6985,7 +6985,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -6993,7 +6993,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7001,7 +7001,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -7044,7 +7044,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7090,7 +7090,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "key": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ApiKey"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ApiKey"
             },
             "token": {
               "type": "string",
@@ -7108,7 +7108,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7116,7 +7116,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7124,7 +7124,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7132,7 +7132,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7140,7 +7140,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7148,7 +7148,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7156,7 +7156,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7164,7 +7164,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7172,7 +7172,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -7210,7 +7210,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7220,7 +7220,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7239,7 +7239,7 @@ export const operations: readonly OperationEntry[] = [
           "fileId": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
               }
             ],
             "description": "Identifier of the new file. The client assigns it, so a file that was written offline keeps one identity everywhere."
@@ -7247,7 +7247,7 @@ export const operations: readonly OperationEntry[] = [
           "revisionId": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
               }
             ],
             "description": "Identifier of the first revision."
@@ -7255,18 +7255,18 @@ export const operations: readonly OperationEntry[] = [
           "mutationId": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
               }
             ],
             "description": "Identity of this operation. A retry that repeats it returns the first outcome instead of writing a second time."
           },
           "deviceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared77"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared77"
           },
           "path": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
               }
             ],
             "description": "Path of the new note, which must end in .md."
@@ -7274,13 +7274,13 @@ export const operations: readonly OperationEntry[] = [
           "document": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentSave"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentSave"
               }
             ],
             "description": "The document work of the first revision. A new note starts on the device that creates it, so the save carries the whole document."
           },
           "message": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared26"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared26"
           }
         }
       },
@@ -7292,7 +7292,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FileChange"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FileChange"
         }
       },
       {
@@ -7300,7 +7300,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7308,7 +7308,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7316,7 +7316,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7324,7 +7324,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7332,7 +7332,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7340,7 +7340,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7348,7 +7348,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7356,7 +7356,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7364,7 +7364,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7372,7 +7372,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7380,7 +7380,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7388,7 +7388,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7396,7 +7396,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -7439,7 +7439,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7483,7 +7483,7 @@ export const operations: readonly OperationEntry[] = [
             "invitation": {
               "allOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Invitation"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Invitation"
                 }
               ],
               "readOnly": true,
@@ -7511,7 +7511,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7519,7 +7519,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7527,7 +7527,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7535,7 +7535,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7543,7 +7543,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7551,7 +7551,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7559,7 +7559,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7567,7 +7567,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7575,7 +7575,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -7615,11 +7615,11 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/CreateNotificationChannelInput"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/CreateNotificationChannelInput"
       },
       "bodyMediaType": "application/json"
     },
@@ -7629,7 +7629,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/NotificationChannel"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/NotificationChannel"
         }
       },
       {
@@ -7637,7 +7637,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7645,7 +7645,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7653,7 +7653,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7661,7 +7661,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7669,7 +7669,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7677,7 +7677,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7685,7 +7685,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7693,7 +7693,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -7741,7 +7741,7 @@ export const operations: readonly OperationEntry[] = [
             "maxLength": 320
           },
           "password": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Password"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Password"
           },
           "setupCode": {
             "type": "string",
@@ -7777,7 +7777,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7785,7 +7785,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7793,7 +7793,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7801,7 +7801,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7809,7 +7809,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7817,7 +7817,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7825,7 +7825,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -7863,7 +7863,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7873,7 +7873,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7887,7 +7887,7 @@ export const operations: readonly OperationEntry[] = [
           "scope": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedScope"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedScope"
               }
             ],
             "description": "The one note, or the one folder, that the link opens."
@@ -7895,7 +7895,7 @@ export const operations: readonly OperationEntry[] = [
           "password": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Password"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Password"
               }
             ],
             "description": "Password that a reader gives before it reads the link. Leave it out for a link that opens without one. The product keeps one password policy, so this bound is the bound of an account password."
@@ -7928,7 +7928,7 @@ export const operations: readonly OperationEntry[] = [
             "link": {
               "allOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedLink"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedLink"
                 }
               ],
               "readOnly": true,
@@ -7955,7 +7955,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7963,7 +7963,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7971,7 +7971,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7979,7 +7979,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7987,7 +7987,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -7995,7 +7995,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8003,7 +8003,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8011,7 +8011,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8019,7 +8019,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8027,7 +8027,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -8065,7 +8065,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8075,7 +8075,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8084,16 +8084,16 @@ export const operations: readonly OperationEntry[] = [
         "additionalProperties": false,
         "properties": {
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "deviceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DeviceId"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DeviceId"
           },
           "id": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "occurrenceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "position": {
             "type": "string",
@@ -8112,7 +8112,7 @@ export const operations: readonly OperationEntry[] = [
             "maxLength": 10000
           },
           "due": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared48"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared48"
           },
           "priority": {
             "type": "integer",
@@ -8124,13 +8124,13 @@ export const operations: readonly OperationEntry[] = [
             ]
           },
           "assigneeId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared22"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
           },
           "repeat": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared49"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared49"
           },
           "reminders": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared62"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared62"
           },
           "source": {
             "type": "object",
@@ -8168,7 +8168,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskMutation"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskMutation"
         }
       },
       {
@@ -8176,7 +8176,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8184,7 +8184,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8192,7 +8192,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8200,7 +8200,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8208,7 +8208,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8216,7 +8216,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8224,7 +8224,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8232,7 +8232,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8240,7 +8240,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8248,7 +8248,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8256,7 +8256,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -8299,11 +8299,11 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceNameInput"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceNameInput"
       },
       "bodyMediaType": "application/json"
     },
@@ -8313,7 +8313,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Workspace"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Workspace"
         }
       },
       {
@@ -8321,7 +8321,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8329,7 +8329,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8337,7 +8337,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8345,7 +8345,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8353,7 +8353,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8361,7 +8361,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8369,7 +8369,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8377,7 +8377,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -8412,7 +8412,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8422,11 +8422,11 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceInvitesInput"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceInvitesInput"
       },
       "bodyMediaType": "application/json"
     },
@@ -8499,7 +8499,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8507,7 +8507,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8515,7 +8515,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8523,7 +8523,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8531,7 +8531,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8539,7 +8539,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8547,7 +8547,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8555,7 +8555,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8563,7 +8563,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8571,7 +8571,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -8606,7 +8606,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared15"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared15"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8616,7 +8616,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -8627,7 +8627,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Removed"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Removed"
         }
       },
       {
@@ -8635,7 +8635,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8643,7 +8643,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8651,7 +8651,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8659,7 +8659,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8667,7 +8667,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8675,7 +8675,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8683,7 +8683,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -8735,7 +8735,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared95"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared95"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8745,7 +8745,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared96"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared96"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8762,18 +8762,18 @@ export const operations: readonly OperationEntry[] = [
           "revisionId": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
               }
             ],
             "description": "Identifier of the tombstone revision."
           },
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared97"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared97"
           },
           "deviceId": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DeviceId"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DeviceId"
               }
             ],
             "description": "The device that submitted the deletion."
@@ -8781,7 +8781,7 @@ export const operations: readonly OperationEntry[] = [
           "message": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/CheckpointMessage"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/CheckpointMessage"
               }
             ],
             "description": "Reason for the deletion, or null."
@@ -8789,7 +8789,7 @@ export const operations: readonly OperationEntry[] = [
           "document": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentSave"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentSave"
               }
             ],
             "description": "What the device had seen of the document when it deleted the note. The save carries no update. The workspace refuses the deletion when the state does not cover the text work that the note holds, so a deletion never hides an edit that the device never saw."
@@ -8804,7 +8804,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FileChange"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FileChange"
         }
       },
       {
@@ -8812,7 +8812,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8820,7 +8820,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8828,7 +8828,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8836,7 +8836,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8844,7 +8844,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8852,7 +8852,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8860,7 +8860,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8868,7 +8868,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8876,7 +8876,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8884,7 +8884,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8892,7 +8892,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8900,7 +8900,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8908,7 +8908,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8916,7 +8916,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -8951,7 +8951,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared98"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared98"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8961,7 +8961,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -8972,7 +8972,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Removed"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Removed"
         }
       },
       {
@@ -8980,7 +8980,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8988,7 +8988,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -8996,7 +8996,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9004,7 +9004,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9012,7 +9012,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9020,7 +9020,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9028,7 +9028,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -9069,7 +9069,7 @@ export const operations: readonly OperationEntry[] = [
         "type": "object",
         "properties": {
           "themeId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           }
         },
         "required": [
@@ -9085,7 +9085,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -9096,7 +9096,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Preferences"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Preferences"
         }
       },
       {
@@ -9104,7 +9104,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9112,7 +9112,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9120,7 +9120,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9128,7 +9128,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9136,7 +9136,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9144,7 +9144,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9152,7 +9152,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -9190,7 +9190,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9200,7 +9200,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -9211,7 +9211,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Removed"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Removed"
         }
       },
       {
@@ -9219,7 +9219,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9227,7 +9227,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9235,7 +9235,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9243,7 +9243,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9251,7 +9251,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9259,7 +9259,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9267,7 +9267,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -9305,7 +9305,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared114"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared114"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9315,7 +9315,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -9326,7 +9326,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Removed"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Removed"
         }
       },
       {
@@ -9334,7 +9334,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9342,7 +9342,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9350,7 +9350,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9358,7 +9358,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9366,7 +9366,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9374,7 +9374,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9382,7 +9382,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -9420,7 +9420,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9430,7 +9430,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9444,10 +9444,10 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "deviceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DeviceId"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DeviceId"
           },
           "entries": {
             "type": "array",
@@ -9463,10 +9463,10 @@ export const operations: readonly OperationEntry[] = [
               ],
               "properties": {
                 "taskId": {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                 },
                 "trashToken": {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                 }
               }
             }
@@ -9492,7 +9492,7 @@ export const operations: readonly OperationEntry[] = [
               "type": "array",
               "maxItems": 500,
               "items": {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
               }
             }
           }
@@ -9503,7 +9503,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9511,7 +9511,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9519,7 +9519,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9527,7 +9527,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9535,7 +9535,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9543,7 +9543,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9551,7 +9551,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9559,7 +9559,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9567,7 +9567,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9575,7 +9575,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9583,7 +9583,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -9772,7 +9772,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -9780,7 +9780,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -9788,7 +9788,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -9796,7 +9796,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9804,7 +9804,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -9812,7 +9812,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -9820,7 +9820,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -9828,7 +9828,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -9836,7 +9836,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       }
     ],
@@ -9881,7 +9881,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared95"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared95"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9891,7 +9891,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -9911,7 +9911,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9919,7 +9919,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9927,7 +9927,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9935,7 +9935,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9943,7 +9943,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9951,7 +9951,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9959,7 +9959,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9967,7 +9967,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -9975,7 +9975,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -10020,15 +10020,15 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared115"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared115"
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -10048,7 +10048,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10056,7 +10056,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10064,7 +10064,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10072,7 +10072,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10080,7 +10080,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10088,7 +10088,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10096,7 +10096,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10104,7 +10104,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10112,7 +10112,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -10167,10 +10167,10 @@ export const operations: readonly OperationEntry[] = [
         "type": "object",
         "properties": {
           "workspaceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "objectId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           }
         },
         "required": [
@@ -10187,7 +10187,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared96"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared96"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10206,24 +10206,24 @@ export const operations: readonly OperationEntry[] = [
           "fileId": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
               }
             ],
             "description": "Identifier of the file that holds this attachment revision."
           },
           "revisionId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared116"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared116"
           },
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared97"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared97"
           },
           "deviceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared77"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared77"
           },
           "path": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
               }
             ],
             "description": "Path of the attachment file in the workspace."
@@ -10231,13 +10231,13 @@ export const operations: readonly OperationEntry[] = [
           "digest": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ContentDigest"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ContentDigest"
               }
             ],
             "description": "The verified SHA-256 digest of the attachment object."
           },
           "message": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared26"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared26"
           }
         }
       },
@@ -10249,7 +10249,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FileChange"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FileChange"
         }
       },
       {
@@ -10257,7 +10257,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10265,7 +10265,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10273,7 +10273,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10281,7 +10281,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10289,7 +10289,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10297,7 +10297,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10305,7 +10305,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10313,7 +10313,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10321,7 +10321,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10329,7 +10329,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10337,7 +10337,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10345,7 +10345,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10353,7 +10353,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10361,7 +10361,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -10419,7 +10419,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -10430,7 +10430,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OperatorAccount"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OperatorAccount"
         }
       },
       {
@@ -10438,7 +10438,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10446,7 +10446,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10454,7 +10454,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10462,7 +10462,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10470,7 +10470,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10478,7 +10478,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -10521,7 +10521,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -10554,7 +10554,7 @@ export const operations: readonly OperationEntry[] = [
             "accountId": {
               "allOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                 }
               ],
               "readOnly": true,
@@ -10579,15 +10579,15 @@ export const operations: readonly OperationEntry[] = [
               "maxLength": 256
             },
             "installationRole": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared140"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared140"
             },
             "storage": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared141"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared141"
             },
             "preferences": {
               "allOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Preferences"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Preferences"
                 }
               ],
               "readOnly": true,
@@ -10601,7 +10601,7 @@ export const operations: readonly OperationEntry[] = [
             "controls": {
               "allOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountControls"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountControls"
                 }
               ],
               "readOnly": true,
@@ -10610,7 +10610,7 @@ export const operations: readonly OperationEntry[] = [
             "month": {
               "allOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountMonth"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountMonth"
                 }
               ],
               "readOnly": true,
@@ -10662,7 +10662,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10670,7 +10670,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10678,7 +10678,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10686,7 +10686,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10694,7 +10694,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -10739,7 +10739,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared149"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared149"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10749,7 +10749,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -10796,7 +10796,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10804,7 +10804,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10812,7 +10812,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10820,7 +10820,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10828,7 +10828,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10836,7 +10836,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10844,7 +10844,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10852,7 +10852,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -10900,7 +10900,7 @@ export const operations: readonly OperationEntry[] = [
           "additionalProperties": true,
           "properties": {
             "user": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AuthUser"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AuthUser"
             },
             "session": {
               "type": "object",
@@ -10938,7 +10938,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10946,7 +10946,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10954,7 +10954,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10962,7 +10962,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10970,7 +10970,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10978,7 +10978,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -10986,7 +10986,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -11045,7 +11045,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11075,7 +11075,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -11128,12 +11128,12 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "cursor": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared151"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared151"
                       },
                       "fileId": {
                         "allOf": [
                           {
-                            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                           }
                         ],
                         "readOnly": true,
@@ -11142,7 +11142,7 @@ export const operations: readonly OperationEntry[] = [
                       "revisionId": {
                         "allOf": [
                           {
-                            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                           }
                         ],
                         "readOnly": true,
@@ -11151,7 +11151,7 @@ export const operations: readonly OperationEntry[] = [
                       "path": {
                         "allOf": [
                           {
-                            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
+                            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
                           }
                         ],
                         "readOnly": true,
@@ -11174,7 +11174,7 @@ export const operations: readonly OperationEntry[] = [
                       "digest": {
                         "allOf": [
                           {
-                            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ContentDigest"
+                            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ContentDigest"
                           }
                         ],
                         "readOnly": true,
@@ -11183,7 +11183,7 @@ export const operations: readonly OperationEntry[] = [
                       "epoch": {
                         "oneOf": [
                           {
-                            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentEpoch"
+                            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentEpoch"
                           },
                           {
                             "type": "null"
@@ -11195,7 +11195,7 @@ export const operations: readonly OperationEntry[] = [
                       "update": {
                         "oneOf": [
                           {
-                            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentUpdate"
+                            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentUpdate"
                           },
                           {
                             "type": "null"
@@ -11246,12 +11246,12 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "cursor": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared151"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared151"
                       },
                       "fileId": {
                         "allOf": [
                           {
-                            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                           }
                         ],
                         "readOnly": true,
@@ -11260,7 +11260,7 @@ export const operations: readonly OperationEntry[] = [
                       "revisionId": {
                         "allOf": [
                           {
-                            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                           }
                         ],
                         "readOnly": true,
@@ -11269,7 +11269,7 @@ export const operations: readonly OperationEntry[] = [
                       "path": {
                         "allOf": [
                           {
-                            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
+                            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
                           }
                         ],
                         "readOnly": true,
@@ -11283,7 +11283,7 @@ export const operations: readonly OperationEntry[] = [
                       "digest": {
                         "allOf": [
                           {
-                            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ContentDigest"
+                            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ContentDigest"
                           }
                         ],
                         "readOnly": true,
@@ -11292,7 +11292,7 @@ export const operations: readonly OperationEntry[] = [
                       "epoch": {
                         "allOf": [
                           {
-                            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentEpoch"
+                            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentEpoch"
                           }
                         ],
                         "readOnly": true,
@@ -11301,7 +11301,7 @@ export const operations: readonly OperationEntry[] = [
                       "document": {
                         "allOf": [
                           {
-                            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentUpdate"
+                            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentUpdate"
                           }
                         ],
                         "readOnly": true,
@@ -11327,12 +11327,12 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "cursor": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared151"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared151"
                       },
                       "fileId": {
                         "allOf": [
                           {
-                            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                           }
                         ],
                         "readOnly": true,
@@ -11359,12 +11359,12 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "cursor": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared151"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared151"
                       },
                       "accountId": {
                         "allOf": [
                           {
-                            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                           }
                         ],
                         "readOnly": true,
@@ -11389,10 +11389,10 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "cursor": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SyncCursorValue"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SyncCursorValue"
                       },
                       "task": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceTask"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceTask"
                       }
                     },
                     "required": [
@@ -11413,10 +11413,10 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "cursor": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SyncCursorValue"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SyncCursorValue"
                       },
                       "completion": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskCompletion"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskCompletion"
                       }
                     },
                     "required": [
@@ -11437,16 +11437,16 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "cursor": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SyncCursorValue"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SyncCursorValue"
                       },
                       "taskId": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                       },
                       "occurrenceId": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                       },
                       "completionId": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                       }
                     },
                     "required": [
@@ -11469,10 +11469,10 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "cursor": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SyncCursorValue"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SyncCursorValue"
                       },
                       "taskId": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                       }
                     },
                     "required": [
@@ -11487,7 +11487,7 @@ export const operations: readonly OperationEntry[] = [
             "nextCursor": {
               "allOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SyncCursorValue"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SyncCursorValue"
                 }
               ],
               "readOnly": true,
@@ -11501,7 +11501,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11509,7 +11509,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11517,7 +11517,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11525,7 +11525,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11533,7 +11533,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11541,7 +11541,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11549,7 +11549,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11557,7 +11557,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11565,7 +11565,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -11603,7 +11603,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11613,7 +11613,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -11624,7 +11624,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DailyNoteSettings"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DailyNoteSettings"
         }
       },
       {
@@ -11632,7 +11632,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11640,7 +11640,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11648,7 +11648,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11656,7 +11656,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11664,7 +11664,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11672,7 +11672,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11680,7 +11680,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -11739,11 +11739,11 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared95"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared95"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared155"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared155"
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11756,7 +11756,7 @@ export const operations: readonly OperationEntry[] = [
             "pattern": "^[A-Za-z0-9._-]+$"
           },
           "if-none-match": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/EntityTagCondition"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/EntityTagCondition"
           }
         }
       },
@@ -11785,22 +11785,22 @@ export const operations: readonly OperationEntry[] = [
             "fileId": {
               "allOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                 }
               ],
               "readOnly": true,
               "description": "Stable identifier of the file."
             },
             "path": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared156"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared156"
             },
             "kind": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared157"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared157"
             },
             "headRevisionId": {
               "oneOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                 },
                 {
                   "type": "null"
@@ -11810,15 +11810,15 @@ export const operations: readonly OperationEntry[] = [
               "description": "The accepted head, which is also the entity tag."
             },
             "createdAt": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared158"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared158"
             },
             "updatedAt": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared159"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared159"
             },
             "head": {
               "oneOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FileRevision"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FileRevision"
                 },
                 {
                   "type": "null"
@@ -11835,7 +11835,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11843,7 +11843,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11851,7 +11851,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11859,7 +11859,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11867,7 +11867,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11875,7 +11875,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11883,7 +11883,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11891,7 +11891,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -11929,7 +11929,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -11940,7 +11940,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/HealthReport"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/HealthReport"
         }
       },
       {
@@ -11948,7 +11948,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11956,7 +11956,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -11964,7 +11964,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -12004,7 +12004,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -12031,7 +12031,7 @@ export const operations: readonly OperationEntry[] = [
             "plan": {
               "oneOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/HostedPlan"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/HostedPlan"
                 },
                 {
                   "type": "null"
@@ -12039,7 +12039,7 @@ export const operations: readonly OperationEntry[] = [
               ]
             },
             "storage": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountStorage"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountStorage"
             },
             "textBytes": {
               "type": "integer",
@@ -12053,13 +12053,13 @@ export const operations: readonly OperationEntry[] = [
               "maximum": 9007199254740991
             },
             "controls": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountControls"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountControls"
             },
             "month": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountMonth"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountMonth"
             },
             "seats": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared177"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared177"
             }
           }
         }
@@ -12069,7 +12069,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12077,7 +12077,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12085,7 +12085,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12093,7 +12093,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12101,7 +12101,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12109,7 +12109,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12117,7 +12117,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -12160,7 +12160,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -12171,7 +12171,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Installation"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Installation"
         }
       },
       {
@@ -12179,7 +12179,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12187,7 +12187,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12195,7 +12195,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12203,7 +12203,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12211,7 +12211,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12219,7 +12219,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -12250,7 +12250,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared191"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared191"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -12260,7 +12260,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -12281,7 +12281,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12289,7 +12289,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12297,7 +12297,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12305,7 +12305,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -12343,7 +12343,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared191"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared191"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -12353,7 +12353,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -12374,7 +12374,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "source": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared184"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared184"
             },
             "document": {
               "oneOf": [
@@ -12390,7 +12390,7 @@ export const operations: readonly OperationEntry[] = [
                   ],
                   "properties": {
                     "kind": {
-                      "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared189"
+                      "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared189"
                     },
                     "text": {
                       "type": [
@@ -12439,7 +12439,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12447,7 +12447,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12455,7 +12455,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12463,7 +12463,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12471,7 +12471,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12479,7 +12479,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -12519,7 +12519,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpMetadata"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpMetadata"
         }
       },
       {
@@ -12527,7 +12527,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12535,7 +12535,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12543,7 +12543,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12551,7 +12551,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12559,7 +12559,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12567,7 +12567,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12575,7 +12575,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12583,7 +12583,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12591,7 +12591,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -12646,10 +12646,10 @@ export const operations: readonly OperationEntry[] = [
         "type": "object",
         "properties": {
           "workspaceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           }
         },
         "required": [
@@ -12663,7 +12663,7 @@ export const operations: readonly OperationEntry[] = [
         "type": "object",
         "properties": {
           "digest": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ContentDigest"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ContentDigest"
           }
         },
         "required": [
@@ -12673,7 +12673,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -12696,7 +12696,7 @@ export const operations: readonly OperationEntry[] = [
             "mutationId": {
               "allOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                 }
               ],
               "readOnly": true,
@@ -12715,7 +12715,7 @@ export const operations: readonly OperationEntry[] = [
             "accepted": {
               "oneOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AcceptedChangeset"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AcceptedChangeset"
                 },
                 {
                   "type": "null"
@@ -12732,7 +12732,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12740,7 +12740,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12748,7 +12748,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12756,7 +12756,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12764,7 +12764,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12772,7 +12772,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12780,7 +12780,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -12788,7 +12788,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -12873,7 +12873,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -12881,7 +12881,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -12889,7 +12889,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -12897,7 +12897,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -12905,7 +12905,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -12913,7 +12913,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -12921,7 +12921,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -12929,7 +12929,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -12937,7 +12937,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       }
     ],
@@ -13015,13 +13015,13 @@ export const operations: readonly OperationEntry[] = [
               "maxLength": 4096
             },
             "grant_types_supported": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared195"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared195"
             },
             "code_challenge_methods_supported": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared195"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared195"
             },
             "scopes_supported": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared195"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared195"
             }
           }
         }
@@ -13031,7 +13031,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13039,7 +13039,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13047,7 +13047,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13055,7 +13055,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13063,7 +13063,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13071,7 +13071,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13079,7 +13079,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13087,7 +13087,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13095,7 +13095,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -13150,13 +13150,13 @@ export const operations: readonly OperationEntry[] = [
         "type": "object",
         "properties": {
           "token": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedSecret"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedSecret"
           },
           "fileId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "revisionId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           }
         },
         "required": [
@@ -13171,14 +13171,14 @@ export const operations: readonly OperationEntry[] = [
         "type": "object",
         "properties": {
           "ticket": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedSecret"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedSecret"
           }
         },
         "additionalProperties": false
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -13225,7 +13225,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13233,7 +13233,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedRefusal"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedRefusal"
         }
       },
       {
@@ -13241,7 +13241,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13249,7 +13249,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -13294,24 +13294,24 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared201"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared201"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "note": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedNoteReference"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedNoteReference"
           },
           "ticket": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedSecret"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedSecret"
           }
         },
         "additionalProperties": false
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -13322,7 +13322,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "text/html",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedDocument"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedDocument"
         }
       },
       {
@@ -13330,7 +13330,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13338,7 +13338,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13346,7 +13346,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -13386,7 +13386,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -13418,7 +13418,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13426,7 +13426,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13434,7 +13434,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13442,7 +13442,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13450,7 +13450,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13458,7 +13458,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -13509,7 +13509,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -13520,7 +13520,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ReadinessReport"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ReadinessReport"
         }
       },
       {
@@ -13528,7 +13528,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13536,7 +13536,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13544,7 +13544,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -13575,7 +13575,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared201"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared201"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13585,7 +13585,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -13596,7 +13596,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "text/html",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedDocument"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedDocument"
         }
       },
       {
@@ -13604,7 +13604,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13612,7 +13612,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13620,7 +13620,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -13672,15 +13672,15 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared149"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared149"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared155"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared155"
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -13691,7 +13691,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FileRevision"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FileRevision"
         }
       },
       {
@@ -13699,7 +13699,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13707,7 +13707,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13715,7 +13715,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13723,7 +13723,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13731,7 +13731,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13739,7 +13739,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13747,7 +13747,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -13783,7 +13783,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -13794,7 +13794,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/HealthReport"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/HealthReport"
         }
       },
       {
@@ -13802,7 +13802,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13810,7 +13810,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13818,7 +13818,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -13858,7 +13858,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpMetadata"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpMetadata"
         }
       },
       {
@@ -13866,7 +13866,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13874,7 +13874,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13882,7 +13882,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13890,7 +13890,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13898,7 +13898,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13906,7 +13906,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13914,7 +13914,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13922,7 +13922,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -13930,7 +13930,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -13981,7 +13981,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -13992,7 +13992,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ReadinessReport"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ReadinessReport"
         }
       },
       {
@@ -14000,7 +14000,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14008,7 +14008,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14016,7 +14016,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -14115,10 +14115,10 @@ export const operations: readonly OperationEntry[] = [
                   ],
                   "properties": {
                     "terms": {
-                      "$ref": "https://notesapp.invalid/contract-definitions#/$defs/LegalDocument"
+                      "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/LegalDocument"
                     },
                     "privacy": {
-                      "$ref": "https://notesapp.invalid/contract-definitions#/$defs/LegalDocument"
+                      "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/LegalDocument"
                     }
                   }
                 },
@@ -14194,7 +14194,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14202,7 +14202,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14210,7 +14210,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14218,7 +14218,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -14305,7 +14305,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14313,7 +14313,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14321,7 +14321,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14329,7 +14329,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14337,7 +14337,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -14399,7 +14399,7 @@ export const operations: readonly OperationEntry[] = [
         "type": "object",
         "properties": {
           "workspaceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "token": {
             "type": "string",
@@ -14432,7 +14432,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -14523,13 +14523,13 @@ export const operations: readonly OperationEntry[] = [
                     ],
                     "properties": {
                       "fileId": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                       },
                       "revisionId": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                       },
                       "path": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
                       },
                       "kind": {
                         "type": "string",
@@ -14559,13 +14559,13 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "task": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceTask"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceTask"
                       },
                       "completions": {
                         "type": "array",
                         "description": "The completed occurrences captured with this task.",
                         "items": {
-                          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskCompletion"
+                          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskCompletion"
                         }
                       }
                     },
@@ -14586,7 +14586,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14594,7 +14594,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14602,7 +14602,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14610,7 +14610,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14618,7 +14618,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14626,7 +14626,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14634,7 +14634,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14642,7 +14642,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14650,7 +14650,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -14695,7 +14695,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14715,7 +14715,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -14755,16 +14755,16 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "revisionId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared160"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared160"
                   },
                   "fileId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared161"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared161"
                   },
                   "path": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared162"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared162"
                   },
                   "kind": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared163"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared163"
                   },
                   "deleted": {
                     "type": "boolean",
@@ -14772,15 +14772,15 @@ export const operations: readonly OperationEntry[] = [
                     "description": "True for a tombstone, which is how a deletion is recorded."
                   },
                   "digest": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared165"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared165"
                   },
                   "text": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared166"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared166"
                   },
                   "document": {
                     "oneOf": [
                       {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentUpdate"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentUpdate"
                       },
                       {
                         "type": "null"
@@ -14790,10 +14790,10 @@ export const operations: readonly OperationEntry[] = [
                     "description": "The whole document of the note at this revision, so a reader can start from it and stay able to merge later work. Null for an attachment revision or a revision that is no longer the note head."
                   },
                   "epoch": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared172"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared172"
                   },
                   "serverTime": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared37"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared37"
                   }
                 }
               }
@@ -14806,7 +14806,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14814,7 +14814,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14822,7 +14822,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14830,7 +14830,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14838,7 +14838,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14846,7 +14846,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14854,7 +14854,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14862,7 +14862,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -14898,7 +14898,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -14947,7 +14947,7 @@ export const operations: readonly OperationEntry[] = [
             "liveNotificationProtocol": {
               "allOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/LiveSyncNoticeProtocol"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/LiveSyncNoticeProtocol"
                 }
               ],
               "readOnly": true,
@@ -14961,7 +14961,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14969,7 +14969,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -14977,7 +14977,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -15022,7 +15022,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared46"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared46"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -15032,7 +15032,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -15048,7 +15048,7 @@ export const operations: readonly OperationEntry[] = [
           "additionalProperties": false,
           "properties": {
             "task": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceTask"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceTask"
             }
           },
           "required": [
@@ -15061,7 +15061,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15069,7 +15069,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15077,7 +15077,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15085,7 +15085,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15093,7 +15093,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15101,7 +15101,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15109,7 +15109,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15117,7 +15117,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15125,7 +15125,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -15163,7 +15163,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -15173,7 +15173,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -15184,7 +15184,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TemplateSettings"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TemplateSettings"
         }
       },
       {
@@ -15192,7 +15192,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15200,7 +15200,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15208,7 +15208,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15216,7 +15216,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15224,7 +15224,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15232,7 +15232,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15240,7 +15240,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -15308,7 +15308,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthRedirect"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthRedirect"
         }
       },
       {
@@ -15316,7 +15316,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -15324,7 +15324,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -15332,7 +15332,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -15340,7 +15340,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15348,7 +15348,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -15356,7 +15356,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -15364,7 +15364,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -15372,7 +15372,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -15380,7 +15380,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       }
     ],
@@ -15423,7 +15423,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -15442,10 +15442,10 @@ export const operations: readonly OperationEntry[] = [
             "maxLength": 60
           },
           "light": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemePalette"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemePalette"
           },
           "dark": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemePalette"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemePalette"
           }
         }
       },
@@ -15457,7 +15457,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Preferences"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Preferences"
         }
       },
       {
@@ -15465,7 +15465,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15473,7 +15473,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15481,7 +15481,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15489,7 +15489,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15497,7 +15497,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15505,7 +15505,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15513,7 +15513,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15521,7 +15521,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15529,7 +15529,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -15569,7 +15569,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -15625,7 +15625,7 @@ export const operations: readonly OperationEntry[] = [
                       "pattern": "^[a-z_]+\\.[a-z_]+$"
                     },
                     "properties": {
-                      "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared207"
+                      "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared207"
                     }
                   }
                 }
@@ -15682,7 +15682,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15690,7 +15690,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15698,7 +15698,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15706,7 +15706,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15714,7 +15714,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15722,7 +15722,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15730,7 +15730,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15738,7 +15738,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15746,7 +15746,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15754,7 +15754,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -15801,15 +15801,15 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared115"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared115"
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -15820,7 +15820,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15828,7 +15828,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15836,7 +15836,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15844,7 +15844,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15852,7 +15852,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15860,7 +15860,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15868,7 +15868,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15876,7 +15876,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15884,7 +15884,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -15921,7 +15921,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -15931,7 +15931,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -15942,7 +15942,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Removed"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Removed"
         }
       },
       {
@@ -15950,7 +15950,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15958,7 +15958,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15966,7 +15966,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15974,7 +15974,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15982,7 +15982,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15990,7 +15990,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -15998,7 +15998,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16006,7 +16006,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -16049,7 +16049,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -16073,7 +16073,7 @@ export const operations: readonly OperationEntry[] = [
               "description": "The accounts, in the order in which they were made.",
               "maxItems": 10000,
               "items": {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountSummary"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountSummary"
               }
             }
           }
@@ -16084,7 +16084,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16092,7 +16092,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16100,7 +16100,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16108,7 +16108,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16116,7 +16116,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16124,7 +16124,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -16167,7 +16167,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -16191,7 +16191,7 @@ export const operations: readonly OperationEntry[] = [
               "description": "Keys of the account, newest first.",
               "maxItems": 25,
               "items": {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ApiKey"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ApiKey"
               }
             }
           }
@@ -16202,7 +16202,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16210,7 +16210,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16218,7 +16218,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16226,7 +16226,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16234,7 +16234,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -16293,7 +16293,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared95"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared95"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -16314,7 +16314,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -16347,13 +16347,13 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "fileId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared210"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared210"
                   },
                   "path": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared211"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared211"
                   },
                   "revisionId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared210"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared210"
                   }
                 }
               }
@@ -16375,7 +16375,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16383,7 +16383,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16391,7 +16391,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16399,7 +16399,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16407,7 +16407,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16415,7 +16415,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16423,7 +16423,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -16475,7 +16475,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -16496,7 +16496,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -16519,10 +16519,10 @@ export const operations: readonly OperationEntry[] = [
                 "additionalProperties": false,
                 "properties": {
                   "task": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceTask"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceTask"
                   },
                   "completion": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskCompletion"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskCompletion"
                   }
                 },
                 "required": [
@@ -16556,7 +16556,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16564,7 +16564,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16572,7 +16572,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16580,7 +16580,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16588,7 +16588,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16596,7 +16596,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16604,7 +16604,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16612,7 +16612,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16620,7 +16620,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -16663,7 +16663,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -16755,7 +16755,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16763,7 +16763,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16771,7 +16771,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16779,7 +16779,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16787,7 +16787,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16795,7 +16795,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -16868,14 +16868,14 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "cursor": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePageToken"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePageToken"
           },
           "limit": {
             "type": "integer",
@@ -16883,7 +16883,7 @@ export const operations: readonly OperationEntry[] = [
             "maximum": 500
           },
           "sort": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FileSortOrder"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FileSortOrder"
           },
           "folder": {
             "type": "string",
@@ -16901,7 +16901,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -16939,31 +16939,31 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "fileId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared212"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared212"
                   },
                   "path": {
                     "allOf": [
                       {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
                       }
                     ],
                     "readOnly": true,
                     "description": "The path that the file held when it was deleted."
                   },
                   "kind": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared157"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared157"
                   },
                   "headRevisionId": {
                     "allOf": [
                       {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                       }
                     ],
                     "readOnly": true,
                     "description": "The tombstone revision that deleted the file, which is its accepted head and its entity tag. A restore states it as the expected head."
                   },
                   "createdAt": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared158"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared158"
                   },
                   "deletedAt": {
                     "type": "string",
@@ -16976,7 +16976,7 @@ export const operations: readonly OperationEntry[] = [
               }
             },
             "nextCursor": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared213"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared213"
             }
           }
         }
@@ -16986,7 +16986,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -16994,7 +16994,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17002,7 +17002,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17010,7 +17010,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17018,7 +17018,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17026,7 +17026,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17034,7 +17034,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -17114,14 +17114,14 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "cursor": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePageToken"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePageToken"
           },
           "limit": {
             "type": "integer",
@@ -17129,7 +17129,7 @@ export const operations: readonly OperationEntry[] = [
             "maximum": 500
           },
           "sort": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FileSortOrder"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FileSortOrder"
           },
           "folder": {
             "type": "string",
@@ -17143,14 +17143,14 @@ export const operations: readonly OperationEntry[] = [
             ]
           },
           "path": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
           }
         },
         "additionalProperties": false
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -17188,18 +17188,18 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "fileId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared212"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared212"
                   },
                   "path": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared156"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared156"
                   },
                   "kind": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared157"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared157"
                   },
                   "headRevisionId": {
                     "oneOf": [
                       {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                       },
                       {
                         "type": "null"
@@ -17209,16 +17209,16 @@ export const operations: readonly OperationEntry[] = [
                     "description": "The accepted head of the file, which is also its entity tag, or null for a file that has no accepted revision yet."
                   },
                   "createdAt": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared158"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared158"
                   },
                   "updatedAt": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared159"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared159"
                   }
                 }
               }
             },
             "nextCursor": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared213"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared213"
             }
           }
         }
@@ -17228,7 +17228,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17236,7 +17236,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17244,7 +17244,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17252,7 +17252,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17260,7 +17260,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17268,7 +17268,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17276,7 +17276,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -17335,14 +17335,14 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared95"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared95"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "cursor": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "limit": {
             "type": "integer",
@@ -17354,7 +17354,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -17400,28 +17400,28 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "revisionId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                   },
                   "fileId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                   },
                   "path": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
                   },
                   "deleted": {
                     "type": "boolean"
                   },
                   "parents": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared214"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared214"
                   },
                   "digest": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ContentDigest"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ContentDigest"
                   },
                   "size": {
                     "type": "integer"
                   },
                   "actorAccountId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                   },
                   "clientTime": {
                     "type": "string",
@@ -17432,16 +17432,16 @@ export const operations: readonly OperationEntry[] = [
                     "format": "date-time"
                   },
                   "message": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/CheckpointMessage"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/CheckpointMessage"
                   },
                   "isCheckpoint": {
                     "type": "boolean"
                   },
                   "checkpointName": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/CheckpointMessage"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/CheckpointMessage"
                   },
                   "restoredFrom": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared22"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
                   },
                   "text": {
                     "type": [
@@ -17450,7 +17450,7 @@ export const operations: readonly OperationEntry[] = [
                     ]
                   },
                   "objectId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared22"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
                   },
                   "merged": {
                     "type": "boolean",
@@ -17470,7 +17470,7 @@ export const operations: readonly OperationEntry[] = [
                       ],
                       "properties": {
                         "accountId": {
-                          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared22"
+                          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
                         },
                         "displayName": {
                           "type": [
@@ -17496,7 +17496,7 @@ export const operations: readonly OperationEntry[] = [
               }
             },
             "nextCursor": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared22"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
             }
           }
         }
@@ -17506,7 +17506,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17514,7 +17514,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17522,7 +17522,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17530,7 +17530,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17538,7 +17538,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17546,7 +17546,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17554,7 +17554,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17562,7 +17562,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -17605,7 +17605,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -17629,7 +17629,7 @@ export const operations: readonly OperationEntry[] = [
               "description": "The invitations, newest first.",
               "maxItems": 10000,
               "items": {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Invitation"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Invitation"
               }
             }
           }
@@ -17640,7 +17640,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17648,7 +17648,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17656,7 +17656,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17664,7 +17664,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17672,7 +17672,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17680,7 +17680,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -17724,14 +17724,14 @@ export const operations: readonly OperationEntry[] = [
         "type": "object",
         "properties": {
           "afterInvitationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           }
         },
         "additionalProperties": false
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -17751,10 +17751,10 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "invitations": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared215"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared215"
             },
             "nextAfterInvitationId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared22"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
             }
           }
         }
@@ -17764,7 +17764,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17772,7 +17772,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17780,7 +17780,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17788,7 +17788,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17796,7 +17796,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17804,7 +17804,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -17880,7 +17880,7 @@ export const operations: readonly OperationEntry[] = [
             "channels": {
               "type": "array",
               "items": {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/NotificationChannel"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/NotificationChannel"
               }
             },
             "serviceChannels": {
@@ -17898,7 +17898,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17906,7 +17906,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17914,7 +17914,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17922,7 +17922,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17930,7 +17930,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -17938,7 +17938,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -17989,7 +17989,7 @@ export const operations: readonly OperationEntry[] = [
         "type": "object",
         "properties": {
           "after": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountEventCursor"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountEventCursor"
           },
           "limit": {
             "type": "integer",
@@ -18001,7 +18001,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -18039,14 +18039,14 @@ export const operations: readonly OperationEntry[] = [
                   "cursor": {
                     "allOf": [
                       {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountEventCursor"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountEventCursor"
                       }
                     ],
                     "readOnly": true,
                     "description": "The position of the event."
                   },
                   "accountId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared117"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared117"
                   },
                   "kind": {
                     "allOf": [
@@ -18073,13 +18073,13 @@ export const operations: readonly OperationEntry[] = [
                     "maxLength": 64
                   },
                   "ownerAccountId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared210"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared210"
                   },
                   "memberAccountId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared210"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared210"
                   },
                   "workspaceId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared210"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared210"
                   },
                   "ownerWorkspaceMemberships": {
                     "type": "integer",
@@ -18093,7 +18093,7 @@ export const operations: readonly OperationEntry[] = [
             "cursor": {
               "allOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountEventCursor"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountEventCursor"
                 }
               ],
               "readOnly": true,
@@ -18107,7 +18107,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18115,7 +18115,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18123,7 +18123,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18131,7 +18131,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18139,7 +18139,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18147,7 +18147,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -18185,7 +18185,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -18195,7 +18195,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -18219,7 +18219,7 @@ export const operations: readonly OperationEntry[] = [
               "description": "One entry for each link that the workspace holds.",
               "maxItems": 200,
               "items": {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedLink"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedLink"
               }
             }
           }
@@ -18230,7 +18230,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18238,7 +18238,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18246,7 +18246,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18254,7 +18254,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18262,7 +18262,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18270,7 +18270,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18278,7 +18278,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -18321,7 +18321,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -18361,7 +18361,7 @@ export const operations: readonly OperationEntry[] = [
                   "reportId": {
                     "allOf": [
                       {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                       }
                     ],
                     "readOnly": true,
@@ -18370,14 +18370,14 @@ export const operations: readonly OperationEntry[] = [
                   "publicationId": {
                     "allOf": [
                       {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                       }
                     ],
                     "readOnly": true,
                     "description": "Identifier of the reported link. Two reports of one link name the same value. It opens nothing."
                   },
                   "reason": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ReportReason"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ReportReason"
                   },
                   "note": {
                     "oneOf": [
@@ -18433,7 +18433,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18441,7 +18441,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18449,7 +18449,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18457,7 +18457,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18465,7 +18465,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18473,7 +18473,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -18516,7 +18516,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -18605,7 +18605,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18613,7 +18613,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18621,7 +18621,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18629,7 +18629,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18637,7 +18637,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -18689,14 +18689,14 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "afterAccountId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "limit": {
             "type": "integer",
@@ -18708,7 +18708,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -18739,7 +18739,7 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "accountId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                   },
                   "name": {
                     "type": [
@@ -18748,7 +18748,7 @@ export const operations: readonly OperationEntry[] = [
                     ]
                   },
                   "role": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Role"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Role"
                   },
                   "timeZone": {
                     "type": "string"
@@ -18757,7 +18757,7 @@ export const operations: readonly OperationEntry[] = [
               }
             },
             "nextAfterAccountId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared22"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
             }
           }
         }
@@ -18767,7 +18767,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18775,7 +18775,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18783,7 +18783,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18791,7 +18791,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18799,7 +18799,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18807,7 +18807,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -18815,7 +18815,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -18937,7 +18937,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -19000,7 +19000,7 @@ export const operations: readonly OperationEntry[] = [
           "assigneeId": {
             "oneOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
               },
               {
                 "const": "unassigned"
@@ -19031,7 +19031,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -19049,7 +19049,7 @@ export const operations: readonly OperationEntry[] = [
             "tasks": {
               "type": "array",
               "items": {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceTask"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceTask"
               },
               "maxItems": 500
             },
@@ -19077,7 +19077,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19085,7 +19085,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19093,7 +19093,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19101,7 +19101,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19109,7 +19109,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19117,7 +19117,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19125,7 +19125,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19133,7 +19133,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19141,7 +19141,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -19207,7 +19207,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -19240,7 +19240,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -19262,7 +19262,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "workspaceId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
             },
             "area": {
               "type": "string",
@@ -19305,10 +19305,10 @@ export const operations: readonly OperationEntry[] = [
                     "format": "date-time"
                   },
                   "fileId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                   },
                   "version": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                   },
                   "path": {
                     "type": "string"
@@ -19317,7 +19317,7 @@ export const operations: readonly OperationEntry[] = [
                     "type": "boolean"
                   },
                   "taskId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                   },
                   "title": {
                     "type": "string"
@@ -19333,10 +19333,10 @@ export const operations: readonly OperationEntry[] = [
                     ]
                   },
                   "completionId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                   },
                   "occurrenceId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                   }
                 }
               }
@@ -19349,7 +19349,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19357,7 +19357,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19365,7 +19365,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19373,7 +19373,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19381,7 +19381,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19389,7 +19389,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19397,7 +19397,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19405,7 +19405,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19413,7 +19413,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -19448,7 +19448,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -19458,7 +19458,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -19477,7 +19477,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "invitations": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared215"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared215"
             }
           }
         }
@@ -19487,7 +19487,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19495,7 +19495,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19503,7 +19503,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19511,7 +19511,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19519,7 +19519,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19527,7 +19527,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19535,7 +19535,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -19577,21 +19577,21 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "afterAccountId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           }
         },
         "additionalProperties": false
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -19614,7 +19614,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "seats": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared177"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared177"
             },
             "collaborationEnabled": {
               "type": "boolean",
@@ -19624,11 +19624,11 @@ export const operations: readonly OperationEntry[] = [
               "type": "array",
               "maxItems": 100,
               "items": {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceMember"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceMember"
               }
             },
             "nextAfterAccountId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared22"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
             },
             "memberCount": {
               "type": "integer",
@@ -19642,7 +19642,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19650,7 +19650,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19658,7 +19658,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19666,7 +19666,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19674,7 +19674,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19682,7 +19682,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19690,7 +19690,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -19744,7 +19744,7 @@ export const operations: readonly OperationEntry[] = [
         "type": "object",
         "properties": {
           "cursor": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspacePageToken"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspacePageToken"
           },
           "limit": {
             "type": "integer",
@@ -19756,7 +19756,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -19781,13 +19781,13 @@ export const operations: readonly OperationEntry[] = [
               "description": "One entry for each workspace on this page.",
               "maxItems": 500,
               "items": {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Workspace"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Workspace"
               }
             },
             "nextCursor": {
               "oneOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspacePageToken"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspacePageToken"
                 },
                 {
                   "type": "null"
@@ -19804,7 +19804,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19812,7 +19812,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19820,7 +19820,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19828,7 +19828,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19836,7 +19836,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -19874,7 +19874,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -19884,7 +19884,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -19918,7 +19918,7 @@ export const operations: readonly OperationEntry[] = [
                   ]
                 },
                 "taskId": {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                 },
                 "body": {
                   "type": "object",
@@ -19955,7 +19955,7 @@ export const operations: readonly OperationEntry[] = [
                     ],
                     "properties": {
                       "result": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskMutation"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskMutation"
                       }
                     }
                   },
@@ -19982,7 +19982,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19990,7 +19990,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -19998,7 +19998,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20006,7 +20006,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20014,7 +20014,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20022,7 +20022,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20030,7 +20030,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20038,7 +20038,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20046,7 +20046,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -20089,7 +20089,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -20145,7 +20145,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20153,7 +20153,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20161,7 +20161,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20169,7 +20169,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20177,7 +20177,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20185,7 +20185,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20193,7 +20193,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20201,7 +20201,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -20252,7 +20252,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpMessage"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpMessage"
         }
       },
       {
@@ -20260,7 +20260,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       },
       {
@@ -20268,7 +20268,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -20276,7 +20276,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared221"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared221"
         }
       },
       {
@@ -20284,7 +20284,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       },
       {
@@ -20292,7 +20292,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       },
       {
@@ -20300,7 +20300,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       },
       {
@@ -20308,7 +20308,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       },
       {
@@ -20316,7 +20316,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       },
       {
@@ -20324,7 +20324,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       },
       {
@@ -20332,7 +20332,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       },
       {
@@ -20340,7 +20340,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       }
     ],
@@ -20380,21 +20380,21 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared201"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared201"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "note": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedNoteReference"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedNoteReference"
           }
         },
         "additionalProperties": false
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -20421,7 +20421,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "text/html",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedDocument"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedDocument"
         }
       },
       {
@@ -20429,7 +20429,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20437,7 +20437,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20445,7 +20445,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20453,7 +20453,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20461,7 +20461,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20469,7 +20469,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -20520,7 +20520,7 @@ export const operations: readonly OperationEntry[] = [
         "type": "object",
         "properties": {
           "tabId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           }
         },
         "additionalProperties": false
@@ -20536,7 +20536,7 @@ export const operations: readonly OperationEntry[] = [
             "pattern": "^[A-Za-z0-9._-]+$"
           },
           "sec-websocket-protocol": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/LiveSyncNoticeProtocol"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/LiveSyncNoticeProtocol"
           }
         },
         "required": [
@@ -20552,7 +20552,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20560,7 +20560,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20568,7 +20568,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20576,7 +20576,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20584,7 +20584,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -20624,7 +20624,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -20634,7 +20634,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -20646,7 +20646,7 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "fileIds": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared222"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared222"
           }
         }
       },
@@ -20673,10 +20673,10 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "fileIds": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared214"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared214"
             },
             "revisionIds": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared214"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared214"
             },
             "contentDigests": {
               "type": "array",
@@ -20685,7 +20685,7 @@ export const operations: readonly OperationEntry[] = [
               }
             },
             "attachmentObjectIds": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared214"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared214"
             },
             "blockingReferences": {
               "type": "array",
@@ -20735,7 +20735,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20743,7 +20743,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20751,7 +20751,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20759,7 +20759,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20767,7 +20767,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20775,7 +20775,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20783,7 +20783,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20791,7 +20791,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20799,7 +20799,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -20834,7 +20834,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -20844,11 +20844,11 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceInvitesInput"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceInvitesInput"
       },
       "bodyMediaType": "application/json"
     },
@@ -20886,7 +20886,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20894,7 +20894,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20902,7 +20902,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20910,7 +20910,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20918,7 +20918,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20926,7 +20926,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20934,7 +20934,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -20942,7 +20942,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -20980,7 +20980,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -20990,7 +20990,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -21003,10 +21003,10 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "fileIds": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared222"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared222"
           }
         }
       },
@@ -21029,13 +21029,13 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "mutationId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
             },
             "purgedFileIds": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared214"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared214"
             },
             "purgedRevisionIds": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared214"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared214"
             },
             "reclaimedBytes": {
               "type": "integer"
@@ -21048,7 +21048,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21056,7 +21056,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21064,7 +21064,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21072,7 +21072,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21080,7 +21080,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21088,7 +21088,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21096,7 +21096,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21104,7 +21104,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21112,7 +21112,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21120,7 +21120,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -21165,7 +21165,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared46"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared46"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -21175,7 +21175,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -21184,10 +21184,10 @@ export const operations: readonly OperationEntry[] = [
         "additionalProperties": false,
         "properties": {
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "deviceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DeviceId"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DeviceId"
           },
           "seenRevision": {
             "type": "integer",
@@ -21209,7 +21209,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskMutation"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskMutation"
         }
       },
       {
@@ -21217,7 +21217,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21225,7 +21225,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21233,7 +21233,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21241,7 +21241,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21249,7 +21249,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21257,7 +21257,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21265,7 +21265,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21273,7 +21273,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21281,7 +21281,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21289,7 +21289,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21297,7 +21297,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -21330,7 +21330,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/InvitationReadInput"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/InvitationReadInput"
       },
       "bodyMediaType": "application/json"
     },
@@ -21368,7 +21368,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21376,7 +21376,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21384,7 +21384,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21392,7 +21392,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21400,7 +21400,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21408,7 +21408,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21416,7 +21416,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -21451,7 +21451,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared224"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared224"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -21461,7 +21461,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -21472,7 +21472,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OperatorAccount"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OperatorAccount"
         }
       },
       {
@@ -21480,7 +21480,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21488,7 +21488,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21496,7 +21496,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21504,7 +21504,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21512,7 +21512,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21520,7 +21520,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -21555,7 +21555,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared224"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared224"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -21565,7 +21565,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -21589,7 +21589,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "memberLimit": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared129"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared129"
             },
             "membersUsed": {
               "type": "integer",
@@ -21619,7 +21619,7 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "accountId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared210"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared210"
                   },
                   "email": {
                     "type": [
@@ -21670,7 +21670,7 @@ export const operations: readonly OperationEntry[] = [
                     "readOnly": true
                   },
                   "workspaceId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared210"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared210"
                   }
                 }
               }
@@ -21683,7 +21683,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21691,7 +21691,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21699,7 +21699,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21707,7 +21707,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21715,7 +21715,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21723,7 +21723,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -21763,7 +21763,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -21795,7 +21795,7 @@ export const operations: readonly OperationEntry[] = [
             "writerEpoch": {
               "anyOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ControlRevision"
                 },
                 {
                   "type": "null"
@@ -21839,7 +21839,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21847,7 +21847,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21855,7 +21855,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21863,7 +21863,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21871,7 +21871,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -21879,7 +21879,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -21923,14 +21923,14 @@ export const operations: readonly OperationEntry[] = [
         "type": "object",
         "properties": {
           "month": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/UsageMonth"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/UsageMonth"
           }
         },
         "additionalProperties": false
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -21955,7 +21955,7 @@ export const operations: readonly OperationEntry[] = [
             "month": {
               "allOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/UsageMonth"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/UsageMonth"
                 }
               ],
               "readOnly": true,
@@ -22007,7 +22007,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22015,7 +22015,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22023,7 +22023,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22031,7 +22031,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22039,7 +22039,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22047,7 +22047,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -22083,11 +22083,11 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/InvitationReadInput"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/InvitationReadInput"
       },
       "bodyMediaType": "application/json"
     },
@@ -22097,7 +22097,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PendingWorkspaceInvite"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PendingWorkspaceInvite"
         }
       },
       {
@@ -22105,7 +22105,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22113,7 +22113,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22121,7 +22121,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22129,7 +22129,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22137,7 +22137,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22145,7 +22145,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22153,7 +22153,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -22195,7 +22195,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared225"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared225"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -22205,7 +22205,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -22236,7 +22236,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22244,7 +22244,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22252,7 +22252,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22260,7 +22260,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22268,7 +22268,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22276,7 +22276,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22284,7 +22284,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -22339,7 +22339,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22347,7 +22347,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22355,7 +22355,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22363,7 +22363,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22371,7 +22371,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22379,7 +22379,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -22416,7 +22416,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared224"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared224"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -22426,7 +22426,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -22459,7 +22459,7 @@ export const operations: readonly OperationEntry[] = [
             "pattern": "^[a-z_]+\\.[a-z_]+$"
           },
           "properties": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared207"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared207"
           }
         }
       },
@@ -22471,7 +22471,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22479,7 +22479,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22487,7 +22487,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22495,7 +22495,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22503,7 +22503,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22511,7 +22511,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22519,7 +22519,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22527,7 +22527,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -22569,7 +22569,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -22612,7 +22612,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "accountId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared117"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared117"
             },
             "email": {
               "type": [
@@ -22631,7 +22631,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22639,7 +22639,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22647,7 +22647,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22655,7 +22655,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22663,7 +22663,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22671,7 +22671,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22679,7 +22679,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22687,7 +22687,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -22729,10 +22729,10 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "invitation": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared223"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared223"
           },
           "password": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared226"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared226"
           },
           "name": {
             "type": "string",
@@ -22743,7 +22743,7 @@ export const operations: readonly OperationEntry[] = [
           "consent": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ConsentInput"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ConsentInput"
               }
             ],
             "description": "The versions of the terms and of the privacy notice that the person accepted. It is required when the installation names both documents (record 0120)."
@@ -22778,7 +22778,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22786,7 +22786,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22794,7 +22794,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22802,7 +22802,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22810,7 +22810,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22818,7 +22818,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22826,7 +22826,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -22834,7 +22834,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -22935,16 +22935,16 @@ export const operations: readonly OperationEntry[] = [
             "writeOnly": true
           },
           "redirect_uris": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared227"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared227"
           },
           "grant_types": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared227"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared227"
           },
           "response_types": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared227"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared227"
           },
           "contacts": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared227"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared227"
           }
         }
       },
@@ -22996,7 +22996,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -23004,7 +23004,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -23012,7 +23012,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -23020,7 +23020,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23028,7 +23028,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -23036,7 +23036,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -23044,7 +23044,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -23052,7 +23052,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -23060,7 +23060,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       }
     ],
@@ -23100,7 +23100,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -23108,7 +23108,7 @@ export const operations: readonly OperationEntry[] = [
         "additionalProperties": false,
         "properties": {
           "id": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "name": {
             "type": "string",
@@ -23169,7 +23169,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/NotificationChannel"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/NotificationChannel"
         }
       },
       {
@@ -23177,7 +23177,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23185,7 +23185,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23193,7 +23193,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23201,7 +23201,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23209,7 +23209,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23217,7 +23217,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23225,7 +23225,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23233,7 +23233,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23241,7 +23241,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -23281,7 +23281,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -23295,7 +23295,7 @@ export const operations: readonly OperationEntry[] = [
           "writerEpoch": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ControlRevision"
               }
             ],
             "description": "The current epoch returned by the claim."
@@ -23320,7 +23320,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23328,7 +23328,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23336,7 +23336,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23344,7 +23344,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23352,7 +23352,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23360,7 +23360,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23368,7 +23368,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23376,7 +23376,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23384,7 +23384,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -23424,7 +23424,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared224"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared224"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -23434,7 +23434,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -23445,7 +23445,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Removed"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Removed"
         }
       },
       {
@@ -23453,7 +23453,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23461,7 +23461,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23469,7 +23469,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23477,7 +23477,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23485,7 +23485,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23493,7 +23493,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23501,7 +23501,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23509,7 +23509,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -23547,7 +23547,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared191"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared191"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -23557,7 +23557,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -23568,7 +23568,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Installation"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Installation"
         }
       },
       {
@@ -23576,7 +23576,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23584,7 +23584,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23592,7 +23592,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23600,7 +23600,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23608,7 +23608,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23616,7 +23616,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23624,7 +23624,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -23667,7 +23667,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -23678,7 +23678,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Installation"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Installation"
         }
       },
       {
@@ -23686,7 +23686,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23694,7 +23694,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23702,7 +23702,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23710,7 +23710,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23718,7 +23718,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23726,7 +23726,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23734,7 +23734,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -23769,7 +23769,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared224"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared224"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -23779,7 +23779,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -23790,7 +23790,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Removed"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Removed"
         }
       },
       {
@@ -23798,7 +23798,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23806,7 +23806,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23814,7 +23814,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23822,7 +23822,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23830,7 +23830,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23838,7 +23838,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23846,7 +23846,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -23889,7 +23889,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -23917,7 +23917,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Removed"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Removed"
         }
       },
       {
@@ -23925,7 +23925,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23933,7 +23933,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23941,7 +23941,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23949,7 +23949,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23957,7 +23957,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23965,7 +23965,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23973,7 +23973,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23981,7 +23981,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -23989,7 +23989,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -24031,7 +24031,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared228"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared228"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -24041,7 +24041,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -24052,7 +24052,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Removed"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Removed"
         }
       },
       {
@@ -24060,7 +24060,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24068,7 +24068,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24076,7 +24076,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24084,7 +24084,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24092,7 +24092,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24100,7 +24100,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24108,7 +24108,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -24153,7 +24153,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared46"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared46"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -24163,7 +24163,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -24172,10 +24172,10 @@ export const operations: readonly OperationEntry[] = [
         "additionalProperties": false,
         "properties": {
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "deviceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DeviceId"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DeviceId"
           },
           "seenRevision": {
             "type": "integer",
@@ -24183,7 +24183,7 @@ export const operations: readonly OperationEntry[] = [
             "maximum": 2147483647
           },
           "completionId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           }
         },
         "required": [
@@ -24201,7 +24201,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskMutation"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskMutation"
         }
       },
       {
@@ -24209,7 +24209,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24217,7 +24217,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24225,7 +24225,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24233,7 +24233,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24241,7 +24241,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24249,7 +24249,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24257,7 +24257,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24265,7 +24265,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24273,7 +24273,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24281,7 +24281,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24289,7 +24289,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -24320,7 +24320,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared201"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared201"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -24330,7 +24330,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -24342,7 +24342,7 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "reason": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ReportReason"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ReportReason"
           },
           "note": {
             "type": "string",
@@ -24360,7 +24360,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "text/html",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedDocument"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedDocument"
         }
       },
       {
@@ -24368,7 +24368,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24376,7 +24376,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24384,7 +24384,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24392,7 +24392,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24400,7 +24400,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24408,7 +24408,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -24465,7 +24465,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AuthOutcome"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AuthOutcome"
         }
       },
       {
@@ -24473,7 +24473,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24481,7 +24481,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24489,7 +24489,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24497,7 +24497,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24505,7 +24505,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24513,7 +24513,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24521,7 +24521,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24529,7 +24529,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24537,7 +24537,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -24580,7 +24580,7 @@ export const operations: readonly OperationEntry[] = [
           "newPassword": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Password"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Password"
               }
             ],
             "description": "New password of the account."
@@ -24601,7 +24601,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AuthOutcome"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AuthOutcome"
         }
       },
       {
@@ -24609,7 +24609,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24617,7 +24617,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24625,7 +24625,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24633,7 +24633,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24641,7 +24641,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24649,7 +24649,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24657,7 +24657,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24665,7 +24665,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24673,7 +24673,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -24718,7 +24718,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared95"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared95"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -24728,7 +24728,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -24742,10 +24742,10 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "deviceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DeviceId"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DeviceId"
           },
           "clientTime": {
             "type": "string",
@@ -24755,12 +24755,12 @@ export const operations: readonly OperationEntry[] = [
             "description": "Time of the request. If absent, the server uses its current time."
           },
           "revisionId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "expectedHead": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
               }
             ],
             "description": "The tombstone the caller saw. If absent, the server uses the current tombstone."
@@ -24775,7 +24775,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FileChange"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FileChange"
         }
       },
       {
@@ -24783,7 +24783,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24791,7 +24791,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24799,7 +24799,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24807,7 +24807,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24815,7 +24815,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24823,7 +24823,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24831,7 +24831,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24839,7 +24839,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24847,7 +24847,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24855,7 +24855,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24863,7 +24863,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24871,7 +24871,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -24879,7 +24879,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -24924,7 +24924,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared95"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared95"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -24934,7 +24934,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -24950,10 +24950,10 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "deviceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DeviceId"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DeviceId"
           },
           "clientTime": {
             "type": "string",
@@ -24962,19 +24962,19 @@ export const operations: readonly OperationEntry[] = [
             "maxLength": 64
           },
           "targetRevisionId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "expectedHead": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared22"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
           },
           "revisionId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "path": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
           },
           "message": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/CheckpointMessage"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/CheckpointMessage"
           }
         }
       },
@@ -24986,7 +24986,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AcceptedChangeset"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AcceptedChangeset"
         }
       },
       {
@@ -24994,7 +24994,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25002,7 +25002,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25010,7 +25010,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25018,7 +25018,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25026,7 +25026,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25034,7 +25034,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25042,7 +25042,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25050,7 +25050,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25058,7 +25058,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25066,7 +25066,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25074,7 +25074,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25082,7 +25082,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25090,7 +25090,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -25135,7 +25135,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared46"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared46"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -25145,7 +25145,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -25154,10 +25154,10 @@ export const operations: readonly OperationEntry[] = [
         "additionalProperties": false,
         "properties": {
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "deviceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DeviceId"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DeviceId"
           },
           "seenRevision": {
             "type": "integer",
@@ -25183,7 +25183,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskMutation"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskMutation"
         }
       },
       {
@@ -25191,7 +25191,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25199,7 +25199,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25207,7 +25207,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25215,7 +25215,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25223,7 +25223,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25231,7 +25231,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25239,7 +25239,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25247,7 +25247,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25255,7 +25255,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25263,7 +25263,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25271,7 +25271,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -25312,7 +25312,7 @@ export const operations: readonly OperationEntry[] = [
         "type": "object",
         "properties": {
           "keyId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           }
         },
         "required": [
@@ -25328,7 +25328,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -25339,7 +25339,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Removed"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Removed"
         }
       },
       {
@@ -25347,7 +25347,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25355,7 +25355,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25363,7 +25363,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25371,7 +25371,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25379,7 +25379,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25387,7 +25387,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -25446,7 +25446,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -25457,7 +25457,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Removed"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Removed"
         }
       },
       {
@@ -25465,7 +25465,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25473,7 +25473,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25481,7 +25481,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25489,7 +25489,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25497,7 +25497,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25505,7 +25505,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -25543,7 +25543,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared15"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared15"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -25553,7 +25553,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -25564,7 +25564,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Removed"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Removed"
         }
       },
       {
@@ -25572,7 +25572,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25580,7 +25580,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25588,7 +25588,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25596,7 +25596,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25604,7 +25604,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25612,7 +25612,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25620,7 +25620,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -25706,7 +25706,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -25714,7 +25714,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -25722,7 +25722,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -25730,7 +25730,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25738,7 +25738,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -25746,7 +25746,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -25754,7 +25754,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -25762,7 +25762,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -25770,7 +25770,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       }
     ],
@@ -25812,7 +25812,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -25844,7 +25844,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25852,7 +25852,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25860,7 +25860,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25868,7 +25868,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25876,7 +25876,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -25924,10 +25924,10 @@ export const operations: readonly OperationEntry[] = [
         "type": "object",
         "properties": {
           "workspaceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "publicationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           }
         },
         "required": [
@@ -25944,7 +25944,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -25955,7 +25955,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Removed"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Removed"
         }
       },
       {
@@ -25963,7 +25963,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25971,7 +25971,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25979,7 +25979,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25987,7 +25987,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -25995,7 +25995,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26003,7 +26003,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26011,7 +26011,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -26071,7 +26071,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -26082,7 +26082,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Removed"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Removed"
         }
       },
       {
@@ -26090,7 +26090,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26098,7 +26098,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26106,7 +26106,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26114,7 +26114,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26122,7 +26122,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26130,7 +26130,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -26172,7 +26172,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared225"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared225"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -26182,7 +26182,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -26193,7 +26193,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Removed"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Removed"
         }
       },
       {
@@ -26201,7 +26201,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26209,7 +26209,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26217,7 +26217,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26225,7 +26225,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26233,7 +26233,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26241,7 +26241,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26249,7 +26249,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -26301,7 +26301,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -26325,7 +26325,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -26359,13 +26359,13 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "fileId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared210"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared210"
                   },
                   "path": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared211"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared211"
                   },
                   "revisionId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared210"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared210"
                   },
                   "excerpt": {
                     "type": "array",
@@ -26404,7 +26404,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26412,7 +26412,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26420,7 +26420,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26428,7 +26428,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26436,7 +26436,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26444,7 +26444,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26452,7 +26452,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -26495,7 +26495,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -26533,7 +26533,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26541,7 +26541,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26549,7 +26549,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26557,7 +26557,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26565,7 +26565,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26573,7 +26573,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26581,7 +26581,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -26636,10 +26636,10 @@ export const operations: readonly OperationEntry[] = [
         "type": "object",
         "properties": {
           "workspaceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "importId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "partNumber": {
             "type": "integer",
@@ -26662,7 +26662,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -26704,7 +26704,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26712,7 +26712,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26720,7 +26720,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26728,7 +26728,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26736,7 +26736,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26744,7 +26744,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26752,7 +26752,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26760,7 +26760,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26768,7 +26768,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26776,7 +26776,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -26784,7 +26784,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -26828,7 +26828,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpMessage"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpMessage"
       },
       "bodyMediaType": "application/json"
     },
@@ -26838,7 +26838,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpMessage"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpMessage"
         }
       },
       {
@@ -26846,7 +26846,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       },
       {
@@ -26854,7 +26854,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
         }
       },
       {
@@ -26862,7 +26862,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared221"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared221"
         }
       },
       {
@@ -26870,7 +26870,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       },
       {
@@ -26878,7 +26878,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       },
       {
@@ -26886,7 +26886,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       },
       {
@@ -26894,7 +26894,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       },
       {
@@ -26902,7 +26902,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       },
       {
@@ -26910,7 +26910,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       },
       {
@@ -26918,7 +26918,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       },
       {
@@ -26926,7 +26926,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/McpError"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/McpError"
         }
       }
     ],
@@ -26963,7 +26963,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared224"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared224"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -26973,11 +26973,11 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountControlsInput"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountControlsInput"
       },
       "bodyMediaType": "application/json"
     },
@@ -26987,7 +26987,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OperatorAccount"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OperatorAccount"
         }
       },
       {
@@ -26995,7 +26995,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27003,7 +27003,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27011,7 +27011,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27019,7 +27019,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27027,7 +27027,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27035,7 +27035,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27043,7 +27043,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27051,7 +27051,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27059,7 +27059,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27067,7 +27067,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -27102,7 +27102,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared224"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared224"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -27112,7 +27112,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -27126,23 +27126,23 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "sourceRevision": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ControlRevision"
           },
           "writerEpoch": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ControlRevision"
               }
             ],
             "description": "The current operator writer epoch. Omit only while the fence is inactive."
           },
           "plan": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/HostedPlan"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/HostedPlan"
           },
           "controls": {
             "anyOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountControlsInput"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountControlsInput"
               },
               {
                 "type": "object",
@@ -27152,7 +27152,7 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "revision": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ControlRevision"
                   }
                 }
               }
@@ -27168,7 +27168,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OperatorAccount"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OperatorAccount"
         }
       },
       {
@@ -27176,7 +27176,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27184,7 +27184,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27192,7 +27192,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27200,7 +27200,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27208,7 +27208,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27216,7 +27216,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27224,7 +27224,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27232,7 +27232,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27240,7 +27240,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27248,7 +27248,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -27350,7 +27350,7 @@ export const operations: readonly OperationEntry[] = [
               "maxLength": 16384
             },
             "user": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AuthUser"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AuthUser"
             }
           }
         }
@@ -27360,7 +27360,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27368,7 +27368,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27376,7 +27376,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27384,7 +27384,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27392,7 +27392,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27400,7 +27400,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27408,7 +27408,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27416,7 +27416,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27424,7 +27424,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -27490,7 +27490,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27498,7 +27498,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27506,7 +27506,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27514,7 +27514,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27522,7 +27522,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27530,7 +27530,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27538,7 +27538,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27546,7 +27546,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27554,7 +27554,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -27609,7 +27609,7 @@ export const operations: readonly OperationEntry[] = [
             "description": "The address of the new account. A link goes to it."
           },
           "password": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared226"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared226"
           },
           "name": {
             "type": "string",
@@ -27657,7 +27657,7 @@ export const operations: readonly OperationEntry[] = [
           "consent": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ConsentInput"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ConsentInput"
               }
             ],
             "description": "The versions of the legal documents that the person accepts. It is required when the installation names its documents (record 0120)."
@@ -27693,7 +27693,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27701,7 +27701,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27709,7 +27709,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27717,7 +27717,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27725,7 +27725,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27733,7 +27733,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27741,7 +27741,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27749,7 +27749,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -27787,7 +27787,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -27797,7 +27797,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -27886,7 +27886,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27894,7 +27894,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27902,7 +27902,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27910,7 +27910,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27918,7 +27918,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27926,7 +27926,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27934,7 +27934,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27942,7 +27942,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27950,7 +27950,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27958,7 +27958,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -27966,7 +27966,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -28004,7 +28004,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -28014,7 +28014,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -28052,7 +28052,7 @@ export const operations: readonly OperationEntry[] = [
             "importId": {
               "allOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                 }
               ],
               "description": "The identifier that each part and the completion name."
@@ -28070,7 +28070,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28078,7 +28078,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28086,7 +28086,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28094,7 +28094,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28102,7 +28102,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28110,7 +28110,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28118,7 +28118,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28126,7 +28126,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28134,7 +28134,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28142,7 +28142,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28150,7 +28150,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -28188,7 +28188,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared114"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared114"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -28198,7 +28198,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": null,
       "bodyMediaType": null
@@ -28209,7 +28209,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Removed"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Removed"
         }
       },
       {
@@ -28217,7 +28217,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28225,7 +28225,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28233,7 +28233,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28241,7 +28241,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28249,7 +28249,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28257,7 +28257,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28265,7 +28265,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -28305,7 +28305,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -28315,7 +28315,7 @@ export const operations: readonly OperationEntry[] = [
             "additionalProperties": false,
             "properties": {
               "channelId": {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
               },
               "fields": {
                 "type": "object",
@@ -28334,7 +28334,7 @@ export const operations: readonly OperationEntry[] = [
             ]
           },
           {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/CreateNotificationChannelInput"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/CreateNotificationChannelInput"
           }
         ]
       },
@@ -28368,7 +28368,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28376,7 +28376,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28384,7 +28384,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28392,7 +28392,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28400,7 +28400,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28408,7 +28408,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28416,7 +28416,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28424,7 +28424,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28432,7 +28432,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -28477,7 +28477,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared46"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared46"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -28487,7 +28487,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -28496,10 +28496,10 @@ export const operations: readonly OperationEntry[] = [
         "additionalProperties": false,
         "properties": {
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "deviceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DeviceId"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DeviceId"
           },
           "seenRevision": {
             "type": "integer",
@@ -28511,7 +28511,7 @@ export const operations: readonly OperationEntry[] = [
             "description": "Refuse the change if the current revision differs from seenRevision."
           },
           "trashToken": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           }
         },
         "required": [
@@ -28529,7 +28529,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskMutation"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskMutation"
         }
       },
       {
@@ -28537,7 +28537,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28545,7 +28545,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28553,7 +28553,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28561,7 +28561,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28569,7 +28569,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28577,7 +28577,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28585,7 +28585,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28593,7 +28593,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28601,7 +28601,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28609,7 +28609,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28617,7 +28617,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -28648,7 +28648,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared201"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared201"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -28658,7 +28658,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -28722,7 +28722,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28730,7 +28730,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedRefusal"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedRefusal"
         }
       },
       {
@@ -28738,7 +28738,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28746,7 +28746,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28754,7 +28754,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28762,7 +28762,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28770,7 +28770,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -28808,7 +28808,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared224"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared224"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -28818,7 +28818,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -28830,7 +28830,7 @@ export const operations: readonly OperationEntry[] = [
           "installationRole": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/InstallationRole"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/InstallationRole"
               }
             ],
             "description": "The new role of the account in the installation."
@@ -28838,7 +28838,7 @@ export const operations: readonly OperationEntry[] = [
           "state": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountState"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountState"
               }
             ],
             "description": "The new state. A disabled account loses every session and gets no new one."
@@ -28852,7 +28852,7 @@ export const operations: readonly OperationEntry[] = [
           "controls": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountControlsInput"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountControlsInput"
               }
             ],
             "description": "A change of the controls, with the revision that the administrator read (record 0189). It cannot name a storage limit together with limitBytes."
@@ -28867,7 +28867,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountSummary"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountSummary"
         }
       },
       {
@@ -28875,7 +28875,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28883,7 +28883,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28891,7 +28891,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28899,7 +28899,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28907,7 +28907,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28915,7 +28915,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28923,7 +28923,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28931,7 +28931,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28939,7 +28939,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -28947,7 +28947,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -28985,7 +28985,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -28995,7 +28995,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -29012,7 +29012,7 @@ export const operations: readonly OperationEntry[] = [
           "templateFileId": {
             "oneOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
               },
               {
                 "type": "null"
@@ -29045,7 +29045,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DailyNoteSettings"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DailyNoteSettings"
         }
       },
       {
@@ -29053,7 +29053,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29061,7 +29061,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29069,7 +29069,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29077,7 +29077,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29085,7 +29085,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29093,7 +29093,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29101,7 +29101,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29109,7 +29109,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29117,7 +29117,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29125,7 +29125,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -29177,7 +29177,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared95"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared95"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -29187,7 +29187,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared96"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared96"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -29201,18 +29201,18 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "revisionId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared116"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared116"
           },
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared97"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared97"
           },
           "deviceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared77"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared77"
           },
           "path": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
               }
             ],
             "description": "New path of the file. The path of the expected head is kept when this member is absent."
@@ -29220,13 +29220,13 @@ export const operations: readonly OperationEntry[] = [
           "document": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentSave"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentSave"
               }
             ],
             "description": "The document work of this save. The text of the expected head is kept when this member is absent, which is how a plain rename is written."
           },
           "message": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared26"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared26"
           }
         }
       },
@@ -29238,7 +29238,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FileChange"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FileChange"
         }
       },
       {
@@ -29246,7 +29246,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29254,7 +29254,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29262,7 +29262,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29270,7 +29270,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29278,7 +29278,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29286,7 +29286,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29294,7 +29294,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29302,7 +29302,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29310,7 +29310,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29318,7 +29318,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29326,7 +29326,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29334,7 +29334,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29342,7 +29342,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29350,7 +29350,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -29393,7 +29393,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -29407,7 +29407,7 @@ export const operations: readonly OperationEntry[] = [
           "registrationPolicy": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/RegistrationPolicy"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/RegistrationPolicy"
               }
             ],
             "description": "Who can make an account. The server refuses open until the installation has every part that open registration needs."
@@ -29422,7 +29422,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Installation"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Installation"
         }
       },
       {
@@ -29430,7 +29430,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29438,7 +29438,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29446,7 +29446,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29454,7 +29454,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29462,7 +29462,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29470,7 +29470,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29478,7 +29478,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29486,7 +29486,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29494,7 +29494,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29502,7 +29502,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -29540,7 +29540,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared191"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared191"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -29550,7 +29550,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -29563,7 +29563,7 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "kind": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/LegalDocumentKind"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/LegalDocumentKind"
           },
           "text": {
             "type": "string",
@@ -29593,7 +29593,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Installation"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Installation"
         }
       },
       {
@@ -29601,7 +29601,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29609,7 +29609,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29617,7 +29617,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29625,7 +29625,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29633,7 +29633,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29641,7 +29641,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29649,7 +29649,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29657,7 +29657,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29665,7 +29665,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29673,7 +29673,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -29716,7 +29716,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -29743,7 +29743,7 @@ export const operations: readonly OperationEntry[] = [
             "maximum": 65535
           },
           "security": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/MailSecurity"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/MailSecurity"
           },
           "username": {
             "type": "string",
@@ -29774,7 +29774,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Installation"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Installation"
         }
       },
       {
@@ -29782,7 +29782,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29790,7 +29790,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29798,7 +29798,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29806,7 +29806,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29814,7 +29814,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29822,7 +29822,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29830,7 +29830,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29838,7 +29838,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29846,7 +29846,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -29881,7 +29881,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared98"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared98"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -29891,7 +29891,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -29965,7 +29965,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/NotificationChannel"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/NotificationChannel"
         }
       },
       {
@@ -29973,7 +29973,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29981,7 +29981,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29989,7 +29989,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -29997,7 +29997,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30005,7 +30005,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30013,7 +30013,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30021,7 +30021,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30029,7 +30029,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30037,7 +30037,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -30080,7 +30080,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -30092,7 +30092,7 @@ export const operations: readonly OperationEntry[] = [
           "appearance": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Appearance"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Appearance"
               }
             ],
             "description": "The appearance choice to store."
@@ -30100,7 +30100,7 @@ export const operations: readonly OperationEntry[] = [
           "themeFamily": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeFamily"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeFamily"
               }
             ],
             "description": "The theme family to store."
@@ -30116,7 +30116,7 @@ export const operations: readonly OperationEntry[] = [
           "startView": {
             "allOf": [
               {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/StartView"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/StartView"
               }
             ],
             "description": "The start view to store."
@@ -30138,7 +30138,7 @@ export const operations: readonly OperationEntry[] = [
                     "type": "boolean"
                   },
                   "showTaskName": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared111"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared111"
                   },
                   "allWorkspaces": {
                     "type": "boolean"
@@ -30150,19 +30150,19 @@ export const operations: readonly OperationEntry[] = [
                     "additionalProperties": false,
                     "properties": {
                       "inbox": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared112"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared112"
                       },
                       "today": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskListSort"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskListSort"
                       },
                       "upcoming": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskListSort"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskListSort"
                       },
                       "assigned-to-me": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskListSort"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskListSort"
                       },
                       "assigned-to-others": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskListSort"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskListSort"
                       }
                     }
                   },
@@ -30215,7 +30215,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Preferences"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Preferences"
         }
       },
       {
@@ -30223,7 +30223,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30231,7 +30231,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30239,7 +30239,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30247,7 +30247,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30255,7 +30255,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30263,7 +30263,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30271,7 +30271,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30279,7 +30279,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -30322,7 +30322,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -30372,7 +30372,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30380,7 +30380,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30388,7 +30388,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30396,7 +30396,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30404,7 +30404,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30412,7 +30412,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30420,7 +30420,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30428,7 +30428,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -30473,7 +30473,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared46"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared46"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -30483,7 +30483,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -30492,10 +30492,10 @@ export const operations: readonly OperationEntry[] = [
         "additionalProperties": false,
         "properties": {
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "deviceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DeviceId"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DeviceId"
           },
           "seenRevision": {
             "type": "integer",
@@ -30533,7 +30533,7 @@ export const operations: readonly OperationEntry[] = [
                         "maxLength": 10000
                       },
                       "due": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared48"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared48"
                       },
                       "priority": {
                         "type": "integer",
@@ -30545,10 +30545,10 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "assigneeId": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared22"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
                       },
                       "repeat": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared49"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared49"
                       },
                       "source": {
                         "description": "Change source fields. Null clears the source or the named field.",
@@ -30586,7 +30586,7 @@ export const operations: readonly OperationEntry[] = [
                     "minProperties": 1
                   },
                   "nextOccurrenceId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                   }
                 },
                 "required": [
@@ -30606,7 +30606,7 @@ export const operations: readonly OperationEntry[] = [
                     ]
                   },
                   "reminder": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskReminder"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskReminder"
                   }
                 },
                 "required": [
@@ -30623,7 +30623,7 @@ export const operations: readonly OperationEntry[] = [
                     "const": "setReminder"
                   },
                   "id": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                   },
                   "reminder": {
                     "description": "A reminder for the current occurrence. The server assigns its ID.",
@@ -30702,7 +30702,7 @@ export const operations: readonly OperationEntry[] = [
                     ]
                   },
                   "id": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                   }
                 },
                 "required": [
@@ -30727,7 +30727,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskMutation"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskMutation"
         }
       },
       {
@@ -30735,7 +30735,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30743,7 +30743,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30751,7 +30751,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30759,7 +30759,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30767,7 +30767,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30775,7 +30775,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30783,7 +30783,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30791,7 +30791,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30799,7 +30799,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30807,7 +30807,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30815,7 +30815,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -30853,7 +30853,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -30863,7 +30863,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -30890,7 +30890,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TemplateSettings"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TemplateSettings"
         }
       },
       {
@@ -30898,7 +30898,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30906,7 +30906,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30914,7 +30914,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30922,7 +30922,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30930,7 +30930,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30938,7 +30938,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30946,7 +30946,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30954,7 +30954,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30962,7 +30962,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -30970,7 +30970,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -31008,7 +31008,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -31018,11 +31018,11 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceNameInput"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceNameInput"
       },
       "bodyMediaType": "application/json"
     },
@@ -31032,7 +31032,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Workspace"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Workspace"
         }
       },
       {
@@ -31040,7 +31040,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31048,7 +31048,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31056,7 +31056,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31064,7 +31064,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31072,7 +31072,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31080,7 +31080,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31088,7 +31088,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31096,7 +31096,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31104,7 +31104,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -31142,7 +31142,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -31152,11 +31152,11 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceIcon"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceIcon"
       },
       "bodyMediaType": "application/json"
     },
@@ -31166,7 +31166,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Workspace"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Workspace"
         }
       },
       {
@@ -31174,7 +31174,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31182,7 +31182,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31190,7 +31190,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31198,7 +31198,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31206,7 +31206,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31214,7 +31214,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31222,7 +31222,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31230,7 +31230,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31238,7 +31238,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -31280,7 +31280,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared228"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared228"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -31290,7 +31290,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -31302,7 +31302,7 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "role": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceInviteRole"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceInviteRole"
           }
         }
       },
@@ -31314,7 +31314,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceMember"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceMember"
         }
       },
       {
@@ -31322,7 +31322,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31330,7 +31330,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31338,7 +31338,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31346,7 +31346,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31354,7 +31354,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31362,7 +31362,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31370,7 +31370,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31378,7 +31378,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31386,7 +31386,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -31424,7 +31424,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared21"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -31434,7 +31434,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -31475,7 +31475,7 @@ export const operations: readonly OperationEntry[] = [
             "objectId": {
               "allOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                 }
               ],
               "description": "Unique identifier of the uploaded attachment object."
@@ -31483,7 +31483,7 @@ export const operations: readonly OperationEntry[] = [
             "digest": {
               "allOf": [
                 {
-                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ContentDigest"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ContentDigest"
                 }
               ],
               "description": "SHA-256 digest of the validated image bytes."
@@ -31521,7 +31521,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31529,7 +31529,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31537,7 +31537,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31545,7 +31545,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31553,7 +31553,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31561,7 +31561,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31569,7 +31569,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31577,7 +31577,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31585,7 +31585,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31593,7 +31593,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31601,7 +31601,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31609,7 +31609,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -31704,7 +31704,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31712,7 +31712,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31720,7 +31720,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31728,7 +31728,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31736,7 +31736,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31744,7 +31744,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31752,7 +31752,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {
@@ -31760,7 +31760,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       }
     ],
@@ -31843,10 +31843,10 @@ export const channels: readonly ChannelEntry[] = [
               "const": "changed"
             },
             "generation": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SyncNoticeGeneration"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SyncNoticeGeneration"
             },
             "workspaceId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
             }
           }
         }
@@ -31873,16 +31873,16 @@ export const channels: readonly ChannelEntry[] = [
               "const": "joinNote"
             },
             "roomId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
             },
             "workspaceId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
             },
             "fileId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
             },
             "epoch": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentEpoch"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentEpoch"
             },
             "clientId": {
               "type": "integer",
@@ -31910,7 +31910,7 @@ export const channels: readonly ChannelEntry[] = [
               "const": "leaveNote"
             },
             "roomId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
             }
           }
         }
@@ -31934,7 +31934,7 @@ export const channels: readonly ChannelEntry[] = [
               "const": "noteAccess"
             },
             "roomId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
             },
             "access": {
               "type": "string",
@@ -31968,7 +31968,7 @@ export const channels: readonly ChannelEntry[] = [
               "const": "noteAwareness"
             },
             "roomId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
             },
             "payload": {
               "type": "string",
@@ -31999,13 +31999,13 @@ export const channels: readonly ChannelEntry[] = [
               "const": "noteJoined"
             },
             "roomId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
             },
             "epoch": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentEpoch"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentEpoch"
             },
             "role": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Role"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Role"
             },
             "colorSlot": {
               "description": "The joining member's color slot in this workspace.",
@@ -32035,7 +32035,7 @@ export const channels: readonly ChannelEntry[] = [
               "const": "noteStopped"
             },
             "roomId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
             },
             "reason": {
               "type": "string",
@@ -32072,7 +32072,7 @@ export const channels: readonly ChannelEntry[] = [
               "const": "noteSync"
             },
             "roomId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
             },
             "sequence": {
               "description": "Advances for each sync delivery to this joined working copy.",
@@ -32107,7 +32107,7 @@ export const channels: readonly ChannelEntry[] = [
               "const": "ready"
             },
             "accountId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
             },
             "liveNotes": {
               "type": "boolean",
@@ -32134,7 +32134,7 @@ export const channels: readonly ChannelEntry[] = [
               "const": "reconcile"
             },
             "generation": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SyncNoticeGeneration"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SyncNoticeGeneration"
             }
           }
         }
@@ -32158,7 +32158,7 @@ export const channels: readonly ChannelEntry[] = [
               "const": "refused"
             },
             "generation": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SyncNoticeGeneration"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SyncNoticeGeneration"
             },
             "reason": {
               "type": "string",
@@ -32189,7 +32189,7 @@ export const channels: readonly ChannelEntry[] = [
               "const": "sendNoteAwareness"
             },
             "roomId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
             },
             "payload": {
               "type": "string",
@@ -32219,7 +32219,7 @@ export const channels: readonly ChannelEntry[] = [
               "const": "sendNoteSync"
             },
             "roomId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
             },
             "payload": {
               "description": "Base64 encoding of one y-protocols sync message of at most 64 KiB.",
@@ -32280,7 +32280,7 @@ export const channels: readonly ChannelEntry[] = [
               "const": "subscribe"
             },
             "generation": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SyncNoticeGeneration"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SyncNoticeGeneration"
             },
             "workspaceIds": {
               "type": "array",
@@ -32288,7 +32288,7 @@ export const channels: readonly ChannelEntry[] = [
               "maxItems": 1000,
               "uniqueItems": true,
               "items": {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
               }
             }
           }
@@ -32312,7 +32312,7 @@ export const channels: readonly ChannelEntry[] = [
               "const": "subscribed"
             },
             "generation": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SyncNoticeGeneration"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SyncNoticeGeneration"
             }
           }
         }
@@ -32336,13 +32336,13 @@ export const channels: readonly ChannelEntry[] = [
               "const": "watchWorkspacePresence"
             },
             "generation": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SyncNoticeGeneration"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SyncNoticeGeneration"
             },
             "workspaceIds": {
               "type": "array",
               "maxItems": 16,
               "items": {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
               }
             }
           }
@@ -32368,10 +32368,10 @@ export const channels: readonly ChannelEntry[] = [
               "const": "workspacePresence"
             },
             "generation": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SyncNoticeGeneration"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SyncNoticeGeneration"
             },
             "workspaceId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
             },
             "notes": {
               "type": "array",
@@ -32386,7 +32386,7 @@ export const channels: readonly ChannelEntry[] = [
                 ],
                 "properties": {
                   "fileId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
                   },
                   "accountCount": {
                     "type": "integer",
