@@ -25,7 +25,7 @@ await test('the notice monitor answers with status only and reports metrics to t
     ...healthy,
     acceptedWithoutReceipt: 5,
     monitoredReceipts: 6,
-    monitoredReceiptGaps: 1,
+    monitoredReceiptGaps: 3,
   };
   const reported: unknown[] = [];
   const stop = startNotificationHealth(
@@ -55,7 +55,48 @@ await test('the notice monitor answers with status only and reports metrics to t
     }),
     true,
   );
-  assert.equal(reminderDeliveryHealthy({ ...healthy, lateReceipts: 1 }), false);
+  assert.equal(
+    reminderDeliveryHealthy({
+      ...healthy,
+      monitoredReceipts: 6,
+      monitoredReceiptGaps: 2,
+    }),
+    true,
+  );
+  assert.equal(
+    reminderDeliveryHealthy({
+      ...healthy,
+      monitoredReceipts: 7,
+      monitoredReceiptGaps: 3,
+    }),
+    true,
+  );
+  assert.equal(
+    reminderDeliveryHealthy({
+      ...healthy,
+      monitoredReceipts: 6,
+      monitoredReceiptGaps: 3,
+    }),
+    false,
+  );
+  assert.equal(
+    reminderDeliveryHealthy({
+      ...healthy,
+      monitoredReceipts: 10,
+      lateReceipts: 4,
+    }),
+    true,
+  );
+  assert.equal(
+    reminderDeliveryHealthy({
+      ...healthy,
+      monitoredReceipts: 6,
+      lateReceipts: 3,
+    }),
+    false,
+  );
+  assert.equal(reminderDeliveryHealthy({ ...healthy, lateReceipts: 3 }), false);
+  assert.equal(reminderDeliveryHealthy({ ...healthy, lateReceipts: 2 }), true);
   assert.equal(reminderDeliveryHealthy({ ...healthy, deadLetters: 1 }), false);
   assert.equal(
     reminderDeliveryHealthy({ ...healthy, failedAttempts: 3 }),
@@ -64,5 +105,40 @@ await test('the notice monitor answers with status only and reports metrics to t
   assert.equal(
     reminderDeliveryHealthy({ ...healthy, maxDispatchLagSeconds: 121 }),
     false,
+  );
+});
+
+await test('one unconfirmed push of one device keeps the monitor healthy', async (t) => {
+  const app = fastify();
+  const stop = startNotificationHealth(
+    app,
+    async () => ({
+      ...healthy,
+      acceptedWithoutReceipt: 1,
+      monitoredReceipts: 1,
+      monitoredReceiptGaps: 1,
+      receiptResends: 1,
+      maxDispatchLagSeconds: 9,
+    }),
+    () => {},
+  );
+  t.after(async () => {
+    await stop();
+    await app.close();
+  });
+  await setImmediate();
+  const response = await app.inject({
+    method: 'GET',
+    url: '/health/reminders',
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body, 'ok');
+  assert.equal(
+    reminderDeliveryHealthy({
+      ...healthy,
+      monitoredReceipts: 1,
+      lateReceipts: 1,
+    }),
+    true,
   );
 });

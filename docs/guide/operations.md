@@ -128,7 +128,11 @@ get the link when the app has mail. Treat the link as a password.
 
 `GET /ready` checks the settings, the database, the storage and the database
 version. The container health check uses it. `GET /health` reports that the
-process runs. `GET /health/reminders` answers 503 when reminders are late.
+process runs. `GET /health/reminders` answers 503 when reminders are late or
+fail. A delivery receipt that a device does not send, or sends late, does not
+count alone, because the device can be offline. It answers 503 for receipts
+only when at least 3 pushes of the last hour, and at least half of the
+monitored pushes, have no receipt or a late receipt.
 
 ```bash
 curl http://localhost:3000/ready
