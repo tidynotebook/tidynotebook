@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { poolSizes, queryDeadlineMs, writeDeadlineMs } from './pool.ts';
+import {
+  poolSizes,
+  processConnectionLimit,
+  queryDeadlineMs,
+  writeDeadlineMs,
+} from './pool.ts';
 
-await test('all serving pools fit the documented 44-connection budget', () => {
+await test('all serving pools fit the documented 33-connection budget', () => {
   const total = Object.values(poolSizes).reduce((sum, size) => sum + size, 0);
-  assert.equal(total, 44);
+  assert.equal(total, 33);
+  assert.equal(processConnectionLimit, total);
 });
 
 await test('a COMMIT or a write with no deadline cleanup gets the write deadline', () => {
