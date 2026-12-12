@@ -1,6 +1,18 @@
 import type { NotificationHealth } from '@tidynotebook/core';
 import type { FastifyInstance } from 'fastify';
 
+/**
+ * A receipt depends on the recipient's device, which can be offline or
+ * asleep. Only a failure of many monitored pushes at once is a server fault.
+ */
+const systemicReceiptMinimum = 3;
+
+function systemicReceiptFailure(count: number, monitored: number): boolean {
+  return (
+    count >= systemicReceiptMinimum && count * 2 >= Math.max(monitored, count)
+  );
+}
+
 export function reminderDeliveryHealthy(health: NotificationHealth): boolean {
   return (
     health.overdueSchedules === 0 &&
@@ -9,8 +21,11 @@ export function reminderDeliveryHealthy(health: NotificationHealth): boolean {
     health.deadLetters === 0 &&
     health.failedAttempts < 3 &&
     health.maxDispatchLagSeconds <= 120 &&
-    health.monitoredReceiptGaps === 0 &&
-    health.lateReceipts === 0
+    !systemicReceiptFailure(
+      health.monitoredReceiptGaps,
+      health.monitoredReceipts,
+    ) &&
+    !systemicReceiptFailure(health.lateReceipts, health.monitoredReceipts)
   );
 }
 

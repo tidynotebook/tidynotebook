@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- `GET /health/reminders` no longer answers 503 for one push whose device sends no delivery receipt, or a late one. A single offline device kept the monitor at 503 for up to one hour. The route now answers 503 for receipts only on a systemic failure: at least 3 receipt gaps (or late receipts) in the last hour, and at least half of the monitored pushes. The other checks do not change.
+
 ## 0.38.28 - 2026-12-12
 
 ### Changed
