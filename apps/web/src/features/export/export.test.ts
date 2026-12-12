@@ -211,7 +211,9 @@ for (const [step, closed] of [
         ? importAll(workspaceId, new File(['ab'], 'archive.zip'))
         : resumeImport(workspaceId, importId),
       (error) =>
-        error instanceof Error && !(error instanceof ResumableImportError),
+        error instanceof Error &&
+        !(error instanceof ResumableImportError) &&
+        !(error instanceof ImportCancellationPendingError),
     );
     assert.equal(deletes.length, 2);
     assert.ok(deletes[0]?.endsWith(`/imports/${importId}`));
@@ -277,6 +279,7 @@ await test('a refused upload tells the user to sign in when cancellation returns
   const workspaceId = '10000000-0000-4000-8000-000000000000';
   const importId = '20000000-0000-4000-8000-000000000000';
   let signedIn = false;
+  const deletes: string[] = [];
   t.mock.method(globalThis, 'fetch', async (request: Request) => {
     if (request.method === 'POST')
       return Response.json({ importId, partBytes: 1 }, { status: 201 });
@@ -292,6 +295,7 @@ await test('a refused upload tells the user to sign in when cancellation returns
         { status: 413 },
       );
     assert.equal(request.method, 'DELETE');
+    deletes.push(request.url);
     return signedIn
       ? Response.json({ removed: true })
       : Response.json(
@@ -319,8 +323,11 @@ await test('a refused upload tells the user to sign in when cancellation returns
     failure.cause.message,
     importRefusalMessage({ code: 'payload_too_large' }),
   );
+  const upload = `https://notes.invalid/api/workspaces/${workspaceId}/imports/${importId}`;
+  assert.deepEqual(deletes, [upload]);
   signedIn = true;
   await failure.retryCancellation();
+  assert.deepEqual(deletes, [upload, upload]);
 });
 
 await test('a terminal completion refusal deletes a staged upload', async (t) => {
@@ -339,7 +346,9 @@ await test('a terminal completion refusal deletes a staged upload', async (t) =>
   await assert.rejects(
     resumeImport(workspaceId, importId),
     (error) =>
-      error instanceof Error && !(error instanceof ResumableImportError),
+      error instanceof Error &&
+      !(error instanceof ResumableImportError) &&
+      !(error instanceof ImportCancellationPendingError),
   );
   assert.deepEqual(requests, ['POST', 'DELETE']);
 });
@@ -396,6 +405,7 @@ await test('part retry exhaustion resumes at the failed part on the same upload'
   const workspaceId = '10000000-0000-4000-8000-000000000000';
   const importId = '20000000-0000-4000-8000-000000000000';
   const requests: string[] = [];
+  const secondParts: string[] = [];
   let partFailures = 0;
   t.mock.method(globalThis, 'fetch', async (request: Request) => {
     const action = request.url.split('/').at(-1);
@@ -409,8 +419,8 @@ await test('part retry exhaustion resumes at the failed part on the same upload'
         skipped: { files: 0, kinds: [] },
       });
     const bytes = await request.text();
+    if (action === '2') secondParts.push(bytes);
     if (action === '2' && ++partFailures <= 4) {
-      assert.equal(bytes, 'b');
       return Response.json(
         {
           type: 'about:blank',
@@ -447,6 +457,7 @@ await test('part retry exhaustion resumes at the failed part on the same upload'
     'PUT 3',
     'POST complete',
   ]);
+  assert.deepEqual(secondParts, ['b', 'b', 'b', 'b', 'b']);
 });
 
 await test('a terminal part refusal deletes the failed upload', async (t) => {
@@ -473,7 +484,9 @@ await test('a terminal part refusal deletes the failed upload', async (t) => {
   await assert.rejects(
     importAll(workspaceId, new File(['x'], 'archive.zip')),
     (error: unknown) =>
-      error instanceof Error && !(error instanceof ResumableImportError),
+      error instanceof Error &&
+      !(error instanceof ResumableImportError) &&
+      !(error instanceof ImportCancellationPendingError),
   );
   assert.deepEqual(requests, ['POST', 'PUT', 'DELETE']);
 });
@@ -483,8 +496,13 @@ for (const retained of [false, true])
     configureClient('https://notes.invalid', undefined);
     const workspaceId = '10000000-0000-4000-8000-000000000000';
     const importId = '20000000-0000-4000-8000-000000000000';
-    t.mock.method(globalThis, 'fetch', async () =>
-      Response.json(
+    const deletes: string[] = [];
+    t.mock.method(globalThis, 'fetch', async (request: Request) => {
+      if (request.method === 'DELETE') {
+        deletes.push(request.url);
+        return Response.json({ removed: true });
+      }
+      return Response.json(
         {
           type: 'about:blank',
           title: 'Path conflict',
@@ -494,13 +512,22 @@ for (const retained of [false, true])
           ...(retained ? { reason: 'import_retained' } : {}),
         },
         { status: 409 },
-      ),
-    );
+      );
+    });
     await assert.rejects(
       resumeImport(workspaceId, importId),
       (error) =>
         error instanceof Error &&
-        error instanceof ResumableImportError === retained,
+        error instanceof ResumableImportError === retained &&
+        !(error instanceof ImportCancellationPendingError),
+    );
+    assert.deepEqual(
+      deletes,
+      retained
+        ? []
+        : [
+            `https://notes.invalid/api/workspaces/${workspaceId}/imports/${importId}`,
+          ],
     );
   });
 
@@ -772,9 +799,16 @@ await test('a completion that a busy server refused tries again, a few times', a
   // completion for another running job, and the client removed the import
   // at once, so a short wait cost a large upload.
   const waits: number[] = [];
+  let waiting = false;
   const wait = (milliseconds: number): Promise<void> => {
     waits.push(milliseconds);
-    return Promise.resolve();
+    waiting = true;
+    return new Promise((resolve) =>
+      setImmediate(() => {
+        waiting = false;
+        resolve();
+      }),
+    );
   };
   const answers = [
     { error: { code: 'archive_job_running' } },
@@ -783,23 +817,31 @@ await test('a completion that a busy server refused tries again, a few times', a
     { error: undefined, data: 'imported' },
   ];
   let calls = 0;
-  const done = await completeWithRetries(
-    () => Promise.resolve(answers[calls++] ?? { error: undefined }),
-    wait,
-  );
-  assert.equal(done.error, undefined);
+  const done = await completeWithRetries(() => {
+    assert.equal(waiting, false);
+    return Promise.resolve(answers[calls++] ?? { error: undefined });
+  }, wait);
+  assert.deepEqual(done, { error: undefined, data: 'imported' });
   assert.equal(calls, 4);
   assert.deepEqual(waits, completionRetryDelaysMs);
 });
 
 await test('a completion stops trying after the last wait, and at a final refusal', async () => {
   const waits: number[] = [];
+  let waiting = false;
   const wait = (milliseconds: number): Promise<void> => {
     waits.push(milliseconds);
-    return Promise.resolve();
+    waiting = true;
+    return new Promise((resolve) =>
+      setImmediate(() => {
+        waiting = false;
+        resolve();
+      }),
+    );
   };
   let calls = 0;
   const busy = await completeWithRetries(() => {
+    assert.equal(waiting, false);
     calls += 1;
     return Promise.resolve({ error: { code: 'archive_jobs_busy' } });
   }, wait);
