@@ -1,7 +1,5 @@
 # Quick start
 
-This page is for the person who runs the server.
-
 Run the stable release on your own machine with Docker Compose. You do not
 need a GitHub account, a registry login, Node.js, or a source build.
 
@@ -27,8 +25,8 @@ scripts that match the image.
 
 ```bash
 git clone --branch v0.38.21 --depth 1 \
-  https://github.com/tidynotebook/tidynotebook.git notesapp
-cd notesapp
+  https://github.com/tidynotebook/tidynotebook.git
+cd tidynotebook
 ```
 
 Run the remaining commands in this folder.
@@ -84,7 +82,7 @@ is the administrator. Later visits show the sign-in page.
 To write and save a note, continue with
 [Write your first note](getting-started.md#write-your-first-note). To invite
 people, see [Accounts and invitations](accounts.md). For password recovery,
-see [Forgot your password](joining.md#forgot-your-password).
+see [Reset your password](getting-started.md#reset-your-password).
 
 ## Stop and remove
 

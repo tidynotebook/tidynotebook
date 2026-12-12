@@ -98,6 +98,9 @@ function code(value: unknown): string {
   return `${fence}json\n${body}\n${fence}`;
 }
 
+const schemasIntroduction =
+  'The shapes of the request and response bodies of the API.';
+
 function page(
   file: string,
   name: string,
@@ -105,14 +108,7 @@ function page(
 ): GuidePage {
   return readGuidePage(
     file,
-    [
-      `# ${label(name)}`,
-      '',
-      'This page is for the person who connects a program to the API.',
-      '',
-      ...sections,
-      '',
-    ].join('\n\n'),
+    [`# ${label(name)}`, '', ...sections, ''].join('\n\n'),
   );
 }
 
@@ -271,19 +267,17 @@ export function apiReference(value: unknown): ApiReference {
     throw new Error('API reference: OpenAPI 3.1 is required.');
   const components = record(document.components, 'components');
   const schemaEntries = Object.entries(record(components.schemas, 'schemas'));
-  const schemas = page(
-    'api-schemas.md',
-    'API schemas',
-    schemaEntries.flatMap(([name, shape]) => [
+  const schemas = page('api-schemas.md', 'API schemas', [
+    schemasIntroduction,
+    ...schemaEntries.flatMap(([name, shape]) => [
       `## ${label(name)}`,
       code(shape),
     ]),
-  );
+  ]);
   // Links follow the heading ids that the shared parser actually assigned.
-  const schemasWithLinks = page(
-    'api-schemas.md',
-    'API schemas',
-    schemaEntries.flatMap(([name, shape]) => {
+  const schemasWithLinks = page('api-schemas.md', 'API schemas', [
+    schemasIntroduction,
+    ...schemaEntries.flatMap(([name, shape]) => {
       const links = schemaLinks(document, shape, schemas);
       return [
         `## ${label(name)}`,
@@ -291,7 +285,7 @@ export function apiReference(value: unknown): ApiReference {
         ...(links === '' ? [] : [`Schemas: ${links}.`]),
       ];
     }),
-  );
+  ]);
   const schemeEntries = Object.entries(
     record(components.securitySchemes ?? {}, 'security schemes'),
   );

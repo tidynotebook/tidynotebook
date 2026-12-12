@@ -1,8 +1,6 @@
 # Accounts and invitations
 
-This page is for the administrator of an installation, the person who invites
-other people and manages their accounts. After this page you can invite a
-person, let anybody sign up, set up mail, and manage the accounts of your
+Invite people, open sign-up, set up mail, and manage the accounts of your
 installation.
 
 ## Open the accounts page

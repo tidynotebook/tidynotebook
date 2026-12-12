@@ -1,7 +1,6 @@
 # Which version to run
 
-This page is for the person who runs the server. It tells you which release
-to install and how often to upgrade.
+Which release to install, and how often to upgrade.
 
 ## Run the newest release
 

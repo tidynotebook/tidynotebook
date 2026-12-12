@@ -1,7 +1,6 @@
 # Upgrade
 
-This page is for the person who runs the server. It shows how to move an
-installation to a new release, and how to go back.
+Move an installation to a new release, and go back.
 
 A new release can change the database. A change moves forward only. So make a
 verified backup before you start. An upgrade with no verified backup has no way
@@ -26,11 +25,11 @@ For a source-built installation, preserve the current local image under that tag
   tag="$(git describe --tags --exact-match)"
   image="$(env -u NOTESAPP_IMAGE docker compose --env-file .env config --format json |
     jq -er '.services.app.image | select(test("^[^[:space:]#]+$"))')"
-  docker image tag "$image" "notesapp-source:$tag"
+  docker image tag "$image" "tidynotebook-source:$tag"
 )
 ```
 
-For example, this tags `notesapp:latest` as `notesapp-source:v0.18.1` when the
+For example, this tags `notesapp:latest` as `tidynotebook-source:v0.18.1` when the
 current checkout is `v0.18.1`. Stop if this command fails. Keep the tagged image
 on the Docker host until the upgrade and backup checks are complete.
 
@@ -65,7 +64,7 @@ with the plain-text body `ok`.
      set -euo pipefail
      image="$(env -u NOTESAPP_IMAGE docker compose --env-file .env config --format json |
        jq -er '.services.app.image | select(test("^[^[:space:]#]+$") and . != "notesapp:latest")')"
-     printf 'NOTESAPP_IMAGE=%s\n' "$image" > notesapp-image-previous.txt
+     printf 'NOTESAPP_IMAGE=%s\n' "$image" > tidynotebook-image-previous.txt
    )
    ```
 
@@ -142,7 +141,7 @@ can add.
      settings_file="$(mktemp .env.XXXXXX)"
      trap 'rm -f "$settings_file"' EXIT
      awk '!/^[[:space:]]*NOTESAPP_IMAGE[[:space:]]*=/' .env > "$settings_file"
-     cat notesapp-image-previous.txt >> "$settings_file"
+     cat tidynotebook-image-previous.txt >> "$settings_file"
      env -u NOTESAPP_IMAGE docker compose --env-file "$settings_file" config --format json |
        jq -e '.services.app.image | select(test("^[^[:space:]#]+$") and . != "notesapp:latest")' > /dev/null
      chmod 600 "$settings_file"
@@ -234,7 +233,7 @@ Core and database are ready and the compatible Billing writer is selected.
 ## Contributor source builds
 
 Use a tagged checkout. For rollback, check out the old release tag first.
-For example, `v0.18.1` selects `notesapp-source:v0.18.1`. The preparation block
+For example, `v0.18.1` selects `tidynotebook-source:v0.18.1`. The preparation block
 reuses that local image if it exists. Otherwise, it builds the application.
 It then saves the per-tag name in `.env` through a validated temporary file:
 
@@ -242,7 +241,7 @@ It then saves the per-tag name in `.env` through a validated temporary file:
 (
   set -euo pipefail
   tag="$(git describe --tags --exact-match)"
-  image="notesapp-source:$tag"
+  image="tidynotebook-source:$tag"
   if ! docker image inspect "$image" > /dev/null 2>&1; then
     NOTESAPP_IMAGE="$image" docker compose build app
   fi

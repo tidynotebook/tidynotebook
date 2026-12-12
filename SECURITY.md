@@ -48,7 +48,7 @@ support branch.
 
 ## Trust model
 
-Read [the security model](docs/guide/security-model.md) before you decide what
+Read [Privacy and security](docs/guide/privacy.md) before you decide what
 is a vulnerability. In short:
 
 - The server operator can read every note.
