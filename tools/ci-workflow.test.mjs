@@ -152,7 +152,13 @@ await test('parallel check steps require both tasks to pass', async (context) =>
     join(directory, 'pnpm'),
     [
       '#!/bin/sh',
-      'if [ "$1" = "$FAIL" ]; then exit 17; fi',
+      'echo "$1"',
+      'for check in $FAIL; do',
+      '  if [ "$1" = "$check" ]; then',
+      '    if [ "$1" = format:check ]; then echo "[warn] file.ts" >&2; fi',
+      '    exit 17',
+      '  fi',
+      'done',
       'if [ "$1" = test:services:migrate ]; then',
       '  test -f "$PWD/build" && test -f "$PWD/test:services:start" || exit 18',
       'fi',
@@ -164,7 +170,7 @@ await test('parallel check steps require both tasks to pass', async (context) =>
     [
       'static',
       'Check source and bundle budget',
-      ['format:check', 'generated:check'],
+      ['format:check', 'generated:check', 'generated:check format:check'],
     ],
     [
       'integration',
@@ -195,6 +201,19 @@ await test('parallel check steps require both tasks to pass', async (context) =>
         timeout: 5_000,
       });
       assert.equal(result.status, failure ? 17 : 0, result.stderr);
+      if (job === 'static') {
+        const failures = failure ? failure.split(' ') : [];
+        assert.deepEqual(result.stdout.trim().split('\n'), [
+          'contract:lint',
+          'generated:check',
+          'typecheck',
+          'lint',
+          'perf:bundle',
+          'format:check',
+          ...(failures.includes('format:check') ? ['[warn] file.ts'] : []),
+          ...failures.map((check) => `::error::pnpm ${check} failed`),
+        ]);
+      }
       if (job === 'integration' && failure)
         await assert.rejects(
           readFile(join(directory, 'test:services:migrate')),

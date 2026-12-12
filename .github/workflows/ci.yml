@@ -66,16 +66,28 @@ jobs:
       - name: Check source and bundle budget
         shell: bash
         run: |
-          pnpm format:check &
+          status=0
+          failed=()
+          record_failure() {
+            status=$?
+            failed+=("$1")
+          }
+
+          format_log=$(mktemp)
+          pnpm format:check >"$format_log" 2>&1 &
           format_pid=$!
-          trap 'kill "$format_pid" 2>/dev/null || true' EXIT
-          pnpm contract:lint
-          pnpm generated:check
-          pnpm typecheck
-          pnpm lint
-          pnpm perf:bundle
-          wait "$format_pid"
-          trap - EXIT
+          trap 'kill "$format_pid" 2>/dev/null || true; rm -f "$format_log"' EXIT
+
+          for check in contract:lint generated:check typecheck lint perf:bundle; do
+            pnpm "$check" || record_failure "$check"
+          done
+          wait "$format_pid" || record_failure format:check
+          trap 'rm -f "$format_log"' EXIT
+          cat "$format_log"
+          if (( status != 0 )); then
+            printf '::error::pnpm %s failed\n' "${failed[@]}"
+            exit "$status"
+          fi
       - name: Check MCP tool compatibility
         run: node tools/check-mcp-contract.mjs --fetch-release
 
