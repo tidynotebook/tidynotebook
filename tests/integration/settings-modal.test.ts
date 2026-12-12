@@ -1922,6 +1922,11 @@ await test('desktop Name edits keep their field and actions inside the existing 
   const form = container.querySelector('form[aria-label="Edit name"]');
   assert.ok(form);
   assert.ok(form.querySelector('#profile-name'));
+  // An inline value edit has no dialog inset and closes itself on Escape.
+  assert.ok(form.closest('.ui-settings-row'));
+  assert.equal(form.getAttribute('data-ui-gap'), '3');
+  assert.equal(form.getAttribute('data-dialog-escape'), 'local');
+  assert.ok(!form.classList.contains('gap-4'));
   assertElement(
     form.querySelector('.ui-scroll-region,.ui-dialog-footer'),
     null,

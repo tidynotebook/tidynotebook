@@ -93,6 +93,53 @@ await test('the built documentation site', async (t) => {
   });
 
   await t.test(
+    'every page has the hosted footer with the approved links',
+    () => {
+      for (const { address, html } of pages) {
+        assert.equal((html.match(/<footer/g) ?? []).length, 1, address);
+        const footer = html.slice(
+          html.indexOf('<footer'),
+          html.indexOf('</footer>') + 9,
+        );
+        const labels = [...footer.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map(
+          (match) => match[1]?.replaceAll(/<[^>]+>/g, ''),
+        );
+        for (const label of [
+          'Features',
+          'Pricing',
+          'Sign in',
+          'Docs',
+          'MCP',
+          'Contact',
+          'GitHub',
+          'Source code',
+          'License (AGPL-3.0)',
+          'Terms',
+          'Privacy',
+          'Refunds',
+          'Fair use',
+        ])
+          assert.ok(labels.includes(label), `${address}: ${label}`);
+        assert.ok(
+          footer.includes('Open source. Write in Markdown. Export your notes.'),
+        );
+        assert.ok(footer.includes('© 2026 Tidy Notebook'));
+        assert.doesNotMatch(
+          footer,
+          /Your notes stay yours|Self-hosting|Plans and billing|<script| style=|aria-label=/,
+        );
+        // Each column takes its accessible name from its heading.
+        const columns = [
+          ...footer.matchAll(/<nav aria-labelledby="([^"]+)"[^>]*>/g),
+        ];
+        assert.ok(columns.length > 0, address);
+        for (const column of columns)
+          assert.ok(footer.includes(`<h2 id="${column[1]}"`), address);
+      }
+    },
+  );
+
+  await t.test(
     'every page has one complete social preview at the configured origin',
     async () => {
       const documents = [

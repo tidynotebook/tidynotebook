@@ -71,7 +71,13 @@ const { LoginPage } =
   await import('../../apps/web/dist/features/accounts/accounts.js');
 const { useAuthValidationFocus } =
   await import('../../apps/web/dist/features/accounts/auth-validation-focus.js');
-const { Checkbox } = await import('@tidynotebook/ui');
+const {
+  Checkbox,
+  PublicFooter,
+  installationFooterColumns,
+  renderPublicFooter,
+} = await import('@tidynotebook/ui');
+const { renderToStaticMarkup } = await import('react-dom/server');
 const { SignUpPage, VerifyPage } =
   await import('../../apps/web/dist/features/accounts/sign-up.js');
 const { ForgotPasswordPage, ResetPasswordPage } =
@@ -817,6 +823,225 @@ await test(
             input('plain-choice').getAttribute('aria-describedby'),
             'choice-error',
           );
+        },
+      );
+      await t.test(
+        'account pages show the installation footer of the server pages',
+        async () => {
+          /**
+           * A footer as tags, sorted attributes and text. The client render
+           * of React sets the attributes of an image in another order.
+           */
+          const shape = (node: Node): string => {
+            if (!(node instanceof Element)) return node.textContent ?? '';
+            const attributes = [...node.attributes]
+              .map((attribute) => `${attribute.name}=${attribute.value}`)
+              .sort()
+              .join(' ');
+            const children = [...node.childNodes].map(shape).join('');
+            return `<${node.tagName} ${attributes}>${children}</${node.tagName}>`;
+          };
+          const footer = (): Element => {
+            const footers = container.querySelectorAll('footer');
+            assert.equal(footers.length, 1);
+            assert.ok(footers[0]);
+            return footers[0];
+          };
+          const shown = (): string => shape(footer());
+          /** The static footer of a server page, parsed by the same document. */
+          const served = (
+            legal: readonly { label: string; href: string }[],
+            signIn: string | null,
+          ): string => {
+            const holder = document.createElement('div');
+            holder.innerHTML = renderPublicFooter({
+              home: '/',
+              columns: installationFooterColumns(legal, { signIn }),
+              compactOnPhone: true,
+            });
+            const parsed = holder.querySelector('footer');
+            assert.ok(parsed);
+            return shape(parsed);
+          };
+          const legal = [
+            { label: 'Terms', href: fixture.documents.terms.url },
+            { label: 'Privacy', href: fixture.documents.privacy.url },
+          ];
+
+          // The sign-in page omits its own route without an empty column.
+          await mount(createElement(LoginPage), '/login');
+          assert.equal(shown(), served(legal, null));
+          const login = footer();
+          assert.ok(
+            ![...login.querySelectorAll('a')].some(
+              (link) => link.textContent === 'Sign in',
+            ),
+          );
+          const columns = [...login.querySelectorAll('nav')];
+          assert.deepEqual(
+            columns.map((column) => column.querySelector('h2')?.textContent),
+            ['Resources', 'Open source', 'Legal'],
+          );
+          for (const column of columns) {
+            assert.ok(column.querySelectorAll('a').length > 0);
+            // Each column takes its accessible name from its heading.
+            const heading = column.getAttribute('aria-labelledby') ?? '';
+            assert.equal(
+              login.querySelector(`h2#${heading}`)?.parentElement,
+              column,
+            );
+          }
+          assert.equal(login.querySelector('[aria-label]'), null);
+          // An installation footer names no cloud product or support address.
+          assert.doesNotMatch(
+            login.outerHTML,
+            />Features<|>Pricing<|>Contact<|support@|tidynotebook\.com\/(terms|privacy|refunds|fair-use)|billing\.tidynotebook\.com|app\.tidynotebook\.com/,
+          );
+          for (const link of login.querySelectorAll('a')) {
+            const url = new URL(
+              link.getAttribute('href') ?? '',
+              'https://notes.example',
+            );
+            assert.ok(
+              [
+                'notes.example',
+                'docs.tidynotebook.com',
+                'github.com',
+                'legal.example.invalid',
+              ].includes(url.hostname),
+              url.href,
+            );
+          }
+
+          await mount(createElement(SignUpPage), '/signup');
+          assert.equal(shown(), served(legal, '/login'));
+          assert.equal(
+            footer().querySelector('a[href="/login"]')?.textContent,
+            'Sign in',
+          );
+
+          // With no legal documents, the footer has no empty Legal column.
+          fixture.reset();
+          fixture.setSetup({ legal: null });
+          await mount(createElement(LoginPage), '/login', false, false);
+          assert.equal(shown(), served([], null));
+          assert.ok(
+            ![...footer().querySelectorAll('h2')].some(
+              (heading) => heading.textContent === 'Legal',
+            ),
+          );
+
+          // An operator address reaches the link exactly and escaped.
+          const odd = 'https://example.test/?a="&b=1';
+          fixture.reset();
+          fixture.setSetup({
+            legal: {
+              terms: { url: odd, version: 't' },
+              privacy: { url: `${odd}&c=2`, version: 'p' },
+            },
+          });
+          await mount(createElement(LoginPage), '/login', false, false);
+          assert.equal(
+            shown(),
+            served(
+              [
+                { label: 'Terms', href: odd },
+                { label: 'Privacy', href: `${odd}&c=2` },
+              ],
+              null,
+            ),
+          );
+          assert.equal(
+            footer()
+              .querySelector('a[href^="https://example.test"]')
+              ?.getAttribute('href'),
+            odd,
+          );
+        },
+      );
+      await t.test(
+        'both footer renderers escape labels and refuse unsafe addresses',
+        () => {
+          const react = (options: Parameters<typeof renderPublicFooter>[0]) => {
+            const html = renderToStaticMarkup(
+              createElement(PublicFooter, options),
+            );
+            // React adds an image preload. The footer itself is identical.
+            return html.slice(html.indexOf('<footer'));
+          };
+          const options = {
+            columns: [
+              {
+                title: '<Legal>',
+                links: [
+                  { label: '<Terms>', href: 'https://example.test/?a="&b=1' },
+                ],
+              },
+            ],
+          };
+          const html = renderPublicFooter(options);
+          assert.ok(html.includes('&lt;Legal&gt;'));
+          assert.ok(html.includes('&lt;Terms&gt;'));
+          assert.ok(html.includes('?a=&quot;&amp;b=1'));
+          assert.equal(react(options), html);
+          // A contact link and a sign-in on the application origin.
+          const contact = renderPublicFooter({
+            columns: installationFooterColumns([], {
+              signIn: 'https://notes.example/login',
+              contact: {
+                label: 'Contact',
+                href: 'mailto:operator@example.test',
+              },
+            }),
+          });
+          assert.ok(contact.includes('href="https://notes.example/login"'));
+          assert.ok(contact.includes('href="mailto:operator@example.test"'));
+          assert.doesNotMatch(contact, /href="\/login"/);
+          for (const href of [
+            'javascript:alert(1)',
+            'JaVaScRiPt:alert(1)',
+            'java\tscript:alert(1)',
+            'data:text/html,bad',
+            'file:///tmp/private',
+            'ftp://example.test',
+            'blob:https://example.test/id',
+            '//example.test/path',
+            '/\\example.test/path',
+            'http://[invalid',
+          ]) {
+            for (const unsafe of [
+              { home: href },
+              { icon: href },
+              {
+                columns: [
+                  { title: 'Legal', links: [{ label: 'Terms', href }] },
+                ],
+              },
+            ]) {
+              assert.throws(
+                () => renderPublicFooter(unsafe),
+                /A footer URL must use/,
+              );
+              assert.throws(() => react(unsafe), /A footer URL must use/);
+            }
+          }
+          for (const href of [
+            'https://operator.example/terms',
+            'http://localhost:3000/login',
+            'mailto:operator@example.test',
+            '/legal/terms',
+            '../terms',
+            'terms',
+            '#legal',
+            '?page=terms',
+          ])
+            assert.ok(
+              renderPublicFooter({
+                columns: [
+                  { title: 'Legal', links: [{ label: 'Terms', href }] },
+                ],
+              }).includes(`href="${href}"`),
+            );
         },
       );
     } finally {
