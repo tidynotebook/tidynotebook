@@ -78,6 +78,7 @@ export {
 export type {
   AccountControls,
   AccountFeatures,
+  AccountPlanFeature,
   AccountPlanLimits,
   ControlStanding,
   ControlsChange,
