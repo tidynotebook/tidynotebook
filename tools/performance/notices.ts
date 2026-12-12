@@ -61,7 +61,7 @@ import {
   testRuntimePassword,
   withCredentials,
 } from '@tidynotebook/storage-server';
-import { firstSave } from '../../tests/integration/support/documents.ts';
+import { firstSave } from '../../tests/support/documents.ts';
 
 /**
  * The targets that the owner set on issue 191. The connection bound is the

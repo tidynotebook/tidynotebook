@@ -2,7 +2,7 @@
  * Unit checks for snapshot validation and incremental sync decisions.
  *
  * Storage behavior such as repeatable-read capture, token hashing, and expiry
- * is covered by the snapshots integration test against a real database.
+ * has no test against a real database.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

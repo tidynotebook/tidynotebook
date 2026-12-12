@@ -735,7 +735,7 @@ await test('rejects a fetch call in the root tests tree', () => {
   rejected(
     check(
       workspace({
-        'tests/integration/contract.test.ts':
+        'tests/support/contract.ts':
           "await fetch('http://127.0.0.1/api/health');\n",
       }),
     ),
@@ -747,7 +747,7 @@ await test('accepts an in-process inject call in the root tests tree', () => {
   accepted(
     check(
       workspace({
-        'tests/integration/contract.test.ts':
+        'tests/support/contract.ts':
           "import { domain } from '@tidynotebook/core';\nexport const probe = domain;\n",
       }),
     ),
@@ -939,7 +939,7 @@ await test('the MCP SDK stays inside the server mcp directory', () => {
   for (const path of [
     'apps/server/src/routes/mcp.ts',
     'apps/server/src/auth/mcp.ts',
-    'tests/integration/mcp.test.ts',
+    'tests/support/mcp.ts',
   ])
     rejected(
       check(

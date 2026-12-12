@@ -28,8 +28,8 @@ export const portalHome = '/';
 /**
  * A portal path, as `PortalPath` of the contract states it: one slash, then
  * parts of letters, digits and the marks of an address, none of them empty
- * and none of them starting with a dot. `tests/integration/locked-account.test.ts`
- * holds this copy to the validator of the contract.
+ * and none of them starting with a dot. No test holds this copy to the
+ * validator of the contract, so change them together.
  */
 const portalPathPattern = /^(\/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)*\/?$/;
 

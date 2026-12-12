@@ -33,8 +33,8 @@ export type InlineThemeVariants = Readonly<Record<string, InlineThemeVariant>>;
 /**
  * Where the device keeps the palette of the chosen imported theme.
  *
- * The script of `apps/web/index.html` names the same key, and
- * `tests/integration/theme-variables.test.ts` holds the two together.
+ * The script of `apps/web/index.html` names the same key. No test holds the
+ * two together, so change them together.
  */
 export const importedPaletteStorageKey = 'notesapp.theme-imported';
 

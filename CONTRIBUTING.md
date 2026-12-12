@@ -18,10 +18,11 @@ Run `tools/local/application.sh bootstrap EMAIL` to create the first account.
 Use `tools/local/application.sh stop` to remove that deployment and its volumes.
 For visible changes, check the application at phone and desktop widths and
 include screenshots with the PR.
-Unit tests sit beside the code. Integration tests use the services in
-`compose.test.yaml`. `pnpm verify` starts these named services, waits for their
-health checks, and runs the test-profile migration. Externally managed test
-services on the same ports are no longer used. Stop them before running checks.
+Unit tests sit beside the code. `pnpm verify` runs every check and the unit
+tests. The performance scripts (`pnpm perf:*`) use the services in
+`compose.test.yaml`: `pnpm test:services` starts them, waits for their health
+checks, and runs the test-profile migration. Externally managed test services
+on the same ports are not used. Stop them first.
 For a focused unit test, run `node --test path/to/file.test.ts`.
 Build the affected package with `pnpm --filter PACKAGE... build` when its tests
 import compiled output. Run `pnpm contract:lint` and `pnpm generated:check`

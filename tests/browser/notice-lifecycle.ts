@@ -14,7 +14,7 @@ import {
 } from '@tidynotebook/api-client';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { syncTabKey } from '../../apps/web/src/pwa/sync-tab.ts';
-import { firstSave } from '../integration/support/documents.ts';
+import { firstSave } from '../support/documents.ts';
 import { isRecord } from './browser.ts';
 import {
   data,

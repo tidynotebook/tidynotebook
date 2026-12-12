@@ -32,11 +32,6 @@ const compatibility = new Map([
     'packages/storage-server/migrations/0040_kind_eternals.sql',
     ['Welcome to tidy notebook.md'],
   ],
-  ['tests/integration/api-keys.test.ts', ['Bearer realm="tidy notebook"']],
-  [
-    'tests/integration/welcome-note-migration.test.ts',
-    ['Welcome to tidy notebook.md'],
-  ],
 ]);
 
 /** @param {string} source */

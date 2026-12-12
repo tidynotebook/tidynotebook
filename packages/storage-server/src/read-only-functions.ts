@@ -1,8 +1,8 @@
 /**
  * The `notesapp_` database functions that only read: each one is `stable`
  * or `immutable` in the schema. A call of any other `notesapp_` function can
- * write, so it gets the write deadline. The integration test of the pool
- * compares this list with the migrated schema.
+ * write, so it gets the write deadline. No test compares this list with the
+ * migrated schema, so change it with each migration that adds a function.
  */
 export const readOnlyFunctions: ReadonlySet<string> = new Set([
   'notesapp_account_connected_apps',

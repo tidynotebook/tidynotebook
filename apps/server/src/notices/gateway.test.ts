@@ -2,8 +2,7 @@ import { liveBounds } from './live-bounds.ts';
 import type { LiveRooms } from './live-rooms.ts';
 /**
  * Checks of the notice gateway with a fake socket, fake stores and a fake
- * listener. The real database and two server instances are proved in
- * `tests/integration/sync-notices.test.ts`.
+ * listener. No test runs it with the real database and two server instances.
  */
 import assert from 'node:assert/strict';
 import { AsyncLocalStorage } from 'node:async_hooks';

@@ -73,9 +73,7 @@ type ButtonColour = ButtonVariant | 'secondary-danger' | 'ghost-danger';
  * class that a template builds from a prefix and a name is never emitted
  * unless another file happens to write it whole. The group hover of a compact
  * primary or danger button was such a class, and it drew no hover at all.
- * Every class is therefore a whole word here, and
- * `tests/integration/theme-variables.test.ts` finds each class that a recipe
- * answers in the built stylesheet.
+ * Every class is therefore a whole word here.
  *
  * A disabled button states that it is unavailable with its own colours: the
  * muted text on the surface of `disabledButtonSurface`, in every state. An
@@ -519,8 +517,8 @@ export function sidebarViewClassName(options: {
  * A task box is a control whose state a person reads from its shape alone
  * (record 0033), so it is one of the five controls that take the component
  * edge (record 0063). The published page draws the native box of a task with
- * these classes, and `tests/integration/published-styles.test.ts` holds its
- * copy to this recipe. The editor draws the same box with the same edge from
+ * a copy of these classes. No test holds the copy to this recipe, so change
+ * them together. The editor draws the same box with the same edge from
  * its theme. This is the one place of the web that names the task box edge,
  * so the `stateful-edge` rule reads it here and needs no exception.
  */

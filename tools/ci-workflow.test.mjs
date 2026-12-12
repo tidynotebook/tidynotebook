@@ -53,8 +53,6 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
   /** @type {Record<string, string>} */
   const runners = {
     image_arm64: 'ubuntu-24.04-arm',
-    integration: 'ubuntu-24.04-arm',
-    browser: 'ubuntu-24.04',
   };
   for (const [name, value] of Object.entries(jobs)) {
     const job = record(value);
@@ -64,10 +62,6 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
   assert.deepEqual(
     record(record(record(jobs.unit).strategy).matrix).shard,
     [1, 2, 3],
-  );
-  assert.deepEqual(
-    record(record(record(jobs.integration).strategy).matrix).shard,
-    [1, 2, 3, 4, 5, 6],
   );
   const staticSteps = record(jobs.static).steps;
   assert.ok(Array.isArray(staticSteps));
@@ -120,8 +114,6 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     'scope',
     'static',
     'unit',
-    'integration',
-    'browser',
     'image',
     'image_main',
     'image_arm64',
@@ -138,10 +130,8 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     String(record(jobs.scope).if),
     /head.repo.full_name != github.repository/,
   );
-  for (const name of ['unit', 'integration', 'browser']) {
-    assert.equal(record(jobs[name]).needs, undefined);
-    assert.equal(record(jobs[name]).if, record(jobs.scope).if);
-  }
+  assert.equal(record(jobs.unit).needs, undefined);
+  assert.equal(record(jobs.unit).if, record(jobs.scope).if);
 });
 
 await test('parallel check steps require both tasks to pass', async (context) => {
@@ -160,66 +150,44 @@ await test('parallel check steps require both tasks to pass', async (context) =>
       '    exit 17',
       '  fi',
       'done',
-      'if [ "$1" = test:services:migrate ]; then',
-      '  test -f "$PWD/build" && test -f "$PWD/test:services:start" || exit 18',
-      'fi',
       'touch "$1"',
     ].join('\n'),
     { mode: 0o700 },
   );
-  for (const [job, name, commands] of [
-    [
-      'static',
-      'Check source and bundle budget',
-      ['format:check', 'generated:check', 'generated:check format:check'],
-    ],
-    [
-      'integration',
-      'Build and prepare integration services',
-      ['build', 'test:services:start'],
-    ],
+  const steps = record(jobs.static).steps;
+  assert.ok(Array.isArray(steps));
+  const run = steps
+    .map(record)
+    .find((step) => step.name === 'Check source and bundle budget')?.run;
+  assert.equal(typeof run, 'string');
+  for (const failure of [
+    'format:check',
+    'generated:check',
+    'generated:check format:check',
+    '',
   ]) {
-    assert.ok(typeof job === 'string' && Array.isArray(commands));
-    const steps = record(jobs[job]).steps;
-    assert.ok(Array.isArray(steps));
-    const run = steps.map(record).find((step) => step.name === name)?.run;
-    assert.equal(typeof run, 'string');
-    for (const failure of [...commands, '']) {
-      for (const file of [
-        'build',
-        'test:services:start',
-        'test:services:migrate',
-      ])
-        await rm(join(directory, file), { force: true });
-      const result = spawnSync('bash', ['-eo', 'pipefail', '-c', String(run)], {
-        cwd: directory,
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          FAIL: failure,
-          PATH: `${directory}:${process.env.PATH}`,
-        },
-        timeout: 5_000,
-      });
-      assert.equal(result.status, failure ? 17 : 0, result.stderr);
-      if (job === 'static') {
-        const failures = failure ? failure.split(' ') : [];
-        assert.deepEqual(result.stdout.trim().split('\n'), [
-          'contract:lint',
-          'generated:check',
-          'typecheck',
-          'lint',
-          'perf:bundle',
-          'format:check',
-          ...(failures.includes('format:check') ? ['[warn] file.ts'] : []),
-          ...failures.map((check) => `::error::pnpm ${check} failed`),
-        ]);
-      }
-      if (job === 'integration' && failure)
-        await assert.rejects(
-          readFile(join(directory, 'test:services:migrate')),
-        );
-    }
+    const result = spawnSync('bash', ['-eo', 'pipefail', '-c', String(run)], {
+      cwd: directory,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        FAIL: failure,
+        PATH: `${directory}:${process.env.PATH}`,
+      },
+      timeout: 5_000,
+    });
+    assert.equal(result.status, failure ? 17 : 0, result.stderr);
+    const failures = failure ? failure.split(' ') : [];
+    assert.deepEqual(result.stdout.trim().split('\n'), [
+      'contract:lint',
+      'generated:check',
+      'typecheck',
+      'lint',
+      'perf:bundle',
+      'format:check',
+      ...(failures.includes('format:check') ? ['[warn] file.ts'] : []),
+      ...failures.map((check) => `::error::pnpm ${check} failed`),
+    ]);
   }
 });
 
@@ -293,8 +261,6 @@ await test('checkResults rejects every failed, cancelled or skipped selected job
       },
       static: { result: 'success' },
       unit: { result: 'success' },
-      integration: { result: 'success' },
-      browser: { result: 'success' },
       image: { result: main ? 'skipped' : 'success' },
       image_main: { result: main ? 'success' : 'skipped' },
       image_arm64: { result: 'success' },

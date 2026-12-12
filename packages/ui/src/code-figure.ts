@@ -10,8 +10,9 @@
  * card. Each surface puts it on the element that holds the rendered body.
  *
  * The published page is written by the server, which cannot import this
- * package, so `tests/integration/published-styles.test.ts` holds its copy to
- * this recipe and the selectors to the class names of `@tidynotebook/markdown`.
+ * package, so it keeps a copy of this recipe and of the class names of
+ * `@tidynotebook/markdown`. No test holds the copy to them, so change them
+ * together.
  */
 export const codeFigureClassName =
   'content-figure-notes-code:relative content-figure-notes-code:mx-0 content-figure-notes-code:my-4 content-pre:my-0 content-pre:pt-12 content-notes-code-label:absolute content-notes-code-label:left-4 content-notes-code-label:top-3 content-notes-code-label:z-10 content-notes-code-label:font-mono content-notes-code-label:text-secondary content-notes-code-label:text-muted';

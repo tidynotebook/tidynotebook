@@ -10,7 +10,6 @@
  *
  * The screen calls no network operation. Everything runs through the local
  * store, and the sync engine sends the save that an action queues.
- * `tests/integration/sync.test.ts` drives these functions against a server.
  */
 import { generateUUID } from '@tidynotebook/core';
 import type { CheckpointSource, Draft, LocalStore } from '@tidynotebook/sync';

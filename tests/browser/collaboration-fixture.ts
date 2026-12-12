@@ -23,7 +23,7 @@ import {
   updateAccount,
   type WorkspaceInviteRole,
 } from '@tidynotebook/api-client';
-import { firstSave } from '../integration/support/documents.ts';
+import { firstSave } from '../support/documents.ts';
 
 type FixtureHeaders = { origin: string; cookie: string };
 

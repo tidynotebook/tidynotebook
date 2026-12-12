@@ -3,8 +3,7 @@
  *
  * Every test injects a fake `LocalStore` and stubbed network operations, so
  * nothing here touches the network and the generated client is never
- * imported. The integration suite in `tests/integration/sync.test.ts` runs
- * the same engine against the real client and a disposable server.
+ * imported. No test runs the engine against the real client and a server.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

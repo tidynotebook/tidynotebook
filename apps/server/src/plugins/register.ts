@@ -329,9 +329,7 @@ export type BodyMediaTypeIssue = 'no_body_allowed' | 'unsupported_media_type';
  * Compares a request body with the body the operation declares.
  *
  * An operation that declares no request body accepts none, and one that does
- * accepts only its declared media type. `tests/integration/revisions.test.ts`
- * sends a wrong media type to a file operation, and the identity tests send
- * one to an authentication route.
+ * accepts only its declared media type.
  */
 export function checkBodyMediaType(
   declared: string | null,

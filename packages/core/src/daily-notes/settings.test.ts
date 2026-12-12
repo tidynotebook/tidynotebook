@@ -1,8 +1,6 @@
 /**
- * The rules of the daily note settings, over an in-memory transaction.
- *
- * `tests/integration/daily-notes.test.ts` holds the same rules again against
- * PostgreSQL and its row policy.
+ * The rules of the daily note settings, over an in-memory transaction. No
+ * test runs them against PostgreSQL and its row policy.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

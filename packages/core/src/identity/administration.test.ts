@@ -2,8 +2,8 @@
  * Rules of the installation matrix and of the administration use cases.
  *
  * The tests run against an in-memory store, so they check the rules and not
- * a database. `tests/integration/accounts.test.ts` checks that the database
- * refuses the same calls when the use cases are bypassed.
+ * a database. No test checks that the database refuses the same calls when
+ * the use cases are bypassed.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

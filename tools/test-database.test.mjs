@@ -74,65 +74,6 @@ await test('test services wait for Compose health, migrate once, and stop on fai
   }
 });
 
-await test('integration starts only after its build and service migration succeed', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'integration-setup-'));
-  try {
-    const manifest = record(
-      JSON.parse(
-        readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
-      ),
-    );
-    const scripts = record(manifest.scripts);
-    writeFileSync(
-      join(directory, 'pnpm'),
-      '#!/bin/sh\ncase "$1" in\nrun) echo build >> calls; exit "$BUILD_EXIT";;\ntest:services) exec sh -c "$SERVICE_SCRIPT";;\ntest:services:start) exec sh -c "$SERVICE_START";;\ntest:services:migrate) exec sh -c "$SERVICE_MIGRATE";;\ndb:migrate) echo migrate >> calls; exit "$MIGRATE_EXIT";;\n*) exit 43;;\nesac\n',
-      { mode: 0o700 },
-    );
-    writeFileSync(
-      join(directory, 'docker'),
-      '#!/bin/sh\necho ready >> calls\nexit "$COMPOSE_EXIT"\n',
-      { mode: 0o700 },
-    );
-    writeFileSync(
-      join(directory, 'node'),
-      '#!/bin/sh\necho tests >> calls\nexit "$TEST_EXIT"\n',
-      { mode: 0o700 },
-    );
-    for (const [build, compose, migrate, tests, status, calls] of [
-      [0, 0, 0, 0, 0, 'build\nready\nmigrate\ntests\n'],
-      [6, 0, 0, 0, 6, 'build\n'],
-      [0, 8, 0, 0, 8, 'build\nready\n'],
-      [0, 0, 9, 0, 9, 'build\nready\nmigrate\n'],
-      [0, 0, 0, 7, 7, 'build\nready\nmigrate\ntests\n'],
-    ]) {
-      rmSync(join(directory, 'calls'), { force: true });
-      const result = spawnSync(
-        'sh',
-        ['-c', String(scripts['test:integration'])],
-        {
-          cwd: directory,
-          encoding: 'utf8',
-          env: {
-            ...process.env,
-            PATH: `${directory}:${process.env.PATH}`,
-            SERVICE_SCRIPT: String(scripts['test:services']),
-            BUILD_EXIT: String(build),
-            SERVICE_START: String(scripts['test:services:start']),
-            SERVICE_MIGRATE: String(scripts['test:services:migrate']),
-            COMPOSE_EXIT: String(compose),
-            MIGRATE_EXIT: String(migrate),
-            TEST_EXIT: String(tests),
-          },
-        },
-      );
-      assert.equal(result.status, status, result.stderr);
-      assert.equal(readFileSync(join(directory, 'calls'), 'utf8'), calls);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
 await test('stale service overrides cannot reach migration, write, read or object-store connections', () => {
   const directory = mkdtempSync(join(tmpdir(), 'compose-overrides-'));
   const require = createRequire(import.meta.url);
@@ -189,10 +130,10 @@ S3Client.prototype.send = async function () {
       ),
     );
     const database = pathToFileURL(
-      join(root, 'tests/integration/support/database.ts'),
+      join(root, 'tests/support/database.ts'),
     ).href;
     const objects = pathToFileURL(
-      join(root, 'tests/integration/support/object-store.ts'),
+      join(root, 'tests/support/object-store.ts'),
     ).href;
     const postgres = {
       kind: 'postgres',

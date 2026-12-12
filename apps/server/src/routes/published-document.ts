@@ -45,8 +45,7 @@ import {
  * typed adapter may set presentation in TypeScript, and
  * `tools/check-design-rules.mjs` lists this file as design code.
  * `apps/web/src/tailwind.css` registers this file as a source, so
- * the build emits exactly these utilities, and
- * `tests/integration/published-styles.test.ts` proves that it does. The root
+ * the build emits exactly these utilities. The root
  * states no appearance, so the stylesheet paints the Default palette of the
  * preference of the device of the reader (record 0151).
  */

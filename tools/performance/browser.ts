@@ -2,7 +2,7 @@
  * What the browser measurements of this directory share.
  *
  * A browser measurement starts the built application on a new database
- * (`tests/integration/support/dev-app.ts`), seeds the corpus of the audit of
+ * (`tests/support/dev-app.ts`), seeds the corpus of the audit of
  * 2026-10-02 through the generated client, and drives a headless Chromium.
  * The repository holds no browser dependency (record 0066), so Chromium comes
  * from a local Playwright install
@@ -27,8 +27,8 @@ import {
 import {
   startLocalApplication,
   type LocalApplication,
-} from '../../tests/integration/support/dev-app.ts';
-import { firstSave } from '../../tests/integration/support/documents.ts';
+} from '../../tests/support/dev-app.ts';
+import { firstSave } from '../../tests/support/documents.ts';
 import { corpusPlan, type PlannedNote } from './samples.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');

@@ -4,8 +4,7 @@
  * The fake store below keeps the parts of accepted state that the use case
  * reads and writes. It performs no permission check and no path uniqueness
  * check of its own, so every outcome here comes from the use case. The
- * PostgreSQL rules that only storage can enforce are covered by the storage
- * integration tests instead.
+ * PostgreSQL rules that only storage can enforce have no test here.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -418,7 +417,7 @@ function seenOnly(seen: string, epoch = 1): ContentRef {
  * It keeps the shape of the real one: an update applies to a document, the
  * observed state of a document is its own bytes, and coverage is whether the
  * device had seen exactly the stored document. The real merge behaviour is
- * proved in `packages/note-document` and in the integration suite.
+ * proved in `packages/note-document`.
  */
 let documentRefusal: DomainErrorCode | null = null;
 

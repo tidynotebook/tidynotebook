@@ -10,8 +10,7 @@
  * whole key in the index condition. Each key is unique, so LIMIT 1 does not
  * change the rows.
  *
- * The integration tests check the plans of these exact texts. The note query
- * of a published link uses the same form and lives in
+ * The note query of a published link uses the same form and lives in
  * workspace-store/publications-repository.ts, beside the rule that it holds.
  */
 

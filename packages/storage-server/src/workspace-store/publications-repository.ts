@@ -49,8 +49,7 @@ import type { PublicationSession } from './publication-transaction.ts';
  *
  * $2 is the file of a note link and $3 the LIKE pattern of a folder link;
  * $4 narrows the answer to one file. Each lookup is a LATERAL subquery on
- * the full key, for the reason that key-lookup-queries.ts states. The
- * integration tests check the plan of this exact text.
+ * the full key, for the reason that key-lookup-queries.ts states.
  */
 export const publicationNotes = `SELECT f.id AS "fileId", f.path, f.deleted, r.id AS "revisionId",
        f.updated_at AS "updatedAt", c.markdown AS text
@@ -77,7 +76,7 @@ export const publicationNotes = `SELECT f.id AS "fileId", f.path, f.deleted, r.i
 /**
  * The head revision of each live attachment of these paths in the workspace
  * $1. The head lookup is a LATERAL subquery on the full key, as in the note
- * query. The integration tests check the plan of this exact text.
+ * query.
  */
 export const publicationAttachmentHeads = `SELECT f.path, r.id AS "revisionId"
   FROM files f
