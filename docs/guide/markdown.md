@@ -32,6 +32,9 @@ lists, strikethrough, autolinks and footnotes. It also supports:
 
 Write `\$` for a dollar sign. `$5 and $10` stays as text.
 
+A diagram that selects ELK uses the standard layout. Its nodes and links stay
+visible. Their placement can change.
+
 Code colours work for JavaScript, TypeScript, JSON, CSS, HTML, Python, shell,
 SQL, Go, Rust, YAML, Java, C, C++, C#, PHP, XML, Dockerfile, Kotlin, Swift,
 Ruby, TOML and Diff.
