@@ -50,6 +50,7 @@ import {
   type LocalChange,
   type LocalStore,
   type QueueEntry,
+  type TaskQueueEntry,
 } from '@tidynotebook/sync';
 import {
   createDatabase,
@@ -81,6 +82,12 @@ import {
 import { recoverWorkspaceAccess } from '../../apps/web/src/lib/workspace-recovery.ts';
 import { rowsForList } from '../../apps/web/src/features/tasks/lists.ts';
 import { tasksWithPending } from '../../apps/web/src/features/tasks/pending.ts';
+import {
+  completionPauseMs,
+  createCompletionFeedback,
+  taskKey,
+  tasksDuringCompletion,
+} from '../../apps/web/src/features/tasks/completion-feedback.ts';
 
 const origin = 'https://notes.example.test';
 
@@ -7507,5 +7514,419 @@ await test('acknowledged quick actions stay visible while the task feed catches 
     );
   } finally {
     await local.close();
+  }
+});
+
+/** A task of the completion checks, due today in the Today list. */
+const completionTask: Task = {
+  id: 'task',
+  title: 'Send the drawings',
+  description: 'Include the floor plan',
+  workspaceId: 'workspace',
+  position: 'b',
+  occurrenceId: '4a39f077-7946-4cf4-a19b-42b76605a729',
+  revision: 1,
+  state: 'open',
+  assigneeId: 'owner',
+  createdBy: 'owner',
+  createdByGrant: null,
+  due: { date: '2026-12-04', time: '09:00' },
+  repeat: null,
+  priority: 1,
+  reminders: [{ id: 'reminder', kind: 'relative', minutes: 30 }],
+  source: null,
+  trashedAt: null,
+  trashToken: null,
+};
+
+/** The completion that the Tasks page starts when a row is checked. */
+function completionOf(task: Task) {
+  return {
+    task,
+    completionId: `done-${task.id}`,
+    mutationId: `complete-${task.id}`,
+    save: () => Promise.resolve(true),
+    reopen: () => Promise.resolve(true),
+    onExit() {},
+  };
+}
+
+function tasksByKey(...tasks: Task[]) {
+  return new Map(tasks.map((task) => [taskKey(task), task]));
+}
+
+/**
+ * One local store with `tasks` accepted, and the task view of the Tasks page
+ * after the queued `commands`.
+ */
+async function completionStore(name: string, tasks: readonly Task[]) {
+  const local = await openLocalStore(
+    origin,
+    createBackend(`completion-${name}`).options(),
+  );
+  await local.applyRemoteChanges(
+    'owner',
+    'workspace',
+    tasks.map((task) => ({
+      taskRecord: { kind: 'task', task },
+      file: null,
+      purgedFileId: null,
+    })),
+    '1',
+    2,
+  );
+  const instant = Date.parse('2026-12-04T10:00:00Z');
+  const zone = () => 'UTC';
+  return {
+    local,
+    enqueue: (command: TaskQueueEntry['command']) =>
+      local.tasks.enqueue('owner', 'workspace', command),
+    async view() {
+      const {
+        tasks: cached,
+        completions,
+        queue,
+      } = await local.tasks.readView('owner', 'workspace');
+      const projected = await tasksWithPending(
+        cached,
+        completions,
+        queue,
+        'owner',
+        'workspace',
+        'owner',
+        zone,
+        instant,
+      );
+      return {
+        ...projected,
+        queue,
+        today: rowsForList(
+          'today',
+          projected.tasks,
+          projected.completions,
+          'owner',
+          instant,
+          zone,
+        ).map(({ task }) => task.id),
+      };
+    },
+  };
+}
+
+await test('a checked task row saves at once and each row has its own pause and exit', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const feedback = createCompletionFeedback(
+    () => {},
+    () => false,
+  );
+  const saved = Promise.withResolvers<boolean>();
+  let started = false;
+  let exits = 0;
+  const first = feedback.start({
+    ...completionOf(completionTask),
+    save() {
+      started = true;
+      return saved.promise;
+    },
+    onExit: () => exits++,
+  });
+  assert.ok(started);
+  assert.equal(
+    feedback.attempts.get(taskKey(completionTask))?.phase,
+    'checked',
+  );
+  const pendingNotice = feedback.notice;
+  assert.equal(pendingNotice, undefined);
+  const stored: Task = { ...completionTask, state: 'completed', revision: 2 };
+  assert.deepEqual(
+    tasksDuringCompletion(tasksByKey(stored), feedback.attempts),
+    [completionTask],
+  );
+  t.mock.timers.tick(100);
+  const other = {
+    ...completionTask,
+    id: 'other',
+    title: 'Check the drawing scale',
+  };
+  await feedback.start(completionOf(other));
+  saved.resolve(true);
+  await first;
+  assert.equal(feedback.notice?.task, other);
+  t.mock.timers.tick(completionPauseMs - 101);
+  assert.equal(exits, 0);
+  t.mock.timers.tick(1);
+  assert.equal(exits, 1);
+  assert.equal(
+    feedback.attempts.get(taskKey(completionTask))?.phase,
+    'leaving',
+  );
+  assert.equal(feedback.attempts.get(taskKey(other))?.phase, 'checked');
+  t.mock.timers.tick(200);
+  assert.equal(feedback.attempts.get(taskKey(completionTask))?.phase, 'hidden');
+  assert.deepEqual(
+    tasksDuringCompletion(tasksByKey(completionTask), feedback.attempts),
+    [],
+  );
+  feedback.observe(tasksByKey(stored), () => undefined);
+  assert.ok(!feedback.attempts.has(taskKey(completionTask)));
+  feedback.clear();
+});
+
+await test('reduced motion keeps the completion pause and Undo restores a row without an entrance animation', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const feedback = createCompletionFeedback(
+    () => {},
+    () => true,
+  );
+  await feedback.start(completionOf(completionTask));
+  const attempt = feedback.notice;
+  assert.ok(attempt);
+  t.mock.timers.tick(completionPauseMs - 1);
+  assert.equal(attempt.phase, 'checked');
+  t.mock.timers.tick(1);
+  assert.equal(attempt.phase, 'hidden');
+  assert.ok(await feedback.undo(attempt, 'undo'));
+  assert.equal(feedback.notice, undefined);
+  assert.equal(attempt.phase, 'restoring');
+  assert.equal(attempt.animateReturn, false);
+  feedback.clear();
+});
+
+await test('a task reopened in another tab stays visible after the completion pause', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const feedback = createCompletionFeedback(
+    () => {},
+    () => false,
+  );
+  await feedback.start(completionOf(completionTask));
+  const reopened = { ...completionTask, revision: 3 };
+  t.mock.timers.tick(completionPauseMs);
+  t.mock.timers.tick(200);
+  feedback.observe(tasksByKey(reopened), () => undefined);
+  assert.deepEqual(
+    tasksDuringCompletion(tasksByKey(reopened), feedback.attempts),
+    [reopened],
+  );
+  assert.equal(feedback.notice, undefined);
+});
+
+await test('leaving Tasks clears the completion timers and keeps the queued completion', async (t) => {
+  const store = await completionStore('leave', [completionTask]);
+  try {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const saved = Promise.withResolvers<boolean>();
+    const refresh = t.mock.fn();
+    const onExit = t.mock.fn();
+    const feedback = createCompletionFeedback(refresh, () => false);
+    const marking = feedback.start({
+      ...completionOf(completionTask),
+      async save() {
+        await saved.promise;
+        await store.enqueue({
+          operation: 'completeTask',
+          taskId: completionTask.id,
+          body: {
+            mutationId: 'complete-task',
+            deviceId: 'device',
+            seenRevision: 1,
+            occurrenceId: completionTask.occurrenceId,
+            completionId: 'done-task',
+          },
+        });
+        return true;
+      },
+      onExit,
+    });
+    feedback.clear();
+    t.mock.timers.tick(completionPauseMs);
+    saved.resolve(true);
+    assert.ok(await marking);
+    assert.equal(onExit.mock.callCount(), 0);
+    assert.equal(refresh.mock.callCount(), 1);
+    assert.equal(feedback.attempts.size, 0);
+    assert.equal(feedback.notice, undefined);
+    const view = await store.view();
+    assert.deepEqual(
+      view.queue.map(({ command }) => command.operation),
+      ['completeTask'],
+    );
+    assert.deepEqual(view.today, []);
+  } finally {
+    t.mock.timers.reset();
+    await store.local.close();
+  }
+});
+
+await test('Undo after an offline completion queues the reopen after it and restores the exact occurrence', async () => {
+  const task: Task = {
+    ...completionTask,
+    repeat: {
+      pattern: { frequency: 'daily' },
+      interval: 1,
+      anchor: '2026-12-04',
+    },
+  };
+  const earlier = { ...completionTask, id: 'earlier', position: 'a' };
+  const later = { ...completionTask, id: 'later', position: 'c' };
+  const tasks = [earlier, task, later];
+  const body = {
+    completionId: 'done-task',
+    seenRevision: 1,
+    deviceId: 'device',
+  };
+  const complete = (mutationId = 'complete-task') =>
+    ({
+      operation: 'completeTask',
+      taskId: task.id,
+      body: { ...body, mutationId, occurrenceId: task.occurrenceId },
+    }) as const;
+  const reopen = (mutationId: string, seen = body) =>
+    ({
+      operation: 'reopenTask',
+      taskId: task.id,
+      body: { ...seen, mutationId },
+    }) as const;
+
+  const store = await completionStore('undo', tasks);
+  try {
+    const original = await store.view();
+    assert.deepEqual(original.today.toSorted(), ['earlier', 'later', 'task']);
+    const saved = Promise.withResolvers<boolean>();
+    const feedback = createCompletionFeedback(
+      () => {},
+      () => false,
+    );
+    const marking = feedback.start({
+      ...completionOf(task),
+      async save() {
+        await saved.promise;
+        await store.enqueue(complete());
+        return true;
+      },
+      async reopen(mutationId) {
+        await store.enqueue(reopen(mutationId));
+        return true;
+      },
+    });
+    const attempt = feedback.attempts.get(taskKey(task));
+    assert.ok(attempt);
+    // A second click queues Undo after the save that is still pending.
+    const restoring = feedback.undo(attempt, 'undo');
+    assert.equal(attempt.phase, 'restoring');
+    assert.equal(await feedback.undo(attempt, 'duplicate'), false);
+    assert.deepEqual((await store.view()).queue, []);
+    saved.resolve(true);
+    await marking;
+    assert.ok(await restoring);
+    const restored = await store.view();
+    assert.deepEqual(
+      restored.queue.map(({ command }) => command.operation),
+      ['completeTask', 'reopenTask'],
+    );
+    assert.deepEqual(restored.completions, []);
+    // The store keeps its own order. The rows of the page are compared below.
+    assert.deepEqual(
+      restored.tasks.toSorted((left, right) => left.id.localeCompare(right.id)),
+      [earlier, later, { ...task, revision: 3 }],
+    );
+    assert.deepEqual(restored.today, original.today);
+    feedback.observe(tasksByKey(...restored.tasks), () => undefined);
+    assert.equal(feedback.attempts.size, 0);
+  } finally {
+    await store.local.close();
+  }
+
+  // Undo of the next occurrence keeps the earlier completion.
+  const nextStore = await completionStore('undo-next', tasks);
+  try {
+    await nextStore.enqueue(complete());
+    const next = (await nextStore.view()).tasks.find(
+      ({ id }) => id === task.id,
+    );
+    assert.equal(next?.due?.date, '2026-12-05');
+    assert.ok(next);
+    const nextBody = {
+      ...body,
+      completionId: 'done-next',
+      seenRevision: next.revision,
+    };
+    await nextStore.enqueue({
+      operation: 'completeTask',
+      taskId: task.id,
+      body: {
+        ...nextBody,
+        mutationId: 'next',
+        occurrenceId: next.occurrenceId,
+      },
+    });
+    await nextStore.enqueue(reopen('undo-next', nextBody));
+    const restoredNext = await nextStore.view();
+    assert.deepEqual(
+      restoredNext.completions.map(({ id }) => id),
+      [body.completionId],
+    );
+    assert.deepEqual(
+      restoredNext.tasks.find(({ id }) => id === task.id),
+      { ...next, revision: next.revision + 2 },
+    );
+
+    // An offline edit of the next occurrence stays when the completion is undone.
+    const editStore = await completionStore('undo-edit', tasks);
+    try {
+      await editStore.enqueue(complete());
+      const due = { date: '2026-12-08', time: '10:00' };
+      const editedOccurrenceId = 'de69c6f5-31a7-4b6c-979b-c41e2ccb65bf';
+      await editStore.enqueue({
+        operation: 'updateTask',
+        taskId: task.id,
+        body: {
+          deviceId: body.deviceId,
+          mutationId: editedOccurrenceId,
+          seenRevision: next.revision,
+          command: { kind: 'edit', fields: { due, title: 'Saved offline' } },
+        },
+      });
+      await editStore.enqueue(reopen('reopen-after-edit'));
+      const restoredEdit = await editStore.view();
+      assert.deepEqual(restoredEdit.completions, []);
+      const edited = restoredEdit.tasks.find(({ id }) => id === task.id);
+      assert.deepEqual(edited?.due, due);
+      assert.equal(edited?.occurrenceId, editedOccurrenceId);
+      assert.equal(edited?.title, 'Saved offline');
+    } finally {
+      await editStore.local.close();
+    }
+
+    // Edits that end on the next due date reopen the next occurrence.
+    const legacyStore = await completionStore('undo-legacy', tasks);
+    try {
+      await legacyStore.enqueue(complete());
+      const legacyEdits = [
+        { repeat: null },
+        { due: { date: '2026-12-08', time: '10:00' } },
+        { due: next.due },
+      ];
+      for (const [offset, fields] of legacyEdits.entries())
+        await legacyStore.enqueue({
+          operation: 'updateTask',
+          taskId: task.id,
+          body: {
+            deviceId: body.deviceId,
+            mutationId: `legacy-edit-${String(offset)}`,
+            seenRevision: next.revision + offset,
+            command: { kind: 'edit', fields },
+          },
+        });
+      await legacyStore.enqueue(reopen('reopen-after-legacy-edit'));
+      const reopenedLegacy = (await legacyStore.view()).tasks.find(
+        ({ id }) => id === task.id,
+      );
+      assert.deepEqual(reopenedLegacy?.due, next.due);
+      assert.equal(reopenedLegacy?.occurrenceId, next.occurrenceId);
+    } finally {
+      await legacyStore.local.close();
+    }
+  } finally {
+    await nextStore.local.close();
   }
 });
