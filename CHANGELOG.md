@@ -7,7 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.38.29 - 2026-12-12
+
 ### Fixed
+
+- The focus ring no longer shows while you type, use arrow keys in the editor, use a shortcut such as Ctrl+P, press Escape, click, or when the app moves the focus itself (a dialog that opens or closes, a menu, a route change). It shows when you move the focus with Tab or Shift+Tab, or with an arrow, Home, End, Page Up or Page Down key on a control that is not a text field. The editor surface and the active table cell no longer get an outline, and the ring is thinner (1.5px with a 1px offset). ([PR 1028](https://github.com/tidynotebook/tidynotebook/pull/1028))
 
 - `GET /health/reminders` no longer answers 503 for one push whose device sends no delivery receipt, or a late one. A single offline device kept the monitor at 503 for up to one hour. The route now answers 503 for receipts only on a systemic failure: at least 3 receipt gaps (or late receipts) in the last hour, and at least half of the monitored pushes. The other checks do not change.
 
