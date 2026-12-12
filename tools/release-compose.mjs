@@ -23,13 +23,22 @@ export const assetName = 'compose.yaml';
 
 const versionPattern = '(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)';
 
+/**
+ * The pattern of a core image tag: the whole tag, up to the end of the image
+ * reference, so `1.2.3-rc.1` is one tag and never the release `1.2.3`. The
+ * reference ends at a digest, a space, a quote, the close of an interpolation
+ * default, or the end of the line.
+ */
+function pinPattern() {
+  return new RegExp(
+    `${image.replaceAll('.', '\\.')}:([\\w.-]+)(?=[@\\s"'}]|$)`,
+    'gm',
+  );
+}
+
 /** Every core image tag of a Compose file. @param {string} text */
 function pins(text) {
-  const pin = new RegExp(
-    `${image.replaceAll('.', '\\.')}:(${versionPattern})\\b`,
-    'g',
-  );
-  return [...text.matchAll(pin)];
+  return [...text.matchAll(pinPattern())];
 }
 
 /**
@@ -40,17 +49,14 @@ function pins(text) {
  */
 export function composeFor(text, version) {
   assert.match(version, new RegExp(`^${versionPattern}$`));
-  const found = pins(text);
   // The init service and the application run the same image.
   assert.equal(
-    found.length,
+    pins(text).length,
     2,
     'deploy/compose.yaml must name the core image by version twice.',
   );
-  let result = text;
-  for (const match of found)
-    result = result.replace(match[0], `${image}:${version}`);
-  return result;
+  // One pass, so a new tag is never matched again as an old one.
+  return text.replace(pinPattern(), `${image}:${version}`);
 }
 
 /**

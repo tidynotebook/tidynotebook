@@ -47,3 +47,17 @@ await test('the published Compose file names no product code name', async () => 
   const names = text.replaceAll(/NOTESAPP_[A-Z0-9_]*/g, '');
   assert.doesNotMatch(names, /notesapp/i);
 });
+
+await test('a prerelease tag never names the release', () => {
+  const text = `image: \${NOTESAPP_IMAGE:-${image}:1.2.3-rc.1}\nimage: \${NOTESAPP_IMAGE:-${image}:1.2.3-rc.1}\n`;
+  assert.equal(namesVersion(text, '1.2.3'), false);
+  assert.ok(namesVersion(composeFor(text, '2.0.0'), '2.0.0'));
+  assert.doesNotMatch(composeFor(text, '2.0.0'), /rc/);
+});
+
+await test('a new version that starts with the old one is written once', () => {
+  const text = `image: \${NOTESAPP_IMAGE:-${image}:0.38.22}\nimage: \${NOTESAPP_IMAGE:-${image}:0.38.22}\n`;
+  const written = composeFor(text, '0.38.220');
+  assert.ok(namesVersion(written, '0.38.220'));
+  assert.doesNotMatch(written, /0\.38\.2200/);
+});
