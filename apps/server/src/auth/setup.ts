@@ -29,7 +29,9 @@ import {
   DomainProblemError,
   ForbiddenError,
   RequestContractError,
+  SetupCodeInvalidError,
 } from '../plugins/problem.ts';
+import { setupCodeMatches } from './setup-code.ts';
 import { readProperty } from '../values.ts';
 import { requireWriteOrigin } from './actor.ts';
 import { createServerLogger } from '../logging.ts';
@@ -61,6 +63,12 @@ function text(value: unknown, key: string): string {
   if (typeof member !== 'string' || member === '')
     throw new Error(`Tidy Notebook: validated input has no ${key}.`);
   return member;
+}
+
+/** A string member of a validated body, or `undefined` when it is absent. */
+function optionalText(value: unknown, key: string): string | undefined {
+  const member = readProperty(value, key);
+  return typeof member === 'string' ? member : undefined;
 }
 
 /** The consent of a validated body, or `null` when it carries none. */
@@ -102,6 +110,11 @@ export type SetupDependencies = {
   readonly turnstileSiteKey: string | null;
   /** Whether the browser sends its error reports to the ingest. */
   readonly errorReports: boolean;
+  /**
+   * The code that the first account must give, or `null` when it needs none.
+   * `setup-code.ts` describes it.
+   */
+  readonly setupCode: string | null;
 };
 
 /** Builds the public operations that make an account. */
@@ -159,28 +172,32 @@ export function createSetupHandlers(
   };
 
   return {
-    getSetupStatus: async (): Promise<HandlerResult> => ({
-      status: 200,
-      mediaType: jsonMediaType,
-      body: {
-        initialized: await identity.hasAccount(),
-        newAccountTrialSeconds: dependencies.newAccount.trialSeconds ?? null,
-        openRegistration: await openRegistration(identity, open.mail),
-        // A reset link goes by mail, so a reset needs a transport (record
-        // 0141).
-        passwordReset: await dependencies.open.mail.available(),
-        legalDocuments: await dependencies.open.documents(),
-        turnstileSiteKey: dependencies.turnstileSiteKey,
-        errorReports: dependencies.errorReports,
-        analytics:
-          analytics.policy === null
-            ? null
-            : {
-                minPriority: analytics.policy.minPriority,
-                disabledEvents: [...analytics.policy.disabledEvents],
-              },
-      },
-    }),
+    getSetupStatus: async (): Promise<HandlerResult> => {
+      const initialized = await identity.hasAccount();
+      return {
+        status: 200,
+        mediaType: jsonMediaType,
+        body: {
+          initialized,
+          setupCodeRequired: !initialized && dependencies.setupCode !== null,
+          newAccountTrialSeconds: dependencies.newAccount.trialSeconds ?? null,
+          openRegistration: await openRegistration(identity, open.mail),
+          // A reset link goes by mail, so a reset needs a transport (record
+          // 0141).
+          passwordReset: await dependencies.open.mail.available(),
+          legalDocuments: await dependencies.open.documents(),
+          turnstileSiteKey: dependencies.turnstileSiteKey,
+          errorReports: dependencies.errorReports,
+          analytics:
+            analytics.policy === null
+              ? null
+              : {
+                  minPriority: analytics.policy.minPriority,
+                  disabledEvents: [...analytics.policy.disabledEvents],
+                },
+        },
+      };
+    },
 
     createOwner: async (
       request: FastifyRequest,
@@ -194,6 +211,14 @@ export function createSetupHandlers(
       requireWriteOrigin(servedOrigins, request);
       if (await identity.hasAccount())
         throw new ForbiddenError('The first account already exists.');
+      if (
+        dependencies.setupCode !== null &&
+        !setupCodeMatches(
+          dependencies.setupCode,
+          optionalText(request.body, 'setupCode'),
+        )
+      )
+        throw new SetupCodeInvalidError();
       const email = text(request.body, 'email');
       const password = text(request.body, 'password');
       const made = await registerIdentity(

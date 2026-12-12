@@ -73,6 +73,9 @@ await test('a new installation reports that setup is required', async () => {
   const result = await getSetupStatus();
   assert.equal(result.error, undefined);
   assert.equal(result.data?.initialized, false);
+  // An installation that names no setup code, such as the hosted service,
+  // asks for none.
+  assert.equal(result.data?.setupCodeRequired, false);
 });
 
 await test('setup refuses a write from an origin this deployment does not serve', async () => {

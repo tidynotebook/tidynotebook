@@ -15,6 +15,7 @@ get:
             additionalProperties: false
             required:
               - initialized
+              - setupCodeRequired
               - openRegistration
               - passwordReset
               - newAccountTrialSeconds
@@ -36,6 +37,13 @@ get:
               initialized:
                 type: boolean
                 readOnly: true
+              setupCodeRequired:
+                type: boolean
+                readOnly: true
+                description: >-
+                  Whether the first account must give the setup code that the
+                  server prints in its log. It is true only while no account
+                  exists on an installation that names a setup code.
               openRegistration:
                 type: boolean
                 readOnly: true
@@ -93,7 +101,9 @@ post:
   description: >-
     Creates the first account of the installation as its administrator and
     signs it in. This operation is refused after the first account exists.
-    Every later account comes in through an invitation.
+    Every later account comes in through an invitation. When the installation
+    names a setup code, a missing or wrong code is refused with the problem
+    code setup_code_invalid.
   tags:
     - auth
   security: []
@@ -113,6 +123,13 @@ post:
               $ref: '../components/schemas/EmailAddress.yaml'
             password:
               $ref: '../components/schemas/Password.yaml'
+            setupCode:
+              type: string
+              minLength: 1
+              maxLength: 256
+              description: >-
+                The one-time setup code from the log of the server. It is
+                needed only when getSetupStatus states setupCodeRequired.
   responses:
     '201':
       description: The first account was created and signed in.

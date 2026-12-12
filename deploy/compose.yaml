@@ -3,6 +3,10 @@
 #   docker compose up -d
 #
 # Then open http://localhost:3000. All data stays in ./data next to this file.
+# The first account needs the setup code from the log:
+#
+#   docker compose logs app | grep 'setup code'
+#
 # Settings are optional. Put them in a .env file next to this file, for
 # example NOTESAPP_ORIGIN=https://notes.example.com. The application reads
 # every NOTESAPP_ setting of that file.
@@ -82,11 +86,14 @@ services:
       NOTESAPP_MIGRATION_DATABASE_URL_FILE: /secrets/migration_database_url
       NOTESAPP_RUNTIME_PASSWORD_FILE: /secrets/runtime_database_password
       NOTESAPP_AUTH_PASSWORD_FILE: /secrets/auth_database_password
+      NOTESAPP_SETUP_CODE_FILE: /secrets/setup_code
     ports:
-      # Loopback only. To open the app from another device, set
-      # NOTESAPP_BIND_HOST=0.0.0.0 and NOTESAPP_ORIGIN in .env, or use the
-      # https profile below.
-      - '${NOTESAPP_BIND_HOST:-127.0.0.1}:${NOTESAPP_PORT:-3000}:3000'
+      # Every interface. The first account needs the setup code from the log,
+      # so a stranger who reaches a new installation cannot make it. To open
+      # the app from another device, set NOTESAPP_ORIGIN in .env to the
+      # address that you type in the browser. Set NOTESAPP_BIND_HOST=127.0.0.1
+      # to keep the port on this host only.
+      - '${NOTESAPP_BIND_HOST:-0.0.0.0}:${NOTESAPP_PORT:-3000}:3000'
     volumes:
       - ./data/storage:/var/lib/tidynotebook
       - ./data/secrets:/secrets:ro

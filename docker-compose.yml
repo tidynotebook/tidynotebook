@@ -160,6 +160,9 @@ services:
       # The file holds one secret, so mount it and name its path in the
       # container. An empty value turns the operator API off.
       NOTESAPP_OPERATOR_TOKEN_FILE: ${NOTESAPP_OPERATOR_TOKEN_FILE:-}
+      # The one-time code of the first account. Mount the file and name its
+      # path in the container. An empty value lets setup go without a code.
+      NOTESAPP_SETUP_CODE_FILE: ${NOTESAPP_SETUP_CODE_FILE:-}
       # The optional public support address in every email footer. An empty
       # value names the installation administrator.
       NOTESAPP_MAIL_SUPPORT_URL: ${NOTESAPP_MAIL_SUPPORT_URL:-}

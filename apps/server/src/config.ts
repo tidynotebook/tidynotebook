@@ -332,6 +332,14 @@ export type ServerConfig = {
    * of `NOTESAPP_OPERATOR_TOKEN_FILE` (record 0207).
    */
   readonly operatorToken: string | null;
+  /**
+   * The one-time code that the first account must give, or `null` when the
+   * first account needs no code. It comes from `NOTESAPP_SETUP_CODE` or from
+   * the file of `NOTESAPP_SETUP_CODE_FILE`, which the init command of
+   * `deploy/compose.yaml` writes. A hosted installation sets neither, so its
+   * setup does not change.
+   */
+  readonly setupCode: string | null;
   readonly hostedPlanWriterIdentity: {
     readonly replicaId: string | null;
     readonly deploymentId: string | null;
@@ -529,6 +537,7 @@ export const optionalVariables = [
   'NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER',
   'NOTESAPP_DISABLE_SCHEDULED_ACCOUNT_REMOVAL',
   'NOTESAPP_OPERATOR_TOKEN',
+  'NOTESAPP_SETUP_CODE',
   'NOTESAPP_PUSH_VAPID_PUBLIC_KEY',
   'NOTESAPP_PUSH_VAPID_PRIVATE_KEY',
   'NOTESAPP_PUSH_SUBJECT',
@@ -562,6 +571,7 @@ export const protectedFiles = {
   NOTESAPP_S3_ACCESS_KEY_ID: 'NOTESAPP_S3_ACCESS_KEY_ID_FILE',
   NOTESAPP_S3_SECRET_ACCESS_KEY: 'NOTESAPP_S3_SECRET_ACCESS_KEY_FILE',
   NOTESAPP_OPERATOR_TOKEN: 'NOTESAPP_OPERATOR_TOKEN_FILE',
+  NOTESAPP_SETUP_CODE: 'NOTESAPP_SETUP_CODE_FILE',
   NOTESAPP_PUSH_VAPID_PRIVATE_KEY: 'NOTESAPP_PUSH_VAPID_PRIVATE_KEY_FILE',
   NOTESAPP_EDGE_PROOF_SECRETS: 'NOTESAPP_EDGE_PROOF_SECRETS_FILE',
   NOTESAPP_ANALYTICS_POSTHOG_KEY: 'NOTESAPP_ANALYTICS_POSTHOG_KEY_FILE',
@@ -891,6 +901,7 @@ const configSchema: SchemaObject = {
       enum: ['true', 'false'],
     },
     NOTESAPP_OPERATOR_TOKEN: { type: 'string' },
+    NOTESAPP_SETUP_CODE: { type: 'string' },
     NOTESAPP_PUSH_VAPID_PUBLIC_KEY: { type: 'string', maxLength: 128 },
     NOTESAPP_PUSH_VAPID_PRIVATE_KEY: { type: 'string', maxLength: 128 },
     NOTESAPP_PUSH_SUBJECT: { type: 'string', maxLength: 512 },
@@ -1165,6 +1176,10 @@ export function loadServerConfig(
     turnstile: turnstile.config,
     browserErrors,
     operatorToken,
+    setupCode: readSetupCode(
+      raw.NOTESAPP_SETUP_CODE,
+      secretSource(environment, 'NOTESAPP_SETUP_CODE'),
+    ),
     hostedPlanWriterIdentity: {
       replicaId: hostedWriterIdentifier(environment['RAILWAY_REPLICA_ID']),
       deploymentId: hostedWriterIdentifier(
@@ -1581,6 +1596,25 @@ function readOperatorToken(
   if (!/^[\x21-\x7e]+$/.test(value))
     throw new ConfigError([
       `${source}: the operator secret must hold no space and no control character.`,
+    ]);
+  return value;
+}
+
+/** The shortest setup code: 64 bits, against a guess under the rate limit. */
+const minSetupCodeLength = 16;
+
+function readSetupCode(
+  value: string | undefined,
+  source: string,
+): string | null {
+  if (value === undefined) return null;
+  if (
+    value.length < minSetupCodeLength ||
+    value.length > 256 ||
+    !/^[\x21-\x7e]+$/.test(value)
+  )
+    throw new ConfigError([
+      `${source}: the setup code must have ${String(minSetupCodeLength)} to 256 characters, with no space and no control character.`,
     ]);
   return value;
 }

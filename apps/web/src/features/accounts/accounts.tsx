@@ -410,6 +410,8 @@ type SetupStatus =
   | {
       readonly kind: 'ready';
       readonly initialized: boolean;
+      /** Whether setup asks for the code from the log of the server. */
+      readonly setupCodeRequired: boolean;
       /** Whether a person can ask for an account (record 0114). */
       readonly openRegistration: boolean;
       /** Whether a person can reset a password by mail (record 0141). */
@@ -454,6 +456,7 @@ export function LoginPage({
   const [emailError, setEmailError] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
+  const [setupCode, setSetupCode] = useState('');
   const [reveal, setReveal] = useState(false);
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState('');
@@ -477,6 +480,7 @@ export function LoginPage({
       setStatus({
         kind: 'ready',
         initialized: result.data.initialized,
+        setupCodeRequired: result.data.setupCodeRequired,
         openRegistration: result.data.openRegistration,
         passwordReset: result.data.passwordReset,
         legalDocuments: result.data.legalDocuments,
@@ -488,6 +492,7 @@ export function LoginPage({
   }, [attempt]);
 
   const setup = status.kind === 'ready' && !status.initialized;
+  const askSetupCode = setup && status.setupCodeRequired;
 
   async function submitPassword(form: HTMLFormElement): Promise<void> {
     if (pending.current) return;
@@ -508,7 +513,13 @@ export function LoginPage({
     setError('');
     const result = await (
       setup
-        ? createOwner({ body: { email, password } })
+        ? createOwner({
+            body: {
+              email,
+              password,
+              ...(askSetupCode ? { setupCode: setupCode.trim() } : {}),
+            },
+          })
         : signInWithPassword({
             body: {
               email,
@@ -684,6 +695,17 @@ export function LoginPage({
                   autoComplete="new-password"
                   required
                   onChange={setConfirmation}
+                />
+              ) : null}
+              {askSetupCode ? (
+                <TextField
+                  id="login-setup-code"
+                  label="Setup code"
+                  value={setupCode}
+                  autoComplete="off"
+                  hint="Find it in the log of the server. It shows once at each start while no account exists."
+                  required
+                  onChange={setSetupCode}
                 />
               ) : null}
               <Inset as="div">

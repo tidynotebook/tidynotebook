@@ -74,13 +74,16 @@ fi
 [ -e "$secrets/auth_secret" ] || stage auth_secret "$(random_hex 32)"
 [ -e "$secrets/backup_key" ] || stage backup_key "$(head -c 48 /dev/urandom | base64 -w0)"
 [ -e "$secrets/installation_id" ] || stage installation_id "$(cat /proc/sys/kernel/random/uuid)"
+# The one-time code of the first account. The server prints it while no
+# account exists, and ignores it after the first account exists.
+[ -e "$secrets/setup_code" ] || stage setup_code "$(random_hex 16)"
 
 for file in "$staging"/*; do
   [ -e "$file" ] || continue
   mv "$file" "$secrets/"
 done
 
-for name in $database_files auth_secret backup_key installation_id; do
+for name in $database_files auth_secret backup_key installation_id setup_code; do
   if [ "$name" = postgres_password ]; then
     chown "$postgres_uid:$postgres_uid" "$secrets/$name"
     chmod 400 "$secrets/$name"

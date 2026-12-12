@@ -7742,6 +7742,12 @@ export const operations: readonly OperationEntry[] = [
           },
           "password": {
             "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Password"
+          },
+          "setupCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "The one-time setup code from the log of the server. It is needed only when getSetupStatus states setupCodeRequired."
           }
         }
       },
@@ -14054,6 +14060,7 @@ export const operations: readonly OperationEntry[] = [
           "additionalProperties": false,
           "required": [
             "initialized",
+            "setupCodeRequired",
             "openRegistration",
             "passwordReset",
             "newAccountTrialSeconds",
@@ -14080,6 +14087,11 @@ export const operations: readonly OperationEntry[] = [
             "initialized": {
               "type": "boolean",
               "readOnly": true
+            },
+            "setupCodeRequired": {
+              "type": "boolean",
+              "readOnly": true,
+              "description": "Whether the first account must give the setup code that the server prints in its log. It is true only while no account exists on an installation that names a setup code."
             },
             "openRegistration": {
               "type": "boolean",

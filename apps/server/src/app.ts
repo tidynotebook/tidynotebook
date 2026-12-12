@@ -1,3 +1,4 @@
+import process from 'node:process';
 import type { Socket } from 'node:net';
 import { readDebugIds } from './telemetry/debug-ids.ts';
 import { shareErrorBudget } from './telemetry/error-budget.ts';
@@ -98,6 +99,7 @@ import { createMcpProtocol } from './mcp/protocol.ts';
 import type { McpTool } from './mcp/registry.ts';
 import { createPublicationHasher } from './auth/publication-secrets.ts';
 import { createSetupHandlers } from './auth/setup.ts';
+import { announceSetupCode } from './auth/setup-code.ts';
 import { passwordMatches, sessionAllowedBy } from './auth/registration.ts';
 import {
   budgetedTransport,
@@ -466,6 +468,11 @@ export type AppOptions = {
    * A deployment takes `usageWriteIntervalMs`, and a test a shorter time.
    */
   readonly usageWriteIntervalMs?: number;
+  /**
+   * Where the setup code goes at the start, while no account exists. A
+   * deployment takes the standard output, and a test reads the line.
+   */
+  readonly setupCodeOutput?: (line: string) => void;
 };
 
 /** Builds the application with an explicit handler map. */
@@ -1435,6 +1442,7 @@ async function composeApp(
         analytics,
         turnstileSiteKey: config.turnstile?.siteKey ?? null,
         errorReports: config.browserErrors !== null,
+        setupCode: config.setupCode,
         open: {
           mail: strangerMail,
           signUpBudget,
@@ -1727,6 +1735,16 @@ async function composeApp(
     (job) => logger.emit('maintenance.failed', { job }),
   );
   opened.push(stopNotifications);
+  app.addHook('onReady', async () => {
+    await announceSetupCode(
+      config.setupCode,
+      () => identity.hasAccount(),
+      options?.setupCodeOutput ??
+        ((line) => {
+          process.stdout.write(line);
+        }),
+    );
+  });
   app.addHook('onClose', async () => {
     // The last sums of this process are written after every answer and
     // every call to the object store that it counts, and before the store

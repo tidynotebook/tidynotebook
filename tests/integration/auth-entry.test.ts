@@ -594,6 +594,32 @@ await test(
             },
           ]);
           assert.equal(fixture.calls.signIn.length, 0);
+          // An installation with no setup code shows no code field.
+          assert.equal(container.querySelector('#login-setup-code'), null);
+        },
+      );
+      await t.test(
+        'setup with a setup code sends the code that the person types',
+        async () => {
+          fixture.reset();
+          fixture.setSetup({ initialized: false, setupCodeRequired: true });
+          await mount(createElement(LoginPage), '/login', false, false);
+          assert.ok(container.querySelector('#login-setup-code') !== null);
+          await type('login-email', 'audit@example.invalid');
+          await type('login-password', 'synthetic password long enough');
+          await type('login-password-again', 'synthetic password long enough');
+          await submit();
+          // The field is required, so an empty code sends nothing.
+          noWrites();
+          await type('login-setup-code', ' 0123456789abcdef ');
+          await submit();
+          assert.deepEqual(fixture.calls.owner, [
+            {
+              email: 'audit@example.invalid',
+              password: 'synthetic password long enough',
+              setupCode: '0123456789abcdef',
+            },
+          ]);
         },
       );
       await t.test(

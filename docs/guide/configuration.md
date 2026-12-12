@@ -219,6 +219,21 @@ needs a mail server and both legal documents in the environment too, or the
 server does not start. Empty leaves the choice to an administrator, who keeps
 the last policy that the environment named.
 
+## The setup code
+
+The setup code protects the first account of a new installation. The init
+service of the one-file Compose setup writes it to `data/secrets/setup_code`.
+
+| Setting                    | What it does                                                                      |
+| -------------------------- | --------------------------------------------------------------------------------- |
+| `NOTESAPP_SETUP_CODE`      | The one-time code that the setup screen asks for. 16 to 256 characters, no space. |
+| `NOTESAPP_SETUP_CODE_FILE` | The file that holds that code. Use it with Compose.                               |
+
+While no account exists, the server prints the code once at each start. The
+setup screen refuses a missing or wrong code. After the first account exists,
+the server ignores the code. Empty in both means that the setup screen asks for
+no code.
+
 ## The operator API
 
 A service of the operator, such as a billing service, can read and set the

@@ -1382,7 +1382,7 @@ export const getSetupStatus = <ThrowOnError extends boolean = false>(options?: O
 /**
  * Create the first account during first-run setup.
  *
- * Creates the first account of the installation as its administrator and signs it in. This operation is refused after the first account exists. Every later account comes in through an invitation.
+ * Creates the first account of the installation as its administrator and signs it in. This operation is refused after the first account exists. Every later account comes in through an invitation. When the installation names a setup code, a missing or wrong code is refused with the problem code setup_code_invalid.
  */
 export const createOwner = <ThrowOnError extends boolean = false>(options: Options<CreateOwnerData, ThrowOnError>): RequestResult<CreateOwnerResponses, CreateOwnerErrors, ThrowOnError> => (options.client ?? client).post<CreateOwnerResponses, CreateOwnerErrors, ThrowOnError>({
     url: '/api/setup',

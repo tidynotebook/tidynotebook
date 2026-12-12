@@ -106,6 +106,7 @@ export function completeTestHandlers(handlers: HandlerMap): HandlerMap {
         mediaType: 'application/json',
         body: {
           initialized: true,
+          setupCodeRequired: false,
           newAccountTrialSeconds: null,
           openRegistration: false,
           passwordReset: false,
