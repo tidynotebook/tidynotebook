@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.38.28 - 2026-12-12
+
 ### Changed
 
 - The code no longer uses the old code name `notesapp` where a rename is safe. The workspace packages are now `@tidynotebook/*` and the root package is `tidynotebook`. The server start log and the error text of the server, the sync engine, the editor and the operations scripts start with `Tidy Notebook` (for example `Tidy Notebook: listening on ...`, was `notesapp: listening on ...`). The user of the image is now `tidynotebook`, with the same uid and gid 10001, so the owner of existing files does not change. The Compose project of the test services is now `tidynotebook-test`, the local image tags are `tidynotebook:latest` and `tidynotebook-local:latest`, and temporary folders, build placeholders, test probes and type names use the new name. The source of the social card moved to `packages/ui/assets/social-card.svg`, and the old design mockups in `docs/design` are removed. These names keep the old code name, because a rename needs a migration or breaks a running installation: the PostgreSQL database `notesapp`, its roles, functions and session settings, the advisory lock and listen names, the session cookies, the browser database and storage keys, the service worker caches, locks and messages, the `notesapp-*` and `x-notesapp-*` HTTP headers, the `x-notesapp-*` contract extensions, the key derivation purposes of sealed values, the `data-notesapp-*` attributes that themes can target, and the storage paths `/var/lib/notesapp`, `/etc/notesapp` and `/srv/notesapp`. ([PR 1021](https://github.com/tidynotebook/tidynotebook/pull/1021))
