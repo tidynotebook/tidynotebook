@@ -111,6 +111,7 @@ export type ProblemCode =
   | 'hosted_plan_writer_fenced'
   | 'scheduled_removal_disabled'
   | 'operator_off'
+  | 'setup_code_invalid'
   | 'download_limit'
   | 'storage_busy'
   | 'storage_unavailable';
@@ -234,6 +235,7 @@ const titles: Readonly<Record<ProblemCode, string>> = {
   scheduled_removal_disabled:
     'This installation has stopped scheduled account removal.',
   operator_off: 'This installation serves no operator API.',
+  setup_code_invalid: 'The setup code is not correct.',
   download_limit: 'A limit of this month stops this download.',
   storage_busy: 'The object store takes no more writes this month.',
   storage_unavailable: 'Storage is temporarily unavailable.',
@@ -899,6 +901,19 @@ export class OperatorOffError extends Error {
 }
 
 /**
+ * A first account whose setup code is missing or wrong. A missing and a
+ * wrong code answer the same, so the answer states nothing about the code.
+ */
+export class SetupCodeInvalidError extends Error {
+  constructor() {
+    super(
+      'The setup code is missing or not correct. Find it in the log of the server.',
+    );
+    this.name = 'SetupCodeInvalidError';
+  }
+}
+
+/**
  * A caller that failed a credential too often in one window of the attempt
  * counter (record 0121). The answer is the one of the attempt limit.
  */
@@ -1136,6 +1151,13 @@ export function classifyError(error: unknown): {
       detail: error.message,
       issues: [],
       limit: error.refusal.limit,
+    };
+  if (error instanceof SetupCodeInvalidError)
+    return {
+      status: 403,
+      code: 'setup_code_invalid',
+      detail: error.message,
+      issues: [],
     };
   if (error instanceof OperatorOffError)
     return {

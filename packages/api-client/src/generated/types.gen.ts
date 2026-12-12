@@ -10626,6 +10626,10 @@ export type GetSetupStatusResponses = {
         readonly newAccountTrialSeconds: number | null;
         readonly initialized: boolean;
         /**
+         * Whether the first account must give the setup code that the server prints in its log. It is true only while no account exists on an installation that names a setup code.
+         */
+        readonly setupCodeRequired: boolean;
+        /**
          * Whether a person can ask for an account without an invitation (record 0114).
          */
         readonly openRegistration: boolean;
@@ -10661,6 +10665,10 @@ export type CreateOwnerData = {
     body: {
         email: EmailAddress;
         password: Password;
+        /**
+         * The one-time setup code from the log of the server. It is needed only when getSetupStatus states setupCodeRequired.
+         */
+        setupCode?: string;
     };
     path?: never;
     query?: never;

@@ -71,7 +71,13 @@ await test('the self-hosting Compose file starts with no setting and keeps data 
     'http://localhost:3000',
   );
   assert.ok(Array.isArray(app.ports));
-  assert.equal(record(app.ports[0]).host_ip, '127.0.0.1');
+  // The setup code guards the first account, so the port is open on every
+  // interface.
+  assert.equal(record(app.ports[0]).host_ip, '0.0.0.0');
+  assert.equal(
+    record(app.environment).NOTESAPP_SETUP_CODE_FILE,
+    '/secrets/setup_code',
+  );
   assert.deepEqual(
     record(record(app.depends_on).init).condition,
     'service_completed_successfully',

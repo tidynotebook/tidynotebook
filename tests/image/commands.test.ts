@@ -566,6 +566,7 @@ await test('init writes the secret files once and never replaces them', async ()
       'postgres_password',
       'runtime_database_password',
       'runtime_database_url',
+      'setup_code',
       'storage',
     ]);
     for (const line of lines.slice(0, -1)) {

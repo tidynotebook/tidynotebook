@@ -23,15 +23,16 @@ prepares the database. All data stays in the `data` folder next to
 `compose.yaml`. Run every later command in this folder.
 
 To open the app from another device, make a file named `.env` next to
-`compose.yaml` with these two lines. Replace the address with the address of
-your server. Then run `docker compose up -d` again.
+`compose.yaml` with this line. Replace the address with the address of your
+server. Then run `docker compose up -d` again.
 
 ```bash
-NOTESAPP_BIND_HOST=0.0.0.0
 NOTESAPP_ORIGIN=http://192.168.1.20:3000
 ```
 
-The app answers only the address in `NOTESAPP_ORIGIN`. Use HTTPS before you
+The app answers only the address in `NOTESAPP_ORIGIN`. The port is open on
+every network interface of the host. To keep it on this host only, add
+`NOTESAPP_BIND_HOST=127.0.0.1`. Use HTTPS before you
 open the server to the internet. See [Set up HTTPS](#set-up-https).
 
 If the app does not start, read its log:
@@ -42,12 +43,22 @@ docker compose logs app
 
 ## Create the first account
 
-The first account is the administrator. The setup screen is open only until
-this account exists, so create it immediately after the first start.
+The first account is the administrator. The setup screen asks for a setup
+code, so only a person who can read the server log can create this account.
 
-1. Open the address of your server. The page says **Create your account**.
-2. Enter your email address and a password of at least 15 characters.
-3. Select **Create account**.
+1. Find the setup code in the log:
+
+   ```bash
+   docker compose logs app | grep 'setup code'
+   ```
+
+2. Open the address of your server. The page says **Create your account**.
+3. Enter your email address, a password of at least 15 characters, and the
+   setup code.
+4. Select **Create account**.
+
+The server prints the code at each start until the first account exists.
+After that, the code has no use.
 
 To make the account from the terminal instead, run
 `docker compose exec app node server/dist/cli/bootstrap.js --email you@example.com`.
@@ -62,7 +73,7 @@ Put settings in the `.env` file next to `compose.yaml`, one per line. Then run
 | Setting                    | Default                 | What it does                                                                 |
 | -------------------------- | ----------------------- | ---------------------------------------------------------------------------- |
 | `NOTESAPP_ORIGIN`          | `http://localhost:3000` | The address that people open. The app refuses other addresses.               |
-| `NOTESAPP_BIND_HOST`       | `127.0.0.1`             | The host address of the port. Use `0.0.0.0` to accept other devices.         |
+| `NOTESAPP_BIND_HOST`       | `0.0.0.0`               | The host address of the port. Use `127.0.0.1` to refuse other devices.       |
 | `NOTESAPP_PORT`            | `3000`                  | The port on the host.                                                        |
 | `NOTESAPP_DOMAIN`          | `localhost`             | The domain of the HTTPS proxy.                                               |
 | `NOTESAPP_TRUSTED_PROXIES` | empty                   | The proxy that the app believes. Set `uniquelocal` with the HTTPS proxy.     |
@@ -83,7 +94,7 @@ every setting.
 | --------------- | ----------------------------------------------------- |
 | `data/postgres` | The database.                                         |
 | `data/storage`  | The images and files of the notes.                    |
-| `data/secrets`  | The passwords, the session key and the backup key.    |
+| `data/secrets`  | The passwords, the keys and the setup code.           |
 | `data/caddy`    | The HTTPS certificates, when you use the HTTPS proxy. |
 
 The `init` service makes the missing files in `data/secrets` at each start. It

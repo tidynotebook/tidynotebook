@@ -1068,6 +1068,7 @@ await test('a setting of an S3 store beside the file store stops startup', async
 /** The secrets of the server that record 0207 gives a variable form. */
 const environmentSecrets = [
   ['NOTESAPP_OPERATOR_TOKEN', 'Zx9'.repeat(12)],
+  ['NOTESAPP_SETUP_CODE', 'c0de'.repeat(8)],
   ['NOTESAPP_S3_ACCESS_KEY_ID', 'key-identifier'],
   ['NOTESAPP_S3_SECRET_ACCESS_KEY', 'secret-value'],
 ] as const;
@@ -1275,6 +1276,27 @@ await test('an account portal needs the operator API to redeem its handoff', () 
   );
   assert.equal(alone.accountPortal, null);
   assert.equal(alone.operatorToken, operatorSecret);
+});
+
+await test('a setup code is off unless the environment names one', () => {
+  // A hosted installation names no setup code, so its first-run setup does
+  // not change.
+  assert.equal(loadServerConfig(valid).setupCode, null);
+  const code = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+  assert.equal(
+    loadServerConfig(environment({ NOTESAPP_SETUP_CODE: code })).setupCode,
+    code,
+  );
+  for (const refused of ['short', 'has a space 0123456789', 'x'.repeat(257)])
+    assert.throws(
+      () => loadServerConfig(environment({ NOTESAPP_SETUP_CODE: refused })),
+      (error: unknown) =>
+        error instanceof ConfigError &&
+        error.issues.some((issue) =>
+          issue.startsWith('NOTESAPP_SETUP_CODE: the setup code must have'),
+        ) &&
+        !error.issues.join('\n').includes(refused),
+    );
 });
 
 /** A mail server and both legal documents, as the environment names them. */
