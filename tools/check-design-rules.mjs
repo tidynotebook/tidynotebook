@@ -686,6 +686,14 @@ function spacingCss(source, add) {
     'state-raised': context('card-raised'),
     'row-hover-text': rowText('hover'),
     'row-active-text': rowText('active'),
+    'focus-outline': [
+      'outline: 1.5px solid var(--color-focus)',
+      'outline-offset: 1px',
+    ],
+    'focus-outline-inset': [
+      'outline: 1.5px solid var(--color-focus)',
+      'outline-offset: -1.5px',
+    ],
   };
   for (const match of source.matchAll(/@utility\s+([\w-]+)\s*\{([^}]*)\}/g)) {
     const name = match[1] ?? '';

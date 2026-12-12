@@ -157,7 +157,7 @@ export function publicFooterTree({
                 {
                   href: footerAddress(home),
                   className:
-                    'public-footer-wordmark inline-flex items-center gap-2 coarse:py-3 text-title-header text-strong no-underline hover:underline focus-visible:outline-2 focus-visible:outline-focus',
+                    'public-footer-wordmark inline-flex items-center gap-2 coarse:py-3 text-title-header text-strong no-underline hover:underline focus-visible:focus-outline',
                 },
                 [
                   node('img', {
@@ -203,7 +203,7 @@ export function publicFooterTree({
                       'a',
                       {
                         href: footerAddress(link.href),
-                        className: `block py-1 coarse:py-3 text-body text-muted no-underline hover:underline focus-visible:outline-2 focus-visible:outline-focus ${compactOnPhone ? 'narrow-coarse:text-secondary' : ''}`,
+                        className: `block py-1 coarse:py-3 text-body text-muted no-underline hover:underline focus-visible:focus-outline ${compactOnPhone ? 'narrow-coarse:text-secondary' : ''}`,
                       },
                       link.label.split(/(\([^()]+\))/).map((part) =>
                         part.startsWith('(')

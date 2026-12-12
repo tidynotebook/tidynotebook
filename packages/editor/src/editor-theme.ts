@@ -450,10 +450,13 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // right of the text inside the editable element, which is why the measure
     // was never a width on this element. A click in that strip still places
     // the caret. Decision 0055.
+    //
+    // The text takes no focus ring, whatever key moved the focus there. The
+    // caret states where a person is, and a ring round the whole note while
+    // they type only distracts.
     '.cm-content': {
       caretColor: 'var(--notes-focus)',
-      outline: 'var(--notes-focus-outline, none)',
-      outlineOffset: '-2px',
+      outline: 'none',
       width: '100%',
       paddingInline: 'var(--spacing-note-text-edge)',
       paddingBlockStart: 'calc(var(--spacing) * 6)',
@@ -569,11 +572,11 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       color: 'var(--notes-text-muted)',
     },
     // While the text has the focus and the selection is in a block, the edges
-    // of the whole card take the focus colour, which record 0062 lets mark
-    // the place of the caret. One ring goes round the card, never round one
-    // line of it.
+    // of the whole card take the component edge, which marks the place of the
+    // caret. One edge goes round the card, never round one line of it, and it
+    // is never the focus colour, because typing shows no focus ring.
     '&.cm-focused .cm-np-code-block-active': {
-      borderColor: 'var(--notes-focus-indicator, var(--notes-border-line))',
+      borderColor: 'var(--notes-border-line)',
     },
     // The bar of a code block (record 0174) stands in one layer over the text,
     // as the controls of a table do, at the top of the card of its block: the
@@ -886,12 +889,6 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       whiteSpace: 'pre-wrap',
       overflowWrap: 'anywhere',
       wordBreak: 'normal',
-    },
-    // The cell that holds the caret carries the one focus treatment, drawn
-    // inside its edge so the outline of its neighbours stays whole.
-    '.cm-np-table-active': {
-      outline: 'var(--notes-focus-outline, none)',
-      outlineOffset: '-2px',
     },
     // What stands between the start of a line and the start of its row: the
     // indentation of a list item and the marks of a quote. A row is a

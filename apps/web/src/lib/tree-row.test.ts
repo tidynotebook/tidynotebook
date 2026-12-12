@@ -94,8 +94,7 @@ await test('a row shows the focus of its treeitem inside the row', () => {
   // drawn outside the control. The treeitem is the whole row with its
   // indent (record 0164), so the row inside it draws the outline, inward.
   const row = treeRowClassName();
-  assert.ok(row.includes('group-focus-visible/item:outline-2'));
-  assert.ok(row.includes('group-focus-visible/item:-outline-offset-2'));
+  assert.ok(row.includes('group-focus-visible/item:focus-outline-inset'));
   assert.ok(treeItemClassName.includes('group/item'));
   assert.ok(!treeRowNameClassName.includes('focus:'));
 });

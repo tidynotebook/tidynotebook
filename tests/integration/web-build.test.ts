@@ -60,9 +60,15 @@ import {
 
 const distribution = join(import.meta.dirname, '../../apps/web/dist/web');
 
-await test('only keyboard navigation shows the focus outline after pointer input', async (t) => {
+await test('only a navigation key shows the focus ring', async (t) => {
   const browser = new Window();
-  const names = ['document', 'KeyboardEvent', 'PointerEvent'] as const;
+  const names = [
+    'document',
+    'Element',
+    'FocusEvent',
+    'KeyboardEvent',
+    'PointerEvent',
+  ] as const;
   const previous = names.map((name) =>
     Object.getOwnPropertyDescriptor(globalThis, name),
   );
@@ -84,44 +90,95 @@ await test('only keyboard navigation shows the focus outline after pointer input
   const stylesheet = shell.match(/href="(\/assets\/[^"]+\.css)"/)?.[1];
   assert.ok(stylesheet);
   const css = await readFile(join(distribution, stylesheet), 'utf8');
-  const outline = css.match(/\.focus-visible\\:outline-2[^{}]*\{[^{}]*\}/)?.[0];
+  const ring = css.match(
+    /\.focus-visible\\:focus-outline[^{}]*\{[^{}]*\}/,
+  )?.[0];
   assert.match(
-    outline ?? '',
-    /:focus:where\(:focus-visible,\[data-focus-input=keyboard\] \*\):not\(:where\(\[data-focus-input=pointer\] \*\)\).*outline-width:2px/,
+    ring ?? '',
+    /:focus:where\(\[data-focus-ring=visible\] \*,:root:not\(\[data-focus-ring\]\) :focus-visible\).*outline:1\.5px solid var\(--color-focus\)/,
   );
+  // No rule removes the ring without the hidden state of the tracker.
+  assert.doesNotMatch(css, /data-focus-input/);
 
   const field = document.createElement('input');
   const close = document.createElement('button');
-  document.body.append(field, close);
+  const next = document.createElement('button');
+  const editor = document.createElement('div');
+  editor.contentEditable = 'true';
+  document.body.append(field, close, next, editor);
   field.focus();
   assert.ok(hasVisibleFocus(field));
 
   trackFocusInput(document);
-  const press = (key: string): void => {
-    field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  const press = (target: Element, key: string, init = {}): void => {
+    target.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, ...init }),
+    );
   };
+  const tab = async (from: HTMLElement, to: HTMLElement): Promise<void> => {
+    press(from, 'Tab');
+    to.focus();
+    await new Promise((resolve) => setTimeout(resolve));
+  };
+  const settle = (): Promise<void> =>
+    new Promise((resolve) => setTimeout(resolve));
+
   for (const pointerType of ['mouse', 'touch']) {
     field.dispatchEvent(
       new PointerEvent('pointerdown', { pointerType, bubbles: true }),
     );
     field.focus();
-    for (const key of ['a', ' ', 'Enter']) press(key);
-    assert.equal(hasVisibleFocus(field), false);
-    close.focus();
-    assert.equal(hasVisibleFocus(close), false);
+    for (const key of ['a', ' ', 'Enter', 'ArrowLeft', 'Home'])
+      press(field, key);
+    assert.equal(hasVisibleFocus(field), false, 'typing in a field');
 
-    field.focus();
-    press('Tab');
+    // Tab and Shift+Tab between controls show the ring.
+    await tab(field, close);
+    assert.equal(hasVisibleFocus(close), true, 'Tab');
+    await tab(close, next);
+    assert.equal(hasVisibleFocus(next), true, 'Tab again');
+    press(next, 'Tab', { shiftKey: true });
     close.focus();
-    assert.equal(hasVisibleFocus(close), true);
+    await settle();
+    assert.equal(hasVisibleFocus(close), true, 'Shift+Tab');
+
+    // An arrow key moves the focus in a list of controls.
+    press(close, 'ArrowDown');
+    next.focus();
+    await settle();
+    assert.equal(hasVisibleFocus(next), true, 'arrow key in a list');
+
+    // Focus that the application moves later shows no ring: a dialog that
+    // opens from Enter, and the focus it gives back on Escape.
+    press(next, 'Enter');
+    field.focus();
+    assert.equal(hasVisibleFocus(field), false, 'dialog opens');
+    press(field, 'Escape');
+    next.focus();
+    assert.equal(hasVisibleFocus(next), false, 'dialog closes');
+
+    // A shortcut moves the focus and shows no ring.
+    await tab(next, editor);
+    press(editor, 'k', { ctrlKey: true });
+    field.focus();
+    assert.equal(hasVisibleFocus(field), false, 'shortcut');
+
+    // An arrow key in the text moves the caret, never the ring.
+    editor.focus();
+    press(editor, 'ArrowUp');
+    field.focus();
+    await settle();
+    assert.equal(hasVisibleFocus(field), false, 'arrow key in the editor');
+
+    // A window that takes the focus back keeps the ring of its element.
+    await tab(field, close);
+    close.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    assert.equal(hasVisibleFocus(close), true, 'window focus returns');
+
     close.dispatchEvent(
       new PointerEvent('pointerdown', { pointerType, bubbles: true }),
     );
-    close.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
-    );
-    field.focus();
-    assert.equal(hasVisibleFocus(field), true);
+    assert.equal(hasVisibleFocus(close), false, 'pointer press');
   }
 });
 

@@ -80,7 +80,7 @@ await test('task properties use the facts type and a full touch target', () => {
     'gap-1',
   ])
     assert.ok(classes.includes(token));
-  assert.ok(classes.includes('focus-visible:outline-2'));
+  assert.ok(classes.includes('focus-visible:focus-outline'));
 });
 
 await test('a field value wraps inside its column and keeps its full touch target', () => {
@@ -262,15 +262,9 @@ await test('nothing scales when a person presses it', () => {
   }
 });
 
-await test('the focus treatment is one outline of the focus colour', () => {
-  assert.equal(
-    focusOutline,
-    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-  );
-  assert.equal(
-    focusOutlineInset,
-    'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
-  );
+await test('the focus treatment is one shared ring of the focus colour', () => {
+  assert.equal(focusOutline, 'focus-visible:focus-outline');
+  assert.equal(focusOutlineInset, 'focus-visible:focus-outline-inset');
   for (const variant of variants)
     assert.ok(buttonClassName({ variant }).includes(focusOutline), variant);
 });
@@ -454,7 +448,7 @@ await test('icon targets have one focus outline and no text inset', () => {
     assert.ok(parts.includes('p-0'));
     assert.ok(parts.includes('size-compact-control'));
     assert.ok(parts.includes('coarse:size-touch-target'));
-    assert.ok(parts.includes('focus-visible:-outline-offset-2'));
+    assert.ok(parts.includes('focus-visible:focus-outline-inset'));
     assert.ok(!parts.includes('focus-visible:outline-none'));
   }
 });
@@ -500,7 +494,7 @@ await test('a row has the line height plus equal padding', () => {
 await test('a row offsets its outline inward unless it is told not to', () => {
   assert.ok(rowClassName().includes(focusOutlineInset), 'the default row');
   assert.ok(
-    !rowClassName().includes('focus-visible:outline-offset-2'),
+    !rowClassName().split(' ').includes('focus-visible:focus-outline'),
     'the default row takes no outward offset',
   );
   assert.ok(
@@ -873,7 +867,7 @@ await test('a task box takes the component edge, a task radius and the page fill
 
   const target = taskCheckTargetClassName().split(' ');
   assert.ok(target.includes('rounded-sm'));
-  assert.ok(target.includes('focus-visible:outline-focus'));
+  assert.ok(target.includes('focus-visible:focus-outline'));
   assert.ok(target.includes('self-start'));
 });
 
@@ -1014,9 +1008,7 @@ await test('history controls draw the surface of every other format tool', async
     'bg-transparent',
     'text-strong',
     'group-hover:bg-hover',
-    'group-focus-visible:outline-2',
-    'group-focus-visible:outline-offset-2',
-    'group-focus-visible:outline-focus',
+    'group-focus-visible:focus-outline',
   ]) {
     assert.ok(tool.includes(token), `${token} left the format tool`);
     assert.ok(on.includes(token), `${token} is missing on a history tool`);
@@ -1064,7 +1056,7 @@ await test('history controls retain their size and focus when unavailable', asyn
   assert.ok(!off.includes('hover:'));
   const offSurface = historyButtonVisualClassName(true);
   assert.ok(offSurface.includes('text-muted'));
-  assert.ok(offSurface.includes('group-focus-visible:outline-2'));
+  assert.ok(offSurface.includes('group-focus-visible:focus-outline'));
   assert.ok(!offSurface.includes('opacity'));
   assert.ok(!offSurface.includes('hover:'));
   assert.deepEqual(historyButtonName('undo', false), {

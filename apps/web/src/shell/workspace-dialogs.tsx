@@ -349,7 +349,7 @@ export function EditWorkspaceDialog({
                     <label
                       key={choice ?? 'automatic'}
                       data-tooltip={colorLabel(choice)}
-                      className={`inline-flex cursor-pointer rounded-md ring-offset-2 ring-offset-card has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-focus ${chosen ? 'ring-2 ring-strong' : ''}`}
+                      className={`inline-flex cursor-pointer rounded-md ring-offset-2 ring-offset-card has-focus-visible:focus-outline has-focus-visible:outline-offset-4 ${chosen ? 'ring-2 ring-strong' : ''}`}
                     >
                       <input
                         className="sr-only"

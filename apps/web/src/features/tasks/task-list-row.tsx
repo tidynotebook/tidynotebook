@@ -97,7 +97,7 @@ export const TaskListRow = memo(function TaskListRow({
       tabIndex={tabStop ? 0 : -1}
       gap={3}
       className={
-        'group/item cursor-default touch-manipulation focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ' +
+        'group/item cursor-default touch-manipulation focus-visible:focus-outline-inset ' +
         rowClassName({
           density: 'task',
           contentEdge: true,
