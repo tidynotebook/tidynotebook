@@ -89,12 +89,12 @@ await test('the guide pins the image by a digest that the release workflow built
   );
   assert.match(
     guide,
-    /gh attestation verify oci:\/\/ghcr\.io\/tidynotebook\/tidynotebook@sha256:/,
+    /gh attestation verify "oci:\/\/ghcr\.io\/tidynotebook\/tidynotebook@\$digest"/,
   );
   assert.match(guide, /--repo tidynotebook\/tidynotebook/);
   assert.match(
     guide,
-    /NOTESAPP_IMAGE=ghcr\.io\/tidynotebook\/tidynotebook:\S+@sha256:/,
+    /&&\s+echo "NOTESAPP_IMAGE=ghcr\.io\/tidynotebook\/tidynotebook:\S+@\$digest" >> \.env/,
   );
 });
 

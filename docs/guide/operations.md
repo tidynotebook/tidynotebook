@@ -54,8 +54,14 @@ NOTESAPP_MAIL_FROM=Tidy Notebook <notes@example.com>
 ```
 
 Use `tls` for port 465 and `starttls` for port 587. To keep the password out of
-`.env`, write it to `data/secrets/smtp_password` and set
-`NOTESAPP_SMTP_PASSWORD_FILE=/secrets/smtp_password` instead.
+`.env`, write it to `data/secrets/smtp_password` with `sudo`, then give it to
+the app user and set `NOTESAPP_SMTP_PASSWORD_FILE=/secrets/smtp_password`
+instead of `NOTESAPP_SMTP_PASSWORD`:
+
+```bash
+sudo chown 10001:10001 data/secrets/smtp_password
+sudo chmod 600 data/secrets/smtp_password
+```
 
 Before you open sign-up, publish SPF, DKIM and DMARC records for the domain of
 the sender, so that mail reaches the inbox and not spam.

@@ -56,9 +56,12 @@ Make a backup each day with the scheduler of your host. Copy the archives to
 storage away from the server, without the backup key. Raise an alert when the
 newest archive is older than one day.
 
-For an installation with S3 storage, add
-`--object-store-config-file FILE`. The file is JSON with `bucket`, `region`,
-`endpoint`, `accessKeyIdFile` and `secretAccessKeyFile`, and has mode `0600`.
+For an installation with S3 storage, first install the dependencies of the
+scripts with `pnpm install --frozen-lockfile` in `~/tidynotebook-tools`. Then
+add `--object-store-config-file FILE` to the backup and restore commands. The
+file is JSON with `bucket`, `region`, `endpoint`, `accessKeyIdFile` and
+`secretAccessKeyFile`, and has mode `0600`. The archive then holds the images
+of the bucket too.
 
 ## Verify a backup
 
@@ -104,6 +107,10 @@ A restore fills a new, empty installation. It never replaces data.
      --postgres-container tidynotebook-postgres-1
    sudo chown -R 10001:10001 data/storage
    ```
+
+   To restore into S3, use a new, empty bucket. Add
+   `--object-store-config-file FILE` for that bucket, and set the S3 settings
+   of the new installation to the same bucket before you start it.
 
 5. Start the app and check it:
 

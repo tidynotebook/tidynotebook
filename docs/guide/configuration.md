@@ -17,7 +17,9 @@ Every setting of the server and of its Compose file. Start with
 A secret has a setting and a `_FILE` setting, for example
 `NOTESAPP_SMTP_PASSWORD` and `NOTESAPP_SMTP_PASSWORD_FILE`. Set one of the two,
 never both. To keep a secret out of `.env`, write it to a file in
-`data/secrets` and set the `_FILE` setting to `/secrets/<file>`.
+`data/secrets`, give the file owner `10001:10001` and mode `0600`, and set the
+`_FILE` setting to `/secrets/<file>`. The app runs as user 10001 and cannot
+read a file of another owner.
 
 An empty value is a value that is not set. A server that cannot use a value
 does not start, and its log names the setting.
@@ -90,11 +92,17 @@ see [Move a repository checkout to this layout](self-hosting.md#move-a-repositor
 The app enables Web Push when all three values are present. It checks the
 contact address and the key pair at startup.
 
-| Setting                                | Value                                                                                                                                                              |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `NOTESAPP_PUSH_VAPID_PUBLIC_KEY`       | The public key from `push_vapid_public_key`.                                                                                                                       |
-| `NOTESAPP_PUSH_VAPID_PRIVATE_KEY_FILE` | The path to `push_vapid_private_key` in the container. The Compose file sets it. The image also accepts the private key through `NOTESAPP_PUSH_VAPID_PRIVATE_KEY`. |
-| `NOTESAPP_PUSH_SUBJECT`                | A contact address for the operator, such as `mailto:admin@example.org` or an HTTPS contact page.                                                                   |
+| Setting                                | Value                                                                                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NOTESAPP_PUSH_VAPID_PUBLIC_KEY`       | The public key from `push_vapid_public_key`.                                                                                                      |
+| `NOTESAPP_PUSH_VAPID_PRIVATE_KEY_FILE` | The path to the private key in the container, for example `/secrets/push_vapid_private_key`. Or set the key in `NOTESAPP_PUSH_VAPID_PRIVATE_KEY`. |
+| `NOTESAPP_PUSH_SUBJECT`                | A contact address for the operator, such as `mailto:admin@example.org` or an HTTPS contact page.                                                  |
+
+To make the key pair, run
+`sudo ~/tidynotebook-tools/tools/ops/create-secrets.sh --push-keys "$PWD"/data/secrets`
+from a clone of the release, as [Backup and restore](backup-and-restore.md)
+shows. It writes `push_vapid_private_key` and `push_vapid_public_key` with the
+right owner, and never replaces a key.
 
 ## Reminder services
 

@@ -122,19 +122,22 @@ Stop the server, archive the folder, and start the server again:
 
 ```bash
 docker compose down
-sudo tar -czf ../tidynotebook-$(date +%F).tar.gz .
+sudo tar -czf ../tidynotebook-$(date +%Y%m%d-%H%M%S).tar.gz .
 docker compose up -d
 ```
 
+Each archive has a new name, so a failed run never replaces an earlier archive.
 The archive holds the passwords. Keep it on encrypted storage, away from the
-server.
+server. With S3 storage, the archive does not hold the images in the bucket.
+Use the encrypted backup of [Backup and restore](backup-and-restore.md)
+instead.
 
 To restore, extract the archive into an empty folder on any host, then start
 the server from that folder:
 
 ```bash
 mkdir tidynotebook && cd tidynotebook
-sudo tar -xzpf ../tidynotebook-2026-01-31.tar.gz
+sudo tar -xzpf ../tidynotebook-20260131-020000.tar.gz
 docker compose up -d
 ```
 
@@ -189,6 +192,11 @@ can move to the one-file layout. The data and the passwords stay the same.
    `NOTESAPP_IMAGE` or `COMPOSE_FILE`. For a secret file that an old Compose
    file mounted, such as `smtp_password`, set its `_FILE` setting to
    `/secrets/<name>`, for example `NOTESAPP_SMTP_PASSWORD_FILE=/secrets/smtp_password`.
+   An installation with `docker/compose.s3.yaml` also needs
+   `NOTESAPP_OBJECT_STORE=s3`,
+   `NOTESAPP_S3_ACCESS_KEY_ID_FILE=/secrets/s3_access_key_id` and
+   `NOTESAPP_S3_SECRET_ACCESS_KEY_FILE=/secrets/s3_secret_access_key`, because
+   that file set them.
 4. Download `compose.yaml` and start the server, as in
    [Start the server](#start-the-server).
 
