@@ -1,7 +1,7 @@
 {
   "name": "tidy-notebook",
   "displayName": "Tidy Notebook",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "Find, read, and update your Tidy Notebook notes through a connected account.",
   "author": {
     "name": "Tidy Notebook",

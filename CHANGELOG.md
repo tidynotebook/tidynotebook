@@ -11,6 +11,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - CI checks the plugin package against the MCP tools. A test fails when a tool needs an OAuth scope that the plugin does not request, or when the plugin requests a scope that the server does not support. A second test fails when a positive review case names a tool that does not exist, or a tool that needs a plan feature such as publishing. ([PR 997](https://github.com/tidynotebook/tidynotebook/pull/997))
 
+### Fixed
+
+- Remove the plan names from the publishing text of OpenAI plugin package 0.2.6. The listing now says that publishing is available on some plans, because the portal review does not allow pricing or subscription offers in the description.
+
 ## 0.38.21 - 2026-12-12
 
 ### Fixed
