@@ -9,12 +9,13 @@
  * the replaced sign-up opens nothing, including a link that went to the
  * address because somebody else signed up with it.
  *
- * The token also carries the versions of the legal documents that the person
- * accepted at the sign-up (record 0120), so the account stores that consent
- * when the link makes it.
+ * A token keeps a part for the legal documents. Links of an earlier version
+ * named the versions that the sign-up accepted there. The person now accepts
+ * the documents at the link (record 0120), so a new token leaves the part
+ * empty, and a read ignores it. The part stays under the signature, so a link
+ * of the earlier version still opens.
  */
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
-import type { ConsentVersions } from '@tidynotebook/core';
 
 /** The version mark of a token, so a later scheme can sit beside it. */
 const tokenVersion = 'v1';
@@ -25,45 +26,18 @@ const keyPurpose = 'notesapp address verification';
 /** What a valid token names. */
 export type VerificationClaim = {
   readonly authUserId: string;
-  /** The versions that the person accepted at the sign-up, or `null`. */
-  readonly consent: ConsentVersions | null;
 };
 
 /** Issues and reads the tokens of verification links. */
 export type VerificationTokens = {
   /** The token of one identity user, which stops at `expiresAt`. */
-  issue(
-    authUserId: string,
-    expiresAt: Date,
-    consent: ConsentVersions | null,
-  ): string;
+  issue(authUserId: string, expiresAt: Date): string;
   /** What a valid token names, or `null` for any other value. */
   read(token: string, now: Date): VerificationClaim | null;
 };
 
-/** The consent part of a token: the two versions, or a dash for none. */
-function consentPart(consent: ConsentVersions | null): string {
-  if (consent === null) return '-';
-  return Buffer.from(
-    JSON.stringify([consent.termsVersion, consent.privacyVersion]),
-  ).toString('base64url');
-}
-
-/** The consent of a signed part, or `null` for none. */
-function consentOf(part: string): ConsentVersions | null {
-  if (part === '-') return null;
-  const value: unknown = JSON.parse(
-    Buffer.from(part, 'base64url').toString('utf8'),
-  );
-  if (
-    !Array.isArray(value) ||
-    value.length !== 2 ||
-    typeof value[0] !== 'string' ||
-    typeof value[1] !== 'string'
-  )
-    return null;
-  return { termsVersion: value[0], privacyVersion: value[1] };
-}
+/** The part of the legal documents, which a new token leaves empty. */
+const noConsent = '-';
 
 /** Builds the tokens of one server secret. */
 export function createVerificationTokens(secret: string): VerificationTokens {
@@ -73,8 +47,8 @@ export function createVerificationTokens(secret: string): VerificationTokens {
   const sign = (body: string): string =>
     createHmac('sha256', key).update(body).digest('base64url');
   return {
-    issue(authUserId, expiresAt, consent) {
-      const body = `${tokenVersion}.${Buffer.from(authUserId).toString('base64url')}.${String(Math.floor(expiresAt.getTime() / 1000))}.${consentPart(consent)}`;
+    issue(authUserId, expiresAt) {
+      const body = `${tokenVersion}.${Buffer.from(authUserId).toString('base64url')}.${String(Math.floor(expiresAt.getTime() / 1000))}.${noConsent}`;
       return `${body}.${sign(body)}`;
     },
     read(token, now) {
@@ -98,9 +72,7 @@ export function createVerificationTokens(secret: string): VerificationTokens {
         return null;
       if (Number(expiry) * 1000 <= now.getTime()) return null;
       const authUserId = Buffer.from(user, 'base64url').toString('utf8');
-      return authUserId === ''
-        ? null
-        : { authUserId, consent: consentOf(consent) };
+      return authUserId === '' ? null : { authUserId };
     },
   };
 }

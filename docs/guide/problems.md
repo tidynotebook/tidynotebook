@@ -353,7 +353,7 @@ This verification link is not valid.
 
 ### `verification_password_required`
 
-Set a password to finish the account in this browser.
+Choose a password to finish the account.
 
 ### `workspace_collaboration_off`
 

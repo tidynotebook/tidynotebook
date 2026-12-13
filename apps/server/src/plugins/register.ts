@@ -569,6 +569,7 @@ function throttleGroup(id: OperationId): string | null {
   // A sign-up and its verification count the same way (record 0115).
   if (
     id === 'signUpAccount' ||
+    id === 'readVerification' ||
     id === 'verifyAddress' ||
     id === 'getSignUpChallenge'
   )

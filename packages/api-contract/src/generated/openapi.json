@@ -4752,8 +4752,8 @@
     "/api/registrations/open": {
       "post": {
         "operationId": "signUpAccount",
-        "summary": "Ask for an account with an address and a password.",
-        "description": "Open registration (record 0114). A new address gets a pending account and a verification link by mail. An address that already signs in gets a mail that tells its owner about the attempt. A pending address is replaced, with its password. Every one of these answers the same status and body, so the answer states nothing about the address. The installation must have the open registration policy. When the installation has a Turnstile check, a sign-up without a token that passes is refused with the problem code human_check_failed (record 0261). When a hosted installation has sent its daily budget of sign-up messages, a sign-up is refused with 429 and the problem code sign_ups_paused, and no pending account is made.",
+        "summary": "Ask for an account with an address.",
+        "description": "Open registration (record 0114). A new address gets a pending account and a verification link by mail. The pending account has no password: the person chooses it at the link, after the mail proves the address, so nobody can choose the password of an address that they cannot read. An address that already signs in gets a mail that tells its owner about the attempt. A pending address is replaced, so every earlier link of that address opens nothing. Every one of these answers the same status and body, so the answer states nothing about the address. The installation must have the open registration policy. When the installation has a Turnstile check, a sign-up without a token that passes is refused with the problem code human_check_failed (record 0261). When a hosted installation has sent its daily budget of sign-up messages, a sign-up is refused with 429 and the problem code sign_ups_paused, and no pending account is made.",
         "tags": [
           "auth"
         ],
@@ -4795,8 +4795,8 @@
     "/api/registrations/verification": {
       "post": {
         "operationId": "verifyAddress",
-        "summary": "Prove the address of a pending account and make the account.",
-        "description": "Takes the token of a verification link. A valid token marks the address verified and makes the account. A matching short-lived browser continuation proof can start one session after verification. Existing sessions are never replaced. Without that proof the first use must give a password, which becomes the password of the account. The person then signs in with that password. Existing verification links remain valid and idempotent until expiry. An expired, a replaced and an unknown token all take one refusal. The token travels in the body, so it reaches no address log.",
+        "summary": "Prove the address of a pending account, set its password and make the account.",
+        "description": "Takes the token of a verification link and the password that the person chooses. The first use of a valid token sets the password, marks the address verified, makes the account and starts its session. When the installation names its legal documents, the first use must also give the consent of the person (record 0120). A first use without a password is refused with verification_password_required, and without consent with consent_required. A later use of a valid token answers the address of the account, ignores a password, and starts no session. A link stays valid until it expires. An expired, a replaced and an unknown token all take one refusal. The token travels in the body, so it reaches no address log.",
         "tags": [
           "auth"
         ],
@@ -4816,6 +4816,46 @@
           },
           "409": {
             "$ref": "#/components/responses/VerificationPasswordRequired"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
+    "/api/registrations/verification/state": {
+      "post": {
+        "operationId": "readVerification",
+        "summary": "Read the address and the state of a verification link.",
+        "description": "Answers the address of a valid verification link and whether its account exists, so the page of the link shows the address before the person chooses the password of the new account (record 0114). The call changes nothing. An expired, a replaced and an unknown token all take one refusal. The code is registration_closed when the account does not exist yet and the installation no longer takes open sign-ups. The token travels in the body, so it reaches no address log.",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/VerificationRead"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/VerificationState"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/VerificationUnavailable"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
@@ -11190,6 +11230,17 @@
           }
         }
       },
+      "VerificationRead": {
+        "description": "The token of the verification link to read.",
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/VerificationReadInput"
+            }
+          }
+        }
+      },
       "Registration": {
         "description": "The invitation token and the password of the new account.",
         "required": true,
@@ -11301,7 +11352,7 @@
         }
       },
       "SignUp": {
-        "description": "The address and the password of the account that a person asks for.",
+        "description": "The address of the account that a person asks for.",
         "required": true,
         "content": {
           "application/json": {
@@ -12270,11 +12321,21 @@
         }
       },
       "VerificationPasswordRequired": {
-        "description": "The link opened in another browser than the sign-up, and the request gave no new password. The code is verification_password_required. The person sets a new password, which replaces the password of the sign-up, and sends the link again with it. The link stays valid.",
+        "description": "The account of the link does not exist yet, and the request gave no password that sign-in accepts (code verification_password_required), or no consent to the current legal documents (code consent_required). The person chooses a password, accepts the documents, and sends the link again with them. The link stays valid.",
         "content": {
           "application/problem+json": {
             "schema": {
               "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "VerificationState": {
+        "description": "The address of the link, and whether its account exists.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/VerificationState"
             }
           }
         }
@@ -13862,7 +13923,7 @@
       },
       "AddressVerificationInput": {
         "type": "object",
-        "description": "The token that a verification link carries in its fragment, and a new password when the link opens in another browser than the sign-up.",
+        "description": "The token that a verification link carries in its fragment, the password of the new account, and the consent of the person.",
         "additionalProperties": false,
         "required": [
           "token"
@@ -13878,7 +13939,15 @@
           "password": {
             "type": "string",
             "writeOnly": true,
-            "description": "A new password for the account. It replaces the password of the sign-up. A browser that did not start the sign-up must give it. A password outside the bounds of a new password gets the same answer as no password."
+            "description": "The password of the new account. The first use of a link must give it. A password outside the bounds of a new password gets the same answer as no password."
+          },
+          "consent": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConsentInput"
+              }
+            ],
+            "description": "The versions of the legal documents that the person accepts. The first use of a link must give it when the installation names its documents (record 0120)."
           }
         }
       },
@@ -13897,12 +13966,12 @@
               }
             ],
             "readOnly": true,
-            "description": "The address of the new account, which signs in now."
+            "description": "The address of the account."
           },
           "signedIn": {
             "type": "boolean",
             "readOnly": true,
-            "description": "True only when this response starts a session using an unexpired, once-only continuation proof from the browser that signed up. Missing or false means that password sign-in is still required."
+            "description": "True when this response made the account and starts its session. Missing or false means that the account existed already, and the person signs in with their password."
           }
         }
       },
@@ -20048,7 +20117,6 @@
         "additionalProperties": false,
         "required": [
           "email",
-          "password",
           "proof"
         ],
         "properties": {
@@ -20066,7 +20134,8 @@
                 "$ref": "#/components/schemas/Password"
               }
             ],
-            "description": "The password of the new account."
+            "deprecated": true,
+            "description": "The server ignores it. The person chooses the password at the verification link. It stays for clients of an earlier version."
           },
           "name": {
             "type": "string",
@@ -20095,7 +20164,8 @@
                 "$ref": "#/components/schemas/ConsentInput"
               }
             ],
-            "description": "The versions of the legal documents that the person accepts. It is required when the installation names its documents (record 0120)."
+            "deprecated": true,
+            "description": "The server ignores it. The person accepts the legal documents at the verification link (record 0120). It stays for clients of an earlier version."
           }
         }
       },
@@ -22732,6 +22802,48 @@
             "readOnly": true,
             "description": "Reason the value was rejected. It never repeats the value.",
             "maxLength": 256
+          }
+        }
+      },
+      "VerificationReadInput": {
+        "type": "object",
+        "description": "The token that a verification link carries in its fragment.",
+        "additionalProperties": false,
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token of the verification link.",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^[A-Za-z0-9_.-]+$"
+          }
+        }
+      },
+      "VerificationState": {
+        "type": "object",
+        "description": "The address that a valid verification link names.",
+        "additionalProperties": false,
+        "required": [
+          "email",
+          "verified"
+        ],
+        "properties": {
+          "email": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EmailAddress"
+              }
+            ],
+            "readOnly": true,
+            "description": "The address of the account."
+          },
+          "verified": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "True when the account of the link exists already, so the person signs in. False when the person still chooses the password that makes the account."
           }
         }
       },

@@ -151,6 +151,12 @@ export function completeTestHandlers(handlers: HandlerMap): HandlerMap {
           expiresAt: '2026-01-01T00:00:00.000Z',
         },
       }),
+    readVerification: () =>
+      Promise.resolve({
+        status: 200,
+        mediaType: 'application/json',
+        body: { email: 'verified@notes.invalid', verified: true },
+      }),
     verifyAddress: () =>
       Promise.resolve({
         status: 200,

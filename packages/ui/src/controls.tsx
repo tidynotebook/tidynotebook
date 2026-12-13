@@ -562,11 +562,17 @@ export function ReadOnlyField({
   value,
   takeFocus,
   describedBy,
+  autoComplete,
   plain = false,
 }: {
   readonly id: string;
   readonly label: string;
   readonly value: string;
+  /**
+   * The autocomplete token of the value, such as `username`, so a password
+   * manager saves the value with a new password of the same form.
+   */
+  readonly autoComplete?: string | undefined;
   /** Takes focus when the field appears, for a value shown one time. */
   readonly takeFocus?: boolean | undefined;
   readonly describedBy?: string | undefined;
@@ -592,6 +598,7 @@ export function ReadOnlyField({
           type="text"
           value={value}
           readOnly
+          autoComplete={autoComplete}
           aria-describedby={describedBy}
           onFocus={(event): void => {
             event.currentTarget.select();

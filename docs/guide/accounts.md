@@ -46,10 +46,15 @@ remove the mail server or a legal document, because sign-up needs them.
 This is what a new person does:
 
 1. On the sign-in screen, the person selects **Create an account**.
-2. The person enters an address and a password. The browser does a short check
-   that takes a few seconds.
+2. The person enters an email address. The browser does a short check that
+   takes a few seconds.
 3. The server sends a message with a link to the address.
-4. The person opens the link. The account exists now, and the person signs in.
+4. The person opens the link, chooses a password, and accepts the terms and the
+   privacy notice. The account exists now, and the person is signed in.
+
+Nobody chooses a password before the link proves the address. A person who
+signs up with the address of somebody else cannot set the password of that
+account or sign in to it.
 
 A sign-up that nobody finishes goes away after a time that the server sets.
 
@@ -105,8 +110,9 @@ select **Send a test message**. See [Mail](operations.md#mail).
 A public installation names its terms and its privacy notice. When both
 exist, each person accepts them:
 
-- The sign-up form and the invitation form link both documents and ask for
-  consent.
+- The invitation form, and the page of a sign-up link where the person
+  chooses a password, link both documents and ask for consent. The sign-up
+  form links both documents.
 - The sign-in screen and **Settings** link both documents.
 - When a new version comes out, each person accepts it at the next visit,
   before the notes open.

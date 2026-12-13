@@ -1,29 +1,28 @@
 /**
  * Open registration: a sign-up and the proof of its address (record 0114).
  *
- * A sign-up makes a pending identity user with an unverified address and sends
- * a verification link. No account and no session exist before the person
- * opens the link. The link makes the account through the one registration
- * path, with the `open` ground. The signup browser can then continue once with
- * its separate short-lived proof (0239), or the person signs in. A pending
- * identity user that nobody verifies expires, and the hourly run removes it.
+ * A sign-up takes an address only. It makes a pending identity user with an
+ * unverified address and no password, and sends a verification link. No
+ * account, no password and no session exist before the person opens the
+ * link. A pending identity user that nobody verifies expires, and the hourly
+ * run removes it.
  *
- * **The browser that signed up continues.** The link makes the account with
- * the password of the sign-up in the browser that signed up. In any other
- * browser the person sets the password at the link, and the browser of the
- * sign-up then signs in with that password. Verifications, sign-ups and
- * registrations of one address run one at a time, on every server.
+ * **The password comes after the proof.** At the link, the person chooses the
+ * password and accepts the legal documents. Only then does the link make the
+ * account through the one registration path, with the `open` ground, and
+ * start its session. Nobody can choose the password of an address whose mail
+ * they cannot read, so a stranger who signs up with the address of another
+ * person can never sign in to the account that the owner of the address
+ * finishes (account pre-hijacking). Verifications, sign-ups and registrations
+ * of one address run one at a time, on every server.
  *
  * **One answer for every address.** A new address, a pending address and an
  * address that already signs in all end in the same success, so a stranger
- * learns nothing about an address. A pending address is replaced with its
- * password, so a person who signed up first with the address of another
- * person keeps nothing. An address that already signs in gets a message to its
- * owner. Each branch hashes one password and sends one message after the
- * answer, so neither the time nor the status of the answer shows the branch
- * or depends on the mail server. A password of the wrong length and a
- * leaked password are refused before the address is read, so these refusals
- * are the same for every address as well.
+ * learns nothing about an address. A pending address is replaced, so every
+ * link of the earlier sign-up opens nothing. An address that already signs in
+ * gets a message to its owner. Each branch sends one message after the
+ * answer, so neither the status nor the time of the answer depends on the
+ * mail server.
  *
  * **One account for each mailbox.** Some providers deliver many spellings of
  * one address to one mailbox (`canonicalEmail` of `@tidynotebook/core`). A
@@ -45,10 +44,9 @@
  * 0261). The refusal is the same for every address.
  *
  * **Consent to the legal documents.** When the installation names its terms
- * and its privacy notice, a sign-up names the versions that the person
- * accepted (record 0120). The link carries them, and the account stores them
- * when the link makes it in the browser of the sign-up. In another browser
- * the first sign-in asks the owner of the address.
+ * and its privacy notice, the person accepts them where they choose the
+ * password (record 0120). The account then stores the consent of the owner
+ * of the address, and never the consent of a stranger who signed up with it.
  *
  * **One message budget for each address.** The transport of this module is
  * the budgeted transport of `mail.ts`, so a message counts against a limit of
@@ -73,12 +71,10 @@ import type {
   RegistrationPolicy,
   RegistrationStore,
   Result,
-  WorkspaceAdminStore,
 } from '@tidynotebook/core';
 import {
   consentMatches,
   fail,
-  verifyActor,
   normalizeEmail,
   ok,
   openSignUpAction,
@@ -111,13 +107,116 @@ function signUpEmail(value: string): string | null {
   return email !== null && signInAddress.test(email) ? email : null;
 }
 
+/** An identity user of the protocol library, as open registration reads it. */
+export type IdentityUser = {
+  readonly id: string;
+  readonly email: string;
+  readonly emailVerified: boolean;
+};
+
+/** The identity users that open registration reads and writes. */
+export type IdentityUsers = {
+  byId(authUserId: string): Promise<IdentityUser | null>;
+  byEmail(email: string): Promise<IdentityUser | null>;
+  /**
+   * Makes a pending user with an unverified address and no password, and
+   * removes `replaced` in the same write. Answers the new user.
+   */
+  createPending(
+    email: string,
+    name: string,
+    replaced: string | null,
+  ): Promise<string>;
+  /** Sets the password hash of a user, with or without a password before. */
+  setPassword(authUserId: string, hash: string): Promise<void>;
+  markVerified(authUserId: string): Promise<void>;
+  hash(password: string): Promise<string>;
+};
+
+/** The identity users of the Better Auth instance of this server. */
+export function identityUsers(auth: TidyNotebookAuth): IdentityUsers {
+  const context = auth.$context;
+  const userOf = (
+    user: { id: string; email: string; emailVerified: boolean } | null,
+  ): IdentityUser | null =>
+    user === null
+      ? null
+      : { id: user.id, email: user.email, emailVerified: user.emailVerified };
+  return {
+    byId: async (authUserId) =>
+      userOf(
+        await (
+          await context
+        ).internalAdapter
+          .findUserById(authUserId)
+          .catch(rethrowAuthError),
+      ),
+    byEmail: async (email) =>
+      userOf(
+        (
+          await (
+            await context
+          ).internalAdapter
+            .findUserByEmail(email)
+            .catch(rethrowAuthError)
+        )?.user ?? null,
+      ),
+    createPending: async (email, name, replaced) => {
+      const { adapter, internalAdapter } = await context;
+      // The removal of a replaced pending user and the new user are one
+      // write. No failure leaves the address with no pending user, and a
+      // failure keeps the link of the replaced user.
+      const user = await runWithTransaction(adapter, async () => {
+        if (replaced !== null) await internalAdapter.deleteUser(replaced);
+        return internalAdapter.createUser(
+          { email, name, emailVerified: false },
+          { method: 'email-password' },
+        );
+      }).catch(rethrowAuthError);
+      return user.id;
+    },
+    setPassword: async (authUserId, hash) => {
+      const { internalAdapter } = await context;
+      // A pending user of an earlier version has the password of its
+      // sign-up. A new one has no credential yet.
+      const credential = await internalAdapter
+        .findCredentialAccount(authUserId)
+        .catch(rethrowAuthError);
+      if (credential === null)
+        await internalAdapter
+          .linkAccount({
+            userId: authUserId,
+            providerId: 'credential',
+            accountId: authUserId,
+            password: hash,
+          })
+          .catch(rethrowAuthError);
+      else
+        await internalAdapter
+          .updatePassword(authUserId, hash)
+          .catch(rethrowAuthError);
+    },
+    markVerified: async (authUserId) => {
+      await (
+        await context
+      ).internalAdapter
+        .updateUser(authUserId, { emailVerified: true })
+        .catch(rethrowAuthError);
+    },
+    hash: async (password) => (await context).password.hash(password),
+  };
+}
+
 /** What open registration needs from the composition. */
 export type OpenRegistrationDependencies = {
-  readonly auth: TidyNotebookAuth;
+  readonly users: IdentityUsers;
   readonly identity: RegistrationIdentity &
     Pick<RegistrationStore, 'registrationPolicy'>;
-  /** The account store, which keeps the consent of a new account. */
-  readonly accounts: WorkspaceAdminStore;
+  /** Keeps the consent of a new account. */
+  readonly recordConsent: (
+    accountId: string,
+    consent: ConsentVersions,
+  ) => Promise<void>;
   /**
    * The legal documents that apply now, or `null` (records 0120, 0148). The
    * decider of `installation-settings.ts` answers at each sign-up.
@@ -161,23 +260,18 @@ export type OpenRegistrationDependencies = {
   readonly newAccount: NewAccountSettings;
   /** The lock of one address. See `registrationKey`. */
   readonly serialize: Serialize;
-  /** Removes the browser proof of a pending identity user. */
-  readonly revokeContinuation: (authUserId: string) => Promise<void>;
   readonly clock: () => Date;
 };
 
 /** What a person gives to sign up. */
 export type SignUpInput = {
   readonly email: string;
-  readonly password: string;
   readonly name: string | null;
   readonly proof: ProofAttempt;
   /** The token of the Turnstile widget, or `null` when the form sent none. */
   readonly turnstileToken: string | null;
   /** The client address that this server resolved for the request. */
   readonly clientAddress: string;
-  /** The versions of the legal documents that the person accepted. */
-  readonly consent: ConsentVersions | null;
 };
 
 /** The address of the page that opens a verification link. */
@@ -186,18 +280,9 @@ export function verificationLink(origin: string, token: string): string {
 }
 
 /**
- * Stores the browser proof of one sign-up (0239). It gets the new identity
- * user, or `null` for every other accepted sign-up, which stores a proof that
- * names no user. It runs under the lock of the address, so a verification
- * never runs between the new identity user and its proof.
- */
-export type IssueProof = (authUserId: string | null) => Promise<void>;
-
-/**
  * Takes one sign-up. The answer is the same success for every address, and
  * a refusal only for a closed policy, a Turnstile token that fails, a used
- * proof of work, a leaked password or a used daily message budget. The caller checks the length of the
- * password before, so that refusal is the same for every address too.
+ * proof of work or a used daily message budget.
  *
  * The success holds the one message of the sign-up, or `null`. The caller
  * sends it after the answer, so neither the status nor the time of the
@@ -206,7 +291,6 @@ export type IssueProof = (authUserId: string | null) => Promise<void>;
 export async function signUpOpen(
   dependencies: OpenRegistrationDependencies,
   input: SignUpInput,
-  issueProof: IssueProof,
 ): Promise<Result<MailMessage | null>> {
   if (!(await openRegistration(dependencies.identity, dependencies.mail)))
     return fail('registration_closed');
@@ -221,11 +305,6 @@ export async function signUpOpen(
     dependencies.useChallenge,
   );
   if (refusal !== null) return fail('proof_invalid');
-  const documents = await dependencies.documents();
-  if (documents !== null && !consentMatches(documents, input.consent))
-    return fail('consent_required');
-  if (await dependencies.breached(input.password))
-    return fail('password_breached');
   // After every refusal that a script can cause, so a refused sign-up never
   // takes a message of the budget.
   if (
@@ -233,50 +312,32 @@ export async function signUpOpen(
     !(await dependencies.signUpBudget())
   )
     return fail('sign_ups_paused');
-  const { auth, identity } = dependencies;
-  const context = await auth.$context;
-  // Every accepted sign-up asks the breach service once and hashes once,
-  // before the address is read and outside the lock, so the time does not
-  // show the branch and the lock is held only for short storage work.
-  const hash = await context.password.hash(input.password);
+  const { users, identity } = dependencies;
   const email = signUpEmail(input.email);
-  if (email === null) {
-    await issueProof(null);
-    return ok(null);
-  }
-  // The lookup, the replacement, the new identity user and its proof run
-  // under the lock of the address. A verification of a pending identity user
-  // waits, so it cannot link one that this sign-up replaces.
+  if (email === null) return ok(null);
+  // The lookup, the replacement and the new identity user run under the lock
+  // of the address. A verification of a pending identity user waits, so it
+  // cannot link one that this sign-up replaces.
   const outcome = await dependencies.serialize(
     registrationKey(email),
     async (): Promise<
       | { readonly kind: 'notify'; readonly to: string }
       | { readonly kind: 'made'; id: string }
     > => {
-      const existing = await context.internalAdapter
-        .findUserByEmail(email)
-        .catch(rethrowAuthError);
+      const existing = await users.byEmail(email);
       const action = openSignUpAction(
         existing === null
           ? null
-          : { linked: (await identity.accountOf(existing.user.id)) !== null },
+          : { linked: (await identity.accountOf(existing.id)) !== null },
       );
       const owner =
         action === 'notify' ? email : await dependencies.canonicalOwner(email);
-      if (owner !== null) {
-        // The same work as a new sign-up: one proof, and one message after
-        // the lock.
-        await issueProof(null);
-        return { kind: 'notify', to: owner };
-      }
-      const made = await createIdentityUser(
-        auth,
+      if (owner !== null) return { kind: 'notify', to: owner };
+      const made = await users.createPending(
         email,
         input.name ?? email,
-        hash,
-        action === 'replace' && existing !== null ? existing.user.id : null,
+        action === 'replace' && existing !== null ? existing.id : null,
       );
-      await issueProof(made);
       return { kind: 'made', id: made };
     },
   );
@@ -292,11 +353,7 @@ export async function signUpOpen(
   const expiresAt = new Date(
     dependencies.clock().getTime() + dependencies.pendingHours * 3_600_000,
   );
-  const token = dependencies.tokens.issue(
-    authUserId,
-    expiresAt,
-    documents === null ? null : input.consent,
-  );
+  const token = dependencies.tokens.issue(authUserId, expiresAt);
   return ok(
     verificationMessage({
       supportUrl: dependencies.mail.supportUrl ?? null,
@@ -343,45 +400,12 @@ export function sendAfterAnswer(
   response.once('close', start);
 }
 
-/**
- * Makes the pending identity user of a sign-up with the hash that the sign-up
- * already made, as the sign-up of the library does, so the password is
- * neither checked nor hashed a second time.
- */
-async function createIdentityUser(
-  auth: TidyNotebookAuth,
-  email: string,
-  name: string,
-  hash: string,
-  replaced: string | null,
-): Promise<string> {
-  const context = await auth.$context;
-  // The removal of a replaced pending user, the new user and its password
-  // are one write. No failure leaves a user that could never finish, and a
-  // failure keeps the link of the replaced user.
-  const user = await runWithTransaction(context.adapter, async () => {
-    if (replaced !== null) await context.internalAdapter.deleteUser(replaced);
-    const made = await context.internalAdapter.createUser(
-      { email, name, emailVerified: false },
-      { method: 'email-password' },
-    );
-    await context.internalAdapter.linkAccount({
-      userId: made.id,
-      providerId: 'credential',
-      accountId: made.id,
-      password: hash,
-    });
-    return made;
-  }).catch(rethrowAuthError);
-  return user.id;
-}
-
-/** What the verification request brings besides the token. */
-export type VerificationAccess = {
-  /** Whether this browser started the sign-up of the pending identity. */
-  readonly sameBrowser: (authUserId: string) => Promise<boolean>;
-  /** A new password, which another browser must give. */
+/** What the person gives at the link besides the token. */
+export type VerificationInput = {
+  /** The password of the new account, or `null` when the request has none. */
   readonly password: string | null;
+  /** The versions of the legal documents that the person accepted. */
+  readonly consent: ConsentVersions | null;
 };
 
 /** What a verification made. */
@@ -389,65 +413,90 @@ export type Verified = {
   readonly authUserId: string;
   readonly accountId: string;
   readonly email: string;
-  /** Whether this use made the account, so its first note goes in once. */
-  readonly created: boolean;
   /**
-   * Whether this use made the account in the browser of the sign-up, which
-   * alone continues into a session.
+   * Whether this use made the account, so its first note goes in once and
+   * its session starts with the password of this use.
    */
-  readonly continues: boolean;
+  readonly created: boolean;
+};
+
+/** What a valid link names before the person uses it. */
+export type VerificationState = {
+  readonly email: string;
+  /** Whether the account of the link exists already. */
+  readonly verified: boolean;
 };
 
 /**
- * Proves the address of one pending sign-up and makes its account.
+ * Reads the address of a link and whether its account exists, so the page of
+ * the link shows the address before the person chooses the password. It
+ * changes nothing.
+ */
+export async function readVerification(
+  dependencies: Pick<
+    OpenRegistrationDependencies,
+    'users' | 'identity' | 'tokens' | 'clock'
+  >,
+  token: string,
+): Promise<Result<VerificationState>> {
+  const claim = dependencies.tokens.read(token, dependencies.clock());
+  if (claim === null) return fail('verification_invalid');
+  const found = await dependencies.users.byId(claim.authUserId);
+  if (found === null) return fail('verification_invalid');
+  const verified =
+    (await dependencies.identity.accountOf(claim.authUserId)) !== null;
+  // The registration function refuses the `open` ground under a closed
+  // policy, so the page says so before the person chooses a password.
+  if (
+    !verified &&
+    (await dependencies.identity.registrationPolicy()) !== 'open'
+  )
+    return fail('registration_closed');
+  return ok({ email: found.email, verified });
+}
+
+/**
+ * Proves the address of one pending sign-up, sets the password that the
+ * person chooses, and makes the account.
  *
- * An expired, a forged and a replaced token all answer one refusal. A second
- * use of a valid token answers the account that the first use made. In
- * another browser than the sign-up, the first use sets the password.
+ * An expired, a forged and a replaced token all answer one refusal. The first
+ * use must give a password, and the consent when the installation names its
+ * legal documents. A later use of a valid token answers the account that the
+ * first use made, and ignores its password.
  */
 export async function verifyOpen(
   dependencies: OpenRegistrationDependencies,
   token: string,
-  access: VerificationAccess,
+  input: VerificationInput,
 ): Promise<Result<Verified>> {
   const claim = dependencies.tokens.read(token, dependencies.clock());
   if (claim === null) return fail('verification_invalid');
   const authUserId = claim.authUserId;
-  const context = await dependencies.auth.$context;
-  const found = await context.internalAdapter
-    .findUserById(authUserId)
-    .catch(rethrowAuthError);
+  const { users } = dependencies;
+  const found = await users.byId(authUserId);
   if (found === null) return fail('verification_invalid');
   const existing = async (
     accountId: string,
     email: string,
     emailVerified: boolean,
   ): Promise<Result<Verified>> => {
-    if (!emailVerified)
-      await context.internalAdapter
-        .updateUser(authUserId, { emailVerified: true })
-        .catch(rethrowAuthError);
-    return ok({
-      authUserId,
-      accountId,
-      email,
-      created: false,
-      continues: false,
-    });
+    if (!emailVerified) await users.markVerified(authUserId);
+    return ok({ authUserId, accountId, email, created: false });
   };
   const linked = await dependencies.identity.accountOf(authUserId);
   if (linked !== null)
     return existing(linked, found.email, found.emailVerified);
-  const sameBrowser = await access.sameBrowser(authUserId);
-  let hash: string | null = null;
-  if (!sameBrowser) {
-    // A password that sign-in would refuse counts as no password.
-    if (access.password === null || passwordProblem(access.password) !== null)
-      return fail('verification_password_required');
-    if (await dependencies.breached(access.password))
-      return fail('password_breached');
-    hash = await context.password.hash(access.password);
-  }
+  // A password that sign-in would refuse counts as no password.
+  if (input.password === null || passwordProblem(input.password) !== null)
+    return fail('verification_password_required');
+  const documents = await dependencies.documents();
+  if (documents !== null && !consentMatches(documents, input.consent))
+    return fail('consent_required');
+  if (await dependencies.breached(input.password))
+    return fail('password_breached');
+  // The hash is made outside the lock, so the lock is held only for short
+  // storage work.
+  const hash = await users.hash(input.password);
   const address = normalizeEmail(found.email) ?? found.email;
   return dependencies.serialize(registrationKey(address), async () => {
     // Read again under the lock: another verification can have made the
@@ -455,23 +504,12 @@ export async function verifyOpen(
     // The link can expire while this request waits for the lock.
     if (dependencies.tokens.read(token, dependencies.clock()) === null)
       return fail('verification_invalid');
-    const user = await context.internalAdapter
-      .findUserById(authUserId)
-      .catch(rethrowAuthError);
+    const user = await users.byId(authUserId);
     if (user === null) return fail('verification_invalid');
     const before = await dependencies.identity.accountOf(authUserId);
     if (before !== null)
       return existing(before, user.email, user.emailVerified);
-    // The proof can expire or go while this request waits for the lock. The
-    // browser then counts as another one, which must set a password.
-    if (hash === null && !(await access.sameBrowser(authUserId)))
-      return fail('verification_password_required');
-    if (hash !== null) {
-      await context.internalAdapter
-        .updatePassword(authUserId, hash)
-        .catch(rethrowAuthError);
-      await dependencies.revokeContinuation(authUserId);
-    }
+    await users.setPassword(authUserId, hash);
     const made = await registerAccount(dependencies.identity, {
       authUserId,
       ground: { kind: 'open' },
@@ -481,27 +519,16 @@ export async function verifyOpen(
       newAccount: dependencies.newAccount,
     });
     if (!made.ok) return fail(made.error.code);
-    // In the browser of the sign-up, the account keeps the versions that the
-    // person accepted there. In another browser, the person at the link did
-    // not accept them, so the first sign-in asks the owner of the address.
-    // A version raised since the sign-up also asks again at the first sign-in.
-    const consent = hash === null ? claim.consent : null;
-    const actor = verifyActor(made.value, []);
-    if (consent !== null && actor.ok)
-      await dependencies.accounts.account(actor.value, (tx) =>
-        tx.recordConsent(consent),
-      );
+    if (documents !== null && input.consent !== null)
+      await dependencies.recordConsent(made.value, input.consent);
     // The account exists, so the address counts as proved from now on and the
     // person can sign in.
-    await context.internalAdapter
-      .updateUser(authUserId, { emailVerified: true })
-      .catch(rethrowAuthError);
+    await users.markVerified(authUserId);
     return ok({
       authUserId,
       accountId: made.value,
       email: user.email,
       created: true,
-      continues: hash === null,
     });
   });
 }

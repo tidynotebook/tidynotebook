@@ -12,27 +12,31 @@ import {
   Checkbox,
   LoadingState,
   Notice,
+  ReadOnlyField,
   TextField,
 } from '@tidynotebook/ui';
 
 /**
  * The pages of open registration (record 0114).
  *
- * The sign-up page asks for an address and a password, and then says to
- * open the link in the message. It says the same for every address, because
- * the server answers the same, so the page never tells a stranger whether an
- * address has an account. The verification page opens the link: it makes the
- * account. A matching browser proof continues once. In another browser the
- * person sets the password of the account at the link. The token travels in
- * the fragment, so no server log holds it.
+ * The sign-up page asks for an address only, and then says to open the link
+ * in the message. It says the same for every address, because the server
+ * answers the same, so the page never tells a stranger whether an address has
+ * an account. The verification page opens the link: it shows the address,
+ * and the person chooses the password and accepts the legal documents there.
+ * That makes the account and signs the person in, in any browser. The token
+ * travels in the fragment, so no server log holds it.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import {
+  getSetupStatus,
   getSignUpChallenge,
+  readVerification,
   signUpAccount,
   verifyAddress,
   type GetSetupStatusResponse,
+  type LegalDocuments,
 } from '@tidynotebook/api-client';
 
 import { problemMessage, useSession } from '../../app.tsx';
@@ -71,23 +75,19 @@ function SignUpForm({
   readonly status: GetSetupStatusResponse;
 }): ReactNode {
   const focusInvalid = useAuthValidationFocus();
-  const [consentError, setConsentError] = useState('');
   const [emailError, setEmailError] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [reveal, setReveal] = useState(false);
-  const [fieldError, setFieldError] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<'checking' | 'sending' | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   // The terms and the privacy notice, when the installation names them
-  // (record 0120). The form links both and asks for consent.
+  // (record 0120). The frame links both. The person accepts them at the link,
+  // where the account is made.
   const {
     legalDocuments: documents,
     newAccountTrialSeconds: trialSeconds,
     turnstileSiteKey,
   } = status;
-  const [accepted, setAccepted] = useState(false);
   // The token of the Turnstile widget works once (record 0261), so each
   // sign-up that the form sends asks the widget for a new one.
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
@@ -116,10 +116,8 @@ function SignUpForm({
     const result = await signUpAccount({
       body: {
         email: email.trim(),
-        password,
         proof: { challenge: challenge.data.challenge, solution },
         ...(turnstileToken === null ? {} : { turnstileToken }),
-        ...(documents === null ? {} : { consent: consentTo(documents) }),
       },
     });
     setBusy(null);
@@ -145,9 +143,8 @@ function SignUpForm({
         description={
           <>
             {' '}
-            A message goes to {sentTo}. Open the link in it to finish your
-            account. This browser can sign you in after verification. On another
-            device, the link asks you to set your password again.{' '}
+            A message goes to {sentTo}. Open the link in it to choose your
+            password and finish your account. The link works on any device.{' '}
           </>
         }
       >
@@ -180,7 +177,7 @@ function SignUpForm({
     <AuthFrame
       documents={documents}
       title="Create an account"
-      description="Enter your address and choose a password. A link goes to the address to prove that it is yours."
+      description="Enter your email address. A link goes to it. Open the link to choose your password."
     >
       {trialOffer(trialSeconds) === null ? null : (
         <Notice message={trialOffer(trialSeconds) ?? ''} />
@@ -200,22 +197,8 @@ function SignUpForm({
                 ?.validity.valid === false)
               ? 'Enter an email address.'
               : '';
-          const passwordError =
-            password === '' ? '' : (passwordProblem(password) ?? '');
-          const consentProblem =
-            documents !== null && !accepted
-              ? 'Accept the terms and the privacy notice to make an account.'
-              : '';
           setEmailError(emailProblem);
-          setFieldError(passwordError);
-          setConsentError(consentProblem);
-          if (
-            nativeValid &&
-            emailValid &&
-            passwordError === '' &&
-            consentProblem === ''
-          )
-            void submit();
+          if (nativeValid && emailValid) void submit();
           else focusInvalid(form);
         }}
       >
@@ -231,52 +214,6 @@ function SignUpForm({
             autoFocus
             onChange={setEmail}
           />
-          <TextField
-            id="signup-password"
-            label="Password"
-            value={password}
-            inputType={reveal ? 'text' : 'password'}
-            autoComplete="new-password"
-            hint={passwordRule}
-            required
-            error={fieldError}
-            onChange={setPassword}
-          />
-          <CheckboxStack>
-            <Inset as="div">
-              <Checkbox
-                id="signup-reveal"
-                label="Show the password"
-                checked={reveal}
-                onChange={setReveal}
-              />
-            </Inset>
-            {documents === null ? null : (
-              <Inset as="div">
-                <Stack gap={2}>
-                  <Checkbox
-                    id="signup-consent"
-                    label={<ConsentLabel documents={documents} />}
-                    checked={accepted}
-                    onChange={setAccepted}
-                    invalid={consentError !== ''}
-                    describedBy={
-                      consentError === '' ? undefined : 'signup-consent-error'
-                    }
-                  />
-                  {consentError === '' ? null : (
-                    <p
-                      id="signup-consent-error"
-                      className="m-0 text-secondary text-danger"
-                      role="alert"
-                    >
-                      {consentError}
-                    </p>
-                  )}
-                </Stack>
-              </Inset>
-            )}
-          </CheckboxStack>
           {turnstileSiteKey === null ? null : (
             <TurnstileWidget
               siteKey={turnstileSiteKey}
@@ -292,7 +229,7 @@ function SignUpForm({
               ? 'Checking this browser'
               : busy === 'sending'
                 ? 'Sending the link'
-                : 'Create account'}
+                : 'Continue'}
           </Button>
           <Link className={buttonClassName({ variant: 'ghost' })} to="/login">
             I have an account
@@ -312,14 +249,28 @@ type VerifyState =
       readonly reason: 'registration_closed' | 'verification_invalid';
     }
   | { readonly kind: 'unreachable'; readonly message: string }
-  | { readonly kind: 'password'; readonly token: string }
+  | {
+      readonly kind: 'password';
+      readonly token: string;
+      readonly email: string;
+      /** The terms and the privacy notice, or `null` (record 0120). */
+      readonly documents: LegalDocuments | null;
+    }
   | { readonly kind: 'verified'; readonly email: string };
+
+/** The state of a link that the server refused with a 403. */
+function refusedLink(error: unknown): VerifyState {
+  const closed = problemCode(error) === 'registration_closed';
+  return {
+    kind: 'invalid',
+    reason: closed ? 'registration_closed' : 'verification_invalid',
+    message: closed ? problemMessage(error) : invalidLink,
+  };
+}
 
 /** The page that a verification link opens. */
 export function VerifyPage(): ReactNode {
   const location = useLocation();
-  const navigate = useNavigate();
-  const { refresh } = useSession();
   const [state, setState] = useState<VerifyState>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const title = verificationTitleOf(
@@ -340,37 +291,40 @@ export function VerifyPage(): ReactNode {
     }
     let cancelled = false;
     setState({ kind: 'loading' });
-    void verifyAddress({ body: { token } }).then((result) => {
+    // The terms and the privacy notice come with the setup status, so the
+    // form links both and asks for consent when the installation names them.
+    void Promise.all([
+      readVerification({ body: { token } }),
+      getSetupStatus(),
+    ]).then(([result, setup]) => {
       if (cancelled) return;
       if (result.data !== undefined) {
-        if (result.data.signedIn === true) {
-          refresh();
-          void navigate('/', { replace: true });
+        if (result.data.verified) {
+          setState({ kind: 'verified', email: result.data.email });
           return;
         }
-        setState({ kind: 'verified', email: result.data.email });
+        setState(
+          setup.data === undefined
+            ? { kind: 'unreachable', message: problemMessage(setup.error) }
+            : {
+                kind: 'password',
+                token,
+                email: result.data.email,
+                documents: setup.data.legalDocuments,
+              },
+        );
         return;
       }
-      const status = result.response?.status ?? 0;
-      if (problemCode(result.error) === 'verification_password_required') {
-        setState({ kind: 'password', token });
-        return;
-      }
-      const closed = problemCode(result.error) === 'registration_closed';
       setState(
-        status === 403
-          ? {
-              kind: 'invalid',
-              reason: closed ? 'registration_closed' : 'verification_invalid',
-              message: closed ? problemMessage(result.error) : invalidLink,
-            }
+        (result.response?.status ?? 0) === 403
+          ? refusedLink(result.error)
           : { kind: 'unreachable', message: problemMessage(result.error) },
       );
     });
     return () => {
       cancelled = true;
     };
-  }, [location.hash, attempt, navigate, refresh]);
+  }, [location.hash, attempt]);
 
   const recovery =
     state.kind === 'invalid'
@@ -380,6 +334,7 @@ export function VerifyPage(): ReactNode {
   return (
     <AuthFrame
       title={title}
+      {...(state.kind === 'password' ? { documents: state.documents } : {})}
       description={
         state.kind === 'invalid'
           ? state.reason === 'registration_closed'
@@ -388,15 +343,17 @@ export function VerifyPage(): ReactNode {
           : state.kind === 'verified'
             ? state.email
             : state.kind === 'password'
-              ? 'You opened the link in another browser than the one you signed up in. Choose a password to finish your account. It replaces the password of the sign-up.'
+              ? 'Your email address is confirmed. Choose a password to finish your account.'
               : undefined
       }
     >
       {state.kind === 'loading' ? (
         <LoadingState label="Loading link" />
       ) : state.kind === 'password' ? (
-        <NewPasswordForm
+        <PasswordForm
           token={state.token}
+          email={state.email}
+          documents={state.documents}
           onDone={(next) => {
             setState(next);
           }}
@@ -431,27 +388,49 @@ export function VerifyPage(): ReactNode {
   );
 }
 
-/** The form that sets a new password when the link opens in another browser. */
-function NewPasswordForm({
+/**
+ * The form that chooses the password of the new account at its link. It
+ * makes the account and starts its session.
+ */
+function PasswordForm({
   token,
+  email,
+  documents,
   onDone,
 }: {
   readonly token: string;
+  readonly email: string;
+  readonly documents: LegalDocuments | null;
   readonly onDone: (state: VerifyState) => void;
 }): ReactNode {
+  const navigate = useNavigate();
+  const { refresh } = useSession();
   const focusInvalid = useAuthValidationFocus();
   const [password, setPassword] = useState('');
   const [reveal, setReveal] = useState(false);
+  const [accepted, setAccepted] = useState(false);
   const [fieldError, setFieldError] = useState('');
+  const [consentError, setConsentError] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   const submit = async (): Promise<void> => {
     setBusy(true);
     setError('');
-    const result = await verifyAddress({ body: { token, password } });
+    const result = await verifyAddress({
+      body: {
+        token,
+        password,
+        ...(documents === null ? {} : { consent: consentTo(documents) }),
+      },
+    });
     setBusy(false);
     if (result.data !== undefined) {
+      if (result.data.signedIn === true) {
+        refresh();
+        void navigate('/', { replace: true });
+        return;
+      }
       onDone({ kind: 'verified', email: result.data.email });
       return;
     }
@@ -461,12 +440,7 @@ function NewPasswordForm({
       return;
     }
     if ((result.response?.status ?? 0) === 403) {
-      const closed = code === 'registration_closed';
-      onDone({
-        kind: 'invalid',
-        reason: closed ? 'registration_closed' : 'verification_invalid',
-        message: closed ? problemMessage(result.error) : invalidLink,
-      });
+      onDone(refusedLink(result.error));
       return;
     }
     setError(problemMessage(result.error));
@@ -481,15 +455,32 @@ function NewPasswordForm({
         const form = event.currentTarget;
         const passwordError =
           password === '' ? '' : (passwordProblem(password) ?? '');
+        const consentProblem =
+          documents !== null && !accepted
+            ? 'Accept the terms and the privacy notice to make an account.'
+            : '';
         setFieldError(passwordError);
-        if (form.checkValidity() && passwordError === '') void submit();
+        setConsentError(consentProblem);
+        if (
+          form.checkValidity() &&
+          passwordError === '' &&
+          consentProblem === ''
+        )
+          void submit();
         else focusInvalid(form);
       }}
     >
       <Stack gap={3}>
+        <ReadOnlyField
+          id="verify-address"
+          label="Email address"
+          value={email}
+          autoComplete="username"
+          plain
+        />
         <TextField
           id="verify-password"
-          label="New password"
+          label="Password"
           value={password}
           inputType={reveal ? 'text' : 'password'}
           autoComplete="new-password"
@@ -499,19 +490,46 @@ function NewPasswordForm({
           error={fieldError}
           onChange={setPassword}
         />
-        <Inset as="div">
-          <Checkbox
-            id="verify-reveal"
-            label="Show the password"
-            checked={reveal}
-            onChange={setReveal}
-          />
-        </Inset>
+        <CheckboxStack>
+          <Inset as="div">
+            <Checkbox
+              id="verify-reveal"
+              label="Show the password"
+              checked={reveal}
+              onChange={setReveal}
+            />
+          </Inset>
+          {documents === null ? null : (
+            <Inset as="div">
+              <Stack gap={2}>
+                <Checkbox
+                  id="verify-consent"
+                  label={<ConsentLabel documents={documents} />}
+                  checked={accepted}
+                  onChange={setAccepted}
+                  invalid={consentError !== ''}
+                  describedBy={
+                    consentError === '' ? undefined : 'verify-consent-error'
+                  }
+                />
+                {consentError === '' ? null : (
+                  <p
+                    id="verify-consent-error"
+                    className="m-0 text-secondary text-danger"
+                    role="alert"
+                  >
+                    {consentError}
+                  </p>
+                )}
+              </Stack>
+            </Inset>
+          )}
+        </CheckboxStack>
         {error === '' ? null : <Notice tone="problem" message={error} />}
       </Stack>
       <ActionGroup>
         <Button type="submit" disabled={busy} className="w-full">
-          {busy ? 'Finishing your account' : 'Finish account'}
+          {busy ? 'Making your account' : 'Create account'}
         </Button>
       </ActionGroup>
     </Form>

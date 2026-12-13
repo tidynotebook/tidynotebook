@@ -5,8 +5,9 @@ Make an account, then write your first note.
 ## Make an account
 
 On [Tidy Notebook cloud](https://app.tidynotebook.com), sign up with your email
-address and a password of at least 15 characters. Open the link in the
-verification email to finish.
+address. Open the link in the verification email, then choose a password of at
+least 15 characters to finish. The link works on any device, and it signs you
+in.
 
 On a self-hosted server, use the invitation link from your administrator. If
 the server allows open sign-up, sign up as on cloud. To run your own server,

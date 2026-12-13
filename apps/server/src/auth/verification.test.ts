@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHmac, hkdfSync } from 'node:crypto';
 import test from 'node:test';
 import { createVerificationTokens } from './verification.ts';
 
@@ -8,24 +9,30 @@ const later = new Date('2026-09-28T12:00:00.000Z');
 
 await test('a token names its identity user until it stops', () => {
   const tokens = createVerificationTokens(secret);
-  const token = tokens.issue('user-abc', later, null);
+  const token = tokens.issue('user-abc', later);
   assert.match(token, /^[A-Za-z0-9_.-]+$/);
-  assert.deepEqual(tokens.read(token, now), {
-    authUserId: 'user-abc',
-    consent: null,
-  });
+  assert.deepEqual(tokens.read(token, now), { authUserId: 'user-abc' });
   assert.equal(tokens.read(token, later), null);
-  // The versions that the person accepted travel under the signature.
-  const consent = { termsVersion: '2026-09', privacyVersion: '3' };
-  assert.deepEqual(tokens.read(tokens.issue('user-abc', later, consent), now), {
-    authUserId: 'user-abc',
-    consent,
-  });
+});
+
+await test('a link of the earlier version with accepted documents still opens', () => {
+  const key = Buffer.from(
+    hkdfSync('sha256', secret, 'notesapp', 'notesapp address verification', 32),
+  );
+  const consent = Buffer.from(JSON.stringify(['2026-09', '3'])).toString(
+    'base64url',
+  );
+  const body = `v1.${Buffer.from('user-abc').toString('base64url')}.${String(Math.floor(later.getTime() / 1000))}.${consent}`;
+  const signature = createHmac('sha256', key).update(body).digest('base64url');
+  assert.deepEqual(
+    createVerificationTokens(secret).read(`${body}.${signature}`, now),
+    { authUserId: 'user-abc' },
+  );
 });
 
 await test('a forged, changed or foreign token names nobody', () => {
   const tokens = createVerificationTokens(secret);
-  const token = tokens.issue('user-abc', later, null);
+  const token = tokens.issue('user-abc', later);
   const [version, user, expiry, consent, signature] = token.split('.');
   const other = Buffer.from('user-xyz').toString('base64url');
   assert.equal(

@@ -1,0 +1,19 @@
+type: object
+description: The address that a valid verification link names.
+additionalProperties: false
+required:
+  - email
+  - verified
+properties:
+  email:
+    allOf:
+      - $ref: './EmailAddress.yaml'
+    readOnly: true
+    description: The address of the account.
+  verified:
+    type: boolean
+    readOnly: true
+    description: >-
+      True when the account of the link exists already, so the person signs
+      in. False when the person still chooses the password that makes the
+      account.

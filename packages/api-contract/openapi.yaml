@@ -141,6 +141,8 @@ paths:
     $ref: './paths/api_registrations_open.yaml'
   /api/registrations/verification:
     $ref: './paths/api_registrations_verification.yaml'
+  /api/registrations/verification/state:
+    $ref: './paths/api_registrations_verification_state.yaml'
   /api/registrations/challenge:
     $ref: './paths/api_registrations_challenge.yaml'
   /api/installation:
@@ -501,6 +503,8 @@ components:
       $ref: './components/requestBodies/InvitationCreate.yaml'
     InvitationRead:
       $ref: './components/requestBodies/InvitationRead.yaml'
+    VerificationRead:
+      $ref: './components/requestBodies/VerificationRead.yaml'
     Registration:
       $ref: './components/requestBodies/Registration.yaml'
     InstallationUpdate:
@@ -678,6 +682,8 @@ components:
       $ref: './components/responses/VerificationUnavailable.yaml'
     VerificationPasswordRequired:
       $ref: './components/responses/VerificationPasswordRequired.yaml'
+    VerificationState:
+      $ref: './components/responses/VerificationState.yaml'
     LinkReportList:
       $ref: './components/responses/LinkReportList.yaml'
     InvitationCreated:
@@ -1151,6 +1157,10 @@ components:
       $ref: './components/schemas/AddressVerificationInput.yaml'
     AddressVerified:
       $ref: './components/schemas/AddressVerified.yaml'
+    VerificationReadInput:
+      $ref: './components/schemas/VerificationReadInput.yaml'
+    VerificationState:
+      $ref: './components/schemas/VerificationState.yaml'
     LinkReport:
       $ref: './components/schemas/LinkReport.yaml'
     LinkReportList:

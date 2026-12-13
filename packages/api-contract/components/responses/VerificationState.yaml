@@ -1,0 +1,5 @@
+description: The address of the link, and whether its account exists.
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/VerificationState.yaml'
