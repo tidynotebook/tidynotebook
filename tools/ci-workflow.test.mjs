@@ -32,7 +32,6 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     'push',
     'pull_request',
     'workflow_dispatch',
-    'schedule',
   ]);
   assert.deepEqual(record(workflow.on).push, { branches: ['**'] });
   assert.deepEqual(workflow.permissions, { contents: 'read' });
