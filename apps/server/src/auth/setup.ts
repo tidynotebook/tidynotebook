@@ -103,6 +103,8 @@ export type SetupDependencies = {
    * has no Turnstile check (record 0261).
    */
   readonly turnstileSiteKey: string | null;
+  /** Whether the installation names a Google OAuth client. */
+  readonly googleSignIn: boolean;
   /** Whether the browser sends its error reports to the ingest. */
   readonly errorReports: boolean;
   /**
@@ -181,6 +183,7 @@ export function createSetupHandlers(
           passwordReset: await dependencies.open.mail.available(),
           legalDocuments: await dependencies.open.documents(),
           turnstileSiteKey: dependencies.turnstileSiteKey,
+          googleSignIn: dependencies.googleSignIn,
           errorReports: dependencies.errorReports,
           analytics:
             analytics.policy === null

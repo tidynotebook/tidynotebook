@@ -99,6 +99,8 @@ import { createMcpProtocol } from './mcp/protocol.ts';
 import type { McpTool } from './mcp/registry.ts';
 import { createPublicationHasher } from './auth/publication-secrets.ts';
 import { createSetupHandlers } from './auth/setup.ts';
+import { providerSignIn } from './auth/provider-sign-in.ts';
+import { asksNotToTrack } from './analytics/privacy.ts';
 import { announceSetupCode } from './auth/setup-code.ts';
 import { passwordMatches, sessionAllowedBy } from './auth/registration.ts';
 import {
@@ -1289,6 +1291,21 @@ async function composeApp(
       const served = await identity.sessionStanding(authUserId);
       return served === null || accountNeedsConsent(consent, served.accountId);
     },
+    providerSignIn: providerSignIn({
+      identity,
+      canonicalOwner: (email) => canonicalOwnerOf(authPool, identity, email),
+      newAccount: config.accounts,
+      serialize: (key, run) => coordination.runRegistrationSerialized(key, run),
+      onAccountMade: (accountId, headers) => {
+        const context = {
+          accountId,
+          doNotTrack: headers === undefined ? false : asksNotToTrack(headers),
+        };
+        analytics.capture(context, 'account.signed_up', { method: 'google' });
+        if ((config.accounts.trialSeconds ?? 0) > 0)
+          analytics.capture(context, 'trial.started', {});
+      },
+    }),
     onSessionStarted: signInReporter(analytics, identity),
     onAssistantConnected: assistantConnectedReporter(analytics, identity),
     log: (record) => sink.write?.(record),
@@ -1441,6 +1458,7 @@ async function composeApp(
         newAccount: config.accounts,
         analytics,
         turnstileSiteKey: config.turnstile?.siteKey ?? null,
+        googleSignIn: config.google !== null,
         errorReports: config.browserErrors !== null,
         setupCode: config.setupCode,
         open: {

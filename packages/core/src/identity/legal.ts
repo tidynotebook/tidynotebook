@@ -79,6 +79,7 @@ export function consentRequired(
  */
 export const consentPendingOperations = [
   'signInWithPassword',
+  'signInWithProvider',
   'signOut',
   'getAuthSession',
   'requestPasswordReset',

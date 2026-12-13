@@ -54,6 +54,8 @@ Use [Tidy Notebook cloud](https://app.tidynotebook.com) or run your own server.
 - [Configuration reference](configuration.md) - every server setting.
 - [Accounts and invitations](accounts.md) - manage the accounts of an
   installation.
+- [Sign in with Google](google-sign-in.md) - let people sign in with their
+  Google account.
 - [Backup and restore](backup-and-restore.md) - make and test encrypted backups.
 - [Releases and images](published-images.md) - release names, platforms and
   digest pins.

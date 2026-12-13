@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- Sign in with Google. An installation that sets `TIDYNOTEBOOK_GOOGLE_CLIENT_ID` and `TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET` (or `TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET_FILE`, which `docker/compose.google.yaml` mounts) shows **Continue with Google** on the sign-in and sign-up pages. A Google identity joins the account of the same address only when Google reports the address as verified and the account has a confirmed address. A new Google identity gets an account only when the installation takes open sign-ups, so an invitation installation lets nobody in without an invitation. Locked accounts stay locked. The server keeps no Google token. `getSetupStatus` has the new required member `googleSignIn`, the new `signInWithProvider` operation (`POST /api/auth/sign-in/social`) starts the sign-in, and the `account.signed_up` event has the new method `google`. See [Sign in with Google](docs/guide/google-sign-in.md).
+
 ### Changed
 
 - Open sign-up asks for the password one time. The sign-up form now asks for the email address only. The link in the verification email opens **Set your password**: it shows the address, asks for the password and, when the installation names its terms and privacy notice, for consent. That step makes the account and signs the person in, on any device. Nobody can choose the password of an address before its mail proves it, so the account pre-hijacking fix of GHSA-qvx7-45f8-c4pq stays in place without a second password prompt. The new `readVerification` operation (`POST /api/registrations/verification/state`) answers the address of a link and whether its account exists. `verifyAddress` needs the password, and the consent when documents exist, at the first use, and it starts the session of the new account. `signUpAccount` ignores the `password` and `consent` members, which are now deprecated. Links sent before the update still open, and they ask for the password. The short-lived browser cookie that let the sign-up browser continue is removed. ([PR 1043](https://github.com/tidynotebook/tidynotebook/pull/1043))

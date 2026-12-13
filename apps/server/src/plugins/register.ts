@@ -220,9 +220,14 @@ export type ProtocolAdapter = {
     readonly oauth?: boolean;
     readonly oauthErrors?: boolean;
     readonly protocolErrors?: boolean;
+    /** A route of the optional sign-in with Google. */
+    readonly google?: boolean;
   }[];
   /** Disabled opt-in routes answer as an unknown route. */
-  readonly enabled?: (route: { readonly oauth?: boolean }) => boolean;
+  readonly enabled?: (route: {
+    readonly oauth?: boolean;
+    readonly google?: boolean;
+  }) => boolean;
   /** Format a refusal before the protocol library runs. */
   readonly error?: (status: number) => ProtocolResult;
   /**

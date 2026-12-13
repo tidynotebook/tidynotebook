@@ -16,7 +16,8 @@
  *
  * The provider callback of Better Auth is deliberately absent: it is browser
  * navigation that answers with a redirect, not a call that a generated client
- * makes. The reset link of a message opens the reset page of the application
+ * makes. The server mounts the callback of Google only when the installation
+ * names a Google OAuth client, and so does the start of that sign-in. The reset link of a message opens the reset page of the application
  * with the token in the fragment (record 0141), so the reset route of the
  * library that answers a link with a redirect is not mounted.
  *
@@ -285,6 +286,60 @@ export function authContractSchemas(): Json {
         },
       },
     },
+    AuthProviderSignIn: {
+      type: 'object',
+      description:
+        'The provider of a sign-in and the pages of the application that ' +
+        'the provider callback opens.',
+      additionalProperties: false,
+      required: ['provider', 'callbackURL', 'errorCallbackURL'],
+      properties: {
+        provider: {
+          type: 'string',
+          enum: ['google'],
+          description: 'The sign-in provider.',
+        },
+        callbackURL: {
+          allOf: [{ $ref: '#/components/schemas/AuthApplicationPath' }],
+          description: 'The page that opens after a sign-in.',
+        },
+        newUserCallbackURL: {
+          allOf: [{ $ref: '#/components/schemas/AuthApplicationPath' }],
+          description: 'The page that opens after a sign-in made an account.',
+        },
+        errorCallbackURL: {
+          allOf: [{ $ref: '#/components/schemas/AuthApplicationPath' }],
+          description:
+            'The page that opens after a refused sign-in. The callback adds ' +
+            'the code of the refusal as the error query parameter.',
+        },
+      },
+    },
+    AuthApplicationPath: {
+      type: 'string',
+      description: 'A path of the application, such as /login.',
+      minLength: 1,
+      maxLength: 512,
+      pattern: '^/(?![/\\\\])[^\\s]*$',
+    },
+    AuthProviderRedirect: {
+      type: 'object',
+      description: 'The address of the provider that the browser opens.',
+      additionalProperties: true,
+      required: ['url'],
+      properties: {
+        url: {
+          type: 'string',
+          format: 'uri',
+          maxLength: 4096,
+          description: 'The authorization address of the provider.',
+        },
+        redirect: {
+          type: 'boolean',
+          description: 'Whether the browser opens the address now.',
+        },
+      },
+    },
     AuthPasswordReset: {
       type: 'object',
       description: 'The new password and the token from the reset message.',
@@ -325,6 +380,28 @@ export function authContractPaths(): Json {
         }),
         success: json('The sign-in completed.', {
           $ref: '#/components/schemas/AuthSession',
+        }),
+      }),
+    },
+    '/api/auth/sign-in/social': {
+      post: operation({
+        id: 'signInWithProvider',
+        summary: 'Start a sign-in with a provider.',
+        description:
+          'Answers the authorization address of the provider, which the ' +
+          'browser opens. The provider then sends the browser to the ' +
+          'callback of the server, which signs the person in and opens ' +
+          'callbackURL, or opens errorCallbackURL with the code of a ' +
+          'refusal. A Google identity joins the account of the same address ' +
+          'only when Google reports the address as verified. A new Google ' +
+          'identity makes an account only when the installation takes open ' +
+          'sign-ups. The route exists only when the installation names a ' +
+          'Google OAuth client.',
+        requestBody: body('The provider and the pages after the callback.', {
+          $ref: '#/components/schemas/AuthProviderSignIn',
+        }),
+        success: json('The address of the provider.', {
+          $ref: '#/components/schemas/AuthProviderRedirect',
         }),
       }),
     },

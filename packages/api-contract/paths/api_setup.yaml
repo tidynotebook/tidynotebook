@@ -22,6 +22,7 @@ get:
               - legalDocuments
               - analytics
               - turnstileSiteKey
+              - googleSignIn
               - errorReports
             properties:
               newAccountTrialSeconds:
@@ -75,6 +76,13 @@ get:
                   The site key of the Cloudflare Turnstile widget that the
                   sign-up form shows, or null when the installation has no
                   Turnstile check (record 0261).
+              googleSignIn:
+                type: boolean
+                readOnly: true
+                description: >-
+                  Whether the sign-in and sign-up pages offer Continue with
+                  Google. It is true only when the installation names a
+                  Google OAuth client.
               analytics:
                 oneOf:
                   - $ref: '../components/schemas/AnalyticsPolicy.yaml'
