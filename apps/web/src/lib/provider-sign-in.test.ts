@@ -32,3 +32,10 @@ await test('an unknown code, and a name of the object prototype, read as the gen
   assert.equal(providerFailureOf('?error=toString'), other);
   assert.equal(providerFailureOf('?error='), other);
 });
+
+await test('mailbox_taken says that the inbox has an account with a different address', () => {
+  assert.equal(
+    providerFailureOf('?error=mailbox_taken'),
+    'Your inbox already has a Tidy Notebook account with a different address, for example with other dots or a + tag. Sign in with that address and its password.',
+  );
+});

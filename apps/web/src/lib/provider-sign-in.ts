@@ -5,6 +5,7 @@
  * sign-in page. When the sign-in fails, that address carries the code of the
  * failure in its `error` member, and the page shows the sentence of the code.
  */
+import { productName } from '@tidynotebook/core';
 import { queryValue } from './address-query.ts';
 
 /** The query member that names the failure. */
@@ -18,8 +19,7 @@ const sentences: Readonly<Record<string, string>> = {
     'This installation takes new accounts by invitation. Accept your invitation first, then sign in with Google.',
   email_not_verified:
     'Google did not confirm this email address. Confirm it with Google, or sign in with your password.',
-  mailbox_taken:
-    'An account already uses another spelling of this email address. Sign in to that account with its password.',
+  mailbox_taken: `Your inbox already has a ${productName} account with a different address, for example with other dots or a + tag. Sign in with that address and its password.`,
   account_not_linked:
     'An account with this email address exists, but Google cannot sign in to it yet. Sign in with your password. If you started a sign-up, open the link in its message first.',
   account_unavailable: 'This account cannot sign in.',

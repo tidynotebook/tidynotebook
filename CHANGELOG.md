@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Changed
+
+- A Google sign-in that finds an account with a different address of the same inbox now shows a clear sentence: "Your inbox already has a Tidy Notebook account with a different address, for example with other dots or a + tag. Sign in with that address and its password." The old sentence said "another spelling of this email address".
+
 ## 0.38.30 - 2026-12-13
 
 ### Added
