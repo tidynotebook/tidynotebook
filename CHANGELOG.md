@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- The Google account button on the sign-in and sign-up pages no longer shows inside a white box in the dark theme in Chrome. The button also keeps the width of the **Sign in** button when the page changes width, for example after you turn a tablet. ([PR 1051](https://github.com/tidynotebook/tidynotebook/pull/1051))
+
 ## 0.38.31 - 2026-12-13
 
 ### Added
