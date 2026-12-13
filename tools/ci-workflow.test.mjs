@@ -32,7 +32,6 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     'push',
     'pull_request',
     'workflow_dispatch',
-    'schedule',
   ]);
   assert.deepEqual(record(workflow.on).push, { branches: ['**'] });
   assert.deepEqual(workflow.permissions, { contents: 'read' });
@@ -88,11 +87,6 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
   assert.equal(
     record(jobs.workflows).if,
     "needs.scope.outputs.workflows == 'true'",
-  );
-  assert.equal(record(jobs.nightly).needs, 'check');
-  assert.equal(
-    record(jobs.nightly).if,
-    "${{ !cancelled() && needs.check.result == 'success' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}",
   );
   assert.equal(record(record(jobs.image).permissions).packages, undefined);
   assert.equal(record(record(jobs.image_main).permissions).packages, undefined);
