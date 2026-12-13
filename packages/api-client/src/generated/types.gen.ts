@@ -696,6 +696,11 @@ export type AttachmentUploadResult = {
 };
 
 /**
+ * A path of the application, such as /login.
+ */
+export type AuthApplicationPath = string;
+
+/**
  * The current session, or null when there is none.
  */
 export type AuthCurrentSession = {
@@ -759,6 +764,43 @@ export type AuthPasswordSignIn = {
      * Address to open after a completed sign-in.
      */
     callbackURL?: string;
+};
+
+/**
+ * The address of the provider that the browser opens.
+ */
+export type AuthProviderRedirect = {
+    /**
+     * The authorization address of the provider.
+     */
+    url: string;
+    /**
+     * Whether the browser opens the address now.
+     */
+    redirect?: boolean;
+    [key: string]: unknown;
+};
+
+/**
+ * The provider of a sign-in and the pages of the application that the provider callback opens.
+ */
+export type AuthProviderSignIn = {
+    /**
+     * The sign-in provider.
+     */
+    provider: 'google';
+    /**
+     * The page that opens after a sign-in.
+     */
+    callbackURL: AuthApplicationPath;
+    /**
+     * The page that opens after a sign-in made an account.
+     */
+    newUserCallbackURL?: AuthApplicationPath;
+    /**
+     * The page that opens after a refused sign-in. The callback adds the code of the refusal as the error query parameter.
+     */
+    errorCallbackURL: AuthApplicationPath;
 };
 
 /**
@@ -8324,6 +8366,66 @@ export type SignInWithPasswordResponses = {
 
 export type SignInWithPasswordResponse = SignInWithPasswordResponses[keyof SignInWithPasswordResponses];
 
+export type SignInWithProviderData = {
+    /**
+     * The provider and the pages after the callback.
+     */
+    body: AuthProviderSignIn;
+    path?: never;
+    query?: never;
+    url: '/api/auth/sign-in/social';
+};
+
+export type SignInWithProviderErrors = {
+    /**
+     * The request did not match the endpoint.
+     */
+    400: ProblemDetails;
+    /**
+     * The credential was refused.
+     */
+    401: ProblemDetails;
+    /**
+     * The request did not come from the configured origin.
+     */
+    403: ProblemDetails;
+    /**
+     * The named record does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * Too many attempts. Try again later.
+     */
+    429: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type SignInWithProviderError = SignInWithProviderErrors[keyof SignInWithProviderErrors];
+
+export type SignInWithProviderResponses = {
+    /**
+     * The address of the provider.
+     */
+    200: AuthProviderRedirect;
+};
+
+export type SignInWithProviderResponse = SignInWithProviderResponses[keyof SignInWithProviderResponses];
+
 export type SignOutData = {
     /**
      * Sign-out carries no data.
@@ -10742,6 +10844,10 @@ export type GetSetupStatusResponses = {
          * The site key of the Cloudflare Turnstile widget that the sign-up form shows, or null when the installation has no Turnstile check (record 0261).
          */
         readonly turnstileSiteKey: string | null;
+        /**
+         * Whether the sign-in and sign-up pages offer Continue with Google. It is true only when the installation names a Google OAuth client.
+         */
+        readonly googleSignIn: boolean;
         /**
          * The product analytics policy that the browser follows, or null when the operator did not turn analytics on.
          */

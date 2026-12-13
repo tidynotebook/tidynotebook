@@ -146,6 +146,7 @@ export type OperationId =
   | 'setOperatorAccountControls'
   | 'setOperatorHostedPlan'
   | 'signInWithPassword'
+  | 'signInWithProvider'
   | 'signOut'
   | 'signUpAccount'
   | 'startSnapshot'
@@ -722,6 +723,13 @@ export const sharedDefinitions: JsonSchema = {
         "light",
         "dark"
       ]
+    },
+    "AuthApplicationPath": {
+      "type": "string",
+      "description": "A path of the application, such as /login.",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^/(?![/\\\\])[^\\s]*$"
     },
     "AuthOutcome": {
       "type": "object",
@@ -14080,6 +14088,7 @@ export const operations: readonly OperationEntry[] = [
             "legalDocuments",
             "analytics",
             "turnstileSiteKey",
+            "googleSignIn",
             "errorReports"
           ],
           "properties": {
@@ -14154,6 +14163,11 @@ export const operations: readonly OperationEntry[] = [
               ],
               "readOnly": true,
               "description": "The site key of the Cloudflare Turnstile widget that the sign-up form shows, or null when the installation has no Turnstile check (record 0261)."
+            },
+            "googleSignIn": {
+              "type": "boolean",
+              "readOnly": true,
+              "description": "Whether the sign-in and sign-up pages offer Continue with Google. It is true only when the installation names a Google OAuth client."
             },
             "analytics": {
               "oneOf": [
@@ -27494,6 +27508,178 @@ export const operations: readonly OperationEntry[] = [
             },
             "user": {
               "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AuthUser"
+            }
+          }
+        }
+      },
+      {
+        "status": 400,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 401,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 403,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 404,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 413,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 415,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 429,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 500,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 503,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      }
+    ],
+    "noContent": []
+  },
+  {
+    "id": "signInWithProvider",
+    "method": "post",
+    "path": "/api/auth/sign-in/social",
+    "protocol": "better-auth",
+    "security": [],
+    "parameters": [],
+    "request": {
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "headers": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "description": "The provider of a sign-in and the pages of the application that the provider callback opens.",
+        "additionalProperties": false,
+        "required": [
+          "provider",
+          "callbackURL",
+          "errorCallbackURL"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "google"
+            ],
+            "description": "The sign-in provider."
+          },
+          "callbackURL": {
+            "allOf": [
+              {
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AuthApplicationPath"
+              }
+            ],
+            "description": "The page that opens after a sign-in."
+          },
+          "newUserCallbackURL": {
+            "allOf": [
+              {
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AuthApplicationPath"
+              }
+            ],
+            "description": "The page that opens after a sign-in made an account."
+          },
+          "errorCallbackURL": {
+            "allOf": [
+              {
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AuthApplicationPath"
+              }
+            ],
+            "description": "The page that opens after a refused sign-in. The callback adds the code of the refusal as the error query parameter."
+          }
+        }
+      },
+      "bodyMediaType": "application/json"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "mediaType": "application/json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "description": "The address of the provider that the browser opens.",
+          "additionalProperties": true,
+          "required": [
+            "url"
+          ],
+          "properties": {
+            "url": {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 4096,
+              "description": "The authorization address of the provider."
+            },
+            "redirect": {
+              "type": "boolean",
+              "description": "Whether the browser opens the address now."
             }
           }
         }

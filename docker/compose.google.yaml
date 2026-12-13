@@ -1,0 +1,13 @@
+# The optional sign-in with Google. Add this file to COMPOSE_FILE with the
+# client ID in .env. The client secret is the file google_client_secret in
+# TIDYNOTEBOOK_SECRETS_DIR. See docs/guide/google-sign-in.md.
+services:
+  app:
+    environment:
+      TIDYNOTEBOOK_GOOGLE_CLIENT_ID: ${TIDYNOTEBOOK_GOOGLE_CLIENT_ID:?Set TIDYNOTEBOOK_GOOGLE_CLIENT_ID in .env, or remove docker/compose.google.yaml from COMPOSE_FILE.}
+      TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET_FILE: /run/secrets/google_client_secret
+    secrets:
+      - google_client_secret
+secrets:
+  google_client_secret:
+    file: ${TIDYNOTEBOOK_SECRETS_DIR:?Set TIDYNOTEBOOK_SECRETS_DIR in .env.}/google_client_secret

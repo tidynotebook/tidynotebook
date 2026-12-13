@@ -56,6 +56,7 @@ import { signUpProblemSentence } from './sign-up-problem.ts';
 import { ConsentLabel } from './legal-links.tsx';
 import { AccountFeature } from './account-feature.tsx';
 import { TurnstileWidget } from './turnstile-widget.tsx';
+import { GoogleSignIn } from './google-sign-in.tsx';
 
 /** The one sentence of a verification link that opens nothing. */
 const invalidLink = 'This link no longer works.';
@@ -231,6 +232,7 @@ function SignUpForm({
                 ? 'Sending the link'
                 : 'Continue'}
           </Button>
+          {status.googleSignIn ? <GoogleSignIn callbackURL="/" /> : null}
           <Link className={buttonClassName({ variant: 'ghost' })} to="/login">
             I have an account
           </Link>

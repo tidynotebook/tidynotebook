@@ -2939,6 +2939,124 @@
         }
       }
     },
+    "/api/auth/sign-in/social": {
+      "post": {
+        "operationId": "signInWithProvider",
+        "summary": "Start a sign-in with a provider.",
+        "description": "Answers the authorization address of the provider, which the browser opens. The provider then sends the browser to the callback of the server, which signs the person in and opens callbackURL, or opens errorCallbackURL with the code of a refusal. A Google identity joins the account of the same address only when Google reports the address as verified. A new Google identity makes an account only when the installation takes open sign-ups. The route exists only when the installation names a Google OAuth client.",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "x-notesapp-protocol": "better-auth",
+        "requestBody": {
+          "description": "The provider and the pages after the callback.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthProviderSignIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The address of the provider.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthProviderRedirect"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request did not match the endpoint.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The credential was refused.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request did not come from the configured origin.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The named record does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is larger than the configured limit.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The request media type is not supported.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts. Try again later.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The service failed to complete the request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/auth/sign-out": {
       "post": {
         "operationId": "signOut",
@@ -5072,6 +5190,7 @@
                     "legalDocuments",
                     "analytics",
                     "turnstileSiteKey",
+                    "googleSignIn",
                     "errorReports"
                   ],
                   "properties": {
@@ -5132,6 +5251,11 @@
                       ],
                       "readOnly": true,
                       "description": "The site key of the Cloudflare Turnstile widget that the sign-up form shows, or null when the installation has no Turnstile check (record 0261)."
+                    },
+                    "googleSignIn": {
+                      "type": "boolean",
+                      "readOnly": true,
+                      "description": "Whether the sign-in and sign-up pages offer Continue with Google. It is true only when the installation names a Google OAuth client."
                     },
                     "analytics": {
                       "oneOf": [
@@ -14305,6 +14429,13 @@
           }
         }
       },
+      "AuthApplicationPath": {
+        "type": "string",
+        "description": "A path of the application, such as /login.",
+        "minLength": 1,
+        "maxLength": 512,
+        "pattern": "^/(?![/\\\\])[^\\s]*$"
+      },
       "AuthCurrentSession": {
         "type": [
           "object",
@@ -14413,6 +14544,69 @@
             "description": "The signed OAuth request of the explicit OAuth sign-in page.",
             "maxLength": 4096,
             "writeOnly": true
+          }
+        }
+      },
+      "AuthProviderRedirect": {
+        "type": "object",
+        "description": "The address of the provider that the browser opens.",
+        "additionalProperties": true,
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 4096,
+            "description": "The authorization address of the provider."
+          },
+          "redirect": {
+            "type": "boolean",
+            "description": "Whether the browser opens the address now."
+          }
+        }
+      },
+      "AuthProviderSignIn": {
+        "type": "object",
+        "description": "The provider of a sign-in and the pages of the application that the provider callback opens.",
+        "additionalProperties": false,
+        "required": [
+          "provider",
+          "callbackURL",
+          "errorCallbackURL"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "google"
+            ],
+            "description": "The sign-in provider."
+          },
+          "callbackURL": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuthApplicationPath"
+              }
+            ],
+            "description": "The page that opens after a sign-in."
+          },
+          "newUserCallbackURL": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuthApplicationPath"
+              }
+            ],
+            "description": "The page that opens after a sign-in made an account."
+          },
+          "errorCallbackURL": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuthApplicationPath"
+              }
+            ],
+            "description": "The page that opens after a refused sign-in. The callback adds the code of the refusal as the error query parameter."
           }
         }
       },

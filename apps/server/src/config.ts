@@ -75,6 +75,12 @@ import {
   turnstileVariables,
   type TurnstileConfig,
 } from './auth/turnstile.ts';
+import {
+  googleSchemaProperties,
+  googleVariables,
+  readGoogleConfig,
+  type GoogleConfig,
+} from './auth/google.ts';
 
 const logLevels = [
   'fatal',
@@ -305,6 +311,12 @@ export type ServerConfig = {
    * (record 0261). It is off unless `TIDYNOTEBOOK_SIGNUP_TURNSTILE` is `on`.
    */
   readonly turnstile: TurnstileConfig | null;
+  /**
+   * The Google OAuth client of the sign-in with Google, or `null` when it is
+   * off. It is off unless both `TIDYNOTEBOOK_GOOGLE_CLIENT_ID` and
+   * `TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET` hold a value.
+   */
+  readonly google: GoogleConfig | null;
   /**
    * The browser error reports, or `null` when `TIDYNOTEBOOK_SENTRY_WEB_DSN` is
    * empty. The browser sends each report to the ingest of this server, which
@@ -551,6 +563,7 @@ export const optionalVariables = [
   'TIDYNOTEBOOK_OBJECT_READ_CAP',
   ...analyticsVariables,
   ...turnstileVariables,
+  ...googleVariables,
 ] as const;
 
 /**
@@ -578,6 +591,7 @@ export const protectedFiles = {
   TIDYNOTEBOOK_ANALYTICS_POSTHOG_KEY: 'TIDYNOTEBOOK_ANALYTICS_POSTHOG_KEY_FILE',
   TIDYNOTEBOOK_ANALYTICS_ID_KEY: 'TIDYNOTEBOOK_ANALYTICS_ID_KEY_FILE',
   TIDYNOTEBOOK_TURNSTILE_SECRET_KEY: 'TIDYNOTEBOOK_TURNSTILE_SECRET_KEY_FILE',
+  TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET: 'TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET_FILE',
 } as const;
 
 /** The name of one secret of the server. */
@@ -932,6 +946,7 @@ const configSchema: SchemaObject = {
     TIDYNOTEBOOK_OBJECT_READ_CAP: monthlyCap,
     ...analyticsSchemaProperties,
     ...turnstileSchemaProperties,
+    ...googleSchemaProperties,
   },
 };
 
@@ -1120,6 +1135,11 @@ export function loadServerConfig(
     secretSource(environment, 'TIDYNOTEBOOK_TURNSTILE_SECRET_KEY'),
   );
   if (!turnstile.ok) throw new ConfigError([...turnstile.issues]);
+  const google = readGoogleConfig(
+    raw,
+    secretSource(environment, 'TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET'),
+  );
+  if (!google.ok) throw new ConfigError([...google.issues]);
   const rateLimit: RouteLimit = {
     windowSeconds:
       raw.TIDYNOTEBOOK_RATE_LIMIT_WINDOW_S === undefined
@@ -1192,6 +1212,7 @@ export function loadServerConfig(
       raw.TIDYNOTEBOOK_DISABLE_SCHEDULED_ACCOUNT_REMOVAL === 'true',
     breachCheck: raw.TIDYNOTEBOOK_BREACH_CHECK !== 'off',
     turnstile: turnstile.config,
+    google: google.config,
     browserErrors,
     operatorToken,
     setupCode: readSetupCode(

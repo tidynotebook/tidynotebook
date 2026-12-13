@@ -61,9 +61,9 @@ export const analyticsCatalog = {
     source: 'server',
     owner: 'core',
     description:
-      'A new account was made: an open sign-up proved its address, or an invited person registered.',
+      'A new account was made: an open sign-up proved its address, an invited person registered, or a person signed up with Google.',
     properties: {
-      method: { kind: 'enum', values: ['open', 'invitation'] },
+      method: { kind: 'enum', values: ['open', 'invitation', 'google'] },
     },
   },
   'trial.started': {

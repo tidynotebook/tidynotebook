@@ -56,6 +56,8 @@ import { consentTo } from '../../lib/legal.ts';
 import { lockedSentences, signedInSentence } from '../../lib/locked.ts';
 import { portalHome } from '../../lib/portal.ts';
 import { returnOf } from '../../lib/sign-in-return.ts';
+import { providerFailureOf } from '../../lib/provider-sign-in.ts';
+import { GoogleSignIn } from './google-sign-in.tsx';
 import {
   oauthInvalidMessage,
   oauthResetSentence,
@@ -418,6 +420,8 @@ type SetupStatus =
       readonly passwordReset: boolean;
       /** The terms and the privacy notice, or `null` (record 0120). */
       readonly legalDocuments: LegalDocuments | null;
+      /** Whether the page offers **Continue with Google**. */
+      readonly googleSignIn: boolean;
     };
 
 /** Only the committed plain sign-in screen owns this title. */
@@ -444,6 +448,7 @@ export function LoginPage({
   // Where sign-in goes back to: a path of this origin, or the root.
   const location = useLocation();
   const back = returnOf(location.search);
+  const providerFailure = providerFailureOf(location.search);
   const signInState: unknown = location.state;
   const [email, setEmail] = useState(
     signInState !== null &&
@@ -484,6 +489,7 @@ export function LoginPage({
         openRegistration: result.data.openRegistration,
         passwordReset: result.data.passwordReset,
         legalDocuments: result.data.legalDocuments,
+        googleSignIn: result.data.googleSignIn,
       });
     });
     return () => {
@@ -638,6 +644,9 @@ export function LoginPage({
         </Stack>
       ) : (
         <>
+          {providerFailure === null ? null : (
+            <Notice tone="problem" message={providerFailure} />
+          )}
           <Form
             gap={{ fine: 6, coarse: 4 }}
             noValidate
@@ -734,6 +743,9 @@ export function LoginPage({
               </Button>
             </ActionGroup>
           </Form>
+          {!setup && status.googleSignIn && oauthQuery === undefined ? (
+            <GoogleSignIn callbackURL={back} />
+          ) : null}
         </>
       )}
     </AuthFrame>

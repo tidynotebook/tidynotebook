@@ -751,6 +751,10 @@ await test('every optional setting reaches the container of the Compose file', a
     TIDYNOTEBOOK_SIGNUP_TURNSTILE: 'docker/compose.turnstile.yaml',
     TIDYNOTEBOOK_TURNSTILE_SITE_KEY: 'docker/compose.turnstile.yaml',
     TIDYNOTEBOOK_TURNSTILE_SECRET_KEY: 'docker/compose.turnstile.yaml',
+    // The sign-in with Google is off unless an operator adds its file. The
+    // client secret is a secret.
+    TIDYNOTEBOOK_GOOGLE_CLIENT_ID: 'docker/compose.google.yaml',
+    TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET: 'docker/compose.google.yaml',
   };
   const protectedFile = (name: string): string | undefined =>
     Object.entries(protectedFiles).find(([secret]) => secret === name)?.[1];

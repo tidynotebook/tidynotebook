@@ -12,6 +12,7 @@ export const lockedAccountOperations = [
   // The identity operations: sign-in, sign-out, the session, the password
   // reset, and the sessions of the account.
   'signInWithPassword',
+  'signInWithProvider',
   'signOut',
   'getAuthSession',
   'requestPasswordReset',
