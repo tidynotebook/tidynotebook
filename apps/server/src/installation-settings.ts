@@ -26,6 +26,7 @@ import {
   type MailMessage,
   type MailTransport,
 } from './auth/mail.ts';
+import { googleAccountButtonClientId } from './auth/google.ts';
 import type { Seal } from './auth/seal.ts';
 import {
   legalDocumentPath,
@@ -282,6 +283,10 @@ export function createInstallationSettings(
         serviceAddress: new URL(config.origin).host,
         pendingHours: config.accounts.pendingHours,
         breachCheck: config.breachCheck,
+        googleSignIn: config.google !== null,
+        googleAccountButton:
+          googleAccountButtonClientId(config.google) !== null,
+        turnstile: config.turnstile !== null,
       });
     },
   };

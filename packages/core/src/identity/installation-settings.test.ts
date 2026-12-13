@@ -284,11 +284,58 @@ await test('the readiness takes either source of each part', () => {
   );
 });
 
+await test('the privacy template names each service of another company that the pages use', () => {
+  const facts = {
+    serviceAddress: 'notes.example.com',
+    pendingHours: 48,
+    breachCheck: false,
+    googleSignIn: false,
+    googleAccountButton: false,
+    turnstile: false,
+  };
+  const none = legalTemplate('privacy', facts);
+  assert.match(none, /no tracker and no script from another company\./);
+  assert.doesNotMatch(none, /Google|Cloudflare/);
+
+  const redirect = legalTemplate('privacy', { ...facts, googleSignIn: true });
+  assert.match(redirect, /\*\*Google\*\* signs you in when you select/);
+  assert.doesNotMatch(redirect, /loads a script and a frame from Google/);
+  assert.match(redirect, /no script from another company\./);
+
+  const button = legalTemplate('privacy', {
+    ...facts,
+    googleSignIn: true,
+    googleAccountButton: true,
+  });
+  assert.match(button, /loads a script and a frame from Google/);
+  assert.doesNotMatch(button, /no script from another company/);
+  assert.match(
+    button,
+    /only on the sign-in and the sign-up pages: from Google,/,
+  );
+
+  const both = legalTemplate('privacy', {
+    ...facts,
+    googleSignIn: true,
+    googleAccountButton: true,
+    turnstile: true,
+  });
+  assert.match(both, /\*\*Cloudflare Turnstile\*\*/);
+  assert.match(both, /from Google and Cloudflare, as the next section says\./);
+
+  const check = legalTemplate('privacy', { ...facts, turnstile: true });
+  assert.match(check, /from Cloudflare, as the next section says\./);
+  assert.doesNotMatch(check, /no script from another company/);
+});
+
 await test('a template fills the facts of the server and keeps the other blanks', () => {
   const facts = {
     serviceAddress: 'notes.example.com',
     pendingHours: 48,
     breachCheck: true,
+    googleSignIn: false,
+    googleAccountButton: false,
+    turnstile: false,
   };
   const privacy = legalTemplate('privacy', facts);
   const terms = legalTemplate('terms', facts);
