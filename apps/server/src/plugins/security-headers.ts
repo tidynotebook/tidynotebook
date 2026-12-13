@@ -13,6 +13,37 @@ import { createHash } from 'node:crypto';
 /** The origin of the script and the frame of the Turnstile widget. */
 export const turnstileWidgetOrigin = 'https://challenges.cloudflare.com';
 
+/**
+ * The sources of one widget that the installation turns on. Each one names
+ * the script and the frame of the widget, and only the widgets that need it
+ * name a request target or a stylesheet.
+ */
+export type ShellWidget = {
+  readonly script: string;
+  readonly frame: string;
+  readonly connect?: string;
+  readonly style?: string;
+};
+
+/** The Turnstile check of a sign-up (record 0261). */
+export const turnstileWidget: ShellWidget = {
+  script: turnstileWidgetOrigin,
+  frame: turnstileWidgetOrigin,
+};
+
+/**
+ * The Google account button of the sign-in and the sign-up pages. The
+ * sources are the ones that Google Identity Services documents: the one
+ * script file, the one stylesheet, and the frames and the requests under
+ * `/gsi/` only. No other path of the Google origin is named.
+ */
+export const googleIdentityWidget: ShellWidget = {
+  script: 'https://accounts.google.com/gsi/client',
+  frame: 'https://accounts.google.com/gsi/',
+  connect: 'https://accounts.google.com/gsi/',
+  style: 'https://accounts.google.com/gsi/style',
+};
+
 /** One header name and its value. */
 export type HeaderPair = readonly [string, string];
 
@@ -51,28 +82,35 @@ export const iconContentPolicy = `${dataContentPolicy}; style-src 'unsafe-inline
  * loads a picture that a note names by address. The renderer emits no other
  * scheme on an image source, so the two lists state one rule.
  *
- * `widgetOrigins` names the origins of a widget that the installation turns
- * on, such as the Turnstile check of a sign-up (record 0261). Each one may
- * load a script and a frame, and nothing else. The list is empty when no
- * widget is on, so the policy then names no other origin.
+ * `widgets` names the sources of a widget that the installation turns on,
+ * such as the Turnstile check of a sign-up (record 0261) or the Google
+ * account button. Each one may load its script and its frame, and a widget
+ * that names a request target or a stylesheet may use that one too. The
+ * list is empty when no widget is on, so the policy then names no other
+ * origin.
  */
 export function appShellContentPolicy(
   scriptHashes: readonly string[],
-  widgetOrigins: readonly string[] = [],
+  widgets: readonly ShellWidget[] = [],
 ): string {
-  const widgets = widgetOrigins.map((origin) => ` ${origin}`).join('');
+  const sources = (pick: (widget: ShellWidget) => string | undefined): string =>
+    widgets
+      .map(pick)
+      .filter((source) => source !== undefined)
+      .map((source) => ` ${source}`)
+      .join('');
   return [
     "default-src 'self'",
-    `script-src 'self'${widgets}${scriptHashes.map((hash) => ` '${hash}'`).join('')}`,
-    "style-src 'self' 'unsafe-inline'",
+    `script-src 'self'${sources((widget) => widget.script)}${scriptHashes.map((hash) => ` '${hash}'`).join('')}`,
+    `style-src 'self' 'unsafe-inline'${sources((widget) => widget.style)}`,
     "img-src 'self' blob: data: https:",
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self'${sources((widget) => widget.connect)}`,
     "media-src 'self' blob:",
     "worker-src 'self'",
     "manifest-src 'self'",
     // The diagram preview is a same-origin document in a sandboxed frame.
-    `frame-src 'self'${widgets}`,
+    `frame-src 'self'${sources((widget) => widget.frame)}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

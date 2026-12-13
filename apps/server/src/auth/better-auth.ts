@@ -68,7 +68,14 @@ import {
 } from '@tidynotebook/core';
 import { checkBreach, type RangeQuery } from './breach-check.ts';
 import type { TurnstileVerify } from './turnstile.ts';
-import { googleProviderId, providerRefusalMessages } from './google.ts';
+import {
+  googleProviderId,
+  type GoogleConfig,
+  isProviderRefusal,
+  providerLinkRefusalCode,
+  providerRefusalMessages,
+  providerRefusalProblems,
+} from './google.ts';
 import type { ProviderSignIn } from './provider-sign-in.ts';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -335,8 +342,8 @@ export type AuthOptions = {
 /**
  * Whether a database hook runs in a sign-in with a provider. The callback
  * writes the users and the sessions of the redirect flow. The sign-in route
- * writes them only for an ID token, which the contract refuses, and it gets
- * the same rules in case it ever does.
+ * writes them for the ID token of the Google account button. Both get the
+ * same rules.
  */
 function isProviderSignIn(context: { path?: string } | null): boolean {
   const path = context?.path;
@@ -573,6 +580,163 @@ function configuredOAuthResource(origin: string) {
     accessTokenTtl: oauthAccessLifetimeSeconds,
     refreshTokenTtl: oauthRefreshLifetimeSeconds,
     allowedScopes: [...oauthScopes],
+  };
+}
+
+/**
+ * The database hooks of the identity: the rules of a sign-in with a provider
+ * (`provider-sign-in.ts`), the Google account record without tokens, and the
+ * standing of each new session. Both Google flows reach them: the callback
+ * of the redirect flow, and the sign-in route with the ID token of the
+ * account button.
+ */
+export function identityDatabaseHooks(
+  options: Pick<
+    AuthOptions,
+    'sessionAllowed' | 'providerSignIn' | 'onSessionStarted'
+  >,
+) {
+  return {
+    user: {
+      create: {
+        // A new identity user of a provider is refused before it is
+        // written, so a refusal leaves no row. The callback sends the
+        // browser to the sign-in page with the code as its `error`, and the
+        // sign-in route of the account button answers it as a problem.
+        before: async (
+          user: { email: string; emailVerified: boolean },
+          context: { path?: string } | null,
+        ): Promise<void> => {
+          if (!isProviderSignIn(context)) return;
+          const refusal =
+            options.providerSignIn === undefined
+              ? 'registration_closed'
+              : await options.providerSignIn.admit(user);
+          if (refusal !== null)
+            throw APIError.from('FORBIDDEN', {
+              message: providerRefusalMessages[refusal],
+              code: refusal,
+            });
+        },
+      },
+    },
+    account: {
+      create: {
+        // The application never calls Google for a person, so it keeps no
+        // token of Google: only the link between the two identities.
+        before: async (account: {
+          providerId: string;
+        }): Promise<{ data: typeof account } | undefined> =>
+          Promise.resolve(withoutProviderTokens(account)),
+      },
+      update: {
+        before: async (account: {
+          providerId?: string;
+        }): Promise<{ data: typeof account } | undefined> =>
+          Promise.resolve(withoutProviderTokens(account)),
+      },
+    },
+    session: {
+      create: {
+        before: async (
+          session: { userId: string },
+          context: {
+            path?: string;
+            request?: Request | undefined;
+            context?: {
+              internalAdapter: {
+                findUserById(id: string): Promise<{
+                  email: string;
+                  emailVerified: boolean;
+                } | null>;
+              };
+            };
+          } | null,
+        ): Promise<void> => {
+          if (await options.sessionAllowed(session.userId)) return;
+          // The first session of a new Google identity makes its account
+          // through the one registration path.
+          const user =
+            isProviderSignIn(context) && options.providerSignIn !== undefined
+              ? await context?.context?.internalAdapter.findUserById(
+                  session.userId,
+                )
+              : null;
+          const refusal =
+            user === null || user === undefined
+              ? 'account_unavailable'
+              : await options.providerSignIn?.register(
+                  session.userId,
+                  user,
+                  context?.request?.headers,
+                );
+          if (
+            refusal === null &&
+            (await options.sessionAllowed(session.userId))
+          )
+            return;
+          if (
+            refusal === undefined ||
+            refusal === null ||
+            refusal === 'account_unavailable'
+          )
+            throw APIError.from('FORBIDDEN', {
+              message: 'This account cannot sign in.',
+              code: accountUnavailableCode,
+            });
+          throw APIError.from('FORBIDDEN', {
+            message: providerRefusalMessages[refusal],
+            code: refusal,
+          });
+        },
+        after: (
+          session: { userId: string },
+          context: { request?: Request | undefined } | null,
+        ): Promise<void> => {
+          const request = context?.request;
+          if (request !== undefined)
+            options.onSessionStarted?.(session.userId, request.headers);
+          return Promise.resolve();
+        },
+      },
+    },
+  };
+}
+
+/**
+ * The Google provider of Better Auth. It serves the redirect flow, and it
+ * verifies the ID token of the account button: the signature against the
+ * keys of Google, the audience as this client ID, the issuer, the expiry, the
+ * age and the nonce. With the account button off, it takes no ID token.
+ */
+export function googleSocialProviders(google: GoogleConfig) {
+  return {
+    google: {
+      clientId: google.clientId,
+      clientSecret: google.clientSecret,
+      // The person picks the Google account each time, so a shared
+      // browser does not sign in with the last one silently.
+      prompt: 'select_account' as const,
+      disableIdTokenSignIn: !google.accountButton,
+    },
+  };
+}
+
+/** How Better Auth joins a provider identity to an account. */
+export function providerAccountOptions(google: GoogleConfig | null) {
+  return {
+    accountLinking: {
+      // A password identity and a Google identity of one address join
+      // only when Google reports the address as verified, and only when the
+      // local address is proved too: no provider is trusted by name, and
+      // the library default `requireLocalEmailVerified` holds. A pending
+      // sign-up therefore never takes a Google identity. Without a Google
+      // client, no identity of another provider exists (0135).
+      enabled: google !== null,
+      disableImplicitLinking: google === null,
+      allowDifferentEmails: false,
+      trustedProviders: [],
+    },
   };
 }
 
@@ -894,110 +1058,7 @@ function buildAuth(
         },
       ),
     },
-    databaseHooks: {
-      user: {
-        create: {
-          // A new identity user of a provider is refused before it is
-          // written, so a refusal leaves no row. The callback sends the
-          // browser to the sign-in page with the code as its `error`.
-          before: async (
-            user: { email: string; emailVerified: boolean },
-            context: { path?: string } | null,
-          ): Promise<void> => {
-            if (!isProviderSignIn(context)) return;
-            const refusal =
-              options.providerSignIn === undefined
-                ? 'registration_closed'
-                : await options.providerSignIn.admit(user);
-            if (refusal !== null)
-              throw APIError.from('FORBIDDEN', {
-                message: providerRefusalMessages[refusal],
-                code: refusal,
-              });
-          },
-        },
-      },
-      account: {
-        create: {
-          // The application never calls Google for a person, so it keeps no
-          // token of Google: only the link between the two identities.
-          before: async (account: {
-            providerId: string;
-          }): Promise<{ data: typeof account } | undefined> =>
-            Promise.resolve(withoutProviderTokens(account)),
-        },
-        update: {
-          before: async (account: {
-            providerId?: string;
-          }): Promise<{ data: typeof account } | undefined> =>
-            Promise.resolve(withoutProviderTokens(account)),
-        },
-      },
-      session: {
-        create: {
-          before: async (
-            session: { userId: string },
-            context: {
-              path?: string;
-              request?: Request | undefined;
-              context?: {
-                internalAdapter: {
-                  findUserById(id: string): Promise<{
-                    email: string;
-                    emailVerified: boolean;
-                  } | null>;
-                };
-              };
-            } | null,
-          ): Promise<void> => {
-            if (await options.sessionAllowed(session.userId)) return;
-            // The first session of a new Google identity makes its account
-            // through the one registration path.
-            const user =
-              isProviderSignIn(context) && options.providerSignIn !== undefined
-                ? await context?.context?.internalAdapter.findUserById(
-                    session.userId,
-                  )
-                : null;
-            const refusal =
-              user === null || user === undefined
-                ? 'account_unavailable'
-                : await options.providerSignIn?.register(
-                    session.userId,
-                    user,
-                    context?.request?.headers,
-                  );
-            if (
-              refusal === null &&
-              (await options.sessionAllowed(session.userId))
-            )
-              return;
-            if (
-              refusal === undefined ||
-              refusal === null ||
-              refusal === 'account_unavailable'
-            )
-              throw APIError.from('FORBIDDEN', {
-                message: 'This account cannot sign in.',
-                code: accountUnavailableCode,
-              });
-            throw APIError.from('FORBIDDEN', {
-              message: providerRefusalMessages[refusal],
-              code: refusal,
-            });
-          },
-          after: (
-            session: { userId: string },
-            context: { request?: Request | undefined } | null,
-          ): Promise<void> => {
-            const request = context?.request;
-            if (request !== undefined)
-              options.onSessionStarted?.(session.userId, request.headers);
-            return Promise.resolve();
-          },
-        },
-      },
-    },
+    databaseHooks: identityDatabaseHooks(options),
     session: {
       expiresIn: config.sessionMaxAgeSeconds,
       // The session is extended while it is used, so an active browser keeps
@@ -1006,31 +1067,8 @@ function buildAuth(
     },
     ...(config.google === null
       ? {}
-      : {
-          socialProviders: {
-            google: {
-              clientId: config.google.clientId,
-              clientSecret: config.google.clientSecret,
-              // The person picks the Google account each time, so a shared
-              // browser does not sign in with the last one silently.
-              prompt: 'select_account' as const,
-            },
-          },
-        }),
-    account: {
-      accountLinking: {
-        // A password identity and a Google identity of one address join
-        // only when Google reports the address as verified, and only when the
-        // local address is proved too: no provider is trusted by name, and
-        // the library default `requireLocalEmailVerified` holds. A pending
-        // sign-up therefore never takes a Google identity. Without a Google
-        // client, no identity of another provider exists (0135).
-        enabled: config.google !== null,
-        disableImplicitLinking: config.google === null,
-        allowDifferentEmails: false,
-        trustedProviders: [],
-      },
-    },
+      : { socialProviders: googleSocialProviders(config.google) }),
+    account: providerAccountOptions(config.google),
     advanced: {
       // The base URL above is the canonical origin of the deployment, so a
       // forwarded host must never move it. This stays off for that reason.
@@ -1281,6 +1319,12 @@ export function authProblemCode(
   // person can do: open the link of the sign-up, or ask an administrator.
   if (libraryCode === 'EMAIL_NOT_VERIFIED') return 'address_unverified';
   if (libraryCode === accountUnavailableCode) return 'account_unavailable';
+  // The refusals of a sign-in with the Google account button. The redirect
+  // flow carries the same codes to the sign-in page in its address.
+  if (libraryCode !== null && isProviderRefusal(libraryCode))
+    return providerRefusalProblems[libraryCode];
+  if (libraryCode === providerLinkRefusalCode)
+    return 'provider_account_not_linked';
   if (status === 503 && libraryCode === storageUnavailableCode)
     return 'storage_unavailable';
   if (libraryCode === 'invalid_signature') return 'oauth_request_invalid';

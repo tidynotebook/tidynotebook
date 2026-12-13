@@ -755,6 +755,7 @@ await test('every optional setting reaches the container of the Compose file', a
     // client secret is a secret.
     TIDYNOTEBOOK_GOOGLE_CLIENT_ID: 'docker/compose.google.yaml',
     TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET: 'docker/compose.google.yaml',
+    TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON: 'docker/compose.google.yaml',
   };
   const protectedFile = (name: string): string | undefined =>
     Object.entries(protectedFiles).find(([secret]) => secret === name)?.[1];

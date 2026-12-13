@@ -14089,6 +14089,7 @@ export const operations: readonly OperationEntry[] = [
             "analytics",
             "turnstileSiteKey",
             "googleSignIn",
+            "googleAccountButton",
             "errorReports"
           ],
           "properties": {
@@ -14168,6 +14169,20 @@ export const operations: readonly OperationEntry[] = [
               "type": "boolean",
               "readOnly": true,
               "description": "Whether the sign-in and sign-up pages offer Continue with Google. It is true only when the installation names a Google OAuth client."
+            },
+            "googleAccountButton": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "readOnly": true,
+              "description": "The public client ID that the Google account button of the sign-in and sign-up pages uses, or null when the pages show only Continue with Google. It is null unless the installation names a Google OAuth client, and null when TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON is false."
             },
             "analytics": {
               "oneOf": [
@@ -27653,6 +27668,28 @@ export const operations: readonly OperationEntry[] = [
               }
             ],
             "description": "The page that opens after a refused sign-in. The callback adds the code of the refusal as the error query parameter."
+          },
+          "idToken": {
+            "type": "object",
+            "description": "The ID token that the Google account button gave. The server verifies its signature, audience, issuer, expiry and nonce, and stores no part of it.",
+            "additionalProperties": false,
+            "required": [
+              "token"
+            ],
+            "properties": {
+              "token": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8192,
+                "description": "The ID token, a signed JSON Web Token."
+              },
+              "nonce": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "description": "The nonce that the page gave Google for this token."
+              }
+            }
           }
         }
       },
@@ -27664,24 +27701,55 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "description": "The address of the provider that the browser opens.",
-          "additionalProperties": true,
-          "required": [
-            "url"
-          ],
-          "properties": {
-            "url": {
-              "type": "string",
-              "format": "uri",
-              "maxLength": 4096,
-              "description": "The authorization address of the provider."
+          "oneOf": [
+            {
+              "type": "object",
+              "description": "The address of the provider that the browser opens.",
+              "additionalProperties": true,
+              "required": [
+                "url"
+              ],
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "maxLength": 4096,
+                  "description": "The authorization address of the provider."
+                },
+                "redirect": {
+                  "type": "boolean",
+                  "description": "Whether the browser opens the address now."
+                }
+              }
             },
-            "redirect": {
-              "type": "boolean",
-              "description": "Whether the browser opens the address now."
+            {
+              "type": "object",
+              "description": "The result of a sign-in with an ID token. It never carries the session token: the browser already holds that value in an HttpOnly cookie, and the protocol adapter removes it from this answer.",
+              "additionalProperties": true,
+              "required": [
+                "redirect",
+                "user"
+              ],
+              "properties": {
+                "redirect": {
+                  "type": "boolean",
+                  "readOnly": true,
+                  "description": "Always false: the browser opens no other address."
+                },
+                "token": {
+                  "not": {},
+                  "description": "Never present. The adapter removes the session token from this answer."
+                },
+                "url": {
+                  "not": {},
+                  "description": "Never present. A completed sign-in has no address."
+                },
+                "user": {
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AuthUser"
+                }
+              }
             }
-          }
+          ]
         }
       },
       {

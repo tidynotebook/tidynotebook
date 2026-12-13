@@ -23,6 +23,7 @@ get:
               - analytics
               - turnstileSiteKey
               - googleSignIn
+              - googleAccountButton
               - errorReports
             properties:
               newAccountTrialSeconds:
@@ -83,6 +84,19 @@ get:
                   Whether the sign-in and sign-up pages offer Continue with
                   Google. It is true only when the installation names a
                   Google OAuth client.
+              googleAccountButton:
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 256
+                  - type: 'null'
+                readOnly: true
+                description: >-
+                  The public client ID that the Google account button of the
+                  sign-in and sign-up pages uses, or null when the pages show
+                  only Continue with Google. It is null unless the
+                  installation names a Google OAuth client, and null when
+                  TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON is false.
               analytics:
                 oneOf:
                   - $ref: '../components/schemas/AnalyticsPolicy.yaml'

@@ -6,6 +6,7 @@ services:
     environment:
       TIDYNOTEBOOK_GOOGLE_CLIENT_ID: ${TIDYNOTEBOOK_GOOGLE_CLIENT_ID:?Set TIDYNOTEBOOK_GOOGLE_CLIENT_ID in .env, or remove docker/compose.google.yaml from COMPOSE_FILE.}
       TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET_FILE: /run/secrets/google_client_secret
+      TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON: ${TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON:-true}
     secrets:
       - google_client_secret
 secrets:

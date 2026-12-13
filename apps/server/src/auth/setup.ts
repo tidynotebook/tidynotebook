@@ -105,6 +105,8 @@ export type SetupDependencies = {
   readonly turnstileSiteKey: string | null;
   /** Whether the installation names a Google OAuth client. */
   readonly googleSignIn: boolean;
+  /** The client ID of the Google account button, or `null` for none. */
+  readonly googleAccountButton: string | null;
   /** Whether the browser sends its error reports to the ingest. */
   readonly errorReports: boolean;
   /**
@@ -184,6 +186,7 @@ export function createSetupHandlers(
           legalDocuments: await dependencies.open.documents(),
           turnstileSiteKey: dependencies.turnstileSiteKey,
           googleSignIn: dependencies.googleSignIn,
+          googleAccountButton: dependencies.googleAccountButton,
           errorReports: dependencies.errorReports,
           analytics:
             analytics.policy === null

@@ -107,6 +107,9 @@ export type ProblemCode =
   | 'consent_required'
   | 'address_unverified'
   | 'account_unavailable'
+  | 'provider_address_unverified'
+  | 'provider_account_not_linked'
+  | 'mailbox_taken'
   | 'theme_limit'
   | 'setting_locked'
   | 'setting_required'
@@ -228,6 +231,11 @@ const titles: Readonly<Record<ProblemCode, string>> = {
   consent_required: 'The current legal documents need consent.',
   address_unverified: 'The address of this account is not proved yet.',
   account_unavailable: 'This account cannot sign in.',
+  provider_address_unverified:
+    'The sign-in provider did not confirm this email address.',
+  provider_account_not_linked:
+    'An account uses this address, but the sign-in provider cannot sign in to it.',
+  mailbox_taken: 'An account already uses another spelling of this address.',
   theme_limit: 'The account keeps as many imported themes as it may.',
   setting_locked: 'The server environment sets this setting.',
   setting_required: 'Open registration needs this setting.',

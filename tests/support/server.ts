@@ -113,6 +113,7 @@ export function completeTestHandlers(handlers: HandlerMap): HandlerMap {
           legalDocuments: null,
           turnstileSiteKey: null,
           googleSignIn: false,
+          googleAccountButton: null,
           analytics: null,
           errorReports: false,
         },
