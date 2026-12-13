@@ -398,6 +398,19 @@ Add the host name of each served origin to the widget in the Cloudflare
 dashboard. The content policy of the application then names
 `https://challenges.cloudflare.com` for scripts and frames.
 
+## Sign in with Google
+
+The sign-in with Google is off by default. With both values set, the sign-in
+page and the sign-up page show **Continue with Google**. To make the Google
+OAuth client, see [Sign in with Google](google-sign-in.md). Its redirect URI is
+`TIDYNOTEBOOK_ORIGIN` followed by `/api/auth/callback/google`.
+
+| Setting                                  | What it does                                                                                           |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `TIDYNOTEBOOK_GOOGLE_CLIENT_ID`          | The client ID of the Google OAuth client. It ends with `.apps.googleusercontent.com`. Empty is off.    |
+| `TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET`      | The client secret of the same client. Only the server reads it. Set it with the client ID, or neither. |
+| `TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET_FILE` | The path to a file that holds the client secret, in place of `TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET`.      |
+
 ## Logs
 
 | Setting                     | What it does                                                   |
