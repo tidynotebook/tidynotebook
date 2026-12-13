@@ -8,6 +8,7 @@ import {
   loadGoogleIdentity,
   newNonce,
   type CredentialResponse,
+  type GoogleIdentityApi,
 } from '../../lib/google-identity.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import { accountButtonFailureOf } from '../../lib/provider-sign-in.ts';
@@ -38,6 +39,8 @@ export function GoogleAccountSignIn({
   const container = useRef<HTMLDivElement>(null);
   const destination = useRef(callbackURL);
   destination.current = callbackURL;
+  const [api, setApi] = useState<GoogleIdentityApi | null>(null);
+  const [width, setWidth] = useState(0);
   const [drawn, setDrawn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -73,10 +76,9 @@ export function GoogleAccountSignIn({
       window.location.assign(destination.current);
     };
     void loadGoogleIdentity().then(
-      (api) => {
-        const element = container.current;
-        if (cancelled || element === null) return;
-        api.initialize({
+      (loaded) => {
+        if (cancelled) return;
+        loaded.initialize({
           client_id: clientId,
           nonce,
           auto_select: false,
@@ -86,16 +88,7 @@ export function GoogleAccountSignIn({
             void finish(response);
           },
         });
-        element.replaceChildren();
-        api.renderButton(
-          element,
-          buttonOptions(
-            resolved,
-            frame.current?.clientWidth ?? 0,
-            document.documentElement.lang || 'en',
-          ),
-        );
-        setDrawn(element.childElementCount > 0);
+        setApi(loaded);
       },
       () => {
         if (!cancelled) setDrawn(false);
@@ -103,8 +96,34 @@ export function GoogleAccountSignIn({
     );
     return () => {
       cancelled = true;
+      setApi(null);
     };
-  }, [usable, clientId, resolved]);
+  }, [usable, clientId]);
+
+  // The button of Google has a fixed width, so a new width of the card, for
+  // example after the rotation of a tablet, draws the button again.
+  useEffect(() => {
+    const element = frame.current;
+    if (!usable || element === null) return;
+    const observer = new ResizeObserver(() => {
+      setWidth(element.clientWidth);
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [usable]);
+
+  useEffect(() => {
+    const element = container.current;
+    if (api === null || element === null || width === 0) return;
+    element.replaceChildren();
+    api.renderButton(
+      element,
+      buttonOptions(resolved, width, document.documentElement.lang || 'en'),
+    );
+    setDrawn(element.childElementCount > 0);
+  }, [api, resolved, width]);
 
   return (
     <Stack gap={3}>
@@ -113,7 +132,14 @@ export function GoogleAccountSignIn({
           <div
             ref={container}
             aria-busy={busy}
-            className={drawn ? 'flex w-full justify-center' : 'hidden'}
+            // Google draws the button in a frame of its own origin that is
+            // wider and taller than the button. Chrome paints the frame with
+            // an opaque canvas when its colour scheme is not the scheme of
+            // the frame element, so the element keeps the light scheme of the
+            // document of Google, and the card shows around the button.
+            className={
+              drawn ? 'flex w-full justify-center scheme-light' : 'hidden'
+            }
           />
         ) : null}
         {drawn ? null : <GoogleSignIn callbackURL={callbackURL} />}
