@@ -3,6 +3,10 @@ import { signInWithProvider } from '@tidynotebook/api-client';
 import { Button, Notice, Stack } from '@tidynotebook/ui';
 import { problemMessage } from '../../app.tsx';
 import { signInRoute } from '../../lib/sign-in-return.ts';
+// The mark is a file of the build and not JSX, because its colours belong to
+// Google and stay out of the theme registry. The address is of this origin,
+// so no request goes to Google before the person selects the button.
+import googleMark from './google-mark.svg';
 
 /**
  * **Continue with Google**, on the sign-in and the sign-up pages when the
@@ -11,6 +15,11 @@ import { signInRoute } from '../../lib/sign-in-return.ts';
  * The server answers the address of Google, and the browser leaves the page
  * for it. After Google, the server sends the browser to `callbackURL`, or to
  * the sign-in page with the code of a failure.
+ *
+ * The button follows the branding guidelines of Google: the standard G at
+ * 20 px before the words, and one of the permitted labels. The button around
+ * it is a secondary button of the product, so it follows the theme. The G is
+ * decoration, and the words are the name of the button.
  */
 export function GoogleSignIn({
   callbackURL,
@@ -47,6 +56,7 @@ export function GoogleSignIn({
         variant="secondary"
         aria-disabled={busy}
         className="w-full"
+        icon={<img src={googleMark} alt="" width={20} height={20} />}
         onClick={() => {
           void start();
         }}
