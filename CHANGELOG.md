@@ -7,9 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.38.30 - 2026-12-13
+
 ### Added
 
-- Sign in with Google. An installation that sets `TIDYNOTEBOOK_GOOGLE_CLIENT_ID` and `TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET` (or `TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET_FILE`, which `docker/compose.google.yaml` mounts) shows **Continue with Google** on the sign-in and sign-up pages. A Google identity joins the account of the same address only when Google reports the address as verified and the account has a confirmed address. A new Google identity gets an account only when the installation takes open sign-ups, so an invitation installation lets nobody in without an invitation. Locked accounts stay locked. The server keeps no Google token. `getSetupStatus` has the new required member `googleSignIn`, the new `signInWithProvider` operation (`POST /api/auth/sign-in/social`) starts the sign-in, and the `account.signed_up` event has the new method `google`. See [Sign in with Google](docs/guide/google-sign-in.md).
+- Sign in with Google. An installation that sets `TIDYNOTEBOOK_GOOGLE_CLIENT_ID` and `TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET` (or `TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET_FILE`, which `docker/compose.google.yaml` mounts) shows **Continue with Google** on the sign-in and sign-up pages. A Google identity joins the account of the same address only when Google reports the address as verified and the account has a confirmed address. A new Google identity gets an account only when the installation takes open sign-ups, so an invitation installation lets nobody in without an invitation. Locked accounts stay locked. The server keeps no Google token. `getSetupStatus` has the new required member `googleSignIn`, the new `signInWithProvider` operation (`POST /api/auth/sign-in/social`) starts the sign-in, and the `account.signed_up` event has the new method `google`. See [Sign in with Google](docs/guide/google-sign-in.md). ([PR 1044](https://github.com/tidynotebook/tidynotebook/pull/1044))
 
 ### Changed
 
