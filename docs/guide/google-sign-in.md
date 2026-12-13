@@ -5,10 +5,11 @@ the sign-up page then show **Continue with Google**. The feature is off until
 you give the server the client ID and the client secret of a Google OAuth
 client. Without them, the pages show no Google button.
 
-In Chrome and Edge, the pages also show the account button of Google. When the
+You can also turn on the account button of Google. In Chrome and Edge, when the
 Google account of the browser signed in to your installation with Google
 before, the button shows the name, the email address and the picture of that
-account, for example **Continue as A Person**. One click then signs in. See
+account, for example **Continue as A Person**. One click then signs in. The
+button is off until you turn it on. See
 [The Google account button](#the-google-account-button).
 
 ## What it does
@@ -52,10 +53,10 @@ account, for example **Continue as A Person**. One click then signs in. See
    `https://notes.example.com`. The address must match exactly, with `https`
    and no slash at the end.
 
-8. Under **Authorized JavaScript origins**, add the origin of your
-   installation, the value of `TIDYNOTEBOOK_ORIGIN`, such as
-   `https://notes.example.com`. The account button of Google works only on an
-   origin in this list.
+8. If you will turn on the account button of Google, add the origin of your
+   installation under **Authorized JavaScript origins**: the value of
+   `TIDYNOTEBOOK_ORIGIN`, such as `https://notes.example.com`. The account
+   button works only on an origin in this list.
 9. Select **Create**. Copy the client ID and the client secret.
 
 ## Give the client to the server
@@ -118,16 +119,22 @@ client, and the same rules apply as for **Continue with Google**.
   and the sign-up pages loads a script and a frame from `accounts.google.com`.
   Google receives the network address and the browser details of the visitor,
   and its own cookies, also when the visitor does not use Google. Tell your
-  users in your privacy notice, or turn the button off.
+  users in your privacy notice before you turn the button on.
 
-To show only **Continue with Google**, set this in `.env` and start the server
-again:
+The button is off by default. To turn it on:
 
-```bash
-TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON=false
-```
+1. In the Google Cloud console, open the client on **Clients**. Under
+   **Authorized JavaScript origins**, add the value of `TIDYNOTEBOOK_ORIGIN`,
+   such as `https://notes.example.com`, and save. Do this first. Without it,
+   Google shows an error in place of the button.
+2. Set this in `.env` and start the server again:
 
-The pages then load nothing from Google until a person selects
+   ```bash
+   TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON=true
+   ```
+
+To turn it off, set `false` or remove the line, and start the server again. The
+pages then load nothing from Google until a person selects
 **Continue with Google**.
 
 ## Turn it off

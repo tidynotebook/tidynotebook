@@ -42,12 +42,12 @@ await test('the sign-in with Google is off unless both values are set', () => {
     ),
     {
       ok: true,
-      config: { clientId, clientSecret: 'GOCSPX-secret', accountButton: true },
+      config: { clientId, clientSecret: 'GOCSPX-secret', accountButton: false },
     },
   );
 });
 
-await test('the account button is on with Google sign-in, unless the operator turns it off', () => {
+await test('the account button is off unless the operator turns it on with Google sign-in', () => {
   const read = (button?: string) =>
     readGoogleConfig(
       {
@@ -59,13 +59,13 @@ await test('the account button is on with Google sign-in, unless the operator tu
       },
       secretName,
     );
-  const on = read();
-  assert.equal(googleAccountButtonClientId(on.ok ? on.config : null), clientId);
-  const stated = read('true');
+  const unset = read();
   assert.equal(
-    googleAccountButtonClientId(stated.ok ? stated.config : null),
-    clientId,
+    googleAccountButtonClientId(unset.ok ? unset.config : null),
+    null,
   );
+  const on = read('true');
+  assert.equal(googleAccountButtonClientId(on.ok ? on.config : null), clientId);
   const off = read('false');
   assert.equal(googleAccountButtonClientId(off.ok ? off.config : null), null);
   // Without Google sign-in, the variable turns nothing on.

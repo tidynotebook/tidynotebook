@@ -25,8 +25,9 @@
  * which names the Google account of the browser. Google gives that button an
  * ID token, and the page sends the token to the same sign-in route of Better
  * Auth, which verifies it with the same Google provider. The database hooks
- * apply the same rules to it. `TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON=false` keeps
- * only the redirect button.
+ * apply the same rules to it. The button is off unless
+ * `TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON` is `true`, because the Google client
+ * must first allow the origin of the installation.
  *
  * This module holds the configuration and the codes of a refusal. The rules
  * are in `provider-sign-in.ts`, and `better-auth.ts` calls them from the
@@ -62,8 +63,8 @@ export type GoogleConfig = {
   readonly clientSecret: string;
   /**
    * Whether the sign-in and the sign-up pages show the account button of
-   * Google Identity Services. It is on unless
-   * `TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON` is `false`.
+   * Google Identity Services. It is off unless
+   * `TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON` is `true`.
    */
   readonly accountButton: boolean;
 };
@@ -125,7 +126,7 @@ export function readGoogleConfig(
     config: {
       clientId,
       clientSecret,
-      accountButton: raw.TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON !== 'false',
+      accountButton: raw.TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON === 'true',
     },
   };
 }

@@ -10899,7 +10899,7 @@ export type GetSetupStatusResponses = {
          */
         readonly googleSignIn: boolean;
         /**
-         * The public client ID that the Google account button of the sign-in and sign-up pages uses, or null when the pages show only Continue with Google. It is null unless the installation names a Google OAuth client, and null when TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON is false.
+         * The public client ID that the Google account button of the sign-in and sign-up pages uses, or null when the pages show only Continue with Google. It is null unless the installation names a Google OAuth client and sets TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON to true.
          */
         readonly googleAccountButton: string | null;
         /**

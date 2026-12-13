@@ -14182,7 +14182,7 @@ export const operations: readonly OperationEntry[] = [
                 }
               ],
               "readOnly": true,
-              "description": "The public client ID that the Google account button of the sign-in and sign-up pages uses, or null when the pages show only Continue with Google. It is null unless the installation names a Google OAuth client, and null when TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON is false."
+              "description": "The public client ID that the Google account button of the sign-in and sign-up pages uses, or null when the pages show only Continue with Google. It is null unless the installation names a Google OAuth client and sets TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON to true."
             },
             "analytics": {
               "oneOf": [
