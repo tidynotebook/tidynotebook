@@ -23,7 +23,7 @@ const sentences: Readonly<Record<string, string>> = {
   provider_account_not_linked:
     'An account with this email address exists, but Google cannot sign in to it yet. Sign in with your password.',
   mailbox_taken:
-    'An account already uses another spelling of this email address. Sign in to that account.',
+    'Your inbox already has an account with a different address, for example with other dots or a + tag. Sign in with that address and its password.',
   address_unverified:
     'Open the link in the message that went to this address to finish your account. To get a new link, sign up again.',
   // Record 0193: each holds until the next month in UTC.

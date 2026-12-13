@@ -181,7 +181,7 @@ A user name of the mail server needs its password.
 
 ### `mailbox_taken`
 
-An account already uses another spelling of this address.
+An account already uses another address of the same inbox.
 
 ### `managed_quota_exceeded`
 

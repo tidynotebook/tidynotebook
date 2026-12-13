@@ -54,3 +54,10 @@ await test('a refusal of the account button reads like the same refusal of the r
   assert.equal(accountButtonFailureOf(null), other);
   assert.equal(accountButtonFailureOf('constructor'), other);
 });
+
+await test('mailbox_taken says that the inbox has an account with a different address', () => {
+  assert.equal(
+    providerFailureOf('?error=mailbox_taken'),
+    'Your inbox already has a Tidy Notebook account with a different address, for example with other dots or a + tag. Sign in with that address and its password.',
+  );
+});

@@ -235,7 +235,7 @@ const titles: Readonly<Record<ProblemCode, string>> = {
     'The sign-in provider did not confirm this email address.',
   provider_account_not_linked:
     'An account uses this address, but the sign-in provider cannot sign in to it.',
-  mailbox_taken: 'An account already uses another spelling of this address.',
+  mailbox_taken: 'An account already uses another address of the same inbox.',
   theme_limit: 'The account keeps as many imported themes as it may.',
   setting_locked: 'The server environment sets this setting.',
   setting_required: 'Open registration needs this setting.',
