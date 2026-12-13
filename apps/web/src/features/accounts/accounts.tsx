@@ -211,6 +211,7 @@ export function LockedPage(): ReactNode {
       </Inset>
       <Inline gap={2} wrap as="div">
         <Button
+          className="grow basis-0"
           variant="secondary"
           icon={<DownloadIcon />}
           disabled={busy}
@@ -218,9 +219,10 @@ export function LockedPage(): ReactNode {
             void exportNotes();
           }}
         >
-          Export my notes
+          Export notes
         </Button>
         <Button
+          className="grow basis-0"
           variant="secondary"
           tone="danger"
           icon={actionIcon(deleteGlyph)}
@@ -229,7 +231,7 @@ export function LockedPage(): ReactNode {
             setRemoving(true);
           }}
         >
-          Delete my account
+          Delete account
         </Button>
       </Inline>
       {removing ? (
@@ -365,6 +367,7 @@ export function ConsentPage(): ReactNode {
           </Inset>
           <Inline gap={2} wrap as="div">
             <Button
+              className="grow basis-0"
               variant="secondary"
               icon={<DownloadIcon />}
               disabled={busy}
@@ -372,9 +375,10 @@ export function ConsentPage(): ReactNode {
                 void exportNotes();
               }}
             >
-              Export my notes
+              Export notes
             </Button>
             <Button
+              className="grow basis-0"
               variant="secondary"
               tone="danger"
               icon={actionIcon(deleteGlyph)}
@@ -383,7 +387,7 @@ export function ConsentPage(): ReactNode {
                 setRemoving(true);
               }}
             >
-              Delete my account
+              Delete account
             </Button>
           </Inline>
         </>
