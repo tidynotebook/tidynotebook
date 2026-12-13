@@ -9,8 +9,10 @@ import {
   createMailPasswordSeal,
   createLiveRelaySeal,
   createNotificationChannelSeal,
+  createProviderNoticeSeal,
   createWorkspaceInvitationSeal,
 } from './auth/seal.ts';
+import { createProviderNotice } from './auth/provider-notice.ts';
 import { installationFooterColumns } from '@tidynotebook/ui/public-footer';
 /**
  * Server composition.
@@ -1283,6 +1285,10 @@ async function composeApp(
     intervalMs: 2000,
   });
   opened.push(() => Promise.resolve(consentWatch.close()));
+  const providerNotice = createProviderNotice(
+    createProviderNoticeSeal(config.authSecret),
+    config.origin.startsWith('https://'),
+  );
   const authOptions: AuthOptions = {
     mail: strangerMail,
     allowSignUp: true,
@@ -1306,6 +1312,7 @@ async function composeApp(
           analytics.capture(context, 'trial.started', {});
       },
     }),
+    providerNotice,
     onSessionStarted: signInReporter(analytics, identity),
     onAssistantConnected: assistantConnectedReporter(analytics, identity),
     log: (record) => sink.write?.(record),
@@ -1459,6 +1466,7 @@ async function composeApp(
         analytics,
         turnstileSiteKey: config.turnstile?.siteKey ?? null,
         googleSignIn: config.google !== null,
+        providerNotice,
         errorReports: config.browserErrors !== null,
         setupCode: config.setupCode,
         open: {

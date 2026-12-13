@@ -66,6 +66,13 @@ export type ProviderSignIn = {
     user: ProviderUser,
     headers?: Headers,
   ): Promise<ProviderRefusal | null>;
+  /**
+   * The address of the account that holds the mailbox of `user` under
+   * another address, or `null`. It answers only for an address that the
+   * provider verified: the person then owns the mailbox, so the address of
+   * the other account is no secret from them.
+   */
+  mailboxOwner(user: ProviderUser): Promise<string | null>;
 };
 
 /** Whether the policy, the proof and the mailbox allow a new account. */
@@ -122,6 +129,11 @@ export function providerSignIn(
         dependencies.onAccountMade?.(made.value, headers);
         return null;
       });
+    },
+    mailboxOwner: async (user) => {
+      if (!user.emailVerified) return null;
+      const email = normalizeEmail(user.email);
+      return email === null ? null : dependencies.canonicalOwner(email);
     },
   };
 }

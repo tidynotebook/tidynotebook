@@ -68,8 +68,13 @@ import {
 } from '@tidynotebook/core';
 import { checkBreach, type RangeQuery } from './breach-check.ts';
 import type { TurnstileVerify } from './turnstile.ts';
-import { googleProviderId, providerRefusalMessages } from './google.ts';
-import type { ProviderSignIn } from './provider-sign-in.ts';
+import {
+  googleProviderId,
+  providerRefusalMessages,
+  type ProviderRefusal,
+} from './google.ts';
+import type { ProviderSignIn, ProviderUser } from './provider-sign-in.ts';
+import type { ProviderNotice } from './provider-notice.ts';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { FastifyRequest } from 'fastify';
@@ -286,6 +291,12 @@ export type AuthOptions = {
    */
   readonly providerSignIn?: ProviderSignIn;
   /**
+   * The notice that tells the sign-in page the address of the account that
+   * holds the mailbox of a refused Google sign-in (`provider-notice.ts`).
+   * Without it the page shows only the general sentence.
+   */
+  readonly providerNotice?: ProviderNotice;
+  /**
    * Whether the account of an identity user has not accepted the current
    * legal documents (record 0120). The authorization of an OAuth client
    * then sends the browser to the application, which asks for consent, and
@@ -344,6 +355,49 @@ function isProviderSignIn(context: { path?: string } | null): boolean {
     path !== undefined &&
     (path.startsWith('/callback/') || path === '/sign-in/social')
   );
+}
+
+/** The members of the endpoint context that the notice of a refusal uses. */
+type NoticeContext = {
+  readonly path?: string;
+  readonly setCookie?: (
+    name: string,
+    value: string,
+    options: ProviderNotice['cookieOptions'],
+  ) => unknown;
+};
+
+/**
+ * Gives the browser of a Google callback that ends with `mailbox_taken` the
+ * notice of the address that holds the mailbox (`provider-notice.ts`).
+ */
+async function noticeMailboxOwner(
+  options: Pick<AuthOptions, 'providerSignIn' | 'providerNotice'>,
+  refusal: ProviderRefusal,
+  user: ProviderUser,
+  context: NoticeContext | null,
+): Promise<void> {
+  const { providerSignIn, providerNotice } = options;
+  if (
+    refusal !== 'mailbox_taken' ||
+    providerSignIn === undefined ||
+    providerNotice === undefined ||
+    context?.path?.startsWith('/callback/') !== true ||
+    context.setCookie === undefined
+  )
+    return;
+  try {
+    const owner = await providerSignIn.mailboxOwner(user);
+    if (owner === null) return;
+    context.setCookie(
+      providerNotice.cookieName,
+      providerNotice.valueOf(owner, new Date()),
+      providerNotice.cookieOptions,
+    );
+  } catch {
+    // The notice is help, not the refusal. Without it the sign-in page shows
+    // the general sentence, and the refusal still stands.
+  }
 }
 
 /**
@@ -902,18 +956,19 @@ function buildAuth(
           // browser to the sign-in page with the code as its `error`.
           before: async (
             user: { email: string; emailVerified: boolean },
-            context: { path?: string } | null,
+            context: NoticeContext | null,
           ): Promise<void> => {
             if (!isProviderSignIn(context)) return;
             const refusal =
               options.providerSignIn === undefined
                 ? 'registration_closed'
                 : await options.providerSignIn.admit(user);
-            if (refusal !== null)
-              throw APIError.from('FORBIDDEN', {
-                message: providerRefusalMessages[refusal],
-                code: refusal,
-              });
+            if (refusal === null) return;
+            await noticeMailboxOwner(options, refusal, user, context);
+            throw APIError.from('FORBIDDEN', {
+              message: providerRefusalMessages[refusal],
+              code: refusal,
+            });
           },
         },
       },
@@ -937,18 +992,19 @@ function buildAuth(
         create: {
           before: async (
             session: { userId: string },
-            context: {
-              path?: string;
-              request?: Request | undefined;
-              context?: {
-                internalAdapter: {
-                  findUserById(id: string): Promise<{
-                    email: string;
-                    emailVerified: boolean;
-                  } | null>;
-                };
-              };
-            } | null,
+            context:
+              | (NoticeContext & {
+                  request?: Request | undefined;
+                  context?: {
+                    internalAdapter: {
+                      findUserById(id: string): Promise<{
+                        email: string;
+                        emailVerified: boolean;
+                      } | null>;
+                    };
+                  };
+                })
+              | null,
           ): Promise<void> => {
             if (await options.sessionAllowed(session.userId)) return;
             // The first session of a new Google identity makes its account
@@ -981,6 +1037,8 @@ function buildAuth(
                 message: 'This account cannot sign in.',
                 code: accountUnavailableCode,
               });
+            if (user !== null && user !== undefined)
+              await noticeMailboxOwner(options, refusal, user, context);
             throw APIError.from('FORBIDDEN', {
               message: providerRefusalMessages[refusal],
               code: refusal,

@@ -133,6 +133,8 @@ paths:
     $ref: './paths/api_ready.yaml'
   /api/setup:
     $ref: './paths/api_setup.yaml'
+  /api/sign-in/provider-notice:
+    $ref: './paths/api_sign-in_provider-notice.yaml'
   /api/registrations:
     $ref: './paths/api_registrations.yaml'
   /api/registrations/invitation:

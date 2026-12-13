@@ -1,0 +1,24 @@
+post:
+  operationId: readProviderNotice
+  summary: Read the address that holds the mailbox of a refused Google sign-in.
+  description: >-
+    A Google sign-in that ends with mailbox_taken found an account with a
+    different address of the same mailbox. Google verified the address, so
+    the person owns the mailbox. The callback of that sign-in gives the
+    browser a sealed notice cookie that only this operation reads. The answer
+    is the address of that account, or null when the browser has no valid
+    notice. The read removes the cookie, so the address shows once. The
+    address of the sign-in page carries only the code of the failure, so a
+    crafted link cannot supply an address.
+  tags:
+    - auth
+  security: []
+  responses:
+    '200':
+      $ref: '../components/responses/ProviderNotice.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'

@@ -5375,6 +5375,34 @@
         }
       }
     },
+    "/api/sign-in/provider-notice": {
+      "post": {
+        "operationId": "readProviderNotice",
+        "summary": "Read the address that holds the mailbox of a refused Google sign-in.",
+        "description": "A Google sign-in that ends with mailbox_taken found an account with a different address of the same mailbox. Google verified the address, so the person owns the mailbox. The callback of that sign-in gives the browser a sealed notice cookie that only this operation reads. The answer is the address of that account, or null when the browser has no valid notice. The read removes the cookie, so the address shows once. The address of the sign-in page carries only the code of the failure, so a crafted link cannot supply an address.",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ProviderNotice"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/sync/notices": {
       "get": {
         "operationId": "openSyncNotices",
@@ -12822,6 +12850,16 @@
           }
         }
       },
+      "ProviderNotice": {
+        "description": "The address that holds the mailbox, or null.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProviderNotice"
+            }
+          }
+        }
+      },
       "RegistrationInvitationForbidden": {
         "description": "The invitation is invalid (invitation_invalid), the terms or privacy notice changed (consent_required), or the workspace owner's collaboration switch is off (collaboration_off), or the member limit would be exceeded (member_limit).",
         "content": {
@@ -19173,6 +19211,28 @@
             "readOnly": true,
             "description": "True when the name was stored.",
             "const": true
+          }
+        }
+      },
+      "ProviderNotice": {
+        "type": "object",
+        "description": "The notice of a Google sign-in that ended with mailbox_taken.",
+        "additionalProperties": false,
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EmailAddress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true,
+            "description": "The address of the account that holds the mailbox, or null when the browser has no valid notice."
           }
         }
       },

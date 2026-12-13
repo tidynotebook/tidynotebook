@@ -25,6 +25,7 @@
  * are in `provider-sign-in.ts`, and `better-auth.ts` calls them from the
  * database hooks of the library.
  */
+import { productName } from '@tidynotebook/core';
 
 export const googleVariables = [
   'TIDYNOTEBOOK_GOOGLE_CLIENT_ID',
@@ -111,7 +112,6 @@ export const providerRefusalMessages: Readonly<
     'This installation takes new accounts by invitation. Accept your invitation first, then sign in with Google.',
   email_not_verified:
     'Google did not confirm this email address, so it cannot make an account.',
-  mailbox_taken:
-    'An account already uses another spelling of this email address. Sign in to that account.',
+  mailbox_taken: `Your inbox already has a ${productName} account with a different address. Sign in with that address.`,
   account_unavailable: 'This account cannot sign in.',
 };
