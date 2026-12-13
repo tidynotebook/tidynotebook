@@ -1,0 +1,6 @@
+description: The token of the verification link to read.
+required: true
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/VerificationReadInput.yaml'

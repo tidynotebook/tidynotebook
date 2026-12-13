@@ -1,8 +1,8 @@
 Confirm your email address
 
-Someone used this email address to sign up for Tidy Notebook. Confirm the address to create the account.
+Someone used this email address to sign up for Tidy Notebook. Confirm the address and choose your password to create the account.
 
-Confirm email address
+Confirm and choose password
 https://notebook.northshore-research.example.test/verify#EXAMPLE_ONLY_gT4vrQ9mV7nC1bkW8zK2FnR0XpA6cQxK3vP8sZhW1uT7eJ5
 
 The link expires in 24 hours. If you did not sign up, ignore this email.

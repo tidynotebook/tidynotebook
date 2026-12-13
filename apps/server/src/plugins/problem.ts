@@ -221,8 +221,7 @@ const titles: Readonly<Record<ProblemCode, string>> = {
   password_breached: 'This password is in a list of leaked passwords.',
   registration_closed: 'This installation takes new accounts by invitation.',
   verification_invalid: 'This verification link is not valid.',
-  verification_password_required:
-    'Set a password to finish the account in this browser.',
+  verification_password_required: 'Choose a password to finish the account.',
   proof_invalid: 'The proof of work of this sign-up does not count.',
   human_check_failed: 'The Turnstile check of this sign-up did not pass.',
   sign_ups_paused: 'The sign-up messages of this day are used.',
@@ -648,8 +647,7 @@ const domainStatus: Readonly<
   // The one refusal of a verification link. An expired, a replaced and an
   // unknown token all answer it, so the answer states nothing more.
   verification_invalid: { status: 403, code: 'verification_invalid' },
-  // The link opened in another browser than the sign-up, so the person sets a
-  // new password before the account exists.
+  // The person chooses the password at the link, before the account exists.
   verification_password_required: {
     status: 409,
     code: 'verification_password_required',

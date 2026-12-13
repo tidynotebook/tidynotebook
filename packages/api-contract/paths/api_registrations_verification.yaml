@@ -1,16 +1,18 @@
 post:
   operationId: verifyAddress
-  summary: Prove the address of a pending account and make the account.
+  summary: Prove the address of a pending account, set its password and make the account.
   description: >-
-    Takes the token of a verification link. A valid token marks the address
-    verified and makes the account. A matching short-lived browser continuation
-    proof can start one session after verification. Existing sessions are never
-    replaced. Without that proof the first use must give a password, which
-    becomes the password of the account. The person then signs in with that
-    password. Existing
-    verification links remain valid and idempotent until expiry. An
-    expired, a replaced and an unknown token all take one refusal. The token
-    travels in the body, so it reaches no address log.
+    Takes the token of a verification link and the password that the person
+    chooses. The first use of a valid token sets the password, marks the
+    address verified, makes the account and starts its session. When the
+    installation names its legal documents, the first use must also give the
+    consent of the person (record 0120). A first use without a password is
+    refused with verification_password_required, and without consent with
+    consent_required. A later use of a valid token answers the address of
+    the account, ignores a password, and starts no session. A link stays
+    valid until it expires. An expired, a replaced and an unknown token all
+    take one refusal. The token travels in the body, so it reaches no address
+    log.
   tags:
     - auth
   security: []

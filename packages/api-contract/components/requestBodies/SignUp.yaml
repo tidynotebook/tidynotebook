@@ -1,4 +1,4 @@
-description: The address and the password of the account that a person asks for.
+description: The address of the account that a person asks for.
 required: true
 content:
   application/json:

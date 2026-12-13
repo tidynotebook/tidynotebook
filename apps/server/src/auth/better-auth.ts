@@ -51,7 +51,6 @@ import {
 } from 'better-auth/api';
 import { deleteSessionCookie } from 'better-auth/cookies';
 import type { DBTransactionAdapter } from '@better-auth/core/db/adapter';
-import { registrationContinuationPlugin } from './registration-continuation.ts';
 import {
   oauthAccessLifetimeSeconds,
   oauthRefreshLifetimeSeconds,
@@ -623,7 +622,6 @@ function buildAuth(
     onAPIError: { throw: true },
     plugins: [
       sessionSignOut,
-      registrationContinuationPlugin(),
       ...(config.mcpOrigin === null
         ? []
         : [

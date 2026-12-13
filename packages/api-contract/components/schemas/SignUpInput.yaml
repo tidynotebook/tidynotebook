@@ -3,7 +3,6 @@ description: What a person gives to ask for an account under open registration.
 additionalProperties: false
 required:
   - email
-  - password
   - proof
 properties:
   email:
@@ -13,7 +12,10 @@ properties:
   password:
     allOf:
       - $ref: './Password.yaml'
-    description: The password of the new account.
+    deprecated: true
+    description: >-
+      The server ignores it. The person chooses the password at the
+      verification link. It stays for clients of an earlier version.
   name:
     type: string
     description: >-
@@ -37,6 +39,8 @@ properties:
   consent:
     allOf:
       - $ref: './ConsentInput.yaml'
+    deprecated: true
     description: >-
-      The versions of the legal documents that the person accepts. It is
-      required when the installation names its documents (record 0120).
+      The server ignores it. The person accepts the legal documents at the
+      verification link (record 0120). It stays for clients of an earlier
+      version.

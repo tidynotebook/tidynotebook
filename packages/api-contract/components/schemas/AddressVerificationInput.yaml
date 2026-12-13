@@ -1,7 +1,7 @@
 type: object
 description: >-
-  The token that a verification link carries in its fragment, and a new
-  password when the link opens in another browser than the sign-up.
+  The token that a verification link carries in its fragment, the password
+  of the new account, and the consent of the person.
 additionalProperties: false
 required:
   - token
@@ -16,7 +16,13 @@ properties:
     type: string
     writeOnly: true
     description: >-
-      A new password for the account. It replaces the password of the sign-up.
-      A browser that did not start the sign-up must give it. A password
-      outside the bounds of a new password gets the same answer as no
-      password.
+      The password of the new account. The first use of a link must give it.
+      A password outside the bounds of a new password gets the same answer
+      as no password.
+  consent:
+    allOf:
+      - $ref: './ConsentInput.yaml'
+    description: >-
+      The versions of the legal documents that the person accepts. The first
+      use of a link must give it when the installation names its documents
+      (record 0120).

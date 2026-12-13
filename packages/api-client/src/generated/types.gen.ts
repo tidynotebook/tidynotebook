@@ -509,13 +509,17 @@ export type AccountWorkspaceInvitePage = {
 };
 
 /**
- * The token that a verification link carries in its fragment, and a new password when the link opens in another browser than the sign-up.
+ * The token that a verification link carries in its fragment, the password of the new account, and the consent of the person.
  */
 export type AddressVerificationInput = {
     /**
      * The token of the verification link.
      */
     token: string;
+    /**
+     * The versions of the legal documents that the person accepts. The first use of a link must give it when the installation names its documents (record 0120).
+     */
+    consent?: ConsentInput;
 };
 
 /**
@@ -523,11 +527,11 @@ export type AddressVerificationInput = {
  */
 export type AddressVerified = {
     /**
-     * The address of the new account, which signs in now.
+     * The address of the account.
      */
     readonly email: EmailAddress;
     /**
-     * True only when this response starts a session using an unexpired, once-only continuation proof from the browser that signed up. Missing or false means that password sign-in is still required.
+     * True when this response made the account and starts its session. Missing or false means that the account existed already, and the person signs in with their password.
      */
     readonly signedIn?: boolean;
 };
@@ -3250,9 +3254,11 @@ export type SignUpInput = {
      */
     email: EmailAddress;
     /**
-     * The password of the new account.
+     * The server ignores it. The person chooses the password at the verification link. It stays for clients of an earlier version.
+     *
+     * @deprecated
      */
-    password: unknown;
+    password?: unknown;
     /**
      * The display name of the new account. The storage cannot hold the NUL character, so the contract refuses it for every address.
      */
@@ -3266,7 +3272,9 @@ export type SignUpInput = {
      */
     turnstileToken?: string;
     /**
-     * The versions of the legal documents that the person accepts. It is required when the installation names its documents (record 0120).
+     * The server ignores it. The person accepts the legal documents at the verification link (record 0120). It stays for clients of an earlier version.
+     *
+     * @deprecated
      */
     consent?: ConsentInput;
 };
@@ -4229,6 +4237,30 @@ export type ValidationIssue = {
 };
 
 /**
+ * The token that a verification link carries in its fragment.
+ */
+export type VerificationReadInput = {
+    /**
+     * The token of the verification link.
+     */
+    token: string;
+};
+
+/**
+ * The address that a valid verification link names.
+ */
+export type VerificationState = {
+    /**
+     * The address of the account.
+     */
+    readonly email: EmailAddress;
+    /**
+     * True when the account of the link exists already, so the person signs in. False when the person still chooses the password that makes the account.
+     */
+    readonly verified: boolean;
+};
+
+/**
  * One workspace as its member sees it.
  */
 export type Workspace = {
@@ -4684,7 +4716,7 @@ export type AccountUpdateInputWritable = {
 };
 
 /**
- * The token that a verification link carries in its fragment, and a new password when the link opens in another browser than the sign-up.
+ * The token that a verification link carries in its fragment, the password of the new account, and the consent of the person.
  */
 export type AddressVerificationInputWritable = {
     /**
@@ -4692,9 +4724,13 @@ export type AddressVerificationInputWritable = {
      */
     token: string;
     /**
-     * A new password for the account. It replaces the password of the sign-up. A browser that did not start the sign-up must give it. A password outside the bounds of a new password gets the same answer as no password.
+     * The password of the new account. The first use of a link must give it. A password outside the bounds of a new password gets the same answer as no password.
      */
     password?: string;
+    /**
+     * The versions of the legal documents that the person accepts. The first use of a link must give it when the installation names its documents (record 0120).
+     */
+    consent?: ConsentInput;
 };
 
 /**
@@ -5052,9 +5088,11 @@ export type SignUpInputWritable = {
      */
     email: EmailAddress;
     /**
-     * The password of the new account.
+     * The server ignores it. The person chooses the password at the verification link. It stays for clients of an earlier version.
+     *
+     * @deprecated
      */
-    password: Password;
+    password?: Password;
     /**
      * The display name of the new account. The storage cannot hold the NUL character, so the contract refuses it for every address.
      */
@@ -5068,7 +5106,9 @@ export type SignUpInputWritable = {
      */
     turnstileToken?: string;
     /**
-     * The versions of the legal documents that the person accepts. It is required when the installation names its documents (record 0120).
+     * The server ignores it. The person accepts the legal documents at the verification link (record 0120). It stays for clients of an earlier version.
+     *
+     * @deprecated
      */
     consent?: ConsentInput;
 };
@@ -5737,6 +5777,11 @@ export type InvitationCreate = InvitationCreateInput;
 export type InvitationRead = InvitationReadInputWritable;
 
 /**
+ * The token of the verification link to read.
+ */
+export type VerificationRead = VerificationReadInput;
+
+/**
  * The invitation token and the password of the new account.
  */
 export type Registration = RegistrationInputWritable;
@@ -5787,7 +5832,7 @@ export type WorkspaceMemberRole = WorkspaceMemberRoleInput;
 export type WorkspaceInvitesCreate = WorkspaceInvitesInput;
 
 /**
- * The address and the password of the account that a person asks for.
+ * The address of the account that a person asks for.
  */
 export type SignUp = SignUpInputWritable;
 
@@ -10248,7 +10293,7 @@ export type ReadInvitationResponse = ReadInvitationResponses[keyof ReadInvitatio
 
 export type SignUpAccountData = {
     /**
-     * The address and the password of the account that a person asks for.
+     * The address of the account that a person asks for.
      */
     body: SignUp;
     path?: never;
@@ -10322,7 +10367,7 @@ export type VerifyAddressErrors = {
      */
     403: ProblemDetails;
     /**
-     * The link opened in another browser than the sign-up, and the request gave no new password. The code is verification_password_required. The person sets a new password, which replaces the password of the sign-up, and sends the link again with it. The link stays valid.
+     * The account of the link does not exist yet, and the request gave no password that sign-in accepts (code verification_password_required), or no consent to the current legal documents (code consent_required). The person chooses a password, accepts the documents, and sends the link again with them. The link stays valid.
      */
     409: ProblemDetails;
     /**
@@ -10357,6 +10402,58 @@ export type VerifyAddressResponses = {
 };
 
 export type VerifyAddressResponse = VerifyAddressResponses[keyof VerifyAddressResponses];
+
+export type ReadVerificationData = {
+    /**
+     * The token of the verification link to read.
+     */
+    body: VerificationRead;
+    path?: never;
+    query?: never;
+    url: '/api/registrations/verification/state';
+};
+
+export type ReadVerificationErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The verification link opens nothing. The code is verification_invalid for a token that expired, that a later sign-up replaced, or that never existed. The answer does not say which. The code is registration_closed when the installation stopped open registration after the sign-up.
+     */
+    403: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     */
+    429: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ReadVerificationError = ReadVerificationErrors[keyof ReadVerificationErrors];
+
+export type ReadVerificationResponses = {
+    /**
+     * The address of the link, and whether its account exists.
+     */
+    200: VerificationState;
+};
+
+export type ReadVerificationResponse = ReadVerificationResponses[keyof ReadVerificationResponses];
 
 export type ReadWorkspaceInviteData = {
     /**

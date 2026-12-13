@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Changed
+
+- Open sign-up asks for the password one time. The sign-up form now asks for the email address only. The link in the verification email opens **Set your password**: it shows the address, asks for the password and, when the installation names its terms and privacy notice, for consent. That step makes the account and signs the person in, on any device. Nobody can choose the password of an address before its mail proves it, so the account pre-hijacking fix of GHSA-qvx7-45f8-c4pq stays in place without a second password prompt. The new `readVerification` operation (`POST /api/registrations/verification/state`) answers the address of a link and whether its account exists. `verifyAddress` needs the password, and the consent when documents exist, at the first use, and it starts the session of the new account. `signUpAccount` ignores the `password` and `consent` members, which are now deprecated. Links sent before the update still open, and they ask for the password. The short-lived browser cookie that let the sign-up browser continue is removed. ([PR 1043](https://github.com/tidynotebook/tidynotebook/pull/1043))
+
 ## 0.38.29 - 2026-12-12
 
 ### Fixed

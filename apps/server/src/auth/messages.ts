@@ -72,9 +72,9 @@ export function verificationMessage(input: LinkInput): MailMessage {
     heading: 'Confirm your email address',
     preview: `Finish creating your account. The link expires in ${lifetime}.`,
     paragraphs: [
-      `Someone used this email address to sign up for ${productName}. Confirm the address to create the account.`,
+      `Someone used this email address to sign up for ${productName}. Confirm the address and choose your password to create the account.`,
     ],
-    action: { label: 'Confirm email address', url: input.link },
+    action: { label: 'Confirm and choose password', url: input.link },
     note: `The link expires in ${lifetime}. If you did not sign up, ignore this email.`,
   });
 }
