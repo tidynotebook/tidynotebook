@@ -1,5 +1,0 @@
-description: The address that holds the mailbox, or null.
-content:
-  application/json:
-    schema:
-      $ref: '../schemas/ProviderNotice.yaml'

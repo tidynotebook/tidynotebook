@@ -2779,16 +2779,6 @@ export type ProfileUpdated = {
 };
 
 /**
- * The notice of a Google sign-in that ended with mailbox_taken.
- */
-export type ProviderNotice = {
-    /**
-     * The address of the account that holds the mailbox, or null when the browser has no valid notice.
-     */
-    readonly email: EmailAddress | null;
-};
-
-/**
  * The published page, as one HTML document. The server builds it from the stored Markdown with the one sanitized renderer, and it holds no script. Its only style sheet is the built style sheet of the application.
  */
 export type PublishedDocument = string;
@@ -10931,43 +10921,6 @@ export type CreateOwnerResponses = {
 };
 
 export type CreateOwnerResponse = CreateOwnerResponses[keyof CreateOwnerResponses];
-
-export type ReadProviderNoticeData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/sign-in/provider-notice';
-};
-
-export type ReadProviderNoticeErrors = {
-    /**
-     * The request did not match the contract.
-     */
-    400: ProblemDetails;
-    /**
-     * The actor may not perform this operation.
-     */
-    403: ProblemDetails;
-    /**
-     * The service failed to complete the request.
-     */
-    500: ProblemDetails;
-    /**
-     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
-     */
-    503: ProblemDetails;
-};
-
-export type ReadProviderNoticeError = ReadProviderNoticeErrors[keyof ReadProviderNoticeErrors];
-
-export type ReadProviderNoticeResponses = {
-    /**
-     * The address that holds the mailbox, or null.
-     */
-    200: ProviderNotice;
-};
-
-export type ReadProviderNoticeResponse = ReadProviderNoticeResponses[keyof ReadProviderNoticeResponses];
 
 export type OpenSyncNoticesData = {
     body?: never;

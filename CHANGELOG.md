@@ -9,7 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
-- A Google sign-in that finds an account with a different address of the same inbox now says so clearly: "Your inbox already has a Tidy Notebook account with a different address". When Google verified the address, the sign-in page also shows the address of that account, so the person knows how to sign in. The callback of the refused sign-in gives only that browser a sealed, `HttpOnly` cookie that expires after 10 minutes. The new `readProviderNotice` operation (`POST /api/sign-in/provider-notice`) reads the address from that cookie once and removes the cookie. The address of the sign-in page still carries only the code of the failure, so a crafted link cannot make the page show an address.
+- A Google sign-in that finds an account with a different address of the same inbox now shows a clear sentence: "Your inbox already has a Tidy Notebook account with a different address, for example with other dots or a + tag. Sign in with that address and its password." The old sentence said "another spelling of this email address".
 
 ## 0.38.30 - 2026-12-13
 

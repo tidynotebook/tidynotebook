@@ -104,11 +104,6 @@ export function createLiveRelaySeal(secret: string): Seal {
   return createSeal(secret, 'notesapp live room relay');
 }
 
-/** Seals the address that a refused Google sign-in shows (`provider-notice.ts`). */
-export function createProviderNoticeSeal(secret: string): Seal {
-  return createSeal(secret, 'notesapp provider notice');
-}
-
 export function createNotificationChannelSeal(secret: string): Seal {
   return createSeal(secret, 'notesapp notification channel');
 }

@@ -37,7 +37,6 @@ import { requestLogContext } from '../log-context.ts';
 import type { TidyNotebookAuth } from './better-auth.ts';
 import { secretDigest } from './publication-secrets.ts';
 import { registerIdentity, startSession } from './registration.ts';
-import type { ProviderNotice } from './provider-notice.ts';
 import { seedWelcomeNote } from './welcome-note.ts';
 import {
   identityUsers,
@@ -106,8 +105,6 @@ export type SetupDependencies = {
   readonly turnstileSiteKey: string | null;
   /** Whether the installation names a Google OAuth client. */
   readonly googleSignIn: boolean;
-  /** The notice of a refused Google sign-in (`provider-notice.ts`). */
-  readonly providerNotice: ProviderNotice;
   /** Whether the browser sends its error reports to the ingest. */
   readonly errorReports: boolean;
   /**
@@ -368,19 +365,6 @@ export function createSetupHandlers(
         status: 202,
         mediaType: jsonMediaType,
         body: { accepted: true },
-      };
-    },
-
-    readProviderNotice: async (request, reply): Promise<HandlerResult> => {
-      requireWriteOrigin(servedOrigins, request);
-      const { providerNotice } = dependencies;
-      const email = providerNotice.read(request.headers.cookie, new Date());
-      reply.header('set-cookie', providerNotice.clearCookie);
-      return {
-        status: 200,
-        mediaType: jsonMediaType,
-        body: { email },
-        headers: [['cache-control', 'no-store']],
       };
     },
 

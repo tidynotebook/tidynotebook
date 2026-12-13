@@ -56,11 +56,7 @@ import { consentTo } from '../../lib/legal.ts';
 import { lockedSentences, signedInSentence } from '../../lib/locked.ts';
 import { portalHome } from '../../lib/portal.ts';
 import { returnOf } from '../../lib/sign-in-return.ts';
-import {
-  namesMailboxTaken,
-  providerFailureOf,
-  readMailboxOwner,
-} from '../../lib/provider-sign-in.ts';
+import { providerFailureOf } from '../../lib/provider-sign-in.ts';
 import { GoogleSignIn } from './google-sign-in.tsx';
 import {
   oauthInvalidMessage,
@@ -452,8 +448,7 @@ export function LoginPage({
   // Where sign-in goes back to: a path of this origin, or the root.
   const location = useLocation();
   const back = returnOf(location.search);
-  const [mailboxOwner, setMailboxOwner] = useState<string | null>(null);
-  const providerFailure = providerFailureOf(location.search, mailboxOwner);
+  const providerFailure = providerFailureOf(location.search);
   const signInState: unknown = location.state;
   const [email, setEmail] = useState(
     signInState !== null &&
@@ -474,18 +469,6 @@ export function LoginPage({
   const [status, setStatus] = useState<SetupStatus>({ kind: 'loading' });
   const pending = useRef(false);
   const [attempt, setAttempt] = useState(0);
-  const mailboxTaken = namesMailboxTaken(location.search);
-
-  useEffect(() => {
-    if (!mailboxTaken) return;
-    let cancelled = false;
-    void readMailboxOwner().then((address) => {
-      if (!cancelled) setMailboxOwner(address);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [mailboxTaken]);
 
   useEffect(() => {
     let cancelled = false;

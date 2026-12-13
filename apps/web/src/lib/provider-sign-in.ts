@@ -4,13 +4,7 @@
  * The server sends the browser to Google and, after Google, back to the
  * sign-in page. When the sign-in fails, that address carries the code of the
  * failure in its `error` member, and the page shows the sentence of the code.
- *
- * The address carries only the code, never text of the server. For the code
- * `mailbox_taken`, the page asks the server for the address of the account
- * that holds the mailbox (`readProviderNotice`). Only the browser that did
- * the refused sign-in gets an address there.
  */
-import { readProviderNotice } from '@tidynotebook/api-client';
 import { productName } from '@tidynotebook/core';
 import { queryValue } from './address-query.ts';
 
@@ -37,37 +31,12 @@ const otherFailure = 'The sign-in with Google did not finish. Try again.';
 
 /**
  * The sentence of the failure that the query of the sign-in address names,
- * or `null` when it names none. `mailboxOwner` is the address that the server
- * gave for `mailbox_taken`, if any.
+ * or `null` when it names none.
  */
-export function providerFailureOf(
-  search: string,
-  mailboxOwner: string | null = null,
-): string | null {
+export function providerFailureOf(search: string): string | null {
   const code = queryValue(search, errorParameter);
   if (code === null) return null;
-  if (code === 'mailbox_taken' && mailboxOwner !== null)
-    return `Your inbox already has a ${productName} account with the address ${mailboxOwner}. Sign in with that address and its password.`;
   return Object.hasOwn(sentences, code)
     ? (sentences[code] ?? null)
     : otherFailure;
-}
-
-/** Whether the query of the sign-in address names `mailbox_taken`. */
-export function namesMailboxTaken(search: string): boolean {
-  return queryValue(search, errorParameter) === 'mailbox_taken';
-}
-
-let mailboxOwner: Promise<string | null> | undefined;
-
-/**
- * The address of the account that holds the mailbox of the refused sign-in,
- * or `null`. The server answers it once, so this page load asks once.
- */
-export function readMailboxOwner(): Promise<string | null> {
-  mailboxOwner ??= readProviderNotice().then(
-    (result) => result.data?.email ?? null,
-    () => null,
-  );
-  return mailboxOwner;
 }

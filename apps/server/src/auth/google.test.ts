@@ -177,24 +177,6 @@ await test('another spelling of a mailbox that has an account makes no account',
   assert.equal(place.accounts.size, 0);
 });
 
-await test('the address that holds the mailbox reaches only a verified owner of the mailbox', async () => {
-  const place = installation();
-  place.taken.add('person@example.com');
-  assert.equal(
-    await place.rules.mailboxOwner(verified),
-    'other+person@example.com',
-  );
-  assert.equal(
-    await place.rules.mailboxOwner({ ...verified, emailVerified: false }),
-    null,
-  );
-  assert.equal(
-    await place.rules.mailboxOwner({ ...verified, email: 'not an address' }),
-    null,
-  );
-  assert.equal(await installation().rules.mailboxOwner(verified), null);
-});
-
 await test('an identity user that has an account never gets a second one', async () => {
   const place = installation();
   place.accounts.set('google-user', 'disabled-account');

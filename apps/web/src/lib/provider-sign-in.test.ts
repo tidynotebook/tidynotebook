@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { namesMailboxTaken, providerFailureOf } from './provider-sign-in.ts';
+import { providerFailureOf } from './provider-sign-in.ts';
 
 await test('no error member names no failure', () => {
   assert.equal(providerFailureOf(''), null);
@@ -38,26 +38,4 @@ await test('mailbox_taken says that the inbox has an account with a different ad
     providerFailureOf('?error=mailbox_taken'),
     'Your inbox already has a Tidy Notebook account with a different address, for example with other dots or a + tag. Sign in with that address and its password.',
   );
-});
-
-await test('mailbox_taken names the address that the server gave', () => {
-  assert.equal(
-    providerFailureOf('?error=mailbox_taken', 'a.person+notes@gmail.com'),
-    'Your inbox already has a Tidy Notebook account with the address a.person+notes@gmail.com. Sign in with that address and its password.',
-  );
-});
-
-await test('an address from the server changes no other sentence', () => {
-  assert.equal(
-    providerFailureOf('?error=registration_closed', 'a.person@gmail.com'),
-    providerFailureOf('?error=registration_closed'),
-  );
-  assert.equal(providerFailureOf('', 'a.person@gmail.com'), null);
-});
-
-await test('only the code mailbox_taken asks the server for an address', () => {
-  assert.equal(namesMailboxTaken('?error=mailbox_taken'), true);
-  assert.equal(namesMailboxTaken('?next=%2Fnotes&error=mailbox_taken'), true);
-  assert.equal(namesMailboxTaken('?error=registration_closed'), false);
-  assert.equal(namesMailboxTaken(''), false);
 });
