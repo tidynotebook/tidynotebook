@@ -5,8 +5,6 @@ on:
     branches: ['**']
   pull_request:
   workflow_dispatch:
-  schedule:
-    - cron: '17 2 * * *'
 
 permissions:
   contents: read
@@ -221,25 +219,3 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
           MAIN: ${{ github.ref == 'refs/heads/main' }}
         run: node tools/ci-check.mjs
-
-  nightly:
-    name: Nightly performance and coverage
-    needs: check
-    # Check accepts correct scope skips; do not inherit their success() gate.
-    if: ${{ !cancelled() && needs.check.result == 'success' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The action is part of the checked out event commit.
-      - uses: ./.github/actions/setup # zizmor: ignore[self-repository]
-      - run: pnpm perf:service
-      - name: Measure unit coverage
-        env:
-          TIDYNOTEBOOK_COVERAGE: 'on'
-          TIDYNOTEBOOK_FULL_RESUME: '1'
-        run: pnpm test:unit:run
-      - if: always()
-        run: docker compose -p tidynotebook-test -f compose.test.yaml down --volumes

@@ -100,7 +100,8 @@ function resumedParse(doc: string, stop: number, steps: number): Tree {
 /**
  * The offsets that a case stops at: every seventh offset and both ends of
  * each line, where a Markdown block starts and ends. With
- * `TIDYNOTEBOOK_FULL_RESUME=1`, as in the nightly run, every offset.
+ * `TIDYNOTEBOOK_FULL_RESUME=1`, every offset. No CI job sets it; run it by hand
+ * after a change to the resume code.
  */
 function stopOffsets(doc: string): readonly number[] {
   if (process.env.TIDYNOTEBOOK_FULL_RESUME === '1')
