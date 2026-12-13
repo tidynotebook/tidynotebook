@@ -767,6 +767,20 @@ export type AuthPasswordSignIn = {
 };
 
 /**
+ * The ID token that the Google account button gave. The server verifies its signature, audience, issuer, expiry and nonce, and stores no part of it.
+ */
+export type AuthProviderIdToken = {
+    /**
+     * The ID token, a signed JSON Web Token.
+     */
+    token: string;
+    /**
+     * The nonce that the page gave Google for this token.
+     */
+    nonce?: string;
+};
+
+/**
  * The address of the provider that the browser opens.
  */
 export type AuthProviderRedirect = {
@@ -778,6 +792,26 @@ export type AuthProviderRedirect = {
      * Whether the browser opens the address now.
      */
     redirect?: boolean;
+    [key: string]: unknown;
+};
+
+/**
+ * The result of a sign-in with an ID token. It never carries the session token: the browser already holds that value in an HttpOnly cookie, and the protocol adapter removes it from this answer.
+ */
+export type AuthProviderSession = {
+    /**
+     * Always false: the browser opens no other address.
+     */
+    readonly redirect: boolean;
+    /**
+     * Never present. The adapter removes the session token from this answer.
+     */
+    token?: unknown;
+    /**
+     * Never present. A completed sign-in has no address.
+     */
+    url?: unknown;
+    user: AuthUser;
     [key: string]: unknown;
 };
 
@@ -801,6 +835,7 @@ export type AuthProviderSignIn = {
      * The page that opens after a refused sign-in. The callback adds the code of the refusal as the error query parameter.
      */
     errorCallbackURL: AuthApplicationPath;
+    idToken?: AuthProviderIdToken;
 };
 
 /**
@@ -4831,6 +4866,21 @@ export type AuthPasswordSignInWritable = {
 };
 
 /**
+ * The result of a sign-in with an ID token. It never carries the session token: the browser already holds that value in an HttpOnly cookie, and the protocol adapter removes it from this answer.
+ */
+export type AuthProviderSessionWritable = {
+    /**
+     * Never present. The adapter removes the session token from this answer.
+     */
+    token?: unknown;
+    /**
+     * Never present. A completed sign-in has no address.
+     */
+    url?: unknown;
+    [key: string]: unknown;
+};
+
+/**
  * The result of a completed sign-in. It never carries the session token: the browser already holds that value in an HttpOnly cookie, and the protocol adapter removes it from this answer.
  */
 export type AuthSessionWritable = {
@@ -8419,9 +8469,9 @@ export type SignInWithProviderError = SignInWithProviderErrors[keyof SignInWithP
 
 export type SignInWithProviderResponses = {
     /**
-     * The address of the provider.
+     * The address of the provider, or the user of a completed sign-in.
      */
-    200: AuthProviderRedirect;
+    200: AuthProviderRedirect | AuthProviderSession;
 };
 
 export type SignInWithProviderResponse = SignInWithProviderResponses[keyof SignInWithProviderResponses];
@@ -10848,6 +10898,10 @@ export type GetSetupStatusResponses = {
          * Whether the sign-in and sign-up pages offer Continue with Google. It is true only when the installation names a Google OAuth client.
          */
         readonly googleSignIn: boolean;
+        /**
+         * The public client ID that the Google account button of the sign-in and sign-up pages uses, or null when the pages show only Continue with Google. It is null unless the installation names a Google OAuth client and sets TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON to true.
+         */
+        readonly googleAccountButton: string | null;
         /**
          * The product analytics policy that the browser follows, or null when the operator did not turn analytics on.
          */

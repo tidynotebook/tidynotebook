@@ -3,8 +3,9 @@
  *
  * Each template states what this product stores, for how long, and which
  * service it sends data to. The server fills the facts that it knows: the
- * address of the service, the life of a pending sign-up, and whether a new
- * password is checked against Have I Been Pwned. Every other blank is a
+ * address of the service, the life of a pending sign-up, whether a new
+ * password is checked against Have I Been Pwned, and which services of other
+ * companies the sign-in and the sign-up pages use. Every other blank is a
  * marker in double braces, which the accounts page shows as a field and which
  * the server refuses to serve. A template names no version: the page of a
  * document states the version that the settings hold, so the two cannot
@@ -22,6 +23,12 @@ export type LegalTemplateFacts = {
   readonly pendingHours: number;
   /** Whether a new password is checked for a breach (record 0116). */
   readonly breachCheck: boolean;
+  /** Whether the pages offer the sign-in with Google. */
+  readonly googleSignIn: boolean;
+  /** Whether the pages load the account button of Google. */
+  readonly googleAccountButton: boolean;
+  /** Whether the sign-up page loads the Turnstile check (record 0261). */
+  readonly turnstile: boolean;
 };
 
 /** The template of the privacy notice. */
@@ -29,6 +36,24 @@ function privacyTemplate(facts: LegalTemplateFacts): string {
   const breach = facts.breachCheck
     ? '- **Have I Been Pwned** checks each new password against a list of leaked passwords. The server sends only the first five characters of a digest of the password. Your password and your address never leave the server.\n'
     : '';
+  const google = facts.googleSignIn
+    ? `- **Google** signs you in when you select Continue with Google. Google then sends us your name, your email address, your picture, and whether Google verified the address. We keep no Google token.${
+        facts.googleAccountButton
+          ? ' To show its button, your browser loads a script and a frame from Google when you open the sign-in or the sign-up page. Google then receives your network address, details about your browser and its own cookies, also when you do not use the button.'
+          : ''
+      }\n`
+    : '';
+  const turnstile = facts.turnstile
+    ? '- **Cloudflare Turnstile** checks that a person, not a program, asks for an account. The sign-up page loads its script, and Cloudflare receives your network address and details about your browser.\n'
+    : '';
+  const scriptOwners = [
+    ...(facts.googleAccountButton ? ['Google'] : []),
+    ...(facts.turnstile ? ['Cloudflare'] : []),
+  ];
+  const scripts =
+    scriptOwners.length === 0
+      ? 'The application loads no analytics, no tracker and no script from another company.'
+      : `The application loads no analytics and no tracker. It loads a script from another company only on the sign-in and the sign-up pages: from ${scriptOwners.join(' and ')}, as the next section says.`;
   return `# Privacy notice
 
 In effect from {{effective date}}.
@@ -61,13 +86,13 @@ This notice tells you which personal data {{operator name}} keeps when you use $
 - To keep the service safe: the attempt counts, the device list, the check of new passwords, and the reports of harmful pages. This is our legitimate interest in a safe service.
 - To obey the law, when a law requires us to keep or give data.
 
-We do not sell your data. We do not show advertisements. The application loads no analytics, no tracker and no script from another company.
+We do not sell your data. We do not show advertisements. ${scripts}
 
 ## Who else receives data
 
 - **{{hosting provider}}** runs the servers that hold the data.
 - **{{mail provider}}** delivers the messages that we send to you.
-${breach}- A person who has the address of a link that you publish can read what it shows.
+${breach}${google}${turnstile}- A person who has the address of a link that you publish can read what it shows.
 
 {{where each provider keeps the data, and the safeguard when it is outside your country}}
 

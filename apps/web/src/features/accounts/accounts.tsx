@@ -57,7 +57,7 @@ import { lockedSentences, signedInSentence } from '../../lib/locked.ts';
 import { portalHome } from '../../lib/portal.ts';
 import { returnOf } from '../../lib/sign-in-return.ts';
 import { providerFailureOf } from '../../lib/provider-sign-in.ts';
-import { GoogleSignIn } from './google-sign-in.tsx';
+import { GoogleAccountSignIn } from './google-account-sign-in.tsx';
 import {
   oauthInvalidMessage,
   oauthResetSentence,
@@ -426,6 +426,8 @@ type SetupStatus =
       readonly legalDocuments: LegalDocuments | null;
       /** Whether the page offers **Continue with Google**. */
       readonly googleSignIn: boolean;
+      /** The client ID of the Google account button, or `null`. */
+      readonly googleAccountButton: string | null;
     };
 
 /** Only the committed plain sign-in screen owns this title. */
@@ -494,6 +496,7 @@ export function LoginPage({
         passwordReset: result.data.passwordReset,
         legalDocuments: result.data.legalDocuments,
         googleSignIn: result.data.googleSignIn,
+        googleAccountButton: result.data.googleAccountButton,
       });
     });
     return () => {
@@ -748,7 +751,10 @@ export function LoginPage({
             </ActionGroup>
           </Form>
           {!setup && status.googleSignIn && oauthQuery === undefined ? (
-            <GoogleSignIn callbackURL={back} />
+            <GoogleAccountSignIn
+              clientId={status.googleAccountButton}
+              callbackURL={back}
+            />
           ) : null}
         </>
       )}

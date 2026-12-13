@@ -21,6 +21,14 @@
  *   finishes the sign-up from its link, or the pending sign-up expires.
  * - A locked account stays locked, and a disabled one gets no session.
  *
+ * The pages can also show the account button of Google Identity Services,
+ * which names the Google account of the browser. Google gives that button an
+ * ID token, and the page sends the token to the same sign-in route of Better
+ * Auth, which verifies it with the same Google provider. The database hooks
+ * apply the same rules to it. The button is off unless
+ * `TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON` is `true`, because the Google client
+ * must first allow the origin of the installation.
+ *
  * This module holds the configuration and the codes of a refusal. The rules
  * are in `provider-sign-in.ts`, and `better-auth.ts` calls them from the
  * database hooks of the library.
@@ -30,6 +38,7 @@ import { productName } from '@tidynotebook/core';
 export const googleVariables = [
   'TIDYNOTEBOOK_GOOGLE_CLIENT_ID',
   'TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET',
+  'TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON',
 ] as const;
 
 export type GoogleEnvironment = Partial<
@@ -42,12 +51,22 @@ export const googleSchemaProperties = {
   // A secret is checked where it is read, so no message of the schema
   // describes it.
   TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET: { type: 'string' },
+  TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON: {
+    type: 'string',
+    enum: ['true', 'false'],
+  },
 } as const;
 
 /** The Google OAuth client of the installation. */
 export type GoogleConfig = {
   readonly clientId: string;
   readonly clientSecret: string;
+  /**
+   * Whether the sign-in and the sign-up pages show the account button of
+   * Google Identity Services. It is off unless
+   * `TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON` is `true`.
+   */
+  readonly accountButton: boolean;
 };
 
 export type GoogleRead =
@@ -56,6 +75,17 @@ export type GoogleRead =
 
 /** The ID of the provider in Better Auth and in its callback path. */
 export const googleProviderId = 'google';
+
+/**
+ * The client ID that the account button uses, or `null` when the pages show
+ * only the redirect button. The client ID is public: Google shows it in every
+ * sign-in address of the client.
+ */
+export function googleAccountButtonClientId(
+  config: GoogleConfig | null,
+): string | null {
+  return config !== null && config.accountButton ? config.clientId : null;
+}
 
 /** The address of the callback that the Google client must allow. */
 export function googleRedirectUri(origin: string): string {
@@ -91,7 +121,14 @@ export function readGoogleConfig(
     );
   if (issues.length > 0 || clientId === undefined || clientSecret === undefined)
     return { ok: false, issues };
-  return { ok: true, config: { clientId, clientSecret } };
+  return {
+    ok: true,
+    config: {
+      clientId,
+      clientSecret,
+      accountButton: raw.TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON === 'true',
+    },
+  };
 }
 
 /**
@@ -103,6 +140,30 @@ export type ProviderRefusal =
   | 'email_not_verified'
   | 'mailbox_taken'
   | 'account_unavailable';
+
+/**
+ * The code of the problem answer of each refusal. The redirect flow sends
+ * the refusal code to the sign-in page. The account button gets a problem
+ * answer, so each refusal has a code of its own there too.
+ */
+export const providerRefusalProblems = {
+  registration_closed: 'registration_closed',
+  email_not_verified: 'provider_address_unverified',
+  mailbox_taken: 'mailbox_taken',
+  account_unavailable: 'account_unavailable',
+} as const satisfies Readonly<Record<ProviderRefusal, string>>;
+
+/** Whether a code of the library is one of the refusals above. */
+export function isProviderRefusal(code: string): code is ProviderRefusal {
+  return Object.hasOwn(providerRefusalProblems, code);
+}
+
+/**
+ * The code of the library when Better Auth does not join a Google identity
+ * to the account of the same address in the ID token flow. The redirect flow
+ * names the same refusal `account_not_linked`.
+ */
+export const providerLinkRefusalCode = 'OAUTH_LINK_ERROR';
 
 /** The human sentence of a refusal, which Better Auth also carries. */
 export const providerRefusalMessages: Readonly<

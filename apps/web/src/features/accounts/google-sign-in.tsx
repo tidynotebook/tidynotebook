@@ -41,13 +41,14 @@ export function GoogleSignIn({
         errorCallbackURL: signInRoute,
       },
     });
-    if (result.data === undefined) {
+    const address = result.data?.url;
+    if (typeof address !== 'string') {
       setBusy(false);
       setError(problemMessage(result.error));
       return;
     }
     // The button stays busy while the browser leaves for Google.
-    window.location.assign(result.data.url);
+    window.location.assign(address);
   };
 
   return (

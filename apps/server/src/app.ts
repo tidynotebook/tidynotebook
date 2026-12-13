@@ -100,6 +100,7 @@ import type { McpTool } from './mcp/registry.ts';
 import { createPublicationHasher } from './auth/publication-secrets.ts';
 import { createSetupHandlers } from './auth/setup.ts';
 import { providerSignIn } from './auth/provider-sign-in.ts';
+import { googleAccountButtonClientId } from './auth/google.ts';
 import { asksNotToTrack } from './analytics/privacy.ts';
 import { announceSetupCode } from './auth/setup-code.ts';
 import { passwordMatches, sessionAllowedBy } from './auth/registration.ts';
@@ -135,7 +136,9 @@ import {
 } from './plugins/problem.ts';
 import {
   baseSecurityHeaders,
-  turnstileWidgetOrigin,
+  googleIdentityWidget,
+  type ShellWidget,
+  turnstileWidget,
   type PublishedPageAssets,
 } from './plugins/security-headers.ts';
 import {
@@ -349,9 +352,17 @@ function linkPreviewOf(
   return card === null ? null : linkPreviewBlock(config.origin, card);
 }
 
-/** The widget origins of the shell policy of this configuration. */
-function widgetOriginsOf(config: ServerConfig): readonly string[] {
-  return config.turnstile === null ? [] : [turnstileWidgetOrigin];
+/**
+ * The widgets of the shell policy of this configuration. The Google account
+ * button needs its sources only when the pages show it.
+ */
+function widgetsOf(config: ServerConfig): readonly ShellWidget[] {
+  return [
+    ...(config.turnstile === null ? [] : [turnstileWidget]),
+    ...(googleAccountButtonClientId(config.google) === null
+      ? []
+      : [googleIdentityWidget]),
+  ];
 }
 
 /**
@@ -380,7 +391,7 @@ function applicationShellOf(
     html,
     linkPreviewPlaceholder,
     block,
-    widgetOriginsOf(config),
+    widgetsOf(config),
   );
 }
 
@@ -785,7 +796,7 @@ export async function createAppWithHandlers(
             return sendStaticFile(request, reply, {
               filePath: targetPath,
               relativePath: relative(webDist, targetPath).split(sep).join('/'),
-              widgetOrigins: widgetOriginsOf(config),
+              widgets: widgetsOf(config),
             });
           }
         }
@@ -801,7 +812,7 @@ export async function createAppWithHandlers(
             return sendStaticFile(request, reply, {
               filePath: indexPath,
               relativePath: 'index.html',
-              widgetOrigins: widgetOriginsOf(config),
+              widgets: widgetsOf(config),
             });
         }
       }
@@ -1459,6 +1470,7 @@ async function composeApp(
         analytics,
         turnstileSiteKey: config.turnstile?.siteKey ?? null,
         googleSignIn: config.google !== null,
+        googleAccountButton: googleAccountButtonClientId(config.google),
         errorReports: config.browserErrors !== null,
         setupCode: config.setupCode,
         open: {

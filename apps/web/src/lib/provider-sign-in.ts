@@ -40,3 +40,28 @@ export function providerFailureOf(search: string): string | null {
     ? (sentences[code] ?? null)
     : otherFailure;
 }
+
+/**
+ * The failure code of the sign-in page that each refusal of the account
+ * button matches. The account button gets a problem answer in place of an
+ * address, so its codes are the problem codes of the server.
+ */
+const accountButtonCodes: Readonly<Record<string, string>> = {
+  registration_closed: 'registration_closed',
+  provider_address_unverified: 'email_not_verified',
+  mailbox_taken: 'mailbox_taken',
+  provider_account_not_linked: 'account_not_linked',
+  account_unavailable: 'account_unavailable',
+};
+
+/**
+ * The sentence of a refused sign-in with the Google account button, the
+ * same one that the redirect flow shows for the same refusal.
+ */
+export function accountButtonFailureOf(problemCode: string | null): string {
+  const code =
+    problemCode !== null && Object.hasOwn(accountButtonCodes, problemCode)
+      ? accountButtonCodes[problemCode]
+      : undefined;
+  return (code === undefined ? undefined : sentences[code]) ?? otherFailure;
+}

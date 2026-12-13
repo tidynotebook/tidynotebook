@@ -6,12 +6,14 @@ import {
   baseSecurityHeaders,
   dataContentPolicy,
   framedDocumentContentPolicy,
+  googleIdentityWidget,
   inlineScriptHashes,
   publishedScriptContentPolicy,
   publishedDocumentContentPolicy,
   publishedDocumentHeaders,
   publishedDocumentHeadersWith,
   serviceWorkerContentPolicy,
+  turnstileWidget,
 } from './security-headers.ts';
 
 /** The headers of one origin as a lookup. */
@@ -62,10 +64,7 @@ await test('the shell policy names the inline scripts and refuses the rest', () 
 });
 
 await test('a widget origin may load a script and a frame, and nothing else', () => {
-  const policy = appShellContentPolicy(
-    ['sha256-abc'],
-    ['https://challenges.cloudflare.com'],
-  );
+  const policy = appShellContentPolicy(['sha256-abc'], [turnstileWidget]);
   assert.match(
     policy,
     /script-src 'self' https:\/\/challenges\.cloudflare\.com 'sha256-abc'/,
@@ -76,6 +75,29 @@ await test('a widget origin may load a script and a frame, and nothing else', ()
   );
   assert.match(policy, /connect-src 'self';/);
   assert.doesNotMatch(appShellContentPolicy([]), /cloudflare/);
+});
+
+await test('the Google account button may use only the documented paths under /gsi/', () => {
+  const policy = appShellContentPolicy(['sha256-abc'], [googleIdentityWidget]);
+  assert.match(
+    policy,
+    /script-src 'self' https:\/\/accounts\.google\.com\/gsi\/client 'sha256-abc';/,
+  );
+  assert.match(
+    policy,
+    /style-src 'self' 'unsafe-inline' https:\/\/accounts\.google\.com\/gsi\/style;/,
+  );
+  assert.match(
+    policy,
+    /connect-src 'self' https:\/\/accounts\.google\.com\/gsi\/;/,
+  );
+  assert.match(
+    policy,
+    /frame-src 'self' https:\/\/accounts\.google\.com\/gsi\/;/,
+  );
+  assert.match(policy, /default-src 'self';/);
+  assert.doesNotMatch(policy, /accounts\.google\.com[;\s]/);
+  assert.doesNotMatch(appShellContentPolicy([]), /google/);
 });
 
 await test('the framed document policy allows its own inline script only', () => {

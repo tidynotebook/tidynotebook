@@ -18,6 +18,12 @@ const sentences: Readonly<Record<string, string>> = {
     'Your account is locked. Your notes are safe. Open the account page to unlock it.',
   account_unavailable:
     'This account cannot sign in. Ask an administrator of this installation.',
+  provider_address_unverified:
+    'Google did not confirm this email address. Confirm it with Google, or sign in with your password.',
+  provider_account_not_linked:
+    'An account with this email address exists, but Google cannot sign in to it yet. Sign in with your password.',
+  mailbox_taken:
+    'Your inbox already has an account with a different address, for example with other dots or a + tag. Sign in with that address and its password.',
   address_unverified:
     'Open the link in the message that went to this address to finish your account. To get a new link, sign up again.',
   // Record 0193: each holds until the next month in UTC.

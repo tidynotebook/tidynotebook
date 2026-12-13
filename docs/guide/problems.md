@@ -179,6 +179,10 @@ The mail server did not take the message.
 
 A user name of the mail server needs its password.
 
+### `mailbox_taken`
+
+An account already uses another address of the same inbox.
+
 ### `managed_quota_exceeded`
 
 The workspace is out of storage. Ask the owner to free space or change plans, then retry.
@@ -238,6 +242,14 @@ The operation needs a precondition.
 ### `proof_invalid`
 
 The proof of work of this sign-up does not count.
+
+### `provider_account_not_linked`
+
+An account uses this address, but the sign-in provider cannot sign in to it.
+
+### `provider_address_unverified`
+
+The sign-in provider did not confirm this email address.
 
 ### `published_link_unavailable`
 

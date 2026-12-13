@@ -4,7 +4,11 @@ import type {
   RegistrationPolicy,
   RegistrationRequest,
 } from '@tidynotebook/core';
-import { googleRedirectUri, readGoogleConfig } from './google.ts';
+import {
+  googleAccountButtonClientId,
+  googleRedirectUri,
+  readGoogleConfig,
+} from './google.ts';
 import {
   providerSignIn,
   type ProviderSignInDependencies,
@@ -36,8 +40,40 @@ await test('the sign-in with Google is off unless both values are set', () => {
       },
       secretName,
     ),
-    { ok: true, config: { clientId, clientSecret: 'GOCSPX-secret' } },
+    {
+      ok: true,
+      config: { clientId, clientSecret: 'GOCSPX-secret', accountButton: false },
+    },
   );
+});
+
+await test('the account button is off unless the operator turns it on with Google sign-in', () => {
+  const read = (button?: string) =>
+    readGoogleConfig(
+      {
+        TIDYNOTEBOOK_GOOGLE_CLIENT_ID: clientId,
+        TIDYNOTEBOOK_GOOGLE_CLIENT_SECRET: 'GOCSPX-secret',
+        ...(button === undefined
+          ? {}
+          : { TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON: button }),
+      },
+      secretName,
+    );
+  const unset = read();
+  assert.equal(
+    googleAccountButtonClientId(unset.ok ? unset.config : null),
+    null,
+  );
+  const on = read('true');
+  assert.equal(googleAccountButtonClientId(on.ok ? on.config : null), clientId);
+  const off = read('false');
+  assert.equal(googleAccountButtonClientId(off.ok ? off.config : null), null);
+  // Without Google sign-in, the variable turns nothing on.
+  const none = readGoogleConfig(
+    { TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON: 'true' },
+    secretName,
+  );
+  assert.equal(googleAccountButtonClientId(none.ok ? none.config : null), null);
 });
 
 await test('one value without the other stops the server, and a message holds no value', () => {

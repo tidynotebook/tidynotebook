@@ -313,6 +313,58 @@ export function authContractSchemas(): Json {
             'The page that opens after a refused sign-in. The callback adds ' +
             'the code of the refusal as the error query parameter.',
         },
+        idToken: {
+          $ref: '#/components/schemas/AuthProviderIdToken',
+        },
+      },
+    },
+    AuthProviderIdToken: {
+      type: 'object',
+      description:
+        'The ID token that the Google account button gave. The server ' +
+        'verifies its signature, audience, issuer, expiry and nonce, and ' +
+        'stores no part of it.',
+      additionalProperties: false,
+      required: ['token'],
+      properties: {
+        token: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 8192,
+          description: 'The ID token, a signed JSON Web Token.',
+        },
+        nonce: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 256,
+          description: 'The nonce that the page gave Google for this token.',
+        },
+      },
+    },
+    AuthProviderSession: {
+      type: 'object',
+      description:
+        'The result of a sign-in with an ID token. It never carries the ' +
+        'session token: the browser already holds that value in an HttpOnly ' +
+        'cookie, and the protocol adapter removes it from this answer.',
+      additionalProperties: true,
+      required: ['redirect', 'user'],
+      properties: {
+        redirect: {
+          type: 'boolean',
+          readOnly: true,
+          description: 'Always false: the browser opens no other address.',
+        },
+        token: {
+          not: {},
+          description:
+            'Never present. The adapter removes the session token from this answer.',
+        },
+        url: {
+          not: {},
+          description: 'Never present. A completed sign-in has no address.',
+        },
+        user: { $ref: '#/components/schemas/AuthUser' },
       },
     },
     AuthApplicationPath: {
@@ -388,21 +440,31 @@ export function authContractPaths(): Json {
         id: 'signInWithProvider',
         summary: 'Start a sign-in with a provider.',
         description:
-          'Answers the authorization address of the provider, which the ' +
-          'browser opens. The provider then sends the browser to the ' +
-          'callback of the server, which signs the person in and opens ' +
-          'callbackURL, or opens errorCallbackURL with the code of a ' +
-          'refusal. A Google identity joins the account of the same address ' +
-          'only when Google reports the address as verified. A new Google ' +
-          'identity makes an account only when the installation takes open ' +
-          'sign-ups. The route exists only when the installation names a ' +
-          'Google OAuth client.',
+          'Without idToken, answers the authorization address of the ' +
+          'provider, which the browser opens. The provider then sends the ' +
+          'browser to the callback of the server, which signs the person in ' +
+          'and opens callbackURL, or opens errorCallbackURL with the code of ' +
+          'a refusal. With idToken, the server verifies the ID token that ' +
+          'the Google account button gave, signs the person in, sets the ' +
+          'Secure HttpOnly session cookie and answers the user, or answers a ' +
+          'problem with the code of the refusal. A Google identity joins the ' +
+          'account of the same address only when Google reports the address ' +
+          'as verified. A new Google identity makes an account only when the ' +
+          'installation takes open sign-ups. The route exists only when the ' +
+          'installation names a Google OAuth client, and it takes an ID ' +
+          'token only when the account button is on.',
         requestBody: body('The provider and the pages after the callback.', {
           $ref: '#/components/schemas/AuthProviderSignIn',
         }),
-        success: json('The address of the provider.', {
-          $ref: '#/components/schemas/AuthProviderRedirect',
-        }),
+        success: json(
+          'The address of the provider, or the user of a completed sign-in.',
+          {
+            oneOf: [
+              { $ref: '#/components/schemas/AuthProviderRedirect' },
+              { $ref: '#/components/schemas/AuthProviderSession' },
+            ],
+          },
+        ),
       }),
     },
     '/api/auth/sign-out': {

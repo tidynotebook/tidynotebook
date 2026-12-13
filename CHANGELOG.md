@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- The Google account button, off by default. An installation with the sign-in with Google that sets `TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON=true` shows the button of Google Identity Services on the sign-in and sign-up pages in Chrome and Edge. When the Google account of the browser signed in to the installation with Google before, the button shows its name, email address and picture, and one click signs in. Other browsers, and pages where the script of Google does not load, keep **Continue with Google**. The page never shows the One Tap window. The server verifies the ID token with the Google provider of Better Auth, and the same rules apply as in the redirect flow. Before you turn it on, add the origin of the installation under **Authorized JavaScript origins** of the Google client. With the button on, the pages load a script and a frame from `accounts.google.com` for each visitor, so update your privacy notice. `getSetupStatus` has the new required member `googleAccountButton`. `signInWithProvider` takes an optional `idToken` and can answer the signed-in user. The new problem codes are `provider_address_unverified`, `provider_account_not_linked` and `mailbox_taken`. The privacy notice template names Google and Cloudflare Turnstile when the installation uses them, and says which pages load their scripts. See [Sign in with Google](docs/guide/google-sign-in.md). ([PR 1049](https://github.com/tidynotebook/tidynotebook/pull/1049))
+
 ### Changed
 
 - A Google sign-in that finds an account with a different address of the same inbox now shows a clear sentence: "Your inbox already has a Tidy Notebook account with a different address, for example with other dots or a + tag. Sign in with that address and its password." The old sentence said "another spelling of this email address".

@@ -34,6 +34,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { StartRefusal } from '../config.ts';
 import {
   appShellContentPolicy,
+  type ShellWidget,
   iconContentPolicy,
   framedDocumentContentPolicy,
   inlineScriptHashes,
@@ -278,9 +279,9 @@ export function documentContentPolicy(
   filePath: string,
   relativePath: string,
   stats: Stats,
-  widgetOrigins: readonly string[] = [],
+  widgets: readonly ShellWidget[] = [],
 ): string {
-  const key = [filePath, ...widgetOrigins].join(' ');
+  const key = [filePath, JSON.stringify(widgets)].join(' ');
   const cached = documentPolicies.get(key);
   if (cached !== undefined && cached.mtimeMs === stats.mtimeMs)
     return cached.policy;
@@ -288,7 +289,7 @@ export function documentContentPolicy(
     relativePath === 'index.html'
       ? appShellContentPolicy(
           inlineScriptHashes(readFileSync(filePath, 'utf8')),
-          widgetOrigins,
+          widgets,
         )
       : framedDocumentContentPolicy;
   documentPolicies.set(key, { policy, mtimeMs: stats.mtimeMs });
@@ -450,8 +451,8 @@ export type StaticFileRequest = {
   readonly filePath: string;
   /** Path of the same file inside the built directory, with `/` separators. */
   readonly relativePath: string;
-  /** The widget origins of the shell policy. See `appShellContentPolicy`. */
-  readonly widgetOrigins?: readonly string[];
+  /** The widgets of the shell policy. See `appShellContentPolicy`. */
+  readonly widgets?: readonly ShellWidget[];
 };
 
 /**
@@ -503,7 +504,7 @@ export function sendStaticFile(
           target.filePath,
           target.relativePath,
           identity,
-          target.widgetOrigins,
+          target.widgets,
         ),
       );
   if (
@@ -596,7 +597,7 @@ export function prepareApplicationShell(
   html: string,
   placeholder: string,
   block: string,
-  widgetOrigins: readonly string[] = [],
+  widgets: readonly ShellWidget[] = [],
 ): ApplicationShell {
   const parts = html.split(placeholder);
   if (parts.length !== 2)
@@ -618,7 +619,7 @@ export function prepareApplicationShell(
       ),
       gzip: shellRepresentation(gzipSync(identity, { level: 9 })),
     },
-    policy: appShellContentPolicy(inlineScriptHashes(filled), widgetOrigins),
+    policy: appShellContentPolicy(inlineScriptHashes(filled), widgets),
   };
 }
 
