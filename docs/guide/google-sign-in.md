@@ -5,6 +5,12 @@ the sign-up page then show **Continue with Google**. The feature is off until
 you give the server the client ID and the client secret of a Google OAuth
 client. Without them, the pages show no Google button.
 
+In Chrome and Edge, the pages also show the account button of Google. When the
+Google account of the browser signed in to your installation with Google
+before, the button shows the name, the email address and the picture of that
+account, for example **Continue as A Person**. One click then signs in. See
+[The Google account button](#the-google-account-button).
+
 ## What it does
 
 - A person with an account signs in with Google when Google confirms the
@@ -46,7 +52,11 @@ client. Without them, the pages show no Google button.
    `https://notes.example.com`. The address must match exactly, with `https`
    and no slash at the end.
 
-8. Select **Create**. Copy the client ID and the client secret.
+8. Under **Authorized JavaScript origins**, add the origin of your
+   installation, the value of `TIDYNOTEBOOK_ORIGIN`, such as
+   `https://notes.example.com`. The account button of Google works only on an
+   origin in this list.
+9. Select **Create**. Copy the client ID and the client secret.
 
 ## Give the client to the server
 
@@ -85,6 +95,41 @@ Without Compose, set `TIDYNOTEBOOK_GOOGLE_CLIENT_ID` and
 with the path to the secret. See the
 [Configuration reference](configuration.md#sign-in-with-google).
 
+## The Google account button
+
+The account button comes from Google Identity Services. Google draws it in a
+frame, so it follows the branding of Google and the light or dark theme of the
+page. The server verifies the ID token of the button with the same Google
+client, and the same rules apply as for **Continue with Google**.
+
+- **Who sees the account.** Google shows the name, the email address and the
+  picture only when the Google account of the browser signed in to your
+  installation with Google before. A person who never did sees the usual
+  Google button, and Google asks for consent at the first click.
+- **Which browsers.** The page shows the account button only in a browser with
+  FedCM, such as Chrome and Edge on a computer. Other browsers, such as Safari
+  and Firefox, keep **Continue with Google**. Google can show no account
+  there, because these browsers block the cookies of Google in a frame.
+- **No pop-up prompt.** The page shows no One Tap window and no window in a
+  corner. Google shows its account chooser only after a click.
+- **When it fails.** If the script of Google does not load, for example
+  because an extension blocks it, the page keeps **Continue with Google**.
+- **Privacy.** To draw the button, the browser of each visitor of the sign-in
+  and the sign-up pages loads a script and a frame from `accounts.google.com`.
+  Google receives the network address and the browser details of the visitor,
+  and its own cookies, also when the visitor does not use Google. Tell your
+  users in your privacy notice, or turn the button off.
+
+To show only **Continue with Google**, set this in `.env` and start the server
+again:
+
+```bash
+TIDYNOTEBOOK_GOOGLE_ACCOUNT_BUTTON=false
+```
+
+The pages then load nothing from Google until a person selects
+**Continue with Google**.
+
 ## Turn it off
 
 Remove `docker/compose.google.yaml` from `COMPOSE_FILE` and start the server
@@ -102,6 +147,9 @@ The sign-in page says why. The usual causes:
 | Google did not confirm this email address.          | The person confirms the address with Google, or signs in with the password.                        |
 | Google cannot sign in to it yet.                    | The account of the address exists, but its address is not confirmed. Use the password or the link. |
 | The sign-in with Google did not finish.             | Check that the redirect URI in Google matches `TIDYNOTEBOOK_ORIGIN` exactly, then try again.       |
+
+If the account button shows an error from Google, or no button, check that
+**Authorized JavaScript origins** holds `TIDYNOTEBOOK_ORIGIN` exactly.
 
 The server also stops at start when only one of the two values is set, or when
 the client ID does not end with `.apps.googleusercontent.com`. The log names
