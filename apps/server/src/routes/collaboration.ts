@@ -165,12 +165,7 @@ export function createCollaborationHandlers(
             actor,
             workspaceId,
             'read',
-            async (tx) =>
-              ok({
-                ...(await tx.members(after)),
-                collaborationEnabled: await tx.invitationEnabled(),
-                seats: (await tx.seatPreview([], false)).seats,
-              }),
+            async (tx) => ok(await tx.memberOverview(after)),
           ),
         ),
         true,

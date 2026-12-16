@@ -70,6 +70,7 @@ function storeWith(sessions: SessionRecord[]): WorkspaceAdminStore & {
         memberships: fail,
         preferences: fail,
         standing: fail,
+        overview: fail,
         savePreferences: fail,
         themes: fail,
         settings: fail,

@@ -17,6 +17,7 @@ import type {
   Actor,
   DocumentService,
   Result,
+  Role,
   TransactOptions,
   WorkspaceStore,
   WorkspaceTransaction,
@@ -28,13 +29,16 @@ import {
 } from '../archive-job-fence.ts';
 import {
   isPoolQueryFailure,
-  setQueryWorkload,
-  withWorkspaceLockAllowance,
+  openTransaction,
+  queryParts,
+  type OpeningPart,
 } from '../pool.ts';
+import type { OpeningRole } from './context.ts';
 import {
   assertUuid,
   isDatabaseUnavailable,
   operational,
+  uuidLiteral,
   WorkspaceUnavailableError,
 } from './errors.ts';
 
@@ -50,6 +54,7 @@ export type TransactionBuilder<Built> = (
   db: NodePgDatabase,
   actor: Actor,
   workspaceId: string,
+  openingRole: OpeningRole,
 ) => Built;
 
 export function workspaceStoreInTransaction(
@@ -74,8 +79,9 @@ export function workspaceStoreInTransaction(
  * Runs `run` inside one workspace transaction over a pooled connection.
  *
  * Uses a pool connection or borrows the caller's connection. Before running
- * the callback, it sets the transaction modes and actor identity, takes the
- * workspace lock for writes, and confirms the workspace row is visible.
+ * the callback, one message sets the transaction modes and actor identity,
+ * takes the workspace lock for writes, and confirms the workspace row is
+ * visible.
  * The transaction commits when the callback returns and rolls back on error.
  */
 export async function runTransaction<Built, T>(
@@ -105,61 +111,71 @@ export async function runTransaction<Built, T>(
   const execute = async (): Promise<T> => {
     const db = drizzle({ client });
     try {
-      await client.query('begin');
+      const account = uuidLiteral(actor.accountId, 'the actor account');
+      const scope = uuidLiteral(workspaceId, 'the workspace');
       // A snapshot capture reads the files and the high-water cursor from
       // one stable view, so concurrent commits land after its cursor.
-      if (options.isolation === 'repeatable-read') {
-        await client.query('set transaction isolation level repeatable read');
-      }
-      if (options.readOnly === true) {
-        await client.query('set transaction read only');
-      }
-      if (options.archiveFence)
-        await assertArchiveJobFence(
-          client,
-          actor.accountId,
-          options.archiveFence,
-        );
-      if (options.workload !== undefined)
-        await setQueryWorkload(client, options.workload);
+      const begin = [
+        'begin',
+        ...(options.isolation === 'repeatable-read'
+          ? ['isolation level repeatable read']
+          : []),
+        ...(options.readOnly === true ? ['read only'] : []),
+      ].join(' ');
       // The feed trigger marks the hints of this transaction, and the commit
       // below sends them after it, so saves of different workspaces do not
       // wait for each other at commit (record 0144).
-      if (options.readOnly === true) {
-        await client.query(
-          "select set_config('notesapp.account_id', $1, true), set_config($2, 'on', true)",
-          [actor.accountId, deferHintsSetting],
-        );
-      }
+      const parts: OpeningPart[] = [
+        ...(options.workload === undefined
+          ? []
+          : [{ workload: options.workload }]),
+        `select set_config('notesapp.account_id', ${account}, true),
+                set_config('${deferHintsSetting}', 'on', true)`,
+      ];
       // The workspace lock orders every write of one workspace, so the
       // commit ordered cursor cannot skip a transaction that commits late.
       // It is an advisory lock, not `SELECT ... FOR UPDATE`, because a
       // viewer holds no UPDATE right on the workspace row. A hash
       // collision between two workspaces costs extra serialization only.
-      if (options.readOnly !== true) {
-        await withWorkspaceLockAllowance(client, () =>
-          client.query(
-            // The one-row materialized context runs before the lock reads its
-            // row. Both settings stay transaction local, in the same order as
-            // before. The visibility read below still starts after the lock.
-            `with transaction_context as materialized (
-             select set_config('notesapp.account_id', $1, true),
-                    set_config($2, 'on', true)
-           )
-           select pg_advisory_xact_lock(hashtext($3::text)::bigint)
-           from transaction_context`,
-            [actor.accountId, deferHintsSetting, workspaceId],
-          ),
-        );
-      }
-      const seen = await client.query<{ id: string }>(
-        'select id from workspaces where id = $1',
-        [workspaceId],
+      if (options.readOnly !== true)
+        parts.push({
+          workspaceLock: `select pg_advisory_xact_lock(hashtext(${scope})::bigint)`,
+        });
+      // This read starts after the lock, so a membership change that held the
+      // lock before this transaction is visible here.
+      parts.push(
+        `select w.id, (select notesapp_member_role(m.workspace_id)
+                         from memberships m
+                        where m.workspace_id = w.id
+                          and m.account_id = ${account}) as role
+           from workspaces w where w.id = ${scope}`,
       );
-      if (seen.rowCount === 0) {
+      let opened: readonly pg.QueryResult[];
+      if (options.archiveFence) {
+        await client.query(begin);
+        await assertArchiveJobFence(
+          client,
+          actor.accountId,
+          options.archiveFence,
+        );
+        opened = await queryParts(client, parts);
+      } else {
+        opened = await openTransaction(client, begin, parts);
+      }
+      const seen: { readonly role: Role | null } | undefined =
+        opened.at(-1)?.rows[0];
+      if (seen === undefined) {
         throw new WorkspaceUnavailableError(workspaceId);
       }
-      const value = await run(build(client, db, actor, workspaceId));
+      let unread: Role | null | undefined = seen.role;
+      const openingRole: OpeningRole = {
+        take() {
+          const role = unread;
+          unread = undefined;
+          return role;
+        },
+      };
+      const value = await run(build(client, db, actor, workspaceId, openingRole));
       try {
         await commitWithHints(client);
       } catch (error) {

@@ -384,6 +384,7 @@ export {
 } from './files/read.ts';
 export type {
   SessionRecord,
+  AccountOverview,
   AccountOwnStanding,
   AccountSettings,
   AccountTransaction,
@@ -401,6 +402,7 @@ export type {
 } from './workspaces/ports.ts';
 export { startViews } from './workspaces/ports.ts';
 export {
+  readAccountOverview,
   readOwnStanding,
   appearanceChoices,
   createWorkspace,
@@ -778,6 +780,7 @@ export {
   type WorkspaceInvite,
   type WorkspaceInviteOutcome,
   type WorkspaceMember,
+  type WorkspaceSeats,
 } from './workspaces/collaboration.ts';
 export { createTask, type CreateTask } from './tasks/create.ts';
 export {

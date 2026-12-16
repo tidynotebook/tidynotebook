@@ -16,7 +16,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { openPool, poolSizes } from '../pool.ts';
+import { openPool, poolSizes, servingIdle } from '../pool.ts';
 import { databaseWorkloads } from '../database-workloads.ts';
 import type {
   Actor,
@@ -40,6 +40,7 @@ import {
   workspaceStoreInTransaction,
   type TransactionBuilder,
 } from './transaction.ts';
+import type { OpeningRole } from './context.ts';
 import { membershipRepository } from './membership-repository.ts';
 import { dailyNoteSettingsRepository } from './daily-note-settings-repository.ts';
 import { templateSettingsRepository } from './template-settings-repository.ts';
@@ -251,8 +252,16 @@ function createTransaction(
   workspaceId: string,
   documents: DocumentService,
   recordRevisionContributors: boolean,
+  openingRole: OpeningRole,
 ): WorkspaceTransaction {
-  const context = { client, db, actor, workspaceId, documents };
+  const context = {
+    client,
+    db,
+    actor,
+    workspaceId,
+    documents,
+    openingRole,
+  };
   return {
     tasks: () => ({
       ...taskReads(context),
@@ -287,7 +296,7 @@ export function workspaceTransactions(
         workspaceId,
         run,
         options,
-        (client, db, transactionActor, scope) =>
+        (client, db, transactionActor, scope, openingRole) =>
           createTransaction(
             client,
             db,
@@ -295,6 +304,7 @@ export function workspaceTransactions(
             scope,
             documents,
             recordRevisionContributors,
+            openingRole,
           ),
       );
     },
@@ -313,6 +323,7 @@ export function openWorkspaceStore(
     connectionString: databaseUrl,
     poolName: 'content',
     max: options.poolSize ?? poolSizes.content,
+    ...servingIdle,
     connectionTimeoutMillis:
       options.connectionTimeoutMs ?? defaultConnectionTimeoutMs,
     ...(options.statementTimeoutMs === undefined
@@ -324,6 +335,7 @@ export function openWorkspaceStore(
     usePoolTimeouts: true,
     poolName: 'readiness',
     max: poolSizes.readiness,
+    ...servingIdle,
     connectionTimeoutMillis: 400,
     statement_timeout: databaseWorkloads.readiness.statementTimeoutMs,
     lock_timeout: databaseWorkloads.readiness.lockTimeoutMs,
@@ -378,6 +390,7 @@ export function openWorkspaceStore(
         db,
         transactionActor,
         scope,
+        openingRole,
       ) => {
         const tx = createTransaction(
           client,
@@ -386,6 +399,7 @@ export function openWorkspaceStore(
           scope,
           documents,
           recordRevisionContributors,
+          openingRole,
         );
         const content = workspaceStoreInTransaction(
           documents,

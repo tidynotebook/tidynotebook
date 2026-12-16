@@ -155,6 +155,13 @@ export type WorkspacePage = {
   readonly next: WorkspaceBoundary | null;
 };
 
+/** What the account page of the application shows about its own account. */
+export type AccountOverview = {
+  readonly settings: AccountSettings;
+  readonly standing: AccountOwnStanding;
+  readonly consent: ConsentRecord | null;
+};
+
 /**
  * Reads and writes that belong to one account.
  *
@@ -190,6 +197,8 @@ export type AccountTransaction = {
    * owns use, and its limit (records 0109, 0112).
    */
   standing(): Promise<AccountOwnStanding>;
+  /** The settings, the standing and the consent, read in one round trip. */
+  overview(): Promise<AccountOverview>;
   /** Every session of the account that has not expired (record 0122). */
   sessions(): Promise<readonly SessionRecord[]>;
   /** Ends one session of the account. Answers `false` for no such session. */

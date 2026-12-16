@@ -142,6 +142,14 @@ export type CollaborationTransaction = {
     memberCount: number;
     nextAfterAccountId: string | null;
   }>;
+  /** One page of members, the invitation switch and the seats, in one read. */
+  memberOverview(after: string | null): Promise<{
+    members: WorkspaceMember[];
+    memberCount: number;
+    nextAfterAccountId: string | null;
+    collaborationEnabled: boolean;
+    seats: WorkspaceSeats | null;
+  }>;
   changeMember(
     accountId: string,
     role: InviteRole | null,

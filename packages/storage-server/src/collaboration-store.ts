@@ -7,6 +7,7 @@ import {
   type Role,
   type WorkspaceInvite,
   type WorkspaceMember,
+  type WorkspaceSeats,
 } from '@tidynotebook/core';
 import type pg from 'pg';
 
@@ -38,6 +39,35 @@ function storedRole(text: string): Role {
   if (role === undefined)
     throw new Error('The workspace contains an invalid role.');
   return role;
+}
+
+type SeatRow = {
+  member_limit: number | null;
+  members_used: number;
+  pending_invites: number;
+};
+
+function seatsOf(row: SeatRow): WorkspaceSeats | null {
+  return row.member_limit === null
+    ? null
+    : workspaceSeatUsage(
+        row.member_limit,
+        row.members_used,
+        row.pending_invites,
+      );
+}
+
+/** One page of the rows of `notesapp_workspace_member_page`. */
+function memberPageOf(rows: readonly MemberRow[]) {
+  const members = rows.slice(0, workspaceMemberPageSize).map(memberOf);
+  return {
+    members,
+    memberCount: Number(rows[0]?.member_count ?? 1),
+    nextAfterAccountId:
+      rows.length > workspaceMemberPageSize
+        ? (members.at(-1)?.accountId ?? null)
+        : null,
+  };
 }
 
 function inviteOf(row: InviteRow): WorkspaceInvite {
@@ -72,9 +102,17 @@ function memberOf(row: MemberRow): WorkspaceMember {
 export function collaborationTransaction(
   client: pg.PoolClient,
   workspaceId: string | null,
+  /** The role that the opening of the transaction read, for the first check. */
+  openingRole?: string | null,
 ): CollaborationTransaction {
+  let unread = openingRole;
   return {
     async role() {
+      if (unread !== undefined) {
+        const read = unread;
+        unread = undefined;
+        return read === null ? null : storedRole(read);
+      }
       const { rows } = await client.query<{ role: string | null }>(
         'select notesapp_member_role($1) as role',
         [workspaceId],
@@ -97,12 +135,9 @@ export function collaborationTransaction(
       return rows[0]?.enabled === true;
     },
     async seatPreview(emails, lock) {
-      const { rows } = await client.query<{
-        member_limit: number | null;
-        members_used: number;
-        pending_invites: number;
-        additional_places: number;
-      }>('select * from notesapp_workspace_seat_preview($1, $2, $3)', [
+      const { rows } = await client.query<
+        SeatRow & { additional_places: number }
+      >('select * from notesapp_workspace_seat_preview($1, $2, $3)', [
         workspaceId,
         emails,
         lock,
@@ -111,14 +146,7 @@ export function collaborationTransaction(
       if (row === undefined)
         throw new Error('The seat preview returned no row.');
       return {
-        seats:
-          row.member_limit === null
-            ? null
-            : workspaceSeatUsage(
-                row.member_limit,
-                row.members_used,
-                row.pending_invites,
-              ),
+        seats: seatsOf(row),
         additionalPlaces: row.additional_places,
       };
     },
@@ -190,14 +218,39 @@ export function collaborationTransaction(
          order by m.ordinality`,
         [workspaceId, after],
       );
-      const members = rows.slice(0, workspaceMemberPageSize).map(memberOf);
+      return memberPageOf(rows);
+    },
+    async memberOverview(after) {
+      // The limits give the planner the true size of the function scans. The
+      // default estimate of 1000 rows for each scan starts the JIT compiler.
+      const { rows } = await client.query<
+        { enabled: boolean } & SeatRow &
+          (MemberRow | { [Column in keyof MemberRow]: null })
+      >(
+        `select notesapp_workspace_invitation_enabled($1) as enabled,
+                seats.member_limit, seats.members_used, seats.pending_invites,
+                page.*
+           from (select * from notesapp_workspace_seat_preview($1, '{}', false)
+                  limit 1) seats
+           left join (
+             select m.*, clock.zone as task_zone
+               from notesapp_workspace_member_page($1, $2) with ordinality m
+               cross join lateral
+                 notesapp_task_clock($1, m.account_id, m.account_id) clock
+              limit $3
+           ) page on true
+          order by page.ordinality`,
+        [workspaceId, after, workspaceMemberPageSize + 1],
+      );
+      const row = rows[0];
+      if (row === undefined)
+        throw new Error('The seat preview returned no row.');
       return {
-        members,
-        memberCount: Number(rows[0]?.member_count ?? 1),
-        nextAfterAccountId:
-          rows.length > workspaceMemberPageSize
-            ? (members.at(-1)?.accountId ?? null)
-            : null,
+        ...memberPageOf(
+          rows.flatMap((member) => (member.account_id === null ? [] : [member])),
+        ),
+        collaborationEnabled: row.enabled === true,
+        seats: seatsOf(row),
       };
     },
     async member(accountId) {

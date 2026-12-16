@@ -37,6 +37,7 @@ import {
   openPool,
   poolSizes,
   restoreQueryWorkload,
+  servingIdle,
   setQueryDeadline,
   withSignalClient,
   setQueryWorkload,
@@ -451,6 +452,7 @@ export function openCoordination(
     connectionString: databaseUrl,
     poolName: 'coordination',
     max: options.poolSize ?? poolSizes.coordination,
+    ...servingIdle,
     connectionTimeoutMillis: defaultConnectionTimeoutMs,
   });
   const importLocks = openPool({

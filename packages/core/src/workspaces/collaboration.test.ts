@@ -25,6 +25,7 @@ function store(enabled: boolean): CollaborationStore {
         liveNoteAccess: unused,
         liveNote: unused,
         bindNoteClient: unused,
+        memberOverview: unused,
         members: unused,
         changeMember: unused,
         member: unused,
