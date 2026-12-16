@@ -13,12 +13,13 @@ import { confirmTaskAnswers, confirmTaskFeed } from './tasks.ts';
 import { applyServerWork, writeDocumentRow } from './documents.ts';
 import type { LocalStore, RemoteChange, ServerNote } from '@tidynotebook/sync';
 import { guard } from '../database.ts';
-import { validateAcceptedFile, validateCursor } from '../migrations.ts';
+import { validateAcceptedFile } from '../migrations.ts';
 import { createRemoteHeads, workspaceChangeFile } from './remote-heads.ts';
 import {
   bodyOfDigest,
   byteLength,
   forgetFileRows,
+  storedCursor,
   type HeadState,
   type LocalStoreContext,
 } from './shared.ts';
@@ -182,19 +183,9 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       syncVersion?: number,
     ): Promise<string | null> {
       return guard('reading the sync cursor', () =>
-        db.transaction('r', tables.cursors, async () => {
-          const stored: unknown = await tables.cursors.get([
-            serverOrigin,
-            accountId,
-            workspaceId,
-          ]);
-          if (stored === undefined) return null;
-          const value = validateCursor(stored);
-          return syncVersion === undefined ||
-            (value.syncVersion ?? 1) === syncVersion
-            ? value.cursor
-            : null;
-        }),
+        db.transaction('r', tables.cursors, () =>
+          storedCursor(ctx, accountId, workspaceId, syncVersion),
+        ),
       );
     },
 
@@ -215,10 +206,11 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       workspaceId: string,
       changes: readonly RemoteChange[],
       nextCursor: string,
+      fromCursor: string | null,
       syncVersion: number = syncProtocolVersion,
       taskAnswers = [],
       readStartedAt?: string,
-    ): Promise<void> {
+    ): Promise<boolean> {
       const partition = { serverOrigin, accountId, workspaceId };
       const taskRecords: TaskFeedRecord[] = [];
       const hasTasks = changes.some((change) => change.taskRecord);
@@ -249,6 +241,13 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               : []),
           ],
           async () => {
+            const stored = await storedCursor(
+              ctx,
+              accountId,
+              workspaceId,
+              syncVersion,
+            );
+            if (stored !== fromCursor) return null;
             for (const change of changes) {
               if (change.taskRecord) {
                 await applyTaskRecord(tables, partition, change.taskRecord);
@@ -399,6 +398,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
           },
         ),
       );
+      if (taskAnswersRemoved === null) return false;
       // A purge is announced for its file, because a screen of that file
       // closes on it. The files that took work are one change, of the file
       // when the page names one and of the workspace when it names more
@@ -431,6 +431,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
         )
       )
         publish({ accountId, workspaceId, fileId: null, kind: 'cursor' });
+      return true;
     },
 
     async forgetPurgedFiles(

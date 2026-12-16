@@ -14,7 +14,11 @@ import {
   replaceDocumentText,
   startDocument,
 } from '@tidynotebook/note-document';
-import type { LocalStore, SnapshotRevision } from '@tidynotebook/sync';
+import type {
+  LocalStore,
+  RemoteChange,
+  SnapshotRevision,
+} from '@tidynotebook/sync';
 import { openLocalStore } from './index.ts';
 
 const serverOrigin = 'https://notes.example.test';
@@ -90,15 +94,28 @@ async function fixture(t: TestContext) {
         reject(new Error(`The rows of ${table} did not answer.`));
       };
     });
-  return { store, run, scopes };
+  /** A second tab on the same database. */
+  const openSecond = async (): Promise<LocalStore> => {
+    const second = await openLocalStore(serverOrigin, {
+      indexedDB,
+      IDBKeyRange,
+    });
+    t.after(() => second.close());
+    return second;
+  };
+  return { store, run, scopes, openSecond };
 }
 
-const stage = (
+const stage = async (
   store: LocalStore,
   token: string,
   cursor: string,
   notes: readonly Note[],
-  options: { readonly owner?: string; readonly keepHeld?: boolean } = {},
+  options: {
+    readonly owner?: string;
+    readonly keepHeld?: boolean;
+    readonly base?: string;
+  } = {},
 ): Promise<readonly string[]> =>
   store.stageSnapshot(
     accountId,
@@ -106,6 +123,7 @@ const stage = (
     token,
     notes.map(revisionOf),
     cursor,
+    options.base ?? (await store.readCursor(accountId, workspaceId)),
     options.owner ?? 'engine-a',
     [],
     undefined,
@@ -352,11 +370,17 @@ await test('a page of the feed locks only the rows that it can change', async (t
   const { store, scopes } = await fixture(t);
   await firstSync(store, [a1, b1]);
   scopes.length = 0;
-  await store.applyRemoteChanges(accountId, workspaceId, [], '10');
+  await store.applyRemoteChanges(accountId, workspaceId, [], '10', '10');
   assert.deepEqual(scopes, [['cursors']]);
   scopes.length = 0;
   const membership = { file: null, purgedFileId: null };
-  await store.applyRemoteChanges(accountId, workspaceId, [membership], '11');
+  await store.applyRemoteChanges(
+    accountId,
+    workspaceId,
+    [membership],
+    '11',
+    '10',
+  );
   assert.deepEqual(scopes, [['cursors']]);
   await store.applyRemoteChanges(
     accountId,
@@ -372,6 +396,7 @@ await test('a page of the feed locks only the rows that it can change', async (t
       },
     ],
     '12',
+    '11',
   );
   assert.equal(await store.readCursor(accountId, workspaceId), '12');
   assert.deepEqual(
@@ -442,6 +467,7 @@ await test('a body that holds an unsent edit under the digest of the server is r
       },
     ],
     '20',
+    '10',
   );
   assert.deepEqual(await stage(store, 'token-2', '50', [a2, b1]), [
     revisionOf(a2),
@@ -465,7 +491,7 @@ await test('an older plan with every body stored cannot move the cursor back', a
   await firstSync(store, [a1]);
   await stage(store, 'token-old', '20', [a2], { owner: 'engine-b' });
   await fill(store, 'token-old', [a2]);
-  await store.applyRemoteChanges(accountId, workspaceId, [], '50');
+  await store.applyRemoteChanges(accountId, workspaceId, [], '50', '10');
   await assert.rejects(store.activateSnapshot('token-old'), {
     kind: 'aborted',
   });
@@ -479,4 +505,154 @@ await test('a server that came back from a backup with a lower cursor is taken',
   await fill(store, 'token-2', [a1, b1]);
   await store.activateSnapshot('token-2');
   assert.equal(await store.readCursor(accountId, workspaceId), '500');
+});
+
+await test('a cursor that moved while the pages arrived refuses the older plan', async (t) => {
+  const { store, openSecond } = await fixture(t);
+  await firstSync(store, [a1, b1]);
+  const second = await openSecond();
+  assert.ok(
+    await second.applyRemoteChanges(accountId, workspaceId, [], '50', '10'),
+  );
+  await assert.rejects(
+    stage(store, 'token-old', '20', [a1, b1], { base: '10' }),
+    { kind: 'aborted' },
+  );
+  assert.equal(await store.readCursor(accountId, workspaceId), '50');
+});
+
+await test('a plan that is later than the moved cursor keeps no rows and activates', async (t) => {
+  const { store, openSecond } = await fixture(t);
+  await firstSync(store, [a1, b1]);
+  const second = await openSecond();
+  await second.applyRemoteChanges(accountId, workspaceId, [], '15', '10');
+  assert.equal(
+    (await stage(store, 'token-2', '20', [a1, b1], { base: '10' })).length,
+    2,
+  );
+  await fill(store, 'token-2', [a1, b1]);
+  await store.activateSnapshot('token-2');
+  assert.equal(await store.readCursor(accountId, workspaceId), '20');
+});
+
+await test('a restored server whose snapshot another tab took first is not taken back', async (t) => {
+  const { store, openSecond } = await fixture(t);
+  await firstSync(store, [a2, b1], '900');
+  const second = await openSecond();
+  await stage(store, 'token-slow', '500', [a1, b1]);
+  await fill(store, 'token-slow', [a1, b1]);
+  await stage(second, 'token-fast', '500', [a1, b1], { owner: 'engine-b' });
+  await fill(second, 'token-fast', [a1, b1]);
+  await second.activateSnapshot('token-fast');
+  await second.applyRemoteChanges(accountId, workspaceId, [], '510', '500');
+  await assert.rejects(store.activateSnapshot('token-slow'), {
+    kind: 'aborted',
+  });
+  assert.equal(await store.readCursor(accountId, workspaceId), '510');
+});
+
+const acceptedA2 = async (): Promise<RemoteChange> => ({
+  purgedFileId: null,
+  file: {
+    fileId: 'file-a',
+    revisionId: revisionOf(a2),
+    path: 'a.md',
+    fileKind: 'note',
+    deleted: false,
+    digest: await contentDigest(textOf(a2)),
+    text: null,
+    document: { kind: 'document', bytes: startDocument(textOf(a2)), epoch: 1 },
+  },
+});
+
+await test('the rest of an old page cannot bring a purged note back', async (t) => {
+  const { store, run, openSecond } = await fixture(t);
+  await firstSync(store, [a1, b1]);
+  const second = await openSecond();
+  const membership = { file: null, purgedFileId: null };
+  assert.ok(
+    await store.applyRemoteChanges(
+      accountId,
+      workspaceId,
+      [membership],
+      '11',
+      '10',
+    ),
+  );
+  assert.ok(
+    await second.applyRemoteChanges(
+      accountId,
+      workspaceId,
+      [{ file: null, purgedFileId: 'file-a' }],
+      '20',
+      '11',
+    ),
+  );
+  assert.equal(
+    await store.applyRemoteChanges(
+      accountId,
+      workspaceId,
+      [await acceptedA2()],
+      '12',
+      '11',
+    ),
+    false,
+  );
+  assert.equal(await store.readCursor(accountId, workspaceId), '20');
+  assert.deepEqual(
+    (await store.listLocalFiles(accountId, workspaceId)).map(
+      (file) => file.fileId,
+    ),
+    ['file-b'],
+  );
+  const digest = await contentDigest(textOf(a2));
+  assert.equal(
+    await run('contents', (rows) =>
+      rows.get([serverOrigin, accountId, workspaceId, digest]),
+    ),
+    undefined,
+  );
+});
+
+await test('an empty page of an old read moves no cursor and no sync time', async (t) => {
+  const { store } = await fixture(t);
+  await firstSync(store, [a1]);
+  await store.applyRemoteChanges(accountId, workspaceId, [], '50', '10');
+  const currentAt = await store.readCurrentAt(accountId, workspaceId);
+  assert.equal(
+    await store.applyRemoteChanges(
+      accountId,
+      workspaceId,
+      [],
+      '10',
+      '10',
+      undefined,
+      [],
+      '2030-01-01T00:00:00.000Z',
+    ),
+    false,
+  );
+  assert.equal(await store.readCursor(accountId, workspaceId), '50');
+  assert.equal(await store.readCurrentAt(accountId, workspaceId), currentAt);
+});
+
+await test('a feed page needs the cursor of its own protocol version', async (t) => {
+  const { store } = await fixture(t);
+  const change = await acceptedA2();
+  const apply = (fromCursor: string | null, syncVersion?: number) =>
+    store.applyRemoteChanges(
+      accountId,
+      workspaceId,
+      [change],
+      '12',
+      fromCursor,
+      syncVersion,
+    );
+  assert.equal(await apply('10'), false, 'the device holds no cursor');
+  assert.deepEqual(await store.listLocalFiles(accountId, workspaceId), []);
+  await firstSync(store, [a1]);
+  assert.equal(await apply('10', 1), false, 'the cursor has another version');
+  assert.equal(await store.readCursor(accountId, workspaceId), '10');
+  assert.ok(await apply('10'));
+  assert.equal(await store.readCursor(accountId, workspaceId), '12');
 });

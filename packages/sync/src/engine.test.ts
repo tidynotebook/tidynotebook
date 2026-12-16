@@ -49,6 +49,7 @@ import {
   applyBatches,
   nextReadSize,
   pullNew,
+  pullPages,
   snapshotFetchConcurrency,
   type SnapshotNetwork,
 } from './snapshot.ts';
@@ -619,11 +620,19 @@ class FakeStore implements LocalStore {
     token: string,
     revisionIds: readonly string[],
     cursor: string,
+    baseCursor: string | null,
     _owner: string,
     _taskItems?: unknown,
     _syncVersion?: number,
     served?: readonly SnapshotFile[],
   ): Promise<readonly string[]> {
+    const stored = this.cursors.get(this.key(account, workspace)) ?? null;
+    if (
+      stored !== null &&
+      stored !== baseCursor &&
+      BigInt(stored) > BigInt(cursor)
+    )
+      return Promise.reject(new LocalStorageError('aborted', 'a later state'));
     this.servedCounts.push(served?.length ?? 0);
     // As the browser store does, an earlier plan of the workspace gives this
     // one the revisions it stored, and goes (record 0176).
@@ -701,19 +710,23 @@ class FakeStore implements LocalStore {
     workspace: string,
     changes: readonly RemoteChange[],
     nextCursor: string,
+    fromCursor: string | null,
     _syncVersion?: number,
     _taskAnswers?: unknown,
     readStartedAt?: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (this.applyFailure !== null) {
       const failure = this.applyFailure;
       this.applyFailure = null;
       return Promise.reject(failure);
     }
+    const key = this.key(account, workspace);
+    if ((this.cursors.get(key) ?? null) !== fromCursor)
+      return Promise.resolve(false);
     this.applied.push({ changes, nextCursor });
     this.readStarts.push(readStartedAt);
-    this.cursors.set(this.key(account, workspace), nextCursor);
-    return Promise.resolve();
+    this.cursors.set(key, nextCursor);
+    return Promise.resolve(true);
   }
 
   forgetPurgedFiles(
@@ -1907,6 +1920,109 @@ await test('a refused snapshot goes on from the cursor that another engine store
   assert.equal(outcome, 'done');
   assert.equal(starts.length, 1);
   assert.equal(await store.readCursor(accountId, workspaceId), '20');
+});
+
+await test('a snapshot that started before a later cursor is refused at its staging', async () => {
+  const store = new FakeStore();
+  const key = `${accountId}/${workspaceId}`;
+  const starts: string[] = [];
+  const asked: string[] = [];
+  const ops = oneNoteSnapshot(starts);
+  const outcome = await pullNew(
+    store,
+    accountId,
+    workspaceId,
+    {
+      ...ops,
+      page: (...args) => {
+        store.cursors.set(key, '20');
+        return ops.page(...args);
+      },
+      changes: (cursor, signal, limit) => {
+        asked.push(cursor);
+        return ops.changes(cursor, signal, limit);
+      },
+    },
+    testContext([], []),
+  );
+  assert.equal(outcome, 'done');
+  assert.equal(starts.length, 1);
+  assert.equal(store.staged.size, 0);
+  assert.deepEqual(asked, ['20']);
+  assert.equal(store.cursors.get(key), '20');
+});
+
+await test('a restored server with a lower cursor gives its snapshot to the device', async () => {
+  const store = new FakeStore();
+  const key = `${accountId}/${workspaceId}`;
+  store.cursors.set(key, '900');
+  const starts: string[] = [];
+  const ops = oneNoteSnapshot(starts);
+  const outcome = await pullNew(
+    store,
+    accountId,
+    workspaceId,
+    {
+      ...ops,
+      changes: (cursor, signal, limit) =>
+        cursor === '900'
+          ? Promise.resolve({
+              ok: false as const,
+              problem: { status: 410, code: 'cursor_expired', fileIds: [] },
+            })
+          : ops.changes(cursor, signal, limit),
+    },
+    testContext([], []),
+  );
+  assert.equal(outcome, 'done');
+  assert.equal(starts.length, 1);
+  assert.equal(store.cursors.get(key), '9');
+});
+
+await test('an old page stops where another engine moved the cursor', async () => {
+  const store = new FakeStore();
+  const key = `${accountId}/${workspaceId}`;
+  store.cursors.set(key, '3');
+  const apply = store.applyRemoteChanges.bind(store);
+  store.applyRemoteChanges = async (...args) => {
+    const written = await apply(...args);
+    if (store.cursors.get(key) === '103') store.cursors.set(key, '400');
+    return written;
+  };
+  const asked: string[] = [];
+  const notices: SyncNotice[] = [];
+  const read = await pullPages(
+    store,
+    accountId,
+    workspaceId,
+    stubOperations({
+      changes: (cursor) => {
+        asked.push(cursor);
+        return Promise.resolve({
+          ok: true as const,
+          value:
+            cursor === '3'
+              ? {
+                  changes: Array.from({ length: 250 }, (_, index) => ({
+                    file: null,
+                    purgedFileId: `file-${String(index)}`,
+                    cursor: String(index + 4),
+                  })),
+                  nextCursor: '253',
+                }
+              : { changes: [], nextCursor: cursor },
+        });
+      },
+    }),
+    testContext(notices, []),
+  );
+  assert.deepEqual(read, { outcome: 'done', more: false });
+  assert.deepEqual(asked, ['3', '400']);
+  assert.deepEqual(
+    store.applied.map((part) => part.nextCursor),
+    ['103', '400'],
+  );
+  assert.deepEqual(notices, [{ kind: 'changes-applied', count: 100 }]);
 });
 
 await test('a moved save that the server accepted settles without a send', async () => {

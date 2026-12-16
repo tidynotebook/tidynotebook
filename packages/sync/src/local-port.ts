@@ -450,7 +450,7 @@ export type StagedSnapshot = {
    * revisions of a plan that never activated (record 0176).
    */
   readonly owner?: string | null | undefined;
-  /** The stored cursor at the staging, or `null` when there was none. */
+  /** The stored cursor before the server made the snapshot, or `null`. */
   readonly baseCursor?: string | null | undefined;
   /**
    * The files of the plan that the device held at the staging, so no body of
@@ -1413,6 +1413,12 @@ export type LocalStore = {
    * it, stays. The answer names the revisions that still need a read (record
    * 0176).
    *
+   * `baseCursor` is the stored cursor that the caller read before it asked the
+   * server for the snapshot. The plan rejects with an `aborted` failure, here
+   * and at its activation, when another engine moved the stored cursor past
+   * the plan since then. A cursor that did not move can be later than the
+   * plan, because a server can come back from a backup.
+   *
    * `served` names the files of the plan that may keep the rows of the device.
    * A file whose rows already are what the download would write needs no read.
    * Without `served` the answer names every revision that is not staged.
@@ -1423,6 +1429,7 @@ export type LocalStore = {
     token: string,
     revisionIds: readonly string[],
     cursor: string,
+    baseCursor: string | null,
     owner: string,
     taskItems?: readonly FrozenTaskItem[],
     syncVersion?: number,
@@ -1491,12 +1498,18 @@ export type LocalStore = {
    * head.
    * Records without a file only advance the cursor. The whole batch and the
    * cursor commit in one transaction.
+   *
+   * `fromCursor` is the stored cursor that the changes follow. When the store
+   * holds another one, or none of this protocol version, another engine moved
+   * on: nothing is written and the answer is `false`. The caller then reads
+   * on from the stored cursor.
    */
   applyRemoteChanges(
     accountId: string,
     workspaceId: string,
     changes: readonly RemoteChange[],
     nextCursor: string,
+    fromCursor: string | null,
     syncVersion?: number,
     taskAnswers?: readonly import('./task-queue.ts').TaskQueueEntry[],
     /**
@@ -1504,7 +1517,7 @@ export type LocalStore = {
      * current as of that time, not as of its arrival (record 0265).
      */
     readStartedAt?: string,
-  ): Promise<void>;
+  ): Promise<boolean>;
 
   /**
    * Forgets every local trace of files that the server purged.

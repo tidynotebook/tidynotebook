@@ -20,7 +20,11 @@
  */
 import { contentDigest } from '@tidynotebook/core';
 import { readDocumentText } from '@tidynotebook/note-document';
-import type { HeldFile, SnapshotFile } from '@tidynotebook/sync';
+import {
+  LocalStorageError,
+  type HeldFile,
+  type SnapshotFile,
+} from '@tidynotebook/sync';
 import {
   guard,
   partitionRange,
@@ -30,11 +34,10 @@ import {
 import {
   validateAcceptedFile,
   validateContent,
-  validateCursor,
   validateDocument,
   validateReceipt,
 } from '../migrations.ts';
-import type { LocalStoreContext } from './shared.ts';
+import { storedCursor, type LocalStoreContext } from './shared.ts';
 
 /** One part of each key of one partition. */
 function keyParts(
@@ -50,23 +53,24 @@ function keyParts(
 }
 
 /**
- * The stored cursor of one partition, or `null` when the device holds none
- * of this protocol version. The caller opens the transaction.
+ * Refuses a plan when another engine stored a later state since the server
+ * made the snapshot. A cursor that did not move can be later than the plan
+ * when the server came back from a backup, and the device then follows it.
  */
-export async function storedCursor(
-  ctx: LocalStoreContext,
-  accountId: string,
-  workspaceId: string,
-  syncVersion: number,
-): Promise<string | null> {
-  const stored: unknown = await ctx.tables.cursors.get([
-    ctx.serverOrigin,
-    accountId,
-    workspaceId,
-  ]);
-  if (stored === undefined) return null;
-  const { cursor, syncVersion: version = 1 } = validateCursor(stored);
-  return version === syncVersion ? cursor : null;
+export function refuseOlderPlan(
+  stored: string | null,
+  baseCursor: string | null | undefined,
+  planCursor: string,
+): void {
+  if (
+    stored !== null &&
+    stored !== baseCursor &&
+    BigInt(stored) > BigInt(planCursor)
+  )
+    throw new LocalStorageError(
+      'aborted',
+      'the device holds a later state than this snapshot',
+    );
 }
 
 /** What tells, by key alone, whether the rows of a file are complete. */

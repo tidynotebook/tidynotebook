@@ -25,11 +25,12 @@ import { createRemoteHeads, workspaceChangeFile } from './remote-heads.ts';
 import {
   bodyOfDigest,
   forgetFileRows,
+  storedCursor,
   type HeadState,
   type LocalStoreContext,
 } from './shared.ts';
 import { storeSnapshotRevisions } from './snapshot-content.ts';
-import { stillHeldFiles, storedCursor } from './snapshot-held.ts';
+import { refuseOlderPlan, stillHeldFiles } from './snapshot-held.ts';
 import { clearSpentStaging, stageSnapshot } from './snapshot-stage.ts';
 import { replaceTaskMirror } from './task-mirror.ts';
 import { confirmTaskAnswers } from './tasks.ts';
@@ -103,18 +104,7 @@ export function createSnapshotDownload(
               workspaceId,
               plan.syncVersion ?? 1,
             );
-            // Another engine brought later work since this plan was staged.
-            // An unmoved cursor can be later than the plan when the server
-            // came back from a backup, and the device then follows the server.
-            if (
-              cursor !== null &&
-              cursor !== plan.baseCursor &&
-              BigInt(cursor) > BigInt(plan.cursor)
-            )
-              throw new LocalStorageError(
-                'aborted',
-                'the device holds a later state than this snapshot',
-              );
+            refuseOlderPlan(cursor, plan.baseCursor, plan.cursor);
             const stored: unknown[] = await tables.snapshotItems
               .where('[serverOrigin+accountId+workspaceId+token]')
               .equals([serverOrigin, accountId, workspaceId, token])

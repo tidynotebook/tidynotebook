@@ -8,8 +8,8 @@ import {
   type Tables,
 } from '../database.ts';
 import { validateSnapshot, validateSnapshotItem } from '../migrations.ts';
-import type { LocalStoreContext } from './shared.ts';
-import { findHeldFiles, storedCursor } from './snapshot-held.ts';
+import { storedCursor, type LocalStoreContext } from './shared.ts';
+import { findHeldFiles, refuseOlderPlan } from './snapshot-held.ts';
 import { stageTaskItems } from './task-mirror.ts';
 
 /**
@@ -93,6 +93,7 @@ export async function stageSnapshot(
   token: string,
   revisionIds: readonly string[],
   cursor: string,
+  baseCursor: string | null,
   owner: string,
   taskItems: readonly FrozenTaskItem[] = [],
   syncVersion: number = syncProtocolVersion,
@@ -117,13 +118,17 @@ export async function stageSnapshot(
         tables.stagedTasks,
       ],
       async (): Promise<readonly string[]> => {
-        const baseCursor = await storedCursor(
+        const stored = await storedCursor(
           ctx,
           accountId,
           workspaceId,
           syncVersion,
         );
-        const heldFiles = baseCursor === found.cursor ? found.files : [];
+        refuseOlderPlan(stored, baseCursor, cursor);
+        const heldFiles =
+          stored === baseCursor && found.cursor === baseCursor
+            ? found.files
+            : [];
         const held = new Set(heldFiles.map(({ revisionId }) => revisionId));
         const range = partitionRange(serverOrigin, accountId, workspaceId);
         // A revision is immutable, so a body that an earlier staging of

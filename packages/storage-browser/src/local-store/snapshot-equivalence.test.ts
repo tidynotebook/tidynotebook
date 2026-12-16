@@ -331,6 +331,7 @@ async function takeSnapshot(
       token,
       files.map((file) => file.revisionId),
       String(server.cursor),
+      await store.readCursor(accountId, workspaceId),
       'engine-a',
       [],
       undefined,
@@ -413,17 +414,21 @@ async function save(
   return entry;
 }
 
-const apply = (
+async function apply(
   store: LocalStore,
-  server: ServerModel,
   changes: readonly RemoteChange[],
-): Promise<void> =>
-  store.applyRemoteChanges(
-    accountId,
-    workspaceId,
-    changes,
-    String(server.cursor),
+  cursor: number,
+): Promise<void> {
+  assert.ok(
+    await store.applyRemoteChanges(
+      accountId,
+      workspaceId,
+      changes,
+      String(cursor),
+      await store.readCursor(accountId, workspaceId),
+    ),
   );
+}
 
 const untouched = [
   'plain-1',
@@ -475,20 +480,24 @@ async function livedHistory(t: TestContext) {
     reason: 'save_refused',
   });
   await typeInto(store, 'typed-and-edited', `local\n${textOf('x')}`);
-  await apply(store, server, [
-    await server.accept('edited-by-feed', { text: '# Edited\n' }),
-    await server.accept('moved-by-feed', { path: 'moved.md' }),
-    await server.accept('trashed-by-feed', { deleted: true }),
-    await server.accept('typed-and-edited', {
-      text: `${textOf('typed-and-edited')}remote\n`,
-    }),
-  ]);
+  await apply(
+    store,
+    [
+      await server.accept('edited-by-feed', { text: '# Edited\n' }),
+      await server.accept('moved-by-feed', { path: 'moved.md' }),
+      await server.accept('trashed-by-feed', { deleted: true }),
+      await server.accept('typed-and-edited', {
+        text: `${textOf('typed-and-edited')}remote\n`,
+      }),
+    ],
+    server.cursor,
+  );
 
   const saved = await server.acceptSave(
     await save(store, 'saved', '# Saved\n'),
   );
   await store.acknowledge(accountId, saved.result);
-  await apply(store, server, [saved.change]);
+  await apply(store, [saved.change], server.cursor);
 
   // Another device writes first, so the answer is late and names merged work.
   const late = await save(
@@ -500,7 +509,7 @@ async function livedHistory(t: TestContext) {
     text: `${textOf('late-answer')}theirs\n`,
   });
   const lateAnswer = await server.acceptSave(late);
-  await apply(store, server, [before, lateAnswer.change]);
+  await apply(store, [before, lateAnswer.change], server.cursor);
   await store.acknowledge(accountId, lateAnswer.result);
 
   const merged = await save(
@@ -598,11 +607,10 @@ await test('a feed page of another tab during the download refuses the held file
   const files = server.served();
   await assert.rejects(
     takeSnapshot(device.store, server, 'token-next', files, () =>
-      device.store.applyRemoteChanges(
-        accountId,
-        workspaceId,
+      apply(
+        device.store,
         [{ file: null, purgedFileId: null }],
-        String(server.cursor - 1),
+        server.cursor - 1,
       ),
     ),
     { kind: 'aborted' },
