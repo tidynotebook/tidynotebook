@@ -38,7 +38,13 @@ import {
 
 export type RequestSlot = 'params' | 'query' | 'headers' | 'body';
 
-const ajv = new Ajv2020({ allErrors: false, strict: true });
+/**
+ * Ajv by default runs an optimizer over the code of each validator. Over the
+ * whole contract that pass takes about a quarter of the load of this module,
+ * and V8 runs the code at the same speed without it.
+ */
+const code = { optimize: false };
+const ajv = new Ajv2020({ allErrors: false, strict: true, code });
 // Ajv formats ships CommonJS. Node binds a default import to `module.exports`,
 // so the plugin function is reached through its `default` member.
 ajvFormats.default(ajv);
@@ -60,6 +66,7 @@ const ajvQuery = new Ajv2020({
   allErrors: false,
   strict: true,
   coerceTypes: true,
+  code,
 });
 ajvFormats.default(ajvQuery);
 ajvQuery.addSchema(sharedDefinitions);

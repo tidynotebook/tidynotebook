@@ -101,6 +101,70 @@ const sharedModule =
 /** The module that `index.html` loads, which keeps the `main` chunk. */
 const entryModule = '/src/main.tsx';
 
+/** Matches the modules of the application itself, not of a package. */
+const applicationModule = /[\\/]apps[\\/]web[\\/]src[\\/]/;
+
+/** The module that each page of a workspace loads first. */
+const shellModule = 'src/shell/shell.tsx';
+
+/**
+ * The pages that open without the shell. A module that one of them imports
+ * stays out of the `frame` chunk, so a sign-in does not load the workspace.
+ */
+const pagesWithoutShell = [
+  'src/features/accounts/accounts.tsx',
+  'src/features/accounts/invitation.tsx',
+  'src/features/accounts/join-workspace.tsx',
+  'src/features/accounts/password-reset.tsx',
+  'src/features/accounts/portal.tsx',
+  'src/features/accounts/sign-up.tsx',
+  'src/features/oauth/oauth-pages.tsx',
+  'src/shell/not-found.tsx',
+];
+
+/** The module graph that a chunk group reads. */
+type ModuleGraph = {
+  getModuleInfo: (
+    id: string,
+  ) => { readonly importedIds: readonly string[] } | null;
+};
+
+/**
+ * Names the chunk of the application modules that the shell always loads.
+ *
+ * The automatic split writes many of them as small files of their own, because
+ * a lazy page imports each one as well. A workspace page loads all of them
+ * with the shell, so one file costs it no more code, and one file compresses
+ * better than many small ones. The shell keeps its own chunk, because
+ * `tools/performance/first-route.ts` finds it by name.
+ */
+function frameChunk(
+  directory: string,
+): (id: string, graph: ModuleGraph) => string | null {
+  let frame: ReadonlySet<string> | undefined;
+  const reached = (
+    pages: readonly string[],
+    graph: ModuleGraph,
+  ): Set<string> => {
+    const modules = new Set(pages.map((page) => resolve(directory, page)));
+    for (const id of modules)
+      for (const imported of graph.getModuleInfo(id)?.importedIds ?? [])
+        if (applicationModule.test(imported) && startModule.test(imported))
+          modules.add(imported);
+    return modules;
+  };
+  return (id, graph) => {
+    if (frame === undefined) {
+      const modules = reached([shellModule], graph);
+      modules.delete(resolve(directory, shellModule));
+      for (const module of reached(pagesWithoutShell, graph))
+        modules.delete(module);
+      frame = modules;
+    }
+    return frame.has(id) ? 'frame' : null;
+  };
+}
+
 /** The built location of the diagram frame, matching the development path. */
 const framePath = 'src/diagram/frame.html';
 
@@ -552,6 +616,10 @@ export default defineConfig(({ command }) => ({
               name: 'start',
               tags: ['$initial'],
               test: (id) => startModule.test(id) && !id.endsWith(entryModule),
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: frameChunk(import.meta.dirname),
               includeDependenciesRecursively: false,
             },
           ],
