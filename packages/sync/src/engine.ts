@@ -228,6 +228,8 @@ export type EngineOptions = {
    * lengthens it while a notice set is accepted. `pollIntervalMs` by default.
    */
   readonly interval?: () => number;
+  /** Hears each return to the page. A request that died meanwhile ends soon. */
+  readonly watchReturn?: SyncContext['watchReturn'];
 };
 
 /** Whether this tab may send now, and what the end of a run gives back. */
@@ -327,6 +329,7 @@ export function createSyncEngine(
           id: newId,
           announce: report,
           watchResponse: observeResponseProgress,
+          watchReturn: options.watchReturn,
         },
         (attempt) => operations.verifySession(attempt),
       );
@@ -546,6 +549,7 @@ export function createSyncEngine(
             id: newId,
             announce: report,
             watchResponse: observeResponseProgress,
+            watchReturn: options.watchReturn,
           };
           // The session and the protocol are read at the same time, which
           // saves one round trip before a save (record 0176). Nothing is

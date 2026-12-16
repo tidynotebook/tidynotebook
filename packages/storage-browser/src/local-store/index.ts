@@ -52,6 +52,9 @@ type FallbackBus = {
 /** In-process invalidation buses used when browser messaging is unavailable. */
 const fallbackBuses = new Map<string, FallbackBus>();
 
+/** The wait before another try to open a connection that the browser closed. */
+const reopenRetryMs = 2000;
+
 /** What `openLocalStore` accepts. */
 export type LocalStoreOptions = {
   /** The IndexedDB factory. Node tests inject `fake-indexeddb`. */
@@ -153,11 +156,46 @@ export async function openLocalStore(
     throw error;
   }
 
-  // Dexie closes the connection on cached page exit. This store opens it explicitly.
-  const reopen = (event: PageTransitionEvent): void => {
-    if (event.persisted && !db.isOpen()) void db.open().catch(() => {});
+  // Dexie closes the connection on cached page exit, and a browser can close
+  // it while the page is in the background. Without a connection the tab also
+  // loses the sender lease, so it would send nothing until a reload. A newer
+  // version of the database in another tab closes it for good.
+  let finished = false;
+  let opening = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const reopenAfter = (ms: number): void => {
+    clearTimeout(timer);
+    timer = setTimeout(reopen, ms);
   };
+  const reopen = (): void => {
+    if (
+      finished ||
+      opening ||
+      db.isOpen() ||
+      globalThis.document?.visibilityState === 'hidden'
+    )
+      return;
+    clearTimeout(timer);
+    opening = true;
+    db.open().then(
+      () => {
+        opening = false;
+      },
+      () => {
+        opening = false;
+        reopenAfter(reopenRetryMs);
+      },
+    );
+  };
+  db.on('versionchange', () => {
+    finished = true;
+  });
+  // Dexie also reports a failed open as a close.
+  db.on('close', () => {
+    if (!finished && !opening) reopenAfter(0);
+  });
   globalThis.addEventListener?.('pageshow', reopen);
+  globalThis.document?.addEventListener('visibilitychange', reopen);
 
   const ctx: LocalStoreContext = {
     serverOrigin,
@@ -238,7 +276,10 @@ export async function openLocalStore(
     ...createLegacySlice(ctx),
 
     close(): Promise<void> {
+      finished = true;
+      clearTimeout(timer);
       globalThis.removeEventListener?.('pageshow', reopen);
+      globalThis.document?.removeEventListener('visibilitychange', reopen);
       closeMessaging();
       db.close();
       return Promise.resolve();

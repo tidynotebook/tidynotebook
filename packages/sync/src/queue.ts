@@ -161,6 +161,8 @@ export type SyncContext = {
     signal: AbortSignal,
     received: () => void,
   ) => () => void;
+  /** Hears each return to the page, and answers the function that stops it. */
+  readonly watchReturn?: ((returned: () => void) => () => void) | undefined;
   readonly sleep: (ms: number, signal: AbortSignal) => Promise<void>;
   readonly random: () => number;
   readonly id: () => string;
@@ -253,6 +255,15 @@ export const maxAttempts = 4;
 export const requestIdleTimeoutMs = 120_000;
 
 /**
+ * The longest wait for the next response data after a return to the page.
+ *
+ * A phone can end the connection of a suspended page without an error, and
+ * the request then never answers. A request that still lives gets its usual
+ * bound back with its next chunk.
+ */
+export const returnedRequestTimeoutMs = 10_000;
+
+/**
  * One bounded exponential backoff delay with jitter.
  *
  * `attempt` counts the failures so far, starting at zero. The delay doubles
@@ -299,12 +310,16 @@ async function requestWithinBound<T>(
   };
   let active = true;
   let timer = setTimeout(timeout, requestIdleTimeoutMs);
-  const received = (): void => {
+  const waitFor = (ms: number): void => {
     if (!active) return;
     clearTimeout(timer);
-    timer = setTimeout(timeout, requestIdleTimeoutMs);
+    timer = setTimeout(timeout, ms);
+  };
+  const received = (): void => {
+    waitFor(requestIdleTimeoutMs);
   };
   let unwatch: (() => void) | undefined;
+  let unwatchReturn: (() => void) | undefined;
   let onAbort: () => void = () => {};
   const ended = new Promise<never>((_resolve, reject) => {
     onAbort = (): void => {
@@ -314,11 +329,15 @@ async function requestWithinBound<T>(
   });
   try {
     unwatch = ctx.watchResponse?.(attempt.signal, received);
+    unwatchReturn = ctx.watchReturn?.(() => {
+      waitFor(returnedRequestTimeoutMs);
+    });
     return await Promise.race([run(attempt.signal), ended]);
   } finally {
     active = false;
     clearTimeout(timer);
     unwatch?.();
+    unwatchReturn?.();
     signal.removeEventListener('abort', cancel);
     attempt.signal.removeEventListener('abort', onAbort);
   }

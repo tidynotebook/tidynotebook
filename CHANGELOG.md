@@ -5,6 +5,13 @@ All notable changes to this project are recorded here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- The page syncs again when you return to it from another application. Before, a phone could close the local database of the page in the background. The page then sent nothing and showed no new tasks or notes until you loaded it again. ([PR 1057](https://github.com/tidynotebook/tidynotebook/pull/1057))
+- A request that lost its connection in the background now ends 10 seconds after you return, and the page sends it again. Before, the page could wait for two minutes. ([PR 1057](https://github.com/tidynotebook/tidynotebook/pull/1057))
+
 ## 0.38.34 - 2026-12-16
 
 ### Fixed

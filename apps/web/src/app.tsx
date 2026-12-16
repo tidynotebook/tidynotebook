@@ -68,6 +68,7 @@ import {
   isImportedFamilyId,
 } from './lib/imported-themes.ts';
 import { createFocusPass } from './lib/focus-pass.ts';
+import { onPageReturn } from './lib/page-return.ts';
 import {
   checkEnded,
   checkNoticeDelayMs,
@@ -1336,6 +1337,7 @@ export function useWorkspaceSync(
       ownerId: syncSession.ownerId,
       lease: notices.gate,
       interval: notices.interval,
+      watchReturn: onPageReturn,
     });
     const requestSync = (): void => {
       engine.requestSync();
@@ -1643,6 +1645,7 @@ export function useBackgroundSync(
         ownerId: syncSession.ownerId,
         lease: notices.gate,
         interval: notices.interval,
+        watchReturn: onPageReturn,
       });
       const unregisterWake = notices.register(workspaceId, () => {
         engine.requestSync();

@@ -1,6 +1,7 @@
 import { listTasks } from '@tidynotebook/api-client';
 import type { Task } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
+import { onPageReturn } from '../../lib/page-return.ts';
 
 const pageSize = 500;
 const retryMs = 5000;
@@ -44,7 +45,9 @@ function loadFirstTasks(
     if (change.accountId === accountId && change.kind === 'reset')
       cleared = true;
   });
-  const answer = readOpenTasks(workspaceId)
+  const request = new AbortController();
+  const stopWatching = onPageReturn(() => request.abort());
+  const answer = readOpenTasks(workspaceId, request.signal)
     .then(async (tasks) => {
       if (tasks === null || cleared || callers.every((c) => c.aborted))
         return false;
@@ -54,6 +57,7 @@ function loadFirstTasks(
     .catch(() => false)
     .finally(() => {
       unsubscribe();
+      stopWatching();
       reads.delete(key);
     });
   reads.set(key, { answer, callers });
@@ -63,7 +67,8 @@ function loadFirstTasks(
 /**
  * Loads the open tasks until `signal` aborts: once now, again after a failure,
  * and again when the page or the connection returns, because the first sync
- * brings no change of another device before it ends.
+ * brings no change of another device before it ends. A read that runs during a
+ * return starts again at once.
  */
 export function keepLoadingFirstTasks(
   store: FirstTaskStore,
@@ -75,29 +80,44 @@ export function keepLoadingFirstTasks(
   if (signal.aborted) return;
   let timer: number | undefined;
   let waiting = false;
+  let returned = false;
   const load = () => {
     if (waiting || signal.aborted) return;
     waiting = true;
+    returned = false;
     window.clearTimeout(timer);
     void loadFirstTasks(store, accountId, workspaceId, signal).then(
       (loaded) => {
         waiting = false;
         if (signal.aborted) return;
+        if (!loaded && returned) {
+          load();
+          return;
+        }
         setUnreached(!loaded);
         if (!loaded) timer = window.setTimeout(load, retryMs);
       },
     );
   };
-  window.addEventListener('online', load, { signal });
-  window.addEventListener('focus', load, { signal });
-  signal.addEventListener('abort', () => window.clearTimeout(timer), {
-    once: true,
+  const stopWatching = onPageReturn(() => {
+    returned = true;
+    load();
   });
+  window.addEventListener('focus', load, { signal });
+  signal.addEventListener(
+    'abort',
+    () => {
+      window.clearTimeout(timer);
+      stopWatching();
+    },
+    { once: true },
+  );
   load();
 }
 
 async function readOpenTasks(
   workspaceId: string,
+  signal: AbortSignal,
 ): Promise<readonly Task[] | null> {
   const tasks: Task[] = [];
   let cursor: string | null = null;
@@ -109,7 +129,7 @@ async function readOpenTasks(
         limit: pageSize,
         ...(cursor === null ? {} : { cursor }),
       },
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
     });
     if (!answer.data) return null;
     tasks.push(...answer.data.tasks);
