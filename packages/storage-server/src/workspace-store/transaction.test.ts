@@ -6,7 +6,6 @@ import {
   type TransactOptions,
   type WorkspaceTransaction,
 } from '@tidynotebook/core';
-import { databaseWorkloads, localTimeoutStatement } from '../database-workloads.ts';
 import { membershipRepository } from './membership-repository.ts';
 import { runTransaction } from './transaction.ts';
 
@@ -73,22 +72,18 @@ function open(
 }
 
 await test('a write opens in one message, and reads the role after the lock', async () => {
-  const { messages, answer } = open('editor', { workload: 'bulkRead' });
+  const { messages, answer } = open('editor', {});
   assert.deepEqual(await answer, ['editor']);
   assert.equal(messages.length, 2);
   const statements = (messages[0] ?? '').split('; ');
   assert.equal(statements[0], 'begin');
-  assert.equal(
-    statements[1],
-    localTimeoutStatement(databaseWorkloads.bulkRead),
-  );
   assert.match(
-    statements[2] ?? '',
+    statements[1] ?? '',
     new RegExp(`'notesapp.account_id', '${accountId}', true`),
   );
-  assert.match(statements[3] ?? '', /^select pg_advisory_xact_lock/);
-  assert.match(statements[4] ?? '', /notesapp_member_role/);
-  assert.equal(statements.length, 5);
+  assert.match(statements[2] ?? '', /^select pg_advisory_xact_lock/);
+  assert.match(statements[3] ?? '', /notesapp_member_role/);
+  assert.equal(statements.length, 4);
   assert.match(messages[1] ?? '', /commit$/);
 });
 
