@@ -17,11 +17,18 @@ import {
 } from './note-metrics.ts';
 
 const longNoteThreshold = 64 * 1024;
+/**
+ * A word count parses the whole note. A slow phone parses about 5 KB in the
+ * 50 ms of a long task, so a longer count leaves the editor thread.
+ */
+const longCountThreshold = 8 * 1024;
 
 type Source = string | { readonly length: number; toString(): string };
 type Job = { readonly source: Source; readonly outline: boolean };
 type Result = Job & { readonly metrics: NoteMetrics };
 type LongNoteMetrics = {
+  /** Whether the worker also reads the headings. */
+  readonly long: boolean;
   readonly metrics?: NoteMetrics | undefined;
   readonly current: boolean;
 };
@@ -39,9 +46,12 @@ export function useSelectedWordCount(): number | null | undefined {
 
 function useLongMetrics(
   source: Source | null,
-  outline: boolean,
+  markdown: boolean,
+  threshold: number,
 ): LongNoteMetrics | null {
-  const large = source !== null && source.length >= longNoteThreshold;
+  const large = source !== null && source.length >= threshold;
+  const long = source !== null && source.length >= longNoteThreshold;
+  const outline = long && markdown;
   const post = useRef<(job: Job) => void>(() => {});
   const [result, setResult] = useState<Result | null>(null);
 
@@ -119,8 +129,8 @@ function useLongMetrics(
   const current = result?.source === source && result.outline === outline;
   const metrics = result?.metrics;
   return useMemo(
-    () => (large ? { metrics, current } : null),
-    [large, metrics, current],
+    () => (large ? { long, metrics, current } : null),
+    [large, long, metrics, current],
   );
 }
 
@@ -134,10 +144,10 @@ export function LongNoteMetricsScope({
 }): ReactNode {
   const { view } = useActiveNote();
   const source = view?.state.doc ?? initialText;
-  const outline = view === null || markdownGrammarOn(view.state);
-  const metrics = useLongMetrics(source, outline);
+  const markdown = view === null || markdownGrammarOn(view.state);
+  const metrics = useLongMetrics(source, markdown, longCountThreshold);
   const selection = useSelectedNoteText();
-  const selectedMetrics = useLongMetrics(selection, false);
+  const selectedMetrics = useLongMetrics(selection, false, longNoteThreshold);
   const selectionCount = useMemo(() => {
     if (selection === null) return undefined;
     if (selectedMetrics === null) return wordCount(selection);

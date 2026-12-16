@@ -9,15 +9,23 @@
  *
  * This hook makes the instant a value of the screen. It reads the clock on a
  * fixed step, so every row that depends on it follows, and it reads the clock
- * again as soon as the tab comes back to the screen, because a browser slows
- * or stops a timer in a tab that nobody looks at. A screen therefore never
- * shows a phrase that the time it was away made false.
+ * again as soon as the tab comes back to the screen, because a hidden tab
+ * draws nothing for anybody. A screen therefore never shows a phrase that the
+ * time it was away made false.
  */
 import { useEffect, useState } from 'react';
 import { relativeTimeStepMs } from '../lib/relative-time.ts';
 
-/** The current instant, as a screen that states a relative time reads it. */
-export function useNow(stepMs: number = relativeTimeStepMs): number {
+/**
+ * The current instant, as a screen that states a relative time reads it.
+ *
+ * `whileHidden` keeps the step in a hidden tab, for work that a person sees
+ * outside the page, such as the badge of an installed application.
+ */
+export function useNow(
+  stepMs: number = relativeTimeStepMs,
+  whileHidden = false,
+): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const read = (): void => {
@@ -26,13 +34,13 @@ export function useNow(stepMs: number = relativeTimeStepMs): number {
     const onVisible = (): void => {
       if (document.visibilityState === 'visible') read();
     };
-    const step = window.setInterval(read, stepMs);
+    const step = window.setInterval(whileHidden ? read : onVisible, stepMs);
     document.addEventListener('visibilitychange', onVisible);
     read();
     return () => {
       window.clearInterval(step);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [stepMs]);
+  }, [stepMs, whileHidden]);
   return now;
 }

@@ -71,7 +71,11 @@ const startLibrary = /[\\/]node_modules[\\/][^?]*\.[cm]?js$/;
 /** The module that `index.html` loads, which keeps the `main` chunk. */
 const entryModule = '/src/main.tsx';
 
-/** Matches the modules of the application itself, not of a package. */
+/**
+ * Matches the modules of the application itself. The graph also names modules
+ * that a package index exports and that no code uses, so a chunk that follows
+ * the packages loads the editor with the frame.
+ */
 const applicationModule = /[\\/]apps[\\/]web[\\/]src[\\/]/;
 
 /** The module that each page of a workspace loads first. */
@@ -79,7 +83,7 @@ const shellModule = 'src/shell/shell.tsx';
 
 /**
  * The pages that open without the shell. A module that one of them imports
- * stays out of the `frame` chunk, so a sign-in does not load the workspace.
+ * goes to the `frame-shared` chunk, so a sign-in does not load the workspace.
  */
 const pagesWithoutShell = [
   'src/features/accounts/accounts.tsx',
@@ -112,6 +116,7 @@ function frameChunk(
   directory: string,
 ): (id: string, graph: ModuleGraph) => string | null {
   let frame: ReadonlySet<string> | undefined;
+  let shared: ReadonlySet<string> = new Set();
   const reached = (
     pages: readonly string[],
     graph: ModuleGraph,
@@ -125,13 +130,11 @@ function frameChunk(
   };
   return (id, graph) => {
     if (frame === undefined) {
-      const modules = reached([shellModule], graph);
-      modules.delete(resolve(directory, shellModule));
-      for (const module of reached(pagesWithoutShell, graph))
-        modules.delete(module);
-      frame = modules;
+      frame = reached([shellModule], graph);
+      shared = reached(pagesWithoutShell, graph);
     }
-    return frame.has(id) ? 'frame' : null;
+    if (!frame.has(id) || id === resolve(directory, shellModule)) return null;
+    return shared.has(id) ? 'frame-shared' : 'frame';
   };
 }
 

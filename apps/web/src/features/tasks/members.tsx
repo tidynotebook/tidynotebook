@@ -2,7 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
-  useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -10,6 +10,7 @@ import { listWorkspaceMembers } from '@tidynotebook/api-client';
 import type { Task } from '@tidynotebook/core';
 import type { TaskDirectoryMember } from '@tidynotebook/sync';
 import { useLocalStore, useSession, useWorkspace } from '../../app.tsx';
+import { workspaceRefreshMs } from '../../lib/workspace-refresh.ts';
 
 type Directory = ReadonlyMap<string, readonly TaskDirectoryMember[]>;
 const empty: Directory = new Map();
@@ -27,44 +28,42 @@ export function TaskMembersProvider({
     { state } = useWorkspace();
   const accountId = account?.accountId;
   const scope = account?.preferences.tasks?.allWorkspaces;
-  const spaces = useMemo(
-    () =>
-      state.status === 'ready'
-        ? state.workspaces.filter(
-            (space) => scope || space.workspaceId === workspaceId,
-          )
-        : [],
-    [state, scope, workspaceId],
-  );
-  const key = JSON.stringify([
-    accountId,
-    spaces.map((space) => space.workspaceId),
-  ]);
+  const revision = state.status === 'ready' ? state.revision : 0;
+  const spaces =
+    state.status === 'ready'
+      ? state.workspaces
+          .map((space) => space.workspaceId)
+          .filter((id) => scope || id === workspaceId)
+          .join(' ')
+      : '';
+  const key = `${accountId ?? ''} ${spaces}`;
+  const readAt = useRef(0);
   const [current, setCurrent] = useState<{
     key: string;
     members: Directory;
   } | null>(null);
   useEffect(() => {
-    if (!store || !accountId || !spaces.length) return;
+    if (!store || !accountId || !spaces) return;
     const cache = store,
       user = accountId;
     const controller = new AbortController();
     let generation = 0;
     async function load() {
       const pass = ++generation;
+      readAt.current = Date.now();
       const active = () => !controller.signal.aborted && generation === pass;
       await Promise.all(
-        spaces.map(async (space) => {
-          const id = space.workspaceId;
+        spaces.split(' ').map(async (id) => {
           function publish(members: readonly TaskDirectoryMember[]) {
             if (active())
-              setCurrent((prev) => ({
-                key,
-                members: new Map(prev?.key === key ? prev.members : empty).set(
-                  id,
-                  members,
-                ),
-              }));
+              setCurrent((prev) => {
+                const known = prev?.key === key ? prev.members : empty;
+                // The same people keep the directory, so no task is read again.
+                return prev?.key === key &&
+                  JSON.stringify(known.get(id)) === JSON.stringify(members)
+                  ? prev
+                  : { key, members: new Map(known).set(id, members) };
+              });
           }
           publish(await cache.tasks.readMembers(user, id));
           const members: TaskDirectoryMember[] = [];
@@ -100,14 +99,17 @@ export function TaskMembersProvider({
       void load().catch(() => {});
     };
     refresh();
-    window.addEventListener('online', refresh);
-    window.addEventListener('focus', refresh);
+    // Each new workspace list starts this effect again. Old members on a
+    // return mean that such a list is on its way.
+    const onFocus = () => {
+      if (Date.now() - readAt.current < workspaceRefreshMs) refresh();
+    };
+    window.addEventListener('focus', onFocus);
     return () => {
       controller.abort();
-      window.removeEventListener('online', refresh);
-      window.removeEventListener('focus', refresh);
+      window.removeEventListener('focus', onFocus);
     };
-  }, [store, accountId, key, spaces]);
+  }, [store, accountId, key, spaces, revision]);
   return (
     <TaskMembers.Provider
       value={current?.key === key ? current.members : empty}

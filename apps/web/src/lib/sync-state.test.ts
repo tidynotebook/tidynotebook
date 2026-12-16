@@ -102,11 +102,12 @@ await test('every notice that changes the queue reads the queue', () => {
 });
 
 await test('a recovered connection rechecks the account without polling it on every change', () => {
-  assert.equal(noticeRechecksAccount({ kind: 'account-locked' }), true);
-  assert.equal(noticeRechecksAccount({ kind: 'connected' }), true);
+  assert.equal(noticeRechecksAccount({ kind: 'account-locked' }, true), true);
+  assert.equal(noticeRechecksAccount({ kind: 'connected' }, false), true);
+  assert.equal(noticeRechecksAccount({ kind: 'connected' }, true), false);
   for (const notice of notices) {
     if (notice.kind !== 'connected')
-      assert.equal(noticeRechecksAccount(notice), false);
+      assert.equal(noticeRechecksAccount(notice, false), false);
   }
 });
 

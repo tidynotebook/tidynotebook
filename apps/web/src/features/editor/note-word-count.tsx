@@ -25,7 +25,16 @@ export function NoteWordCount({
     [view, revision, initialText, long],
   );
   const count = selected === undefined ? total : selected;
-  if (count === undefined) return null;
+  // The worker answers after the first draw. The empty row holds its place, so
+  // the outline below does not move.
+  if (count === undefined)
+    return menu ? null : (
+      <DisclosureRow>
+        <p className="text-secondary" aria-hidden="true">
+          {'\u00a0'}
+        </p>
+      </DisclosureRow>
+    );
   const line = (
     <p className="text-secondary text-muted" data-note-word-count="">
       {count === null

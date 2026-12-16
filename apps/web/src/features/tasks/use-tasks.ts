@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Task, TaskCompletion } from '@tidynotebook/core';
 import { useSession, useLocalStore, useWorkspaceRole } from '../../app.tsx';
 import { deadlineZone, useTaskDirectory } from './members.tsx';
+import { keepLoadingFirstTasks } from './first-tasks.ts';
 import { tasksWithPending, unappliedTaskChecks } from './pending.ts';
 
 function keepUnchanged<T extends { readonly id: string }>(
@@ -105,24 +106,13 @@ export function useTasks(workspaceId: string) {
   useEffect(() => {
     if (!unsynced || !store || !accountId) return;
     const controller = new AbortController();
-    const start = () => {
-      if (controller.signal.aborted) return;
-      import('./first-tasks.ts')
-        .then((m) =>
-          m.keepLoadingFirstTasks(
-            store,
-            accountId,
-            workspaceId,
-            controller.signal,
-            setUnreached,
-          ),
-        )
-        .catch(() => {
-          setUnreached(true);
-          setTimeout(start, 5000);
-        });
-    };
-    start();
+    keepLoadingFirstTasks(
+      store,
+      accountId,
+      workspaceId,
+      controller.signal,
+      setUnreached,
+    );
     return () => controller.abort();
   }, [unsynced, store, accountId, workspaceId]);
   return {
