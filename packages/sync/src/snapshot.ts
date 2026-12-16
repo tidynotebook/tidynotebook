@@ -493,6 +493,12 @@ async function fullSnapshot(
  *
  * Each part moves the cursor in its own short transaction, so a page that
  * closes keeps the parts that it applied and reads on after the last one.
+ *
+ * One page can contain a note deletion and its later permanent deletion. The
+ * purge removes the deletion revision before this device can fetch it, so the
+ * earlier records of that file are left out and the purge stands for them. No
+ * part ends between them: its cursor would pass a deletion that the device
+ * did not apply.
  */
 export function applyBatches(
   changes: readonly RemoteChange[],
@@ -501,20 +507,35 @@ export function applyBatches(
   readonly changes: readonly RemoteChange[];
   readonly cursor: string;
 }[] {
+  const purgedAt = new Map<string, number>();
+  for (const [index, { purgedFileId }] of changes.entries())
+    if (purgedFileId !== null) purgedAt.set(purgedFileId, index);
+  const kept = (start: number, end?: number): readonly RemoteChange[] =>
+    changes
+      .slice(start, end)
+      .filter(({ file }) => file === null || !purgedAt.has(file.fileId));
   const parts: { changes: readonly RemoteChange[]; cursor: string }[] = [];
   let start = 0;
-  for (let end = applyBatchSize; end < changes.length; end += 1) {
-    const cursor = changes[end - 1]?.cursor;
+  let purgeToReach = -1;
+  for (let end = 1; end < changes.length; end += 1) {
+    const last = changes[end - 1];
+    if (last?.file)
+      purgeToReach = Math.max(
+        purgeToReach,
+        purgedAt.get(last.file.fileId) ?? -1,
+      );
+    const cursor = last?.cursor;
     if (
       end - start < applyBatchSize ||
+      end <= purgeToReach ||
       cursor === undefined ||
       cursor === changes[end]?.cursor
     )
       continue;
-    parts.push({ changes: changes.slice(start, end), cursor });
+    parts.push({ changes: kept(start, end), cursor });
     start = end;
   }
-  parts.push({ changes: changes.slice(start), cursor: nextCursor });
+  parts.push({ changes: kept(start), cursor: nextCursor });
   return parts;
 }
 
@@ -556,29 +577,9 @@ async function fetchAndApply(
       performance.now() - askedAt,
       syncMaxLimit,
     );
-  const files: RemoteChange[] = [];
-  // One page can contain a note deletion and its later permanent deletion.
-  // The purge removes the deletion revision before this device can fetch it.
-  // Skip every earlier revision for that file and apply the final purge.
-  const purgedFileIds = new Set(
-    fed.value.changes.flatMap((change) =>
-      change.purgedFileId === null ? [] : [change.purgedFileId],
-    ),
-  );
-  for (const change of fed.value.changes) {
-    const pointer = change.file;
-    if (pointer === null) {
-      // A purge carries no revision to read: the revisions are gone. The
-      // record therefore travels on its own, so the local cache learns to
-      // forget the file instead of only moving the cursor past it.
-      files.push(change);
-      continue;
-    }
-    if (purgedFileIds.has(pointer.fileId)) continue;
-    files.push(change);
-  }
+  const parts = applyBatches(fed.value.changes, fed.value.nextCursor);
   try {
-    for (const part of applyBatches(files, fed.value.nextCursor))
+    for (const part of parts)
       await local.applyRemoteChanges(
         accountId,
         workspaceId,
@@ -596,9 +597,11 @@ async function fetchAndApply(
       throw new SnapshotRestartNeeded('document-gap');
     throw error;
   }
-  const fileCount = files.filter(
-    (change) => change.file !== null || change.purgedFileId !== null,
-  ).length;
+  const fileCount = parts
+    .flatMap((part) => part.changes)
+    .filter(
+      (change) => change.file !== null || change.purgedFileId !== null,
+    ).length;
   if (fileCount > 0)
     ctx.announce({ kind: 'changes-applied', count: fileCount });
   // A page that held a record, a membership record too, can have a successor.

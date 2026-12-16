@@ -3836,3 +3836,40 @@ await test('a page is applied in parts that each end with a whole commit', () =>
   }));
   assert.equal(applyBatches(unnamed, '300').length, 1);
 });
+
+await test('a purge and the records that it replaces stay in one part', () => {
+  const membership = (index: number): RemoteChange => ({
+    file: null,
+    purgedFileId: null,
+    cursor: String(index),
+  });
+  const changes = Array.from({ length: 400 }, (_, index) =>
+    membership(index + 1),
+  );
+  changes[50] = {
+    file: {
+      fileId: 'file-a',
+      revisionId: 'rev-deleted',
+      path: 'notes/file-a.md',
+      fileKind: 'note',
+      deleted: true,
+      digest: 'digest-deleted',
+      document: null,
+      text: null,
+    },
+    purgedFileId: null,
+    cursor: '51',
+  };
+  changes[249] = { file: null, purgedFileId: 'file-a', cursor: '250' };
+  const parts = applyBatches(changes, '400');
+  assert.deepEqual(
+    parts.map((part) => part.cursor),
+    ['250', '350', '400'],
+    'no cursor passes the deletion before the purge is applied',
+  );
+  assert.equal(parts[0]?.changes.length, 249);
+  assert.ok(parts[0].changes.some((change) => change.purgedFileId !== null));
+  assert.ok(
+    parts.every((part) => part.changes.every(({ file }) => file === null)),
+  );
+});
