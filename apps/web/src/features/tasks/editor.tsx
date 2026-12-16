@@ -45,7 +45,7 @@ import {
 import { useTaskDirectory } from './members.tsx';
 import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser, localDateOrder } from './parser.ts';
-import { TaskTitleField } from './title-field.tsx';
+import { taskTextFieldClassName, TaskTitleField } from './title-field.tsx';
 import { writableRepeat, type newTaskDestination } from './input.ts';
 import {
   editsChangedField,
@@ -592,7 +592,7 @@ function TaskEditor({
             />
           </span>
         )}
-        <Stack gap={0.5} className="min-w-0 flex-1">
+        <Stack gap={{ fine: 3, coarse: 0 }} className="min-w-0 flex-1">
           <TaskTitleField
             id={existing ? 'task-edit-title' : 'task-title'}
             field={titleField}
@@ -604,16 +604,20 @@ function TaskEditor({
             autoFocus={existing?.focusTitle ?? true}
             readOnly={saving}
           />
-          <textarea
-            rows={1}
-            aria-label="Description"
-            placeholder="Description"
-            enterKeyHint="done"
-            value={description}
-            readOnly={saving}
-            className={inlineTextAreaClassName('description')}
-            onChange={(event) => setDescription(event.currentTarget.value)}
-          />
+          <div
+            className={`${taskTextFieldClassName} ${taskRowEditClassNames.description}`}
+          >
+            <textarea
+              rows={1}
+              aria-label="Description"
+              placeholder="Description"
+              enterKeyHint="done"
+              value={description}
+              readOnly={saving}
+              className={inlineTextAreaClassName('description')}
+              onChange={(event) => setDescription(event.currentTarget.value)}
+            />
+          </div>
           {ambiguous && !hideChoices && (
             <Stack gap={1}>
               <span role="status">Choose a member</span>
@@ -679,7 +683,7 @@ function TaskEditor({
           ref={observeHorizontalScrollEdges}
           role="group"
           aria-label="Task options"
-          gap={1}
+          gap={2}
           padX={existing ? undefined : 2}
           className={`${controlStripClassName()} ${existing ? taskRowEditClassNames.optionStrip : ''} min-w-0 max-md:overscroll-x-contain max-md:scroll-px-2 max-md:*:shrink-0 md:flex-wrap md:overflow-visible`}
         >
@@ -715,7 +719,9 @@ function TaskEditor({
             </Menu>
           )}
           {existing?.openPanel && (
-            <TaskPanelMarks task={existing.task} open={existing.openPanel} />
+            <Inline gap={4} padX={1}>
+              <TaskPanelMarks task={existing.task} open={existing.openPanel} />
+            </Inline>
           )}
         </Inline>
       </div>

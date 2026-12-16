@@ -9,6 +9,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- A thin line grows below the name or the description of a task when you click it, in the editor and in the new task form, so you see which field you edit. ([PR 1060](https://github.com/tidynotebook/tidynotebook/pull/1060))
+- The name, the description, the priority, the deadline and the other fields of the task editor have even spaces between them, on a phone and on a desktop. ([PR 1060](https://github.com/tidynotebook/tidynotebook/pull/1060))
 - The editor of a task in the list has the buttons **Save** and **Cancel**, on a phone also beside **More details**. **Save** and Enter write all changes at once. **Cancel** and Escape discard them. Before, the editor had no button to save: it saved after a pause, when a field lost the focus, when you chose a value, and on Escape. A click outside the editor now closes it only when nothing changed. ([PR 1060](https://github.com/tidynotebook/tidynotebook/pull/1060))
 
 ### Fixed

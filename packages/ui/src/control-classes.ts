@@ -37,6 +37,13 @@ export const focusOutline = 'focus-visible:focus-outline';
  */
 export const focusOutlineInset = 'focus-visible:focus-outline-inset';
 
+/**
+ * A short property, such as P2, keeps a full touch target. The target grows to
+ * the left of the mark, so the properties of a row stay evenly apart.
+ */
+const propertyTarget =
+  'relative coarse:before:absolute coarse:before:inset-y-0 coarse:before:end-0 coarse:before:min-w-touch-target';
+
 const forcedSelection =
   'forced-colors:outline-1 forced-colors:-outline-offset-1 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:-outline-offset-2';
 
@@ -234,7 +241,7 @@ export function buttonClassName(
       ? 'min-w-0 px-2 py-field-block text-center coarse:py-touch-row'
       : field
         ? `${textPadding} py-1 coarse:py-touch-row`
-        : `${compactSize ? 'h-compact-control' : 'h-control'} ${textPadding} coarse:h-touch-target coarse:min-w-touch-target`;
+        : `${compactSize ? 'h-compact-control' : 'h-control'} ${textPadding} coarse:h-touch-target ${property ? propertyTarget : 'coarse:min-w-touch-target'}`;
   return [
     `ui-button inline-flex shrink-0 cursor-pointer items-center ${field ? 'min-w-0 max-w-full justify-start text-left' : 'justify-center'} ${property ? 'min-w-0 max-w-full gap-1 text-secondary' : field ? 'gap-2 text-body' : 'gap-2 text-label'} ${field ? '' : 'whitespace-nowrap'} rounded-md no-underline ${transitionSurface} ${compact ? 'focus-visible:outline-none' : field || options.iconOnly ? focusOutlineInset : focusOutline} disabled:cursor-not-allowed`,
     variantClass,
@@ -648,7 +655,9 @@ export const taskRowEditClassNames = {
   text: 'px-2 narrow-coarse:px-3 py-list-row coarse:py-0',
   check: 'flex shrink-0 self-start coarse:py-touch-row',
   options: 'narrow-coarse:ps-1',
-  optionStrip: 'ps-8 pe-2',
+  optionStrip: 'ps-8 pe-2 coarse:py-0',
+  // The touch target goes over the lower padding of the name.
+  description: 'coarse:-mt-2',
 } as const;
 
 export const taskPropertyRowClassName = '-ms-1';
