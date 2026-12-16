@@ -12,6 +12,7 @@ import type { LocalStoreContext } from './shared.ts';
 import type { TaskPartition } from './task-mirror.ts';
 
 const partitionIndex = '[serverOrigin+accountId+workspaceId]';
+const openList = 'open';
 
 function queuedTasks(tables: Tables, partition: TaskPartition) {
   const { serverOrigin, accountId, workspaceId } = partition;
@@ -216,6 +217,49 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
         ),
       );
     },
+    async cacheOpenTasks(accountId, workspaceId, tasks) {
+      const key: [string, string, string] = [
+        serverOrigin,
+        accountId,
+        workspaceId,
+      ];
+      const written = await guard('caching the open tasks', () =>
+        db.transaction(
+          'rw',
+          tables.tasks,
+          tables.taskLists,
+          tables.cursors,
+          async () => {
+            if ((await tables.cursors.get(key))?.syncVersion === 2)
+              return false;
+            if (tasks.some((task) => task.workspaceId !== workspaceId))
+              throw new LocalStorageError(
+                'corrupt',
+                'A task belongs to another workspace.',
+              );
+            await tables.tasks.where(partitionIndex).equals(key).delete();
+            await tables.tasks.bulkPut(
+              tasks.map((task) => ({
+                serverOrigin,
+                accountId,
+                workspaceId,
+                task,
+              })),
+            );
+            await tables.taskLists.put({
+              serverOrigin,
+              accountId,
+              workspaceId,
+              list: openList,
+              ids: tasks.map((task) => task.id),
+            });
+            return true;
+          },
+        ),
+      );
+      if (written)
+        ctx.publish({ accountId, workspaceId, fileId: null, kind: 'task' });
+    },
     list(accountId, workspaceId) {
       return guard('reading queued task commands', () =>
         queuedTasks(tables, { serverOrigin, accountId, workspaceId }).sortBy(
@@ -243,8 +287,21 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
             tables.completions,
             tables.taskLists,
             tables.taskQueue,
+            tables.cursors,
           ],
           async () => {
+            const partition = [serverOrigin, accountId, workspaceId] as const;
+            const synced =
+              (await tables.cursors.get([...partition]))?.syncVersion === 2;
+            const opened =
+              synced ||
+              (await tables.taskLists.get([...partition, openList])) !==
+                undefined;
+            const source: 'none' | 'open' | 'synced' = synced
+              ? 'synced'
+              : opened
+                ? 'open'
+                : 'none';
             const mirror = list
               ? {
                   tasks: await readList(accountId, workspaceId, list),
@@ -256,7 +313,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
               accountId,
               workspaceId,
             }).sortBy('sequence');
-            return { ...mirror, queue };
+            return { ...mirror, queue, source };
           },
         ),
       );

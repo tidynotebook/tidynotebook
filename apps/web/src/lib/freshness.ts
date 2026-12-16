@@ -20,9 +20,14 @@ export type Freshness =
   | { readonly kind: 'checking' }
   /**
    * A check cannot run now. `currentAt` is when the device last held every
-   * change of the server, or `null` when it never did.
+   * change of the server, or `null` when the first sync has not finished.
+   * `syncing` states that the check still runs after its time.
    */
-  | { readonly kind: 'stale'; readonly currentAt: string | null };
+  | {
+      readonly kind: 'stale';
+      readonly currentAt: string | null;
+      readonly syncing: boolean;
+    };
 
 export const currentFreshness: Freshness = { kind: 'current' };
 
@@ -92,8 +97,9 @@ export function freshnessOf(input: {
     checkEnded(input.checkingSince, input.currentAt)
   )
     return currentFreshness;
-  if (input.timedOut === true || !input.online || checkBlocked(input.state))
-    return { kind: 'stale', currentAt: input.currentAt };
+  const syncing = input.online && !checkBlocked(input.state);
+  if (input.timedOut === true || !syncing)
+    return { kind: 'stale', currentAt: input.currentAt, syncing };
   return { kind: 'checking' };
 }
 
@@ -113,9 +119,8 @@ export function freshnessLine(
 ): string | null {
   if (freshness.kind === 'current') return null;
   if (freshness.kind === 'checking') return 'Updating';
-  return freshness.currentAt === null || ago === ''
-    ? 'Not updated'
-    : `Updated ${ago}`;
+  if (freshness.currentAt !== null && ago !== '') return `Updated ${ago}`;
+  return freshness.syncing ? 'Still syncing' : 'Not synced yet';
 }
 
 /**

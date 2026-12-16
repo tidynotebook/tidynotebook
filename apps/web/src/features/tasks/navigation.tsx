@@ -81,7 +81,7 @@ function TaskNavigationRow({
     to = '/w/' + workspaceId + '/tasks/' + id;
   const selected = pathname === to;
   const count =
-    id === 'completed'
+    id === 'completed' || view.loading
       ? null
       : rowsForList(
           id,

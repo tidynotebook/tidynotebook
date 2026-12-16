@@ -165,6 +165,7 @@ function TaskListPage(props: TaskListProps) {
         workspaceId={props.workspaceId}
         recent={view.completions}
         loading={view.loading || view.failed}
+        unsynced={view.unsynced}
       >
         {(history) => (
           <TaskListContent {...props} view={view} history={history} />
@@ -984,8 +985,12 @@ function TaskListContent({
           ))}
         </Suspense>
       )}
-      {view.loading && (
-        <LoadingState shape="list" rows={4} label="Loading tasks" />
+      {view.unreached ? (
+        <Notice message="The server did not answer. Your tasks show when it does." />
+      ) : (
+        view.loading && (
+          <LoadingState shape="list" rows={4} label="Loading tasks" />
+        )
       )}
       {shownGroups.length > 0 && (
         <Stack

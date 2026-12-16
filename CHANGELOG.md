@@ -5,6 +5,13 @@ All notable changes to this project are recorded here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- The tasks show at once on a device that opens a workspace for the first time. Before, the tasks waited until the device had stored every note. On a slow connection the list stayed empty and said **Nothing left for today**, and a page that closed before the end started again on the next visit. The page now reads the open tasks with one request when it opens, and says that it loads until they arrive. ([PR NUM](URL))
+- The header says **Still syncing** while the first sync of a device runs, and **Not synced yet** when the device cannot reach the server. Before, both said **Not updated**. ([PR NUM](URL))
+
 ## 0.38.33 - 2026-12-16
 
 ### Fixed
