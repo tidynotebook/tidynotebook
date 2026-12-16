@@ -1060,6 +1060,13 @@ function TaskListContent({
                                 current === rowKey ? null : current,
                               )
                             }
+                            complete={(latest, row) =>
+                              void actions.current.complete(
+                                latest,
+                                undefined,
+                                row,
+                              )
+                            }
                             task={task}
                             taskZone={view.zoneOf(task)}
                             drafts={rowDraft}

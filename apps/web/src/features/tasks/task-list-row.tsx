@@ -23,7 +23,7 @@ export type RowActions = {
   complete(
     task: Task,
     completion: TaskCompletion | undefined,
-    trigger: HTMLElement,
+    trigger: HTMLElement | undefined,
   ): Promise<boolean>;
   /** Selects the task. */
   select(task: Task, row: HTMLElement): void;

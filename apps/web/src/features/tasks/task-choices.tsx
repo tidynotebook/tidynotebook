@@ -84,7 +84,7 @@ export function TaskChoices({
   row,
   setPriority,
   setAssignee,
-  children,
+  afterPriority,
 }: {
   priority: Priority;
   assignee: string | null;
@@ -93,7 +93,7 @@ export function TaskChoices({
   row?: boolean;
   setPriority: (value: Priority) => void;
   setAssignee: (value: string) => void;
-  children?: ReactNode;
+  afterPriority?: ReactNode;
 }) {
   const priorityMenu = (
     <Menu
@@ -134,9 +134,9 @@ export function TaskChoices({
   ) : (
     <>
       {priorityMenu}
+      {afterPriority}
       <Inline gap={1} wrap className="min-w-0 max-w-full">
         {assigneeMenu}
-        {children}
       </Inline>
     </>
   );

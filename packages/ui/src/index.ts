@@ -103,7 +103,7 @@ export {
   taskCheckTargetClassName,
   taskMarkClassName,
   taskRowActionsClassName,
-  taskRowEditInset,
+  taskRowEditClassNames,
   taskRowEndClassName,
   taskPropertyRowClassName,
   taskTitleMatchClasses,
