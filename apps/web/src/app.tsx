@@ -1817,6 +1817,10 @@ export function AppProviders({
   const [workspaceGeneration, setWorkspaceGeneration] = useState(0);
   // Each load of the session asks for its list at the same time.
   const earlyList = useRef(initialWorkspaces);
+  useEffect(() => {
+    // The answer belongs to the session that ended.
+    if (session.status === 'signed-out') earlyList.current = null;
+  }, [session.status]);
   const {
     state: workspaceState,
     remember: rememberWorkspace,
