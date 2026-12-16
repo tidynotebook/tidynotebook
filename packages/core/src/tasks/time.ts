@@ -2,8 +2,16 @@ import { parseCalendarDate } from '../dates/calendar.ts';
 
 export type TaskDue = { readonly date: string; readonly time?: string };
 
-function zoneClock(zone: string) {
-  return new Intl.DateTimeFormat('en-GB', {
+// The formatter costs far more to build than to use, and a task list reads the
+// clock for each task. The bound holds the memory of a server, which reads the
+// zone names of many accounts.
+const clocks = new Map<string, Intl.DateTimeFormat>();
+const maxClocks = 64;
+
+function zoneClock(zone: string): Intl.DateTimeFormat {
+  const known = clocks.get(zone);
+  if (known !== undefined) return known;
+  const clock = new Intl.DateTimeFormat('en-GB', {
     timeZone: zone,
     calendar: 'iso8601',
     numberingSystem: 'latn',
@@ -14,6 +22,9 @@ function zoneClock(zone: string) {
     minute: '2-digit',
     hourCycle: 'h23',
   });
+  if (clocks.size >= maxClocks) clocks.clear();
+  clocks.set(zone, clock);
+  return clock;
 }
 
 function readClock(clock: Intl.DateTimeFormat, instant: number) {
