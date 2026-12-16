@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Changed
+
+- The editor of a task in the list has the buttons **Save** and **Cancel**, on a phone also beside **More details**. **Save** and Enter write all changes at once. **Cancel** and Escape discard them. Before, the editor had no button to save: it saved after a pause, when a field lost the focus, when you chose a value, and on Escape. A click outside the editor now closes it only when nothing changed.
+
 ### Fixed
 
 - The task details show the full title and the full description of the selected task. The description keeps its line breaks, and its web and email addresses are links. Before, the details cut a long title to one line, and you could read the full description only in the editor of the task. ([PR 1059](https://github.com/tidynotebook/tidynotebook/pull/1059))

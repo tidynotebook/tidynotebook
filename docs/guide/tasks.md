@@ -23,7 +23,9 @@ A task belongs to the workspace where you make it.
 - Select the check box to complete a task. A repeating task moves to its next
   deadline.
 - Press **F2**, or select **Edit**, to change a task. Type words such as
-  `tomorrow 5pm` or `every Monday` to change the deadline or repeat.
+  `tomorrow 5pm` or `every Monday` to change the deadline or repeat. Select
+  **Save** or press **Enter** to keep the changes. Select **Cancel** or press
+  **Escape** to discard them.
 - Select a task to open its details, where you read the full description, open
   its links, and add reminders and a source link.
 - **Completed** lists done tasks. Select the check box of the latest

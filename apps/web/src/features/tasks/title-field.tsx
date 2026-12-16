@@ -34,10 +34,8 @@ export function TaskTitleField({
   memberName,
   remove,
   autoFocus = true,
-  onBlur,
 }: {
   autoFocus?: boolean;
-  onBlur?: (() => void) | undefined;
   id: string;
   field: RefObject<HTMLTextAreaElement | null>;
   line: string;
@@ -94,7 +92,6 @@ export function TaskTitleField({
         ref={field}
         id={id}
         autoFocus={autoFocus}
-        onBlur={onBlur}
         rows={1}
         autoComplete="off"
         enterKeyHint="done"

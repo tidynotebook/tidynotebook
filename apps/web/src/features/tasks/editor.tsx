@@ -47,7 +47,12 @@ import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser, localDateOrder } from './parser.ts';
 import { TaskTitleField } from './title-field.tsx';
 import { writableRepeat, type newTaskDestination } from './input.ts';
-import { rollPastWeekday, taskEditFields, typedParts } from './inline-edit.ts';
+import {
+  editsChangedField,
+  rollPastWeekday,
+  taskEditFields,
+  typedParts,
+} from './inline-edit.ts';
 
 export { editAnchor, keepEditedRow } from './edit-anchor.ts';
 
@@ -77,8 +82,6 @@ type ExistingTask = {
   draft?: {
     read: () => RowDraft | undefined;
     write: (draft: RowDraft) => void;
-    /** Forgets the draft once nothing in it waits to be saved. */
-    discard: () => void;
   };
   /** Closes the editor and completes the task. */
   complete: (task: Task) => void;
@@ -93,9 +96,6 @@ type ExistingTask = {
   /** False once another task, or no task, is selected. */
   selected?: boolean;
 };
-
-/** The pause in typing after which a text change saves. */
-const textSaveDelay = 1200;
 
 function TaskEditor({
   accountId,
@@ -124,8 +124,9 @@ function TaskEditor({
   close: (restoreFocus: boolean) => void;
   existing?: ExistingTask | undefined;
 }) {
-  // The task as the edit started. Save sends only the fields that the person
-  // changed from it, so a change from another device is not overwritten.
+  // The task that the draft started from. Save sends only the fields that the
+  // person changed from it, with its revision, so the server refuses a field
+  // that another device changed after it.
   const [kept] = useState(() => existing?.draft?.read());
   const [original, setOriginal] = useState(kept?.original ?? existing?.task);
   const [line, setLine] = useState(
@@ -349,7 +350,10 @@ function TaskEditor({
   async function add() {
     if (!parsed || !canAdd) return;
     setFailure('');
-    if (existing) return finish(true);
+    if (existing) {
+      if (await saveEdit(existing)) close(true);
+      return;
+    }
     setBusy(true);
     try {
       const body: CreateTaskInput = {
@@ -378,156 +382,81 @@ function TaskEditor({
       setBusy(false);
     }
   }
-  /** The fields that differ from a task, or `undefined` when none do. */
-  function fieldsFrom(base: Task) {
-    return taskEditFields(base, {
-      // An untouched title is sent as saved, so a property edit leaves it.
-      // An empty title keeps the saved one.
-      title:
-        line === base.title || !parsed?.title.trim()
-          ? base.title
-          : parsed.title,
-      description,
-      due,
-      priority: level,
-      assigneeId: person || null,
-      repeat: repeatRule,
-    });
-  }
-  const unsaved = useRef<(base: Task) => boolean>(() => false);
-  unsaved.current = (base) => !!parsed && fieldsFrom(base) !== undefined;
-  // Each save starts after the one before it ends and reads the editor as it
-  // is then, so two quick changes never send an old revision twice.
-  const saveQueue = useRef<Promise<boolean>>(Promise.resolve(true));
-  const saveTimer = useRef(0);
-  const saveLatest = useRef<() => Promise<boolean>>(() =>
-    Promise.resolve(true),
-  );
-  saveLatest.current = async () => {
-    if (!existing || !parsed || ambiguous) return !existing;
+  const liveTask = existing?.task;
+  const edited =
+    original && parsed
+      ? taskEditFields(original, {
+          // An untouched title is sent as saved, so a property edit leaves it.
+          // An empty title keeps the saved one.
+          title:
+            line === original.title || !parsed.title.trim()
+              ? original.title
+              : parsed.title,
+          description,
+          due,
+          priority: level,
+          assigneeId: person || null,
+          repeat: repeatRule,
+        })
+      : undefined;
+  const unsaved = edited !== undefined || (!!existing && !!ambiguous);
+  // The store answers a save with a new revision of the task. The editor waits
+  // for it, so the row never shows the old text after the editor closes.
+  const awaitedRevision = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!liveTask || !original || liveTask.revision <= original.revision)
+      return;
+    awaitedRevision.current?.();
+    awaitedRevision.current = null;
+    const draftFields = {
+      ...edited,
+      ...(line === original.title ? {} : { title: line }),
+    };
+    if (editsChangedField(draftFields, original, liveTask)) return;
+    setOriginal(liveTask);
+    if (line === original.title) setLine(liveTask.title);
+    if (description === original.description)
+      setDescription(liveTask.description);
+  });
+  /** Writes the draft to the store as one edit. False keeps the editor open. */
+  async function saveEdit({ task, update }: ExistingTask) {
+    if (busy || !parsed || ambiguous) return false;
+    setFailure('');
     if ((timed || repeatRule) && !day) {
       setFailure('Set a deadline date.');
       return false;
     }
-    if (!timed && existing.task.reminders.some((r) => r.kind !== 'absolute')) {
+    if (!timed && task.reminders.some((r) => r.kind !== 'absolute')) {
       setFailure('Set a deadline time for this reminder.');
       return false;
     }
-    const base = original ?? existing.task;
-    const fields = fieldsFrom(base);
-    if (!fields) {
-      setFailure('');
-      return true;
-    }
+    if (!edited || !original) return true;
     setBusy(true);
     try {
-      if (await existing.update(fields, base.revision)) {
-        setFailure('');
-        await baseAfter(base.revision);
+      const shown = new Promise<void>((resolve) => {
+        awaitedRevision.current = resolve;
+      });
+      if (await update(edited, original.revision)) {
+        await shown;
         return true;
       }
+      awaitedRevision.current = null;
       setFailure('The task could not be saved on this device. Try again.');
       return false;
     } finally {
       setBusy(false);
     }
-  };
-  // A save ends once the editor has the saved revision as its base, so the
-  // next save compares the fields with what this one saved.
-  const baseWaits = useRef<{ revision: number; done: () => void }[]>([]);
-  const baseRevision = (original ?? existing?.task)?.revision ?? 0;
-  useEffect(() => {
-    baseWaits.current = baseWaits.current.filter((wait) => {
-      if (baseRevision <= wait.revision) return true;
-      wait.done();
-      return false;
-    });
-  }, [baseRevision]);
-  function baseAfter(revision: number) {
-    return new Promise<void>((resolve) => {
-      const timer = window.setTimeout(resolve, 3000);
-      baseWaits.current.push({
-        revision,
-        done: () => {
-          window.clearTimeout(timer);
-          resolve();
-        },
-      });
-    });
   }
-  function saveNow() {
-    window.clearTimeout(saveTimer.current);
-    saveQueue.current = saveQueue.current.then(() => saveLatest.current());
-    return saveQueue.current;
-  }
-  function saveSoon() {
-    window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => void saveNow(), textSaveDelay);
-  }
-  useEffect(() => () => window.clearTimeout(saveTimer.current), []);
-  // A choice in a picker saves at once. The first run is the mount.
-  const choices = JSON.stringify([
-    date,
-    time,
-    assignee,
-    priority,
-    manualRepeat,
-  ]);
-  const savedChoices = useRef(choices);
-  useEffect(() => {
-    if (!existing || savedChoices.current === choices) return;
-    savedChoices.current = choices;
-    void saveNow();
-  });
-  // A saved change comes back as a new revision. The editor takes it as its
-  // base, and when nothing else waits it shows the task as saved, so a typed
-  // date leaves the title once it is a field.
-  const liveTask = existing?.task;
-  useEffect(() => {
-    if (!liveTask || !original || liveTask.revision <= original.revision)
-      return;
-    const clean = !unsaved.current(liveTask);
-    setOriginal(liveTask);
-    if (!clean) return;
-    setLine(liveTask.title);
-    setDescription(liveTask.description);
-    setDate(null);
-    setTime(null);
-    setAssignee(null);
-    setPriority(null);
-    setRepeat(undefined);
-    setAssigneeChoices([]);
-    savedChoices.current = JSON.stringify([null, null, null, null, undefined]);
-  }, [liveTask, original]);
-  const discardDraft = existing?.draft?.discard;
   const latestTask = useRef(liveTask);
   latestTask.current = liveTask;
-  useEffect(
-    () => () => {
-      const task = latestTask.current;
-      if (discardDraft && task && !unsaved.current(task)) discardDraft();
-    },
-    [discardDraft],
-  );
-  function finish(restoreFocus: boolean) {
-    void saveNow().then((saved) => {
-      if (saved) close(restoreFocus);
-    });
-  }
-  const completing = useRef(false);
-  function complete() {
-    if (!existing || completing.current) return;
-    completing.current = true;
-    void saveNow().then((saved) => {
-      completing.current = false;
-      if (saved) existing.complete(latestTask.current ?? existing.task);
-    });
+  async function complete() {
+    if (existing && (await saveEdit(existing)))
+      existing.complete(latestTask.current ?? existing.task);
   }
   finishOutside.current = () => {
-    if (!existing) close(false);
-    else finish(false);
+    if (!existing || (!unsaved && !busy)) close(false);
   };
-  // A selection that moves away, such as Back in the browser, closes the
+  // A selection that moves away, such as Back in the browser, acts on the
   // editor the same way as a press outside it. The editor can mount just
   // before its row is selected, so only a change away from it counts.
   const selected = existing?.selected;
@@ -586,6 +515,7 @@ function TaskEditor({
       }}
     />
   );
+  const moreDetails = existing?.moreDetails ? existing.openPanel : undefined;
   if (!parser && !parserFailed)
     return <LoadingState shape="list" rows={1} label="Loading task editor" />;
   return (
@@ -646,8 +576,7 @@ function TaskEditor({
         if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
-          if (existing) finish(true);
-          else if (!busy) close(true);
+          if (existing || !busy) close(true);
         }
         if (
           event.key === 'Enter' &&
@@ -658,7 +587,7 @@ function TaskEditor({
         }
       }}
       tabIndex={-1}
-      data-save-failed={(existing && failure) || undefined}
+      data-unsaved={(existing && unsaved) || undefined}
     >
       <Inline
         gap={3}
@@ -672,7 +601,7 @@ function TaskEditor({
               task={existing.task}
               completed={false}
               disabled={false}
-              change={complete}
+              change={() => void complete()}
             />
           </span>
         )}
@@ -682,22 +611,10 @@ function TaskEditor({
             field={titleField}
             line={line}
             parts={parts}
-            change={(value) => {
-              changeTitle(value);
-              if (existing) saveSoon();
-            }}
+            change={changeTitle}
             remove={remove}
             memberName={name}
             autoFocus={existing?.focusTitle ?? true}
-            onBlur={
-              existing
-                ? () => {
-                    if (!line.trim() || !parsed?.title.trim())
-                      setLine(original?.title ?? line);
-                    void saveNow();
-                  }
-                : undefined
-            }
           />
           <textarea
             rows={1}
@@ -706,11 +623,7 @@ function TaskEditor({
             enterKeyHint="done"
             value={description}
             className={inlineTextAreaClassName('description')}
-            onChange={(event) => {
-              setDescription(event.currentTarget.value);
-              if (existing) saveSoon();
-            }}
-            onBlur={existing ? () => void saveNow() : undefined}
+            onChange={(event) => setDescription(event.currentTarget.value)}
           />
           {ambiguous && !hideChoices && (
             <Stack gap={1}>
@@ -816,37 +729,34 @@ function TaskEditor({
           )}
         </Inline>
       </div>
-      {existing ? (
-        existing.moreDetails &&
-        existing.openPanel && (
-          <Inline pad={2} justify="end" className="md:grow">
-            <Button
-              variant="secondary"
-              size="compact"
-              icon={<PanelLeftIcon className="rotate-180" />}
-              onClick={(event) =>
-                existing.openPanel?.(undefined, event.currentTarget)
-              }
-            >
-              More details
-            </Button>
-          </Inline>
-        )
-      ) : (
-        <Inline
-          gap={2}
-          pad={2}
-          justify="end"
-          className="bg-card-raised max-md:sticky max-md:bottom-0 max-md:z-10 rounded-b-xl md:grow"
-        >
-          <Button variant="ghost" disabled={busy} onClick={() => close(true)}>
+      <Inline
+        gap={2}
+        pad={2}
+        justify="end"
+        className={`bg-card-raised max-md:sticky max-md:bottom-0 max-md:z-10 rounded-b-xl md:grow${moreDetails ? ' max-md:justify-between' : ''}`}
+      >
+        {moreDetails && (
+          <Button
+            variant="ghost"
+            icon={<PanelLeftIcon className="rotate-180" />}
+            onClick={(event) => moreDetails(undefined, event.currentTarget)}
+          >
+            More details
+          </Button>
+        )}
+        <Inline gap={2} justify="end">
+          <Button
+            variant="ghost"
+            disabled={!existing && busy}
+            onClick={() => close(true)}
+          >
             Cancel
           </Button>
           <Button type="submit" disabled={!canAdd}>
-            Add task
+            {existing ? 'Save' : 'Add task'}
           </Button>
         </Inline>
-      )}
+      </Inline>
     </Card>
   );
 }
@@ -936,9 +846,12 @@ export function TaskInlineEditor({
   const left = useRef(false);
   function closeEditor(restoreFocus: boolean) {
     drafts.current = null;
+    if (!restoreFocus) {
+      close();
+      return;
+    }
     // The row must be back in the list before it can take the focus.
     flushSync(close);
-    if (!restoreFocus) return;
     // A task that left the list gives the focus to the page heading.
     const row = left.current
       ? null
@@ -967,9 +880,6 @@ export function TaskInlineEditor({
             drafts.current?.key === key ? drafts.current.draft : undefined,
           write: (draft) => {
             drafts.current = { key, draft };
-          },
-          discard: () => {
-            if (drafts.current?.key === key) drafts.current = null;
           },
         },
         update: async (fields, revision) => {

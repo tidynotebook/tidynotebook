@@ -60,6 +60,19 @@ export function taskEditFields(
   return Object.keys(fields).length ? fields : undefined;
 }
 
+/** Whether a newer copy of the task changed a field that the draft changes. */
+export function editsChangedField(
+  edited: Partial<TaskRowFields>,
+  from: Task,
+  to: Task,
+): boolean {
+  const changed = taskEditFields(from, {
+    ...to,
+    repeat: to.repeat ? writableRepeat(to.repeat) : null,
+  });
+  return !!changed && Object.keys(edited).some((field) => field in changed);
+}
+
 type Range = { readonly start: number; readonly end: number };
 type Parse<P extends Range & { readonly kind: string }, I extends Range> = {
   readonly title: string;
