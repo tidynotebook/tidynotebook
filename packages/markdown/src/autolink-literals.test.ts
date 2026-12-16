@@ -10,6 +10,7 @@ import remarkGfm from 'remark-gfm';
 import { unified } from 'unified';
 import {
   findLiteralLinks,
+  linkedTextParts,
   literalLinks,
   remarkLinearLiteralLinks,
   type TreeStep,
@@ -248,4 +249,25 @@ await test('each text costs reads in proportion to its size', () => {
   const many = ' :www.a.b'.repeat(120_000);
   // A text and a link for each address, in one list of nodes.
   assert.equal(literalLinks(many)?.length, 240_000);
+});
+
+await test('a plain text splits at its links and keeps every character', () => {
+  const text =
+    'Read **this**\n(https://example.com/a_b?x=1), www.example.com or me@example.com.\n- javascript:alert(1)';
+  const parts = linkedTextParts(text);
+  assert.equal(parts.map((part) => part.text).join(''), text);
+  assert.deepEqual(
+    parts.filter((part) => part.href !== null),
+    [
+      {
+        text: 'https://example.com/a_b?x=1',
+        href: 'https://example.com/a_b?x=1',
+      },
+      { text: 'www.example.com', href: 'http://www.example.com' },
+      { text: 'me@example.com', href: 'mailto:me@example.com' },
+    ],
+  );
+  assert.deepEqual(linkedTextParts('No link'), [
+    { text: 'No link', href: null },
+  ]);
 });

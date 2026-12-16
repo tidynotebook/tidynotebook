@@ -24,8 +24,8 @@ A task belongs to the workspace where you make it.
   deadline.
 - Press **F2**, or select **Edit**, to change a task. Type words such as
   `tomorrow 5pm` or `every Monday` to change the deadline or repeat.
-- Select a task to open its details, where you add reminders and a source
-  link.
+- Select a task to open its details, where you read the full description, open
+  its links, and add reminders and a source link.
 - **Completed** lists done tasks. Select the check box of the latest
   completion to reopen it.
 
