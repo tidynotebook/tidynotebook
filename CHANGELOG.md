@@ -9,7 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
-- The task details show the full description of the selected task, with its line breaks. Before, the list cut the description to one line, and you could read all of it only in the editor of the task.
+- The task details show the full description of the selected task, with its line breaks. Before, the list cut the description to one line, and you could read all of it only in the editor of the task. ([PR 1059](https://github.com/tidynotebook/tidynotebook/pull/1059))
 
 ## 0.38.35 - 2026-12-16
 
