@@ -877,6 +877,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
+      fake-indexeddb:
+        specifier: 6.2.9
+        version: 6.2.9
       typescript:
         specifier: catalog:toolchain
         version: 7.0.2

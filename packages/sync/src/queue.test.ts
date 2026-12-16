@@ -318,3 +318,45 @@ await test('a download that stops receiving data retries after the last chunk', 
     await result.catch(() => {});
   }
 });
+
+await test('a return to the page ends a dead request soon and keeps a live one', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const controller = new AbortController();
+  const signals: AbortSignal[] = [];
+  let progress = (): void => {};
+  let comeBack = (): void => {};
+  const result = sendWithRetry(
+    {
+      ...retryContext(controller.signal),
+      watchResponse: (_signal: AbortSignal, received: () => void) => {
+        progress = received;
+        return () => {};
+      },
+      watchReturn: (returned: () => void) => {
+        comeBack = returned;
+        return () => {};
+      },
+    },
+    (signal) => {
+      signals.push(signal);
+      return signals.length === 1
+        ? new Promise(() => {})
+        : Promise.resolve({ ok: true as const, value: 'complete' });
+    },
+  );
+  try {
+    comeBack();
+    t.mock.timers.tick(9_999);
+    progress();
+    t.mock.timers.tick(100_000);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(signals.length, 1, 'a live request keeps its usual bound');
+    comeBack();
+    t.mock.timers.tick(10_000);
+    assert.deepEqual(await result, { ok: true, value: 'complete' });
+    assert.equal(signals[0]?.aborted, true);
+  } finally {
+    controller.abort();
+    await result.catch(() => {});
+  }
+});

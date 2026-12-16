@@ -17,12 +17,28 @@ function fixture(t: TestContext) {
     value: page,
     configurable: true,
   });
-  t.after(() => Reflect.deleteProperty(globalThis, 'window'));
+  const screen = Object.assign(new EventTarget(), {
+    visibilityState: 'visible',
+  });
+  Object.defineProperty(globalThis, 'document', {
+    value: screen,
+    configurable: true,
+  });
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, 'window');
+    Reflect.deleteProperty(globalThis, 'document');
+  });
   const answers: ((answer: Response) => void)[] = [];
   t.mock.method(
     globalThis,
     'fetch',
-    () => new Promise<Response>((resolve) => answers.push(resolve)),
+    (request: Request) =>
+      new Promise<Response>((resolve, reject) => {
+        answers.push(resolve);
+        request.signal.addEventListener('abort', () =>
+          reject(new DOMException('The request stopped.', 'AbortError')),
+        );
+      }),
   );
   const listeners = new Set<(change: LocalChange) => void>();
   const cacheOpenTasks = t.mock.fn(() => Promise.resolve());
@@ -41,6 +57,7 @@ function fixture(t: TestContext) {
     );
   return {
     page,
+    screen,
     answers,
     cacheOpenTasks,
     controller,
@@ -100,4 +117,22 @@ await test('a failed read sets one retry, also when the page got the focus', asy
   f.page.setTimeout.mock.calls[0]?.arguments[0]();
   await settle();
   assert.equal(f.answers.length, 1);
+});
+
+await test('a return to the page repeats a read that does not answer', async (t) => {
+  const f = fixture(t);
+  f.watch();
+  await settle();
+  f.screen.visibilityState = 'hidden';
+  f.screen.dispatchEvent(new Event('visibilitychange'));
+  await settle();
+  assert.equal(f.answers.length, 1);
+  f.screen.visibilityState = 'visible';
+  f.screen.dispatchEvent(new Event('visibilitychange'));
+  await settle();
+  assert.equal(f.answers.length, 2);
+  f.answers[1]?.(listed());
+  await settle();
+  assert.equal(f.cacheOpenTasks.mock.callCount(), 1);
+  assert.deepEqual(f.unreached, [false]);
 });
