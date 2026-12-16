@@ -60,7 +60,8 @@ export function TaskDetailsEmpty({ overlay }: { overlay: boolean }) {
         <Stack gap={1}>
           <p className="text-body text-strong">No task is selected</p>
           <p>
-            Select a task to see its repeat rule, reminders and source link.
+            Select a task to see its description, repeat rule, reminders and
+            source link.
           </p>
         </Stack>
         <p>Cmd or Ctrl + Shift + \ shows or hides this panel.</p>
@@ -70,8 +71,9 @@ export function TaskDetailsEmpty({ overlay }: { overlay: boolean }) {
 }
 
 /**
- * The fields of a task that a person does not always need. The title and
- * the common fields stay in the editor of the row, so no field shows twice.
+ * The full description of a task, and the fields that a person does not always
+ * need. The row cuts the description to one line. The editor of the row keeps
+ * the common fields and is the one place to change the description.
  */
 export function TaskDetails({
   task,
@@ -231,6 +233,11 @@ export function TaskDetails({
       <TaskDetailsHeading overlay={overlay} />
       <Stack gap={3} padX={4} padY={3}>
         <span className="truncate text-body text-strong">{task.title}</span>
+        {task.description && (
+          <p className="min-w-0 whitespace-pre-wrap wrap-anywhere text-secondary text-muted">
+            {task.description}
+          </p>
+        )}
         <fieldset className="min-w-0" disabled={readOnly}>
           <legend className="sr-only">Fields of {task.title}</legend>
           <Stack gap={0}>

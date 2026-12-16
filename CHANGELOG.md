@@ -5,6 +5,12 @@ All notable changes to this project are recorded here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- The task details show the full description of the selected task, with its line breaks. Before, the list cut the description to one line, and you could read all of it only in the editor of the task.
+
 ## 0.38.35 - 2026-12-16
 
 ### Fixed
