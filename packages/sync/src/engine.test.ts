@@ -71,9 +71,16 @@ class FakeStore implements LocalStore {
     cacheMembers: () => Promise.resolve(),
     readList: () => Promise.resolve([]),
     cacheList: () => Promise.resolve(),
+    cacheOpenTasks: () => Promise.resolve(),
     list: () => Promise.resolve([]),
     read: () => Promise.resolve({ tasks: [], completions: [] }),
-    readView: () => Promise.resolve({ tasks: [], completions: [], queue: [] }),
+    readView: () =>
+      Promise.resolve({
+        tasks: [],
+        completions: [],
+        queue: [],
+        source: 'synced' as const,
+      }),
     enqueue: () => {
       throw new Error('Unexpected task command');
     },

@@ -38,7 +38,9 @@ export function useTasks(workspaceId: string) {
     completions: readonly TaskCompletion[];
     refused: number;
     unapplied: ReturnType<typeof unappliedTaskChecks>;
+    source: 'none' | 'open' | 'synced';
   } | null>(null);
+  const [unreached, setUnreached] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   useEffect(() => {
     if (!store || !accountId || !role) return;
@@ -48,7 +50,7 @@ export function useTasks(workspaceId: string) {
       if (!store || !accountId || !role) return;
       void store.tasks
         .readView(accountId, workspaceId)
-        .then(async ({ tasks, completions, queue }) => {
+        .then(async ({ tasks, completions, queue, source }) => {
           const value = await tasksWithPending(
             tasks,
             completions,
@@ -72,6 +74,7 @@ export function useTasks(workspaceId: string) {
                 : value.completions,
             refused: queue.filter((entry) => entry.refusal !== null).length,
             unapplied: unappliedTaskChecks(queue),
+            source,
           }));
           setFailure(null);
         })
@@ -93,10 +96,38 @@ export function useTasks(workspaceId: string) {
       off();
     };
   }, [key, workspaceId, accountId, store, role, zoneOf]);
+  const source = view?.key === key ? view.source : undefined;
+  const unsynced = source !== undefined && source !== 'synced';
+  useEffect(() => {
+    if (!unsynced || !store || !accountId) return;
+    const controller = new AbortController();
+    const start = () => {
+      if (controller.signal.aborted) return;
+      import('./first-tasks.ts')
+        .then((m) =>
+          m.keepLoadingFirstTasks(
+            store,
+            accountId,
+            workspaceId,
+            controller.signal,
+            setUnreached,
+          ),
+        )
+        .catch(() => {
+          setUnreached(true);
+          setTimeout(start, 5000);
+        });
+    };
+    start();
+    return () => controller.abort();
+  }, [unsynced, store, accountId, workspaceId]);
   return {
     tasks: view?.key === key ? view.tasks : [],
     completions: view?.key === key ? view.completions : [],
-    loading: view?.key !== key,
+    reading: source === undefined,
+    loading: source === undefined || source === 'none',
+    unsynced,
+    unreached: source === 'none' && unreached,
     failed: failure === key,
     refused: view?.key === key ? view.refused : 0,
     unapplied: view?.key === key ? view.unapplied : undefined,

@@ -65,7 +65,6 @@ import { TaskListRow, type RowActions } from './task-list-row.tsx';
 import { taskPanelFieldId } from './task-facts.tsx';
 import { TaskSortMenu } from './sort-menu.tsx';
 import { useTaskListSort } from './use-list-sort.ts';
-import { FirstNoteInvitation } from '../notes/first-note-invitation.tsx';
 import type { CompletionHistory } from './completed.ts';
 import { completeTaskFromList } from './complete.ts';
 import {
@@ -94,6 +93,10 @@ const TaskDetailsEmpty = lazy(async () => ({
 }));
 const CompletedTaskHistory = lazy(async () => ({
   default: (await import('./completed.ts')).CompletedTaskHistory,
+}));
+const FirstNoteInvitation = lazy(async () => ({
+  default: (await import('../notes/first-note-invitation.tsx'))
+    .FirstNoteInvitation,
 }));
 const TaskRefusalNotice = lazy(() => import('./task-refusal-notice.tsx'));
 
@@ -164,7 +167,8 @@ function TaskListPage(props: TaskListProps) {
         accountId={view.account?.accountId ?? ''}
         workspaceId={props.workspaceId}
         recent={view.completions}
-        loading={view.loading || view.failed}
+        loading={view.reading || view.failed}
+        unsynced={view.unsynced}
       >
         {(history) => (
           <TaskListContent {...props} view={view} history={history} />
@@ -296,7 +300,7 @@ function TaskListContent({
     task: Task | null;
   } | null>(null);
   useEffect(() => {
-    if (!needsTaskRead || !requestedTask || view.loading || !view.role) return;
+    if (!needsTaskRead || !requestedTask || view.reading || !view.role) return;
     const controller = new AbortController();
     function finish(task: Task | null, retryable = false) {
       if (!controller.signal.aborted)
@@ -314,7 +318,7 @@ function TaskListContent({
     attempt,
     needsTaskRead,
     requestedTask,
-    view.loading,
+    view.reading,
     view.role,
     workspaceId,
   ]);
@@ -778,7 +782,8 @@ function TaskListContent({
       write={(c, revision) => update(selected, c, revision)}
     />
   ) : null;
-  const empty = !editor && !view.loading && !view.failed && rows.length === 0;
+  const loading = completedList ? view.reading : view.loading;
+  const empty = !editor && !loading && !view.failed && rows.length === 0;
   // The list has one tab stop: the row that last had the focus, else the
   // selected row, else the first. Arrow keys move between the rows.
   const rowIds = shownGroups.flatMap(([, items]) =>
@@ -796,7 +801,7 @@ function TaskListContent({
   const showAddButton = !completedList && !readOnly && !editor;
   const showSort = !completedList && rows.length > 0;
   const olderCompletions = history &&
-    !view.loading &&
+    !loading &&
     (history.available || history.failed || (olderLoad && history.busy)) && (
       <Button
         ref={olderButton}
@@ -887,15 +892,17 @@ function TaskListContent({
           view.role === 'owner' &&
           view.store !== null &&
           accountId !== '' ? (
-          <FirstNoteInvitation
-            key={accountId + workspaceId}
-            workspaceId={workspaceId}
-            accountId={accountId}
-            store={view.store}
-            onDismiss={() => addButton.current?.focus()}
-          >
-            {emptyState}
-          </FirstNoteInvitation>
+          <Suspense fallback={emptyState}>
+            <FirstNoteInvitation
+              key={accountId + workspaceId}
+              workspaceId={workspaceId}
+              accountId={accountId}
+              store={view.store}
+              onDismiss={() => addButton.current?.focus()}
+            >
+              {emptyState}
+            </FirstNoteInvitation>
+          </Suspense>
         ) : (
           emptyState
         )
@@ -984,8 +991,10 @@ function TaskListContent({
           ))}
         </Suspense>
       )}
-      {view.loading && (
-        <LoadingState shape="list" rows={4} label="Loading tasks" />
+      {view.unreached && !completedList ? (
+        <Notice message="The server did not answer. Your tasks show when it does." />
+      ) : (
+        loading && <LoadingState shape="list" rows={4} label="Loading tasks" />
       )}
       {shownGroups.length > 0 && (
         <Stack

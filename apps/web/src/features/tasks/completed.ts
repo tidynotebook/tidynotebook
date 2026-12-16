@@ -110,6 +110,7 @@ export function CompletedTaskHistory({
   workspaceId,
   recent,
   loading,
+  unsynced,
   children,
 }: {
   store: LocalStore | null;
@@ -117,15 +118,23 @@ export function CompletedTaskHistory({
   workspaceId: string;
   recent: readonly TaskCompletion[];
   loading: boolean;
+  /** The first sync runs, so the device holds no completion yet. */
+  unsynced: boolean;
   children: (history: CompletionHistory) => ReactNode;
 }) {
-  return children(
-    useOlderCompletions(
-      store,
-      accountId,
-      workspaceId,
-      recent,
-      !loading && store !== null && accountId !== '',
-    ),
+  const history = useOlderCompletions(
+    store,
+    accountId,
+    workspaceId,
+    recent,
+    !loading && store !== null && accountId !== '',
   );
+  const showFirst = unsynced && history.items.length === 0 && history.available;
+  const more = useEffectEvent(() => {
+    history.more();
+  });
+  useEffect(() => {
+    if (showFirst) more();
+  }, [showFirst]);
+  return children(history);
 }

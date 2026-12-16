@@ -1495,23 +1495,25 @@ export function useWorkspaceSync(
     setCheckTimedOut(false);
   }, [checkingSince]);
 
-  const freshnessKind = checkShown
+  const latest = checkShown
     ? freshnessOf({
         checkingSince,
         currentAt,
         online,
         state,
         timedOut: checkTimedOut,
-      }).kind
-    : 'current';
+      })
+    : currentFreshness;
+  const { kind } = latest;
+  const syncing = kind === 'stale' && latest.syncing;
   const freshness = useMemo<Freshness>(
     () =>
-      freshnessKind === 'checking'
-        ? { kind: 'checking' }
-        : freshnessKind === 'stale'
-          ? { kind: 'stale', currentAt }
+      kind === 'stale'
+        ? { kind, currentAt, syncing }
+        : kind === 'checking'
+          ? { kind }
           : currentFreshness,
-    [freshnessKind, currentAt],
+    [kind, currentAt, syncing],
   );
 
   const requestSync = useCallback((): void => {

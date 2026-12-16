@@ -82,6 +82,16 @@ export type TaskQueueStore = {
     tasks: readonly Task[],
     startCursor: string | null,
   ): Promise<void>;
+  /**
+   * Keeps every open task of a workspace whose first sync has not finished,
+   * in place of the tasks of an earlier call. A finished sync holds newer
+   * tasks, so the call then changes nothing.
+   */
+  cacheOpenTasks(
+    accountId: string,
+    workspaceId: string,
+    tasks: readonly Task[],
+  ): Promise<void>;
   list(
     accountId: string,
     workspaceId: string,
@@ -101,6 +111,12 @@ export type TaskQueueStore = {
     tasks: readonly Task[];
     completions: readonly TaskCompletion[];
     queue: readonly TaskQueueEntry[];
+    /**
+     * Where the tasks come from: `none` before the first answer of the
+     * server, `open` when only the open tasks arrived, and `synced` after the
+     * first sync.
+     */
+    source: 'none' | 'open' | 'synced';
   }>;
   enqueue(
     accountId: string,

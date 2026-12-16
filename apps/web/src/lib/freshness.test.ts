@@ -65,7 +65,7 @@ await test('a check that cannot run says when the copy was current', () => {
       online: false,
       state: { kind: 'in-step' },
     }),
-    { kind: 'stale', currentAt: before },
+    { kind: 'stale', currentAt: before, syncing: false },
   );
   for (const state of [
     { kind: 'waiting' },
@@ -94,24 +94,37 @@ await test('the header words name the state and the last update', () => {
   assert.equal(freshnessLine({ kind: 'current' }, ''), null);
   assert.equal(freshnessLine({ kind: 'checking' }, ''), 'Updating');
   assert.equal(
-    freshnessLine({ kind: 'stale', currentAt: before }, '3 days ago'),
+    freshnessLine(
+      { kind: 'stale', currentAt: before, syncing: true },
+      '3 days ago',
+    ),
     'Updated 3 days ago',
   );
   assert.equal(
-    freshnessLine({ kind: 'stale', currentAt: null }, ''),
-    'Not updated',
+    freshnessLine({ kind: 'stale', currentAt: null, syncing: true }, ''),
+    'Still syncing',
+  );
+});
+
+await test('a device that cannot reach the server does not claim to sync', () => {
+  assert.equal(
+    freshnessLine({ kind: 'stale', currentAt: null, syncing: false }, ''),
+    'Not synced yet',
   );
 });
 
 await test('a phone says only how long ago, and the same words otherwise', () => {
   assert.equal(
-    freshnessPhoneLine({ kind: 'stale', currentAt: before }, '3d ago'),
+    freshnessPhoneLine(
+      { kind: 'stale', currentAt: before, syncing: true },
+      '3d ago',
+    ),
     '3d ago',
   );
   assert.equal(freshnessPhoneLine({ kind: 'checking' }, ''), 'Updating');
   assert.equal(
-    freshnessPhoneLine({ kind: 'stale', currentAt: null }, ''),
-    'Not updated',
+    freshnessPhoneLine({ kind: 'stale', currentAt: null, syncing: true }, ''),
+    'Still syncing',
   );
 });
 
@@ -124,7 +137,7 @@ await test('a check that runs past its deadline lets the person edit', () => {
       state: { kind: 'in-step' },
       timedOut: true,
     }),
-    { kind: 'stale', currentAt: before },
+    { kind: 'stale', currentAt: before, syncing: true },
   );
   assert.deepEqual(
     freshnessOf({
