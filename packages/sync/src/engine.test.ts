@@ -45,6 +45,8 @@ import {
   type SyncNotice,
 } from './queue.ts';
 import {
+  applyBatches,
+  nextReadSize,
   pullNew,
   snapshotFetchConcurrency,
   type SnapshotNetwork,
@@ -113,6 +115,7 @@ class FakeStore implements LocalStore {
     readonly nextCursor: string;
   }[] = [];
   readStarts: (string | undefined)[] = [];
+  keptHeld: (boolean | undefined)[] = [];
 
   private key(account: string, workspace: string): string {
     return `${account}/${workspace}`;
@@ -616,7 +619,11 @@ class FakeStore implements LocalStore {
     revisionIds: readonly string[],
     cursor: string,
     _owner: string,
+    _taskItems?: unknown,
+    _syncVersion?: number,
+    keepHeld?: boolean,
   ): Promise<readonly string[]> {
+    this.keptHeld.push(keepHeld);
     // As the browser store does, an earlier plan of the workspace gives this
     // one the revisions it stored, and goes (record 0176).
     const items = new Map<string, SnapshotRevision>();
@@ -818,20 +825,20 @@ function stubOperations(behavior: {
         return Promise.reject(new Error('unexpected start call'));
       return behavior.start(_signal);
     },
-    page: (token, position, _signal) => {
+    page: (token, position, _signal, limit) => {
       if (behavior.page === undefined)
         return Promise.reject(new Error('unexpected page call'));
-      return behavior.page(token, position, _signal);
+      return behavior.page(token, position, _signal, limit);
     },
     revision: (revisionId, _signal) => {
       if (behavior.revision === undefined)
         return Promise.reject(new Error('unexpected revision call'));
       return behavior.revision(revisionId, _signal);
     },
-    changes: (cursor, _signal) => {
+    changes: (cursor, _signal, limit) => {
       if (behavior.changes === undefined)
         return Promise.reject(new Error('unexpected changes call'));
-      return behavior.changes(cursor, _signal);
+      return behavior.changes(cursor, _signal, limit);
     },
   };
   return {
@@ -1774,6 +1781,74 @@ await test('accepted work that does not fit the document reads a snapshot', asyn
   );
 });
 
+await test('a second gap in one pass rests and does not end the run', async () => {
+  const store = new FakeStore();
+  store.cursors.set(`${accountId}/${workspaceId}`, '3');
+  store.applyRemoteChanges = () =>
+    Promise.reject(new LocalStorageError('stale', 'missing-dependency'));
+  const ops = stubOperations({
+    changes: (cursor) =>
+      Promise.resolve({
+        ok: true as const,
+        value: { changes: [], nextCursor: cursor },
+      }),
+    start: () =>
+      Promise.resolve({
+        ok: true as const,
+        value: { token: 'token-gap', cursor: '9', itemCount: 0 },
+      }),
+    page: (token) =>
+      Promise.resolve({
+        ok: true as const,
+        value: { token, cursor: '9', items: [], nextPosition: null },
+      }),
+  });
+  const outcome = await pullNew(
+    store,
+    accountId,
+    workspaceId,
+    ops,
+    testContext([], []),
+  );
+  assert.equal(outcome, 'deferred');
+  assert.equal(await store.readCursor(accountId, workspaceId), '9');
+});
+
+await test('a snapshot that the store refuses is read again in full', async () => {
+  const store = new FakeStore();
+  const activate = store.activateSnapshot.bind(store);
+  store.activateSnapshot = (token) =>
+    store.keptHeld.length === 1
+      ? Promise.reject(new LocalStorageError('aborted', 'incomplete'))
+      : activate(token);
+  const ops = stubOperations({
+    changes: (cursor) =>
+      Promise.resolve({
+        ok: true as const,
+        value: { changes: [], nextCursor: cursor },
+      }),
+    start: () =>
+      Promise.resolve({
+        ok: true as const,
+        value: { token: 'token-1', cursor: '9', itemCount: 0 },
+      }),
+    page: (token) =>
+      Promise.resolve({
+        ok: true as const,
+        value: { token, cursor: '9', items: [], nextPosition: null },
+      }),
+  });
+  const outcome = await pullNew(
+    store,
+    accountId,
+    workspaceId,
+    ops,
+    testContext([], []),
+  );
+  assert.equal(outcome, 'done');
+  assert.deepEqual(store.keptHeld, [true, false]);
+});
+
 await test('a moved save that the server accepted settles without a send', async () => {
   // Release 0.4 froze the digest and sent the save, then lost the answer
   // before the upgrade. Record 0084: accepted work is never sent again.
@@ -2355,14 +2430,14 @@ await test('a refusal after another account signs in names that account', async 
   const notices: SyncNotice[] = [];
   let checks = 0;
   const ops = stubOperations({
-    // The run checks twice before its first send, and both checks pass. The
-    // other account signs in before the send, so the send is refused and
-    // every later check names the other account.
+    // The run checks before its first send, and that check passes. The other
+    // account signs in before the send, so the send is refused and every
+    // later check names the other account.
     verifySession: () => {
       checks += 1;
       return Promise.resolve({
         ok: true as const,
-        value: { accountId: checks <= 2 ? accountId : 'account-2' },
+        value: { accountId: checks <= 1 ? accountId : 'account-2' },
       });
     },
     commit: () =>
@@ -2383,7 +2458,7 @@ await test('a refusal after another account signs in names that account', async 
   });
   const controller = new AbortController();
   const running = engine.run(controller.signal);
-  await waitFor(() => checks >= 5);
+  await waitFor(() => checks >= 4);
   controller.abort();
   await running;
   assert.equal(ops.commitCalls.length, 1);
@@ -3119,14 +3194,14 @@ await test('a save that waits ends a pull turn between two pages', async () => {
   let readsAtCommit: number | null = null;
   let engine: ReturnType<typeof createSyncEngine> | null = null;
   const ops = stubOperations({
-    changes: (cursor, signal) => {
+    changes: (cursor, signal, limit) => {
       if (cursor === '2') {
         store.enqueue(
           queuedEntry('file-a', 'rev-a', '# A\n', null, 'mutation-late'),
         );
         engine?.requestSync();
       }
-      return feed(cursor, signal);
+      return feed(cursor, signal, limit);
     },
     commit: () => {
       readsAtCommit = reads.length;
@@ -3162,9 +3237,9 @@ await test('a wake for a notice alone lets the pull read its whole turn', async 
   let engine: ReturnType<typeof createSyncEngine> | null = null;
   let accountReads = 0;
   const ops = stubOperations({
-    changes: (cursor, signal) => {
+    changes: (cursor, signal, limit) => {
       if (cursor === '2') engine?.requestSync();
-      return feed(cursor, signal);
+      return feed(cursor, signal, limit);
     },
     verifySession: () => {
       accountReads += 1;
@@ -3181,9 +3256,9 @@ await test('a wake for a notice alone lets the pull read its whole turn', async 
   const controller = new AbortController();
   const running = engine.run(controller.signal);
   await waitFor(() => reads.at(-1) === '25');
-  // Pages 0 to 9 are one turn, 10 to 19 the next, 20 to 25 the last. The
-  // first check of the run and one check for each turn read the session.
-  assert.equal(accountReads, 4);
+  // Pages 0 to 9 are one turn, 10 to 19 the next, 20 to 25 the last. One
+  // check for each turn reads the session.
+  assert.equal(accountReads, 3);
   controller.abort();
   engine.stop();
   await running;
@@ -3200,9 +3275,6 @@ await test('a pass reads the session and the protocol at the same time', async (
   const ops = stubOperations({
     verifySession: () => {
       sessionChecks += 1;
-      // The first check of the run comes before any pass.
-      if (sessionChecks === 1)
-        return Promise.resolve({ ok: true as const, value: { accountId } });
       return new Promise((resolve) => {
         releaseSession = () => {
           resolve({ ok: true as const, value: { accountId } });
@@ -3231,7 +3303,7 @@ await test('a pass reads the session and the protocol at the same time', async (
   });
   const controller = new AbortController();
   const running = engine.run(controller.signal);
-  await waitFor(() => sessionChecks === 2);
+  await waitFor(() => sessionChecks === 1);
   await waitFor(() => protocolAsked);
   releaseSession();
   controller.abort();
@@ -3575,4 +3647,132 @@ await test('a save during a snapshot goes first, and the snapshot reads on', asy
   controller.abort();
   engine.stop();
   await running;
+});
+
+/** Runs an engine whose store reports its queue writes, as the browser does. */
+function engineOfQueue(
+  store: FakeStore,
+  ops: ReturnType<typeof stubOperations>,
+): { readonly stop: () => Promise<void>; readonly rests: number[] } {
+  const rests: number[] = [];
+  const engine = createSyncEngine(store, accountId, workspaceId, {
+    ownerId: 'owner-queue',
+    operations: ops,
+    pollIntervalMs: 60_000,
+    leaseTtlMs: 120_000,
+    sleep: (ms, signal) => {
+      rests.push(ms);
+      return endlessSleep(ms, signal);
+    },
+  });
+  const markSending = store.markSending.bind(store);
+  store.markSending = async (...args) => {
+    const marked = await markSending(...args);
+    engine.requestSync();
+    return marked;
+  };
+  const acknowledge = store.acknowledge.bind(store);
+  store.acknowledge = async (...args) => {
+    await acknowledge(...args);
+    engine.requestSync();
+  };
+  const controller = new AbortController();
+  const running = engine.run(controller.signal);
+  return {
+    rests,
+    stop: async () => {
+      controller.abort();
+      engine.stop();
+      await running;
+    },
+  };
+}
+
+await test('a save takes one pass though the queue reports its own writes', async () => {
+  const store = new FakeStore();
+  store.cursors.set(`${accountId}/${workspaceId}`, '5');
+  store.enqueue(queuedEntry('file-a', 'rev-a', '# A\n', null, 'mutation-1'));
+  let reads = 0;
+  const ops = stubOperations({
+    commit: () =>
+      Promise.resolve({
+        ok: true as const,
+        value: accepted('mutation-1', ['rev-a'], '6'),
+      }),
+    changes: () => {
+      reads += 1;
+      return Promise.resolve({
+        ok: true as const,
+        value: { changes: [], nextCursor: '6' },
+      });
+    },
+  });
+  const run = engineOfQueue(store, ops);
+  await waitFor(() => run.rests.length === 1);
+  assert.equal(ops.commitCalls.length, 1);
+  assert.equal(reads, 1);
+  await run.stop();
+});
+
+await test('a save that the server does not take rests before the next try', async () => {
+  const store = new FakeStore();
+  store.cursors.set(`${accountId}/${workspaceId}`, '5');
+  store.enqueue(queuedEntry('file-a', 'rev-a', '# A\n', null, 'mutation-1'));
+  const ops = stubOperations({
+    commit: () =>
+      Promise.resolve({
+        ok: false as const,
+        problem: { status: 413, code: 'storage_limit_reached', fileIds: [] },
+      }),
+    changes: (cursor) =>
+      Promise.resolve({
+        ok: true as const,
+        value: { changes: [], nextCursor: cursor },
+      }),
+  });
+  const run = engineOfQueue(store, ops);
+  await waitFor(() => run.rests.length === 1);
+  assert.equal(store.queued()?.input.mutationId, 'mutation-1');
+  assert.ok(ops.commitCalls.length <= 2);
+  await run.stop();
+});
+
+await test('a read asks for what the connection brings in its time', () => {
+  assert.equal(nextReadSize(4, 100, 16), 16);
+  assert.equal(nextReadSize(16, 4000, 16), 8);
+  assert.equal(nextReadSize(4, 60_000, 16), 1);
+  assert.equal(nextReadSize(100, 0, 500), 500);
+});
+
+await test('a page is applied in parts that each end with a whole commit', () => {
+  const change = (cursor: string): RemoteChange => ({
+    file: null,
+    purgedFileId: null,
+    cursor,
+  });
+  const single = [change('1'), change('2')];
+  assert.deepEqual(applyBatches(single, '2'), [
+    { changes: single, cursor: '2' },
+  ]);
+  const commits = Array.from({ length: 250 }, (_, index) =>
+    change(String(index >= 90 && index < 120 ? 90 : index)),
+  );
+  const parts = applyBatches(commits, '300');
+  assert.deepEqual(
+    parts.map((part) => [part.changes.length, part.cursor]),
+    [
+      [120, '90'],
+      [100, '219'],
+      [30, '300'],
+    ],
+  );
+  assert.deepEqual(
+    parts.flatMap((part) => part.changes),
+    commits,
+  );
+  const unnamed = commits.map(({ file, purgedFileId }) => ({
+    file,
+    purgedFileId,
+  }));
+  assert.equal(applyBatches(unnamed, '300').length, 1);
 });

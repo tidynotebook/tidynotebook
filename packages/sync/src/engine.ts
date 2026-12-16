@@ -303,6 +303,9 @@ export function createSyncEngine(
     options.operations ?? createOperations(workspaceId, extraHeaders);
   const internal = new AbortController();
   let wakeRequested = false;
+  // How many wakes came, and how many had come when the last feed read began.
+  let wakes = 0;
+  let wakesAtRead = -1;
   let wake: (() => void) | null = null;
   let connectionPending = true;
   const report = (notice: SyncNotice): void => {
@@ -460,6 +463,31 @@ export function createSyncEngine(
     }
   }
 
+  /**
+   * Names the changes of this device that wait to be sent: `null` when none
+   * waits, and `unknown` when only another pass can tell.
+   */
+  async function waitingWork(): Promise<string | null> {
+    try {
+      // A cleared workspace has no cursor, and only a pass reads it again.
+      if ((await local.readCursor(accountId, workspaceId)) === null)
+        return 'unknown';
+      const saves = (await local.pending(accountId, workspaceId)).filter(
+        (entry) => entry.state !== 'conflict',
+      );
+      const tasks = (await local.tasks.list(accountId, workspaceId)).filter(
+        (entry) => entry.refusal === null && !entry.accepted,
+      );
+      const waiting = [
+        ...saves.map((entry) => entry.input.mutationId),
+        ...tasks.map((entry) => entry.mutationId),
+      ];
+      return waiting.length === 0 ? null : waiting.join(' ');
+    } catch {
+      return 'unknown';
+    }
+  }
+
   async function loop(signal: AbortSignal): Promise<void> {
     const ownerId = options.ownerId ?? newId();
     const lease: LeaseGate = options.lease ?? {
@@ -506,17 +534,8 @@ export function createSyncEngine(
         lastCycleError = code;
         announce({ kind: 'cycle-error', code });
       };
-      let session = await verifyOnce(signal);
-      while (session !== 'ok') {
-        if (signal.aborted) return;
-        if (session === 'deferred') {
-          if (!(await retryRest(signal))) return;
-        } else {
-          noteSession(session);
-          if (!(await rest(interval(), signal))) return;
-        }
-        session = await verifyOnce(signal);
-      }
+      // The changes that the last pass left in the queue.
+      let left: string | null = null;
       let lost = false;
       for (;;) {
         if (signal.aborted) return;
@@ -595,6 +614,10 @@ export function createSyncEngine(
           // before it decides what to do with the refused mutation.
           const network: SnapshotNetwork = {
             ...operations,
+            changes: (cursor, attempt, limit) => {
+              wakesAtRead = wakes;
+              return operations.changes(cursor, attempt, limit);
+            },
             revisionBatch: snapshotRevisionBatches
               ? operations.revisionBatch
               : undefined,
@@ -653,7 +676,19 @@ export function createSyncEngine(
             saveWaits,
           );
           const pulled = read.outcome;
+          let stuck = false;
           if (read.more) wakeRequested = true;
+          else if (pulled === 'done' && wakeRequested) {
+            // The empty read that ended this pass began after each wake that
+            // is counted here, so it brought what those wakes announced. Only
+            // work that still waits needs another pass. The queue reports its
+            // own writes as wakes, and a save made each pass run twice.
+            const waiting = await waitingWork();
+            stuck = waiting !== null && waiting === left;
+            left = waiting;
+            if ((waiting === null || stuck) && wakes === wakesAtRead)
+              wakeRequested = false;
+          }
           if (pulled === 'paused') {
             noteSession('paused');
           } else if (pulled === 'access-lost') {
@@ -670,7 +705,7 @@ export function createSyncEngine(
             }
           }
           if (
-            !(await (pulled === 'deferred'
+            !(await (pulled === 'deferred' || stuck
               ? retryRest(signal)
               : rest(interval(), signal)))
           )
@@ -711,6 +746,7 @@ export function createSyncEngine(
     },
     requestSync(): void {
       if (internal.signal.aborted) return;
+      wakes += 1;
       wakeRequested = true;
       const resume = wake;
       wake = null;
@@ -803,11 +839,11 @@ function createOperations(
         },
       };
     },
-    async page(token, position, signal) {
+    async page(token, position, signal, limit) {
       const sent = await getSnapshotPage({
         headers: extraHeaders(),
         path: { workspaceId, token },
-        query: { position },
+        query: { position, limit },
         signal,
       });
       if (sent.error !== undefined || sent.data === undefined)
@@ -878,14 +914,14 @@ function createOperations(
         })),
       };
     },
-    async changes(cursor, signal) {
+    async changes(cursor, signal, limit) {
       const sent = await getChanges({
         headers: extraHeaders(),
         path: { workspaceId },
         // Earlier version 1 servers accept only the cursor parameter.
         query:
           syncProtocolVersion >= 2
-            ? { cursor, version: syncProtocolVersion }
+            ? { cursor, version: syncProtocolVersion, limit }
             : { cursor },
         signal,
       });
@@ -902,12 +938,18 @@ function createOperations(
           // workspace removed for good, or a membership change that only
           // moves the cursor (record 0081).
           changes: sent.data.changes.map((change) => {
+            const at = change.cursor;
             if (change.kind === 'purge')
-              return { file: null, purgedFileId: change.fileId };
+              return { file: null, purgedFileId: change.fileId, cursor: at };
             if (change.kind === 'membership')
-              return { file: null, purgedFileId: null };
+              return { file: null, purgedFileId: null, cursor: at };
             if (change.kind !== 'document' && change.kind !== 'update')
-              return { file: null, purgedFileId: null, taskRecord: change };
+              return {
+                file: null,
+                purgedFileId: null,
+                taskRecord: change,
+                cursor: at,
+              };
             const document =
               change.kind === 'document'
                 ? {
@@ -937,6 +979,7 @@ function createOperations(
                 text: null,
               },
               purgedFileId: null,
+              cursor: at,
             };
           }),
           nextCursor: sent.data.nextCursor,
