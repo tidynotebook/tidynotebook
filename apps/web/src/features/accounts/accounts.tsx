@@ -582,7 +582,7 @@ export function LoginPage({
       else setError(oauthInvalidMessage);
       return;
     }
-    session.refresh();
+    session.refresh('user' in result.data ? result.data.user.id : undefined);
     void navigate(back);
   }
 

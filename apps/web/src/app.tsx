@@ -68,6 +68,7 @@ import {
   importedFamilies,
   isImportedFamilyId,
 } from './lib/imported-themes.ts';
+import { askEarly, earlyFor, type EarlyList } from './lib/early-list.ts';
 import { createFocusPass } from './lib/focus-pass.ts';
 import { onPageReturn } from './lib/page-return.ts';
 import { startBrowserWorkspaceRefresh } from './lib/workspace-refresh.ts';
@@ -145,7 +146,8 @@ export type SessionValue = {
   readonly status: SessionStatus;
   readonly account: Account | null;
   readonly error: string | null;
-  readonly refresh: () => void;
+  /** Reads the session again. A sign-in names the account that it opened. */
+  readonly refresh: (accountId?: string) => void;
   /**
    * Reads the account again with no loading screen, so a lock or an unlock
    * changes the screen in place, and a gone session goes to sign-in (record
@@ -175,9 +177,19 @@ const SessionContext = createContext<SessionValue>({
 
 const cachedAccountKey = 'notesapp.cached-account';
 
-/** Whether this device kept an account, so its session is probably alive. */
-export function keptAccount(): boolean {
-  return readStored(cachedAccountKey) !== null;
+/** The account that this device kept, so its session is probably alive. */
+export function keptAccountId(): string | null {
+  try {
+    const kept: unknown = JSON.parse(readStored(cachedAccountKey) ?? 'null');
+    return kept !== null &&
+      typeof kept === 'object' &&
+      'accountId' in kept &&
+      typeof kept.accountId === 'string'
+      ? kept.accountId
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 async function cachedAccount(): Promise<Account | null> {
@@ -682,6 +694,8 @@ function writeStored(key: string, value: string): void {
   }
 }
 
+export type EarlyWorkspaces = EarlyList<ReturnType<typeof readWorkspaceList>>;
+
 export async function readWorkspaceList() {
   const first = await listWorkspaces({ query: { limit: 500 } });
   return first.data?.nextCursor || first.response?.status === 400
@@ -707,7 +721,7 @@ function useWorkspaceLoader(
   accountId: string | null,
   generation: number,
   store: LocalStore | null,
-  earlyList: RefObject<ReturnType<typeof readWorkspaceList> | null>,
+  earlyList: RefObject<EarlyWorkspaces | null>,
 ): Omit<WorkspaceValue, 'reload'> {
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>({
     accountId: null,
@@ -774,7 +788,8 @@ function useWorkspaceLoader(
         mutation: requestedMutation,
         generation,
         retryGeneration,
-        result: earlyList.current ?? readWorkspaceList(),
+        result:
+          earlyFor(earlyList.current, activeAccount) ?? readWorkspaceList(),
         published: false,
       };
       earlyList.current = null;
@@ -1799,7 +1814,7 @@ export function AppProviders({
   readonly currentTabId: () => Promise<string>;
   readonly initialAccount: ReturnType<typeof getAccount<false>>;
   /** The list that the page asked for together with the account. */
-  readonly initialWorkspaces: ReturnType<typeof readWorkspaceList> | null;
+  readonly initialWorkspaces: EarlyWorkspaces | null;
 }): ReactNode {
   const origin = useMemo(() => window.location.origin, []);
   const syncSession = useMemo(() => createSyncSession(tabId), [tabId]);
@@ -1883,8 +1898,11 @@ export function AppProviders({
       : null,
   );
 
-  const refresh = useCallback(() => {
-    earlyList.current = readWorkspaceList();
+  const refresh = useCallback((accountId?: string) => {
+    earlyList.current = askEarly(
+      accountId ?? keptAccountId(),
+      readWorkspaceList,
+    );
     setGeneration((current) => current + 1);
   }, []);
 

@@ -16,8 +16,16 @@
 import { useEffect, useState } from 'react';
 import { relativeTimeStepMs } from '../lib/relative-time.ts';
 
-/** The current instant, as a screen that states a relative time reads it. */
-export function useNow(stepMs: number = relativeTimeStepMs): number {
+/**
+ * The current instant, as a screen that states a relative time reads it.
+ *
+ * `whileHidden` keeps the step in a hidden tab, for work that a person sees
+ * outside the page, such as the badge of an installed application.
+ */
+export function useNow(
+  stepMs: number = relativeTimeStepMs,
+  whileHidden = false,
+): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const read = (): void => {
@@ -26,13 +34,13 @@ export function useNow(stepMs: number = relativeTimeStepMs): number {
     const onVisible = (): void => {
       if (document.visibilityState === 'visible') read();
     };
-    const step = window.setInterval(onVisible, stepMs);
+    const step = window.setInterval(whileHidden ? read : onVisible, stepMs);
     document.addEventListener('visibilitychange', onVisible);
     read();
     return () => {
       window.clearInterval(step);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [stepMs]);
+  }, [stepMs, whileHidden]);
   return now;
 }
