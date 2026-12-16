@@ -11,7 +11,6 @@ import {
   partitionRange,
   type FileRow,
   type SnapshotItemRow,
-  type SnapshotRow,
 } from '../database.ts';
 import { validateLegacySave } from '../legacy-records.ts';
 import {
@@ -30,7 +29,7 @@ import {
   type LocalStoreContext,
 } from './shared.ts';
 import { storeSnapshotRevisions } from './snapshot-content.ts';
-import { holdsFile, readHeldRows } from './snapshot-held.ts';
+import { stillHeldFiles, storedCursor } from './snapshot-held.ts';
 import { clearSpentStaging, stageSnapshot } from './snapshot-stage.ts';
 import { replaceTaskMirror } from './task-mirror.ts';
 import { confirmTaskAnswers } from './tasks.ts';
@@ -54,33 +53,6 @@ export function createSnapshotDownload(
     hasDivergentDraft,
     keptCurrentAt,
   } = createRemoteHeads(ctx);
-
-  /**
-   * The file of each revision that a plan left to the rows of this device and
-   * that the device still holds. A file that moved to another head after the
-   * staging, or that lost a row, is missing, so the plan reads as incomplete.
-   */
-  const heldFilesOf = async (
-    plan: SnapshotRow,
-    files: Iterable<FileRow>,
-  ): Promise<ReadonlyMap<string, string>> => {
-    const held = new Map<string, string>();
-    const planned = new Set(plan.heldRevisionIds ?? []);
-    if (planned.size === 0) return held;
-    const rows = await readHeldRows(
-      ctx,
-      plan.accountId,
-      plan.workspaceId,
-      plan.syncVersion ?? 1,
-    );
-    if (rows === null) return held;
-    for (const file of files) {
-      const head = file.acceptedHeadRevisionId;
-      if (head !== null && planned.has(head) && holdsFile(file, rows))
-        held.set(head, file.fileId);
-    }
-    return held;
-  };
 
   return {
     stageSnapshot: (...args) => stageSnapshot(ctx, ...args),
@@ -111,6 +83,7 @@ export function createSnapshotDownload(
             tables.documentUpdates,
             tables.legacySaves,
             tables.reviews,
+            tables.receipts,
           ],
           async () => {
             const plans = (await tables.stagedSnapshots.toArray()).map(
@@ -124,6 +97,24 @@ export function createSnapshotDownload(
               );
             if (plan.state === 'active') return null;
             const { accountId, workspaceId } = plan;
+            const cursor = await storedCursor(
+              ctx,
+              accountId,
+              workspaceId,
+              plan.syncVersion ?? 1,
+            );
+            // Another engine brought later work since this plan was staged.
+            // An unmoved cursor can be later than the plan when the server
+            // came back from a backup, and the device then follows the server.
+            if (
+              cursor !== null &&
+              cursor !== plan.baseCursor &&
+              BigInt(cursor) > BigInt(plan.cursor)
+            )
+              throw new LocalStorageError(
+                'aborted',
+                'the device holds a later state than this snapshot',
+              );
             const stored: unknown[] = await tables.snapshotItems
               .where('[serverOrigin+accountId+workspaceId+token]')
               .equals([serverOrigin, accountId, workspaceId, token])
@@ -148,7 +139,12 @@ export function createSnapshotDownload(
                 return [file.fileId, file] as const;
               }),
             );
-            const heldFiles = await heldFilesOf(plan, knownFiles.values());
+            const heldFiles = await stillHeldFiles(
+              ctx,
+              plan,
+              cursor,
+              knownFiles.values(),
+            );
             const requiredDigests = new Set<string>();
             for (const revisionId of plan.revisionIds) {
               const item = byRevision.get(revisionId);
@@ -208,6 +204,9 @@ export function createSnapshotDownload(
                 filesWithDrafts.add(key[3]);
             }
             const acceptedRows: FileRow[] = [];
+            const hasLocalHead = (file: FileRow): boolean =>
+              file.localHeadRevisionId !== null &&
+              file.localHeadRevisionId !== file.acceptedHeadRevisionId;
             for (const item of byFile.values()) {
               const file = knownFiles.get(item.fileId) ?? null;
               const hasDrafts = filesWithDrafts.has(item.fileId);
@@ -232,8 +231,7 @@ export function createSnapshotDownload(
               }
               const dirty =
                 file !== null &&
-                ((file.localHeadRevisionId !== null &&
-                  file.localHeadRevisionId !== file.acceptedHeadRevisionId) ||
+                (hasLocalHead(file) ||
                   (hasDrafts &&
                     (await hasDivergentDraft(
                       accountId,
@@ -257,6 +255,7 @@ export function createSnapshotDownload(
                   // The file changed when the server accepted this revision,
                   // not when this device received it.
                   updatedAt: item.serverTime ?? nowIso(),
+                  acceptedAt: item.serverTime,
                 });
                 if (hasDrafts)
                   await dropSettledDrafts(
@@ -279,6 +278,37 @@ export function createSnapshotDownload(
                   updatedAt: nowIso(),
                 });
               }
+            }
+            // A held file can get work of this device after the staging, and
+            // that work settles as it does for a file that was read. A wait
+            // without a database request for each file would end a large
+            // transaction, so a file without drafts makes no wait.
+            for (const fileId of heldFiles.values()) {
+              const file = knownFiles.get(fileId);
+              if (file === undefined) continue;
+              let dirty = hasLocalHead(file);
+              if (!dirty && filesWithDrafts.has(fileId)) {
+                const head = await acceptedHeadState(
+                  accountId,
+                  workspaceId,
+                  file,
+                );
+                const heads = head === null ? [] : [head];
+                dirty = await hasDivergentDraft(
+                  accountId,
+                  workspaceId,
+                  fileId,
+                  heads,
+                );
+                if (!dirty)
+                  await dropSettledDrafts(
+                    accountId,
+                    workspaceId,
+                    fileId,
+                    heads,
+                  );
+              }
+              if (dirty) acceptedRows.push({ ...file, updatedAt: nowIso() });
             }
             if (acceptedRows.length > 0)
               await tables.acceptedFiles.bulkPut(acceptedRows);

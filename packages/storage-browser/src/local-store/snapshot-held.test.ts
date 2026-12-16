@@ -8,7 +8,12 @@ import {
   IDBFactory,
   IDBKeyRange,
 } from 'fake-indexeddb';
-import { readDocumentText, startDocument } from '@tidynotebook/note-document';
+import { contentDigest } from '@tidynotebook/core';
+import {
+  readDocumentText,
+  replaceDocumentText,
+  startDocument,
+} from '@tidynotebook/note-document';
 import type { LocalStore, SnapshotRevision } from '@tidynotebook/sync';
 import { openLocalStore } from './index.ts';
 
@@ -24,7 +29,10 @@ const revisionOf = ({ name, version }: Note): string =>
 const textOf = ({ name, version }: Note): string =>
   `# ${name} ${String(version)}\n`;
 
-function stagedRevision(token: string, note: Note): SnapshotRevision {
+async function stagedRevision(
+  token: string,
+  note: Note,
+): Promise<SnapshotRevision> {
   return {
     token,
     revisionId: revisionOf(note),
@@ -32,7 +40,7 @@ function stagedRevision(token: string, note: Note): SnapshotRevision {
     path: `${note.name}.md`,
     kind: 'note',
     deleted: false,
-    digest: `digest-${note.name}-${String(note.version)}`,
+    digest: await contentDigest(textOf(note)),
     text: textOf(note),
     document: startDocument(textOf(note)),
     epoch: 1,
@@ -101,10 +109,18 @@ const stage = (
     options.owner ?? 'engine-a',
     [],
     undefined,
-    options.keepHeld,
+    options.keepHeld === false
+      ? []
+      : notes.map((note) => ({
+          fileId: `file-${note.name}`,
+          revisionId: revisionOf(note),
+          path: `${note.name}.md`,
+          fileKind: 'note' as const,
+          deleted: false,
+        })),
   );
 
-const fill = (
+const fill = async (
   store: LocalStore,
   token: string,
   notes: readonly Note[],
@@ -112,7 +128,7 @@ const fill = (
   store.storeSnapshotRevisions(
     accountId,
     workspaceId,
-    notes.map((note) => stagedRevision(token, note)),
+    await Promise.all(notes.map((note) => stagedRevision(token, note))),
   );
 
 async function firstSync(
@@ -129,6 +145,7 @@ const a1 = { name: 'a', version: 1 };
 const a2 = { name: 'a', version: 2 };
 const b1 = { name: 'b', version: 1 };
 const c1 = { name: 'c', version: 1 };
+const digestOfA = await contentDigest(textOf(a1));
 const keyOf = (note: Note) => [
   serverOrigin,
   accountId,
@@ -183,12 +200,36 @@ await test('a note without its document or its body is read again', async (t) =>
   const { store, run } = await fixture(t);
   await firstSync(store, [a1, b1, c1]);
   await run('documents', (rows) => rows.delete(keyOf(a1)));
+  const digestOfB = await contentDigest(textOf(b1));
   await run('contents', (rows) =>
-    rows.delete([serverOrigin, accountId, workspaceId, 'digest-b-1']),
+    rows.delete([serverOrigin, accountId, workspaceId, digestOfB]),
   );
   assert.deepEqual(await stage(store, 'token-2', '50', [a1, b1, c1]), [
     revisionOf(a1),
     revisionOf(b1),
+  ]);
+});
+
+await test('a body that does not match its digest is read again', async (t) => {
+  const { store, run } = await fixture(t);
+  await firstSync(store, [a1, b1]);
+  const joined = `${textOf(a1)}unsent\n`;
+  await run('contents', (rows) =>
+    rows.put({
+      ...partition,
+      digest: digestOfA,
+      text: joined,
+      bytes: null,
+      size: 1,
+    }),
+  );
+  const row: unknown = await run('documents', (rows) => rows.get(keyOf(a1)));
+  assert.ok(typeof row === 'object' && row !== null);
+  await run('documents', (rows) =>
+    rows.put({ ...row, bytes: startDocument(joined) }),
+  );
+  assert.deepEqual(await stage(store, 'token-2', '50', [a1, b1]), [
+    revisionOf(a1),
   ]);
 });
 
@@ -339,4 +380,103 @@ await test('a page of the feed locks only the rows that it can change', async (t
     ),
     ['file-b'],
   );
+});
+
+await test('a receipt that moves the digest after the staging refuses the activation', async (t) => {
+  const { store, run } = await fixture(t);
+  await firstSync(store, [a1, b1]);
+  assert.deepEqual(await stage(store, 'token-2', '50', [a1, b1]), []);
+  const row: unknown = await run('acceptedFiles', (rows) =>
+    rows.get(keyOf(a1)),
+  );
+  assert.ok(typeof row === 'object' && row !== null);
+  const digest = await contentDigest('# a sent\n');
+  await run('contents', (rows) =>
+    rows.put({
+      ...partition,
+      digest,
+      text: '# a sent\n',
+      bytes: null,
+      size: 9,
+    }),
+  );
+  await run('acceptedFiles', (rows) =>
+    rows.put({ ...row, acceptedHeadDigest: digest }),
+  );
+  await assert.rejects(store.activateSnapshot('token-2'), { kind: 'aborted' });
+});
+
+await test('a body that holds an unsent edit under the digest of the server is read again', async (t) => {
+  const { store } = await fixture(t);
+  await firstSync(store, [a1, b1]);
+  const held = await store.readNoteDocument(accountId, workspaceId, 'file-a');
+  assert.ok(held);
+  const typed = replaceDocumentText(held.bytes, `local\n${textOf(a1)}`);
+  assert.ok(typed.ok);
+  await store.appendNoteWork(
+    accountId,
+    workspaceId,
+    'file-a',
+    1,
+    typed.value.document,
+    'editor-1',
+  );
+  const remote = replaceDocumentText(held.bytes, `${textOf(a1)}remote\n`);
+  assert.ok(remote.ok);
+  await store.applyRemoteChanges(
+    accountId,
+    workspaceId,
+    [
+      {
+        purgedFileId: null,
+        file: {
+          fileId: 'file-a',
+          revisionId: revisionOf(a2),
+          path: 'a.md',
+          fileKind: 'note',
+          deleted: false,
+          digest: await contentDigest(`${textOf(a1)}remote\n`),
+          text: null,
+          document: { kind: 'update', bytes: remote.value.document, epoch: 1 },
+        },
+      },
+    ],
+    '20',
+  );
+  assert.deepEqual(await stage(store, 'token-2', '50', [a2, b1]), [
+    revisionOf(a2),
+  ]);
+});
+
+await test('an older plan of another engine cannot move the cursor back', async (t) => {
+  const { store } = await fixture(t);
+  await firstSync(store, [a1, b1]);
+  await stage(store, 'token-old', '20', [a1, b1], { owner: 'engine-b' });
+  await stage(store, 'token-new', '50', [a1, b1]);
+  await store.activateSnapshot('token-new');
+  await assert.rejects(store.activateSnapshot('token-old'), {
+    kind: 'aborted',
+  });
+  assert.equal(await store.readCursor(accountId, workspaceId), '50');
+});
+
+await test('an older plan with every body stored cannot move the cursor back', async (t) => {
+  const { store } = await fixture(t);
+  await firstSync(store, [a1]);
+  await stage(store, 'token-old', '20', [a2], { owner: 'engine-b' });
+  await fill(store, 'token-old', [a2]);
+  await store.applyRemoteChanges(accountId, workspaceId, [], '50');
+  await assert.rejects(store.activateSnapshot('token-old'), {
+    kind: 'aborted',
+  });
+  assert.equal(await store.readCursor(accountId, workspaceId), '50');
+});
+
+await test('a server that came back from a backup with a lower cursor is taken', async (t) => {
+  const { store } = await fixture(t);
+  await firstSync(store, [a2, b1], '900');
+  assert.equal((await stage(store, 'token-2', '500', [a1, b1])).length, 2);
+  await fill(store, 'token-2', [a1, b1]);
+  await store.activateSnapshot('token-2');
+  assert.equal(await store.readCursor(accountId, workspaceId), '500');
 });

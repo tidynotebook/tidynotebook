@@ -1,5 +1,5 @@
 import { syncProtocolVersion, type FrozenTaskItem } from '@tidynotebook/core';
-import type { StagedSnapshot } from '@tidynotebook/sync';
+import type { SnapshotFile, StagedSnapshot } from '@tidynotebook/sync';
 import {
   guard,
   partitionRange,
@@ -9,7 +9,7 @@ import {
 } from '../database.ts';
 import { validateSnapshot, validateSnapshotItem } from '../migrations.ts';
 import type { LocalStoreContext } from './shared.ts';
-import { heldRevisions } from './snapshot-held.ts';
+import { findHeldFiles, storedCursor } from './snapshot-held.ts';
 import { stageTaskItems } from './task-mirror.ts';
 
 /**
@@ -96,17 +96,35 @@ export async function stageSnapshot(
   owner: string,
   taskItems: readonly FrozenTaskItem[] = [],
   syncVersion: number = syncProtocolVersion,
-  keepHeld = true,
+  served: readonly SnapshotFile[] = [],
 ): Promise<readonly string[]> {
   const { serverOrigin, db, tables, nowIso } = ctx;
-  const held = keepHeld
-    ? await heldRevisions(ctx, accountId, workspaceId, revisionIds, syncVersion)
-    : new Set<string>();
+  const found = await findHeldFiles(
+    ctx,
+    accountId,
+    workspaceId,
+    served,
+    cursor,
+    syncVersion,
+  );
   return guard('staging a snapshot', () =>
     db.transaction(
       'rw',
-      [tables.stagedSnapshots, tables.snapshotItems, tables.stagedTasks],
+      [
+        tables.cursors,
+        tables.stagedSnapshots,
+        tables.snapshotItems,
+        tables.stagedTasks,
+      ],
       async (): Promise<readonly string[]> => {
+        const baseCursor = await storedCursor(
+          ctx,
+          accountId,
+          workspaceId,
+          syncVersion,
+        );
+        const heldFiles = baseCursor === found.cursor ? found.files : [];
+        const held = new Set(heldFiles.map(({ revisionId }) => revisionId));
         const range = partitionRange(serverOrigin, accountId, workspaceId);
         // A revision is immutable, so a body that an earlier staging of
         // this workspace stored serves this one too. A reload during a
@@ -178,7 +196,8 @@ export async function stageSnapshot(
           state: 'staging',
           createdAt: nowIso(),
           owner,
-          heldRevisionIds: [...held],
+          baseCursor,
+          heldFiles,
         });
         return [...wanted].filter((revisionId) => !kept.has(revisionId));
       },

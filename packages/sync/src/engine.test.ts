@@ -29,6 +29,7 @@ import {
   type RecoveryInput,
   type RecoveryRecord,
   type RemoteChange,
+  type SnapshotFile,
   type SnapshotRevision,
 } from './local-port.ts';
 import { acquireWorkerLease, releaseWorkerLease } from './lease.ts';
@@ -115,7 +116,7 @@ class FakeStore implements LocalStore {
     readonly nextCursor: string;
   }[] = [];
   readStarts: (string | undefined)[] = [];
-  keptHeld: (boolean | undefined)[] = [];
+  readonly servedCounts: number[] = [];
 
   private key(account: string, workspace: string): string {
     return `${account}/${workspace}`;
@@ -621,9 +622,9 @@ class FakeStore implements LocalStore {
     _owner: string,
     _taskItems?: unknown,
     _syncVersion?: number,
-    keepHeld?: boolean,
+    served?: readonly SnapshotFile[],
   ): Promise<readonly string[]> {
-    this.keptHeld.push(keepHeld);
+    this.servedCounts.push(served?.length ?? 0);
     // As the browser store does, an earlier plan of the workspace gives this
     // one the revisions it stored, and goes (record 0176).
     const items = new Map<string, SnapshotRevision>();
@@ -1814,39 +1815,98 @@ await test('a second gap in one pass rests and does not end the run', async () =
   assert.equal(await store.readCursor(accountId, workspaceId), '9');
 });
 
-await test('a snapshot that the store refuses is read again in full', async () => {
-  const store = new FakeStore();
-  const activate = store.activateSnapshot.bind(store);
-  store.activateSnapshot = (token) =>
-    store.keptHeld.length === 1
-      ? Promise.reject(new LocalStorageError('aborted', 'incomplete'))
-      : activate(token);
-  const ops = stubOperations({
+/** The requests of a snapshot of one note at cursor 9. */
+function oneNoteSnapshot(starts: string[]) {
+  return stubOperations({
     changes: (cursor) =>
       Promise.resolve({
         ok: true as const,
         value: { changes: [], nextCursor: cursor },
       }),
-    start: () =>
-      Promise.resolve({
+    start: () => {
+      starts.push('start');
+      return Promise.resolve({
         ok: true as const,
-        value: { token: 'token-1', cursor: '9', itemCount: 0 },
-      }),
+        value: {
+          token: `token-${String(starts.length)}`,
+          cursor: '9',
+          itemCount: 1,
+        },
+      });
+    },
     page: (token) =>
       Promise.resolve({
         ok: true as const,
-        value: { token, cursor: '9', items: [], nextPosition: null },
+        value: {
+          token,
+          cursor: '9',
+          items: [
+            {
+              fileId: 'file-a',
+              revisionId: 'rev-a',
+              path: 'a.md',
+              fileKind: 'note' as const,
+              deleted: false,
+            },
+          ],
+          nextPosition: null,
+        },
+      }),
+    revision: () =>
+      Promise.resolve({
+        ok: true as const,
+        value: {
+          fileId: 'file-a',
+          revisionId: 'rev-a',
+          path: 'a.md',
+          fileKind: 'note' as const,
+          deleted: false,
+          digest: 'digest-a',
+          text: '# A\n',
+          document: 'AAEC',
+          epoch: 1,
+          serverTime: '2026-09-06T10:00:00.000Z',
+        },
       }),
   });
+}
+
+await test('a snapshot that the store refuses is read again in full', async () => {
+  const store = new FakeStore();
+  const activate = store.activateSnapshot.bind(store);
+  store.activateSnapshot = (token) =>
+    store.servedCounts.length === 1
+      ? Promise.reject(new LocalStorageError('aborted', 'incomplete'))
+      : activate(token);
+  const starts: string[] = [];
   const outcome = await pullNew(
     store,
     accountId,
     workspaceId,
-    ops,
+    oneNoteSnapshot(starts),
     testContext([], []),
   );
   assert.equal(outcome, 'done');
-  assert.deepEqual(store.keptHeld, [true, false]);
+  assert.deepEqual(store.servedCounts, [1, 0]);
+});
+
+await test('a refused snapshot goes on from the cursor that another engine stored', async () => {
+  const store = new FakeStore();
+  store.activateSnapshot = () => {
+    store.cursors.set(`${accountId}/${workspaceId}`, '20');
+    return Promise.reject(new LocalStorageError('aborted', 'a later state'));
+  };
+  const starts: string[] = [];
+  const outcome = await pullNew(
+    store,
+    accountId,
+    workspaceId,
+    oneNoteSnapshot(starts),
+    testContext([], []),
+  );
+  assert.equal(outcome, 'done');
+  assert.equal(starts.length, 1);
+  assert.equal(await store.readCursor(accountId, workspaceId), '20');
 });
 
 await test('a moved save that the server accepted settles without a send', async () => {

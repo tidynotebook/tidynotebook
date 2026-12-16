@@ -320,6 +320,12 @@ export type LocalAcceptedFile = {
   readonly localHeadRevisionId: string | null;
   readonly deleted: boolean;
   readonly updatedAt: string;
+  /**
+   * When the server accepted the revision, as a snapshot stated it. Only a
+   * snapshot writes it, so `updatedAt` states another time as soon as any
+   * later work moves the row.
+   */
+  readonly acceptedAt?: string | null | undefined;
 };
 
 /**
@@ -444,11 +450,30 @@ export type StagedSnapshot = {
    * revisions of a plan that never activated (record 0176).
    */
   readonly owner?: string | null | undefined;
+  /** The stored cursor at the staging, or `null` when there was none. */
+  readonly baseCursor?: string | null | undefined;
   /**
-   * The revisions of the plan that the device held when it staged the plan,
-   * so no body of them is staged. Activation checks them again.
+   * The files of the plan that the device held at the staging, so no body of
+   * them is staged. Activation compares them with the rows again.
    */
-  readonly heldRevisionIds?: readonly string[];
+  readonly heldFiles?: readonly HeldFile[];
+};
+
+/** One file that a snapshot plan left to the rows of the device. */
+export type HeldFile = {
+  readonly revisionId: string;
+  readonly digest: string | null;
+  /** The path that the server holds, or `null` for a deleted file. */
+  readonly path: string | null;
+};
+
+/** One file as the page of a snapshot states it. */
+export type SnapshotFile = {
+  readonly fileId: string;
+  readonly revisionId: string;
+  readonly path: string;
+  readonly fileKind: LocalFileKind;
+  readonly deleted: boolean;
 };
 
 /**
@@ -1388,9 +1413,9 @@ export type LocalStore = {
    * it, stays. The answer names the revisions that still need a read (record
    * 0176).
    *
-   * A revision that the device already holds needs no read either. `keepHeld`
-   * of `false` asks for every revision, for a device whose local copy did not
-   * pass the check of `activateSnapshot`.
+   * `served` names the files of the plan that may keep the rows of the device.
+   * A file whose rows already are what the download would write needs no read.
+   * Without `served` the answer names every revision that is not staged.
    */
   stageSnapshot(
     accountId: string,
@@ -1401,7 +1426,7 @@ export type LocalStore = {
     owner: string,
     taskItems?: readonly FrozenTaskItem[],
     syncVersion?: number,
-    keepHeld?: boolean,
+    served?: readonly SnapshotFile[],
   ): Promise<readonly string[]>;
 
   /**
@@ -1428,14 +1453,15 @@ export type LocalStore = {
    * Makes a fully downloaded snapshot the accepted state.
    *
    * Rejects with an `aborted` failure when any staged revision or its
-   * required content is still missing, or when the device no longer holds a
-   * revision that the staging left out; the caller then restarts the download
-   * and keeps its local work. A held file keeps its rows as they are, because
-   * the snapshot states no change of it. Otherwise advances accepted heads and the
-   * cursor in one transaction. Files with unsubmitted local work keep their
-   * local head, their drafts, and their queued mutations: a remote head never
-   * replaces a dirty working copy. A draft that differs from the snapshot
-   * head counts as local work.
+   * required content is still missing, or when the rows of a file that
+   * the staging left out changed, or when another engine moved the stored
+   * cursor past the plan; the caller then restarts the download and keeps its
+   * local work. A held file keeps its rows, because they already are what the
+   * download would write. Otherwise advances accepted heads and the cursor in
+   * one transaction. Files with unsubmitted local work keep their local head,
+   * their drafts, and their queued mutations: a remote head never replaces a
+   * dirty working copy. A draft that differs from the snapshot head counts as
+   * local work.
    */
   activateSnapshot(
     token: string,

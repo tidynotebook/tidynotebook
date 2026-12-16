@@ -32,6 +32,7 @@ import {
   type LocalFileKind,
   type LocalStore,
   type RemoteChange,
+  type SnapshotFile,
 } from './local-port.ts';
 import {
   SnapshotRestartNeeded,
@@ -42,15 +43,7 @@ import {
 } from './queue.ts';
 
 /** One pinned file of a snapshot page, in domain shape. */
-export type SnapshotItemData =
-  | FrozenTaskItem
-  | {
-      readonly fileId: string;
-      readonly revisionId: string;
-      readonly path: string;
-      readonly fileKind: LocalFileKind;
-      readonly deleted: boolean;
-    };
+export type SnapshotItemData = FrozenTaskItem | SnapshotFile;
 
 /** One immutable revision body, in domain shape. */
 export type RevisionData = {
@@ -259,11 +252,14 @@ async function pullPage(
   feed: FeedReads = { limit: syncDefaultLimit },
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
   let keepHeld = true;
-  let cursor = await local.readCursor(
-    accountId,
-    workspaceId,
-    ctx.syncVersion ?? syncProtocolVersion,
-  );
+  const readCursor = () =>
+    local.readCursor(
+      accountId,
+      workspaceId,
+      ctx.syncVersion ?? syncProtocolVersion,
+    );
+  const base = await readCursor();
+  let cursor = base;
   for (let round = 0; round < 2; round += 1) {
     try {
       if (cursor === null) {
@@ -298,7 +294,13 @@ async function pullPage(
       if (!(error instanceof SnapshotRestartNeeded)) throw error;
       ctx.announce({ kind: 'snapshot-restart', reason: error.reason });
       cursor = null;
-      if (error.reason === incompleteSnapshot) keepHeld = false;
+      if (error.reason === incompleteSnapshot) {
+        keepHeld = false;
+        // Another engine can finish its own snapshot first. The feed then
+        // goes on from the cursor that it stored.
+        const moved = await readCursor();
+        if (moved !== base) cursor = moved;
+      }
     }
   }
   // Another device can write a note again and again while its copy arrives.
@@ -335,7 +337,7 @@ async function fullSnapshot(
     throw new SyncFailedError(started.problem.code, started.problem.status);
   }
   const token = started.value.token;
-  const revisionIds: string[] = [];
+  const files: SnapshotFile[] = [];
   const taskItems: FrozenTaskItem[] = [];
   let position = 0;
   for (;;) {
@@ -353,7 +355,7 @@ async function fullSnapshot(
     }
     for (const item of page.value.items) {
       if ('task' in item) taskItems.push(item);
-      else revisionIds.push(item.revisionId);
+      else files.push(item);
     }
     if (page.value.nextPosition === null) break;
     position = page.value.nextPosition;
@@ -362,12 +364,12 @@ async function fullSnapshot(
     accountId,
     workspaceId,
     token,
-    revisionIds,
+    files.map((file) => file.revisionId),
     started.value.cursor,
     ctx.owner ?? '',
     taskItems,
     ctx.syncVersion ?? syncProtocolVersion,
-    keepHeld,
+    keepHeld ? files : [],
   );
   // Reserve a group per reader. If the byte bound returns only part of
   // it, the same reader keeps the rest in order. A save can go first after
@@ -482,7 +484,7 @@ async function fullSnapshot(
       throw new SnapshotRestartNeeded(incompleteSnapshot);
     throw error;
   }
-  ctx.announce({ kind: 'snapshot-activated', count: revisionIds.length });
+  ctx.announce({ kind: 'snapshot-activated', count: files.length });
   return { status: 'ready', cursor: started.value.cursor };
 }
 

@@ -1,19 +1,32 @@
 /**
- * The revisions of a snapshot that this device already holds.
+ * The files of a snapshot that this device already holds.
  *
- * A file whose accepted head is the head of the snapshot did not change
- * between the stored cursor and the cursor of the snapshot: the server gives
- * each accepted change a new revision. The ordered feed would bring no record
- * of that file, so its rows already are what the snapshot states, and its
- * body needs no read.
+ * A held file needs no read, so its rows must be what the full download would
+ * write. The proof comes from the rows and not from how they came to be:
  *
- * Only a head that the feed or a snapshot brought counts. A receipt of a save
- * moves the accepted head too, before the feed brings the work that the
- * server joined to that save.
+ * - the row states the revision, the path, the kind and the deletion state
+ *   that the page of the snapshot states, and no local head is ahead of it;
+ * - a snapshot wrote the row last, so its time is the time of the server. The
+ *   feed and a receipt write the time of this device;
+ * - the stored body hashes to the digest of that revision, and the document
+ *   reads as that body. A body that the feed stored can hold an edit of this
+ *   device that was not sent, and it then fails the hash;
+ * - no draft and no waiting editor work belongs to the file, because the
+ *   download settles both;
+ * - no receipt past the stored cursor names the revision, because the feed
+ *   has not brought the work that the server joined to that save.
+ *
+ * Each file that fails one of these is read from the server.
  */
-import { syncProtocolVersion } from '@tidynotebook/core';
+import { contentDigest } from '@tidynotebook/core';
 import { readDocumentText } from '@tidynotebook/note-document';
-import { guard, partitionRange, type FileRow } from '../database.ts';
+import type { HeldFile, SnapshotFile } from '@tidynotebook/sync';
+import {
+  guard,
+  partitionRange,
+  type FileRow,
+  type SnapshotRow,
+} from '../database.ts';
 import {
   validateAcceptedFile,
   validateContent,
@@ -23,73 +36,117 @@ import {
 } from '../migrations.ts';
 import type { LocalStoreContext } from './shared.ts';
 
-/** The last part of each key of one partition. */
-function lastParts(keys: readonly unknown[]): ReadonlySet<string> {
+/** One part of each key of one partition. */
+function keyParts(
+  keys: readonly unknown[],
+  position: number,
+): ReadonlySet<string> {
   const parts = new Set<string>();
   for (const key of keys) {
-    const last: unknown = Array.isArray(key) ? key.at(-1) : undefined;
-    if (typeof last === 'string') parts.add(last);
+    const part: unknown = Array.isArray(key) ? key[position] : undefined;
+    if (typeof part === 'string') parts.add(part);
   }
   return parts;
 }
 
-/** What tells whether the rows of a file are complete. */
-export type HeldRows = {
-  readonly documents: ReadonlySet<string>;
-  readonly contents: ReadonlySet<string>;
-};
-
 /**
- * Reads which documents and bodies one partition holds, by key alone, or
- * `null` when the device holds no cursor of this protocol version. The caller
- * opens a transaction over the cursors, the documents and the contents.
+ * The stored cursor of one partition, or `null` when the device holds none
+ * of this protocol version. The caller opens the transaction.
  */
-export async function readHeldRows(
+export async function storedCursor(
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
   syncVersion: number,
-): Promise<(HeldRows & { readonly cursor: string }) | null> {
-  const { serverOrigin, tables } = ctx;
-  const stored: unknown = await tables.cursors.get([
-    serverOrigin,
+): Promise<string | null> {
+  const stored: unknown = await ctx.tables.cursors.get([
+    ctx.serverOrigin,
     accountId,
     workspaceId,
   ]);
   if (stored === undefined) return null;
   const { cursor, syncVersion: version = 1 } = validateCursor(stored);
-  if (version !== syncVersion) return null;
+  return version === syncVersion ? cursor : null;
+}
+
+/** What tells, by key alone, whether the rows of a file are complete. */
+type PresentRows = {
+  readonly documents: ReadonlySet<string>;
+  readonly contents: ReadonlySet<string>;
+  /** The revisions of own saves whose record the feed has not brought. */
+  readonly unconfirmed: ReadonlySet<string>;
+};
+
+async function readPresentRows(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  cursor: string,
+): Promise<PresentRows> {
+  const { serverOrigin, tables } = ctx;
   const range = partitionRange(serverOrigin, accountId, workspaceId);
+  const readTo = BigInt(cursor);
+  const unconfirmed = new Set<string>();
+  for (const row of await tables.receipts
+    .where('[serverOrigin+accountId+workspaceId+mutationId]')
+    .between(range.lower, range.upper, true, true)
+    .toArray()) {
+    const receipt = validateReceipt(row);
+    if (BigInt(receipt.cursor) > readTo)
+      for (const revisionId of receipt.revisionIds) unconfirmed.add(revisionId);
+  }
   return {
-    cursor,
-    documents: lastParts(
+    unconfirmed,
+    documents: keyParts(
       await tables.documents
         .where('[serverOrigin+accountId+workspaceId+fileId]')
         .between(range.lower, range.upper, true, true)
         .primaryKeys(),
+      3,
     ),
-    contents: lastParts(
+    contents: keyParts(
       await tables.contents
         .where('[serverOrigin+accountId+workspaceId+digest]')
         .between(range.lower, range.upper, true, true)
         .primaryKeys(),
+      3,
     ),
   };
 }
 
-/** Whether the device holds every row of one accepted file. */
-export function holdsFile(file: FileRow, rows: HeldRows): boolean {
-  if (file.acceptedHeadRevisionId === null) return false;
-  if (file.kind === 'attachment') return true;
+function isPresent(file: FileRow, rows: PresentRows): boolean {
+  if (
+    file.acceptedHeadRevisionId === null ||
+    file.acceptedHeadDigest === null ||
+    rows.unconfirmed.has(file.acceptedHeadRevisionId)
+  )
+    return false;
   return (
-    file.acceptedHeadDigest !== null &&
-    rows.documents.has(file.fileId) &&
-    rows.contents.has(file.acceptedHeadDigest)
+    file.kind === 'attachment' ||
+    (rows.documents.has(file.fileId) &&
+      rows.contents.has(file.acceptedHeadDigest))
   );
 }
 
-/** Whether a document that decodes reads as `text`. */
-function readsAs(bytes: Uint8Array, text: string | null): boolean {
+/** Whether a row with no local work states what the snapshot states. */
+function statesFile(file: FileRow, served: SnapshotFile): boolean {
+  return (
+    file.acceptedHeadRevisionId === served.revisionId &&
+    file.localHeadRevisionId === served.revisionId &&
+    file.kind === served.fileKind &&
+    file.path === served.path &&
+    file.deleted === served.deleted &&
+    file.acceptedPath === (served.deleted ? null : served.path) &&
+    file.updatedAt === file.acceptedAt
+  );
+}
+
+async function holdsServerText(
+  bytes: Uint8Array,
+  text: string | null,
+  digest: string | null,
+): Promise<boolean> {
+  if (text === null || (await contentDigest(text)) !== digest) return false;
   try {
     return readDocumentText(bytes) === text;
   } catch {
@@ -97,103 +154,195 @@ function readsAs(bytes: Uint8Array, text: string | null): boolean {
   }
 }
 
-/** The own saves to check in one read. */
-const ownSaveBatchSize = 16;
+/** The notes to read in one transaction. */
+const checkBatchSize = 16;
 
-/** The wanted revisions that the device holds, so no read brings them. */
-export function heldRevisions(
+/** How long the check works before it lets the page handle its events. */
+const checkSliceMs = 16;
+
+/** The files of a plan that the device holds, and the cursor they hold at. */
+export type HeldFiles = {
+  readonly cursor: string | null;
+  readonly files: readonly HeldFile[];
+};
+
+/**
+ * The served files that need no read.
+ *
+ * The bodies are hashed between two transactions, because a transaction ends
+ * while it waits for a hash. Each result stays true while the stored cursor
+ * does not move: only work of the server changes an accepted body, and work
+ * of this device that comes later does not.
+ */
+export async function findHeldFiles(
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
-  wanted: readonly string[],
-  syncVersion: number = syncProtocolVersion,
-): Promise<ReadonlySet<string>> {
+  served: readonly SnapshotFile[],
+  planCursor: string,
+  syncVersion: number,
+): Promise<HeldFiles> {
   const { serverOrigin, db, tables } = ctx;
-  return guard('reading the revisions that this device holds', () =>
-    db.transaction(
-      'r',
-      [
-        tables.cursors,
-        tables.documents,
-        tables.contents,
-        tables.acceptedFiles,
-        tables.receipts,
-      ],
-      async () => {
-        const held = new Set<string>();
-        const rows = await readHeldRows(
-          ctx,
-          accountId,
-          workspaceId,
-          syncVersion,
-        );
-        if (rows === null) return held;
-        const range = partitionRange(serverOrigin, accountId, workspaceId);
-        const asked = new Set(wanted);
-        const files = new Map<string, FileRow>();
-        for (const row of await tables.acceptedFiles
-          .where('[serverOrigin+accountId+workspaceId+fileId]')
-          .between(range.lower, range.upper, true, true)
-          .toArray()) {
-          const file = validateAcceptedFile(row);
-          const head = file.acceptedHeadRevisionId;
-          if (head !== null && asked.has(head) && holdsFile(file, rows))
-            files.set(head, file);
-        }
-        if (files.size === 0) return held;
-        const readTo = BigInt(rows.cursor);
-        const ownSaves: FileRow[] = [];
-        for (const row of await tables.receipts
-          .where('[serverOrigin+accountId+workspaceId+mutationId]')
-          .between(range.lower, range.upper, true, true)
-          .toArray()) {
-          const receipt = validateReceipt(row);
-          for (const revisionId of receipt.revisionIds) {
-            const file = files.get(revisionId);
-            if (file === undefined) continue;
-            files.delete(revisionId);
-            if (file.kind === 'note' && BigInt(receipt.cursor) <= readTo)
-              ownSaves.push(file);
+  if (served.length === 0) return { cursor: null, files: [] };
+  const range = partitionRange(serverOrigin, accountId, workspaceId);
+  const { cursor, candidates } = await guard(
+    'reading the files that this device holds',
+    () =>
+      db.transaction(
+        'r',
+        [
+          tables.cursors,
+          tables.documents,
+          tables.documentUpdates,
+          tables.drafts,
+          tables.contents,
+          tables.acceptedFiles,
+          tables.receipts,
+        ],
+        async () => {
+          const found: FileRow[] = [];
+          const at = await storedCursor(
+            ctx,
+            accountId,
+            workspaceId,
+            syncVersion,
+          );
+          // A server that came back from a backup can give its cursors a
+          // second time, so nothing is taken as known there.
+          if (at === null || BigInt(planCursor) < BigInt(at))
+            return { cursor: at, candidates: found };
+          const rows = await readPresentRows(ctx, accountId, workspaceId, at);
+          const drafts = keyParts(
+            await tables.drafts
+              .where('[serverOrigin+accountId+workspaceId+fileId]')
+              .between(range.lower, range.upper, true, true)
+              .uniqueKeys(),
+            3,
+          );
+          const waiting = keyParts(
+            await tables.documentUpdates
+              .where('[serverOrigin+accountId+workspaceId+fileId]')
+              .between(range.lower, range.upper, true, true)
+              .uniqueKeys(),
+            3,
+          );
+          const servedByFile = new Map(
+            served.map((file) => [file.fileId, file]),
+          );
+          for (const row of await tables.acceptedFiles
+            .where('[serverOrigin+accountId+workspaceId+fileId]')
+            .between(range.lower, range.upper, true, true)
+            .toArray()) {
+            const file = validateAcceptedFile(row);
+            const state = servedByFile.get(file.fileId);
+            if (
+              state !== undefined &&
+              statesFile(file, state) &&
+              isPresent(file, rows) &&
+              !drafts.has(file.fileId) &&
+              !waiting.has(file.fileId)
+            )
+              found.push(file);
           }
-        }
-        for (const head of files.keys()) held.add(head);
-        // A late answer to a save can name its own text as the accepted text
-        // after the feed brought the joined one, so the two are compared.
-        for (let at = 0; at < ownSaves.length; at += ownSaveBatchSize) {
-          const batch = ownSaves.slice(at, at + ownSaveBatchSize);
-          const documents = await tables.documents.bulkGet(
+          return { cursor: at, candidates: found };
+        },
+      ),
+  );
+  const held: HeldFile[] = [];
+  const hold = (file: FileRow): void => {
+    if (file.acceptedHeadRevisionId !== null)
+      held.push({
+        revisionId: file.acceptedHeadRevisionId,
+        digest: file.acceptedHeadDigest,
+        path: file.acceptedPath,
+      });
+  };
+  for (const file of candidates) if (file.kind === 'attachment') hold(file);
+  const notes = candidates.filter((file) => file.kind === 'note');
+  let sliceStart = performance.now();
+  for (let at = 0; at < notes.length; at += checkBatchSize) {
+    const batch = notes.slice(at, at + checkBatchSize);
+    const [documents, contents] = await guard(
+      'reading the notes that this device holds',
+      () =>
+        db.transaction('r', [tables.documents, tables.contents], async () => [
+          await tables.documents.bulkGet(
             batch.map(({ fileId }) => [
               serverOrigin,
               accountId,
               workspaceId,
               fileId,
             ]),
-          );
-          const contents = await tables.contents.bulkGet(
+          ),
+          await tables.contents.bulkGet(
             batch.map(({ acceptedHeadDigest }) => [
               serverOrigin,
               accountId,
               workspaceId,
               acceptedHeadDigest ?? '',
             ]),
-          );
-          for (const [index, file] of batch.entries()) {
-            const document: unknown = documents[index];
-            const content: unknown = contents[index];
-            if (
-              file.acceptedHeadRevisionId !== null &&
-              document !== undefined &&
-              content !== undefined &&
-              readsAs(
-                validateDocument(document).bytes,
-                validateContent(content).text,
-              )
-            )
-              held.add(file.acceptedHeadRevisionId);
-          }
-        }
-        return held;
-      },
-    ),
+          ),
+        ]),
+    );
+    for (const [index, file] of batch.entries()) {
+      const document: unknown = documents?.[index];
+      const content: unknown = contents?.[index];
+      if (document === undefined || content === undefined) continue;
+      if (performance.now() - sliceStart > checkSliceMs) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        sliceStart = performance.now();
+      }
+      if (
+        await holdsServerText(
+          validateDocument(document).bytes,
+          validateContent(content).text,
+          file.acceptedHeadDigest,
+        )
+      )
+        hold(file);
+    }
+  }
+  return { cursor, files: held };
+}
+
+/**
+ * The file of each revision that a plan left to the rows of this device, and
+ * that still is what the staging saw, in the transaction of the activation.
+ *
+ * A moved cursor means that another engine brought work of the server since
+ * the staging, so nothing counts as held. A receipt can move a head, its
+ * digest or its path without the cursor. A file that differs is missing from
+ * the answer, so the plan reads as incomplete.
+ */
+export async function stillHeldFiles(
+  ctx: LocalStoreContext,
+  plan: SnapshotRow,
+  cursor: string | null,
+  files: Iterable<FileRow>,
+): Promise<ReadonlyMap<string, string>> {
+  const held = new Map<string, string>();
+  const planned = new Map(
+    (plan.heldFiles ?? []).map((file) => [file.revisionId, file]),
   );
+  if (planned.size === 0 || cursor === null || cursor !== plan.baseCursor)
+    return held;
+  const rows = await readPresentRows(
+    ctx,
+    plan.accountId,
+    plan.workspaceId,
+    cursor,
+  );
+  for (const file of files) {
+    const head = file.acceptedHeadRevisionId;
+    const seen = head === null ? undefined : planned.get(head);
+    if (
+      head !== null &&
+      seen !== undefined &&
+      seen.digest === file.acceptedHeadDigest &&
+      seen.path === file.acceptedPath &&
+      isPresent(file, rows)
+    )
+      held.set(head, file.fileId);
+  }
+  return held;
 }
