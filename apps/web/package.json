@@ -25,7 +25,7 @@
     "@tidynotebook/storage-browser": "workspace:*",
     "@tidynotebook/sync": "workspace:*",
     "@tidynotebook/ui": "workspace:*",
-    "@sentry/browser": "11.26.0",
+    "@sentry/browser": "11.27.0",
     "katex": "catalog:",
     "mermaid": "12.4.1",
     "react": "catalog:",
@@ -41,6 +41,6 @@
     "tailwindcss": "4.3.5",
     "type-fest": "6.0.3",
     "typescript": "catalog:toolchain",
-    "vite": "8.4.2"
+    "vite": "8.4.4"
   }
 }
