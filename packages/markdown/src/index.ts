@@ -32,6 +32,8 @@ export {
 } from './parse.ts';
 export type { AttachmentRef, NoteLink, SourceRange } from './links.ts';
 export { extractAttachmentRefs, extractLinks, indexNote } from './links.ts';
+export type { TextPart } from './autolink-literals.ts';
+export { linkedTextParts } from './autolink-literals.ts';
 export type { MarkdownLimitReason, PartsMeasure } from './limits.ts';
 export {
   blankLine,

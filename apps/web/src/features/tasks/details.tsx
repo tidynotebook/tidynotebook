@@ -3,6 +3,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   type RefObject,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -14,7 +15,14 @@ import {
   type TaskMember,
 } from '@tidynotebook/core';
 import type { UpdateTaskInput } from '@tidynotebook/api-client';
-import { Inline, Inset, Stack, WorkspaceIcon } from '@tidynotebook/ui';
+import { linkedTextParts } from '@tidynotebook/markdown';
+import {
+  Inline,
+  Inset,
+  Stack,
+  WorkspaceIcon,
+  focusOutline,
+} from '@tidynotebook/ui';
 import { TaskFieldRow } from './task-choices.tsx';
 import { dayLabel } from './date-labels.ts';
 import { TaskRepeatChoice } from './repeat-fields.tsx';
@@ -67,6 +75,31 @@ export function TaskDetailsEmpty({ overlay }: { overlay: boolean }) {
         <p>Cmd or Ctrl + Shift + \ shows or hides this panel.</p>
       </Stack>
     </Stack>
+  );
+}
+
+/** The description as plain text, with its web and mail addresses as links. */
+function TaskDescription({ text }: { text: string }) {
+  const parts = useMemo(() => linkedTextParts(text), [text]);
+  return (
+    <p className="min-w-0 whitespace-pre-wrap wrap-anywhere text-secondary text-muted">
+      {parts.map((part, index) => {
+        if (part.href === null) return part.text;
+        const page = /^https?:/i.test(part.href);
+        return (
+          <a
+            key={index}
+            href={part.href}
+            target={page ? '_blank' : undefined}
+            rel="noopener noreferrer"
+            aria-label={page ? part.text + ', opens in a new tab' : undefined}
+            className={`rounded-sm text-accent underline ${focusOutline}`}
+          >
+            {part.text}
+          </a>
+        );
+      })}
+    </p>
   );
 }
 
@@ -232,12 +265,10 @@ export function TaskDetails({
     <Stack gap={0} className="overflow-x-clip">
       <TaskDetailsHeading overlay={overlay} />
       <Stack gap={3} padX={4} padY={3}>
-        <span className="truncate text-body text-strong">{task.title}</span>
-        {task.description && (
-          <p className="min-w-0 whitespace-pre-wrap wrap-anywhere text-secondary text-muted">
-            {task.description}
-          </p>
-        )}
+        <span className="min-w-0 wrap-anywhere text-body text-strong">
+          {task.title}
+        </span>
+        {task.description && <TaskDescription text={task.description} />}
         <fieldset className="min-w-0" disabled={readOnly}>
           <legend className="sr-only">Fields of {task.title}</legend>
           <Stack gap={0}>

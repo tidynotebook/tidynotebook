@@ -12,6 +12,7 @@
  */
 import type { Link, Nodes, PhrasingContent, Text } from 'mdast';
 import { gfmAutolinkLiteralFromMarkdown } from 'mdast-util-gfm-autolink-literal';
+import { toString } from 'mdast-util-to-string';
 import {
   unicodePunctuation,
   unicodeWhitespace,
@@ -363,6 +364,20 @@ export function literalLinks(text: string): PhrasingContent[] | null {
     });
   }
   return changed ? pieces : null;
+}
+
+/** A part of a plain text. `href` is `null` outside a link. */
+export type TextPart = {
+  readonly text: string;
+  readonly href: string | null;
+};
+
+/** The parts of a plain text that is not Markdown, split at its links. */
+export function linkedTextParts(text: string): TextPart[] {
+  return (literalLinks(text) ?? [textNode(text)]).map((node) => ({
+    text: toString(node),
+    href: node.type === 'link' ? node.url : null,
+  }));
 }
 
 /** The children of a node, or `null` for a node that holds none. */
