@@ -170,8 +170,13 @@ const server = await startTestServer({
   identity: adapter.resolver,
   protocols: [createAuthProtocol(config, auth.auth)],
   onApp: (app) => {
-    app.addHook('onRequest', async (request) => {
-      if (isMeasured(request)) inFlight.add(request.id);
+    app.addHook('onRequest', async (request, reply) => {
+      if (isMeasured(request)) {
+        inFlight.add(request.id);
+        // A visit that ends closes its sockets, and only the raw response
+        // then states the end of each request.
+        reply.raw.once('close', () => inFlight.delete(request.id));
+      }
       if (!counting) return;
       if (isMeasured(request)) {
         const route = request.url
@@ -180,12 +185,6 @@ const server = await startTestServer({
         requests.set(route, (requests.get(route) ?? 0) + 1);
       }
       if (rttMs > 0) await new Promise((resolve) => setTimeout(resolve, rttMs));
-    });
-    app.addHook('onResponse', async (request) => {
-      inFlight.delete(request.id);
-    });
-    app.addHook('onRequestAbort', async (request) => {
-      inFlight.delete(request.id);
     });
     app.addHook('onSend', async (request, _reply, payload) => {
       if (!counting) return payload;
