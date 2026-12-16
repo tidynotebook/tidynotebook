@@ -101,20 +101,30 @@ export function useTasks(workspaceId: string) {
   useEffect(() => {
     if (!unsynced || !store || !accountId) return;
     const controller = new AbortController();
-    void import('./first-tasks.ts').then((m) =>
-      m.keepLoadingFirstTasks(
-        store,
-        accountId,
-        workspaceId,
-        controller.signal,
-        setUnreached,
-      ),
-    );
+    const start = () => {
+      if (controller.signal.aborted) return;
+      import('./first-tasks.ts')
+        .then((m) =>
+          m.keepLoadingFirstTasks(
+            store,
+            accountId,
+            workspaceId,
+            controller.signal,
+            setUnreached,
+          ),
+        )
+        .catch(() => {
+          setUnreached(true);
+          setTimeout(start, 5000);
+        });
+    };
+    start();
     return () => controller.abort();
   }, [unsynced, store, accountId, workspaceId]);
   return {
     tasks: view?.key === key ? view.tasks : [],
     completions: view?.key === key ? view.completions : [],
+    reading: source === undefined,
     loading: source === undefined || source === 'none',
     unsynced,
     unreached: source === 'none' && unreached,

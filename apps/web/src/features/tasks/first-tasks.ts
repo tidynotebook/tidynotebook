@@ -4,7 +4,15 @@ import type { LocalStore } from '@tidynotebook/sync';
 
 const pageSize = 500;
 const retryMs = 5000;
-const running = new WeakMap<LocalStore, Map<string, Promise<boolean>>>();
+type Read = {
+  readonly answer: Promise<boolean>;
+  /** The signal of each caller that waits for this read. */
+  readonly callers: AbortSignal[];
+};
+type FirstTaskStore = Pick<LocalStore, 'subscribe'> & {
+  readonly tasks: Pick<LocalStore['tasks'], 'cacheOpenTasks'>;
+};
+const running = new WeakMap<FirstTaskStore, Map<string, Read>>();
 
 /**
  * Reads the open tasks of a workspace from the server into the local store.
@@ -15,25 +23,41 @@ const running = new WeakMap<LocalStore, Map<string, Promise<boolean>>>();
  * when the server gave no complete answer.
  */
 function loadFirstTasks(
-  store: LocalStore,
+  store: FirstTaskStore,
   accountId: string,
   workspaceId: string,
+  signal: AbortSignal,
 ): Promise<boolean> {
-  const reads = running.get(store) ?? new Map<string, Promise<boolean>>();
+  const reads = running.get(store) ?? new Map<string, Read>();
   running.set(store, reads);
   const key = JSON.stringify([accountId, workspaceId]);
-  const read =
-    reads.get(key) ??
-    readOpenTasks(workspaceId)
-      .then(async (tasks) => {
-        if (tasks === null) return false;
-        await store.tasks.cacheOpenTasks(accountId, workspaceId, tasks);
-        return true;
-      })
-      .catch(() => false)
-      .finally(() => reads.delete(key));
-  reads.set(key, read);
-  return read;
+  const current = reads.get(key);
+  if (current) {
+    current.callers.push(signal);
+    return current.answer;
+  }
+  const callers = [signal];
+  // A sign-out or a lost membership clears the tasks of the account. An
+  // answer that arrives after that must not bring them back.
+  let cleared = false;
+  const unsubscribe = store.subscribe((change) => {
+    if (change.accountId === accountId && change.kind === 'reset')
+      cleared = true;
+  });
+  const answer = readOpenTasks(workspaceId)
+    .then(async (tasks) => {
+      if (tasks === null || cleared || callers.every((c) => c.aborted))
+        return false;
+      await store.tasks.cacheOpenTasks(accountId, workspaceId, tasks);
+      return true;
+    })
+    .catch(() => false)
+    .finally(() => {
+      unsubscribe();
+      reads.delete(key);
+    });
+  reads.set(key, { answer, callers });
+  return answer;
 }
 
 /**
@@ -42,7 +66,7 @@ function loadFirstTasks(
  * brings no change of another device before it ends.
  */
 export function keepLoadingFirstTasks(
-  store: LocalStore,
+  store: FirstTaskStore,
   accountId: string,
   workspaceId: string,
   signal: AbortSignal,
@@ -50,13 +74,19 @@ export function keepLoadingFirstTasks(
 ): void {
   if (signal.aborted) return;
   let timer: number | undefined;
+  let waiting = false;
   const load = () => {
+    if (waiting || signal.aborted) return;
+    waiting = true;
     window.clearTimeout(timer);
-    void loadFirstTasks(store, accountId, workspaceId).then((loaded) => {
-      if (signal.aborted) return;
-      setUnreached(!loaded);
-      if (!loaded) timer = window.setTimeout(load, retryMs);
-    });
+    void loadFirstTasks(store, accountId, workspaceId, signal).then(
+      (loaded) => {
+        waiting = false;
+        if (signal.aborted) return;
+        setUnreached(!loaded);
+        if (!loaded) timer = window.setTimeout(load, retryMs);
+      },
+    );
   };
   window.addEventListener('online', load, { signal });
   window.addEventListener('focus', load, { signal });
