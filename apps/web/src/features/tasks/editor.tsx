@@ -84,7 +84,7 @@ type ExistingTask = {
     write: (draft: RowDraft) => void;
   };
   /** Closes the editor and completes the task. */
-  complete: (task: Task) => void;
+  complete: () => void;
   /** Shows a field of the task, or the whole side panel, to the person. */
   openPanel?:
     | ((field: TaskPanelField | undefined, opener: HTMLElement) => void)
@@ -399,15 +399,12 @@ function TaskEditor({
           repeat: repeatRule,
         })
       : undefined;
+  // The editor closes after a save, so it takes no more input during one.
+  const saving = !!existing && busy;
   const unsaved = edited !== undefined || (!!existing && !!ambiguous);
-  // The store answers a save with a new revision of the task. The editor waits
-  // for it, so the row never shows the old text after the editor closes.
-  const awaitedRevision = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!liveTask || !original || liveTask.revision <= original.revision)
       return;
-    awaitedRevision.current?.();
-    awaitedRevision.current = null;
     const draftFields = {
       ...edited,
       ...(line === original.title ? {} : { title: line }),
@@ -433,25 +430,15 @@ function TaskEditor({
     if (!edited || !original) return true;
     setBusy(true);
     try {
-      const shown = new Promise<void>((resolve) => {
-        awaitedRevision.current = resolve;
-      });
-      if (await update(edited, original.revision)) {
-        await shown;
-        return true;
-      }
-      awaitedRevision.current = null;
+      if (await update(edited, original.revision)) return true;
       setFailure('The task could not be saved on this device. Try again.');
       return false;
     } finally {
       setBusy(false);
     }
   }
-  const latestTask = useRef(liveTask);
-  latestTask.current = liveTask;
   async function complete() {
-    if (existing && (await saveEdit(existing)))
-      existing.complete(latestTask.current ?? existing.task);
+    if (existing && (await saveEdit(existing))) existing.complete();
   }
   finishOutside.current = () => {
     if (!existing || (!unsaved && !busy)) close(false);
@@ -615,6 +602,7 @@ function TaskEditor({
             remove={remove}
             memberName={name}
             autoFocus={existing?.focusTitle ?? true}
+            readOnly={saving}
           />
           <textarea
             rows={1}
@@ -622,6 +610,7 @@ function TaskEditor({
             placeholder="Description"
             enterKeyHint="done"
             value={description}
+            readOnly={saving}
             className={inlineTextAreaClassName('description')}
             onChange={(event) => setDescription(event.currentTarget.value)}
           />
@@ -683,6 +672,7 @@ function TaskEditor({
         </Stack>
       </Inline>
       <div
+        inert={saving}
         className={`min-w-0 md:flex md:grow md:items-center ${existing ? taskRowEditClassNames.options : ''} ${horizontalScrollFadeClassName('raised-card')}`}
       >
         <Inline
@@ -821,7 +811,7 @@ export function TaskInlineEditor({
   | 'close'
 > & {
   close: () => void;
-  complete: (task: Task, row: HTMLElement | undefined) => void;
+  complete: (row: HTMLElement | undefined) => void;
   task: Task;
   /** The time zone of the task in the list: its assignee's, or its creator's. */
   taskZone: string;
@@ -870,7 +860,7 @@ export function TaskInlineEditor({
       existing={{
         task,
         zone: taskZone,
-        complete: (latest) => complete(latest, closeEditor(true)),
+        complete: () => complete(closeEditor(true)),
         openPanel,
         moreDetails,
         focusTitle,

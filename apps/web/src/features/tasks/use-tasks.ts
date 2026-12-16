@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Task, TaskCompletion } from '@tidynotebook/core';
 import { useSession, useLocalStore, useWorkspaceRole } from '../../app.tsx';
 import { deadlineZone, useTaskDirectory } from './members.tsx';
@@ -42,13 +42,16 @@ export function useTasks(workspaceId: string) {
   } | null>(null);
   const [unreached, setUnreached] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  // Settles when the view has the newest read. The store starts that read
+  // before it resolves a write, so the view then has the write.
+  const lastRead = useRef<Promise<void>>(undefined);
   useEffect(() => {
     if (!store || !accountId || !role) return;
     let current = 0;
     function read() {
       const version = ++current;
       if (!store || !accountId || !role) return;
-      void store.tasks
+      lastRead.current = store.tasks
         .readView(accountId, workspaceId)
         .then(async ({ tasks, completions, queue, source }) => {
           const value = await tasksWithPending(
@@ -61,7 +64,7 @@ export function useTasks(workspaceId: string) {
             zoneOf,
             Date.now(),
           );
-          if (version !== current) return;
+          if (version !== current) return lastRead.current;
           setView((previous) => ({
             key,
             tasks:
@@ -79,7 +82,8 @@ export function useTasks(workspaceId: string) {
           setFailure(null);
         })
         .catch(() => {
-          if (version === current) setFailure(key);
+          if (version !== current) return lastRead.current;
+          setFailure(key);
         });
     }
     read();
@@ -129,6 +133,7 @@ export function useTasks(workspaceId: string) {
     unsynced,
     unreached: source === 'none' && unreached,
     failed: failure === key,
+    lastRead,
     refused: view?.key === key ? view.refused : 0,
     unapplied: view?.key === key ? view.unapplied : undefined,
     account,

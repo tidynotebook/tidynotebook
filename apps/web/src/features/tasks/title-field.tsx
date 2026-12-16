@@ -33,9 +33,11 @@ export function TaskTitleField({
   change,
   memberName,
   remove,
+  readOnly = false,
   autoFocus = true,
 }: {
   autoFocus?: boolean;
+  readOnly?: boolean;
   id: string;
   field: RefObject<HTMLTextAreaElement | null>;
   line: string;
@@ -46,7 +48,8 @@ export function TaskTitleField({
 }) {
   const matches = taskTitleMatches(line, parts);
   function eraseMatch(input: HTMLTextAreaElement) {
-    if (input.selectionStart !== input.selectionEnd) return false;
+    if (input.readOnly || input.selectionStart !== input.selectionEnd)
+      return false;
     const match = matches.find((part) => part.end === input.selectionStart);
     if (!match) return false;
     input.setRangeText('', match.start, match.end, 'start');
@@ -92,6 +95,7 @@ export function TaskTitleField({
         ref={field}
         id={id}
         autoFocus={autoFocus}
+        readOnly={readOnly}
         rows={1}
         autoComplete="off"
         enterKeyHint="done"

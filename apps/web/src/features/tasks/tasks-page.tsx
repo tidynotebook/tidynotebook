@@ -749,8 +749,10 @@ function TaskListContent({
     trash: trashTask,
   };
   const actions = useRef(rowActions);
+  const newestTasks = useRef(knownTasks);
   useLayoutEffect(() => {
     actions.current = rowActions;
+    newestTasks.current = knownTasks;
   });
   const details = selected ? (
     <TaskDetails
@@ -1065,19 +1067,23 @@ function TaskListContent({
                                 current === rowKey ? null : current,
                               )
                             }
-                            complete={(latest, row) =>
+                            complete={(row) =>
                               void actions.current.complete(
-                                latest,
+                                newestTasks.current.get(rowKey) ?? task,
                                 undefined,
                                 row,
                               )
                             }
-                            task={task}
+                            task={knownTasks.get(rowKey) ?? task}
                             taskZone={view.zoneOf(task)}
                             drafts={rowDraft}
-                            write={(command, revision) =>
-                              update(task, command, revision)
-                            }
+                            write={async (command, revision) => {
+                              if (!(await update(task, command, revision)))
+                                return false;
+                              // The row shows the edit when the editor closes.
+                              await view.lastRead.current;
+                              return true;
+                            }}
                             destinationOf={(moved) =>
                               taskDestination(
                                 moved,
