@@ -16,8 +16,8 @@
  * - `--live <ms>` edits one note that often while the first sync runs.
  * - `--deadline` ends a run that does not catch up, 300000 ms by default.
  *
- * Each result counts the requests, the bytes of the answers before
- * compression, and the IndexedDB transactions with the stores that the write
+ * Each result counts the requests of the second device, the bytes of their
+ * answers before compression, and the IndexedDB transactions with the stores that the write
  * transactions lock. The local times of a fake IndexedDB are not the times of
  * a browser.
  */
@@ -133,6 +133,13 @@ const adapter = createIdentityAdapter({
   identity,
   servedOrigins: config.servedOrigins,
 });
+/** Names the second device, so that no request of the first one counts. */
+const deviceHeader = 'x-measured-device';
+const isMeasured = (request: {
+  readonly headers: Readonly<Record<string, unknown>>;
+}): boolean => request.headers[deviceHeader] === 'tablet';
+/** The requests of the second device that have no complete answer yet. */
+const inFlight = new Set<string>();
 let counting = false;
 const requests = new Map<string, number>();
 let answerBytes = 0;
@@ -164,20 +171,30 @@ const server = await startTestServer({
   protocols: [createAuthProtocol(config, auth.auth)],
   onApp: (app) => {
     app.addHook('onRequest', async (request) => {
+      if (isMeasured(request)) inFlight.add(request.id);
       if (!counting) return;
-      const route = request.url
-        .replace(/\?.*$/, '')
-        .replace(/[0-9a-f-]{36}/g, ':id');
-      requests.set(route, (requests.get(route) ?? 0) + 1);
+      if (isMeasured(request)) {
+        const route = request.url
+          .replace(/\?.*$/, '')
+          .replace(/[0-9a-f-]{36}/g, ':id');
+        requests.set(route, (requests.get(route) ?? 0) + 1);
+      }
       if (rttMs > 0) await new Promise((resolve) => setTimeout(resolve, rttMs));
     });
-    app.addHook('onSend', async (_request, _reply, payload) => {
+    app.addHook('onResponse', async (request) => {
+      inFlight.delete(request.id);
+    });
+    app.addHook('onRequestAbort', async (request) => {
+      inFlight.delete(request.id);
+    });
+    app.addHook('onSend', async (request, _reply, payload) => {
       if (!counting) return payload;
       const size =
         typeof payload === 'string' || Buffer.isBuffer(payload)
           ? Buffer.byteLength(payload)
           : 0;
-      answerBytes += size;
+      if (isMeasured(request)) answerBytes += size;
+      // Both devices share the downlink, so each answer takes its time.
       if (kbps > 0) {
         const now = performance.now();
         linkFreeAt = Math.max(linkFreeAt, now) + (size * 8) / kbps;
@@ -272,7 +289,7 @@ function startEngine(announce: (notice: SyncNotice) => void): {
   const controller = new AbortController();
   const engine = createSyncEngine(tablet, accountId, workspaceId, {
     ownerId: `tablet-${String(engines)}`,
-    headers: () => headers,
+    headers: () => ({ ...headers, [deviceHeader]: 'tablet' }),
     announce,
   });
   const unsubscribe = tablet.subscribe((change) => {
@@ -357,18 +374,24 @@ async function runUntilCurrent(label: string, visit = 0): Promise<void> {
   });
 }
 
-/** One save of the second device, until its engine made no request for 1 s. */
+/**
+ * One save of the second device, until its engine is current again and then
+ * has no request open and makes no request for 1 s.
+ */
 async function runOneSave(): Promise<void> {
   const note = notes[0];
   if (note === undefined) return;
-  let pushed = 0;
+  let current = false;
   let pushedAt = 0;
   let startedAt = 0;
   const engine = startEngine((notice) => {
-    if (notice.kind === 'current') pushed += 1;
-    if (notice.kind === 'pushed') pushedAt = performance.now();
+    if (notice.kind === 'current') current = true;
+    if (notice.kind === 'pushed') {
+      pushedAt = performance.now();
+      current = false;
+    }
   });
-  await until('save', () => pushed > 0);
+  await until('save', () => current && inFlight.size === 0);
   await new Promise((resolve) => setTimeout(resolve, 1000));
   await measure('one save', async () => {
     const held = await tablet.readCachedNote(
@@ -393,11 +416,11 @@ async function runOneSave(): Promise<void> {
     let quietSince = performance.now();
     await until('save', () => {
       const total = [...requests.values()].reduce((sum, n) => sum + n, 0);
-      if (total !== seen) {
+      if (total !== seen || inFlight.size > 0 || !current || pushedAt === 0) {
         seen = total;
         quietSince = performance.now();
       }
-      return pushedAt > 0 && performance.now() - quietSince > 1000;
+      return performance.now() - quietSince > 1000;
     });
     return { toAcceptedMs: Math.round(pushedAt - startedAt) };
   });
