@@ -68,6 +68,36 @@ const startModule =
 /** Matches the script modules of the libraries. */
 const startLibrary = /[\\/]node_modules[\\/][^?]*\.[cm]?js$/;
 
+/**
+ * Matches the modules that the frame of a workspace needs at once and that a
+ * later screen also imports. The automatic split gives each of them a small
+ * file, and a browser asks for all of those files in one burst.
+ */
+const frameModule = new RegExp(
+  `[\\\\/](?:${[
+    'apps/web/src/features/daily-notes/(?:calendar-entry|daily-notes)',
+    'apps/web/src/features/editor/(?:note-actions|save-status)',
+    'apps/web/src/features/folders/(?:apply-moves|folders)',
+    'apps/web/src/features/notes/new-note',
+    'apps/web/src/features/publishing/(?:publish-dialog-entry|published-links-title)',
+    'apps/web/src/features/tasks/(?:first-tasks|members|use-tasks)',
+    'apps/web/src/features/templates/templates',
+    'apps/web/src/features/trash/trash',
+    'apps/web/src/lib/(?:daily-note|empty-folders|fact-store|file-load|folder-moves|folder-selection|initial|member-settings|note-list|note-menu|note-order|save-status-words|screen-writer|settings-address|templates|tree-row)',
+    'apps/web/src/local-state',
+    'apps/web/src/shell/(?:files|header-slot|member-settings|modifier-key|not-found|settings-modal|workspace-dialog-entry|workspace-mark|workspaces)',
+    'packages/core/dist/(?:daily-notes/path|dates/(?:clock|format)|files/read|templates/model|workspaces/collaboration)',
+    'packages/storage-browser/dist/local-store/drafts',
+    'packages/ui/dist/deferred-dialog',
+  ]
+    .join('|')
+    .replaceAll('/', '[\\\\/]')})\\.(?:js|tsx?)$`,
+);
+
+/** Matches the modules that the frame shares with a screen outside of it. */
+const sharedModule =
+  /[\\/](?:apps[\\/]web[\\/]src[\\/](?:features[\\/](?:accounts[\\/]open-portal|tasks[\\/]pending)|lib[\\/](?:coalesced-read|delete-label|hosted-plan)|shell[\\/](?:action-icons|now))|packages[\\/]core[\\/]dist[\\/](?:dates[\\/]calendar|tasks[\\/]time))\.(?:js|tsx?)$/;
+
 /** The module that `index.html` loads, which keeps the `main` chunk. */
 const entryModule = '/src/main.tsx';
 
@@ -485,8 +515,13 @@ export default defineConfig(({ command }) => ({
               includeDependenciesRecursively: false,
             },
             {
-              name: 'date-math',
-              test: /\/packages\/core\/dist\/dates\/calendar\.js$/,
+              name: 'frame-shared',
+              test: sharedModule,
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'frame',
+              test: frameModule,
               includeDependenciesRecursively: false,
             },
             {
