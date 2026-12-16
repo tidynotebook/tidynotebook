@@ -1047,7 +1047,11 @@ function TaskListContent({
                       !taskReadOnly(task)
                     ) {
                       return (
-                        <div role="listitem" key={rowKey}>
+                        <div
+                          role="listitem"
+                          key={rowKey}
+                          data-task-motion-space="row"
+                        >
                           <editStart.Editor
                             {...editorBase}
                             workspaceId={task.workspaceId}

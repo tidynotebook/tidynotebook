@@ -25,6 +25,7 @@ import {
   Notice,
   Menu,
   inlineTextAreaClassName,
+  taskRowEditInset,
   LoadingState,
   controlStripClassName,
   horizontalScrollFadeClassName,
@@ -622,7 +623,12 @@ function TaskEditor({
       tabIndex={-1}
       data-save-failed={(existing && failure) || undefined}
     >
-      <Stack gap={0.5} padX={3} padY={1} className="min-w-0 md:basis-full">
+      <Stack
+        gap={0.5}
+        padX={3}
+        padY={existing ? undefined : 1}
+        className={`min-w-0 md:basis-full ${existing ? taskRowEditInset : ''}`}
+      >
         <TaskTitleField
           id={existing ? 'task-edit-title' : 'task-title'}
           field={titleField}
