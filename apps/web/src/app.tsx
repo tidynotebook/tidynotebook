@@ -25,6 +25,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import {
   getAccount,
@@ -69,6 +70,7 @@ import {
 } from './lib/imported-themes.ts';
 import { createFocusPass } from './lib/focus-pass.ts';
 import { onPageReturn } from './lib/page-return.ts';
+import { startBrowserWorkspaceRefresh } from './lib/workspace-refresh.ts';
 import {
   checkEnded,
   checkNoticeDelayMs,
@@ -172,6 +174,11 @@ const SessionContext = createContext<SessionValue>({
 });
 
 const cachedAccountKey = 'notesapp.cached-account';
+
+/** Whether this device kept an account, so its session is probably alive. */
+export function keptAccount(): boolean {
+  return readStored(cachedAccountKey) !== null;
+}
 
 async function cachedAccount(): Promise<Account | null> {
   try {
@@ -675,7 +682,7 @@ function writeStored(key: string, value: string): void {
   }
 }
 
-async function readWorkspaceList() {
+export async function readWorkspaceList() {
   const first = await listWorkspaces({ query: { limit: 500 } });
   return first.data?.nextCursor || first.response?.status === 400
     ? await import('./lib/workspace-pages.ts').then(
@@ -700,6 +707,7 @@ function useWorkspaceLoader(
   accountId: string | null,
   generation: number,
   store: LocalStore | null,
+  earlyList: RefObject<ReturnType<typeof readWorkspaceList> | null>,
 ): Omit<WorkspaceValue, 'reload'> {
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>({
     accountId: null,
@@ -766,19 +774,22 @@ function useWorkspaceLoader(
         mutation: requestedMutation,
         generation,
         retryGeneration,
-        result: readWorkspaceList(),
+        result: earlyList.current ?? readWorkspaceList(),
         published: false,
       };
+      earlyList.current = null;
       listRead.current = read;
       setSnapshot((current) =>
         current.accountId === activeAccount
-          ? {
-              ...current,
-              state:
-                current.state.status === 'ready'
-                  ? { ...current.state, failure: null }
-                  : { status: 'loading' },
-            }
+          ? current.state.status === 'ready' && current.state.failure === null
+            ? current
+            : {
+                ...current,
+                state:
+                  current.state.status === 'ready'
+                    ? { ...current.state, failure: null }
+                    : { status: 'loading' },
+              }
           : {
               accountId: activeAccount,
               revision: 0,
@@ -1269,7 +1280,10 @@ export function useWorkspaceSync(
   const readCurrent = useRef<() => void>(() => {});
   const syncSession = useSyncSession();
   const notices = useContext(NoticesContext);
-  const recheckAccount = useContext(SessionContext).recheck;
+  const { recheck: recheckAccount, error: accountProblem } =
+    useContext(SessionContext);
+  const accountConfirmed = useRef(false);
+  accountConfirmed.current = accountProblem === null;
   const wake = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -1312,13 +1326,23 @@ export function useWorkspaceSync(
     // once, so a send of one note never reads as "everything is saved" for
     // a moment while a parked save still waits.
     let queue: SyncQueue | null = null;
+    let connectedBefore = false;
     const onNotice = (notice: SyncNotice): void => {
       // A paused session cannot send for this account. The lease goes to a
       // tab that can, so a tab of another account is not kept waiting.
       if (notice.kind === 'paused') void notices.suspend();
       // A recovered connection clears the account banner of an offline
-      // start. A locked refusal also reads the account (record 0201).
-      if (noticeRechecksAccount(notice)) recheckAccount();
+      // start. A locked refusal also reads the account (record 0201). The
+      // first proof of an engine is no recovery when the server already
+      // confirmed the account.
+      if (
+        noticeRechecksAccount(
+          notice,
+          !connectedBefore && accountConfirmed.current,
+        )
+      )
+        recheckAccount();
+      if (notice.kind === 'connected') connectedBefore = true;
       const next = syncStateOfNotice(notice);
       if (next !== null) {
         setState(queue === null ? next : syncStateOfQueue(next, queue));
@@ -1768,11 +1792,14 @@ export function AppProviders({
   tabId,
   currentTabId,
   initialAccount,
+  initialWorkspaces,
 }: {
   readonly children: ReactNode;
   readonly tabId: string;
   readonly currentTabId: () => Promise<string>;
   readonly initialAccount: ReturnType<typeof getAccount<false>>;
+  /** The list that the page asked for together with the account. */
+  readonly initialWorkspaces: ReturnType<typeof readWorkspaceList> | null;
 }): ReactNode {
   const origin = useMemo(() => window.location.origin, []);
   const syncSession = useMemo(() => createSyncSession(tabId), [tabId]);
@@ -1788,6 +1815,8 @@ export function AppProviders({
   );
   const theme = useThemeLoader(session.account?.preferences ?? null);
   const [workspaceGeneration, setWorkspaceGeneration] = useState(0);
+  // Each load of the session asks for its list at the same time.
+  const earlyList = useRef(initialWorkspaces);
   const {
     state: workspaceState,
     remember: rememberWorkspace,
@@ -1800,6 +1829,7 @@ export function AppProviders({
     session.account?.accountId ?? null,
     workspaceGeneration,
     storeValue.store,
+    earlyList,
   );
 
   // Record 0050. The drain sits here and not in the shell, so a workspace that
@@ -1820,15 +1850,9 @@ export function AppProviders({
   );
   useEffect(() => {
     if (syncAccountId === null) return;
-    const refresh = (): void => {
-      if (navigator.onLine) setWorkspaceGeneration((current) => current + 1);
-    };
-    const timer = window.setInterval(refresh, 30_000);
-    window.addEventListener('online', refresh);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener('online', refresh);
-    };
+    return startBrowserWorkspaceRefresh(() =>
+      setWorkspaceGeneration((current) => current + 1),
+    );
   }, [syncAccountId]);
   const recheckAccount = session.recheck;
   useEffect(
@@ -1856,6 +1880,7 @@ export function AppProviders({
   );
 
   const refresh = useCallback(() => {
+    earlyList.current = readWorkspaceList();
     setGeneration((current) => current + 1);
   }, []);
 
@@ -1874,10 +1899,11 @@ export function AppProviders({
       await signOutKeepingWork(signedOutStore);
       invalidateSession();
       rememberAccount(null);
-      refresh();
+      earlyList.current = null;
+      setGeneration((current) => current + 1);
     }
     void end().catch(() => reportError('Sign-out failed. Try again.'));
-  }, [refresh, signedOutStore, invalidateSession, reportError]);
+  }, [signedOutStore, invalidateSession, reportError]);
 
   const sessionValue = useMemo<SessionValue>(
     () => ({

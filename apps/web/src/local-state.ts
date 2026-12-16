@@ -6,6 +6,7 @@ import type {
   LocalStore,
 } from '@tidynotebook/sync';
 import { createCoalescedRead } from './lib/coalesced-read.ts';
+import { onWindowReturn } from './lib/page-return.ts';
 
 /** The result of one reactive durable local query. */
 export type LocalQueryState<T> =
@@ -67,13 +68,16 @@ export function useLocalQuery<T>(
       )
         read.ask();
     });
-    window.addEventListener('focus', read.ask);
-    const timer = window.setInterval(read.ask, fallbackMs);
+    // A hidden tab shows nothing, and its return reads the store again.
+    const stopReturns = onWindowReturn(read.ask);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') read.ask();
+    }, fallbackMs);
     return () => {
       current = false;
       read.stop();
       unsubscribe();
-      window.removeEventListener('focus', read.ask);
+      stopReturns();
       window.clearInterval(timer);
     };
   }, [store, accountId, workspaceId, initial, fallbackMs]);

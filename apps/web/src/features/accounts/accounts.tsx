@@ -56,6 +56,7 @@ import { consentTo } from '../../lib/legal.ts';
 import { lockedSentences, signedInSentence } from '../../lib/locked.ts';
 import { portalHome } from '../../lib/portal.ts';
 import { returnOf } from '../../lib/sign-in-return.ts';
+import { readSetupStatus } from '../../lib/sign-in-start.ts';
 import { providerFailureOf } from '../../lib/provider-sign-in.ts';
 import { GoogleAccountSignIn } from './google-account-sign-in.tsx';
 import {
@@ -479,7 +480,7 @@ export function LoginPage({
   useEffect(() => {
     let cancelled = false;
     setStatus({ kind: 'loading' });
-    void getSetupStatus().then((result) => {
+    void readSetupStatus().then((result) => {
       if (cancelled) return;
       if (result.error !== undefined || result.data === undefined) {
         setStatus({

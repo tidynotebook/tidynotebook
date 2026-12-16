@@ -9,9 +9,9 @@
  *
  * This hook makes the instant a value of the screen. It reads the clock on a
  * fixed step, so every row that depends on it follows, and it reads the clock
- * again as soon as the tab comes back to the screen, because a browser slows
- * or stops a timer in a tab that nobody looks at. A screen therefore never
- * shows a phrase that the time it was away made false.
+ * again as soon as the tab comes back to the screen, because a hidden tab
+ * draws nothing for anybody. A screen therefore never shows a phrase that the
+ * time it was away made false.
  */
 import { useEffect, useState } from 'react';
 import { relativeTimeStepMs } from '../lib/relative-time.ts';
@@ -26,7 +26,7 @@ export function useNow(stepMs: number = relativeTimeStepMs): number {
     const onVisible = (): void => {
       if (document.visibilityState === 'visible') read();
     };
-    const step = window.setInterval(read, stepMs);
+    const step = window.setInterval(onVisible, stepMs);
     document.addEventListener('visibilitychange', onVisible);
     read();
     return () => {
