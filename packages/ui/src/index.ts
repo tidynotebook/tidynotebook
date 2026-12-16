@@ -174,6 +174,7 @@ export {
 } from './layout-classes.ts';
 export {
   transitionAction,
+  transitionFieldLine,
   transitionPanel,
   transitionPanelScrim,
   transitionRaise,

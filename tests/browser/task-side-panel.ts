@@ -123,7 +123,10 @@ edit(rowSelector(titles[0]) + ' span.text-body');
 browser('wait', rowTitle);
 assert.equal(browser('get', 'value', rowTitle), titles[0]);
 assert.equal(browser('get', 'count', panel + ' textarea'), '0');
-assert.equal(browser('get', 'count', rowEditor + ' >> text=Save'), '0');
+assert.equal(
+  browser('get', 'text', rowEditor + ' button[type="submit"]'),
+  'Save',
+);
 const firstId = selectedId();
 assert.ok(firstId);
 
@@ -177,17 +180,41 @@ waitFor(focusIn(rowEditor));
 assert.equal(browser('get', 'value', rowTitle), draft);
 
 // Closing the panel restores the left sidebar. The medium band does not
-// write the stored choice. The press outside the editor saves the draft.
+// write the stored choice. A press outside the editor keeps an unsaved draft
+// open, and Save writes it.
 browser('click', 'header [aria-controls="frame-side"]');
 waitFor(frame('hidden'));
 waitFor(
   `document.querySelector('[data-frame-left]').dataset.frameLeft === 'open'`,
 );
 assert.equal(stored(), wideStored);
+assert.equal(browser('get', 'value', rowTitle), draft);
+assert.equal(
+  evaluate(
+    'document.querySelector(' +
+      JSON.stringify(rowSelector(draft)) +
+      ') === null',
+  ),
+  true,
+);
+browser('click', rowEditor + ' button[type="submit"]');
 titles[0] = draft;
 browser('wait', rowSelector(titles[0]));
 browser('set', 'viewport', '1280', '800');
 waitFor(frame('open'));
+
+// Cancel and Escape discard the draft.
+for (const discard of [
+  () => browser('find', 'role', 'button', 'click', '--name', 'Cancel'),
+  () => browser('press', 'Escape'),
+]) {
+  edit(rowSelector(titles[0]) + ' span.text-body');
+  browser('wait', rowTitle);
+  browser('fill', rowTitle, 'Discarded');
+  discard();
+  waitFor(`!document.querySelector('${rowEditor}')`);
+  browser('wait', rowSelector(titles[0]));
+}
 
 // A deep link selects and scrolls to the task with no editor, and the panel
 // stays collapsed outside the wide band.

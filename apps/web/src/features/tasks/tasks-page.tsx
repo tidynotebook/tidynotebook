@@ -705,14 +705,10 @@ function TaskListContent({
   }
   function edit(task: Task, focusTitle = true) {
     const key = task.workspaceId + task.id;
-    // An editor whose save failed keeps its draft, so it stays open until
-    // the person saves it or closes it.
+    // An editor with unsaved changes stays open until the person saves or
+    // cancels them.
     const open = document.getElementById('task-edit-title');
-    if (
-      open &&
-      editingRow !== key &&
-      open.closest('[data-save-failed]') !== null
-    ) {
+    if (open && editingRow !== key && open.closest('[data-unsaved]') !== null) {
       open.focus();
       return;
     }
@@ -753,8 +749,10 @@ function TaskListContent({
     trash: trashTask,
   };
   const actions = useRef(rowActions);
+  const newestTasks = useRef(knownTasks);
   useLayoutEffect(() => {
     actions.current = rowActions;
+    newestTasks.current = knownTasks;
   });
   const details = selected ? (
     <TaskDetails
@@ -1069,19 +1067,23 @@ function TaskListContent({
                                 current === rowKey ? null : current,
                               )
                             }
-                            complete={(latest, row) =>
+                            complete={(row) =>
                               void actions.current.complete(
-                                latest,
+                                newestTasks.current.get(rowKey) ?? task,
                                 undefined,
                                 row,
                               )
                             }
-                            task={task}
+                            task={knownTasks.get(rowKey) ?? task}
                             taskZone={view.zoneOf(task)}
                             drafts={rowDraft}
-                            write={(command, revision) =>
-                              update(task, command, revision)
-                            }
+                            write={async (command, revision) => {
+                              if (!(await update(task, command, revision)))
+                                return false;
+                              // The row shows the edit when the editor closes.
+                              await view.lastRead.current;
+                              return true;
+                            }}
                             destinationOf={(moved) =>
                               taskDestination(
                                 moved,

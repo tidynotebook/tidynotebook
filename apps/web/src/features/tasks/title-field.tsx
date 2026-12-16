@@ -3,10 +3,18 @@ import type { TaskPart } from '@tidynotebook/core';
 import {
   inlineTextAreaClassName,
   taskTitleMatchClasses,
+  transitionFieldLine,
 } from '@tidynotebook/ui';
 import { taskTitleMatches } from '../../lib/task-title-matches.ts';
 import { repeatLabel } from './task-facts.tsx';
 import { dayLabel } from './date-labels.ts';
+
+/**
+ * The wrapper of the name or the description field, as classes. A neutral
+ * line marks the field that has the caret. It is in the middle of the 12 px
+ * between the two texts.
+ */
+export const taskTextFieldClassName = `relative before:pointer-events-none before:absolute before:inset-x-1/2 before:-bottom-1.5 coarse:before:bottom-1 before:border-b before:border-muted focus-within:before:inset-x-0 focus-within:starting:before:inset-x-1/2 ${transitionFieldLine}`;
 
 function matchValue(part: TaskPart, memberName: (id: string) => string) {
   switch (part.kind) {
@@ -33,11 +41,11 @@ export function TaskTitleField({
   change,
   memberName,
   remove,
+  readOnly = false,
   autoFocus = true,
-  onBlur,
 }: {
   autoFocus?: boolean;
-  onBlur?: (() => void) | undefined;
+  readOnly?: boolean;
   id: string;
   field: RefObject<HTMLTextAreaElement | null>;
   line: string;
@@ -48,7 +56,8 @@ export function TaskTitleField({
 }) {
   const matches = taskTitleMatches(line, parts);
   function eraseMatch(input: HTMLTextAreaElement) {
-    if (input.selectionStart !== input.selectionEnd) return false;
+    if (input.readOnly || input.selectionStart !== input.selectionEnd)
+      return false;
     const match = matches.find((part) => part.end === input.selectionStart);
     if (!match) return false;
     input.setRangeText('', match.start, match.end, 'start');
@@ -74,7 +83,7 @@ export function TaskTitleField({
     return () => input.removeEventListener('beforeinput', beforeInput);
   });
   return (
-    <div className="relative">
+    <div className={taskTextFieldClassName}>
       <div
         aria-hidden="true"
         data-task-title-mirror=""
@@ -94,7 +103,7 @@ export function TaskTitleField({
         ref={field}
         id={id}
         autoFocus={autoFocus}
-        onBlur={onBlur}
+        readOnly={readOnly}
         rows={1}
         autoComplete="off"
         enterKeyHint="done"

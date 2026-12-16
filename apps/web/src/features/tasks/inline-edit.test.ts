@@ -7,6 +7,7 @@ import {
   type TaskParseContext,
 } from '@tidynotebook/core';
 import {
+  editsChangedField,
   rollPastWeekday,
   taskEditFields,
   typedParts,
@@ -190,4 +191,24 @@ await test('a saved word stays title text when punctuation is added beside it', 
   const parsed = typedParts(parse, 'Call today!', 'Call today');
   assert.equal(parsed.title, 'Call today!');
   assert.deepEqual(parsed.parts, []);
+});
+
+await test('a newer task meets a draft only on the same field', () => {
+  const renamed = { ...task, revision: 4, title: 'Take a long walk' };
+  assert.equal(editsChangedField({ title: 'Walk' }, task, renamed), true);
+  assert.equal(
+    editsChangedField({ description: 'Park' }, task, renamed),
+    false,
+  );
+  assert.equal(editsChangedField({}, task, renamed), false);
+  const reminded: Task = {
+    ...task,
+    revision: 4,
+    reminders: [{ kind: 'relative', id: 'r', minutes: 5 }],
+  };
+  assert.equal(editsChangedField({ due: null }, task, reminded), false);
+  assert.equal(
+    editsChangedField({ repeat: null }, task, { ...task, repeat: null }),
+    true,
+  );
 });

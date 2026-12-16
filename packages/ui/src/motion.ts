@@ -58,6 +58,15 @@ export const transitionRaise =
 export const transitionAction =
   'motion-safe:transition motion-safe:duration-150 motion-safe:ease-soft motion-safe:starting:translate-x-2 motion-safe:starting:opacity-0';
 
+/**
+ * How the line below a text field arrives.
+ *
+ * The line grows from its center to both ends when the field takes the caret,
+ * and goes back when the caret leaves.
+ */
+export const transitionFieldLine =
+  'motion-safe:before:transition-all motion-safe:before:duration-200 motion-safe:before:ease-quick';
+
 /** Pointer gestures use the same timing as the frame transition. */
 export function panelMotion(panel: HTMLElement): KeyframeAnimationOptions {
   const style = getComputedStyle(panel);
