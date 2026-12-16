@@ -161,20 +161,38 @@ export async function openLocalStore(
   // loses the sender lease, so it would send nothing until a reload. A newer
   // version of the database in another tab closes it for good.
   let finished = false;
+  let opening = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const reopenAfter = (ms: number): void => {
+    clearTimeout(timer);
+    timer = setTimeout(reopen, ms);
+  };
   const reopen = (): void => {
     if (
       finished ||
+      opening ||
       db.isOpen() ||
       globalThis.document?.visibilityState === 'hidden'
     )
       return;
-    db.open().catch(() => setTimeout(reopen, reopenRetryMs));
+    clearTimeout(timer);
+    opening = true;
+    db.open().then(
+      () => {
+        opening = false;
+      },
+      () => {
+        opening = false;
+        reopenAfter(reopenRetryMs);
+      },
+    );
   };
   db.on('versionchange', () => {
     finished = true;
   });
+  // Dexie also reports a failed open as a close.
   db.on('close', () => {
-    if (!finished) setTimeout(reopen);
+    if (!finished && !opening) reopenAfter(0);
   });
   globalThis.addEventListener?.('pageshow', reopen);
   globalThis.document?.addEventListener('visibilitychange', reopen);
@@ -259,6 +277,7 @@ export async function openLocalStore(
 
     close(): Promise<void> {
       finished = true;
+      clearTimeout(timer);
       globalThis.removeEventListener?.('pageshow', reopen);
       globalThis.document?.removeEventListener('visibilitychange', reopen);
       closeMessaging();

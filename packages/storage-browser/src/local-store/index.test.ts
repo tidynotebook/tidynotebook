@@ -17,7 +17,10 @@ async function fixture(t: TestContext) {
   const indexedDB = new IDBFactory();
   const connections: IDBDatabase[] = [];
   const open = indexedDB.open.bind(indexedDB);
+  const opens = { count: 0, fail: false };
   t.mock.method(indexedDB, 'open', (name: string, version?: number) => {
+    opens.count += 1;
+    if (opens.fail) throw new DOMException('No database.', 'InvalidStateError');
     const request = open(name, version);
     request.addEventListener('success', () => connections.push(request.result));
     return request;
@@ -31,6 +34,7 @@ async function fixture(t: TestContext) {
     screen,
     store,
     connections,
+    opens,
     dropConnection: () => {
       const connection = connections.at(-1);
       connection?.close();
@@ -64,4 +68,19 @@ await test('a closed store stays closed', async (t) => {
   await settle();
   assert.equal(f.connections.length, 1);
   await assert.rejects(f.store.acquireLease('tab', Date.now() + 1000));
+});
+
+await test('a failed open waits before the next try', async (t) => {
+  const f = await fixture(t);
+  f.opens.fail = true;
+  f.opens.count = 0;
+  f.dropConnection();
+  await settle();
+  const tries = f.opens.count;
+  await settle();
+  assert.ok(tries > 0);
+  assert.equal(f.opens.count, tries);
+  f.opens.fail = false;
+  f.screen.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(await f.store.acquireLease('tab', Date.now() + 1000), true);
 });
