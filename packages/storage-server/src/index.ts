@@ -11,7 +11,7 @@ export {
   openPool,
   poolSizes,
   processConnectionLimit,
-  servingIdle,
+  servingPool,
 } from './pool.ts';
 export {
   isWriteStatement,

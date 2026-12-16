@@ -2,12 +2,20 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import pg from 'pg';
 import {
+  OperationalError,
   verifyActor,
+  type CollaborationTransaction,
   type TransactOptions,
   type WorkspaceTransaction,
 } from '@tidynotebook/core';
 import { membershipRepository } from './membership-repository.ts';
-import { runTransaction } from './transaction.ts';
+import { collaborationTransaction } from '../collaboration-store.ts';
+import { untilNextStatement } from '../pool.ts';
+import {
+  runTransaction,
+  serializationAttempts,
+  withSerializationRetry,
+} from './transaction.ts';
 
 const accountId = '0b6f9c9e-3f43-4d1a-9f0c-2f6f1f0a7b11';
 const workspaceId = '5d2f7a34-8f0e-4a52-8c39-6f3d1a1f9e02';
@@ -111,4 +119,100 @@ await test('an invisible workspace rolls back before the operation runs', async 
   await assert.rejects(answer);
   assert.equal(messages.at(-1), 'rollback');
   assert.equal(messages.length, 2);
+});
+
+await test('a statement before the first role check discards the opening role', async () => {
+  const { messages, pooled } = connection('owner');
+  const role = await runTransaction(
+    pooled,
+    actor(),
+    workspaceId,
+    async (repository: Pick<WorkspaceTransaction, 'role'>) => {
+      await pooled.query('update memberships set role = $1', ['viewer']);
+      return repository.role(accountId);
+    },
+    {},
+    (_client, db, boundActor, boundWorkspace, openingRole) =>
+      membershipRepository({
+        db,
+        actor: boundActor,
+        workspaceId: boundWorkspace,
+        openingRole,
+      }),
+  );
+  assert.equal(role, 'viewer');
+  assert.match(messages[2] ?? '', /notesapp_member_role/);
+});
+
+await test('a collaboration check takes the opening role without a statement', async () => {
+  const { messages, pooled } = connection('owner');
+  const tx = collaborationTransaction(
+    pooled,
+    workspaceId,
+    untilNextStatement<string | null>(pooled, 'owner'),
+  );
+  assert.equal(await tx.role(), 'owner');
+  assert.equal(messages.length, 0);
+});
+
+await test('a collaboration check after a change reads the role again', async () => {
+  const changes = [
+    (tx: CollaborationTransaction) => tx.changeMember(accountId, 'viewer', false),
+    (tx: CollaborationTransaction) => tx.answerInvite(workspaceId, true),
+    (tx: CollaborationTransaction) => tx.seatPreview([], true),
+  ];
+  for (const change of changes) {
+    const { messages, pooled } = connection('owner');
+    const tx = collaborationTransaction(
+      pooled,
+      workspaceId,
+      untilNextStatement<string | null>(pooled, 'owner'),
+    );
+    // The answer of the fake has no valid outcome, and only the order counts.
+    await change(tx).catch(() => undefined);
+    const before = messages.length;
+    assert.ok(before > 0);
+    await tx.role().catch(() => undefined);
+    assert.equal(messages.length, before + 1);
+    assert.match(messages.at(-1) ?? '', /notesapp_member_role/);
+  }
+});
+
+await test('a serialization failure runs the transaction again, up to the bound', async () => {
+  const failure = new OperationalError('serialization', 'again');
+  let runs = 0;
+  const value = await withSerializationRetry(() => {
+    runs += 1;
+    return runs < 3 ? Promise.reject(failure) : Promise.resolve('captured');
+  });
+  assert.equal(value, 'captured');
+  assert.equal(runs, 3);
+
+  runs = 0;
+  await assert.rejects(
+    withSerializationRetry(() => {
+      runs += 1;
+      return Promise.reject(failure);
+    }),
+    failure,
+  );
+  assert.equal(runs, serializationAttempts);
+});
+
+await test('another failure does not run the transaction again', async () => {
+  for (const failure of [
+    new OperationalError('timeout', 'late'),
+    new OperationalError('unavailable', 'gone'),
+    new Error('a defect'),
+  ]) {
+    let runs = 0;
+    await assert.rejects(
+      withSerializationRetry(() => {
+        runs += 1;
+        return Promise.reject(failure);
+      }),
+      failure,
+    );
+    assert.equal(runs, 1);
+  }
 });

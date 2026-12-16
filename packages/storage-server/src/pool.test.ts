@@ -4,6 +4,7 @@ import {
   poolSizes,
   processConnectionLimit,
   queryDeadlineMs,
+  servingPool,
   writeDeadlineMs,
 } from './pool.ts';
 
@@ -11,6 +12,15 @@ await test('all serving pools fit the documented 33-connection budget', () => {
   const total = Object.values(poolSizes).reduce((sum, size) => sum + size, 0);
   assert.equal(total, 33);
   assert.equal(processConnectionLimit, total);
+});
+
+await test('a serving pool keeps at most two idle connections, inside its size', () => {
+  for (const size of Object.values(poolSizes)) {
+    const { max, min, idleTimeoutMillis } = servingPool(size);
+    assert.equal(max, size);
+    assert.equal(min, Math.min(2, size));
+    assert.equal(idleTimeoutMillis, 30_000);
+  }
 });
 
 await test('a COMMIT or a write with no deadline cleanup gets the write deadline', () => {

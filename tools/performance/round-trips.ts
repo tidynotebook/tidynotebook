@@ -437,8 +437,6 @@ try {
     /** Work before the timed request, such as the task that it completes. */
     readonly prepare?: () => Promise<() => Promise<unknown>>;
     readonly run?: () => Promise<unknown>;
-    /** The busy table leaves the route out, because its calls conflict. */
-    readonly alone?: boolean;
   };
   const get = (path: string) => () => answer('GET', path);
   const routes: readonly Route[] = [
@@ -467,7 +465,6 @@ try {
     { name: 'GET tasks/count', run: get(`${base}/tasks/count`) },
     {
       name: 'POST sync/snapshots',
-      alone: true,
       run: () => answer('POST', `${base}/sync/snapshots`, {
           syncVersion: syncProtocolVersion,
         }),
@@ -528,7 +525,6 @@ try {
       warm: summary(held.times),
     });
   for (const route of routes) {
-    if (route.alone === true) continue;
     const times: number[] = [];
     const rounds = Math.ceil(samples / busyConnections);
     if (samples > 0)

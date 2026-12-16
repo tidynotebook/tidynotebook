@@ -9,6 +9,7 @@
 import type pg from 'pg';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Actor, DocumentService, Role } from '@tidynotebook/core';
+import type { OpeningValue } from '../pool.ts';
 
 /** The bound scope of one repository inside one open transaction. */
 export type RepositoryContext = {
@@ -28,11 +29,7 @@ export type RepositoryContext = {
 
 /**
  * The role of the actor, read by the last statement of the message that opened
- * the transaction. The first check of the role takes it, and each later check
- * reads the role again, so no check uses a value that another statement of the
- * transaction came after.
+ * the transaction. The first check of the role takes it. Any other statement of
+ * the transaction discards it, and the check then reads the role again.
  */
-export type OpeningRole = {
-  /** The role, or `undefined` after the first call. */
-  take(): Role | null | undefined;
-};
+export type OpeningRole = OpeningValue<Role | null>;

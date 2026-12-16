@@ -13,6 +13,7 @@
  */
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
+import { isOperationalError } from '@tidynotebook/core';
 import type {
   Actor,
   DocumentService,
@@ -30,7 +31,9 @@ import {
 import {
   isPoolQueryFailure,
   openTransaction,
+  poolSizes,
   queryParts,
+  untilNextStatement,
   type OpeningPart,
 } from '../pool.ts';
 import type { OpeningRole } from './context.ts';
@@ -167,14 +170,7 @@ export async function runTransaction<Built, T>(
       if (seen === undefined) {
         throw new WorkspaceUnavailableError(workspaceId);
       }
-      let unread: Role | null | undefined = seen.role;
-      const openingRole: OpeningRole = {
-        take() {
-          const role = unread;
-          unread = undefined;
-          return role;
-        },
-      };
+      const openingRole = untilNextStatement(client, seen.role);
       const value = await run(build(client, db, actor, workspaceId, openingRole));
       try {
         await commitWithHints(client);
@@ -203,6 +199,38 @@ export async function runTransaction<Built, T>(
     return await execute();
   } finally {
     if (!borrowed) client.release(discard);
+  }
+}
+
+/**
+ * How many times one repeatable-read transaction can run. Each failure means
+ * that another transaction of the workspace committed, so the last of N
+ * waiting transactions needs N runs. The content pool bounds N for a process.
+ */
+export const serializationAttempts = poolSizes.content;
+
+/**
+ * Runs a repeatable-read transaction again after a serialization failure.
+ *
+ * The snapshot of such a transaction is older than its wait for the workspace
+ * lock, so a row that the lock holder removed meanwhile ends it with SQLSTATE
+ * 40001. PostgreSQL asks the caller to run the whole transaction again. The
+ * failed run wrote nothing, and `run` opens a new transaction each time.
+ */
+export async function withSerializationRetry<T>(
+  run: () => Promise<T>,
+): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await run();
+    } catch (error) {
+      if (
+        attempt >= serializationAttempts ||
+        !isOperationalError(error) ||
+        error.kind !== 'serialization'
+      )
+        throw error;
+    }
   }
 }
 

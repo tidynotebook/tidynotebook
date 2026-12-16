@@ -114,7 +114,7 @@ import {
   openPool,
   openCoordination,
   poolSizes,
-  servingIdle,
+  servingPool,
 } from '@tidynotebook/storage-server';
 import type { ServerConfig } from '../config.ts';
 import type { ProblemCode } from '../plugins/problem.ts';
@@ -1249,8 +1249,7 @@ export function createAuthPool(config: ServerConfig): pg.Pool {
   return openPool({
     connectionString: config.authDatabaseUrl,
     poolName: 'auth',
-    max: poolSizes.auth,
-    ...servingIdle,
+    ...servingPool(poolSizes.auth),
     connectionTimeoutMillis: defaultConnectionTimeoutMs,
   });
 }

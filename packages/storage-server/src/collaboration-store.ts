@@ -10,6 +10,7 @@ import {
   type WorkspaceSeats,
 } from '@tidynotebook/core';
 import type pg from 'pg';
+import type { OpeningValue } from './pool.ts';
 
 type InviteRow = {
   id: string;
@@ -102,17 +103,14 @@ function memberOf(row: MemberRow): WorkspaceMember {
 export function collaborationTransaction(
   client: pg.PoolClient,
   workspaceId: string | null,
-  /** The role that the opening of the transaction read, for the first check. */
-  openingRole?: string | null,
+  /** The role that the opening read, while no other statement ran after it. */
+  openingRole?: OpeningValue<string | null>,
 ): CollaborationTransaction {
-  let unread = openingRole;
   return {
     async role() {
-      if (unread !== undefined) {
-        const read = unread;
-        unread = undefined;
-        return read === null ? null : storedRole(read);
-      }
+      const opened = openingRole?.take();
+      if (opened !== undefined)
+        return opened === null ? null : storedRole(opened);
       const { rows } = await client.query<{ role: string | null }>(
         'select notesapp_member_role($1) as role',
         [workspaceId],

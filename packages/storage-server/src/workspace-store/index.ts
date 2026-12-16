@@ -16,7 +16,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { openPool, poolSizes, servingIdle } from '../pool.ts';
+import { openPool, poolSizes, servingPool } from '../pool.ts';
 import { databaseWorkloads } from '../database-workloads.ts';
 import type {
   Actor,
@@ -37,6 +37,7 @@ import {
 } from './errors.ts';
 import {
   runTransaction,
+  withSerializationRetry,
   workspaceStoreInTransaction,
   type TransactionBuilder,
 } from './transaction.ts';
@@ -290,7 +291,7 @@ export function workspaceTransactions(
   return {
     documents,
     transact(actor, workspaceId, run, options = {}) {
-      return runTransaction(
+      const once = () => runTransaction(
         connection,
         actor,
         workspaceId,
@@ -307,6 +308,9 @@ export function workspaceTransactions(
             openingRole,
           ),
       );
+      return options.isolation === 'repeatable-read'
+        ? withSerializationRetry(once)
+        : once();
     },
   };
 }
@@ -322,8 +326,7 @@ export function openWorkspaceStore(
   const pool = openPool({
     connectionString: databaseUrl,
     poolName: 'content',
-    max: options.poolSize ?? poolSizes.content,
-    ...servingIdle,
+    ...servingPool(options.poolSize ?? poolSizes.content),
     connectionTimeoutMillis:
       options.connectionTimeoutMs ?? defaultConnectionTimeoutMs,
     ...(options.statementTimeoutMs === undefined
@@ -334,8 +337,7 @@ export function openWorkspaceStore(
     connectionString: databaseUrl,
     usePoolTimeouts: true,
     poolName: 'readiness',
-    max: poolSizes.readiness,
-    ...servingIdle,
+    ...servingPool(poolSizes.readiness),
     connectionTimeoutMillis: 400,
     statement_timeout: databaseWorkloads.readiness.statementTimeoutMs,
     lock_timeout: databaseWorkloads.readiness.lockTimeoutMs,

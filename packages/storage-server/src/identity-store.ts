@@ -116,9 +116,10 @@ import {
   openTransaction,
   poolSizes,
   queryBatch,
-  servingIdle,
+  servingPool,
   setQueryDeadline,
   setQueryWorkload,
+  untilNextStatement,
   withSignalClient,
   withWorkspaceLockAllowance,
   type OpeningPart,
@@ -657,8 +658,7 @@ export function openIdentityStore(
   const pool = openPool({
     connectionString: databaseUrl,
     poolName: 'identity',
-    max: options.poolSize ?? poolSizes.identity,
-    ...servingIdle,
+    ...servingPool(options.poolSize ?? poolSizes.identity),
     // Every pool of this server takes the same bound. A pool with no bound
     // waits for a free slot and for the connection itself without end, so one
     // unreachable database turns into a queue of held request slots.
@@ -1894,7 +1894,7 @@ export function openIdentityStore(
             collaborationTransaction(
               client,
               workspaceId,
-              first?.rows[0]?.role,
+              first && untilNextStatement(client, first.rows[0]?.role ?? null),
             ),
           ),
         'write',

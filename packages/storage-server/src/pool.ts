@@ -315,6 +315,39 @@ async function sendParts(
   return results;
 }
 
+/** A value that holds only until its connection runs another statement. */
+export type OpeningValue<T> = {
+  /** The value, or `undefined` after a statement or after the first call. */
+  take(): T | undefined;
+};
+
+/**
+ * Keeps a value that the last statement of `client` read. The next statement
+ * of any kind discards it, so a write, a wait for a lock or another read
+ * always makes the caller read the value again.
+ */
+export function untilNextStatement<T>(
+  client: pg.PoolClient,
+  value: T,
+): OpeningValue<T> {
+  let held: T | undefined = value;
+  const send = client.query;
+  client.query = new Proxy(send, {
+    apply: (_query, _client, args: unknown[]): unknown => {
+      held = undefined;
+      client.query = send;
+      return Reflect.apply(send, client, args);
+    },
+  });
+  return {
+    take() {
+      const taken = held;
+      held = undefined;
+      return taken;
+    },
+  };
+}
+
 export function queryWithDeadlineCleanup(
   client: pg.PoolClient,
   text: string,
@@ -769,18 +802,17 @@ export const poolSizes = {
 } as const;
 
 /**
- * How long a pool that serves requests keeps its idle connections.
+ * The bounds of a pool that serves requests.
  *
  * pg-pool closes an idle connection after 10 seconds by default. A request
  * after a quiet time then waits for the sign-in of a new connection on each
- * pool it uses, and for a server process with cold caches. `min` connections
- * stay open, and a burst above them stays for ten minutes. `poolSizes` still
- * bounds each pool.
+ * pool it uses, and for a server process with cold caches. Up to two
+ * connections therefore stay open. A connection above them closes after 30
+ * idle seconds, because every process shares `max_connections` of the server.
  */
-export const servingIdle = {
-  min: 2,
-  idleTimeoutMillis: 600_000,
-} as const;
+export function servingPool(max: number) {
+  return { max, min: Math.min(2, max), idleTimeoutMillis: 30_000 };
+}
 
 /** The most connections that one server process opens. */
 export const processConnectionLimit = Object.values(poolSizes).reduce(
