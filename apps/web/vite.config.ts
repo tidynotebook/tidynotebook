@@ -68,40 +68,14 @@ const startModule =
 /** Matches the script modules of the libraries. */
 const startLibrary = /[\\/]node_modules[\\/][^?]*\.[cm]?js$/;
 
-/**
- * Matches the modules that the frame of a workspace needs at once and that a
- * later screen also imports. The automatic split gives each of them a small
- * file, and a browser asks for all of those files in one burst.
- */
-const frameModule = new RegExp(
-  `[\\\\/](?:${[
-    'apps/web/src/features/daily-notes/(?:calendar-entry|daily-notes)',
-    'apps/web/src/features/editor/(?:note-actions|save-status)',
-    'apps/web/src/features/folders/(?:apply-moves|folders)',
-    'apps/web/src/features/notes/new-note',
-    'apps/web/src/features/publishing/(?:publish-dialog-entry|published-links-title)',
-    'apps/web/src/features/tasks/(?:first-tasks|members|use-tasks)',
-    'apps/web/src/features/templates/templates',
-    'apps/web/src/features/trash/trash',
-    'apps/web/src/lib/(?:daily-note|empty-folders|fact-store|file-load|folder-moves|folder-selection|initial|member-settings|note-list|note-menu|note-order|save-status-words|screen-writer|settings-address|templates|tree-row)',
-    'apps/web/src/local-state',
-    'apps/web/src/shell/(?:files|header-slot|member-settings|modifier-key|not-found|settings-modal|workspace-dialog-entry|workspace-mark|workspaces)',
-    'packages/core/dist/(?:daily-notes/path|dates/(?:clock|format)|files/read|templates/model|workspaces/collaboration)',
-    'packages/storage-browser/dist/local-store/drafts',
-    'packages/ui/dist/deferred-dialog',
-  ]
-    .join('|')
-    .replaceAll('/', '[\\\\/]')})\\.(?:js|tsx?)$`,
-);
-
-/** Matches the modules that the frame shares with a screen outside of it. */
-const sharedModule =
-  /[\\/](?:apps[\\/]web[\\/]src[\\/](?:features[\\/](?:accounts[\\/]open-portal|tasks[\\/]pending)|lib[\\/](?:coalesced-read|delete-label|hosted-plan)|shell[\\/](?:action-icons|now))|packages[\\/]core[\\/]dist[\\/](?:dates[\\/]calendar|tasks[\\/]time))\.(?:js|tsx?)$/;
-
 /** The module that `index.html` loads, which keeps the `main` chunk. */
 const entryModule = '/src/main.tsx';
 
-/** Matches the modules of the application itself, not of a package. */
+/**
+ * Matches the modules of the application itself. The graph also names modules
+ * that a package index exports and that no code uses, so a chunk that follows
+ * the packages loads the editor with the frame.
+ */
 const applicationModule = /[\\/]apps[\\/]web[\\/]src[\\/]/;
 
 /** The module that each page of a workspace loads first. */
@@ -109,7 +83,7 @@ const shellModule = 'src/shell/shell.tsx';
 
 /**
  * The pages that open without the shell. A module that one of them imports
- * stays out of the `frame` chunk, so a sign-in does not load the workspace.
+ * goes to the `frame-shared` chunk, so a sign-in does not load the workspace.
  */
 const pagesWithoutShell = [
   'src/features/accounts/accounts.tsx',
@@ -142,6 +116,7 @@ function frameChunk(
   directory: string,
 ): (id: string, graph: ModuleGraph) => string | null {
   let frame: ReadonlySet<string> | undefined;
+  let shared: ReadonlySet<string> = new Set();
   const reached = (
     pages: readonly string[],
     graph: ModuleGraph,
@@ -155,13 +130,11 @@ function frameChunk(
   };
   return (id, graph) => {
     if (frame === undefined) {
-      const modules = reached([shellModule], graph);
-      modules.delete(resolve(directory, shellModule));
-      for (const module of reached(pagesWithoutShell, graph))
-        modules.delete(module);
-      frame = modules;
+      frame = reached([shellModule], graph);
+      shared = reached(pagesWithoutShell, graph);
     }
-    return frame.has(id) ? 'frame' : null;
+    if (!frame.has(id) || id === resolve(directory, shellModule)) return null;
+    return shared.has(id) ? 'frame-shared' : 'frame';
   };
 }
 
@@ -579,13 +552,8 @@ export default defineConfig(({ command }) => ({
               includeDependenciesRecursively: false,
             },
             {
-              name: 'frame-shared',
-              test: sharedModule,
-              includeDependenciesRecursively: false,
-            },
-            {
-              name: 'frame',
-              test: frameModule,
+              name: 'date-math',
+              test: /\/packages\/core\/dist\/dates\/calendar\.js$/,
               includeDependenciesRecursively: false,
             },
             {
