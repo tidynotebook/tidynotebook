@@ -1,23 +1,42 @@
 /**
- * Measures how long a device that is days behind takes to catch up.
+ * Measures what one device reads and writes locally to stay in sync.
  *
  * Usage: `node tools/performance/catch-up.ts --notes 200 --edits 3000
- * --rtt 60`. One device writes `--edits` saves over `--notes` notes while a
- * second device is away. The second device then runs the default engine over
- * a fake IndexedDB until it holds the high-water cursor of the workspace.
- * `--rtt` adds that many milliseconds to each request, as a network would.
- * `--deadline` ends a run that does not catch up, 300000 ms by default.
+ * --rtt 60`. A second device makes its first sync, one idle pass and one
+ * save. The first device then writes `--edits` saves over `--notes` notes
+ * while the second device is away, and the second device catches up. It runs
+ * the default engine over a fake IndexedDB and asks for a pass on each change
+ * of its queue, as the web application does.
+ *
+ * - `--rtt` adds that many milliseconds to each request, as a network would.
+ * - `--kbps` bounds the downlink that all answers share.
+ * - `--visit` ends the first sync after that many milliseconds and starts a
+ *   new engine, as a page that closes early, until the snapshot is active.
+ * - `--lines` sets the length of a note, 20 lines of 51 bytes by default.
+ * - `--live <ms>` edits one note that often while the first sync runs.
+ * - `--deadline` ends a run that does not catch up, 300000 ms by default.
+ *
+ * Each result counts the requests, the bytes of the answers before
+ * compression, and the IndexedDB transactions with the stores that the write
+ * transactions lock. The local times of a fake IndexedDB are not the times of
+ * a browser.
  */
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
-import { IDBFactory, IDBKeyRange as FakeKeyRange } from 'fake-indexeddb';
+import {
+  IDBDatabase as FakeDatabase,
+  IDBFactory,
+  IDBKeyRange as FakeKeyRange,
+} from 'fake-indexeddb';
 import {
   configureClient,
   createFile,
   getAccount,
+  getFile,
+  getRevision,
   listWorkspaces,
   updateFile,
 } from '@tidynotebook/api-client';
@@ -39,12 +58,17 @@ import {
   openWorkspaceStore,
 } from '@tidynotebook/storage-server';
 import { openLocalStore } from '@tidynotebook/storage-browser';
-import { createSyncEngine, type SyncNotice } from '@tidynotebook/sync';
+import {
+  createNote,
+  createSyncEngine,
+  type SyncNotice,
+} from '@tidynotebook/sync';
 import {
   createDisposableDatabase,
   openSession,
 } from '../../tests/support/database.ts';
 import {
+  documentOf,
   emptyDocument,
   saveOf,
   type TestDocument,
@@ -65,6 +89,10 @@ const noteCount = numberArgument('--notes', 200);
 const editCount = numberArgument('--edits', 3000);
 const rttMs = numberArgument('--rtt', 0);
 const deadlineMs = numberArgument('--deadline', 300_000);
+const kbps = numberArgument('--kbps', 0);
+const visitMs = numberArgument('--visit', 0);
+const lineCount = numberArgument('--lines', 20);
+const liveMs = numberArgument('--live', 0);
 if (editCount > 0 && noteCount < 1)
   throw new Error('--edits needs at least one note.');
 /** The notes that most saves go to, as a person edits a few notes often. */
@@ -107,6 +135,23 @@ const adapter = createIdentityAdapter({
 });
 let counting = false;
 const requests = new Map<string, number>();
+let answerBytes = 0;
+let linkFreeAt = 0;
+const transactions = { read: 0, write: 0, writeStores: 0 };
+const openTransaction = Reflect.get(FakeDatabase.prototype, 'transaction');
+Reflect.set(
+  FakeDatabase.prototype,
+  'transaction',
+  function (this: IDBDatabase, stores: string | string[], mode?: string) {
+    if (counting) {
+      if (mode === 'readwrite') {
+        transactions.write += 1;
+        transactions.writeStores += [stores].flat().length;
+      } else transactions.read += 1;
+    }
+    return Reflect.apply(openTransaction, this, [stores, mode]);
+  },
+);
 const server = await startTestServer({
   environment,
   handlers: (value) =>
@@ -125,6 +170,20 @@ const server = await startTestServer({
         .replace(/[0-9a-f-]{36}/g, ':id');
       requests.set(route, (requests.get(route) ?? 0) + 1);
       if (rttMs > 0) await new Promise((resolve) => setTimeout(resolve, rttMs));
+    });
+    app.addHook('onSend', async (_request, _reply, payload) => {
+      if (!counting) return payload;
+      const size =
+        typeof payload === 'string' || Buffer.isBuffer(payload)
+          ? Buffer.byteLength(payload)
+          : 0;
+      answerBytes += size;
+      if (kbps > 0) {
+        const now = performance.now();
+        linkFreeAt = Math.max(linkFreeAt, now) + (size * 8) / kbps;
+        await new Promise((resolve) => setTimeout(resolve, linkFreeAt - now));
+      }
+      return payload;
     });
   },
 });
@@ -150,7 +209,7 @@ const notes: Note[] = [];
 const paragraph = 'A line of a note that a person wrote on the phone. ';
 for (let index = 0; index < noteCount; index += 1) {
   const fileId = randomUUID();
-  const text = `# Note ${String(index)}\n\n${paragraph.repeat(20)}\n`;
+  const text = `# Note ${String(index)}\n\n${paragraph.repeat(lineCount)}\n`;
   const first = saveOf(emptyDocument(), text);
   const revisionId = randomUUID();
   const created = await createFile({
@@ -190,52 +249,61 @@ const tablet = await openLocalStore('https://notes.test', {
   deviceId: 'tablet',
 });
 
-async function runUntilCurrent(label: string): Promise<void> {
-  const target = await highWater();
-  const notices: SyncNotice[] = [];
-  let applyMs = 0;
-  let pages = 0;
-  const apply = tablet.applyRemoteChanges.bind(tablet);
-  tablet.applyRemoteChanges = async (...args) => {
-    const started = performance.now();
-    try {
-      await apply(...args);
-    } finally {
-      applyMs += performance.now() - started;
-      pages += 1;
-    }
-  };
-  requests.clear();
-  counting = true;
+/** Waits until a check holds, or fails the run after the deadline. */
+async function until(
+  label: string,
+  holds: () => boolean | Promise<boolean>,
+): Promise<void> {
+  const started = performance.now();
+  while (!(await holds())) {
+    if (performance.now() - started > deadlineMs)
+      throw new Error(`${label}: no end in ${String(deadlineMs)} ms.`);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
+
+let engines = 0;
+
+/** Runs one engine as the web application does, and answers its stop. */
+function startEngine(announce: (notice: SyncNotice) => void): {
+  readonly stop: () => Promise<void>;
+} {
+  engines += 1;
   const controller = new AbortController();
   const engine = createSyncEngine(tablet, accountId, workspaceId, {
-    ownerId: `tablet-${label}`,
+    ownerId: `tablet-${String(engines)}`,
     headers: () => headers,
-    announce: (notice) => notices.push(notice),
+    announce,
   });
+  const unsubscribe = tablet.subscribe((change) => {
+    if (change.kind === 'queue') engine.requestSync();
+  });
+  const running = engine.run(controller.signal);
+  return {
+    stop: async () => {
+      unsubscribe();
+      controller.abort();
+      engine.stop();
+      await running;
+    },
+  };
+}
+
+/** Runs one scenario and prints what it cost. */
+async function measure(
+  label: string,
+  run: () => Promise<Record<string, unknown>>,
+): Promise<void> {
+  requests.clear();
+  answerBytes = 0;
+  transactions.read = 0;
+  transactions.write = 0;
+  transactions.writeStores = 0;
+  counting = true;
   const started = performance.now();
-  let settled = false;
-  const running = engine.run(controller.signal).finally(() => {
-    settled = true;
-  });
-  let elapsed: number;
-  try {
-    for (;;) {
-      const cursor = await tablet.readCursor(accountId, workspaceId);
-      if (cursor !== null && BigInt(cursor) >= BigInt(target)) break;
-      if (settled) throw new Error(`${label}: the engine stopped early.`);
-      if (performance.now() - started > deadlineMs)
-        throw new Error(`${label}: no catch-up in ${String(deadlineMs)} ms.`);
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
-    elapsed = performance.now() - started;
-  } finally {
+  const extra = await run().finally(() => {
     counting = false;
-    controller.abort();
-    engine.stop();
-    await running;
-    tablet.applyRemoteChanges = apply;
-  }
+  });
   const total = [...requests.values()].reduce((sum, count) => sum + count, 0);
   process.stdout.write(
     JSON.stringify(
@@ -244,13 +312,12 @@ async function runUntilCurrent(label: string): Promise<void> {
         notes: noteCount,
         edits: editCount,
         rttMs,
-        elapsedMs: Math.round(elapsed),
-        localApplyMs: Math.round(applyMs),
-        feedPages: pages,
+        elapsedMs: Math.round(performance.now() - started),
         requests: total,
+        answerBytes,
+        transactions: { ...transactions },
         byRoute: Object.fromEntries(requests),
-        snapshots: notices.filter((n) => n.kind === 'snapshot-activated')
-          .length,
+        ...extra,
       },
       null,
       2,
@@ -258,37 +325,164 @@ async function runUntilCurrent(label: string): Promise<void> {
   );
 }
 
+async function runUntilCurrent(label: string, visit = 0): Promise<void> {
+  const target = await highWater();
+  await measure(label, async () => {
+    const kinds = new Map<string, number>();
+    let current = false;
+    const announce = (notice: SyncNotice): void => {
+      kinds.set(notice.kind, (kinds.get(notice.kind) ?? 0) + 1);
+      if (notice.kind === 'current') current = true;
+    };
+    const ended = async (): Promise<boolean> => {
+      if (!current) return false;
+      const cursor = await tablet.readCursor(accountId, workspaceId);
+      return cursor !== null && BigInt(cursor) >= BigInt(target);
+    };
+    const firstStart = performance.now();
+    let visits = 0;
+    for (let done = false; !done;) {
+      visits += 1;
+      const engine = startEngine(announce);
+      const visitStart = performance.now();
+      await until(label, async () => {
+        done = await ended();
+        return done || (visit > 0 && performance.now() - visitStart > visit);
+      });
+      await engine.stop();
+      if (!done && performance.now() - firstStart > deadlineMs)
+        throw new Error(`${label}: no end after ${String(visits)} visits.`);
+    }
+    return { visits, notices: Object.fromEntries(kinds) };
+  });
+}
+
+/** One save of the second device, until its engine made no request for 1 s. */
+async function runOneSave(): Promise<void> {
+  const note = notes[0];
+  if (note === undefined) return;
+  let pushed = 0;
+  let pushedAt = 0;
+  let startedAt = 0;
+  const engine = startEngine((notice) => {
+    if (notice.kind === 'current') pushed += 1;
+    if (notice.kind === 'pushed') pushedAt = performance.now();
+  });
+  await until('save', () => pushed > 0);
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  await measure('one save', async () => {
+    const held = await tablet.readCachedNote(
+      accountId,
+      workspaceId,
+      note.fileId,
+    );
+    if (held === null) throw new Error('The second device lacks the note.');
+    startedAt = performance.now();
+    await createNote(tablet, {
+      accountId,
+      workspaceId,
+      workingCopyId: randomUUID(),
+      fileId: note.fileId,
+      baseRevisionId: held.baseRevisionId,
+      text: `${held.text}A line of the second device.\n`,
+      path: held.path,
+      deleted: false,
+      sequence: 1,
+    });
+    let seen = -1;
+    let quietSince = performance.now();
+    await until('save', () => {
+      const total = [...requests.values()].reduce((sum, n) => sum + n, 0);
+      if (total !== seen) {
+        seen = total;
+        quietSince = performance.now();
+      }
+      return pushedAt > 0 && performance.now() - quietSince > 1000;
+    });
+    return { toAcceptedMs: Math.round(pushedAt - startedAt) };
+  });
+  await engine.stop();
+  const file = await getFile({
+    headers,
+    path: { workspaceId, fileId: note.fileId },
+  });
+  const head = file.data?.headRevisionId ?? '';
+  const read = await getRevision({
+    headers,
+    path: { workspaceId, revisionId: head },
+  });
+  if (read.data?.document == null)
+    throw new Error('The server lost the document of the note.');
+  note.head = head;
+  note.doc = documentOf(read.data.document);
+  note.text = read.data.text ?? note.text;
+}
+
+/** Writes one edit of the first device. */
+async function editNote(note: Note, text: string): Promise<void> {
+  const next = saveOf(note.doc, text);
+  const revisionId = randomUUID();
+  const updated = await updateFile({
+    headers: { ...headers, 'if-match': `"${note.head}"` },
+    path: { workspaceId, fileId: note.fileId },
+    body: {
+      revisionId,
+      mutationId: randomUUID(),
+      deviceId: 'phone',
+      document: next.save,
+    },
+  });
+  if (updated.error !== undefined)
+    throw new Error(JSON.stringify(updated.error));
+  note.head = revisionId;
+  note.doc = next.document;
+  note.text = text;
+}
+
+/** Fails the run when the second device does not hold the text of each note. */
+async function checkTexts(): Promise<void> {
+  for (const note of notes) {
+    const held = await tablet.readCachedNote(
+      accountId,
+      workspaceId,
+      note.fileId,
+    );
+    if (held?.text !== note.text)
+      throw new Error(
+        `The second device holds another text of ${note.fileId}.`,
+      );
+  }
+}
+
 try {
-  await runUntilCurrent('first sync');
+  const busy = notes.at(-1);
+  let editing = liveMs > 0;
+  const edits = (async () => {
+    for (let index = 0; editing && busy !== undefined; index += 1) {
+      await new Promise((resolve) => setTimeout(resolve, liveMs));
+      await editNote(busy, `${busy.text}Live edit ${String(index)}.\n`);
+    }
+  })();
+  await runUntilCurrent('first sync', visitMs);
+  editing = false;
+  await edits;
+  await runUntilCurrent('settle');
+  await checkTexts();
+  await runUntilCurrent('idle pass');
+  await runOneSave();
   const seedStarted = performance.now();
   for (let index = 0; index < editCount; index += 1) {
     // People edit a few notes many times, so most saves go to a small set.
     const note =
       notes[index % 10 < 8 ? index % hotNotes : (index * 7919) % notes.length];
     if (note === undefined) throw new Error('No note.');
-    const text = `${note.text}Edit ${String(index)}.\n`;
-    const next = saveOf(note.doc, text);
-    const revisionId = randomUUID();
-    const updated = await updateFile({
-      headers: { ...headers, 'if-match': `"${note.head}"` },
-      path: { workspaceId, fileId: note.fileId },
-      body: {
-        revisionId,
-        mutationId: randomUUID(),
-        deviceId: 'phone',
-        document: next.save,
-      },
-    });
-    if (updated.error !== undefined)
-      throw new Error(JSON.stringify(updated.error));
-    note.head = revisionId;
-    note.doc = next.document;
-    note.text = text;
+    await editNote(note, `${note.text}Edit ${String(index)}.\n`);
   }
   process.stderr.write(
     `seeded ${String(editCount)} edits in ${String(Math.round(performance.now() - seedStarted))} ms\n`,
   );
   await runUntilCurrent('catch up');
+  await checkTexts();
 } finally {
   await tablet.close();
   await server.close();
