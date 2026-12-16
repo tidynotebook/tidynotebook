@@ -25,13 +25,18 @@ import {
   Notice,
   Menu,
   inlineTextAreaClassName,
+  taskRowEditClassNames,
   LoadingState,
   controlStripClassName,
   horizontalScrollFadeClassName,
   observeHorizontalScrollEdges,
   PanelLeftIcon,
 } from '@tidynotebook/ui';
-import { TaskPanelMarks, type TaskPanelField } from './task-facts.tsx';
+import {
+  TaskCheck,
+  TaskPanelMarks,
+  type TaskPanelField,
+} from './task-facts.tsx';
 import {
   AssigneeMemberRow,
   moveTaskChoiceFocus,
@@ -75,6 +80,8 @@ type ExistingTask = {
     /** Forgets the draft once nothing in it waits to be saved. */
     discard: () => void;
   };
+  /** Closes the editor and completes the task. */
+  complete: (task: Task) => void;
   /** Shows a field of the task, or the whole side panel, to the person. */
   openPanel?:
     | ((field: TaskPanelField | undefined, opener: HTMLElement) => void)
@@ -137,6 +144,11 @@ function TaskEditor({
   const [hideChoices, setHideChoices] = useState(false);
   const choiceList = useRef<HTMLDivElement>(null);
   const titleField = useRef<HTMLTextAreaElement>(null);
+  // The options keep the order of the facts in the row, which has no mark for
+  // P4. The order stays the same until the editor closes.
+  const [priorityFirst] = useState(
+    existing !== undefined && existing.task.priority !== 4,
+  );
   const [instant] = useState(Date.now),
     [busy, setBusy] = useState(false),
     [failure, setFailure] = useState('');
@@ -502,6 +514,15 @@ function TaskEditor({
       if (saved) close(restoreFocus);
     });
   }
+  const completing = useRef(false);
+  function complete() {
+    if (!existing || completing.current) return;
+    completing.current = true;
+    void saveNow().then((saved) => {
+      completing.current = false;
+      if (saved) existing.complete(latestTask.current ?? existing.task);
+    });
+  }
   finishOutside.current = () => {
     if (!existing) close(false);
     else finish(false);
@@ -548,6 +569,23 @@ function TaskEditor({
     root.addEventListener('beforeinput', beforeInput);
     return () => root.removeEventListener('beforeinput', beforeInput);
   });
+  const deadline = (
+    <TaskDeadline
+      due={due}
+      needsTime={(existing?.task.reminders ?? []).some(
+        (r) => r.kind !== 'absolute',
+      )}
+      repeat={repeatRule}
+      zone={dueZone}
+      displayZone={zone}
+      now={instant}
+      change={({ due, repeat }) => {
+        setDate(due?.date ?? '');
+        setTime(due?.time ?? '');
+        setRepeat(repeat);
+      }}
+    />
+  );
   if (!parser && !parserFailed)
     return <LoadingState shape="list" rows={1} label="Loading task editor" />;
   return (
@@ -556,7 +594,7 @@ function TaskEditor({
       id={existing ? undefined : 'task-line'}
       aria-label={existing ? 'Edit task' : 'New task'}
       ref={editor}
-      className="data-text-focus:outline-offset-0 data-text-focus:outline-edge-line md:flex-row md:flex-wrap"
+      className={`data-text-focus:outline-offset-0 data-text-focus:outline-edge-line md:flex-row md:flex-wrap${existing ? ' ' + taskRowEditClassNames.card : ''}`}
       onFocus={(event) => {
         const form = event.currentTarget;
         if (
@@ -622,124 +660,127 @@ function TaskEditor({
       tabIndex={-1}
       data-save-failed={(existing && failure) || undefined}
     >
-      <Stack gap={0.5} padX={3} padY={1} className="min-w-0 md:basis-full">
-        <TaskTitleField
-          id={existing ? 'task-edit-title' : 'task-title'}
-          field={titleField}
-          line={line}
-          parts={parts}
-          change={(value) => {
-            changeTitle(value);
-            if (existing) saveSoon();
-          }}
-          remove={remove}
-          memberName={name}
-          autoFocus={existing?.focusTitle ?? true}
-          onBlur={
-            existing
-              ? () => {
-                  if (!line.trim() || !parsed?.title.trim())
-                    setLine(original?.title ?? line);
-                  void saveNow();
-                }
-              : undefined
-          }
-        />
-        <textarea
-          rows={1}
-          aria-label="Description"
-          placeholder="Description"
-          enterKeyHint="done"
-          value={description}
-          className={inlineTextAreaClassName('description')}
-          onChange={(event) => {
-            setDescription(event.currentTarget.value);
-            if (existing) saveSoon();
-          }}
-          onBlur={existing ? () => void saveNow() : undefined}
-        />
-        {ambiguous && !hideChoices && (
-          <Stack gap={1}>
-            <span role="status">Choose a member</span>
-            <Stack
-              ref={choiceList}
-              role="menu"
-              data-assignee-choices=""
-              aria-label="Choose a member"
-              gap={0}
-            >
-              {people
-                .filter((member) =>
-                  ambiguous.accounts.includes(member.accountId),
-                )
-                .map((member) => (
-                  <AssigneeMemberRow
-                    key={member.accountId}
-                    member={member}
-                    accountId={accountId}
-                    selected={false}
-                    choose={(id) => {
-                      setAssignee(null);
-                      setAssigneeChoices((choices) => [
-                        ...choices.filter(
-                          (choice) => choice.start !== ambiguous.start,
-                        ),
-                        {
-                          start: ambiguous.start,
-                          end: ambiguous.end,
-                          accountId: id,
-                        },
-                      ]);
-                      titleField.current?.focus();
-                    }}
-                  />
-                ))}
-            </Stack>
-          </Stack>
+      <Inline
+        gap={3}
+        padX={existing ? undefined : 3}
+        padY={existing ? undefined : 1}
+        className={`min-w-0 md:basis-full ${existing ? taskRowEditClassNames.text : ''}`}
+      >
+        {existing && (
+          <span className={taskRowEditClassNames.check}>
+            <TaskCheck
+              task={existing.task}
+              completed={false}
+              disabled={false}
+              change={complete}
+            />
+          </span>
         )}
-        {parsed?.issues
-          .filter((issue) => issue.reason !== 'ambiguous_member')
-          .map((issue) => (
-            <p key={issue.start} className="text-secondary text-muted">
-              {issue.reason === 'invalid_repeat'
-                ? 'The repeat rule has no deadline in this period.'
-                : 'One part conflicts with another part.'}
-            </p>
-          ))}
-        {parserFailed && (
-          <Notice
-            tone="problem"
-            message="Task input could not load. Open the editor again."
+        <Stack gap={0.5} className="min-w-0 flex-1">
+          <TaskTitleField
+            id={existing ? 'task-edit-title' : 'task-title'}
+            field={titleField}
+            line={line}
+            parts={parts}
+            change={(value) => {
+              changeTitle(value);
+              if (existing) saveSoon();
+            }}
+            remove={remove}
+            memberName={name}
+            autoFocus={existing?.focusTitle ?? true}
+            onBlur={
+              existing
+                ? () => {
+                    if (!line.trim() || !parsed?.title.trim())
+                      setLine(original?.title ?? line);
+                    void saveNow();
+                  }
+                : undefined
+            }
           />
-        )}
-        {failure && <Notice tone="problem" message={failure} />}
-      </Stack>
+          <textarea
+            rows={1}
+            aria-label="Description"
+            placeholder="Description"
+            enterKeyHint="done"
+            value={description}
+            className={inlineTextAreaClassName('description')}
+            onChange={(event) => {
+              setDescription(event.currentTarget.value);
+              if (existing) saveSoon();
+            }}
+            onBlur={existing ? () => void saveNow() : undefined}
+          />
+          {ambiguous && !hideChoices && (
+            <Stack gap={1}>
+              <span role="status">Choose a member</span>
+              <Stack
+                ref={choiceList}
+                role="menu"
+                data-assignee-choices=""
+                aria-label="Choose a member"
+                gap={0}
+              >
+                {people
+                  .filter((member) =>
+                    ambiguous.accounts.includes(member.accountId),
+                  )
+                  .map((member) => (
+                    <AssigneeMemberRow
+                      key={member.accountId}
+                      member={member}
+                      accountId={accountId}
+                      selected={false}
+                      choose={(id) => {
+                        setAssignee(null);
+                        setAssigneeChoices((choices) => [
+                          ...choices.filter(
+                            (choice) => choice.start !== ambiguous.start,
+                          ),
+                          {
+                            start: ambiguous.start,
+                            end: ambiguous.end,
+                            accountId: id,
+                          },
+                        ]);
+                        titleField.current?.focus();
+                      }}
+                    />
+                  ))}
+              </Stack>
+            </Stack>
+          )}
+          {parsed?.issues
+            .filter((issue) => issue.reason !== 'ambiguous_member')
+            .map((issue) => (
+              <p key={issue.start} className="text-secondary text-muted">
+                {issue.reason === 'invalid_repeat'
+                  ? 'The repeat rule has no deadline in this period.'
+                  : 'One part conflicts with another part.'}
+              </p>
+            ))}
+          {parserFailed && (
+            <Notice
+              tone="problem"
+              message="Task input could not load. Open the editor again."
+            />
+          )}
+          {failure && <Notice tone="problem" message={failure} />}
+        </Stack>
+      </Inline>
       <div
-        className={`min-w-0 md:flex md:grow md:items-center ${horizontalScrollFadeClassName('raised-card')}`}
+        className={`min-w-0 md:flex md:grow md:items-center ${existing ? taskRowEditClassNames.options : ''} ${horizontalScrollFadeClassName('raised-card')}`}
       >
         <Inline
           ref={observeHorizontalScrollEdges}
           role="group"
           aria-label="Task options"
           gap={1}
-          padX={2}
-          className={`${controlStripClassName()} min-w-0 max-md:overscroll-x-contain max-md:scroll-px-2 max-md:*:shrink-0 md:flex-wrap md:overflow-visible`}
+          padX={existing ? undefined : 2}
+          className={`${controlStripClassName()} ${existing ? taskRowEditClassNames.optionStrip : ''} min-w-0 max-md:overscroll-x-contain max-md:scroll-px-2 max-md:*:shrink-0 md:flex-wrap md:overflow-visible`}
         >
-          <TaskDeadline
-            due={due}
-            needsTime={(existing?.task.reminders ?? []).some(
-              (r) => r.kind !== 'absolute',
-            )}
-            repeat={repeatRule}
-            zone={dueZone}
-            displayZone={zone}
-            now={instant}
-            change={({ due, repeat }) => {
-              setDate(due?.date ?? '');
-              setTime(due?.time ?? '');
-              setRepeat(repeat);
-            }}
-          />
+          {!priorityFirst && deadline}
           <TaskChoices
             priority={level}
             assignee={person}
@@ -747,6 +788,7 @@ function TaskEditor({
             accountId={accountId}
             setPriority={setPriority}
             setAssignee={setAssignee}
+            afterPriority={priorityFirst && deadline}
           />
 
           {!existing && workspaces.length > 0 && (
@@ -852,6 +894,7 @@ export function TaskInlineEditor({
   destinationOf,
   moved,
   close,
+  complete,
   openPanel,
   moreDetails,
   focusTitle,
@@ -868,6 +911,7 @@ export function TaskInlineEditor({
   | 'close'
 > & {
   close: () => void;
+  complete: (task: Task, row: HTMLElement | undefined) => void;
   task: Task;
   /** The time zone of the task in the list: its assignee's, or its creator's. */
   taskZone: string;
@@ -890,27 +934,30 @@ export function TaskInlineEditor({
 }) {
   const key = task.workspaceId + task.id;
   const left = useRef(false);
+  function closeEditor(restoreFocus: boolean) {
+    drafts.current = null;
+    // The row must be back in the list before it can take the focus.
+    flushSync(close);
+    if (!restoreFocus) return;
+    // A task that left the list gives the focus to the page heading.
+    const row = left.current
+      ? null
+      : document.querySelector<HTMLElement>(
+          `[data-task-row="${CSS.escape(key)}"]`,
+        );
+    const target = row ?? document.querySelector<HTMLElement>('main h1');
+    if (target?.tagName === 'H1') target.tabIndex = -1;
+    target?.focus();
+    return row ?? undefined;
+  }
   return (
     <TaskEditor
       {...props}
-      close={(restoreFocus) => {
-        drafts.current = null;
-        // The row must be back in the list before it can take the focus.
-        flushSync(close);
-        if (!restoreFocus) return;
-        // A task that left the list gives the focus to the page heading.
-        const target =
-          (!left.current &&
-            document.querySelector<HTMLElement>(
-              `[data-task-row="${CSS.escape(key)}"]`,
-            )) ||
-          document.querySelector<HTMLElement>('main h1');
-        if (target?.tagName === 'H1') target.tabIndex = -1;
-        target?.focus();
-      }}
+      close={closeEditor}
       existing={{
         task,
         zone: taskZone,
+        complete: (latest) => complete(latest, closeEditor(true)),
         openPanel,
         moreDetails,
         focusTitle,

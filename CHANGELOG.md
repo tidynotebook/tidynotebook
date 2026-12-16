@@ -7,6 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- The title of a task keeps its size when you edit the task in the list. The title in the list is now 14 px on a 20 px line, the size of the title field, so the text no longer becomes smaller. The title also keeps its place. Before, it moved up and to the left. ([PR 1053](https://github.com/tidynotebook/tidynotebook/pull/1053))
+- The check box of a task stays on the screen when you edit the task in the list. A click on it saves your changes and completes the task. ([PR 1053](https://github.com/tidynotebook/tidynotebook/pull/1053))
+- The priority and the deadline of a task keep their order when you edit the task in the list. ([PR 1053](https://github.com/tidynotebook/tidynotebook/pull/1053))
+
 ## 0.38.32 - 2026-12-13
 
 ### Fixed

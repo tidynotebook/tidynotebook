@@ -543,7 +543,7 @@ export function taskBoxClassName(completed = false): string {
  * the button then places it.
  */
 export function taskCheckTargetClassName(): string {
-  return 'relative inline-flex h-6 w-4 shrink-0 items-center justify-center self-start rounded-sm before:absolute before:size-6 coarse:before:-right-3 coarse:before:size-touch-target focus-visible:focus-outline';
+  return 'relative inline-flex h-5 w-4 shrink-0 items-center justify-center self-start rounded-sm before:absolute before:size-6 coarse:before:-right-3 coarse:before:size-touch-target focus-visible:focus-outline';
 }
 
 /**
@@ -552,7 +552,7 @@ export function taskCheckTargetClassName(): string {
  * the task box does.
  */
 export function taskRowEndClassName(): string {
-  return 'flex h-6 shrink-0 items-center self-start';
+  return 'flex h-5 shrink-0 items-center self-start';
 }
 
 /**
@@ -562,7 +562,7 @@ export function taskRowEndClassName(): string {
  * the button goes into the gutter of the page.
  */
 export function taskRowActionsClassName(): string {
-  return 'flex h-6 shrink-0 items-center self-start -me-icon-button-edge coarse:-me-touch-icon-button-edge';
+  return 'flex h-5 shrink-0 items-center self-start -me-icon-button-edge coarse:-me-touch-icon-button-edge';
 }
 
 /**
@@ -635,6 +635,21 @@ export function inlineTextAreaClassName(
  */
 export const inlineTaskEditBleed = '-mx-2 -my-0.5';
 export const inlineTaskEditTarget = 'px-2 py-0.5 coarse:min-h-touch-target';
+
+/**
+ * The editor that replaces a task row, as classes. Its card goes into the
+ * gutter of the page by its own padding, the way the fill of a selected row
+ * does, so the task box and the title keep their place. Above and below the
+ * text it has the padding of the row. Under touch the text fields hold that
+ * padding, so the box takes it too. The options start at the text.
+ */
+export const taskRowEditClassNames = {
+  card: '-mx-2 narrow-coarse:-mx-3',
+  text: 'px-2 narrow-coarse:px-3 py-list-row coarse:py-0',
+  check: 'flex shrink-0 self-start coarse:py-touch-row',
+  options: 'narrow-coarse:ps-1',
+  optionStrip: 'ps-8 pe-2',
+} as const;
 
 export const taskPropertyRowClassName = '-ms-1';
 

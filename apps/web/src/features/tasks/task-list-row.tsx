@@ -23,7 +23,7 @@ export type RowActions = {
   complete(
     task: Task,
     completion: TaskCompletion | undefined,
-    trigger: HTMLElement,
+    trigger: HTMLElement | undefined,
   ): Promise<boolean>;
   /** Selects the task. */
   select(task: Task, row: HTMLElement): void;
@@ -160,7 +160,7 @@ export const TaskListRow = memo(function TaskListRow({
         change={(event) => change(event.currentTarget)}
       />
       <Stack gap={0.5} className="min-w-0 flex-1">
-        <span className="overflow-hidden text-ellipsis text-strong text-task-title">
+        <span className="overflow-hidden text-ellipsis text-body text-strong">
           {task.title}
         </span>
         {task.description && (
