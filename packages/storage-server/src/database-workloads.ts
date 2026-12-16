@@ -101,7 +101,9 @@ export function localTimeoutStatement(limits: ServerQueryLimits): string {
     .flatMap(([name, milliseconds]) =>
       milliseconds === undefined
         ? []
-        : [`set_config('${name}', '${String(Math.trunc(milliseconds))}ms', true)`],
+        : [
+            `set_config('${name}', '${String(Math.trunc(milliseconds))}ms', true)`,
+          ],
     )
     .join(', ')}`;
 }

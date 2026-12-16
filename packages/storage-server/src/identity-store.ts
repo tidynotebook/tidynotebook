@@ -1082,9 +1082,10 @@ export function openIdentityStore(
       },
 
       async settings(): Promise<AccountSettings> {
-        const rows = await client.query<SettingsRow>(settingsQuery('$1::uuid'), [
-          accountId,
-        ]);
+        const rows = await client.query<SettingsRow>(
+          settingsQuery('$1::uuid'),
+          [accountId],
+        );
         return accountSettingsOf(rows.rows[0], accountId);
       },
 

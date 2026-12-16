@@ -165,13 +165,16 @@ export async function runTransaction<Built, T>(
       } else {
         opened = await openTransaction(client, begin, parts);
       }
-      const seen: { readonly role: Role | null } | undefined =
-        opened.at(-1)?.rows[0];
+      const rows: readonly { readonly role: Role | null }[] =
+        opened.at(-1)?.rows ?? [];
+      const seen = rows[0];
       if (seen === undefined) {
         throw new WorkspaceUnavailableError(workspaceId);
       }
       const openingRole = untilNextStatement(client, seen.role);
-      const value = await run(build(client, db, actor, workspaceId, openingRole));
+      const value = await run(
+        build(client, db, actor, workspaceId, openingRole),
+      );
       try {
         await commitWithHints(client);
       } catch (error) {
@@ -206,6 +209,7 @@ export async function runTransaction<Built, T>(
  * How many times one repeatable-read transaction can run. Each failure means
  * that another transaction of the workspace committed, so the last of N
  * waiting transactions needs N runs. The content pool bounds N for a process.
+ * Transactions that keep arriving can still use up the runs of one of them.
  */
 export const serializationAttempts = poolSizes.content;
 

@@ -245,7 +245,9 @@ export function collaborationTransaction(
         throw new Error('The seat preview returned no row.');
       return {
         ...memberPageOf(
-          rows.flatMap((member) => (member.account_id === null ? [] : [member])),
+          rows.flatMap((member) =>
+            member.account_id === null ? [] : [member],
+          ),
         ),
         collaborationEnabled: row.enabled === true,
         seats: seatsOf(row),

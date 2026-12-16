@@ -157,7 +157,8 @@ await test('a collaboration check takes the opening role without a statement', a
 
 await test('a collaboration check after a change reads the role again', async () => {
   const changes = [
-    (tx: CollaborationTransaction) => tx.changeMember(accountId, 'viewer', false),
+    (tx: CollaborationTransaction) =>
+      tx.changeMember(accountId, 'viewer', false),
     (tx: CollaborationTransaction) => tx.answerInvite(workspaceId, true),
     (tx: CollaborationTransaction) => tx.seatPreview([], true),
   ];

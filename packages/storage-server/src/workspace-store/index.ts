@@ -291,23 +291,24 @@ export function workspaceTransactions(
   return {
     documents,
     transact(actor, workspaceId, run, options = {}) {
-      const once = () => runTransaction(
-        connection,
-        actor,
-        workspaceId,
-        run,
-        options,
-        (client, db, transactionActor, scope, openingRole) =>
-          createTransaction(
-            client,
-            db,
-            transactionActor,
-            scope,
-            documents,
-            recordRevisionContributors,
-            openingRole,
-          ),
-      );
+      const once = () =>
+        runTransaction(
+          connection,
+          actor,
+          workspaceId,
+          run,
+          options,
+          (client, db, transactionActor, scope, openingRole) =>
+            createTransaction(
+              client,
+              db,
+              transactionActor,
+              scope,
+              documents,
+              recordRevisionContributors,
+              openingRole,
+            ),
+        );
       return options.isolation === 'repeatable-read'
         ? withSerializationRetry(once)
         : once();

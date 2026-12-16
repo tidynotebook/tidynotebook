@@ -321,6 +321,8 @@ export type OpeningValue<T> = {
   take(): T | undefined;
 };
 
+const discards = new WeakMap<pg.PoolClient, () => void>();
+
 /**
  * Keeps a value that the last statement of `client` read. The next statement
  * of any kind discards it, so a write, a wait for a lock or another read
@@ -331,18 +333,22 @@ export function untilNextStatement<T>(
   value: T,
 ): OpeningValue<T> {
   let held: T | undefined = value;
-  const send = client.query;
-  client.query = new Proxy(send, {
-    apply: (_query, _client, args: unknown[]): unknown => {
-      held = undefined;
-      client.query = send;
-      return Reflect.apply(send, client, args);
-    },
-  });
+  const discard = (): void => {
+    held = undefined;
+  };
+  // A pooled connection serves many transactions, so it gets one wrapper.
+  if (!discards.has(client))
+    client.query = new Proxy(client.query.bind(client), {
+      apply: (send, _client, args: unknown[]): unknown => {
+        discards.get(client)?.();
+        return Reflect.apply(send, undefined, args);
+      },
+    });
+  discards.set(client, discard);
   return {
     take() {
       const taken = held;
-      held = undefined;
+      discard();
       return taken;
     },
   };
