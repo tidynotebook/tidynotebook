@@ -278,6 +278,9 @@ export function validateSnapshot(value: unknown): SnapshotRow {
     ),
     createdAt: text(row, 'createdAt', 'snapshot'),
     owner: addedText(row, 'owner', 'snapshot'),
+    ...(row['heldRevisionIds'] === undefined
+      ? {}
+      : { heldRevisionIds: textList(row, 'heldRevisionIds', 'snapshot') }),
   };
 }
 

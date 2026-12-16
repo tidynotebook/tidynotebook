@@ -444,6 +444,11 @@ export type StagedSnapshot = {
    * revisions of a plan that never activated (record 0176).
    */
   readonly owner?: string | null | undefined;
+  /**
+   * The revisions of the plan that the device held when it staged the plan,
+   * so no body of them is staged. Activation checks them again.
+   */
+  readonly heldRevisionIds?: readonly string[];
 };
 
 /**
@@ -573,6 +578,8 @@ export type RemoteChange = {
   readonly file: RemoteFileChange | null;
   /** The file that a permanent deletion removed, or `null`. */
   readonly purgedFileId: string | null;
+  /** The commit of the record. The records of one commit share it. */
+  readonly cursor?: string;
 };
 
 /**
@@ -1380,6 +1387,10 @@ export type LocalStore = {
    * and goes. A plan of another owner, such as another tab that still fills
    * it, stays. The answer names the revisions that still need a read (record
    * 0176).
+   *
+   * A revision that the device already holds needs no read either. `keepHeld`
+   * of `false` asks for every revision, for a device whose local copy did not
+   * pass the check of `activateSnapshot`.
    */
   stageSnapshot(
     accountId: string,
@@ -1390,6 +1401,7 @@ export type LocalStore = {
     owner: string,
     taskItems?: readonly FrozenTaskItem[],
     syncVersion?: number,
+    keepHeld?: boolean,
   ): Promise<readonly string[]>;
 
   /**
@@ -1416,8 +1428,10 @@ export type LocalStore = {
    * Makes a fully downloaded snapshot the accepted state.
    *
    * Rejects with an `aborted` failure when any staged revision or its
-   * required content is still missing; the caller then restarts the download
-   * and keeps its local work. Otherwise advances accepted heads and the
+   * required content is still missing, or when the device no longer holds a
+   * revision that the staging left out; the caller then restarts the download
+   * and keeps its local work. A held file keeps its rows as they are, because
+   * the snapshot states no change of it. Otherwise advances accepted heads and the
    * cursor in one transaction. Files with unsubmitted local work keep their
    * local head, their drafts, and their queued mutations: a remote head never
    * replaces a dirty working copy. A draft that differs from the snapshot
