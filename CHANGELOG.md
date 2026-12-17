@@ -5,6 +5,12 @@ All notable changes to this project are recorded here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- A note in the sidebar no longer shows **Local** for a moment each time you change it. **Local** now shows only when the change cannot go to the server, for example when you are offline, or when it waited more than a few seconds. The name of the note no longer moves. ([PR 0000](https://github.com/tidynotebook/tidynotebook/pull/0000))
+
 ## 0.38.38 - 2026-12-17
 
 ### Changed
