@@ -17,11 +17,13 @@ import {
 import type { UpdateTaskInput } from '@tidynotebook/api-client';
 import { linkedTextParts } from '@tidynotebook/markdown';
 import {
+  Button,
   Inline,
   Inset,
   Stack,
   WorkspaceIcon,
   focusOutline,
+  taskRowEndClassName,
 } from '@tidynotebook/ui';
 import { TaskFieldRow } from './task-choices.tsx';
 import { dayLabel } from './date-labels.ts';
@@ -123,6 +125,7 @@ export function TaskDetails({
   selection,
   checking,
   close,
+  edit: openEditor,
   overlay,
 }: {
   task: Task;
@@ -148,6 +151,8 @@ export function TaskDetails({
     addButton: RefObject<HTMLButtonElement | null>;
   };
   close: () => void;
+  /** Opens the editor of the task. Only the sheet of a phone offers it. */
+  edit: (() => void) | undefined;
   overlay: boolean;
 }) {
   useEmptyClickClose(!overlay, close);
@@ -265,9 +270,18 @@ export function TaskDetails({
     <Stack gap={0} className="overflow-x-clip">
       <TaskDetailsHeading overlay={overlay} />
       <Stack gap={3} padX={4} padY={3}>
-        <span className="min-w-0 wrap-anywhere text-body text-strong">
-          {task.title}
-        </span>
+        <Inline gap={3} align="start">
+          <span className="min-w-0 flex-1 wrap-anywhere text-body text-strong">
+            {task.title}
+          </span>
+          {openEditor && (
+            <span className={taskRowEndClassName()}>
+              <Button variant="link" textEdge="end" onClick={openEditor}>
+                Edit
+              </Button>
+            </span>
+          )}
+        </Inline>
         {task.description && <TaskDescription text={task.description} />}
         <fieldset className="min-w-0" disabled={readOnly}>
           <legend className="sr-only">Fields of {task.title}</legend>

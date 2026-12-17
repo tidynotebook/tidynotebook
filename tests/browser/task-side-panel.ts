@@ -203,6 +203,19 @@ browser('wait', rowSelector(titles[0]));
 browser('set', 'viewport', '1280', '800');
 waitFor(frame('open'));
 
+// A second edit right after a save starts from the saved task.
+for (const suffix of [' again', ' and again']) {
+  edit(rowSelector(titles[0]) + ' span.text-body');
+  browser('wait', rowTitle);
+  browser('wait', '300');
+  browser('fill', rowTitle, draft + suffix);
+  browser('press', 'Enter');
+  titles[0] = draft + suffix;
+  waitFor(`!document.querySelector('${rowEditor}')`);
+  browser('wait', '1500');
+  browser('wait', rowSelector(titles[0]));
+}
+
 // Cancel and Escape discard the draft.
 for (const discard of [
   () => browser('find', 'role', 'button', 'click', '--name', 'Cancel'),
@@ -246,9 +259,9 @@ browser('press', 'Escape');
 waitFor(frame('hidden'));
 waitFor(focusIn('header [aria-controls="frame-side"]'));
 
-// On a phone a touch tap selects the row, and a double tap opens the editor
-// with no keyboard. More details opens the sheet over the inert editor, and
-// Escape returns to the button.
+// On a phone one tap on the row, or on a mark in it, opens the sheet from its
+// top. Edit in the sheet opens the editor. More details opens the sheet over
+// the inert editor, and Escape returns to the button.
 browser('set', 'viewport', '390', '844');
 browser('open', today);
 browser('wait', rowSelector(titles[0]));
@@ -262,10 +275,30 @@ evaluate(tap);
 waitFor(
   `document.querySelector(${JSON.stringify(rowSelector(titles[0]))})?.getAttribute('aria-current') === 'true'`,
 );
+waitFor(frame('overlay'));
+waitFor(
+  `document.querySelector('${panel}').textContent.includes(${JSON.stringify(titles[0])})`,
+);
 assert.equal(browser('get', 'count', rowEditor), '0');
+browser('press', 'Escape');
+waitFor(frame('hidden'));
+browser('click', repeatMark);
+waitFor(frame('overlay'));
+waitFor(
+  `document.activeElement?.getAttribute('aria-label') === 'Close the side panel'`,
+);
+assert.equal(
+  evaluate(`document.querySelector('${panel} .overflow-y-auto').scrollTop`),
+  0,
+);
+browser('back');
+waitFor(frame('hidden'));
 evaluate(tap);
+waitFor(frame('overlay'));
+browser('find', 'role', 'button', 'click', '--name', 'Edit', '--exact');
 browser('wait', rowEditor);
-waitFor(`document.activeElement?.matches(${JSON.stringify(rowEditor)})`);
+waitFor(frame('hidden'));
+waitFor(focusIn(rowEditor));
 browser('find', 'role', 'button', 'click', '--name', 'More details');
 waitFor(frame('overlay'));
 assert.equal(

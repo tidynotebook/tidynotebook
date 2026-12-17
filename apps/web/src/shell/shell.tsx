@@ -103,6 +103,7 @@ import {
   useState,
   type ComponentProps,
   type ReactNode,
+  type MouseEvent as ReactMouseEvent,
 } from 'react';
 import {
   Link,
@@ -318,6 +319,8 @@ const pageTitles: PageTitles = {
 /** The key line that shows or hides the sidebar, as the table writes it. */
 const sidebarKeys = 'Cmd or Ctrl + \\';
 const sidePanelKeys = 'Cmd or Ctrl + Shift + \\';
+/** The longest time between the two taps of a double tap on iOS. */
+const secondTapMs = 350;
 
 /** The key line that opens the command palette. */
 const paletteKeys = 'Cmd or Ctrl + P';
@@ -1157,11 +1160,10 @@ function ShellFrame({
     geometry.drawer,
   );
   const overlay = band === 'sheet';
-  // A task list keeps an open panel while a person selects other tasks in it.
+  // A task list keeps an open panel while a person selects other tasks in it,
+  // also a task of another workspace.
   const sideScreen =
-    framePage === 'tasks'
-      ? workspaceId + '/tasks/' + (params.list ?? '')
-      : location.pathname;
+    framePage === 'tasks' ? 'tasks/' + (params.list ?? '') : location.pathname;
   const [sideOpenedOn, setSideOpenedOn] = useState<string | null>(null);
   const sideOpenedHere = sideOpenedOn === sideScreen;
   const sideControls = sideAvailable;
@@ -1223,7 +1225,7 @@ function ShellFrame({
   const openSide = useCallback(
     (opener: HTMLElement, field?: string) => {
       sideOpener.current = opener;
-      sideFocusField.current = field ?? null;
+      sideFocusField.current = overlay ? null : (field ?? null);
       focusSideOnOpen.current = true;
       requestSideFocus((count) => count + 1);
       if (band === 'wide') {
@@ -1231,8 +1233,13 @@ function ShellFrame({
           commitRight({ ...geometry.right.size, collapsed: false });
       } else setSideOpenedOn(sideScreen);
     },
-    [band, geometry.right.size, commitRight, sideScreen],
+    [band, overlay, geometry.right.size, commitRight, sideScreen],
   );
+  const closeSheet = useCallback(() => {
+    sideOpener.current = null;
+    focusSideOnOpen.current = false;
+    setSideOpenedOn(null);
+  }, []);
   const sideContext = useMemo(
     () => ({
       element: sideTarget,
@@ -1240,13 +1247,41 @@ function ShellFrame({
       drawer: geometry.drawer,
       visible: sideVisible,
       open: openSide,
+      closeSheet,
     }),
-    [sideTarget, overlay, geometry.drawer, sideVisible, openSide],
+    [sideTarget, overlay, geometry.drawer, sideVisible, openSide, closeSheet],
   );
   const closeOverlay = useCallback(() => {
     setSideOpenedOn(null);
     returnSideFocus();
   }, [returnSideFocus]);
+  // Back clears the selected task, so it closes the sheet of that task.
+  const sheetTask = useRef(params.taskId);
+  useLayoutEffect(() => {
+    const before = sheetTask.current;
+    sheetTask.current = params.taskId;
+    if (sheetOpen && before && !params.taskId) closeOverlay();
+  }, [sheetOpen, params.taskId, closeOverlay]);
+  // The sheet stays mounted while it is closed and can keep the scroll
+  // position of another task.
+  const sheetOpenedAt = useRef(0);
+  useLayoutEffect(() => {
+    if (!sheetOpen) return;
+    sheetOpenedAt.current = performance.now();
+    if (sideTarget) sideTarget.scrollTop = 0;
+  }, [sheetOpen, sideTarget]);
+  // The first tap of a double tap opens the sheet. The second one then falls
+  // on the sheet or its scrim, and must not act there.
+  const dropSecondTap = (event: ReactMouseEvent) => {
+    if (
+      !sheetOpen ||
+      event.detail === 0 ||
+      event.timeStamp - sheetOpenedAt.current > secondTapMs
+    )
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
   useEffect(() => {
     if (!sideVisible || !focusSideOnOpen.current) return;
     focusSideOnOpen.current = false;
@@ -2295,6 +2330,7 @@ function ShellFrame({
               aria-hidden="true"
               data-frame-side-scrim=""
               className="fixed inset-0 z-30 bg-scrim/70"
+              onClickCapture={dropSecondTap}
               onClick={closeOverlay}
             />
           )}
@@ -2309,6 +2345,7 @@ function ShellFrame({
             }
             inert={navigationModal}
             hidden={!sideVisible}
+            onClickCapture={dropSecondTap}
             className={`${overlay ? frameSideSheetClass : frameSideClass} ${sideVisible ? 'flex' : 'hidden'}`}
           >
             {overlay && (

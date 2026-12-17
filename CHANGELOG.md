@@ -5,6 +5,18 @@ All notable changes to this project are recorded here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Changed
+
+- On a phone, the task details have an **Edit** button. ([PR 0000](https://github.com/tidynotebook/tidynotebook/pull/0000))
+
+### Fixed
+
+- On a phone, a tap on a task opens its details each time, from the top, with the title and the description. Before, most taps only selected the task. A tap near the bell, the repeat mark or the link opened the details, but could scroll past the title and the description. ([PR 0000](https://github.com/tidynotebook/tidynotebook/pull/0000))
+- On a phone, Back closes the task details. Before, they stayed open with no task. ([PR 0000](https://github.com/tidynotebook/tidynotebook/pull/0000))
+- A second change of a task soon after the first one is saved. Since 0.38.36, the server could refuse it, and the list then showed the first change again with the message that a task change could not be saved. ([PR 0000](https://github.com/tidynotebook/tidynotebook/pull/0000))
+
 ## 0.38.37 - 2026-12-17
 
 ### Changed

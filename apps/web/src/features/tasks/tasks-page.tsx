@@ -732,7 +732,12 @@ function TaskListContent({
   const rowActions: RowActions = {
     focusTarget: rowFocusTarget,
     complete,
-    select,
+    select(task, row) {
+      select(task, row);
+      // A docked panel shows the selected task. A sheet is closed until a
+      // press opens it.
+      if (side.overlay) side.open?.(row);
+    },
     edit(task, focusTitle) {
       const row = document.querySelector<HTMLElement>(
         `[data-task-row="${CSS.escape(task.workspaceId + task.id)}"]`,
@@ -754,6 +759,7 @@ function TaskListContent({
     actions.current = rowActions;
     newestTasks.current = knownTasks;
   });
+  const selectedId = selected ? selected.workspaceId + selected.id : null;
   const details = selected ? (
     <TaskDetails
       list={list.id}
@@ -777,6 +783,17 @@ function TaskListContent({
       close={closeDetails}
       members={detailMembers}
       readOnly={taskReadOnly(selected)}
+      edit={
+        side.overlay &&
+        selected.state === 'open' &&
+        !taskReadOnly(selected) &&
+        editingRow !== selectedId
+          ? () => {
+              side.closeSheet?.();
+              edit(selected);
+            }
+          : undefined
+      }
       write={(c, revision) => update(selected, c, revision)}
     />
   ) : null;
@@ -789,7 +806,6 @@ function TaskListContent({
       ({ task, completion }) => completion?.id ?? task.workspaceId + task.id,
     ),
   );
-  const selectedId = selected ? selected.workspaceId + selected.id : null;
   const tabStopRow =
     focusedRow !== null && rowIds.includes(focusedRow)
       ? focusedRow

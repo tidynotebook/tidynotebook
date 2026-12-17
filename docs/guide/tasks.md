@@ -27,7 +27,8 @@ A task belongs to the workspace where you make it.
   **Save** or press **Enter** to keep the changes. Select **Cancel** or press
   **Escape** to discard them.
 - Select a task to open its details, where you read the full description, open
-  its links, and add reminders and a source link.
+  its links, and add reminders and a source link. On a phone, tap the task. Tap
+  **Edit** in the details to change it.
 - **Completed** lists done tasks. Select the check box of the latest
   completion to reopen it.
 
