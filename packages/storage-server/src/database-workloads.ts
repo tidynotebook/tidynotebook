@@ -91,6 +91,23 @@ export async function writeDatabaseTimeouts(
   );
 }
 
+/** The same write for the current transaction, as text with no parameter. */
+export function localTimeoutStatement(limits: ServerQueryLimits): string {
+  const settings = [
+    ['statement_timeout', limits.statementTimeoutMs],
+    ['lock_timeout', limits.lockTimeoutMs],
+  ] as const;
+  return `select ${settings
+    .flatMap(([name, milliseconds]) =>
+      milliseconds === undefined
+        ? []
+        : [
+            `set_config('${name}', '${String(Math.trunc(milliseconds))}ms', true)`,
+          ],
+    )
+    .join(', ')}`;
+}
+
 export async function readDatabaseTimeouts(
   client: pg.ClientBase,
 ): Promise<Required<ServerQueryLimits>> {

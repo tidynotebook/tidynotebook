@@ -78,7 +78,8 @@ import {
 } from './google.ts';
 import type { ProviderSignIn } from './provider-sign-in.ts';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { relations } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import type { FastifyRequest } from 'fastify';
 import pg from 'pg';
 import {
@@ -113,6 +114,7 @@ import {
   openPool,
   openCoordination,
   poolSizes,
+  servingPool,
 } from '@tidynotebook/storage-server';
 import type { ServerConfig } from '../config.ts';
 import type { ProblemCode } from '../plugins/problem.ts';
@@ -741,6 +743,36 @@ export function providerAccountOptions(google: GoogleConfig | null) {
 }
 
 /**
+ * The relations that the joins of Better Auth name, and the tables of them.
+ * With them, the session and its user are one statement and one round trip.
+ */
+const authQuerySchema = {
+  user: authUser,
+  session: authSession,
+  account: authAccount,
+  userRelations: relations(authUser, ({ many }) => ({
+    accounts: many(authAccount),
+  })),
+  sessionRelations: relations(authSession, ({ one }) => ({
+    user: one(authUser, {
+      fields: [authSession.userId],
+      references: [authUser.id],
+    }),
+  })),
+  accountRelations: relations(authAccount, ({ one }) => ({
+    user: one(authUser, {
+      fields: [authAccount.userId],
+      references: [authUser.id],
+    }),
+  })),
+};
+
+/** The query builder of the identity tables on one pool or connection. */
+function authQueries(client: pg.Pool | pg.PoolClient) {
+  return drizzle({ client, schema: authQuerySchema });
+}
+
+/**
  * Builds the configured instance over an open pool.
  *
  * The exact option object decides the type of the instance, so the type is
@@ -749,7 +781,7 @@ export function providerAccountOptions(google: GoogleConfig | null) {
 function buildAuth(
   config: ServerConfig,
   options: AuthOptions,
-  database: NodePgDatabase,
+  database: ReturnType<typeof authQueries>,
   pending: Set<Promise<void>>,
   tokenRequest = false,
 ) {
@@ -1070,6 +1102,7 @@ function buildAuth(
       : { socialProviders: googleSocialProviders(config.google) }),
     account: providerAccountOptions(config.google),
     advanced: {
+      database: { joins: true },
       // The base URL above is the canonical origin of the deployment, so a
       // forwarded host must never move it. This stays off for that reason.
       trustedProxyHeaders: false,
@@ -1179,7 +1212,7 @@ export async function createAuth(
         await coordination.close();
       }
     }
-    auth = buildAuth(config, options, drizzle({ client: pool }), pending);
+    auth = buildAuth(config, options, authQueries(pool), pending);
     await auth.$context;
   } catch (error) {
     if (shared === undefined) {
@@ -1216,7 +1249,7 @@ export function createAuthPool(config: ServerConfig): pg.Pool {
   return openPool({
     connectionString: config.authDatabaseUrl,
     poolName: 'auth',
-    max: poolSizes.auth,
+    ...servingPool(poolSizes.auth),
     connectionTimeoutMillis: defaultConnectionTimeoutMs,
   });
 }
@@ -1546,7 +1579,7 @@ export function createAuthProtocol(
                 const scoped = buildAuth(
                   config,
                   oauth.options,
-                  drizzle({ client }),
+                  authQueries(client),
                   new Set(),
                   true,
                 );
@@ -1611,7 +1644,7 @@ export function createAuthProtocol(
                 const scoped = buildAuth(
                   config,
                   oauth.options,
-                  drizzle({ client }),
+                  authQueries(client),
                   new Set(),
                   true,
                 );

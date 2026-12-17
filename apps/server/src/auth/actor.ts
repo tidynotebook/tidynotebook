@@ -76,6 +76,8 @@ export type ResolvedActor = {
   readonly email: string | null;
   /** Display name of the account. */
   readonly name: string | null;
+  /** The legal documents that the account accepted, or `null` (0120). */
+  readonly consent: ConsentVersions | null;
 };
 
 /** The security scheme name that the session transport satisfies. */
@@ -444,12 +446,12 @@ export function createIdentityAdapter(
 ): IdentityAdapter {
   /** Both credentials read the same current membership and build the same actor. */
   async function withAccount(
-    input: Omit<ResolvedActor, 'actor' | 'welcomeWorkspaceId'> & {
+    input: Omit<ResolvedActor, 'actor' | 'welcomeWorkspaceId' | 'consent'> & {
       readonly accountId: string;
     },
     delegation?: ToolDelegation,
   ): Promise<ResolvedActor | null> {
-    const memberships = await dependencies.identity.memberships(
+    const { memberships, consent } = await dependencies.identity.accountAccess(
       input.accountId,
     );
     if (delegation !== undefined) requireActiveDelegation(delegation);
@@ -475,6 +477,7 @@ export function createIdentityAdapter(
       sessionId: input.sessionId,
       email: input.email,
       name: input.name,
+      consent,
     };
   }
   /** Resolves a browser session cookie. */
@@ -551,7 +554,8 @@ export function createIdentityAdapter(
       consentPendingKeeps(operationId)
     )
       return;
-    if (await accountNeedsConsent(access, resolved.actor.accountId))
+    const documents = await access.documents();
+    if (documents !== null && consentRequired(documents, resolved.consent))
       throw new ConsentRequiredError();
   }
 

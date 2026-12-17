@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DatabaseFailure, isLockTimeout, operational } from './errors.ts';
+import {
+  DatabaseFailure,
+  isLockTimeout,
+  operational,
+  uuidLiteral,
+} from './errors.ts';
 
 await test('database connection failures are unavailable and keep no private detail', () => {
   for (const code of ['08000', '08006', '57P01', '57P02', '57P03']) {
@@ -46,4 +51,11 @@ await test('a lock wait timeout stays readable after the store wraps it', () => 
   assert.equal(isLockTimeout(operational(driver)), true);
   assert.equal(isLockTimeout(operational({ code: '57014' })), false);
   assert.equal(isLockTimeout(new Error('down')), false);
+});
+
+await test('only an identifier becomes a SQL literal', () => {
+  const id = '0b6f9c9e-3f43-4d1a-9f0c-2f6f1f0a7b11';
+  assert.equal(uuidLiteral(id, 'the account'), `'${id}'`);
+  for (const value of ['', "' or true --", `${id}'`, `${id}\n`, `'${id}'`])
+    assert.throws(() => uuidLiteral(value, 'the account'), value);
 });

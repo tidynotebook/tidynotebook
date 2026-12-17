@@ -24,6 +24,7 @@ import { parseIntoClientConfig } from 'pg-connection-string';
 import {
   clientQueryDeadline,
   databaseWorkloads,
+  localTimeoutStatement,
   queryTimeoutMarginMs,
   readDatabaseTimeouts,
   writeDatabaseTimeouts,
@@ -82,48 +83,49 @@ type DatabasePoolConfig = Omit<pg.PoolConfig, 'onConnect'> &
     readonly onConnect?: (client: pg.ClientBase) => void | Promise<void>;
   };
 
+/** The limits that `workload` changes from the limits `current`. */
+function workloadLimits(
+  client: pg.PoolClient,
+  workload: DatabaseWorkload,
+  current: ServerQueryLimits,
+): ServerQueryLimits | undefined {
+  const session = sessionLimits.get(client);
+  const limits = databaseWorkloads[workload];
+  if (!('fallbackOnly' in limits)) return limits;
+  const currentStatement = current.statementTimeoutMs ?? 0;
+  const statementTimeoutMs = session?.defaultStatement
+    ? Math.max(currentStatement, limits.statementTimeoutMs)
+    : currentStatement;
+  const lockTimeoutMs =
+    session?.defaultLock && statementTimeoutMs > 1
+      ? Math.min(limits.lockTimeoutMs, statementTimeoutMs - 1)
+      : current.lockTimeoutMs;
+  if (
+    statementTimeoutMs === currentStatement &&
+    lockTimeoutMs === current.lockTimeoutMs
+  )
+    return undefined;
+  return {
+    ...(statementTimeoutMs === currentStatement ? {} : { statementTimeoutMs }),
+    ...(lockTimeoutMs === undefined || lockTimeoutMs === current.lockTimeoutMs
+      ? {}
+      : { lockTimeoutMs }),
+  };
+}
+
 export async function setQueryWorkload(
   client: pg.PoolClient,
   workload: DatabaseWorkload,
   local = true,
 ): Promise<ServerQueryLimits | undefined> {
-  const session = sessionLimits.get(client);
   const previous = {
-    ...session,
+    ...sessionLimits.get(client),
     ...checkoutLimits.get(client),
     ...(local ? transactionLimits.get(client) : undefined),
   };
-  const limits = databaseWorkloads[workload];
-  if ('fallbackOnly' in limits) {
-    const currentStatement = previous.statementTimeoutMs ?? 0;
-    const statementTimeoutMs = session?.defaultStatement
-      ? Math.max(currentStatement, limits.statementTimeoutMs)
-      : currentStatement;
-    const lockTimeoutMs =
-      session?.defaultLock && statementTimeoutMs > 1
-        ? Math.min(limits.lockTimeoutMs, statementTimeoutMs - 1)
-        : previous.lockTimeoutMs;
-    if (
-      statementTimeoutMs === currentStatement &&
-      lockTimeoutMs === previous.lockTimeoutMs
-    )
-      return;
-    await applyQueryLimits(
-      client,
-      {
-        ...(statementTimeoutMs === currentStatement
-          ? {}
-          : { statementTimeoutMs }),
-        ...(lockTimeoutMs === undefined ||
-        lockTimeoutMs === previous.lockTimeoutMs
-          ? {}
-          : { lockTimeoutMs }),
-      },
-      local,
-    );
-  } else {
-    await applyQueryLimits(client, limits, local);
-  }
+  const limits = workloadLimits(client, workload, previous);
+  if (limits === undefined) return undefined;
+  await applyQueryLimits(client, limits, local);
   return previous;
 }
 
@@ -203,18 +205,153 @@ function writesOrCommits(input: unknown): boolean {
   return endsWithCommit(input) || isWriteStatement(input);
 }
 
-const batchSizes = new WeakMap<object, number>();
+/**
+ * The transaction limits that apply to each statement of one batch, or
+ * `undefined` for the limits that the open transaction has.
+ */
+const batchLimits = new WeakMap<
+  object,
+  readonly (ServerQueryLimits | undefined)[]
+>();
 type DeadlineCleanup = (disconnect: () => Promise<void>) => Promise<void>;
 const deadlineCleanups = new WeakMap<object, DeadlineCleanup>();
 
-/** Sends a trusted SQL batch in one round trip, with one budget per statement. */
-export function queryBatch(
+/**
+ * Sends a trusted SQL batch in one round trip, with one budget per statement.
+ * PostgreSQL takes no parameters here and applies `statement_timeout` to each
+ * statement by itself. The first failure ends the batch.
+ */
+export async function queryBatch(
   client: pg.PoolClient,
   statements: readonly string[],
-): Promise<unknown> {
+): Promise<readonly pg.QueryResult[]> {
+  return sendBatch(
+    client,
+    statements,
+    statements.map(() => undefined),
+  );
+}
+
+async function sendBatch(
+  client: pg.PoolClient,
+  statements: readonly string[],
+  limits: readonly (ServerQueryLimits | undefined)[],
+): Promise<readonly pg.QueryResult[]> {
   const query = { text: statements.join('; ') };
-  batchSizes.set(query, statements.length);
-  return client.query(query);
+  batchLimits.set(query, limits);
+  const answer: pg.QueryResult | pg.QueryResult[] = await client.query(query);
+  return Array.isArray(answer) ? answer : [answer];
+}
+
+/** One part of the message that opens a transaction. */
+export type OpeningPart =
+  | string
+  /** Sets the limits of a workload for the rest of the transaction. */
+  | { readonly workload: DatabaseWorkload }
+  /** Runs one statement with the allowance of a wait for a workspace lock. */
+  | { readonly workspaceLock: string };
+
+/**
+ * Opens a transaction in one round trip, and answers the results in order.
+ *
+ * The parts run one after the other as they do in separate messages, so a
+ * statement after a lock still reads a snapshot that starts after the lock.
+ * The text holds no parameter: a caller writes each identifier with
+ * `uuidLiteral`, which refuses any other shape.
+ */
+export function openTransaction(
+  client: pg.PoolClient,
+  begin: string,
+  parts: readonly OpeningPart[],
+): Promise<readonly pg.QueryResult[]> {
+  return sendParts(client, [begin], parts, {});
+}
+
+/** Sends the same parts in one round trip inside an open transaction. */
+export function queryParts(
+  client: pg.PoolClient,
+  parts: readonly OpeningPart[],
+): Promise<readonly pg.QueryResult[]> {
+  return sendParts(client, [], parts, transactionLimits.get(client) ?? {});
+}
+
+async function sendParts(
+  client: pg.PoolClient,
+  first: readonly string[],
+  parts: readonly OpeningPart[],
+  start: ServerQueryLimits,
+): Promise<readonly pg.QueryResult[]> {
+  const statements = [...first];
+  let local = start;
+  const limits = first.map(() => local);
+  const outer = { ...sessionLimits.get(client), ...checkoutLimits.get(client) };
+  const add = (text: string): void => {
+    statements.push(text);
+    limits.push(local);
+  };
+  const change = (next: ServerQueryLimits): void => {
+    add(localTimeoutStatement(next));
+    local = { ...local, ...next };
+  };
+  for (const part of parts) {
+    if (typeof part === 'string') {
+      add(part);
+      continue;
+    }
+    const before = { ...outer, ...local };
+    const next = workloadLimits(
+      client,
+      'workload' in part ? part.workload : 'workspaceLock',
+      before,
+    );
+    if (next !== undefined) change(next);
+    if ('workspaceLock' in part) {
+      add(part.workspaceLock);
+      if (next !== undefined) change(before);
+    }
+  }
+  const results = await sendBatch(client, statements, limits);
+  transactionLimits.set(client, local);
+  return results;
+}
+
+/** A value that holds only until its connection runs another statement. */
+export type OpeningValue<T> = {
+  /** The value, or `undefined` after a statement or after the first call. */
+  take(): T | undefined;
+};
+
+const discards = new WeakMap<pg.PoolClient, () => void>();
+
+/**
+ * Keeps a value that the last statement of `client` read. The next statement
+ * of any kind discards it, so a write, a wait for a lock or another read
+ * always makes the caller read the value again.
+ */
+export function untilNextStatement<T>(
+  client: pg.PoolClient,
+  value: T,
+): OpeningValue<T> {
+  let held: T | undefined = value;
+  const discard = (): void => {
+    held = undefined;
+  };
+  // A pooled connection serves many transactions, so it gets one wrapper.
+  if (!discards.has(client))
+    client.query = new Proxy(client.query.bind(client), {
+      apply: (send, _client, args: unknown[]): unknown => {
+        discards.get(client)?.();
+        return Reflect.apply(send, undefined, args);
+      },
+    });
+  discards.set(client, discard);
+  return {
+    take() {
+      const taken = held;
+      discard();
+      return taken;
+    },
+  };
 }
 
 export function queryWithDeadlineCleanup(
@@ -344,24 +481,29 @@ class DeadlineClient extends pg.Client {
       if (input !== null && typeof input === 'object' && 'submit' in input)
         return Reflect.apply(super.query.bind(this), undefined, args);
       if (this.getTransactionStatus() === 'I') transactionLimits.delete(this);
-      const statementCount =
+      const batch =
         input !== null && typeof input === 'object'
-          ? (batchSizes.get(input) ?? 1)
-          : 1;
+          ? batchLimits.get(input)
+          : undefined;
       const cleanup =
         input !== null && typeof input === 'object'
           ? deadlineCleanups.get(input)
           : undefined;
       const timeoutMs = this.#useQueryDeadlines
         ? queryDeadlineMs(
-            clientQueryDeadline(
-              this.#configuredTimeoutMs ?? defaultQueryTimeoutMs,
-              {
-                ...sessionLimits.get(this),
-                ...checkoutLimits.get(this),
-                ...transactionLimits.get(this),
-              },
-            ) * statementCount,
+            (batch ?? [undefined]).reduce(
+              (total: number, limits) =>
+                total +
+                clientQueryDeadline(
+                  this.#configuredTimeoutMs ?? defaultQueryTimeoutMs,
+                  {
+                    ...sessionLimits.get(this),
+                    ...checkoutLimits.get(this),
+                    ...(limits ?? transactionLimits.get(this)),
+                  },
+                ),
+              0,
+            ),
             input,
             cleanup !== undefined,
           )
@@ -664,6 +806,19 @@ export const poolSizes = {
   liveRelay: 1,
   notifications: 1,
 } as const;
+
+/**
+ * The bounds of a pool that serves requests.
+ *
+ * pg-pool closes an idle connection after 10 seconds by default. A request
+ * after a quiet time then waits for the sign-in of a new connection on each
+ * pool it uses, and for a server process with cold caches. Up to two
+ * connections therefore stay open. A connection above them closes after 30
+ * idle seconds, because every process shares `max_connections` of the server.
+ */
+export function servingPool(max: number) {
+  return { max, min: Math.min(2, max), idleTimeoutMillis: 30_000 };
+}
 
 /** The most connections that one server process opens. */
 export const processConnectionLimit = Object.values(poolSizes).reduce(

@@ -16,7 +16,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { openPool, poolSizes } from '../pool.ts';
+import { openPool, poolSizes, servingPool } from '../pool.ts';
 import { databaseWorkloads } from '../database-workloads.ts';
 import type {
   Actor,
@@ -37,9 +37,11 @@ import {
 } from './errors.ts';
 import {
   runTransaction,
+  withSerializationRetry,
   workspaceStoreInTransaction,
   type TransactionBuilder,
 } from './transaction.ts';
+import type { OpeningRole } from './context.ts';
 import { membershipRepository } from './membership-repository.ts';
 import { dailyNoteSettingsRepository } from './daily-note-settings-repository.ts';
 import { templateSettingsRepository } from './template-settings-repository.ts';
@@ -251,8 +253,16 @@ function createTransaction(
   workspaceId: string,
   documents: DocumentService,
   recordRevisionContributors: boolean,
+  openingRole: OpeningRole,
 ): WorkspaceTransaction {
-  const context = { client, db, actor, workspaceId, documents };
+  const context = {
+    client,
+    db,
+    actor,
+    workspaceId,
+    documents,
+    openingRole,
+  };
   return {
     tasks: () => ({
       ...taskReads(context),
@@ -281,22 +291,27 @@ export function workspaceTransactions(
   return {
     documents,
     transact(actor, workspaceId, run, options = {}) {
-      return runTransaction(
-        connection,
-        actor,
-        workspaceId,
-        run,
-        options,
-        (client, db, transactionActor, scope) =>
-          createTransaction(
-            client,
-            db,
-            transactionActor,
-            scope,
-            documents,
-            recordRevisionContributors,
-          ),
-      );
+      const once = () =>
+        runTransaction(
+          connection,
+          actor,
+          workspaceId,
+          run,
+          options,
+          (client, db, transactionActor, scope, openingRole) =>
+            createTransaction(
+              client,
+              db,
+              transactionActor,
+              scope,
+              documents,
+              recordRevisionContributors,
+              openingRole,
+            ),
+        );
+      return options.isolation === 'repeatable-read'
+        ? withSerializationRetry(once)
+        : once();
     },
   };
 }
@@ -312,7 +327,7 @@ export function openWorkspaceStore(
   const pool = openPool({
     connectionString: databaseUrl,
     poolName: 'content',
-    max: options.poolSize ?? poolSizes.content,
+    ...servingPool(options.poolSize ?? poolSizes.content),
     connectionTimeoutMillis:
       options.connectionTimeoutMs ?? defaultConnectionTimeoutMs,
     ...(options.statementTimeoutMs === undefined
@@ -323,7 +338,7 @@ export function openWorkspaceStore(
     connectionString: databaseUrl,
     usePoolTimeouts: true,
     poolName: 'readiness',
-    max: poolSizes.readiness,
+    ...servingPool(poolSizes.readiness),
     connectionTimeoutMillis: 400,
     statement_timeout: databaseWorkloads.readiness.statementTimeoutMs,
     lock_timeout: databaseWorkloads.readiness.lockTimeoutMs,
@@ -378,6 +393,7 @@ export function openWorkspaceStore(
         db,
         transactionActor,
         scope,
+        openingRole,
       ) => {
         const tx = createTransaction(
           client,
@@ -386,6 +402,7 @@ export function openWorkspaceStore(
           scope,
           documents,
           recordRevisionContributors,
+          openingRole,
         );
         const content = workspaceStoreInTransaction(
           documents,

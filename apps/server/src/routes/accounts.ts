@@ -34,9 +34,7 @@ import {
   deleteTheme,
   importTheme,
   listSessions,
-  readConsent,
-  readOwnStanding,
-  readPreferences,
+  readAccountOverview,
   revokeOtherSessions,
   revokeSession,
   updatePreferences,
@@ -289,9 +287,9 @@ export function createAccountHandlers(
 
     getAccount: async (request): Promise<HandlerResult> => {
       const resolved = requireActor(request);
-      const preferences = unwrap(await readPreferences(store, resolved.actor));
-      const standing = unwrap(await readOwnStanding(store, resolved.actor));
-      const consent = unwrap(await readConsent(store, resolved.actor));
+      const { settings, standing, consent } = unwrap(
+        await readAccountOverview(store, resolved.actor),
+      );
       const month = await usage.accountMonth(resolved.actor.accountId);
       const showPlan = hostedPlans !== undefined && resolved.sessionId !== null;
       const isAdministrator = standing.role === 'administrator';
@@ -322,7 +320,7 @@ export function createAccountHandlers(
             usedBytes: Number(standing.usedBytes),
             limitBytes: Number(standing.limitBytes),
           },
-          preferences: preferencesBody(preferences),
+          preferences: preferencesBody(settings),
           // The application opens only after consent to the current legal
           // documents (record 0120).
           consentRequired: consentRequired(await legalDocuments(), consent),
