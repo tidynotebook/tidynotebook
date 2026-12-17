@@ -27,13 +27,13 @@ function note(
 
 const none: LocalWaits = new Map();
 
-test('a note is local while it is new or holds an unsent save', () => {
+await test('a note is local while it is new or holds an unsent save', () => {
   assert.equal(noteIsLocal(note('a', {})), false);
   assert.equal(noteIsLocal(note('a', { unsent: true })), true);
   assert.equal(noteIsLocal(note('a', { localOnly: true })), true);
 });
 
-test('sync holds saves when it cannot send them', () => {
+await test('sync holds saves when it cannot send them', () => {
   assert.equal(syncHoldsSaves({ kind: 'in-step' }, true), false);
   assert.equal(syncHoldsSaves({ kind: 'sending' }, true), false);
   assert.equal(syncHoldsSaves({ kind: 'starting' }, true), false);
@@ -44,7 +44,7 @@ test('sync holds saves when it cannot send them', () => {
   assert.equal(syncHoldsSaves({ kind: 'signed-out' }, true), true);
 });
 
-test('a save that reaches the server in time never shows Local', () => {
+await test('a save that reaches the server in time never shows Local', () => {
   const saving = followLocalWaits(
     none,
     [note('a', { unsent: true })],
@@ -58,7 +58,7 @@ test('a save that reaches the server in time never shows Local', () => {
   assert.equal(nextLocalDue(sent), null);
 });
 
-test('a save that waits past the grace period shows Local', () => {
+await test('a save that waits past the grace period shows Local', () => {
   const notes = [note('a', { unsent: true })];
   const saving = followLocalWaits(none, notes, 0, false);
   const waited = followLocalWaits(saving, notes, syncWaitGraceMs, false);
@@ -66,7 +66,7 @@ test('a save that waits past the grace period shows Local', () => {
   assert.equal(nextLocalDue(waited), null);
 });
 
-test('a lost connection shows Local at once', () => {
+await test('a lost connection shows Local at once', () => {
   const waits = followLocalWaits(
     none,
     [note('a', { localOnly: true }), note('b', {})],
@@ -76,7 +76,7 @@ test('a lost connection shows Local at once', () => {
   assert.deepEqual([...shownLocalNotes(waits)], ['a']);
 });
 
-test('each new save starts the grace period again, up to the cap', () => {
+await test('each new save starts the grace period again, up to the cap', () => {
   let waits = followLocalWaits(none, [note('a', { unsent: true })], 0, false);
   let at = 0;
   while (at + syncWaitGraceMs - 1 < syncWaitCapMs) {
@@ -99,7 +99,7 @@ test('each new save starts the grace period again, up to the cap', () => {
   assert.deepEqual([...shownLocalNotes(waits)], ['a']);
 });
 
-test('Local stays until the server has the note', () => {
+await test('Local stays until the server has the note', () => {
   const offline = followLocalWaits(
     none,
     [note('a', { unsent: true })],
@@ -116,7 +116,7 @@ test('Local stays until the server has the note', () => {
   assert.equal(followLocalWaits(online, [note('a', {})], 2, false).size, 0);
 });
 
-test('unchanged facts keep the same waits', () => {
+await test('unchanged facts keep the same waits', () => {
   const notes = [note('a', { unsent: true }), note('b', {})];
   const waits = followLocalWaits(none, notes, 0, false);
   assert.equal(followLocalWaits(waits, notes, 1, false), waits);
