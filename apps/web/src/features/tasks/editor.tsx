@@ -840,7 +840,9 @@ export function TaskInlineEditor({
 }) {
   const key = task.workspaceId + task.id;
   const left = useRef(false);
+  const closed = useRef(false);
   function closeEditor(restoreFocus: boolean) {
+    closed.current = true;
     drafts.current = null;
     if (!restoreFocus) {
       close();
@@ -875,7 +877,9 @@ export function TaskInlineEditor({
           read: () =>
             drafts.current?.key === key ? drafts.current.draft : undefined,
           write: (draft) => {
-            drafts.current = { key, draft };
+            // React can run the last effect of the editor after it closes. A
+            // draft from it would give the next edit an old revision.
+            if (!closed.current) drafts.current = { key, draft };
           },
         },
         update: async (fields, revision) => {
