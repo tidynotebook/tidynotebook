@@ -71,6 +71,7 @@ function fixture(full = false): {
         memberships: fail,
         preferences: fail,
         standing: fail,
+        overview: fail,
         savePreferences: fail,
         themes: fail,
         settings: fail,

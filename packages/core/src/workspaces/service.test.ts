@@ -172,6 +172,7 @@ function createFakeStore(): FakeStore {
             features: { teams: true, collaboration: true },
           },
         }),
+      overview: () => Promise.reject(new Error('The test reads no overview.')),
       sessions: () => Promise.resolve([]),
       revokeSession: () => Promise.resolve(false),
       revokeOtherSessions: () => Promise.resolve(0),

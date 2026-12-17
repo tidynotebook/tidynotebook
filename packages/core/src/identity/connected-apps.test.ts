@@ -49,6 +49,7 @@ function fixture(): {
         memberships: fail,
         preferences: fail,
         standing: fail,
+        overview: fail,
         savePreferences: fail,
         themes: fail,
         settings: fail,

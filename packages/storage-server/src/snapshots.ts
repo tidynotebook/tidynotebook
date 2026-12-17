@@ -49,20 +49,27 @@ export function isSnapshotToken(value: string): boolean {
   return tokenPattern.test(value);
 }
 
+/** The SQL of the high-water cursor of the workspace that `parameter` names. */
+function lastCursorOf(parameter: string): string {
+  return `(select last_cursor from workspace_cursors where workspace_id = ${parameter})`;
+}
+
+function cursorOf(value: string | null | undefined): bigint {
+  if (value === null || value === undefined)
+    throw new Error('Tidy Notebook: the workspace has no cursor record.');
+  return BigInt(value);
+}
+
 /** The high-water cursor of one workspace. */
 async function highWater(
   client: pg.PoolClient,
   workspaceId: string,
 ): Promise<bigint> {
-  const result = await client.query<{ last_cursor: string }>(
-    'select last_cursor from workspace_cursors where workspace_id = $1',
+  const result = await client.query<{ last_cursor: string | null }>(
+    `select ${lastCursorOf('$1')} as last_cursor`,
     [workspaceId],
   );
-  const value = result.rows[0]?.last_cursor;
-  if (value === undefined) {
-    throw new Error('Tidy Notebook: the workspace has no cursor record.');
-  }
-  return BigInt(value);
+  return cursorOf(result.rows[0]?.last_cursor);
 }
 
 /**
@@ -85,45 +92,37 @@ export async function captureSnapshot(
     readonly areas?: SyncAreas;
   },
 ): Promise<SnapshotStart> {
-  const cursor = await highWater(client, input.workspaceId);
   const version = input.syncVersion ?? 1;
   const notes = input.areas?.notes ?? true;
   const tasks = version === 2 && input.areas?.tasks === true;
   const cutoff = new Date(input.now.getTime() - syncRetentionDays * 86_400_000);
-  const fileCount = notes
-    ? Number(
-        (
-          await client.query<{ count: string }>(
-            `select count(*) ${snapshotFiles}`,
-            [input.workspaceId],
-          )
-        ).rows[0]?.count,
-      )
-    : 0;
-  const taskCount = tasks
-    ? Number(
-        (
-          await client.query<{ count: string }>(
-            'select count(*) from public.notesapp_snapshot_tasks($1,$2)',
-            [input.workspaceId, cutoff],
-          )
-        ).rows[0]?.count,
-      )
-    : 0;
-  const itemCount = fileCount + taskCount;
-  const open = await client.query<{ token_hash: string }>(
-    `select token_hash from snapshots
-      where workspace_id = $1 and expires_at > $2
-      order by created_at asc`,
-    [input.workspaceId, input.now],
+  const { rows } = await client.query<{
+    last_cursor: string | null;
+    files: string;
+    tasks: string;
+    open: string[];
+  }>(
+    `select ${lastCursorOf('$1')} as last_cursor,
+            case when $2 then (select count(*) ${snapshotFiles}) else 0 end as files,
+            case when $3
+              then (select count(*) from public.notesapp_snapshot_tasks($1, $4))
+              else 0 end as tasks,
+            array(select token_hash from snapshots
+                   where workspace_id = $1 and expires_at > $5
+                   order by created_at asc) as open`,
+    [input.workspaceId, notes, tasks, cutoff, input.now],
   );
-  const excess = open.rows.length - maxOpenSnapshots + 1;
-  if (excess > 0) {
-    const evicted = open.rows.slice(0, excess).map((row) => row.token_hash);
+  const state = rows[0];
+  if (state === undefined) throw new Error('The snapshot state has no row.');
+  const cursor = cursorOf(state.last_cursor);
+  const fileCount = Number(state.files);
+  const taskCount = Number(state.tasks);
+  const itemCount = fileCount + taskCount;
+  const excess = state.open.length - maxOpenSnapshots + 1;
+  if (excess > 0)
     await client.query('delete from snapshots where token_hash = any($1)', [
-      evicted,
+      state.open.slice(0, excess),
     ]);
-  }
   const token = newSnapshotToken();
   const expiresAt = new Date(input.now.getTime() + input.ttlMs);
   const hash = snapshotTokenHash(token);
@@ -331,12 +330,16 @@ export async function readSyncChanges(
     input.afterCursor,
     lastCursor ?? input.afterCursor,
   ]);
-  const cursor = await highWater(client, input.workspaceId);
-  const oldest = await client.query<{ oldest: string | null }>(
-    'select min(cursor) as oldest from sync_changes where workspace_id = $1',
+  const window = await client.query<{
+    last_cursor: string | null;
+    oldest: string | null;
+  }>(
+    `select ${lastCursorOf('$1')} as last_cursor,
+            (select min(cursor) from sync_changes where workspace_id = $1) as oldest`,
     [input.workspaceId],
   );
-  const oldestCursor = oldest.rows[0]?.oldest ?? null;
+  const cursor = cursorOf(window.rows[0]?.last_cursor);
+  const oldestCursor = window.rows[0]?.oldest ?? null;
   const changes: SyncChange[] = rows.rows.map((row) => {
     const at = BigInt(row.cursor).toString();
     if (row.payload !== null) return { ...row.payload, cursor: at };

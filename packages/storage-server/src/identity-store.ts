@@ -113,17 +113,26 @@ import {
 } from './account-controls-row.ts';
 import {
   openPool,
+  openTransaction,
   poolSizes,
+  queryBatch,
+  servingPool,
   setQueryDeadline,
   setQueryWorkload,
+  untilNextStatement,
   withSignalClient,
   withWorkspaceLockAllowance,
+  type OpeningPart,
 } from './pool.ts';
 import {
   defaultConnectionTimeoutMs,
   WorkspaceUnavailableError,
 } from './workspace-store/index.ts';
-import { operational, postgresFailure } from './workspace-store/errors.ts';
+import {
+  operational,
+  postgresFailure,
+  uuidLiteral,
+} from './workspace-store/errors.ts';
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -494,14 +503,13 @@ export type IdentityStoreHandle = CollaborationStore &
      */
     operatorPromote(email: string): Promise<string | null>;
     /** The current role of one account in each of its workspaces. */
-    memberships(accountId: string): Promise<
-      readonly {
-        workspaceId: string;
-        role: Role;
-        personal?: boolean;
-        welcomePending?: boolean;
-      }[]
-    >;
+    memberships(accountId: string): Promise<AccountAccess['memberships']>;
+    /**
+     * The current memberships of one account and the legal documents that it
+     * accepted, read in one round trip. The actor resolver reads it on every
+     * request, and nothing caches the answer.
+     */
+    accountAccess(accountId: string): Promise<AccountAccess>;
     /** Whether any application account exists. The bootstrap command uses it. */
     hasAccount(): Promise<boolean>;
     /**
@@ -543,6 +551,17 @@ export type SessionStanding = {
   readonly standing: ControlStanding;
 };
 
+/** What the actor resolver reads about one account. */
+export type AccountAccess = {
+  readonly memberships: readonly {
+    readonly workspaceId: string;
+    readonly role: Role;
+    readonly personal?: boolean;
+    readonly welcomePending?: boolean;
+  }[];
+  readonly consent: ConsentRecord | null;
+};
+
 export type ApiKeyIdentity = SessionStanding & {
   readonly authUserId: string;
   readonly email: string;
@@ -555,6 +574,81 @@ export type IdentityStoreOptions = {
   readonly poolSize?: number;
 };
 
+type StandingRow = AccountControlsRow & {
+  installation_role: string;
+  used_bytes: string;
+};
+
+type SettingsRow = PreferenceRow & { themes: unknown };
+
+type ConsentRow = {
+  terms_version: string;
+  privacy_version: string;
+  accepted_at: Date;
+};
+
+/** Each query takes its account as `$1` or as a literal of `uuidLiteral`. */
+const standingQuery = (account: string): string =>
+  `select a.installation_role::text as installation_role,
+          ${accountControlsColumns},
+          coalesce((select sum(u.bytes_used)
+                      from workspace_usage u
+                      join memberships m on m.workspace_id = u.workspace_id
+                     where m.account_id = a.id and m.role = 'owner'),
+                   0)::text as used_bytes
+     from accounts a where a.id = ${account}`;
+
+// One statement reads one snapshot, so a theme that a delete removes during
+// the read is gone from the list and from the family alike.
+const settingsQuery = (account: string): string =>
+  `select ${preferenceColumns},
+          coalesce((select json_agg(json_build_object(
+                             'id', t.id, 'name', t.name, 'palettes', t.palettes)
+                           order by t.created_at, t.id)
+                      from account_themes t where t.account_id = a.account_id),
+                   '[]'::json) as themes
+     from (select ${account} as account_id) a
+     left join account_preferences p on p.account_id = a.account_id`;
+
+const consentQuery = (account: string): string =>
+  `select terms_version, privacy_version, accepted_at
+     from account_consents where account_id = ${account}`;
+
+function ownStandingOf(row: StandingRow | undefined): AccountOwnStanding {
+  if (row === undefined)
+    throw new OperationalError(
+      'unexpected',
+      'Tidy Notebook: the account of the transaction has no row.',
+    );
+  return {
+    role: asInstallationRole(row.installation_role),
+    usedBytes: BigInt(row.used_bytes),
+    limitBytes: BigInt(row.limit_bytes),
+    controls: accountControlsOf(row),
+  };
+}
+
+function accountSettingsOf(
+  row: SettingsRow | undefined,
+  accountId: string,
+): AccountSettings {
+  const themes = Array.isArray(row?.themes) ? row.themes : [];
+  return {
+    ...storedPreferences(row, accountId),
+    themes: themes.map((entry: unknown) => importedThemeOf(themeRowOf(entry))),
+  };
+}
+
+function consentOf(row: ConsentRow | undefined): ConsentRecord | null {
+  return row === undefined
+    ? null
+    : {
+        termsVersion: row.terms_version,
+        privacyVersion: row.privacy_version,
+        acceptedAt: isoOf(row.accepted_at),
+      };
+}
+
 /** Opens the account and workspace administration store. */
 export function openIdentityStore(
   databaseUrl: string,
@@ -564,19 +658,20 @@ export function openIdentityStore(
   const pool = openPool({
     connectionString: databaseUrl,
     poolName: 'identity',
-    max: options.poolSize ?? poolSizes.identity,
+    ...servingPool(options.poolSize ?? poolSizes.identity),
     // Every pool of this server takes the same bound. A pool with no bound
     // waits for a free slot and for the connection itself without end, so one
     // unreachable database turns into a queue of held request slots.
     connectionTimeoutMillis: defaultConnectionTimeoutMs,
   });
 
-  /** Runs one transaction with the account identity of the actor. */
-  async function inTransaction<T>(
-    accountId: string | null,
-    workspaceId: string | null,
+  /** The setting that binds a transaction to one account. */
+  const actorSetting = (account: string): string =>
+    `select set_config('notesapp.account_id', ${account}, true),
+            set_config('notesapp.notification_services', 'on', true)`;
+
+  async function withClient<T>(
     run: (client: pg.PoolClient) => Promise<T>,
-    mode: 'read' | 'write' = 'write',
   ): Promise<T> {
     let client: pg.PoolClient;
     try {
@@ -585,23 +680,65 @@ export function openIdentityStore(
       throw operational(error);
     }
     try {
-      await client.query(
-        mode === 'read'
-          ? 'begin isolation level repeatable read read only'
-          : 'begin',
-      );
+      return await run(client);
+    } catch (error) {
+      const failure = operational(error);
+      throw failure.kind === 'unavailable' ? failure : error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Runs one statement that names no account. PostgreSQL runs a statement
+   * outside a transaction block as a transaction of its own, so this takes one
+   * round trip and not three.
+   */
+  function oneStatement<Row extends pg.QueryResultRow>(
+    text: string,
+    values: unknown[] = [],
+  ): Promise<readonly Row[]> {
+    return withClient(
+      async (client) => (await client.query<Row>(text, values)).rows,
+    );
+  }
+
+  /**
+   * Runs one transaction with the account identity of the actor. One message
+   * opens the transaction, names the account, takes the workspace lock and
+   * runs `first`, whose result goes to the callback.
+   */
+  async function inTransaction<T>(
+    accountId: string | null,
+    workspaceId: string | null,
+    run: (
+      client: pg.PoolClient,
+      first: pg.QueryResult | undefined,
+    ) => Promise<T>,
+    mode: 'read' | 'write' = 'write',
+    first?: string,
+  ): Promise<T> {
+    const parts: OpeningPart[] = [];
+    if (accountId !== null)
+      parts.push(actorSetting(uuidLiteral(accountId, 'the account')));
+    if (workspaceId !== null)
+      parts.push({
+        workspaceLock: `select pg_advisory_xact_lock(hashtext(${uuidLiteral(workspaceId, 'the workspace')})::bigint)`,
+      });
+    if (first !== undefined) parts.push(first);
+    return withClient(async (client) => {
       try {
-        if (accountId !== null) {
-          await client.query(
-            `select set_config('notesapp.account_id', $1, true),
-                    set_config('notesapp.notification_services', 'on', true)`,
-            [accountId],
-          );
-        }
-        if (workspaceId !== null) {
-          await lockWorkspace(client, workspaceId);
-        }
-        const value = await run(client);
+        const opened = await openTransaction(
+          client,
+          mode === 'read'
+            ? 'begin isolation level repeatable read read only'
+            : 'begin',
+          parts,
+        );
+        const value = await run(
+          client,
+          first === undefined ? undefined : opened.at(-1),
+        );
         await client.query('commit');
         return value;
       } catch (error) {
@@ -626,12 +763,7 @@ export function openIdentityStore(
         if (code === 'NA005') throw new WorkspaceInvitationsOff();
         throw error;
       }
-    } catch (error) {
-      const failure = operational(error);
-      throw failure.kind === 'unavailable' ? failure : error;
-    } finally {
-      client.release();
-    }
+    });
   }
 
   /** Takes the advisory lock that every write of one workspace shares. */
@@ -798,33 +930,23 @@ export function openIdentityStore(
       },
 
       async standing(): Promise<AccountOwnStanding> {
-        const rows = await client.query<
-          AccountControlsRow & {
-            installation_role: string;
-            used_bytes: string;
-          }
-        >(
-          `select a.installation_role::text as installation_role,
-                  ${accountControlsColumns},
-                  coalesce((select sum(u.bytes_used)
-                              from workspace_usage u
-                              join memberships m on m.workspace_id = u.workspace_id
-                             where m.account_id = a.id and m.role = 'owner'),
-                           0)::text as used_bytes
-             from accounts a where a.id = $1`,
-          [accountId],
-        );
-        const row = rows.rows[0];
-        if (row === undefined)
-          throw new OperationalError(
-            'unexpected',
-            'Tidy Notebook: the account of the transaction has no row.',
-          );
+        const rows = await client.query<StandingRow>(standingQuery('$1'), [
+          accountId,
+        ]);
+        return ownStandingOf(rows.rows[0]);
+      },
+
+      async overview() {
+        const account = uuidLiteral(accountId, 'the account');
+        const [settings, standing, consent] = await queryBatch(client, [
+          settingsQuery(`${account}::uuid`),
+          standingQuery(account),
+          consentQuery(account),
+        ]);
         return {
-          role: asInstallationRole(row.installation_role),
-          usedBytes: BigInt(row.used_bytes),
-          limitBytes: BigInt(row.limit_bytes),
-          controls: accountControlsOf(row),
+          settings: accountSettingsOf(settings?.rows[0], accountId),
+          standing: ownStandingOf(standing?.rows[0]),
+          consent: consentOf(consent?.rows[0]),
         };
       },
 
@@ -871,23 +993,10 @@ export function openIdentityStore(
       },
 
       async consent(): Promise<ConsentRecord | null> {
-        const rows = await client.query<{
-          terms_version: string;
-          privacy_version: string;
-          accepted_at: Date;
-        }>(
-          `select terms_version, privacy_version, accepted_at
-             from account_consents where account_id = $1`,
-          [accountId],
-        );
-        const row = rows.rows[0];
-        return row === undefined
-          ? null
-          : {
-              termsVersion: row.terms_version,
-              privacyVersion: row.privacy_version,
-              acceptedAt: isoOf(row.accepted_at),
-            };
+        const rows = await client.query<ConsentRow>(consentQuery('$1'), [
+          accountId,
+        ]);
+        return consentOf(rows.rows[0]);
       },
 
       async recordConsent(versions: ConsentVersions): Promise<void> {
@@ -973,27 +1082,11 @@ export function openIdentityStore(
       },
 
       async settings(): Promise<AccountSettings> {
-        // One statement reads one snapshot, so a theme that a delete removes
-        // during the read is gone from the list and from the family alike.
-        const rows = await client.query<PreferenceRow & { themes: unknown }>(
-          `select ${preferenceColumns},
-                  coalesce((select json_agg(json_build_object(
-                                     'id', t.id, 'name', t.name, 'palettes', t.palettes)
-                                   order by t.created_at, t.id)
-                              from account_themes t where t.account_id = $1),
-                           '[]'::json) as themes
-             from (select $1::uuid as account_id) a
-             left join account_preferences p on p.account_id = a.account_id`,
+        const rows = await client.query<SettingsRow>(
+          settingsQuery('$1::uuid'),
           [accountId],
         );
-        const row = rows.rows[0];
-        const themes = Array.isArray(row?.themes) ? row.themes : [];
-        return {
-          ...storedPreferences(row, accountId),
-          themes: themes.map((entry: unknown) =>
-            importedThemeOf(themeRowOf(entry)),
-          ),
-        };
+        return accountSettingsOf(rows.rows[0], accountId);
       },
 
       async lockSettings(): Promise<void> {
@@ -1794,8 +1887,21 @@ export function openIdentityStore(
       workspaceId: string | null,
       run: (tx: CollaborationTransaction) => Promise<T>,
     ): Promise<T> {
-      return inTransaction(actor?.accountId ?? null, workspaceId, (client) =>
-        run(collaborationTransaction(client, workspaceId)),
+      return inTransaction(
+        actor?.accountId ?? null,
+        workspaceId,
+        (client, first) =>
+          run(
+            collaborationTransaction(
+              client,
+              workspaceId,
+              first && untilNextStatement(client, first.rows[0]?.role ?? null),
+            ),
+          ),
+        'write',
+        workspaceId === null
+          ? undefined
+          : `select notesapp_member_role(${uuidLiteral(workspaceId, 'the workspace')}) as role`,
       );
     },
     oauthTokenIdentity: (digest, resource) =>
@@ -1862,53 +1968,45 @@ export function openIdentityStore(
     },
 
     async sessionAccount(authUserId: string): Promise<string | null> {
-      return inTransaction(null, null, async (client) => {
-        const rows = await client.query<{ account: string | null }>(
-          'select notesapp_session_account($1) as account',
-          [authUserId],
-        );
-        return rows.rows[0]?.account ?? null;
-      });
+      const [row] = await oneStatement<{ account: string | null }>(
+        'select notesapp_session_account($1) as account',
+        [authUserId],
+      );
+      return row?.account ?? null;
     },
 
     async apiKeyIdentity(tokenDigest: string): Promise<ApiKeyIdentity | null> {
-      return inTransaction(null, null, async (client) => {
-        const rows = await client.query<{
-          account_id: string;
-          auth_user_id: string;
-          standing: string;
-          email: string;
-          name: string;
-        }>('select * from notesapp_api_key_identity($1)', [tokenDigest]);
-        const row = rows.rows[0];
-        return row === undefined
-          ? null
-          : {
-              accountId: row.account_id,
-              authUserId: row.auth_user_id,
-              standing: storedStanding(row.standing),
-              email: row.email,
-              name: row.name,
-            };
-      });
+      const [row] = await oneStatement<{
+        account_id: string;
+        auth_user_id: string;
+        standing: string;
+        email: string;
+        name: string;
+      }>('select * from notesapp_api_key_identity($1)', [tokenDigest]);
+      return row === undefined
+        ? null
+        : {
+            accountId: row.account_id,
+            authUserId: row.auth_user_id,
+            standing: storedStanding(row.standing),
+            email: row.email,
+            name: row.name,
+          };
     },
 
     async sessionStanding(authUserId: string): Promise<SessionStanding | null> {
-      return inTransaction(null, null, async (client) => {
-        const rows = await client.query<{
-          account_id: string;
-          standing: string;
-        }>('select account_id, standing from notesapp_session_standing($1)', [
-          authUserId,
-        ]);
-        const row = rows.rows[0];
-        return row === undefined
-          ? null
-          : {
-              accountId: row.account_id,
-              standing: storedStanding(row.standing),
-            };
-      });
+      const [row] = await oneStatement<{
+        account_id: string;
+        standing: string;
+      }>('select account_id, standing from notesapp_session_standing($1)', [
+        authUserId,
+      ]);
+      return row === undefined
+        ? null
+        : {
+            accountId: row.account_id,
+            standing: storedStanding(row.standing),
+          };
     },
 
     async disableScheduledAccountRemoval(): Promise<void> {
@@ -1935,13 +2033,11 @@ export function openIdentityStore(
       accountId: string,
     ): Promise<readonly string[] | null> {
       assertUuid(accountId, 'the account');
-      return inTransaction(null, null, async (client) => {
-        const rows = await client.query<{ workspaces: string[] | null }>(
-          'select notesapp_notice_access($1, $2) as workspaces',
-          [sessionId, accountId],
-        );
-        return rows.rows[0]?.workspaces ?? null;
-      });
+      const [row] = await oneStatement<{ workspaces: string[] | null }>(
+        'select notesapp_notice_access($1, $2) as workspaces',
+        [sessionId, accountId],
+      );
+      return row?.workspaces ?? null;
     },
 
     async usageAnalyticsAllowed(accountId: string): Promise<boolean> {
@@ -2207,28 +2303,39 @@ export function openIdentityStore(
     },
 
     async memberships(accountId: string) {
-      assertUuid(accountId, 'the account');
-      return inTransaction(accountId, null, async (client) => {
-        const rows = await client.query<{
-          workspace_id: string;
-          role: string;
-          personal: boolean;
-          welcome_pending: boolean;
-        }>(
+      return (await this.accountAccess(accountId)).memberships;
+    },
+
+    async accountAccess(accountId: string): Promise<AccountAccess> {
+      const account = uuidLiteral(accountId, 'the account');
+      return withClient(async (client) => {
+        // Several statements of one message without `begin` run as one
+        // transaction, so a failure leaves nothing open.
+        const [, memberships, consent] = await queryBatch(client, [
+          actorSetting(account),
           `select m.workspace_id, notesapp_member_role(m.workspace_id) as role, w.personal,
              (n.workspace_id is not null and n.completed_at is null
                and (n.attempted_at is null or n.attempted_at <= now() - interval '5 minutes')) as welcome_pending
              from memberships m join workspaces w on w.id = m.workspace_id
              left join workspace_welcome_notes n on n.workspace_id = w.id and w.personal and m.role = 'owner'
-             where m.account_id = $1 order by m.workspace_id`,
-          [accountId],
-        );
-        return rows.rows.map((row) => ({
-          workspaceId: row.workspace_id,
-          role: asRole(row.role),
-          personal: row.personal,
-          welcomePending: row.welcome_pending,
-        }));
+             where m.account_id = ${account} order by m.workspace_id`,
+          consentQuery(account),
+        ]);
+        const rows: readonly {
+          workspace_id: string;
+          role: string;
+          personal: boolean;
+          welcome_pending: boolean;
+        }[] = memberships?.rows ?? [];
+        return {
+          memberships: rows.map((row) => ({
+            workspaceId: row.workspace_id,
+            role: asRole(row.role),
+            personal: row.personal,
+            welcomePending: row.welcome_pending,
+          })),
+          consent: consentOf(consent?.rows[0]),
+        };
       });
     },
 
@@ -2268,12 +2375,10 @@ export function openIdentityStore(
     },
 
     async registrationPolicy(): Promise<RegistrationPolicy> {
-      return inTransaction(null, null, async (client) => {
-        const rows = await client.query<{ policy: string }>(
-          'select notesapp_registration_policy()::text as policy',
-        );
-        return asRegistrationPolicy(rows.rows[0]?.policy ?? '');
-      });
+      const [row] = await oneStatement<{ policy: string }>(
+        'select notesapp_registration_policy()::text as policy',
+      );
+      return asRegistrationPolicy(row?.policy ?? '');
     },
 
     async applyRegistrationPolicy(policy: RegistrationPolicy): Promise<void> {
@@ -2288,16 +2393,14 @@ export function openIdentityStore(
     },
 
     async installationSettings(): Promise<StoredInstallationSettings> {
-      return inTransaction(null, null, readInstallationSettings);
+      return withClient(readInstallationSettings);
     },
 
     async hasAccount(): Promise<boolean> {
-      return inTransaction(null, null, async (client) => {
-        const rows = await client.query<{ present: boolean }>(
-          'select notesapp_has_account() as present',
-        );
-        return rows.rows[0]?.present ?? false;
-      });
+      const [row] = await oneStatement<{ present: boolean }>(
+        'select notesapp_has_account() as present',
+      );
+      return row?.present ?? false;
     },
 
     async recordAccountAudit(accountId: string, action: string): Promise<void> {

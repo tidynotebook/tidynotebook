@@ -11,12 +11,17 @@ import type { RepositoryContext } from './context.ts';
 
 /** Builds the membership slice of the port over one open transaction. */
 export function membershipRepository(
-  context: Pick<RepositoryContext, 'db' | 'workspaceId'>,
+  context: Pick<RepositoryContext, 'db' | 'workspaceId'> &
+    Partial<Pick<RepositoryContext, 'actor' | 'openingRole'>>,
 ): Pick<WorkspaceTransaction, 'role'> {
-  const { db, workspaceId } = context;
+  const { actor, db, openingRole, workspaceId } = context;
   return {
     async role(accountId: string): Promise<Role | null> {
       assertUuid(accountId, 'the account');
+      if (accountId === actor?.accountId) {
+        const role = openingRole?.take();
+        if (role !== undefined) return role;
+      }
       const rows = await db
         .select({
           role: sql<Role>`notesapp_member_role(${memberships.workspaceId})`,

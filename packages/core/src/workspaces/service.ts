@@ -19,6 +19,7 @@ import { pageSize } from '../files/read.ts';
 import { holdsFamily, settingsOf } from './themes.ts';
 import { customIconPart, type WorkspaceIcon } from './icon.ts';
 import type {
+  AccountOverview,
   AccountOwnStanding,
   AccountSettings,
   AppearanceChoice,
@@ -243,6 +244,14 @@ export function readOwnStanding(
   actor: Actor,
 ): Promise<Result<AccountOwnStanding>> {
   return store.account(actor, async (tx) => ok(await tx.standing()));
+}
+
+/** The settings, the standing and the consent of the account. */
+export function readAccountOverview(
+  store: WorkspaceAdminStore,
+  actor: Actor,
+): Promise<Result<AccountOverview>> {
+  return store.account(actor, async (tx) => ok(await tx.overview()));
 }
 
 /** The stored settings of the account, with the themes it imported. */

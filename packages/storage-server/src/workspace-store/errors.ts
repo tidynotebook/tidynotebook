@@ -279,3 +279,14 @@ export function assertUuid(value: string, what: string): void {
     );
   }
 }
+
+/**
+ * One identifier as a SQL text literal, for a batch that takes no parameter.
+ *
+ * Only hexadecimal digits and hyphens pass the check, so the value cannot end
+ * the literal.
+ */
+export function uuidLiteral(value: string, what: string): string {
+  assertUuid(value, what);
+  return `'${value}'`;
+}

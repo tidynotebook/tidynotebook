@@ -5,6 +5,7 @@ import test from 'node:test';
 import {
   clientQueryDeadline,
   databaseWorkloads,
+  localTimeoutStatement,
 } from './database-workloads.ts';
 
 await test('every database workload orders its lock, statement and client limits', () => {
@@ -46,4 +47,15 @@ await test('application queries change database timeouts through the workload mo
     }
   }
   assert.deepEqual(direct, []);
+});
+
+await test('a timeout statement holds for its transaction only', () => {
+  assert.equal(
+    localTimeoutStatement({ statementTimeoutMs: 5_000, lockTimeoutMs: 4_500 }),
+    "select set_config('statement_timeout', '5000ms', true), set_config('lock_timeout', '4500ms', true)",
+  );
+  assert.equal(
+    localTimeoutStatement({ statementTimeoutMs: 250.9 }),
+    "select set_config('statement_timeout', '250ms', true)",
+  );
 });

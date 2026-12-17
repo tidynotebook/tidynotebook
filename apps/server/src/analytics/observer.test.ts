@@ -59,6 +59,7 @@ function resolved(overrides: Partial<ResolvedActor> = {}): ResolvedActor {
     sessionId: 'session',
     email: null,
     name: null,
+    consent: null,
     ...overrides,
   };
 }

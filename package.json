@@ -33,6 +33,7 @@
     "perf:notices": "pnpm build && pnpm test:services && node tools/performance/notices.ts",
     "perf:notices-proxy": "pnpm build && pnpm test:services && node tools/performance/notices-proxy.ts",
     "perf:reads": "pnpm build && pnpm test:services && node tools/performance/reads.ts",
+    "perf:round-trips": "pnpm build && pnpm test:services && node tools/performance/round-trips.ts",
     "perf:bundle": "pnpm --filter @tidynotebook/web build && node tools/performance/bundle-budget.mjs",
     "perf:typing": "pnpm build && pnpm test:services && node tools/performance/typing.ts",
     "perf:save": "pnpm build && pnpm test:services && node tools/performance/save.ts",
