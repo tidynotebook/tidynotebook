@@ -32,13 +32,14 @@ import { LoadingState, Page } from '@tidynotebook/ui';
 import { RouteBoundary } from './shell/route-error.tsx';
 import { StartupScreen } from './shell/startup-screen.ts';
 import { RequireSession } from './features/accounts/require-session.tsx';
+export const loadSignIn = () => import('./features/accounts/accounts.tsx');
 const LoginPage = lazy(async () => ({
-  default: (await import('./features/accounts/accounts.tsx')).LoginPage,
+  default: (await loadSignIn()).LoginPage,
 }));
 import { framePageOf, type FrameHandle } from './lib/breadcrumb.ts';
 import { RoutePageContext } from './shell/route-page.ts';
 import { createEarlyStart } from './lib/early-start.ts';
-import { loadNoteView } from './note-modules.ts';
+import { loadNoteEditor, loadNoteView } from './note-modules.ts';
 import {
   forgotPasswordRoute,
   invitationRoute,
@@ -222,7 +223,7 @@ const routes: RouteObject[] = [
                     element: deferred(<NoteView />),
                     handle: page('note'),
                   },
-                  loadNoteView,
+                  () => Promise.all([loadNoteView(), loadNoteEditor()]),
                 ),
                 {
                   path: 'notes/:fileId/history',

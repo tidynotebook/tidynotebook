@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useLayoutEffect } from 'react';
 import { useLocalStore, useSession, useWorkspace } from '../app.tsx';
 import { taskBadgeCount } from './task-badge.ts';
 import { createCoalescedRead } from '../lib/coalesced-read.ts';
+import { onWindowReturn } from '../lib/page-return.ts';
 import { useNow } from '../shell/now.ts';
 import {
   clearChannelAttention,
@@ -21,7 +22,7 @@ export default function TaskNotifications() {
   const id = account?.accountId,
     preferences = account?.preferences.tasks;
   const workspace = state.status === 'ready' ? state.workspaceId : null;
-  const instant = useNow(60_000);
+  const instant = useNow(60_000, true);
   const date = new Intl.DateTimeFormat('en', {
     timeZone: preferences?.timeZone ?? 'UTC',
     dateStyle: 'short',
@@ -97,14 +98,12 @@ export default function TaskNotifications() {
       60_000,
     );
     window.addEventListener('online', renew);
-    window.addEventListener('focus', renew);
-    document.addEventListener('visibilitychange', renew);
+    const stopReturns = onWindowReturn(renew);
     return () => {
       controller.abort();
-      window.removeEventListener('focus', renew);
+      stopReturns();
       window.clearInterval(timer);
       window.removeEventListener('online', renew);
-      document.removeEventListener('visibilitychange', renew);
       clearChannelAttention();
     };
   }, [id, status]);

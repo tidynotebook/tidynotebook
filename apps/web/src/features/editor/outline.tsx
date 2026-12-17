@@ -57,7 +57,8 @@ export function OutlinePanel({
   // count is the reason to read the buffer again, so the walk of the syntax
   // tree happens once for each change and not once for each render.
   const { view, revision } = useActiveNote();
-  const long = useLongNoteMetrics();
+  const metrics = useLongNoteMetrics();
+  const long = metrics?.long === true ? metrics : null;
   const headings = useMemo(
     () =>
       long === null

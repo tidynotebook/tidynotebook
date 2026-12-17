@@ -95,12 +95,19 @@ export function noticeReadsQueue(notice: SyncNotice): boolean {
 }
 
 /**
- * A connection proof also clears an account read kept from an offline start.
+ * A connection proof also clears an account read kept from an offline start,
+ * so it reads nothing when the server already confirmed the account.
  * Ordinary feed notices cost no account read. A locked refusal still reads
  * the account at once, so the locked screen keeps its existing rule.
  */
-export function noticeRechecksAccount(notice: SyncNotice): boolean {
-  return notice.kind === 'account-locked' || notice.kind === 'connected';
+export function noticeRechecksAccount(
+  notice: SyncNotice,
+  accountConfirmed: boolean,
+): boolean {
+  return (
+    notice.kind === 'account-locked' ||
+    (notice.kind === 'connected' && !accountConfirmed)
+  );
 }
 
 /**

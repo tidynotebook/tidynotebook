@@ -10,11 +10,13 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { configureClient, getAccount } from '@tidynotebook/api-client';
 import { installTooltips, trackFocusInput } from '@tidynotebook/ui';
-import { AppProviders } from './app.tsx';
-import { AppRouter } from './router.tsx';
+import { AppProviders, keptAccountId, readWorkspaceList } from './app.tsx';
+import { AppRouter, loadSignIn } from './router.tsx';
 import { registerServiceWorker } from './pwa/lifecycle.ts';
 import { startSyncTab } from './pwa/sync-tab.ts';
 import './tailwind.css';
+import { askEarly } from './lib/early-list.ts';
+import { askSetupStatus, startsAtSignIn } from './lib/sign-in-start.ts';
 import { removeRetiredWritingTips } from './lib/retired-writing-tips.ts';
 import { scheduleErrorReports } from './lib/error-reports-start.ts';
 
@@ -23,6 +25,12 @@ installTooltips();
 removeRetiredWritingTips();
 configureClient(window.location.origin, undefined);
 const initialAccount = getAccount();
+const kept = keptAccountId();
+const initialWorkspaces = askEarly(kept, readWorkspaceList);
+if (kept === null && startsAtSignIn(window.location.pathname)) {
+  askSetupStatus();
+  void loadSignIn().catch(() => undefined);
+}
 scheduleErrorReports(
   initialAccount.then(
     ({ data }) => data !== undefined,
@@ -42,6 +50,7 @@ startSyncTab((tabId, currentTabId) => {
         tabId={tabId}
         currentTabId={currentTabId}
         initialAccount={initialAccount}
+        initialWorkspaces={initialWorkspaces}
       >
         <AppRouter />
       </AppProviders>

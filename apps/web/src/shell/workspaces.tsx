@@ -246,7 +246,9 @@ export function WorkspaceSwitcher({
   const [problem, setProblem] = useState('');
   const [leaving, setLeaving] = useState(false);
   const openSettings = useOpenSettings();
+  const revision = state.status === 'ready' ? state.revision : 0;
   useEffect(() => {
+    if (revision === 0) return;
     let active = true;
     void listMyWorkspaceInvites()
       .then(async ({ data }) => {
@@ -262,7 +264,7 @@ export function WorkspaceSwitcher({
     return () => {
       active = false;
     };
-  }, [state]);
+  }, [revision]);
 
   if (state.status !== 'ready') return null;
   const { workspaces } = state;
