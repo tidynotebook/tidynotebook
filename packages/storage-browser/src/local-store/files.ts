@@ -30,7 +30,6 @@ import {
 import {
   draftHoldsWork,
   draftLeads,
-  matchesPartition,
   type LocalStoreContext,
 } from './shared.ts';
 
@@ -61,7 +60,10 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
       .where('[serverOrigin+accountId+workspaceId+fileId]')
       .between(range.lower, range.upper, true, true)
       .toArray();
-    const draftRows: unknown[] = await tables.drafts.toArray();
+    const draftRows: unknown[] = await tables.drafts
+      .where('[serverOrigin+accountId+workspaceId+fileId]')
+      .between(range.lower, range.upper, true, true)
+      .toArray();
     const result = new Map<string, LocalFileSummary>();
     const accepted = new Map<string, FileRow>();
     for (const raw of acceptedRows) {
@@ -81,7 +83,6 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
     const newestDrafts = new Map<string, DraftRow>();
     for (const raw of draftRows) {
       const draft = validateDraft(raw);
-      if (!matchesPartition(ctx, draft, accountId, workspaceId)) continue;
       const previous = newestDrafts.get(draft.fileId);
       if (
         previous === undefined ||

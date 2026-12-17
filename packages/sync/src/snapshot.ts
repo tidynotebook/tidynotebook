@@ -17,7 +17,10 @@
  * vanished mid-download restarts from a fresh snapshot and keeps local work.
  */
 import {
+  snapshotMaxPageSize,
   snapshotRevisionBatchSize,
+  syncDefaultLimit,
+  syncMaxLimit,
   syncProtocolVersion,
   type FrozenTaskItem,
 } from '@tidynotebook/core';
@@ -29,6 +32,7 @@ import {
   type LocalFileKind,
   type LocalStore,
   type RemoteChange,
+  type SnapshotFile,
 } from './local-port.ts';
 import {
   SnapshotRestartNeeded,
@@ -39,15 +43,7 @@ import {
 } from './queue.ts';
 
 /** One pinned file of a snapshot page, in domain shape. */
-export type SnapshotItemData =
-  | FrozenTaskItem
-  | {
-      readonly fileId: string;
-      readonly revisionId: string;
-      readonly path: string;
-      readonly fileKind: LocalFileKind;
-      readonly deleted: boolean;
-    };
+export type SnapshotItemData = FrozenTaskItem | SnapshotFile;
 
 /** One immutable revision body, in domain shape. */
 export type RevisionData = {
@@ -89,6 +85,7 @@ export type SnapshotNetwork = {
     token: string,
     position: number,
     signal: AbortSignal,
+    limit: number,
   ): Promise<
     ServiceOutcome<{
       readonly token: string;
@@ -110,6 +107,7 @@ export type SnapshotNetwork = {
   changes(
     cursor: string,
     signal: AbortSignal,
+    limit: number,
   ): Promise<
     ServiceOutcome<{
       readonly changes: readonly ChangeRecord[];
@@ -169,6 +167,32 @@ async function readTaskAnswers(
  */
 export const snapshotFetchConcurrency = 3;
 
+/**
+ * How long one read of bodies or changes may take, in milliseconds.
+ *
+ * A read is stored only when its answer is complete, so a page that closes
+ * loses at most this much of the download. A fast connection gets large reads
+ * and few round trips, and a slow one gets small reads that it can keep.
+ */
+export const readTargetMs = 2000;
+
+/** The revisions that each reader asks for before a read was measured. */
+export const firstRevisionBatch = 4;
+
+/** The most records of one page that one local transaction applies. */
+export const applyBatchSize = 100;
+
+/** The size of the next read, from what the last one brought in its time. */
+export function nextReadSize(
+  size: number,
+  elapsedMs: number,
+  most: number,
+): number {
+  if (elapsedMs <= 0) return most;
+  const fits = Math.floor((size * readTargetMs) / elapsedMs);
+  return Math.min(most, Math.max(1, fits));
+}
+
 /** The pages that one turn reads at most before it yields (record 0130). */
 export const pagesPerTurn = 10;
 
@@ -192,6 +216,7 @@ export async function pullPages(
   saveWaits: () => Promise<boolean> = () => Promise.resolve(false),
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
   const taskAnswers = await readTaskAnswers(local, accountId, workspaceId, ctx);
+  const feed: FeedReads = { limit: syncDefaultLimit };
   for (let page = 0; page < maxPages; page += 1) {
     const read = await pullPage(
       local,
@@ -201,6 +226,7 @@ export async function pullPages(
       ctx,
       taskAnswers,
       saveWaits,
+      feed,
     );
     if (read.outcome !== 'done' || !read.more)
       return { outcome: read.outcome, more: false };
@@ -211,6 +237,9 @@ export async function pullPages(
   return { outcome: 'done', more: true };
 }
 
+/** The size of the next feed page, which each page measures again. */
+type FeedReads = { limit: number };
+
 /** One page of the feed, and whether it held changes. */
 async function pullPage(
   local: LocalStore,
@@ -220,12 +249,17 @@ async function pullPage(
   ctx: SyncContext,
   taskAnswers: readonly TaskQueueEntry[],
   saveWaits: () => Promise<boolean> = () => Promise.resolve(false),
+  feed: FeedReads = { limit: syncDefaultLimit },
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
-  let cursor = await local.readCursor(
-    accountId,
-    workspaceId,
-    ctx.syncVersion ?? syncProtocolVersion,
-  );
+  let keepHeld = true;
+  const readCursor = () =>
+    local.readCursor(
+      accountId,
+      workspaceId,
+      ctx.syncVersion ?? syncProtocolVersion,
+    );
+  let base = await readCursor();
+  let cursor = base;
   for (let round = 0; round < 2; round += 1) {
     try {
       if (cursor === null) {
@@ -237,6 +271,8 @@ async function pullPage(
           ctx,
           taskAnswers,
           saveWaits,
+          keepHeld,
+          base,
         );
         // A save that waits goes first, and a later pass stages a new plan
         // that keeps every revision this one read (record 0176).
@@ -253,17 +289,39 @@ async function pullPage(
         ctx,
         cursor,
         taskAnswers,
+        feed,
       );
     } catch (error: unknown) {
-      if (error instanceof SnapshotRestartNeeded && round === 0) {
-        ctx.announce({ kind: 'snapshot-restart', reason: error.reason });
-        cursor = null;
-        continue;
+      if (!(error instanceof SnapshotRestartNeeded)) throw error;
+      ctx.announce({ kind: 'snapshot-restart', reason: error.reason });
+      cursor = null;
+      const stored = await readCursor();
+      if (error.reason === incompleteSnapshot) {
+        keepHeld = false;
+        // Another engine can move on first. The feed then goes on from the
+        // cursor that it stored.
+        if (stored !== base) cursor = stored;
       }
-      throw error;
+      base = stored;
     }
   }
-  throw new SyncFailedError('snapshot_failed', 0);
+  // Another device can write a note again and again while its copy arrives.
+  // The next pass tries again after a rest, and it keeps what this one read.
+  return { outcome: 'deferred', more: false };
+}
+
+/** The restart of a snapshot that the store refused to activate. */
+const incompleteSnapshot = 'incomplete';
+
+/** Turns the refusal of a plan into the restart of the snapshot. */
+async function orRestart<T>(work: Promise<T>): Promise<T> {
+  try {
+    return await work;
+  } catch (error: unknown) {
+    if (error instanceof LocalStorageError && error.kind === 'aborted')
+      throw new SnapshotRestartNeeded(incompleteSnapshot);
+    throw error;
+  }
 }
 
 /**
@@ -281,6 +339,8 @@ async function fullSnapshot(
   ctx: SyncContext,
   taskAnswers: readonly TaskQueueEntry[],
   saveWaits: () => Promise<boolean>,
+  keepHeld: boolean,
+  baseCursor: string | null,
 ): Promise<FreshSnapshot> {
   const started = await sendWithRetry(ctx, (signal) => net.start(signal));
   if (started === null) return { status: 'deferred' };
@@ -291,12 +351,12 @@ async function fullSnapshot(
     throw new SyncFailedError(started.problem.code, started.problem.status);
   }
   const token = started.value.token;
-  const revisionIds: string[] = [];
+  const files: SnapshotFile[] = [];
   const taskItems: FrozenTaskItem[] = [];
   let position = 0;
   for (;;) {
     const page = await sendWithRetry(ctx, (signal) =>
-      net.page(token, position, signal),
+      net.page(token, position, signal, snapshotMaxPageSize),
     );
     if (page === null) return { status: 'deferred' };
     if (!page.ok) {
@@ -309,20 +369,24 @@ async function fullSnapshot(
     }
     for (const item of page.value.items) {
       if ('task' in item) taskItems.push(item);
-      else revisionIds.push(item.revisionId);
+      else files.push(item);
     }
     if (page.value.nextPosition === null) break;
     position = page.value.nextPosition;
   }
-  const missing = await local.stageSnapshot(
-    accountId,
-    workspaceId,
-    token,
-    revisionIds,
-    started.value.cursor,
-    ctx.owner ?? '',
-    taskItems,
-    ctx.syncVersion ?? syncProtocolVersion,
+  const missing = await orRestart(
+    local.stageSnapshot(
+      accountId,
+      workspaceId,
+      token,
+      files.map((file) => file.revisionId),
+      started.value.cursor,
+      baseCursor,
+      ctx.owner ?? '',
+      taskItems,
+      ctx.syncVersion ?? syncProtocolVersion,
+      keepHeld ? files : [],
+    ),
   );
   // Reserve a group per reader. If the byte bound returns only part of
   // it, the same reader keeps the rest in order. A save can go first after
@@ -331,14 +395,12 @@ async function fullSnapshot(
   let stop: FreshSnapshot | null = null;
   let failure: unknown = null;
   let batch = net.revisionBatch;
+  let batchSize = firstRevisionBatch;
   const reader = async (): Promise<void> => {
     let remaining: readonly string[] = [];
     while (stop === null && failure === null) {
       if (remaining.length === 0) {
-        remaining = missing.slice(
-          next,
-          next + (batch ? snapshotRevisionBatchSize : 1),
-        );
+        remaining = missing.slice(next, next + (batch ? batchSize : 1));
         next += remaining.length;
       }
       const revisionId = remaining[0];
@@ -349,6 +411,7 @@ async function fullSnapshot(
       }
       try {
         const readBatch = batch;
+        const askedAt = performance.now();
         const fetched = await sendWithRetry(ctx, async (signal) => {
           if (readBatch !== undefined) return readBatch(remaining, signal);
           const single = await net.revision(revisionId, signal);
@@ -391,6 +454,11 @@ async function fullSnapshot(
           )
         )
           throw new SyncFailedError('snapshot_failed', 0);
+        batchSize = nextReadSize(
+          fetched.value.length,
+          performance.now() - askedAt,
+          snapshotRevisionBatchSize,
+        );
         await local.storeSnapshotRevisions(
           accountId,
           workspaceId,
@@ -426,15 +494,60 @@ async function fullSnapshot(
   );
   if (failure !== null) throw failure;
   if (stop !== null) return stop;
-  try {
-    await local.activateSnapshot(token, taskAnswers);
-  } catch (error: unknown) {
-    if (error instanceof LocalStorageError && error.kind === 'aborted')
-      throw new SnapshotRestartNeeded('incomplete');
-    throw error;
-  }
-  ctx.announce({ kind: 'snapshot-activated', count: revisionIds.length });
+  await orRestart(local.activateSnapshot(token, taskAnswers));
+  ctx.announce({ kind: 'snapshot-activated', count: files.length });
   return { status: 'ready', cursor: started.value.cursor };
+}
+
+/**
+ * Splits one page into parts that each end with a whole commit.
+ *
+ * Each part moves the cursor in its own short transaction, so a page that
+ * closes keeps the parts that it applied and reads on after the last one.
+ *
+ * One page can contain a note deletion and its later permanent deletion. The
+ * purge removes the deletion revision before this device can fetch it, so the
+ * earlier records of that file are left out and the purge stands for them. No
+ * part ends between them: its cursor would pass a deletion that the device
+ * did not apply.
+ */
+export function applyBatches(
+  changes: readonly RemoteChange[],
+  nextCursor: string,
+): readonly {
+  readonly changes: readonly RemoteChange[];
+  readonly cursor: string;
+}[] {
+  const purgedAt = new Map<string, number>();
+  for (const [index, { purgedFileId }] of changes.entries())
+    if (purgedFileId !== null) purgedAt.set(purgedFileId, index);
+  const kept = (start: number, end?: number): readonly RemoteChange[] =>
+    changes
+      .slice(start, end)
+      .filter(({ file }) => file === null || !purgedAt.has(file.fileId));
+  const parts: { changes: readonly RemoteChange[]; cursor: string }[] = [];
+  let start = 0;
+  let purgeToReach = -1;
+  for (let end = 1; end < changes.length; end += 1) {
+    const last = changes[end - 1];
+    if (last?.file)
+      purgeToReach = Math.max(
+        purgeToReach,
+        purgedAt.get(last.file.fileId) ?? -1,
+      );
+    const cursor = last?.cursor;
+    if (
+      end - start < applyBatchSize ||
+      end <= purgeToReach ||
+      cursor === undefined ||
+      cursor === changes[end]?.cursor
+    )
+      continue;
+    parts.push({ changes: kept(start, end), cursor });
+    start = end;
+  }
+  parts.push({ changes: kept(start), cursor: nextCursor });
+  return parts;
 }
 
 /**
@@ -452,9 +565,13 @@ async function fetchAndApply(
   ctx: SyncContext,
   cursor: string,
   taskAnswers: readonly TaskQueueEntry[],
+  feed: FeedReads,
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
   const readStartedAt = new Date().toISOString();
-  const fed = await sendWithRetry(ctx, (signal) => net.changes(cursor, signal));
+  const askedAt = performance.now();
+  const fed = await sendWithRetry(ctx, (signal) =>
+    net.changes(cursor, signal, feed.limit),
+  );
   if (fed === null) return { outcome: 'deferred', more: false };
   if (!fed.ok) {
     if (fed.problem.status === 401) return { outcome: 'paused', more: false };
@@ -464,37 +581,33 @@ async function fetchAndApply(
       throw new SnapshotRestartNeeded('cursor-expired');
     throw new SyncFailedError(fed.problem.code, fed.problem.status);
   }
-  const files: RemoteChange[] = [];
-  // One page can contain a note deletion and its later permanent deletion.
-  // The purge removes the deletion revision before this device can fetch it.
-  // Skip every earlier revision for that file and apply the final purge.
-  const purgedFileIds = new Set(
-    fed.value.changes.flatMap((change) =>
-      change.purgedFileId === null ? [] : [change.purgedFileId],
-    ),
-  );
-  for (const change of fed.value.changes) {
-    const pointer = change.file;
-    if (pointer === null) {
-      // A purge carries no revision to read: the revisions are gone. The
-      // record therefore travels on its own, so the local cache learns to
-      // forget the file instead of only moving the cursor past it.
-      files.push(change);
-      continue;
-    }
-    if (purgedFileIds.has(pointer.fileId)) continue;
-    files.push({ file: pointer, purgedFileId: null });
-  }
-  try {
-    await local.applyRemoteChanges(
-      accountId,
-      workspaceId,
-      files,
-      fed.value.nextCursor,
-      ctx.syncVersion ?? syncProtocolVersion,
-      fed.value.changes.length === 0 ? taskAnswers : [],
-      readStartedAt,
+  // A page with few records says nothing about the time of a full one.
+  if (fed.value.changes.length * 2 >= feed.limit)
+    feed.limit = nextReadSize(
+      fed.value.changes.length,
+      performance.now() - askedAt,
+      syncMaxLimit,
     );
+  const parts = applyBatches(fed.value.changes, fed.value.nextCursor);
+  let applied = 0;
+  let fromCursor = cursor;
+  try {
+    for (const part of parts) {
+      const written = await local.applyRemoteChanges(
+        accountId,
+        workspaceId,
+        part.changes,
+        part.cursor,
+        fromCursor,
+        ctx.syncVersion ?? syncProtocolVersion,
+        fed.value.changes.length === 0 ? taskAnswers : [],
+        readStartedAt,
+      );
+      // Another engine moved the cursor, so the rest of this page is old.
+      if (!written) break;
+      applied += 1;
+      fromCursor = part.cursor;
+    }
   } catch (error: unknown) {
     // Accepted work that does not fit the document this device holds cannot
     // be repaired from the feed, which states only the work. The transaction
@@ -503,11 +616,18 @@ async function fetchAndApply(
       throw new SnapshotRestartNeeded('document-gap');
     throw error;
   }
-  const fileCount = files.filter(
-    (change) => change.file !== null || change.purgedFileId !== null,
-  ).length;
+  const fileCount = parts
+    .slice(0, applied)
+    .flatMap((part) => part.changes)
+    .filter(
+      (change) => change.file !== null || change.purgedFileId !== null,
+    ).length;
   if (fileCount > 0)
     ctx.announce({ kind: 'changes-applied', count: fileCount });
   // A page that held a record, a membership record too, can have a successor.
-  return { outcome: 'done', more: fed.value.changes.length > 0 };
+  // A refused part leaves the next read to the cursor of the other engine.
+  return {
+    outcome: 'done',
+    more: applied < parts.length || fed.value.changes.length > 0,
+  };
 }

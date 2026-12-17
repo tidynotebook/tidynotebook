@@ -43,6 +43,8 @@ export type {
   ReviewRecord,
   NoteDocument,
   ServerNote,
+  HeldFile,
+  SnapshotFile,
   StagedSnapshot,
 } from './local-port.ts';
 export {

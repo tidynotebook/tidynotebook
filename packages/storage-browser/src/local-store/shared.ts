@@ -25,6 +25,7 @@ import {
   validateAcceptedFile,
   validateCheckpoint,
   validateContent,
+  validateCursor,
   validateDraft,
   validateQueueRow,
   validateRecovery,
@@ -50,6 +51,27 @@ export type LocalStoreContext = {
   readonly nowIso: () => string;
   readonly publish: (change: LocalChange) => void;
 };
+
+/**
+ * The stored cursor of one partition, or `null` when the device holds none
+ * of this protocol version. No version asks for the cursor of any version.
+ * The caller opens the transaction.
+ */
+export async function storedCursor(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  syncVersion?: number,
+): Promise<string | null> {
+  const stored: unknown = await ctx.tables.cursors.get([
+    ctx.serverOrigin,
+    accountId,
+    workspaceId,
+  ]);
+  if (stored === undefined) return null;
+  const { cursor, syncVersion: version = 1 } = validateCursor(stored);
+  return syncVersion === undefined || version === syncVersion ? cursor : null;
+}
 
 /** Writes one kept copy in the caller's recovery transaction. */
 export async function writeRecovery(

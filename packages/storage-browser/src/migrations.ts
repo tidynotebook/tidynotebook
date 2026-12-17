@@ -241,6 +241,7 @@ export function validateAcceptedFile(value: unknown): FileRow {
     localHeadRevisionId: optionalText(row, 'localHeadRevisionId', 'file'),
     deleted: flag(row, 'deleted', 'file'),
     updatedAt: text(row, 'updatedAt', 'file'),
+    acceptedAt: addedText(row, 'acceptedAt', 'file'),
   };
 }
 
@@ -278,6 +279,19 @@ export function validateSnapshot(value: unknown): SnapshotRow {
     ),
     createdAt: text(row, 'createdAt', 'snapshot'),
     owner: addedText(row, 'owner', 'snapshot'),
+    baseCursor: addedText(row, 'baseCursor', 'snapshot'),
+    ...(Array.isArray(row['heldFiles'])
+      ? {
+          heldFiles: row['heldFiles'].map((value: unknown) => {
+            const held = object(value, 'held file');
+            return {
+              revisionId: text(held, 'revisionId', 'held file'),
+              digest: optionalText(held, 'digest', 'held file'),
+              path: optionalText(held, 'path', 'held file'),
+            };
+          }),
+        }
+      : {}),
   };
 }
 
