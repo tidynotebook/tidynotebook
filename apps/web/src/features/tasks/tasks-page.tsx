@@ -697,7 +697,7 @@ function TaskListContent({
   }
   function select(task: Task, opener: HTMLElement) {
     detailOpener.current = opener;
-    if (requestedTask !== task.id)
+    if (requestedTask !== task.id || workspaceId !== task.workspaceId)
       void navigate(taskPath(task.workspaceId, list.id, task.id), {
         state: { taskDetailsOpenedHere: true },
         replace: !!requestedTask,
@@ -787,7 +787,8 @@ function TaskListContent({
         side.overlay &&
         selected.state === 'open' &&
         !taskReadOnly(selected) &&
-        editingRow !== selectedId
+        editingRow !== selectedId &&
+        rows.some((row) => editRowKey(row) === selectedId)
           ? () => {
               side.closeSheet?.();
               edit(selected);
