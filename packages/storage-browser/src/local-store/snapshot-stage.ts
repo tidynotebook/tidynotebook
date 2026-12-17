@@ -51,10 +51,11 @@ async function clearStagedRows(tables: Tables, plan: SnapshotRow) {
  * Removes the staged rows that no activation can use any more, in the
  * transaction that made `active` the accepted state.
  *
- * The staged rows are a second copy of every note. A plan that captured no
- * later cursor than the active one goes with them, whoever staged it. Its row
- * stays while another engine can still ask for its activation, which then
- * reads as incomplete.
+ * The staged rows are a second copy of every note. A plan with an earlier
+ * cursor than the active one goes with them, whoever staged it. Its row stays
+ * while another engine can still ask for its activation, which then reads as
+ * incomplete. A plan of another engine at the same cursor can still activate,
+ * so it stays complete.
  */
 export async function clearSpentStaging(
   tables: Tables,
@@ -69,7 +70,10 @@ export async function clearSpentStaging(
       plan.serverOrigin !== active.serverOrigin ||
       plan.accountId !== active.accountId ||
       plan.workspaceId !== active.workspaceId ||
-      (plan.state === 'staging' && BigInt(plan.cursor) > BigInt(active.cursor))
+      (plan.state === 'staging' &&
+        (BigInt(plan.cursor) > BigInt(active.cursor) ||
+          (plan.cursor === active.cursor &&
+            !stagingOwnedBy(plan, active.owner ?? '', now))))
     )
       continue;
     await clearStagedRows(tables, plan);
@@ -149,7 +153,19 @@ export async function stageSnapshot(
         const kept = new Set<string>();
         const now = Date.parse(nowIso());
         for (const plan of earlier) {
-          const missing = [...wanted].filter((id) => !kept.has(id));
+          // Each read of a key is one request, so an interrupted plan is asked
+          // only for the rows that it stored.
+          const missing = (
+            await tables.snapshotItems
+              .where('[serverOrigin+accountId+workspaceId+token]')
+              .equals([serverOrigin, accountId, workspaceId, plan.token])
+              .primaryKeys()
+          ).flatMap((key: unknown) => {
+            const id: unknown = Array.isArray(key) ? key[4] : undefined;
+            return typeof id === 'string' && wanted.has(id) && !kept.has(id)
+              ? [id]
+              : [];
+          });
           const items: SnapshotItemRow[] = [];
           for (let at = 0; at < missing.length; at += copyBatchSize)
             for (const row of await tables.snapshotItems.bulkGet(

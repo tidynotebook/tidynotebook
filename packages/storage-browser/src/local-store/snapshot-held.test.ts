@@ -474,6 +474,20 @@ await test('a body that holds an unsent edit under the digest of the server is r
   ]);
 });
 
+await test('a plan of another engine at the same cursor still activates', async (t) => {
+  const { store } = await fixture(t);
+  await stage(store, 'token-slow', '20', [a1, b1], { owner: 'engine-b' });
+  await fill(store, 'token-slow', [a1]);
+  const second = await stage(store, 'token-fast', '20', [a1, b1]);
+  assert.deepEqual(second, [revisionOf(b1)]);
+  await fill(store, 'token-fast', [b1]);
+  await store.activateSnapshot('token-fast');
+  await fill(store, 'token-slow', [b1]);
+  await store.activateSnapshot('token-slow');
+  assert.equal(await store.readCursor(accountId, workspaceId), '20');
+  assert.equal((await store.listLocalFiles(accountId, workspaceId)).length, 2);
+});
+
 await test('an older plan of another engine cannot move the cursor back', async (t) => {
   const { store } = await fixture(t);
   await firstSync(store, [a1, b1]);
@@ -652,6 +666,7 @@ await test('a feed page needs the cursor of its own protocol version', async (t)
   assert.deepEqual(await store.listLocalFiles(accountId, workspaceId), []);
   await firstSync(store, [a1]);
   assert.equal(await apply('10', 1), false, 'the cursor has another version');
+  assert.equal(await apply(null, 1), false, 'a cursor of any version is later');
   assert.equal(await store.readCursor(accountId, workspaceId), '10');
   assert.ok(await apply('10'));
   assert.equal(await store.readCursor(accountId, workspaceId), '12');

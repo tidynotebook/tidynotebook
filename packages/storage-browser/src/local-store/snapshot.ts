@@ -241,11 +241,12 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               : []),
           ],
           async () => {
+            // Without a start cursor, a cursor of any version is a later state.
             const stored = await storedCursor(
               ctx,
               accountId,
               workspaceId,
-              syncVersion,
+              fromCursor === null ? undefined : syncVersion,
             );
             if (stored !== fromCursor) return null;
             for (const change of changes) {
