@@ -13,6 +13,9 @@
  * - The quiet table waits before each request, as a small installation does
  *   between two reads of one device.
  *
+ * The server also runs a background query every 15 seconds. The median of the
+ * round trips leaves it out, so a count needs at least ten samples.
+ *
  * Every number is a measured result to report on the change, never in a
  * document. The run fails only when a request fails.
  *
@@ -426,7 +429,7 @@ try {
   const snapshot = await answer('POST', `${base}/sync/snapshots`, {
     syncVersion: syncProtocolVersion,
   });
-  const cursor = text(member(snapshot, 'cursor'));
+  let cursor = text(member(snapshot, 'cursor'));
   const page = await answer('GET', `${base}/files?limit=50`);
   const heads = Array.from({ length: snapshotRevisionBatchSize }, (_, index) =>
     text(member(page, 'files', index, 'headRevisionId')),
@@ -457,9 +460,13 @@ try {
     { name: 'GET members', run: get(`${base}/members`) },
     {
       name: 'GET sync/changes',
-      run: get(
-        `${base}/sync/changes?cursor=${encodeURIComponent(cursor)}&version=${String(syncProtocolVersion)}`,
-      ),
+      run: async () => {
+        const changes = await answer(
+          'GET',
+          `${base}/sync/changes?cursor=${encodeURIComponent(cursor)}&version=${String(syncProtocolVersion)}`,
+        );
+        cursor = text(member(changes, 'nextCursor'));
+      },
     },
     {
       name: 'GET sync/revisions',
@@ -579,7 +586,7 @@ try {
           .join('\n')}\n`,
   );
 } finally {
-  if (server !== undefined && server.exitCode === null) {
+  if (server?.exitCode === null && server.signalCode === null) {
     server.kill('SIGINT');
     await once(server, 'exit');
   }
