@@ -5,6 +5,28 @@ All notable changes to this project are recorded here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.38.37 - 2026-12-17
+
+### Changed
+
+- The app starts faster, most of all on a phone. The task list is ready about 0.9 seconds earlier on a slow connection, and a note of 50 KB opens about 2.7 seconds earlier. The first screen loads fewer files and less code. ([PR 1065](https://github.com/tidynotebook/tidynotebook/pull/1065), [PR 1063](https://github.com/tidynotebook/tidynotebook/pull/1063))
+- A hidden tab no longer asks the server for updates, and it still sends your unsent changes. A visible tab that nobody uses does much less work. The page reads the changes when you return. ([PR 1065](https://github.com/tidynotebook/tidynotebook/pull/1065))
+- A device that was away for a long time downloads only the notes that changed, and not every note. The first full download after this update still reads every note one time. ([PR 1062](https://github.com/tidynotebook/tidynotebook/pull/1062))
+- The server answers faster, most of all after a quiet time, because each request needs fewer round trips to the database. ([PR 1064](https://github.com/tidynotebook/tidynotebook/pull/1064))
+- The server starts faster and uses less memory. ([PR 1063](https://github.com/tidynotebook/tidynotebook/pull/1063))
+- On a phone, the notice of a note that updates is shorter: **You can edit after the update.** The text below the notice no longer moves. ([PR 1065](https://github.com/tidynotebook/tidynotebook/pull/1065))
+
+### Fixed
+
+- The first sync continues on a slow connection when you close the app early. Before, a page that closed every few seconds could never finish it. ([PR 1062](https://github.com/tidynotebook/tidynotebook/pull/1062))
+- The first sync no longer stops when another device edits a note at the same time. ([PR 1062](https://github.com/tidynotebook/tidynotebook/pull/1062))
+- A tab that continues after a pause can no longer write older notes and tasks over the newer state that another tab stored on the device. ([PR 1062](https://github.com/tidynotebook/tidynotebook/pull/1062))
+- Devices that start their first sync at the same time fail less often. ([PR 1064](https://github.com/tidynotebook/tidynotebook/pull/1064))
+
+### Security
+
+- Updated dependencies remove three known vulnerabilities. ([PR 1063](https://github.com/tidynotebook/tidynotebook/pull/1063))
+
 ## 0.38.36 - 2026-12-17
 
 ### Changed
