@@ -74,6 +74,7 @@ import { deleteNotes } from '../features/editor/note-delete.ts';
 import { applyMoves } from '../features/folders/apply-moves.ts';
 import { actionIcon } from './action-icons.tsx';
 import { useFiles, type OpenFoldersControl } from './files.tsx';
+import { useLocalBadges } from './use-local-badges.ts';
 import { useContentRowWindow } from './content-row-window.ts';
 import { scrollerOf } from './row-window.ts';
 import type { SidebarScrollAnchor } from './sidebar-scroll-anchor.ts';
@@ -96,6 +97,7 @@ import {
   type TreeTarget,
 } from '../lib/tree-actions.ts';
 import { treeKeyIntent } from '../lib/tree-keys.ts';
+import { noteIsLocal } from '../lib/local-badge.ts';
 import {
   renamePlan,
   renameStartName,
@@ -276,6 +278,7 @@ export function NoteTree({
   const navigate = useNavigate();
   const location = useLocation();
   const files = useFiles();
+  const localBadges = useLocalBadges(files.notes);
   const store = useLocalStore();
   const session = useSession();
   const accountId = session.account?.accountId ?? null;
@@ -994,6 +997,11 @@ export function NoteTree({
               occupied={
                 row.kind === 'note' ? presence.get(row.note.fileId) : undefined
               }
+              local={
+                row.kind === 'note' &&
+                noteIsLocal(row.note) &&
+                localBadges.has(row.note.fileId)
+              }
               open={row.key === activeKey}
               parent={row.kind === 'folder' && row.path === selectedFolder}
               picked={isRowSelected(selection, row.key)}
@@ -1106,6 +1114,7 @@ function SidebarTreeIndent({ level }: { readonly level: number }): ReactNode {
 function TreeRow({
   row,
   occupied,
+  local,
   readOnly,
   workspaceId,
   open,
@@ -1126,6 +1135,8 @@ function TreeRow({
   onRenameEvent,
 }: {
   readonly occupied: readonly number[] | undefined;
+  /** The note waits on this device, so the row says Local. */
+  readonly local: boolean;
   readonly readOnly: boolean;
   readonly row: ActionableRow;
   readonly workspaceId: string;
@@ -1162,7 +1173,7 @@ function TreeRow({
       : {
           kind: 'note',
           name: row.name,
-          local: row.note.localOnly || row.note.unsent,
+          local,
         },
   );
   const icon = (
@@ -1215,12 +1226,11 @@ function TreeRow({
         }}
       />
     );
-  const badge =
-    row.kind === 'note' && (row.note.localOnly || row.note.unsent) ? (
-      <span className="shrink-0" data-tooltip="On this device only">
-        <Badge>Local</Badge>
-      </span>
-    ) : null;
+  const badge = local ? (
+    <span className="shrink-0" data-tooltip="On this device only">
+      <Badge>Local</Badge>
+    </span>
+  ) : null;
   // A press on the chevron or the action button gives the focus to its row
   // and not to the button, so the keys that follow act on the row a person
   // pressed.
