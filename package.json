@@ -5,7 +5,7 @@
   "type": "module",
   "packageManager": "pnpm@12.29.0",
   "engines": {
-    "node": "26.15.0",
+    "node": "26.15.1",
     "pnpm": "12.29.0"
   },
   "scripts": {
@@ -40,7 +40,7 @@
     "perf:palette": "pnpm build && pnpm test:services && node tools/performance/palette.ts",
     "perf:start": "pnpm build && pnpm test:services && node tools/performance/cold-start.ts",
     "perf:catch-up": "pnpm build && pnpm test:services && node tools/performance/catch-up.ts",
-    "perf:service": "pnpm build && pnpm test:services && docker run --rm --cpus=2 --memory=4g --network=host --mount type=bind,src=\"$PWD\",dst=/work,readonly -w /work node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f node tools/performance/service.ts",
+    "perf:service": "pnpm build && pnpm test:services && docker run --rm --cpus=2 --memory=4g --network=host --mount type=bind,src=\"$PWD\",dst=/work,readonly -w /work node:26.15.1-bookworm-slim@sha256:7aca44a7e957ff8170d0ea1fcfdc4c5828cd31927abd829007d4e5b668ad207e node tools/performance/service.ts",
     "test:browser:drag": "node tests/browser/phone-sheet-drag.ts",
     "test:browser:drawer": "node tests/browser/phone-drawer.ts",
     "test:browser:sheets": "node tests/browser/phone-sheet-keyboard.ts",
