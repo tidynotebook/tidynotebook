@@ -13,7 +13,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Security
 
-- Node.js 26.15.1 fixes a critical vulnerability in `JSON.parse` (CVE-2026-143945). With an earlier Node.js 26 release, a remote client that sends malformed JSON can stop the server, and can possibly run code on it. Update each self-hosted server.
+- Node.js 26.15.1 fixes a critical vulnerability in `JSON.parse` (CVE-2026-143945). With an earlier Node.js 26 release, a remote client that sends malformed JSON can stop the server, and can possibly run code on it. Update each self-hosted server. ([PR 1070](https://github.com/tidynotebook/tidynotebook/pull/1070))
 
 ## 0.38.38 - 2026-12-17
 
