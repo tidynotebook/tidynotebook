@@ -11,6 +11,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - A note in the sidebar no longer shows **Local** for a moment each time you change it. **Local** now shows only when the change cannot go to the server, for example when you are offline, or when it waited more than a few seconds. The name of the note no longer moves. ([PR 1069](https://github.com/tidynotebook/tidynotebook/pull/1069))
 
+### Security
+
+- Node.js 26.15.1 fixes a critical vulnerability in `JSON.parse` (CVE-2026-143945). With an earlier Node.js 26 release, a remote client that sends malformed JSON can stop the server, and can possibly run code on it. Update each self-hosted server. ([PR 1070](https://github.com/tidynotebook/tidynotebook/pull/1070))
+
 ## 0.38.38 - 2026-12-17
 
 ### Changed

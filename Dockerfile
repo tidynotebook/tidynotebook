@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # The Node release of .node-version, pinned by tag and SHA-256 digest
-FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS base
+FROM node:26.15.1-bookworm-slim@sha256:7aca44a7e957ff8170d0ea1fcfdc4c5828cd31927abd829007d4e5b668ad207e AS base
 
 FROM base AS builder
 ENV PNPM_HOME="/pnpm"
