@@ -16,8 +16,7 @@ pnpm install --frozen-lockfile
 For a disposable local application, run `tools/local/application.sh start`.
 Run `tools/local/application.sh bootstrap EMAIL` to create the first account.
 Use `tools/local/application.sh stop` to remove that deployment and its volumes.
-For visible changes, check the application at phone and desktop widths and
-include screenshots with the PR.
+For visible changes, check the application at phone and desktop widths.
 Unit tests sit beside the code. `pnpm verify` runs every check and the unit
 tests. The performance scripts (`pnpm perf:*`) use the services in
 `compose.test.yaml`: `pnpm test:services` starts them, waits for their health
@@ -42,7 +41,8 @@ node tools/check-mcp-contract.mjs
 ## Open a pull request
 
 Open the PR against `main`. Use a conventional commit title, fill in the PR
-template, and add screenshots for visible changes. `Check` must pass.
+template, and publish a proof artifact with `node tools/proof.mjs`. `Check`
+must pass.
 Write a new check as an oxlint rule or as a `tools/check-*.mjs` script with a
 test.
 

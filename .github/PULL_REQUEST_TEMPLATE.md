@@ -4,7 +4,7 @@ State the problem and the resulting behavior.
 
 ## Tests
 
-State the local verification and browser results. Add relevant screenshots.
+State the local verification. Put the evidence in the proof artifact.
 
 ## Limits
 
