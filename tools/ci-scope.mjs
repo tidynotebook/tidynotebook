@@ -18,7 +18,7 @@ function imageBuildTool(path) {
 }
 
 // Build metadata, image tooling and notice inputs. Application source changes
-// still use source proof; these paths also need the Compose smoke test.
+// still use source proof; these paths also need the image compliance check.
 const imageFiles = new Set([
   'Dockerfile',
   '.dockerignore',
@@ -31,7 +31,6 @@ const imageFiles = new Set([
   '.pnpmfile.cjs',
   'tsconfig.json',
   'tsconfig.base.json',
-  'tools/ci-image.mjs',
   'tools/ci-cache.mjs',
   '.github/workflows/release.yml',
   'tools/runtime-dependencies.mjs',
@@ -52,7 +51,7 @@ export function classifyImpact(paths) {
       (path) =>
         imageFiles.has(path) ||
         imageBuildTool(path) ||
-        /^(?:docker\/|tests\/image\/|\.github\/actions\/(?:image|build-core|cache-runtime)\/|tools\/third-party\/|patches\/|(?:docker-)?compose(?:[.-][^/]*)?\.ya?ml$|(?:apps(?!\/docs\/)|packages)\/[^/]+\/(?:package\.json|tsconfig(?:\.[^/]+)?\.json)$|tools\/sdk-codegen\/(?:package|tsconfig)\.json$)/.test(
+        /^(?:docker\/|tests\/image\/|\.github\/actions\/(?:build-core|cache-runtime)\/|tools\/third-party\/|patches\/|(?:apps(?!\/docs\/)|packages)\/[^/]+\/(?:package\.json|tsconfig(?:\.[^/]+)?\.json)$|tools\/sdk-codegen\/(?:package|tsconfig)\.json$)/.test(
           path,
         ),
     ),

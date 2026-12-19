@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkResults } from './ci-check.mjs';
 
-await test('only image infrastructure selects image smoke', () => {
+await test('only image infrastructure selects the image check', () => {
   for (const path of [
     'Dockerfile',
     'tools/image-sources.mjs',
@@ -29,11 +29,9 @@ await test('only image infrastructure selects image smoke', () => {
     'tools/precompress-assets.mjs',
     'apps/web/vite.config.ts',
     'apps/server/tsconfig.build.json',
-    'tests/image/commands.test.ts',
-    '.github/actions/image/action.yml',
+    'tests/image/compliance.mjs',
     '.github/workflows/release.yml',
     '.github/actions/build-core/action.yml',
-    'tools/ci-image.mjs',
     'tools/ci-cache.mjs',
     'tools/new-image-build-tool.mjs',
     'tools/sdk-codegen/src/generate.ts',
@@ -50,7 +48,6 @@ await test('only image infrastructure selects image smoke', () => {
     'docker/entrypoint.sh',
     'pnpm-lock.yaml',
     'patches/example.patch',
-    'docker-compose.yml',
   ])
     assert.equal(classifyImpact([path]).image, true, path);
   for (const path of [
@@ -62,6 +59,7 @@ await test('only image infrastructure selects image smoke', () => {
     'tools/new-image-build-tool.test.mjs',
     'apps/docs/package.json',
     'docs/README.md',
+    'docker-compose.yml',
     '.github/workflows/ci.yml',
   ])
     assert.equal(classifyImpact([path]).image, false, path);
@@ -83,8 +81,6 @@ function results() {
     static: { result: 'success' },
     build: { result: 'success' },
     unit: { result: 'success' },
-    image: { result: 'skipped' },
-    image_main: { result: 'skipped' },
     image_arm64: { result: 'skipped' },
     workflows: { result: 'skipped' },
   };
@@ -98,25 +94,12 @@ await test('Check accepts correct skips and rejects missing, failed or cancelled
     assert.throws(() => checkResults(jobs), /unit/);
   }
   const unexpected = results();
-  unexpected.image.result = 'success';
+  unexpected.image_arm64.result = 'success';
   assert.throws(() => checkResults(unexpected), /image/);
   const invalid = results();
   invalid.scope.outputs.image = '';
   assert.throws(() => checkResults(invalid), /scope/);
   assert.throws(() => checkResults({}), /scope/);
-});
-
-await test('only main selects the image job with write access', () => {
-  const jobs = results();
-  jobs.scope.outputs.image = 'true';
-  jobs.image_arm64.result = 'success';
-  jobs.image_main.result = 'success';
-  checkResults(jobs, true);
-  assert.throws(() => checkResults(jobs, false), /image/);
-  jobs.image.result = 'success';
-  jobs.image_main.result = 'skipped';
-  checkResults(jobs, false);
-  assert.throws(() => checkResults(jobs, true), /image/);
 });
 
 await test('only a successful Check from CI push or manual proof permits a short diff', () => {
@@ -183,7 +166,7 @@ await test('only a successful Check from CI push or manual proof permits a short
   });
 });
 
-await test('root build inputs copied by the Dockerfile select image smoke', () => {
+await test('root build inputs copied by the Dockerfile select the image check', () => {
   const dockerfile = readFileSync(
     new URL('../Dockerfile', import.meta.url),
     'utf8',

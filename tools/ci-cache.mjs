@@ -1,5 +1,4 @@
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
 
 /** Remote cache is optional. Missing runtime credentials select a cold build.
  * @param {string} arch
@@ -40,27 +39,14 @@ export function buildWithCache(args, run, cacheArgs) {
 
 if (import.meta.main) {
   const [mode, ...args] = process.argv.slice(2);
+  if (mode !== 'native') throw new Error('Use native for the image build.');
   const cache = imageCache(process.env.ARCH ?? 'amd64');
-  /** @param {string[]} command */
-  const run = (command) =>
-    spawnSync('docker', command, { stdio: 'inherit' }).status ?? 1;
-  if (mode === 'native') {
-    process.exitCode = buildWithCache(['buildx', 'build', ...args], run, [
+  process.exitCode = buildWithCache(
+    ['buildx', 'build', ...args],
+    (command) => spawnSync('docker', command, { stdio: 'inherit' }).status ?? 1,
+    [
       ...cache.from.flatMap((value) => ['--cache-from', value]),
       ...cache.to.flatMap((value) => ['--cache-to', value]),
-    ]);
-  } else if (mode === 'compose') {
-    const base = ['compose', '-f', 'docker-compose.yml'];
-    const temporary = process.env.RUNNER_TEMP;
-    if (!temporary) throw new Error('RUNNER_TEMP is required.');
-    const warm = ['-f', join(temporary, 'ci-image.yaml')];
-    const cold = ['-f', join(temporary, 'ci-image-cold.yaml')];
-    const status = run([...base, ...warm, 'build']);
-    if (status !== 0 && cache.from.length > 0) {
-      process.stderr.write(
-        'Build failed with remote cache. Retry without remote cache.\n',
-      );
-      process.exitCode = run([...base, ...cold, 'build']);
-    } else process.exitCode = status;
-  } else throw new Error('Use native or compose for the image build.');
+    ],
+  );
 }

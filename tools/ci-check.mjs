@@ -1,7 +1,6 @@
 /** Require success for selected jobs and skipped for all other jobs.
- * @param {Record<string, { result: string, outputs?: Record<string, string> }>} jobs
- * @param {boolean} main */
-export function checkResults(jobs, main = false) {
+ * @param {Record<string, { result: string, outputs?: Record<string, string> }>} jobs */
+export function checkResults(jobs) {
   const scope = jobs.scope?.outputs;
   for (const key of ['image', 'workflows']) {
     if (!['true', 'false'].includes(scope?.[key] ?? ''))
@@ -12,8 +11,6 @@ export function checkResults(jobs, main = false) {
     static: true,
     build: true,
     unit: true,
-    image: scope?.image === 'true' && !main,
-    image_main: scope?.image === 'true' && main,
     image_arm64: scope?.image === 'true',
     workflows: scope?.workflows === 'true',
   };
@@ -23,8 +20,4 @@ export function checkResults(jobs, main = false) {
   }
 }
 
-if (import.meta.main)
-  checkResults(
-    JSON.parse(process.env.RESULTS ?? '{}'),
-    process.env.MAIN === 'true',
-  );
+if (import.meta.main) checkResults(JSON.parse(process.env.RESULTS ?? '{}'));
