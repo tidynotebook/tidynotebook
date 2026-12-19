@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { lstatSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
+import { stripTypeScriptTypes } from 'node:module';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -100,4 +101,19 @@ export async function workspaces(directory = root) {
     }
   }
   return manifests;
+}
+
+/**
+ * The code that Node runs for a TypeScript file, or undefined when Node cannot
+ * load the file without a build, for example because of a parameter property.
+ * @param {string} source
+ */
+export function withoutTypes(source) {
+  try {
+    return stripTypeScriptTypes(source);
+  } catch (error) {
+    if (record(error).code === 'ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX')
+      return undefined;
+    throw error;
+  }
 }
