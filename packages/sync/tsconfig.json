@@ -4,7 +4,7 @@
     "lib": ["ES2024", "DOM"],
     "types": ["node"]
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "test-data/**/*.ts"],
   "references": [
     { "path": "../api-client/tsconfig.build.json" },
     { "path": "../core/tsconfig.build.json" },

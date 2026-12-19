@@ -1,0 +1,348 @@
+/**
+ * A model of the workspace server for the order tests of the sync engine.
+ *
+ * The document of a note is a set of words, and the merge of two documents is
+ * their union. That is enough to show a lost, a repeated or a misplaced
+ * change, and it needs no document package. The answers follow the rules of
+ * `commitChangeset` in `packages/core/src/files/commit.ts`.
+ */
+import {
+  syncProtocolVersion,
+  type AcceptedChangeset,
+  type ChangesetInput,
+  type RevisionInput,
+} from '@tidynotebook/core';
+import { base64 } from '../src/bytes.ts';
+import type { EngineOperations } from '../src/engine.ts';
+import type { RemoteChange, SnapshotFile } from '../src/local-port.ts';
+import type { CommitResult, Problem } from '../src/queue.ts';
+import type { RevisionData } from '../src/snapshot.ts';
+import { seededRandom, type Random } from './random.ts';
+
+export type Words = ReadonlySet<string>;
+
+/** The words of one document, as the bytes that travel. */
+export function bytesOfWords(words: Words): Uint8Array {
+  return new TextEncoder().encode([...words].sort().join(' '));
+}
+
+/** The words of the bytes of one document or of one update. */
+export function wordsOfBytes(bytes: Uint8Array): Words {
+  return wordsOfText(new TextDecoder().decode(bytes));
+}
+
+export function wordsOfText(text: string): Words {
+  return new Set(text.split(' ').filter((word) => word !== ''));
+}
+
+type ServerFile = {
+  readonly fileId: string;
+  readonly head: string;
+  readonly path: string;
+  readonly deleted: boolean;
+  readonly words: Words;
+};
+
+/** A request that fails in transport, with or without an effect. */
+type Fault = 'none' | 'lost-request' | 'lost-answer' | 'unavailable';
+
+const problem = (
+  status: number,
+  code: string,
+  fileIds: readonly string[] = [],
+): { readonly ok: false; readonly problem: Problem } => ({
+  ok: false,
+  problem: { status, code, fileIds },
+});
+
+/** The bytes of one request body, which its digest stands for. */
+function digestOf(input: ChangesetInput): string {
+  return JSON.stringify(input, (_key, value: unknown) =>
+    value instanceof Uint8Array ? base64(value) : value,
+  );
+}
+
+export class ModelServer {
+  readonly files = new Map<string, ServerFile>();
+  /** Every word that a committed save carried, by file. */
+  readonly accepted = new Map<string, Set<string>>();
+  readonly #revisions = new Map<string, ServerFile>();
+  readonly #receipts = new Map<
+    string,
+    { readonly digest: string; readonly outcome: AcceptedChangeset }
+  >();
+  readonly #feed: RemoteChange[] = [];
+  readonly #snapshots = new Map<
+    string,
+    { readonly cursor: string; readonly files: readonly ServerFile[] }
+  >();
+  /** Whether requests can fail. The end of a case turns the faults off. */
+  faults = true;
+  /** Each step of a case gives its own, so a shorter case stays the same. */
+  random: Random = seededRandom(0);
+
+  #commit(accountId: string, input: ChangesetInput): CommitResult {
+    const digest = digestOf(input);
+    const fileIds = [...new Set(input.revisions.map(({ fileId }) => fileId))];
+    const receipt = this.#receipts.get(input.mutationId);
+    if (receipt !== undefined)
+      return receipt.digest === digest
+        ? { ok: true, value: receipt.outcome }
+        : problem(409, 'mutation_reused', fileIds);
+    if (this.faults && this.random.chance(0.05))
+      return problem(413, 'managed_quota_exceeded', fileIds);
+    const changed = fileIds.filter((fileId) => {
+      const head = this.files.get(fileId)?.head ?? null;
+      const expected = input.expectedHeads[fileId] ?? null;
+      return head !== expected && (head === null || expected === null);
+    });
+    if (changed.length > 0) return problem(412, 'stale_head', changed);
+
+    const cursor = String(this.#feed.length + 1);
+    const working = new Map<string, ServerFile>();
+    const stored: ServerFile[] = [];
+    const superseded: AcceptedChangeset['superseded'][number][] = [];
+    for (const revision of input.revisions) {
+      const { fileId } = revision;
+      const before = working.get(fileId) ?? this.files.get(fileId);
+      const refused = this.#refusal(input, revision, before);
+      if (refused !== null) return problem(422, refused, [fileId]);
+      if (!working.has(fileId) && before !== undefined)
+        if (before.head !== input.expectedHeads[fileId])
+          superseded.push({
+            fileId,
+            previousHeadRevisionId: before.head,
+            acceptedRevisionId: revision.id,
+          });
+      const held = before?.words ?? new Set<string>();
+      const words = new Set([...held, ...updateOf(revision)]);
+      const next: ServerFile = {
+        fileId,
+        head: revision.id,
+        path: revision.path,
+        // Text work brings a note back from Trash, and a duplicate does not.
+        deleted:
+          revision.deleted ||
+          (before?.deleted === true && words.size === held.size),
+        words,
+      };
+      working.set(fileId, next);
+      stored.push(next);
+    }
+    for (const [index, revision] of input.revisions.entries()) {
+      const file = stored[index] ?? never();
+      this.#revisions.set(revision.id, file);
+      const update = updateOf(revision);
+      const known = this.accepted.get(revision.fileId) ?? new Set<string>();
+      for (const word of update) known.add(word);
+      this.accepted.set(revision.fileId, known);
+      this.files.set(revision.fileId, file);
+      this.#feed.push({
+        file: {
+          fileId: revision.fileId,
+          revisionId: revision.id,
+          path: file.path,
+          fileKind: 'note',
+          deleted: file.deleted,
+          digest: revision.id,
+          document: { kind: 'update', bytes: bytesOfWords(update), epoch: 1 },
+          text: null,
+        },
+        purgedFileId: null,
+        cursor: String(this.#feed.length + 1),
+      });
+    }
+    const outcome: AcceptedChangeset = {
+      mutationId: input.mutationId,
+      revisionIds: input.revisions.map(({ id }) => id),
+      cursor,
+      revisions: input.revisions.map((revision) => ({
+        revisionId: revision.id,
+        fileId: revision.fileId,
+        parents: revision.parents,
+        path: revision.path,
+        deleted: revision.deleted,
+        digest: revision.id,
+        size: 0,
+        actorAccountId: accountId,
+        serverTime: revision.clientTime,
+        message: revision.message,
+        epoch: 1,
+        acceptedState: null,
+        merged: false,
+      })),
+      superseded,
+    };
+    this.#receipts.set(input.mutationId, { digest, outcome });
+    return { ok: true, value: outcome };
+  }
+
+  #refusal(
+    input: ChangesetInput,
+    revision: RevisionInput,
+    before: ServerFile | undefined,
+  ): string | null {
+    const known = (id: string): boolean =>
+      this.#revisions.has(id) || input.revisions.some((one) => one.id === id);
+    if (this.#revisions.has(revision.id)) return 'invalid_graph';
+    if (!revision.parents.every(known)) return 'invalid_graph';
+    if (revision.parents.length === 0 && before !== undefined)
+      return 'invalid_graph';
+    if (revision.content.kind !== 'markdown' || !revision.deleted) return null;
+    const observed = wordsOfBytes(
+      revision.content.document.observed ?? new Uint8Array(),
+    );
+    return [...(before?.words ?? [])].every((word) => observed.has(word))
+      ? null
+      : 'unseen_work';
+  }
+
+  /**
+   * The network of one device. `between` runs while a request travels, where
+   * the person of the device or another device can act.
+   */
+  operations(
+    accountId: string,
+    device: {
+      readonly offline: () => boolean;
+      readonly between: () => Promise<void>;
+      readonly sent: (request: Promise<unknown>) => void;
+    },
+  ): EngineOperations {
+    let fault: Fault = 'none';
+    let repeats = 0;
+    const travel = async <T>(
+      run: () => T,
+    ): Promise<T | ReturnType<typeof problem>> => {
+      if (repeats > 0) repeats -= 1;
+      else if (this.faults && this.random.chance(0.12)) {
+        fault = this.random.pick([
+          'lost-request',
+          'lost-answer',
+          'unavailable',
+        ]);
+        repeats = this.random.below(6);
+      } else fault = 'none';
+      const now = this.faults ? fault : 'none';
+      if (device.offline() || now === 'lost-request')
+        throw new Error('The request was lost.');
+      if (now === 'unavailable') return problem(503, 'unavailable');
+      await device.between();
+      const value = run();
+      await device.between();
+      if (now === 'lost-answer') throw new Error('The answer was lost.');
+      return value;
+    };
+    const answer = <T>(run: () => T): ReturnType<typeof travel<T>> => {
+      const request = travel(run);
+      device.sent(request);
+      return request;
+    };
+    const expired = (): boolean => this.faults && this.random.chance(0.06);
+    return {
+      prepareCommit: (input) => Promise.resolve(digestOf(input)),
+      commit: (input) => answer(() => this.#commit(accountId, input)),
+      mutationReceipt: () => Promise.reject(new Error('No earlier release.')),
+      verifySession: () =>
+        answer(() =>
+          expired()
+            ? problem(401, 'unauthenticated')
+            : { ok: true as const, value: { accountId } },
+        ),
+      syncProtocol: () =>
+        answer(() => ({
+          ok: true as const,
+          value: {
+            versions: [syncProtocolVersion],
+            snapshotRevisionBatches: this.random.chance(0.5),
+          },
+        })),
+      start: () =>
+        answer(() => {
+          const token = `token-${String(this.#snapshots.size)}`;
+          const cursor = String(this.#feed.length);
+          const files = [...this.files.values()];
+          this.#snapshots.set(token, { cursor, files });
+          return {
+            ok: true as const,
+            value: { token, cursor, itemCount: files.length },
+          };
+        }),
+      page: (token, position) =>
+        answer(() => {
+          const snapshot = this.#snapshots.get(token);
+          if (snapshot === undefined || expired())
+            return problem(410, 'snapshot_expired');
+          const end = position + 1 + this.random.below(3);
+          return {
+            ok: true as const,
+            value: {
+              token,
+              cursor: snapshot.cursor,
+              items: snapshot.files.slice(position, end).map(toSnapshotFile),
+              nextPosition: end < snapshot.files.length ? end : null,
+            },
+          };
+        }),
+      revision: (revisionId) =>
+        answer(() => ({
+          ok: true as const,
+          value: this.#revisionData(revisionId),
+        })),
+      revisionBatch: (revisionIds) =>
+        answer(() => ({
+          ok: true as const,
+          value: revisionIds
+            .slice(0, 1 + this.random.below(revisionIds.length))
+            .map((revisionId) => this.#revisionData(revisionId)),
+        })),
+      changes: (cursor, _signal, limit) =>
+        answer(() => {
+          if (expired()) return problem(410, 'cursor_expired');
+          const from = Number(cursor);
+          const changes = this.#feed.slice(
+            from,
+            from + Math.min(limit, 1 + this.random.below(4)),
+          );
+          return {
+            ok: true as const,
+            value: { changes, nextCursor: String(from + changes.length) },
+          };
+        }),
+    };
+  }
+
+  #revisionData(revisionId: string): RevisionData {
+    const stored = this.#revisions.get(revisionId) ?? never();
+    return {
+      ...toSnapshotFile(stored),
+      digest: revisionId,
+      text: new TextDecoder().decode(bytesOfWords(stored.words)),
+      document: base64(bytesOfWords(stored.words)),
+      epoch: 1,
+      serverTime: null,
+    };
+  }
+}
+
+function toSnapshotFile(file: ServerFile): SnapshotFile {
+  return {
+    fileId: file.fileId,
+    revisionId: file.head,
+    path: file.path,
+    fileKind: 'note',
+    deleted: file.deleted,
+  };
+}
+
+/** The words that one revision adds. */
+export function updateOf(revision: RevisionInput): Words {
+  return revision.content.kind === 'markdown' &&
+    revision.content.document.work.kind === 'update'
+    ? wordsOfBytes(revision.content.document.work.update)
+    : new Set();
+}
+
+export function never(): never {
+  throw new Error('The model lost a value that it wrote.');
+}
