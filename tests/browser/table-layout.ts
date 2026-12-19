@@ -4,8 +4,9 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { parseMarkdown } from '@tidynotebook/markdown';
 import { pathToFileURL } from 'node:url';
 import { screenshotDirectory, hasChromium, isRecord } from './browser.ts';
-import { origin } from './origin.ts';
+import { builtOrigin } from './origin.ts';
 
+const origin = await builtOrigin();
 const loaded: unknown = await import(
   process.env.PLAYWRIGHT_MODULE
     ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href

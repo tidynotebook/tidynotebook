@@ -41,7 +41,7 @@ const purposes: Record<Command, readonly string[]> = {
 type Start = (
   registration: Registration,
   environment: Environment,
-  stopping: AbortSignal,
+  stopping: AbortController,
 ) => Promise<Application | null>;
 
 // Each command loads its own modules only, because Vite takes much memory.
@@ -90,7 +90,7 @@ export async function run(
   const application = await start[command](
     registration,
     environment,
-    stopping.signal,
+    stopping,
   );
   if (application === null) return;
   const ready = await Promise.race([

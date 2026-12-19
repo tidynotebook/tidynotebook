@@ -39,9 +39,11 @@ at the same time.
            migrations of the branch changed.
 
 A new migration applies at the next start. A start also drops the database of
-each worktree whose folder does not exist any more. The file
-.local-app/dev/server.env holds the secrets of the worktree. Add a TIDYNOTEBOOK_
-setting of the server there, and start again.
+each worktree whose folder does not exist any more. Stop the application before
+you remove its worktree.
+
+The file .local-app/dev/server.env holds the secrets of the worktree. Add a
+TIDYNOTEBOOK_ setting of the server there, and start again.
 
 They need PostgreSQL 18 on this computer. PGHOST and PGPORT name another address
 than 127.0.0.1:5432.

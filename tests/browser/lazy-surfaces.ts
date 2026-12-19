@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
 import { hasChromium, isRecord } from './browser.ts';
-import { origin } from './origin.ts';
+import { builtOrigin } from './origin.ts';
 const loaded: unknown = await import(
   process.env.PLAYWRIGHT_MODULE
     ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href
@@ -18,7 +18,7 @@ const fixture: unknown = JSON.parse(
   ),
 );
 assert.ok(isRecord(fixture) && typeof fixture.workspaceId === 'string');
-const base = origin;
+const base = await builtOrigin();
 const browser = await loaded.chromium.launch();
 const results: string[] = [];
 const findings: string[] = [];

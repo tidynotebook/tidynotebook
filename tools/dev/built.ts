@@ -42,10 +42,10 @@ async function build(worktree: string, stopping: AbortSignal): Promise<void> {
 export async function startBuilt(
   registration: Registration,
   environment: Environment,
-  stopping: AbortSignal,
+  stopping: AbortController,
 ): Promise<Application | null> {
-  await build(registration.worktree, stopping);
-  if (stopping.aborted) return null;
+  await build(registration.worktree, stopping.signal);
+  if (stopping.signal.aborted) return null;
   const server = fork(join(registration.worktree, 'apps/server/dist/main.js'), {
     env: { ...environment, NODE_ENV: 'production' },
     execArgv: [
@@ -53,6 +53,12 @@ export async function startBuilt(
       fileURLToPath(new URL('end-with-parent.ts', import.meta.url)),
     ],
     stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+  });
+  server.once('exit', () => {
+    if (stopping.signal.aborted) return;
+    process.stderr.write('The server stopped.\n');
+    process.exitCode = 1;
+    stopping.abort();
   });
   const ready = async (): Promise<boolean> => {
     while (server.exitCode === null && server.signalCode === null) {
