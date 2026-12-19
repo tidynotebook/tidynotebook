@@ -16,8 +16,6 @@ export default {
   },
   ignorePatterns: ['dist'],
   coverageAnalysis: 'perTest',
-  // A mutant of module setup makes every test file run again.
-  ignoreStatic: true,
   concurrency: 4,
   reporters: ['json', 'progress-append-only'],
   jsonReporter: { fileName: process.env.MUTATION_REPORT },
