@@ -12,7 +12,10 @@ import { databaseUrl, type serverOf } from './postgres.ts';
 import {
   databaseOf,
   originOf,
+  previewPortOf,
+  serverPortOf,
   stateOf,
+  type Command,
   type Registration,
 } from './worktree.ts';
 
@@ -47,12 +50,13 @@ function settingsOf(state: string): NodeJS.Dict<string> {
 export function serverEnvironment(
   server: ReturnType<typeof serverOf>,
   registration: Registration,
+  command: Command,
 ): Record<string, string | undefined> {
   const database = databaseOf(registration.worktree);
   const state = stateOf(registration.worktree);
   const storage = join(state, 'storage');
   mkdirSync(storage, { recursive: true, mode: 0o700 });
-  const origin = originOf(registration);
+  const origin = originOf(registration, command);
   // The browser scripts of this worktree read the address here.
   writeFileSync(join(state, 'origin'), `${origin}\n`);
   return {
@@ -71,7 +75,11 @@ export function serverEnvironment(
     ...settingsOf(state),
     TIDYNOTEBOOK_ORIGIN: origin,
     TIDYNOTEBOOK_HOST: '127.0.0.1',
-    TIDYNOTEBOOK_PORT: String(registration.port + 1),
+    TIDYNOTEBOOK_PORT: String(
+      command === 'dev'
+        ? serverPortOf(registration)
+        : previewPortOf(registration),
+    ),
     TIDYNOTEBOOK_DATABASE_URL: databaseUrl(
       server,
       runtimeRole,

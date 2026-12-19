@@ -1,6 +1,8 @@
 /** The shared PostgreSQL server and the database of each worktree on it. */
-import { existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:net';
+import { basename } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { developmentPasswords } from '@tidynotebook/storage-server';
 import pg from 'pg';
@@ -9,9 +11,12 @@ import {
   assertOwnDatabase,
   databaseOf,
   databasePrefix,
+  databasesOfRemoved,
   DevError,
+  isRemoved,
   lockOf,
   readRegistration,
+  type Command,
   type DevDatabase,
   type Registration,
 } from './worktree.ts';
@@ -77,10 +82,13 @@ function codeOf(error: unknown): string | null {
 }
 
 /** Signs in to the server, or states what is missing. */
-export async function connect(server: Server): Promise<pg.Client> {
+export async function connect(
+  server: Server,
+  command: Command,
+): Promise<pg.Client> {
   const client = new pg.Client({
     connectionString: migrationUrl(server, 'postgres'),
-    application_name: `tidynotebook-dev ${String(process.pid)}`,
+    application_name: `tidynotebook-${command} ${String(process.pid)}`,
     connectionTimeoutMillis: 5_000,
   });
   const place = `${server.host}:${String(server.port)}`;
@@ -128,11 +136,13 @@ export async function takeRunningLock(
   return rows[0]?.taken === true;
 }
 
-/** The process that holds the lock of a worktree, or `null`. */
-export async function runningProcess(
+type RunningCopy = { readonly command: Command; readonly process: number };
+
+/** The copy that holds the lock of a worktree, or `null`. */
+export async function runningCopy(
   client: pg.Client,
   worktree: string,
-): Promise<number | null> {
+): Promise<RunningCopy | null> {
   const { rows } = await client.query<{ name: string }>(
     `select a.application_name as name
      from pg_locks l join pg_stat_activity a on a.pid = l.pid
@@ -140,8 +150,31 @@ export async function runningProcess(
        and l.classid = $1::oid and l.objid = $2::oid`,
     [runningLock, lockOf(worktree)],
   );
-  const id = /^tidynotebook-dev (\d+)$/.exec(rows[0]?.name ?? '')?.[1];
-  return id === undefined ? null : Number(id);
+  const [, command, id] =
+    /^tidynotebook-(dev|preview) (\d+)$/.exec(rows[0]?.name ?? '') ?? [];
+  return command === undefined
+    ? null
+    : {
+        command: command === 'preview' ? 'preview' : 'dev',
+        process: Number(id),
+      };
+}
+
+/** Stops the copy of a worktree. Gives `null` when none runs. */
+export async function stopCopy(
+  client: pg.Client,
+  worktree: string,
+): Promise<Command | null> {
+  const running = await runningCopy(client, worktree);
+  if (running === null) return null;
+  process.kill(running.process, 'SIGTERM');
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if ((await runningCopy(client, worktree)) === null) return running.command;
+    await delay(100);
+  }
+  throw new DevError(
+    `The process ${String(running.process)} did not stop in 10 seconds.`,
+  );
 }
 
 /** Runs one change of the databases at a time on the whole server. */
@@ -167,6 +200,7 @@ async function databases(client: pg.Client): Promise<DevDatabase[]> {
   );
   return rows.map((row) => ({
     name: row.name,
+    comment: row.note,
     registration: readRegistration(row.note),
   }));
 }
@@ -190,23 +224,61 @@ function isFree(port: number): Promise<boolean> {
   });
 }
 
+/** The branch of a worktree, or the name of its folder when it has none. */
+function nameOf(worktree: string): string {
+  try {
+    return execFileSync('git', ['symbolic-ref', '--short', '--quiet', 'HEAD'], {
+      cwd: worktree,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return basename(worktree);
+  }
+}
+
+/**
+ * Whether a database is one that a first start made and did not record.
+ *
+ * PostgreSQL has no one step that makes a database and its comment, so a start
+ * that ends between the two leaves an empty database with no comment.
+ */
+async function isUnfinished(
+  server: Server,
+  database: DevDatabase,
+): Promise<boolean> {
+  if (database.comment !== null) return false;
+  const client = new pg.Client({
+    connectionString: migrationUrl(server, database.name),
+  });
+  await client.connect();
+  try {
+    const { rows } = await client.query(
+      `select from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
+       limit 1`,
+    );
+    return rows.length === 0;
+  } finally {
+    await client.end();
+  }
+}
+
 /** Makes the database of a worktree when it has none, and gives its address. */
 export async function claimDatabase(
   client: pg.Client,
+  server: Server,
   worktree: string,
 ): Promise<Registration> {
   const name = databaseOf(worktree);
   const all = await databases(client);
   const existing = all.find((one) => one.name === name);
-  if (existing !== undefined) assertOwnDatabase(worktree, existing);
+  if (existing !== undefined && !(await isUnfinished(server, existing)))
+    assertOwnDatabase(worktree, existing);
   const registration = await addressOf(
     worktree,
-    // A removed worktree keeps its database, and its address is free.
-    all.flatMap((one) =>
-      one.registration !== null && existsSync(one.registration.worktree)
-        ? [one.registration]
-        : [],
-    ),
+    nameOf(worktree),
+    all.flatMap((one) => one.registration ?? []),
     isFree,
   );
   const quoted = pg.escapeIdentifier(name);
@@ -215,6 +287,25 @@ export async function claimDatabase(
     `comment on database ${quoted} is ${pg.escapeLiteral(JSON.stringify(registration))}`,
   );
   return registration;
+}
+
+async function drop(client: pg.Client, name: string): Promise<void> {
+  await client.query(`drop database ${pg.escapeIdentifier(name)} with (force)`);
+}
+
+/** Drops the databases of the worktrees that do not exist any more. */
+export async function dropDatabasesOfRemoved(client: pg.Client): Promise<void> {
+  for (const { name, worktree } of databasesOfRemoved(
+    await databases(client),
+    isRemoved,
+  )) {
+    // Its application can still run, with no files to serve.
+    await stopCopy(client, worktree);
+    await drop(client, name);
+    process.stdout.write(
+      `Dropped the database ${name}, because its worktree ${worktree} does not exist.\n`,
+    );
+  }
 }
 
 /** Drops the database of this worktree. Gives its name, or `null` for none. */
@@ -226,6 +317,6 @@ export async function dropDatabase(
   const existing = (await databases(client)).find((one) => one.name === name);
   if (existing === undefined) return null;
   assertOwnDatabase(worktree, existing);
-  await client.query(`drop database ${pg.escapeIdentifier(name)} with (force)`);
+  await drop(client, name);
   return name;
 }

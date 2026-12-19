@@ -4,14 +4,19 @@
  * The server serves `name.ext.br` or `name.ext.gz` when the browser accepts
  * that encoding, so compression happens once at build time instead of on
  * every request. Only `node:zlib` is used, so this step adds no dependency.
+ * The files compress at the same time, on one thread for each processor.
  *
  * Usage: node tools/precompress-assets.mjs <directory>
  */
 import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { brotliCompress, constants, gzip } from 'node:zlib';
 import { promisify } from 'node:util';
+
+// The thread pool reads its size at its first use.
+process.env.UV_THREADPOOL_SIZE ??= String(availableParallelism());
 
 const compressGzip = promisify(gzip);
 const compressBrotli = promisify(brotliCompress);
@@ -75,9 +80,10 @@ let brotliBytes = 0;
 let gzipBytes = 0;
 let written = 0;
 
-for (const file of files) {
+/** @param {string} file */
+async function compress(file) {
   const source = await readFile(file);
-  if (source.byteLength < minimumBytes) continue;
+  if (source.byteLength < minimumBytes) return;
   const brotli = await compressBrotli(source, {
     params: {
       [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_MAX_QUALITY,
@@ -100,6 +106,8 @@ for (const file of files) {
     written += 1;
   }
 }
+
+await Promise.all(files.map(compress));
 
 const kib = (/** @type {number} */ bytes) => `${(bytes / 1024).toFixed(0)} KiB`;
 process.stdout.write(
