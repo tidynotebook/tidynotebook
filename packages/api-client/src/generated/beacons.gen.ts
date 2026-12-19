@@ -3,8 +3,8 @@
  * Do not edit by hand. Run `pnpm generate` after a contract change.
  */
 
-import { client } from './client.gen.js';
-import type { IngestClientBatchData } from './types.gen.js';
+import { client } from './client.gen.ts';
+import type { IngestClientBatchData } from './types.gen.ts';
 
 /**
  * Sends `ingestClientBatch` as a beacon, which the browser delivers after the

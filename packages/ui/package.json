@@ -10,14 +10,17 @@
   "sideEffects": false,
   "exports": {
     ".": {
+      "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./public-footer": {
+      "source": "./src/public-footer.ts",
       "types": "./dist/public-footer.d.ts",
       "default": "./dist/public-footer.js"
     },
     "./static": {
+      "source": "./src/static.ts",
       "types": "./dist/static.d.ts",
       "default": "./dist/static.js"
     }
@@ -25,7 +28,7 @@
   "scripts": {
     "typecheck": "tsc -b tsconfig.build.json && tsc -p tsconfig.json",
     "build": "tsc -b tsconfig.build.json",
-    "test:unit": "node --config-file=../../node-test.config.json \"src/**/*.test.{ts,mjs}\""
+    "test:unit": "node ../../tools/run-tests.mjs unit ."
   },
   "dependencies": {
     "react": "catalog:",

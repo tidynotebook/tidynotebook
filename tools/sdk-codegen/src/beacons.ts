@@ -107,8 +107,8 @@ ${
   operations.length === 0
     ? ''
     : `
-import { client } from './client.gen.js';
-import type { ${types.join(', ')} } from './types.gen.js';
+import { client } from './client.gen.ts';
+import type { ${types.join(', ')} } from './types.gen.ts';
 `
 }${senders.join('')}`;
 }

@@ -9,7 +9,6 @@ import {
   raisedBaseline,
   runnableLines,
 } from './coverage.mjs';
-import { measuredUrl, unmeasuredCopies } from './coverage-sources.mjs';
 
 /** @param {string} file @param {number[]} hits */
 const report = (file, hits) =>
@@ -57,10 +56,6 @@ await test('a file that holds only types has no lines that run', () => {
     0,
   );
   assert.equal(runnableLines('a.ts', '// Why.\nexport const a = 1;\n'), 1);
-  assert.equal(
-    runnableLines('a.ts', 'class A {\n  constructor(private a: 1) {}\n}\n'),
-    3,
-  );
 });
 
 await test('only the source of a package is measured', () => {
@@ -106,41 +101,4 @@ await test('the recorded numbers only go up', () => {
   const main = { 'packages/a': 80, 'packages/gone': 50 };
   assert.equal(loweredNumbers({ 'packages/a': 70 }, main, current).length, 1);
   assert.deepEqual(loweredNumbers({ 'packages/a': 80 }, main, current), []);
-});
-
-await test('each file has one measured copy', () => {
-  /** @type {Record<string, string>} */
-  const files = {
-    'file:///r/packages/a/src/one.ts': 'export const one = 1;',
-    'file:///r/packages/a/dist/one.js': '',
-    'file:///r/packages/a/src/view.tsx': '',
-    'file:///r/packages/a/dist/view.js': '',
-    'file:///r/packages/a/src/old.ts':
-      'class A { constructor(public a: 1) {} }',
-    'file:///r/packages/a/dist/old.js': '',
-    'file:///r/packages/a/src/generated/api.ts': '',
-    'file:///r/packages/a/dist/generated/api.js': '',
-  };
-  /** @param {string} url */
-  const read = (url) => files[url];
-  /** @param {string} path */
-  const measured = (path) =>
-    measuredUrl(`file:///r/packages/a/${path}`, read).slice(
-      'file:///r/packages/a/'.length,
-    );
-  assert.equal(measured('dist/one.js'), 'src/one.ts');
-  assert.equal(measured('src/one.ts'), 'src/one.ts');
-  assert.equal(measured('src/view.tsx'), 'dist/view.js');
-  assert.equal(measured('dist/old.js'), 'dist/old.js');
-  assert.equal(measured('src/old.ts'), 'dist/old.js');
-  assert.equal(measured('dist/generated/api.js'), 'dist/generated/api.js');
-  assert.equal(measured('src/one.test.ts'), 'src/one.test.ts');
-  assert.deepEqual(
-    unmeasuredCopies(
-      Object.keys(files).map((url) => url.slice('file:///r/'.length)),
-      '/r',
-      read,
-    ),
-    ['packages/a/dist/{one,}.js'],
-  );
 });

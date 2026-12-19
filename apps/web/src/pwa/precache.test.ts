@@ -9,6 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { defaultClientConditions } from 'vite';
 import {
   appCachePrefix,
   buildWorker,
@@ -127,7 +128,10 @@ await test('a bundle reports its chunks and its assets', () => {
 await test('the built worker is one classic script that holds its precache', async () => {
   const precache = derivePrecache([file('/index.html'), file('/icon.svg')]);
   // The root of the package, which is the root of the build as well.
-  const worker = await buildWorker(`${import.meta.dirname}/../..`, precache);
+  const worker = await buildWorker(`${import.meta.dirname}/../..`, precache, [
+    'source',
+    ...defaultClientConditions,
+  ]);
   // A classic script is what the page registers, so a top level `import` or
   // `export` would fail in the browser before the worker ran once.
   assert.doesNotMatch(worker.code, /(?:^|\n)\s*(?:import|export)[\s{'"(]/);

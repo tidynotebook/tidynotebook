@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Pill } from '../dist/section-heading.js';
+import { Pill } from './section-heading.tsx';
 
 await test('a neutral pill keeps its quiet surface and has no tone dot', () => {
   const markup = renderToStaticMarkup(

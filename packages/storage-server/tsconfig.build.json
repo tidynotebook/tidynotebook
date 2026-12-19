@@ -15,6 +15,7 @@
   "exclude": ["src/**/*.test.ts"],
   "references": [
     { "path": "../core/tsconfig.build.json" },
-    { "path": "../markdown/tsconfig.build.json" }
+    { "path": "../markdown/tsconfig.build.json" },
+    { "path": "../note-document/tsconfig.build.json" }
   ]
 }

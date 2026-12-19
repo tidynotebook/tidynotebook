@@ -3,7 +3,7 @@
  * Do not edit by hand. Run `pnpm generate` after a contract change.
  */
 
-import { client } from './client.gen.js';
+import { client } from './client.gen.ts';
 
 /** One path parameter of an address, encoded. */
 const segment = (value: string): string => encodeURIComponent(value);

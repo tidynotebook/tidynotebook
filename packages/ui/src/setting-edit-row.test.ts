@@ -13,10 +13,10 @@ import {
   Panel,
   CollapsibleSection,
   PhoneSheetHeader,
-} from '../dist/index.js';
+} from './index.ts';
 import { fixedRegionClasses } from './scroll-classes.ts';
-import { DialogInsetContext } from '../dist/dialog-layout-context.js';
-import { PhoneSheetContext } from '../dist/dialog.js';
+import { DialogInsetContext } from './dialog-layout-context.ts';
+import { PhoneSheetContext } from './dialog.tsx';
 await test('an inline value edit has no dialog inset or internal scroll line and Cancel precedes Save', () => {
   const html = renderToStaticMarkup(
     createElement(SettingEditRow, {

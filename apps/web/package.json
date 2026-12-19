@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": {
+      "source": "./src/app.tsx",
       "types": "./dist/app.d.ts",
       "default": "./dist/app.js"
     }
@@ -13,8 +14,8 @@
   "scripts": {
     "typecheck": "tsc -b tsconfig.build.json && tsc -p tsconfig.json",
     "build": "tsc -b tsconfig.build.json && vite build && node ../../tools/precompress-assets.mjs dist/web",
-    "test:unit": "node --config-file=../../node-test.config.json \"src/**/*.test.{ts,mjs}\"",
-    "dev": "vite"
+    "test:unit": "node ../../tools/run-tests.mjs unit .",
+    "dev": "node --conditions=source --import=../../tools/tsx-hook.mjs node_modules/vite/bin/vite.js --configLoader native"
   },
   "dependencies": {
     "@tidynotebook/api-client": "workspace:*",

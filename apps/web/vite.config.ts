@@ -2,7 +2,12 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import { build, defineConfig, type Plugin } from 'vite';
+import {
+  build,
+  defaultClientConditions,
+  defineConfig,
+  type Plugin,
+} from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import {
   appIcons,
@@ -595,6 +600,11 @@ export default defineConfig(({ command }) => ({
       },
     },
   },
+  // The development server reads the workspace packages from source, so an
+  // edit in one of them reaches the browser with no build.
+  ...(command === 'serve'
+    ? { resolve: { conditions: ['source', ...defaultClientConditions] } }
+    : {}),
   server: {
     port: 5173,
   },

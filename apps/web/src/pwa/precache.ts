@@ -24,7 +24,7 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
-import { build, type Plugin } from 'vite';
+import { build, defaultClientConditions, type Plugin } from 'vite';
 import { isAssetPath } from './asset-kinds.ts';
 import { socialCard, isRootIcon } from './icons.ts';
 
@@ -224,11 +224,13 @@ export async function directoryFiles(
 export async function buildWorker(
   directory: string,
   precache: Precache,
+  conditions: readonly string[] = defaultClientConditions,
 ): Promise<BuiltWorker> {
   const result = await build({
     configFile: false,
     root: directory,
     logLevel: 'warn',
+    resolve: { conditions: [...conditions] },
     define: {
       __TIDYNOTEBOOK_PRECACHE__: JSON.stringify(precache.urls),
       __TIDYNOTEBOOK_APP_CACHE__: JSON.stringify(precache.cacheName),

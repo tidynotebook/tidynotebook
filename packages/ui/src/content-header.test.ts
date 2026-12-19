@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ContentHeader, SettingsSurface } from '../dist/index.js';
+import { ContentHeader, SettingsSurface } from './index.ts';
 
 await test('persistent Settings dividers do not change other header defaults', () => {
   const header = createElement(ContentHeader, { children: 'Profile' });

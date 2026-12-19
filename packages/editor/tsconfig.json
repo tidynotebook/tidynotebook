@@ -8,6 +8,7 @@
   "include": ["src/**/*.ts"],
   "references": [
     { "path": "../markdown/tsconfig.build.json" },
+    { "path": "../note-document/tsconfig.build.json" },
     { "path": "../ui/tsconfig.build.json" }
   ]
 }

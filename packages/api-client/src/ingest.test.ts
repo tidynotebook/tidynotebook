@@ -10,7 +10,7 @@ import {
   type IngestTransportOptions,
   type PageVisibility,
   type SendOutcome,
-} from '../dist/ingest.js';
+} from './ingest.ts';
 
 type Item = {
   readonly id: string;

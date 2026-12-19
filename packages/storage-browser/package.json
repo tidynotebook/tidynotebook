@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": {
+      "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
@@ -13,7 +14,7 @@
   "scripts": {
     "typecheck": "tsc -b tsconfig.build.json && tsc -p tsconfig.json",
     "build": "tsc -b tsconfig.build.json",
-    "test:unit": "node --config-file=../../node-test.config.json \"src/**/*.test.{ts,mjs}\""
+    "test:unit": "node ../../tools/run-tests.mjs unit ."
   },
   "dependencies": {
     "@tidynotebook/core": "workspace:*",

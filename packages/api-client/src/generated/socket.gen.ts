@@ -24,7 +24,7 @@ import type {
   SyncNoticeStop,
   SyncNoticeSubscribe,
   SyncNoticeSubscribed,
-} from './types.gen.js';
+} from './types.gen.ts';
 
 /** The address of the syncNotices channel, from the upgrade openSyncNotices. */
 export const syncNoticesPath = '/api/sync/notices';
