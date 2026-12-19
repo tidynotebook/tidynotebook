@@ -28,7 +28,7 @@ import {
 } from '@tidynotebook/ui';
 import { FolderTreePicker } from '../folders/folder-tree-picker.tsx';
 import { knownFolderPaths } from '../../lib/folder-selection.ts';
-import { useFiles } from '../../shell/files.tsx';
+import { useFiles } from '../../shell/files-context.ts';
 import { DailyTemplatePicker } from './daily-template-picker.tsx';
 import {
   dailyNotePreview,
@@ -36,7 +36,8 @@ import {
   layoutToStore,
 } from '../../lib/daily-note.ts';
 import { SettingChoiceRow } from '../accounts/settings-section.tsx';
-import { today, useAccountZone, useDailyNotes } from './daily-notes.tsx';
+import { today, useAccountZone } from './account-day.ts';
+import { useDailyNotes } from './daily-notes-context.ts';
 
 /** The folder and the name format, applied with Done. */
 function LayoutFields({

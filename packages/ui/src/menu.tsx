@@ -1,8 +1,15 @@
-import { rowActionVisibility } from './icon-button.tsx';
+import {
+  rowActionVisibility,
+  buttonClassName,
+  buttonIconClassName,
+  compactButtonVisualClassName,
+  menuSurfaceClassName,
+} from './control-classes.ts';
 import { Stack, Inset, Divider, FieldValue } from './primitives.tsx';
-import { listRowClasses } from './layout.tsx';
+import { listRowClasses } from './list-row-classes.ts';
 import { usePhonePicker } from './use-phone-picker.ts';
-import { Region, fixedRegionClasses } from './scroll-region.tsx';
+import { Region } from './scroll-region.tsx';
+import { fixedRegionClasses } from './scroll-classes.ts';
 /**
  * A menu button with full keyboard support.
  *
@@ -47,21 +54,13 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  buttonClassName,
-  buttonIconClassName,
-  compactButtonVisualClassName,
-  menuSurfaceClassName,
-} from './control-classes.ts';
 import { ChevronLeftIcon } from './icons.tsx';
-import { menuButtons, MenuRow, type MenuItem } from './menu-row.tsx';
+import { menuButtons } from './menu-buttons.ts';
+import { MenuRow, type MenuItem } from './menu-row.tsx';
 import { isComposingKey } from './composition.ts';
 import { filterMenuItems, type MenuSearch } from './menu-search.ts';
-import {
-  MenuSearchField,
-  MenuSearchStatus,
-  onMenuSearchKey,
-} from './menu-search-field.tsx';
+import { MenuSearchField, MenuSearchStatus } from './menu-search-field.tsx';
+import { onMenuSearchKey } from './menu-search-key.ts';
 import { resolveMenuPath, startsGroup } from './menu-groups.ts';
 import {
   overlayMargin,

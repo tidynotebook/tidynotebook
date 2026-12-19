@@ -3,7 +3,7 @@ import type { Task, TaskCompletion } from '@tidynotebook/core';
 import { useSession } from '../../app/session.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useWorkspaceRole } from '../../app/workspace.ts';
-import { deadlineZone, useTaskDirectory } from './members.tsx';
+import { deadlineZone, useTaskDirectory } from './task-directory.ts';
 import { keepLoadingFirstTasks } from './first-tasks.ts';
 import { tasksWithPending, unappliedTaskChecks } from './pending.ts';
 

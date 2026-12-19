@@ -66,11 +66,12 @@ import { useLocalStore } from '../app/store.ts';
 import { useRequestSync, useTabNoticeStream } from '../app/sync.ts';
 import { useSession } from '../app/session.ts';
 import { useWorkspaceRole } from '../app/workspace.ts';
-import { useDeleteNotice } from '../features/trash/trash.tsx';
+import { useDeleteNotice } from '../features/trash/delete-notice-context.ts';
 import { deleteNotes } from '../features/editor/note-delete.ts';
 import { applyMoves } from '../features/folders/apply-moves.ts';
 import { actionIcon } from './action-icons.tsx';
-import { useFiles, type OpenFoldersControl } from './files.tsx';
+import { useFiles } from './files-context.ts';
+import { type OpenFoldersControl } from './use-open-folders.ts';
 import { useLocalBadges } from './use-local-badges.ts';
 import { useContentRowWindow } from './content-row-window.ts';
 import { scrollerOf } from './row-window.ts';
@@ -189,7 +190,7 @@ type Renaming = {
 };
 
 /** The accessible name of the tree: what it holds. */
-export const treeLabel = 'Notes and folders';
+const treeLabel = 'Notes and folders';
 
 /** The one line under the tree: a result or the reason an action stopped. */
 type TreeMessage = {

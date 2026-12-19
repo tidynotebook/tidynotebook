@@ -1,13 +1,10 @@
 import { createContext } from 'react';
-import {
-  defaultThemeFamilyId,
-  themeFor,
-  type Appearance,
-  type AppearanceChoice,
-  type Theme,
-  type ThemeFamily,
+import type {
+  Appearance,
+  AppearanceChoice,
+  Theme,
+  ThemeFamily,
 } from '@tidynotebook/ui';
-import { chooseableFamilies } from '../lib/imported-themes.ts';
 
 /** The appearance choice, the theme family, and the palette in force. */
 export type ThemeValue = {
@@ -25,15 +22,9 @@ export type ThemeValue = {
   readonly syncError: string | null;
 };
 
-const startingTheme = themeFor(defaultThemeFamilyId, 'dark');
-
-export const ThemeContext = createContext<ThemeValue>({
-  choice: 'system',
-  resolved: 'dark',
-  familyId: startingTheme.family,
-  families: chooseableFamilies([]),
-  theme: startingTheme,
-  setChoice: () => {},
-  setFamily: () => {},
-  syncError: null,
-});
+/**
+ * The default theme is in `theme.ts`. A value import of the UI package here
+ * gives the development server a second copy of this context after an edit of
+ * that package.
+ */
+export const ThemeContext = createContext<ThemeValue | null>(null);

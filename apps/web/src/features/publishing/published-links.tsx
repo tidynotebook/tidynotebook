@@ -56,7 +56,7 @@ import {
 import { problemMessage } from '../../app/problem-message.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useNow } from '../../shell/now.ts';
-import { useFiles } from '../../shell/files.tsx';
+import { useFiles } from '../../shell/files-context.ts';
 import {
   linkFacts,
   linkTitle,

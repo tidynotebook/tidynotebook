@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
-import {
-  AttentionLink,
-  useAttentionCount,
-} from '../features/attention/attention-link.tsx';
+import { AttentionLink } from '../features/attention/attention-link.tsx';
+import { useAttentionCount } from '../features/attention/use-parked-saves.ts';
 
 export function SidebarAttention({
   workspaceId,

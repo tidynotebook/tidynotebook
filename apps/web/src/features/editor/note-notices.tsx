@@ -10,7 +10,7 @@ import {
 } from '@tidynotebook/ui';
 import { ReviewNoticeBar } from '../review/review-notice.tsx';
 import type { AttachState } from './image-upload.ts';
-import { noteNameErrorId } from './note-header.tsx';
+import { noteNameErrorId } from './note-name-error.ts';
 
 export function NoteNotices({
   store,

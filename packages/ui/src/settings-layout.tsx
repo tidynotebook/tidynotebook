@@ -1,11 +1,6 @@
 /** Settings components opt into one density and spacing contract. */
-import { createContext, useContext, type ReactNode } from 'react';
-const Surface = createContext(false),
-  Row = createContext(false);
-/** The body keeps one group gap below the header and above its bottom edge. */
-export function settingsContentClassName(): string {
-  return 'py-6 narrow-coarse:py-4';
-}
+import { type ReactNode } from 'react';
+import { Surface, Row } from './settings-surface.ts';
 export function SettingsSurface({
   children,
 }: {
@@ -19,10 +14,4 @@ export function SettingsRowActions({
   readonly children: ReactNode;
 }): ReactNode {
   return <Row.Provider value>{children}</Row.Provider>;
-}
-export function useSettingsSurface(): boolean {
-  return useContext(Surface);
-}
-export function useSettingsRowActions(): boolean {
-  return useContext(Row);
 }

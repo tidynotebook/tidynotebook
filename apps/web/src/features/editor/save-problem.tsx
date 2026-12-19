@@ -19,7 +19,7 @@ import {
 } from '@tidynotebook/ui';
 import { useSyncState } from '../../app/sync.ts';
 import { saveProblem } from '../../lib/save-status-words.ts';
-import { useFlushNoteDraft, useNoteSaveFact } from './save-status.tsx';
+import { useFlushNoteDraft, useNoteSaveFact } from './note-save-context.ts';
 
 /** The problem-only save control of the open note. */
 export function SaveProblemControl({

@@ -13,7 +13,7 @@ import type { ReactNode } from 'react';
 import type { LegalDocuments } from '@tidynotebook/api-client';
 
 import { productName } from '@tidynotebook/core';
-import { useLegalDocuments } from './legal-links.tsx';
+import { useLegalDocuments } from './use-legal-documents.ts';
 /**
  * The frame of a screen before a session: the wordmark over one raised panel
  * on the chrome plane (decisions 0062 and 0064). Sign in, first-run setup,

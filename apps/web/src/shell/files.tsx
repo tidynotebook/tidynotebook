@@ -11,9 +11,7 @@
  * palette.
  */
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -21,7 +19,6 @@ import {
   type ReactNode,
 } from 'react';
 import { listFiles, type WorkspaceFileSummary } from '@tidynotebook/api-client';
-import type { NoteChoice } from '@tidynotebook/editor';
 import type {
   HeldPath,
   LocalFileSummary,
@@ -44,81 +41,13 @@ import {
   type BoundedFiles,
 } from '../lib/file-load.ts';
 import { msUntilRevalidate } from '../lib/revalidate.ts';
-import {
-  mergeNotes,
-  namesInUse,
-  type NameInUse,
-  type NoteSummary,
-} from '../lib/note-list.ts';
+import { mergeNotes, namesInUse } from '../lib/note-list.ts';
 import { folderPaths } from '../lib/note-name.ts';
 import {
-  noteOrderStorageKey,
-  parseNoteOrder,
-  type NoteOrder,
-} from '../lib/note-order.ts';
-
-/** What every screen reads about the notes of the open area. */
-export type FilesValue = {
-  readonly notes: readonly NoteSummary[];
-  /**
-   * Every name that a new or a renamed note avoids: the listed notes and the
-   * paths that the server holds or may hold besides (record 0184). Each
-   * check of a free name reads this list, never `notes` alone.
-   */
-  readonly namesInUse: readonly NameInUse[];
-  readonly loading: boolean;
-  readonly listUnavailable: boolean;
-  /** Every folder that the note paths imply, sorted by path. */
-  readonly folders: readonly string[];
-  /**
-   * Folders that a person made and that hold no note yet.
-   *
-   * A folder is only a part of a note path, so the server cannot describe an
-   * empty one. This device remembers a folder until the person deletes it,
-   * and no placeholder note is created.
-   */
-  readonly emptyFolders: readonly string[];
-  /** Remembers one more folder on this device. */
-  readonly addEmptyFolder: (folder: string) => void;
-  /** Follows a folder rename or move with the remembered empty folders. */
-  readonly moveEmptyFolders: (fromFolder: string, toFolder: string) => void;
-  /** Forgets a folder and everything below it after a folder left the tree. */
-  readonly removeEmptyFolders: (folder: string) => void;
-  /**
-   * What the person reads when the area holds more notes than the list.
-   *
-   * The value is `null` while the list holds every note. The tree shows the
-   * sentence as it is, so a person always knows when the list is shorter than
-   * the area, and how to reach a note that is not in it.
-   */
-  readonly limitNotice: string | null;
-  /** Reads the server list again, for example after a restore. */
-  readonly reload: () => void;
-};
-
-const FilesContext = createContext<FilesValue>({
-  notes: [],
-  namesInUse: [],
-  loading: true,
-  listUnavailable: false,
-  folders: [],
-  emptyFolders: [],
-  addEmptyFolder: () => {},
-  moveEmptyFolders: () => {},
-  removeEmptyFolders: () => {},
-  limitNotice: null,
-  reload: () => {},
-});
-const LocalLinkNotes = createContext<readonly NoteChoice[]>([]);
-
-export function useLocalLinkNotes(): readonly NoteChoice[] {
-  return useContext(LocalLinkNotes);
-}
-
-/** Reads the notes of the open area. */
-export function useFiles(): FilesValue {
-  return useContext(FilesContext);
-}
+  type FilesValue,
+  FilesContext,
+  LocalLinkNotes,
+} from './files-context.ts';
 
 /**
  * The live notes of the area, in the order of the folder tree, up to the
@@ -381,149 +310,6 @@ export function FilesProvider({
       </LocalLinkNotes.Provider>
     </FilesContext.Provider>
   );
-}
-
-const openFoldersKey = 'notesapp.open-folders:';
-
-/** Reads the folders a person left open, without trusting the stored shape. */
-function readOpenFolders(workspaceId: string): ReadonlySet<string> {
-  try {
-    const stored = window.localStorage.getItem(
-      `${openFoldersKey}${workspaceId}`,
-    );
-    if (stored === null) return new Set();
-    const value: unknown = JSON.parse(stored);
-    if (!Array.isArray(value)) return new Set();
-    return new Set(value.filter((entry) => typeof entry === 'string'));
-  } catch {
-    return new Set();
-  }
-}
-
-/**
- * Which folders of the tree are open, and how to change that.
- *
- * The frame holds one of these and gives it to the sidebar, because an action
- * outside the tree, such as the New folder dialog, must be able to show what
- * it made.
- */
-export type OpenFoldersControl = {
-  readonly openFolders: ReadonlySet<string>;
-  readonly toggleFolder: (path: string) => void;
-  readonly openFolder: (path: string) => void;
-  /** Puts the whole open set in place, for Expand or Collapse all folders. */
-  readonly setOpenFolders: (next: ReadonlySet<string>) => void;
-};
-
-/**
- * Keeps the open folders of the tree across refreshes and reloads.
- *
- * The state is a person choice, so a file list change never rewrites it. A
- * folder that the person collapsed stays collapsed when a keystroke changes
- * a local file summary, and it is still collapsed after a page reload.
- */
-export function useOpenFolders(workspaceId: string): OpenFoldersControl {
-  const [openFolders, setOpenFolders] = useState<ReadonlySet<string>>(() =>
-    readOpenFolders(workspaceId),
-  );
-
-  useEffect(() => {
-    setOpenFolders(readOpenFolders(workspaceId));
-  }, [workspaceId]);
-
-  /** Stores the open set so a reload keeps the shape of the tree. */
-  const remember = useCallback(
-    (next: ReadonlySet<string>): void => {
-      try {
-        window.localStorage.setItem(
-          `${openFoldersKey}${workspaceId}`,
-          JSON.stringify([...next]),
-        );
-      } catch {
-        // The tree still works when browser preference storage fails.
-      }
-    },
-    [workspaceId],
-  );
-
-  const toggleFolder = useCallback(
-    (path: string): void => {
-      setOpenFolders((current) => {
-        const next = new Set(current);
-        if (next.has(path)) next.delete(path);
-        else next.add(path);
-        remember(next);
-        return next;
-      });
-    },
-    [remember],
-  );
-
-  const openFolder = useCallback(
-    (path: string): void => {
-      if (path === '') return;
-      setOpenFolders((current) => {
-        if (current.has(path)) return current;
-        const next = new Set(current);
-        next.add(path);
-        remember(next);
-        return next;
-      });
-    },
-    [remember],
-  );
-
-  const replaceOpenFolders = useCallback(
-    (next: ReadonlySet<string>): void => {
-      remember(next);
-      setOpenFolders(next);
-    },
-    [remember],
-  );
-
-  return {
-    openFolders,
-    toggleFolder,
-    openFolder,
-    setOpenFolders: replaceOpenFolders,
-  };
-}
-
-/** Reads the order a person chose, without trusting the stored value. */
-function readNoteOrder(): NoteOrder {
-  try {
-    return parseNoteOrder(window.localStorage.getItem(noteOrderStorageKey));
-  } catch {
-    return parseNoteOrder(null);
-  }
-}
-
-/** The order of the notes in the tree, and how to change it. */
-export type NoteOrderControl = {
-  readonly order: NoteOrder;
-  readonly setOrder: (order: NoteOrder) => void;
-};
-
-/**
- * Keeps the order of the notes in the tree across reloads (decision 0093).
- *
- * The order is a choice of this person on this device, like the open folders
- * and the width of the sidebar, so it lives in browser settings and never
- * reaches the account. It is one choice for every workspace.
- */
-export function useNoteOrder(): NoteOrderControl {
-  const [order, setOrderState] = useState<NoteOrder>(readNoteOrder);
-
-  const setOrder = useCallback((next: NoteOrder): void => {
-    setOrderState(next);
-    try {
-      window.localStorage.setItem(noteOrderStorageKey, next);
-    } catch {
-      // The tree still sorts when browser preference storage fails.
-    }
-  }, []);
-
-  return { order, setOrder };
 }
 
 const emptyFoldersKey = 'notesapp.empty-folders:';

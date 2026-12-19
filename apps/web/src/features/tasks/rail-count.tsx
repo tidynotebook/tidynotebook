@@ -3,12 +3,11 @@ import { Inset, railBadgeClassName } from '@tidynotebook/ui';
 import { floatingTimeAt, type Task } from '@tidynotebook/core';
 import { useNow } from '../../shell/now.ts';
 import { useTasks } from './use-tasks.ts';
+import { taskRailCountId } from './rail-count-id.ts';
 
 const AllWorkspacesCount = lazy(async () => ({
   default: (await import('./navigation.tsx')).AllWorkspacesCount,
 }));
-
-export const taskRailCountId = 'task-due-count';
 
 export function TaskRailCount({ workspaceId }: { workspaceId: string }) {
   const view = useTasks(workspaceId);

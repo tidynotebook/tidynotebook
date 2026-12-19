@@ -11,10 +11,10 @@ import { Link } from 'react-router';
 import type { LocalStore } from '@tidynotebook/sync';
 
 import { useRequestSync } from '../../app/sync.ts';
-import { useParkedSaves } from '../attention/attention-link.tsx';
-import { restoreNote } from '../trash/trash.tsx';
+import { useParkedSaves } from '../attention/use-parked-saves.ts';
+import { restoreNote } from '../trash/restore-note.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
-import { useOnline } from './save-status.tsx';
+import { useOnline } from './use-online.ts';
 
 /** Every failed read gives a route back to the note list. */
 export function AllNotesAction({

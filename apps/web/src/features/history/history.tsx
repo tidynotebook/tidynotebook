@@ -99,7 +99,7 @@ import {
   idleAttachmentPreview,
   type AttachmentPreview,
 } from './attachment-preview.ts';
-import { useOnline } from '../editor/save-status.tsx';
+import { useOnline } from '../editor/use-online.ts';
 import { useNow } from '../../shell/now.ts';
 
 /** How many history entries one page requests. */

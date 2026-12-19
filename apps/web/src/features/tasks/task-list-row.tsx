@@ -11,7 +11,8 @@ import {
 import { taskMemberName } from '../../lib/task-member-name.ts';
 import { TaskActionMenu } from './action-menu.tsx';
 import { TaskAvatar } from './task-avatar.tsx';
-import { TaskCheck, TaskFacts, type TaskPanelField } from './task-facts.tsx';
+import { TaskCheck, TaskFacts } from './task-facts.tsx';
+import { type TaskPanelField } from './task-panel-field.ts';
 import {
   rowClickEdits,
   rowDoubleClickEdits,

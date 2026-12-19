@@ -130,13 +130,10 @@ import {
   type ActionIconName,
   type PaletteAction,
 } from '../lib/palette-items.ts';
-import {
-  FilesProvider,
-  useFiles,
-  useNoteOrder,
-  useOpenFolders,
-  type OpenFoldersControl,
-} from './files.tsx';
+import { FilesProvider } from './files.tsx';
+import { useFiles } from './files-context.ts';
+import { useNoteOrder } from './use-note-order.ts';
+import { useOpenFolders, type OpenFoldersControl } from './use-open-folders.ts';
 import {
   expandedFolders,
   folderExpansion,
@@ -148,18 +145,14 @@ import {
   NewFolderDialog,
 } from '../features/folders/folders.tsx';
 import { useCreateNote } from '../features/notes/new-note.tsx';
-import {
-  DailyNotesProvider,
-  today,
-  useDailyNotes,
-} from '../features/daily-notes/daily-notes.tsx';
+import { DailyNotesProvider } from '../features/daily-notes/daily-notes.tsx';
+import { today } from '../features/daily-notes/account-day.ts';
+import { useDailyNotes } from '../features/daily-notes/daily-notes-context.ts';
 
 import { daysWithNotes } from '../lib/daily-note.ts';
 import { track, viewChanged, viewOfPath } from '../lib/product-analytics.ts';
-import {
-  TemplatesProvider,
-  useTemplates,
-} from '../features/templates/templates.tsx';
+import { TemplatesProvider } from '../features/templates/templates.tsx';
+import { useTemplates } from '../features/templates/templates-context.ts';
 import { templatePalettePick } from '../lib/templates.ts';
 import { SidebarCalendar } from '../features/daily-notes/calendar-entry.tsx';
 import { useNow } from './now.ts';
@@ -167,10 +160,8 @@ import { dailyNoteDate, type PublicationScope } from '@tidynotebook/core';
 import { PublishDialog } from '../features/publishing/publish-dialog-entry.tsx';
 import { publishedLinksTitle } from '../features/publishing/published-links-title.ts';
 import { accountsTitle } from '../lib/accounts.ts';
-import {
-  NoteActionsScope,
-  useNoteActions,
-} from '../features/editor/note-actions.tsx';
+import { NoteActionsScope } from '../features/editor/note-actions.tsx';
+import { useNoteActions } from '../features/editor/note-actions-context.ts';
 import { ancestorFolders, buildNoteTree } from '../lib/note-list.ts';
 import type { DragItem } from '../lib/folder-moves.ts';
 import {
@@ -209,26 +200,25 @@ import {
   selectedFolderOrRoot,
   selectionForOpenNote,
 } from '../lib/folder-selection.ts';
-import { UpdateNotice, usePersistentStorage } from './pwa-notices.tsx';
+import { UpdateNotice } from './pwa-notices.tsx';
+import { usePersistentStorage } from './use-persistent-storage.ts';
+import { NoteSaveScope } from '../features/editor/save-status.tsx';
 import {
-  NoteSaveScope,
   useFlushNoteDraft,
   useNoteSaveFact,
-  useOnline,
-} from '../features/editor/save-status.tsx';
+} from '../features/editor/note-save-context.ts';
+import { useOnline } from '../features/editor/use-online.ts';
 import { actionIcon } from './action-icons.tsx';
 import {
   HeaderLeafSlot,
   HeaderSlot,
   HeaderSlotProvider,
-  useHeaderSlot,
 } from './header-slot.tsx';
+import { useHeaderSlot } from './header-slot-context.ts';
 import { KeyHint } from './key-hint.tsx';
-import {
-  SettingsModalHost,
-  useOpenSettings,
-  preloadSettings,
-} from './settings-modal.tsx';
+import { SettingsModalHost } from './settings-modal.tsx';
+import { useOpenSettings } from './open-settings.ts';
+import { preloadSettings } from './settings-modules.ts';
 import { useSignOut } from './sign-out.tsx';
 import { syncStateIsQuiet } from '../lib/sync-state.ts';
 import type { CalendarMonth } from '../lib/calendar-month.ts';
@@ -243,7 +233,7 @@ import {
 import { useRoutePage } from './route-page.ts';
 import { settingsTitle, settingsValueOf } from '../lib/settings-address.ts';
 import { BackLink } from './back-link.tsx';
-import { notFoundTitle } from './not-found.tsx';
+import { notFoundTitle } from './not-found-title.ts';
 import {
   DeleteWorkspaceDialog,
   NewWorkspaceDialog,
@@ -257,7 +247,8 @@ import {
 } from '../features/trash/trash.tsx';
 import { useViewportFit } from './viewport-fit.ts';
 import { TaskMembersProvider } from '../features/tasks/members.tsx';
-import { SidebarViewBar, useSidebarView } from './sidebar-view-bar.tsx';
+import { SidebarViewBar } from './sidebar-view-bar.tsx';
+import { useSidebarView } from './use-sidebar-view.ts';
 import { sidebarViewLabels, type SidebarView } from '../lib/sidebar-view.ts';
 
 /** The name of the screen that lists every note of the workspace. */
@@ -992,9 +983,6 @@ function Sidebar({
     </Panel>
   );
 }
-
-/** The old Settings routes load through the frame chunk (issue 517). */
-export { loadLegacySettings } from './settings-modal.tsx';
 
 /** The application frame. */
 

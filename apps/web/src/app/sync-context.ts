@@ -1,6 +1,6 @@
 import { createContext } from 'react';
-import { currentFreshness, type Freshness } from '../lib/freshness.ts';
-import { startingSyncState, type SyncState } from '../lib/sync-state.ts';
+import type { Freshness } from '../lib/freshness.ts';
+import type { SyncState } from '../lib/sync-state.ts';
 import type { SyncSession } from '../pwa/sync-session.ts';
 import type { TabNotices } from '../pwa/notices.ts';
 
@@ -21,12 +21,12 @@ export const SyncSessionContext = createContext<SyncSession | null>(null);
 /** The notices of this tab and its account, or `null` before both exist. */
 export const NoticesContext = createContext<TabNotices | null>(null);
 
-export const SyncContext = createContext<SyncValue>({
-  state: startingSyncState,
-  noteName: null,
-  requestSync: () => {},
-  freshness: currentFreshness,
-});
+/**
+ * The default values are in `sync.ts`. A value import of `lib/sync-state.ts`
+ * reaches the UI package, and it gives the development server a second copy of
+ * these contexts after an edit of that package.
+ */
+export const SyncContext = createContext<SyncValue | null>(null);
 
 /**
  * The ask for a pass alone. It never changes, so a screen that only asks,
@@ -39,4 +39,4 @@ export const SyncRequestContext = createContext<() => void>(() => {});
  * The freshness alone, so the open note renders again only when the notes
  * stop or start being current, and not on every change of sync.
  */
-export const FreshnessContext = createContext<Freshness>(currentFreshness);
+export const FreshnessContext = createContext<Freshness | null>(null);

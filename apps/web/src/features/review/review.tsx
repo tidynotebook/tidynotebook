@@ -31,7 +31,7 @@ import type { LocalStore, ReviewRecord } from '@tidynotebook/sync';
 
 import { useLocalStore } from '../../app/store.ts';
 import { useSession } from '../../app/session.ts';
-import { attentionTitle } from '../attention/attention-link.tsx';
+import { attentionTitle } from '../../lib/save-status-words.ts';
 import { requestDiff } from '../history/diff-worker.ts';
 import { InlineDiff } from '../history/inline-diff.tsx';
 import {

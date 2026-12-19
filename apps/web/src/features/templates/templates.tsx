@@ -7,7 +7,7 @@
  * hook of member settings, so the palette lists the templates with no
  * connection too. The rules live in `lib/templates.ts` and `@tidynotebook/core`.
  */
-import { createContext, useContext, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import {
   getTemplateSettings,
   updateTemplateSettings,
@@ -15,10 +15,7 @@ import {
 import type { TemplateSettings } from '@tidynotebook/core';
 import { problemMessage } from '../../app/problem-message.ts';
 import { useSession } from '../../app/session.ts';
-import {
-  useMemberSettings,
-  type MemberSettings,
-} from '../../shell/member-settings.ts';
+import { useMemberSettings } from '../../shell/member-settings.ts';
 import {
   settingsAnswer,
   type MemberSettingsSource,
@@ -30,6 +27,7 @@ import {
   templateSettingsName,
   templateSettingsProblem,
 } from '../../lib/templates.ts';
+import { TemplatesContext } from './templates-context.ts';
 
 /** The settings that one answer of the server states. */
 function settingsOfAnswer(answer: TemplateSettings): TemplateSettings {
@@ -61,17 +59,6 @@ const templateSettingsSource: MemberSettingsSource<TemplateSettings> = {
   refusal: (status, error) =>
     templateSettingsProblem(status, problemMessage(error)),
 };
-
-const TemplatesContext = createContext<MemberSettings<TemplateSettings>>({
-  settings: { status: 'loading' },
-  save: () => {},
-  saveProblem: null,
-});
-
-/** Reads the template settings of the open workspace. */
-export function useTemplates(): MemberSettings<TemplateSettings> {
-  return useContext(TemplatesContext);
-}
 
 /** Holds the template settings of the open workspace for the frame. */
 export function TemplatesProvider({

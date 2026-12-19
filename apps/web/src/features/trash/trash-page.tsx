@@ -67,7 +67,7 @@ import {
   type TrashItem,
 } from '../../lib/trash-view.ts';
 import { useNow } from '../../shell/now.ts';
-import { restoreNote } from './trash.tsx';
+import { restoreNote } from './restore-note.ts';
 const TaskRefusalNotice = lazy(
   () => import('../tasks/task-refusal-notice.tsx'),
 );

@@ -22,7 +22,7 @@ import {
 export type Waiting = 'unsent' | 'unknown';
 
 /** The text of the confirmation for one state of the waiting saves. */
-export function signOutQuestion(waiting: Waiting): string {
+function signOutQuestion(waiting: Waiting): string {
   return waiting === 'unsent'
     ? 'Some saves have not reached the server yet. Keep them on this device for the next sign-in, or remove them now.'
     : 'This device cannot say what is still waiting to reach the server. Sign out keeps your work on this device.';

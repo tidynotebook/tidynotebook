@@ -48,37 +48,19 @@ import {
   formatToolGroupClassName,
   formatToolTitle,
   formatToolbar,
-  keySignsText,
   pressKeepsTextFocus,
-  slashMenuCommands,
   toolApplies,
   toolbarFocusTarget,
 } from '../../lib/format-toolbar.ts';
 import { actionIcon } from '../../shell/action-icons.tsx';
-import { appleKeyboard, keyHintParts } from '../../shell/modifier-key.ts';
-
-/** The key caps of one key line on this device. */
-function signsOf(keys: string | null): readonly string[] {
-  return keys === null
-    ? []
-    : keyHintParts(keys).flatMap((part) =>
-        part.kind === 'key' ? [part.cap.sign] : [],
-      );
-}
+import { appleKeyboard } from '../../shell/modifier-key.ts';
+import { signsOf } from './tool-slash-commands.ts';
 
 /** The tooltip of one action, with the keys of this device. */
 function titleOf(id: FormatActionId): string {
   const action = formatActionOf(id);
   return formatToolTitle(action.label, signsOf(action.keys), appleKeyboard);
 }
-
-/**
- * The blocks of the slash menu, with the keys of this device (issue 259).
- * The platform cannot change while the page is open, so they are built once.
- */
-export const toolSlashCommands = slashMenuCommands((keys) =>
-  keySignsText(signsOf(keys), appleKeyboard),
-);
 
 /** The row of formatting tools of one open note. */
 export function FormatToolbar({

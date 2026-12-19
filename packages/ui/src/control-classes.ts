@@ -1040,3 +1040,9 @@ export function switchClassNames(checked: boolean): {
 export function requiredFieldMessage(label: string): string {
   return `Enter the ${label.replace(/^[A-Z](?![A-Z])/, (initial) => initial.toLowerCase())}.`;
 }
+
+/** The label above a field, and the label beside a checkbox. */
+export const fieldLabelClassName = 'block text-label text-strong';
+
+export const rowActionVisibility =
+  'fine:pointer-events-none fine:opacity-0 fine:group-hover:pointer-events-auto fine:group-hover:opacity-100 fine:group-hover/item:pointer-events-auto fine:group-hover/item:opacity-100 fine:group-focus-within:pointer-events-auto fine:group-focus-within:opacity-100 fine:group-focus-within/item:pointer-events-auto fine:group-focus-within/item:opacity-100 fine:aria-expanded:pointer-events-auto fine:aria-expanded:opacity-100';

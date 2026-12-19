@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { PresenceAvatar, presenceAvatarShape } from './identity.tsx';
+import { PresenceAvatar } from './identity.tsx';
+import { presenceAvatarShape } from './identity-classes.ts';
 
 const overflowLayouts = [
   { visible: 1, display: 'compact:hidden' },

@@ -2,7 +2,7 @@ import { Form } from './form.tsx';
 /** A short value edit keeps the normal Settings row edge and divider. */
 import type { ComponentProps, ReactNode } from 'react';
 import { Inline } from './primitives.tsx';
-import { listRowClasses } from './layout.tsx';
+import { listRowClasses } from './list-row-classes.ts';
 import { Button } from './controls.tsx';
 export function SettingEditRow({
   children,

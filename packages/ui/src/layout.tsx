@@ -2,12 +2,11 @@ import {
   switchClassNames,
   rowClassName,
   buttonClassName,
-  contentEdgeRowClassName,
-  rowPadding,
 } from './control-classes.ts';
 import { pageGutter } from './public-layout.ts';
 import { Stack, Inline } from './primitives.tsx';
-import { useSettingsSurface, SettingsRowActions } from './settings-layout.tsx';
+import { useSettingsSurface } from './settings-surface.ts';
+import { SettingsRowActions } from './settings-layout.tsx';
 /**
  * Layout primitives of the application.
  *
@@ -38,7 +37,6 @@ import {
   createElement,
   type ElementType,
   type ComponentPropsWithRef,
-  createContext,
   useContext,
   type ReactNode,
   type HTMLAttributes,
@@ -53,15 +51,8 @@ import {
   pageRowClassName,
   type PageHeaderActionLayout,
 } from './layout-classes.ts';
-
-/**
- * The distance from the edge of the screen to the content of a page.
- *
- * One string, so a frame that cannot use `Page`, for example a fixed header
- * or a column that owns its own scrolling, still lines its content up with
- * every page of the application.
- */
-export { pageGutter } from './public-layout.ts';
+import { PageBackContext } from './page-back-context.ts';
+import { type RowDensity, listRowClasses } from './list-row-classes.ts';
 
 /**
  * The frame of one state inside a route that already owns `main`.
@@ -85,9 +76,6 @@ export function PageRegion({
     </div>
   );
 }
-
-/** The back control that every page header of a frame draws. */
-const PageBackContext = createContext<ReactNode>(null);
 
 /**
  * Gives every `PageHeader` below it one back control (record 0138).
@@ -252,21 +240,6 @@ export function EmptyState({
   );
 }
 
-/**
- * One row of a list of things.
- *
- * The row reads `rowClassName`, the one recipe of a row (decision 0065), so a
- * list row, a tree row and a menu row are one size, one radius and one focus
- * treatment. Rows separate by space and by fill and never by a rule.
- *
- * A row is a container by default: the caller puts a link or a button inside
- * it, the interactive element stays native and keeps its own accessible name,
- * and the row itself promises nothing. `href` or `onClick` makes the whole row
- * the control, which is what a tree row and a footer row of the sidebar need.
- * `selected` is a choice a person made and `current` is the route that is
- * open; both read as one mark.
- */
-export type RowDensity = 'tree' | 'setting' | 'menu';
 export type RowTrailing =
   | { readonly kind: 'chevron' }
   | { readonly kind: 'value' }
@@ -282,15 +255,6 @@ export type RowTrailing =
       readonly label: string;
       readonly onClick: () => void;
     };
-export function listRowClasses(
-  density: RowDensity,
-  contentEdge = false,
-  ownsTouchTarget = false,
-): string {
-  return density === 'setting'
-    ? `ui-settings-row ui-setting-fill fine:isolate fine:before:pointer-events-auto fine:before:absolute fine:before:inset-y-0 fine:before:-inset-x-2 fine:before:-z-10 fine:before:rounded-md fine:before:bg-inherit text-left relative flex min-w-0 w-full items-center gap-4 py-3 px-0 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b after:border-edge-subtle last:after:hidden ${contentEdge ? '' : 'coarse:px-4 coarse:after:inset-x-4'}`
-    : `flex min-w-0 w-full items-center gap-2 rounded-md text-left coarse:rounded-lg ${ownsTouchTarget ? 'py-menu-row coarse:py-0' : rowPadding[density === 'menu' ? 'menu' : 'compact']} ${contentEdge ? 'px-0 ' + contentEdgeRowClassName : 'px-2 narrow-coarse:px-3'}`;
-}
 export function ListRow({
   children,
   className = '',

@@ -50,8 +50,8 @@
       "match": "React Hook useLayoutEffect has a missing dependency: 'title'"
     },
     {
-      "file": "apps/web/src/features/editor/live-note.tsx",
-      "match": "React Hook useEffect has missing dependencies: 'account.name', and 'account'"
+      "file": "apps/web/src/features/editor/use-live-note.ts",
+      "match": "React Hook useEffect has missing dependencies: 'account', and 'account.name'"
     },
     {
       "file": "apps/web/src/features/editor/note-editor.tsx",

@@ -1,5 +1,6 @@
 import { useContext } from 'react';
-import type { Freshness } from '../lib/freshness.ts';
+import { currentFreshness, type Freshness } from '../lib/freshness.ts';
+import { startingSyncState } from '../lib/sync-state.ts';
 import type { SyncSession } from '../pwa/sync-session.ts';
 import type { TabNotices } from '../pwa/notices.ts';
 import {
@@ -10,6 +11,14 @@ import {
   SyncRequestContext,
   FreshnessContext,
 } from './sync-context.ts';
+
+/** The value a component outside the providers reads. */
+const startingSync: SyncValue = {
+  state: startingSyncState,
+  noteName: null,
+  requestSync: () => {},
+  freshness: currentFreshness,
+};
 
 export function useTabNoticeStream(): TabNotices | null {
   return useContext(NoticesContext);
@@ -25,12 +34,12 @@ export function useSyncSession(): SyncSession {
 
 /** Reads the sync state of the open notes area. */
 export function useSyncState(): SyncValue {
-  return useContext(SyncContext);
+  return useContext(SyncContext) ?? startingSync;
 }
 
 /** Whether the notes on the screen are the notes of the server. */
 export function useFreshness(): Freshness {
-  return useContext(FreshnessContext);
+  return useContext(FreshnessContext) ?? currentFreshness;
 }
 
 /**

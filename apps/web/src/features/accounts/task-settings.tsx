@@ -15,10 +15,8 @@ import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { SettingChoiceRow, SettingsSection } from './settings-section.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { useReminderReach } from '../../pwa/channel-attention.ts';
-import {
-  SetupHint,
-  reminderChannelsGuide,
-} from '../setup-hints/setup-hint.tsx';
+import { SetupHint } from '../setup-hints/setup-hint.tsx';
+import { reminderChannelsGuide } from '../setup-hints/reminder-channels-guide.ts';
 import { track } from '../../lib/product-analytics.ts';
 
 const reminders = [

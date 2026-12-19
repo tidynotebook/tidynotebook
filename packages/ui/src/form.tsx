@@ -4,10 +4,11 @@ import {
   type ComponentPropsWithRef,
   type ReactNode,
 } from 'react';
-import { Stack, type SpaceValue } from './primitives.tsx';
+import { Stack } from './primitives.tsx';
+import { type SpaceValue } from './space-classes.ts';
 import { FormSubmittedContext } from './form-context.ts';
 import { useValidationFocus } from './validation-focus.ts';
-import { useSettingsSurface } from './settings-layout.tsx';
+import { useSettingsSurface } from './settings-surface.ts';
 import {
   DialogInsetContext,
   SectionFormContext,

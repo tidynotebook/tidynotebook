@@ -40,8 +40,8 @@ import {
   SettingMessage,
   SettingRow,
   SettingsSection,
-  usePhoneSettings,
 } from './settings-section.tsx';
+import { usePhoneSettings } from './use-phone-settings.ts';
 
 export function ApiKeySettings(): ReactNode {
   const phone = usePhoneSettings();

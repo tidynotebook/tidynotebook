@@ -84,8 +84,8 @@ import {
   SettingActionRow,
   SettingMessage,
   SettingSwitchRow,
-  usePhoneSettings,
 } from './settings-section.tsx';
+import { usePhoneSettings } from './use-phone-settings.ts';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { relativeTime } from '../../lib/relative-time.ts';
 import {

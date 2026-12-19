@@ -32,8 +32,8 @@ import {
   SettingMessage,
   SettingRow,
   SettingsSection,
-  usePhoneSettings,
 } from './settings-section.tsx';
+import { usePhoneSettings } from './use-phone-settings.ts';
 
 export function ConnectedAppSettings(): ReactNode {
   const phone = usePhoneSettings();

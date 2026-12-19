@@ -24,10 +24,8 @@ import {
 import { problemCode } from '../../lib/problem-text.ts';
 import { HostedPlanUpgrade } from './hosted-plan-action.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
-import { usePhoneSettings } from './settings-section.tsx';
-
-export const serviceTestSent =
-  'Test notification sent. If you do not see it, check the app and device notification settings.';
+import { usePhoneSettings } from './use-phone-settings.ts';
+import { serviceTestSent } from './service-test-sent.ts';
 
 export function ServiceChannelSettings({
   service,

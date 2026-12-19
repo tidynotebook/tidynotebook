@@ -117,7 +117,8 @@ import { useSession, useSpellCheck } from '../../app/session.ts';
 import { useWorkspace } from '../../app/workspace.ts';
 import { profileNameProblem, storageLine } from '../../lib/accounts.ts';
 import { monthNotices, transferUsage } from '../../lib/monthly-limits.ts';
-import { LegalLinks, useLegalDocuments } from './legal-links.tsx';
+import { LegalLinks } from './legal-links.tsx';
+import { useLegalDocuments } from './use-legal-documents.ts';
 import {
   deviceName,
   otherSessionsEndedText,
@@ -137,10 +138,10 @@ import {
   SettingRow,
   SettingActionRow,
   SettingChoiceRow,
-  usePhoneSettings,
   SettingsSection,
-  SettingsTopicContext,
 } from './settings-section.tsx';
+import { usePhoneSettings } from './use-phone-settings.ts';
+import { SettingsTopicContext } from './settings-topic-context.ts';
 import { ApiKeySettings } from './api-keys.tsx';
 import {
   NotificationSettings,

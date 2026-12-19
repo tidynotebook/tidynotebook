@@ -37,7 +37,7 @@ import {
   openExternalLink,
   protocolSaveFailureNotice,
 } from '../../lib/open-external-link.ts';
-import { useFlushNoteDraftForHandoff } from '../editor/save-status.tsx';
+import { useFlushNoteDraftForHandoff } from '../editor/note-save-context.ts';
 import { useTheme } from '../../app/theme.ts';
 import { createDiagramWidget, diagramFramePath } from '../../diagram/widget.ts';
 import { useAttachmentUrls } from '../editor/note-editor-attachments.ts';

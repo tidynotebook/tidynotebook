@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useSession } from '../../app/session.ts';
 import { searchWithSettings } from '../../lib/settings-address.ts';
-import { useOpenSettings } from '../../shell/settings-modal.tsx';
+import { useOpenSettings } from '../../shell/open-settings.ts';
 
 /** The public guide. A self-hosted installation runs the same Core. */
 const guide = 'https://docs.tidynotebook.com/';
@@ -130,9 +130,3 @@ export function SetupHint({
     </Notice>
   );
 }
-
-/** The guide section about notification channels. */
-export const reminderChannelsGuide = {
-  path: 'tasks/#user-content-send-reminders-to-a-notification-service',
-  label: 'How reminders reach you',
-} as const;

@@ -8,13 +8,10 @@
  * not a count of zero (record 0038), so that case asks too and offers only
  * the action that keeps the work. The confirmation loads only when needed.
  */
-import { lazy, Suspense, useCallback, useState, type ReactNode } from 'react';
+import { Suspense, useCallback, useState, type ReactNode } from 'react';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
-
-const SignOutDialog = lazy(async () => ({
-  default: (await import('./sign-out-dialog.tsx')).SignOutDialog,
-}));
+import { SignOutDialog } from './sign-out-dialog-entry.tsx';
 
 /**
  * Sign out of the account menu: `start` checks the waiting saves and signs

@@ -80,9 +80,6 @@ import {
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { normalizeEmail } from '@tidynotebook/core';
 
-/** The title of the settings page, which is also its breadcrumb part. */
-export { settingsTitle } from '../../lib/settings-address.ts';
-
 export { RequireSession } from './require-session.tsx';
 
 /**

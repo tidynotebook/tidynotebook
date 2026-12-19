@@ -13,16 +13,14 @@ import {
   startsGroup,
   type MenuSheetNavigation,
 } from './menu-groups.ts';
-import { menuButtons, MenuRow, type MenuItem } from './menu-row.tsx';
+import { menuButtons } from './menu-buttons.ts';
+import { MenuRow, type MenuItem } from './menu-row.tsx';
 import { Divider, Inset, Stack } from './primitives.tsx';
 import { Region } from './scroll-region.tsx';
 import { isComposingKey } from './composition.ts';
 import { filterMenuItems, type MenuSearch } from './menu-search.ts';
-import {
-  MenuSearchField,
-  MenuSearchStatus,
-  onMenuSearchKey,
-} from './menu-search-field.tsx';
+import { MenuSearchField, MenuSearchStatus } from './menu-search-field.tsx';
+import { onMenuSearchKey } from './menu-search-key.ts';
 
 export default function MenuSheet({
   id,

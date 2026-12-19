@@ -10,7 +10,7 @@
  */
 import { useRef, useState, type RefObject } from 'react';
 import { headingNameOf, headingStep } from '../../lib/note-auto-name.ts';
-import { useDailyNotes } from '../daily-notes/daily-notes.tsx';
+import { useDailyNotes } from '../daily-notes/daily-notes-context.ts';
 
 /** What the editor tells the rule at one boundary of a version. */
 export type HeadingMoment = {

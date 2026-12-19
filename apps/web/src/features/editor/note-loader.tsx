@@ -59,7 +59,7 @@ import {
   openExternalLink,
   protocolSaveFailureNotice,
 } from '../../lib/open-external-link.ts';
-import { useFlushNoteDraftForHandoff } from './save-status.tsx';
+import { useFlushNoteDraftForHandoff } from './note-save-context.ts';
 import {
   isSameNote,
   noteHoldMs,

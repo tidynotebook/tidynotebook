@@ -1,5 +1,5 @@
 import { horizontalScrollEdges } from './scroll-edges.ts';
-import { ownScrollEdge } from './scroll-region.tsx';
+import { ownScrollEdge } from './observe-scroll-edges.ts';
 
 export function observeHorizontalScrollEdges(
   row: HTMLElement | null,

@@ -1,10 +1,10 @@
 import { useMemo, type ReactNode } from 'react';
 import { DisclosureRow, MenuInformation } from '@tidynotebook/ui';
-import { useActiveNote } from './active-note.tsx';
+import { useActiveNote } from './active-note-context.ts';
 import {
   useLongNoteMetrics,
   useSelectedWordCount,
-} from './long-note-metrics.tsx';
+} from './long-note-metrics-context.ts';
 import { wordCount } from './note-metrics.ts';
 
 export function NoteWordCount({

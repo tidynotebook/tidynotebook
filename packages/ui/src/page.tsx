@@ -1,7 +1,8 @@
 import { useContext, type ReactNode } from 'react';
 import { Stack } from './primitives.tsx';
 import { pageGutter } from './public-layout.ts';
-import { FrameSide, FrameSideTarget } from './frame-side.tsx';
+import { FrameSide } from './frame-side.tsx';
+import { FrameSideTarget } from './frame-side-context.ts';
 import { PageSections } from './page-sections.tsx';
 import {
   pageColumnClassName,

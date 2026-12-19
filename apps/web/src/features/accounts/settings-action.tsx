@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { usePhoneSettings } from './settings-section.tsx';
+import { usePhoneSettings } from './use-phone-settings.ts';
 import type { SettingsActionHost } from './settings-action-context.ts';
 /** An action replaces the section content without changing the modal frame. */
 export default function SettingsAction({

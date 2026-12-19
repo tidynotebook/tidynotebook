@@ -15,18 +15,7 @@ import {
 } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
 import { Button, Notice } from '@tidynotebook/ui';
-import {
-  describeStorageFailure,
-  requestPersistentStorage,
-} from '../pwa/lifecycle.ts';
-import {
-  persistenceAskedKey,
-  persistenceNotice,
-  persistenceNoticeClosedKey,
-  readPersistenceOutcome,
-  type PersistenceRequest,
-  type StorageNotice,
-} from '../pwa/persistence.ts';
+import { describeStorageFailure } from '../pwa/lifecycle.ts';
 import {
   closeForUpdate,
   currentUpdateRegistration,
@@ -44,7 +33,7 @@ import { productNameUnbroken } from '@tidynotebook/core';
  * Watches the worker registration for a version that waits to activate, and
  * asks the server for a new version while the tab stays open.
  */
-export function useWaitingUpdate(): boolean {
+function useWaitingUpdate(): boolean {
   const [waiting, setWaiting] = useState(false);
 
   useEffect(() => {
@@ -251,93 +240,4 @@ export function UpdateNotice({
       </Button>
     </Notice>
   );
-}
-
-/** Reads one local setting, or `null` where the browser refuses the read. */
-function readSetting(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-/** Writes one local setting. A refused write keeps the value for this tab. */
-function writeSetting(key: string, value: string): void {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch {
-    // Stated above.
-  }
-}
-
-/**
- * Asks for durable storage after the first save, once per device, and
- * answers the notice that the refusal needs now (`pwa/persistence.ts`).
- *
- * The request needs a reason the browser can see, so it runs after a save
- * instead of at start. The outcome is stored, so the request never repeats.
- * A device that was refused asks the browser again at start whether the data
- * is kept now, because a browser can grant a site that a person uses more.
- *
- * `unsentWork` is true while this device holds work the server does not
- * have, and `sending` while that work can go to the server now.
- */
-export function usePersistentStorage(input: {
-  readonly afterFirstSave: boolean;
-  readonly unsentWork: boolean;
-  readonly sending: boolean;
-}): {
-  readonly notice: StorageNotice;
-  readonly close: () => void;
-} {
-  const { afterFirstSave, unsentWork, sending } = input;
-  const [outcome, setOutcome] = useState<PersistenceRequest | null>(() =>
-    readPersistenceOutcome(readSetting(persistenceAskedKey)),
-  );
-  const [closed, setClosed] = useState(
-    () => readSetting(persistenceNoticeClosedKey) === 'closed',
-  );
-
-  useEffect(() => {
-    if (outcome !== 'denied') return;
-    const storage =
-      typeof navigator === 'undefined' ? undefined : navigator.storage;
-    if (storage === undefined || typeof storage.persisted !== 'function')
-      return;
-    let cancelled = false;
-    void storage
-      .persisted()
-      .then((kept) => {
-        if (cancelled || !kept) return;
-        writeSetting(persistenceAskedKey, 'granted');
-        setOutcome('granted');
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [outcome]);
-
-  useEffect(() => {
-    if (!afterFirstSave || outcome !== null) return;
-    let cancelled = false;
-    void requestPersistentStorage().then((answer) => {
-      writeSetting(persistenceAskedKey, answer);
-      if (!cancelled) setOutcome(answer);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [afterFirstSave, outcome]);
-
-  const close = useCallback((): void => {
-    writeSetting(persistenceNoticeClosedKey, 'closed');
-    setClosed(true);
-  }, []);
-
-  return {
-    notice: persistenceNotice({ outcome, closed, unsentWork, sending }),
-    close,
-  };
 }

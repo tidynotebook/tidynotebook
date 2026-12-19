@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSyncState } from '../app/sync.ts';
-import { useOnline } from '../features/editor/save-status.tsx';
+import { useOnline } from '../features/editor/use-online.ts';
 import {
   followLocalWaits,
   nextLocalDue,

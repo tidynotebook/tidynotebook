@@ -1,13 +1,9 @@
 /** One fixed title row. Larger targets stay centered on the glyph slots. */
 import type { ComponentPropsWithRef, ReactNode } from 'react';
-import {
-  Inline,
-  Stack,
-  type InsetProps,
-  type SpaceValue,
-} from './primitives.tsx';
-import { fixedRegionClasses } from './scroll-region.tsx';
-import { useSettingsSurface } from './settings-layout.tsx';
+import { Inline, Stack } from './primitives.tsx';
+import { type InsetProps, type SpaceValue } from './space-classes.ts';
+import { fixedRegionClasses } from './scroll-classes.ts';
+import { useSettingsSurface } from './settings-surface.ts';
 export function ContentHeader({
   children,
   className = '',

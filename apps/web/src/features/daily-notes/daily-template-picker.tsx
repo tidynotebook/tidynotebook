@@ -26,7 +26,7 @@ import type { DailyNoteSettings } from '@tidynotebook/core';
 
 import { useLocalStore } from '../../app/store.ts';
 import { useSession } from '../../app/session.ts';
-import { useFiles } from '../../shell/files.tsx';
+import { useFiles } from '../../shell/files-context.ts';
 import { readNoteText } from '../../shell/note-text.ts';
 import { templateChoices } from '../../lib/templates.ts';
 import {
@@ -37,8 +37,8 @@ import { dailyNotePreview, effectiveTemplateId } from '../../lib/daily-note.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
 import { SettingChoiceRow } from '../accounts/settings-section.tsx';
 import { SettingsDialog } from '../accounts/settings-dialog.tsx';
-import { useTemplates } from '../templates/templates.tsx';
-import { today, useAccountZone } from './daily-notes.tsx';
+import { useTemplates } from '../templates/templates-context.ts';
+import { today, useAccountZone } from './account-day.ts';
 const TemplatePreview = lazy(() => import('../templates/template-preview.tsx'));
 
 export function DailyTemplatePicker({

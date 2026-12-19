@@ -32,7 +32,6 @@ import { LoadingState, Page } from '@tidynotebook/ui';
 import { RouteBoundary } from './shell/route-error.tsx';
 import { StartupScreen } from './shell/startup-screen.ts';
 import { RequireSession } from './features/accounts/require-session.tsx';
-export const loadSignIn = () => import('./features/accounts/accounts.tsx');
 const LoginPage = lazy(async () => ({
   default: (await loadSignIn()).LoginPage,
 }));
@@ -49,6 +48,7 @@ import {
 } from './lib/accounts.ts';
 import { portalRoute } from './lib/portal.ts';
 import { oauthConsentRoute, oauthSignInRoute } from './lib/oauth-entry.ts';
+import { loadSignIn } from './sign-in-module.ts';
 const loadShell = () => import('./shell/shell.tsx');
 const loadNotesHome = () => import('./features/notes/notes-home.tsx');
 const loadTasks = () => import('./features/tasks/tasks-page.tsx');
@@ -65,8 +65,9 @@ const LegacyFolderRedirect = lazy(
 /** An old Settings address opens the Settings modal (issue 517). */
 // The frame loads it, so it shares the address helpers of the frame chunk.
 const LegacySettingsRedirect = lazy(async () => ({
-  default: (await (await loadShell()).loadLegacySettings())
-    .LegacySettingsRedirect,
+  default: (
+    await (await import('./shell/settings-modules.ts')).loadLegacySettings()
+  ).LegacySettingsRedirect,
 }));
 const loadWorkspaceHome = () => import('./shell/workspaces.tsx');
 const WorkspaceHome = lazy(async () => ({

@@ -31,10 +31,8 @@ import {
   proPlanAction,
 } from '../../lib/hosted-plan.ts';
 import { monthEndText, monthNotices } from '../../lib/monthly-limits.ts';
-import {
-  HostedPlanActionButton,
-  useHostedPlan,
-} from './hosted-plan-action.tsx';
+import { HostedPlanActionButton } from './hosted-plan-action.tsx';
+import { useHostedPlan } from './use-hosted-plan.ts';
 
 function planStatus(plan: HostedPlan): string {
   switch (plan.state) {

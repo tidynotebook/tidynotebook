@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router';
 import { Button, Toast } from '@tidynotebook/ui';
 import { useLocalStore } from '../../app/store.ts';
 import { useRequestSync } from '../../app/sync.ts';
-import { restoreNote, type DeleteNotice } from './trash.tsx';
+import { restoreNote } from './restore-note.ts';
+import { type DeleteNotice } from './delete-notice-context.ts';
 
 const undoNoticeMs = 8000;
 

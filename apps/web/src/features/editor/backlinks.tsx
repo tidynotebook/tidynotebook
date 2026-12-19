@@ -20,7 +20,7 @@ import { localBacklinks, type LocalStore } from '@tidynotebook/sync';
 
 import { Link } from 'react-router';
 import { baseNameOf, displayNoteName, folderOf } from '../../lib/note-name.ts';
-import { useFiles } from '../../shell/files.tsx';
+import { useFiles } from '../../shell/files-context.ts';
 import {
   backlinksEmptyMessage,
   backlinksState,
@@ -30,7 +30,7 @@ import {
   type BacklinksState,
   type ServerBacklinkRead,
 } from './backlink-rows.ts';
-import { useOnline } from './save-status.tsx';
+import { useOnline } from './use-online.ts';
 
 /** Reads the notes that link to one note, from this device and the server. */
 function useBacklinks(

@@ -154,11 +154,11 @@ export {
   Card,
   EmptyState,
   ListRow,
-  pageGutter,
   PageBackProvider,
   PageHeader,
   PageRegion,
 } from './layout.tsx';
+export { pageGutter } from './public-layout.ts';
 export { Page } from './page.tsx';
 export { installTooltips } from './tooltip.ts';
 export { hasVisibleFocus, trackFocusInput } from './focus-input.ts';
@@ -188,18 +188,18 @@ export {
   CommandList,
   CommandMessage,
   CommandResults,
-  commandLayoutClasses,
-  useCommandSheet,
 } from './command-layout.tsx';
+export { commandLayoutClasses } from './command-layout-classes.ts';
+export { useCommandSheet } from './use-command-sheet.ts';
 export type { DialogWidth } from './dialog.tsx';
 export {
   Dialog,
   DialogBody,
   DialogFooter,
   FixedDialogLayout,
-  DialogHeaderActionsContext,
   DialogHeaderAction,
 } from './dialog.tsx';
+export { DialogHeaderActionsContext } from './dialog-layout-context.ts';
 export type { MenuAlign, MenuAnchor } from './menu.tsx';
 export type { MenuItem } from './menu-row.tsx';
 export type { MenuSearch } from './menu-search.ts';
@@ -343,19 +343,15 @@ export { panelMotion } from './motion.ts';
 
 export { WrapText, MetaFacts } from './inline-text.tsx';
 
-export {
-  Region,
-  fixedRegionClasses,
-  observeScrollEdges,
-  type ScrollEdges,
-} from './scroll-region.tsx';
+export { Region, type ScrollEdges } from './scroll-region.tsx';
+export { fixedRegionClasses } from './scroll-classes.ts';
+export { observeScrollEdges } from './observe-scroll-edges.ts';
 
+export { SettingsSurface, SettingsRowActions } from './settings-layout.tsx';
 export {
-  SettingsSurface,
   settingsContentClassName,
-  SettingsRowActions,
   useSettingsSurface,
-} from './settings-layout.tsx';
+} from './settings-surface.ts';
 export {
   Stack,
   ActionGroup,
@@ -366,21 +362,20 @@ export {
   Divider,
   Panel,
   Toolbar,
+} from './primitives.tsx';
+export {
   spaceClasses,
   insetClasses,
   type Space,
   type SpaceValue,
   type DensityValue,
-} from './primitives.tsx';
+} from './space-classes.ts';
 export { IconButton, type IconButtonSize } from './icon-button.tsx';
 export { PriorityMark } from './priority-mark.tsx';
 export { FieldValue, IconSlot, Rail, StatusLine } from './primitives.tsx';
 export { usePhonePicker } from './use-phone-picker.ts';
-export {
-  listRowClasses,
-  type RowDensity,
-  type RowTrailing,
-} from './layout.tsx';
+export { listRowClasses, type RowDensity } from './list-row-classes.ts';
+export { type RowTrailing } from './layout.tsx';
 export { useToolbarOverflow } from './toolbar-overflow.ts';
 export { PanelHeader } from './primitives.tsx';
 export { SectionHeading, Pill } from './section-heading.tsx';
@@ -394,12 +389,11 @@ export {
 } from './content-header.tsx';
 export {
   IdentityMark,
-  markToneClassName,
-  type MarkTone,
   TileSelectedBadge,
   PresenceAvatar,
   PresenceDots,
 } from './identity.tsx';
+export { markToneClassName, type MarkTone } from './identity-classes.ts';
 export { PresenceAvatarStack } from './presence-avatar-stack.tsx';
 export { PreviewBlock } from './preview-block.tsx';
 export { PreviewSurface } from './preview-surface.tsx';
@@ -413,12 +407,14 @@ export { FieldPopover as Popover } from './field-popover.tsx';
 export { Viewport, CanvasImage } from './primitives.tsx';
 export { FieldButton } from './controls.tsx';
 export { ThemePreview, ThemeFamilyGrid } from './theme-preview.tsx';
-export { FieldGroup, fieldLabelClassName } from './controls.tsx';
+export { FieldGroup } from './controls.tsx';
+export { fieldLabelClassName } from './control-classes.ts';
 export { Form } from './form.tsx';
 export { useValidationFocus } from './validation-focus.ts';
 export { SettingEditRow } from './setting-edit-row.tsx';
 
-export { deferredDialog, DialogLoading } from './deferred-dialog.tsx';
+export { deferredDialog } from './deferred-dialog.tsx';
+export { DialogLoading } from './dialog-loading.tsx';
 export { SettingsLoading } from './settings-loading.tsx';
 
 export {
@@ -436,13 +432,13 @@ export {
 
 export { diagramBlockClasses } from './diagram-classes.ts';
 
+export { FrameSide } from './frame-side.tsx';
+export { FrameSideTarget } from './frame-side-context.ts';
 export {
-  FrameSide,
-  FrameSideTarget,
   frameSideClass,
   frameSideSheetClass,
   frameSidebarClass,
-} from './frame-side.tsx';
+} from './frame-classes.ts';
 
 export { frameEdgeHover } from './motion.ts';
 export { Picker } from './picker.tsx';

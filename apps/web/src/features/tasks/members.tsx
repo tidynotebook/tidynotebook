@@ -1,22 +1,11 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { listWorkspaceMembers } from '@tidynotebook/api-client';
-import type { Task } from '@tidynotebook/core';
 import type { TaskDirectoryMember } from '@tidynotebook/sync';
 import { useLocalStore } from '../../app/store.ts';
 import { useSession } from '../../app/session.ts';
 import { useWorkspace } from '../../app/workspace.ts';
 import { workspaceRefreshMs } from '../../lib/workspace-refresh.ts';
-
-type Directory = ReadonlyMap<string, readonly TaskDirectoryMember[]>;
-const empty: Directory = new Map();
-const TaskMembers = createContext<Directory>(empty);
+import { type Directory, empty, TaskMembers } from './task-directory.ts';
 
 export function TaskMembersProvider({
   workspaceId,
@@ -118,25 +107,5 @@ export function TaskMembersProvider({
     >
       {children}
     </TaskMembers.Provider>
-  );
-}
-
-export function useTaskDirectory() {
-  return useContext(TaskMembers);
-}
-
-export function deadlineZone(
-  task: Task,
-  directory: Directory,
-  accountId: string,
-  accountZone: string,
-) {
-  const members = directory.get(task.workspaceId);
-  const recipient = task.assigneeId ?? task.createdBy;
-  if (recipient === accountId) return accountZone;
-  return (
-    members?.find((m) => m.accountId === recipient)?.timeZone ??
-    members?.find((m) => m.owner)?.timeZone ??
-    'UTC'
   );
 }
