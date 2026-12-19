@@ -87,11 +87,7 @@ export async function run(
     },
   );
   if (stopping.signal.aborted) return;
-  const application = await start[command](
-    registration,
-    environment,
-    stopping,
-  );
+  const application = await start[command](registration, environment, stopping);
   if (application === null) return;
   const ready = await Promise.race([
     application.ready,

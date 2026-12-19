@@ -25,7 +25,10 @@ await test('each worktree gets a host name and ports of its own, and keeps them'
   assert.equal(new Set(registrations.map((one) => one.host)).size, 200);
   assert.equal(new Set(registrations.map((one) => one.port)).size, 200);
   for (const one of registrations)
-    assert.deepEqual(await addressOf(one.worktree, 'other', registrations, free), one);
+    assert.deepEqual(
+      await addressOf(one.worktree, 'other', registrations, free),
+      one,
+    );
   await assert.rejects(
     addressOf('/work/one-more', 'one-more', registrations, free),
     /No port is free/,
