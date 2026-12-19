@@ -153,9 +153,10 @@ if (import.meta.main) {
     const { shard: [shard, ...otherShards] = [], lcov } = values;
     if (command !== 'unit' || otherShards.length > 0) throw new Error(usage);
     const paths = positionals.map((path) => relative(root, resolve(path)));
-    const files = selectedTests(filesUnder(testFiles(), paths), shard);
-    if (files.length === 0 && paths.length > 0)
+    const found = filesUnder(testFiles(), paths);
+    if (found.length === 0)
       throw new Error(`No unit test is in ${positionals.join(', ')}.`);
+    const files = selectedTests(found, shard);
     const report = process.env.TIDYNOTEBOOK_TEST_REPORT || undefined;
     if (files.length > 0) {
       const result = spawnSync(
