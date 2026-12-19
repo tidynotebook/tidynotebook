@@ -1,6 +1,8 @@
 /** Runs the server and the web application of one worktree until it stops. */
 import { fork, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
+import { globSync } from 'node:fs';
+import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import type pg from 'pg';
@@ -46,14 +48,9 @@ class SourceServer {
   #changed = false;
   #closed = false;
   readonly #environment: Record<string, string | undefined>;
-  readonly #onFile: (file: string) => void;
 
-  constructor(
-    environment: Record<string, string | undefined>,
-    onFile: (file: string) => void,
-  ) {
+  constructor(environment: Record<string, string | undefined>) {
     this.#environment = environment;
-    this.#onFile = onFile;
   }
 
   /** Resolves when the running server listens, or when it failed to start. */
@@ -66,12 +63,8 @@ class SourceServer {
     this.#child = child;
     let ready = false;
     child.on('message', (message: { loaded?: string; ready?: true }) => {
-      if (message.loaded !== undefined) {
-        const file = fileURLToPath(message.loaded);
-        if (this.files.has(file)) return;
-        this.files.add(file);
-        this.#onFile(file);
-      }
+      if (message.loaded !== undefined)
+        this.files.add(fileURLToPath(message.loaded));
       if (message.ready === true) {
         ready = true;
         this.#settled.resolve();
@@ -151,17 +144,22 @@ export async function run(
     },
   );
 
-  let server: SourceServer | undefined;
+  const server = new SourceServer(environment);
   const web = await startWebServer({
     host: '127.0.0.1',
     port: registration.port,
     server: `http://127.0.0.1:${String(registration.port + 1)}`,
-    serverReady: () => server?.settled() ?? Promise.resolve(),
+    serverReady: () => server.settled(),
   });
-  server = new SourceServer(environment, (file) => web.watcher.add(file));
-  const running = server;
+  // Vite watches each package file by itself, and such a watch ends when an
+  // editor or git replaces the file. The watch of a folder does not.
+  web.watcher.add(
+    globSync(['packages/*/src', 'apps/server/src'], { cwd: worktree }).map(
+      (folder) => join(worktree, folder),
+    ),
+  );
   web.watcher.on('all', (_event, file) => {
-    if (running.files.has(file)) void running.restart();
+    if (server.files.has(file)) void server.restart();
   });
   await Promise.race([server.start(), stopped.promise]);
   process.stdout.write(
@@ -179,5 +177,5 @@ export async function run(
     ].join('\n'),
   );
   await stopped.promise;
-  await Promise.all([running.close(), web.close()]);
+  await Promise.all([server.close(), web.close()]);
 }
