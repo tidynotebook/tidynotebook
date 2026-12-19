@@ -12,6 +12,7 @@ const ignored = new Set([
   '.tooling',
   'dist',
   'coverage',
+  '.stryker-tmp',
 ]);
 
 /** @param {unknown} value @returns {Record<string, unknown>} */
