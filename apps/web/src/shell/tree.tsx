@@ -1157,8 +1157,8 @@ function TreeRow({
   /** The row took the focus, from itself or from an element inside it. */
   readonly onFocus: (element: HTMLElement) => void;
   /** The focus moved from the row to an element outside it. */
-  readonly onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => void;
   readonly onLeave: (element: HTMLElement) => void;
+  readonly onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => void;
   /** Builds the selection when a modifier key is down, and says if it did. */
   readonly onPick: (event: ReactMouseEvent) => boolean;
   readonly onPlainClick: () => void;
