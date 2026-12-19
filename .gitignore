@@ -6,7 +6,6 @@ node_modules/
 .tooling/
 dist/
 coverage/
-.stryker-tmp/
 *.tsbuildinfo
 .env
 .env.*
