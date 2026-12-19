@@ -1,0 +1,282 @@
+/**
+ * Order tests of the sync engine.
+ *
+ * Each case gives two devices a random order of edits, saves, deletions, lost
+ * connections, lost answers and passes of the real engine, against a model of
+ * the server. The seeds are fixed, so each run reads the same cases. A
+ * failure names its seed and the fewest steps that still fail.
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { ModelDevice } from '../test-data/model-device.ts';
+import { ModelServer, wordsOfText } from '../test-data/model-server.ts';
+import { seededRandom } from '../test-data/random.ts';
+import { createSyncEngine } from './engine.ts';
+import type { Draft } from './local-port.ts';
+
+const accountId = 'account-1';
+const workspaceId = 'workspace-1';
+const pollIntervalMs = 15_000;
+const cases = 1500;
+
+/** The refusals that the rules of the server give to a correct client. */
+const expectedRefusals = new Set(['managed_quota_exceeded', 'unseen_work']);
+
+const actions = [
+  'create',
+  'type',
+  'type',
+  'type',
+  'save',
+  'save',
+  'trash',
+  'offline',
+  'online',
+  'sync',
+  'sync',
+  'sync',
+] as const;
+
+type Step = {
+  readonly device: number;
+  readonly action: (typeof actions)[number];
+  readonly seed: number;
+};
+
+/** One device with what its person did, which no sync may change. */
+type Person = {
+  readonly device: ModelDevice;
+  readonly dirty: Map<string, Draft>;
+  readonly saved: Map<string, Set<string>>;
+  offline: boolean;
+  syncing: boolean;
+  wake: () => void;
+};
+
+class Run {
+  readonly server = new ModelServer();
+  readonly refusals: string[] = [];
+  readonly people: readonly Person[] = ['left', 'right'].map((name) => ({
+    device: new ModelDevice(name, accountId, workspaceId),
+    dirty: new Map(),
+    saved: new Map(),
+    offline: false,
+    syncing: false,
+    wake: () => {},
+  }));
+
+  async step({ device, action, seed }: Step): Promise<void> {
+    this.server.random = seededRandom(seed);
+    const person = this.people[device];
+    assert.ok(person);
+    await this.act(person, action);
+    for (const one of this.people)
+      assert.deepEqual(
+        [...one.device.drafts.values()],
+        [...one.dirty.values()],
+        'a dirty working copy changed',
+      );
+  }
+
+  async act(person: Person, action: Step['action']): Promise<void> {
+    const { device } = person;
+    const { random } = this.server;
+    const open = device.openNotes();
+    const note = open[random.below(open.length)];
+    if (action === 'offline') person.offline = true;
+    else if (action === 'online') person.offline = false;
+    else if (action === 'sync') await this.sync(person);
+    else if (action === 'create') {
+      const fileId = device.newId('note');
+      await this.type(person, fileId);
+      await this.save(person, fileId);
+    } else if (note === undefined) return;
+    else if (action === 'type') await this.type(person, note);
+    else if (action === 'save') await this.save(person, note);
+    else await this.trash(person, note);
+  }
+
+  async type(person: Person, fileId: string): Promise<void> {
+    const word = person.device.newId('word');
+    const draft = person.device.draftWith(fileId, word);
+    person.dirty.set(draft.workingCopyId, draft);
+    await person.device.saveDraft(draft);
+  }
+
+  async save(person: Person, fileId: string): Promise<void> {
+    const draft = person.dirty.get(`copy-${fileId}`);
+    if (draft === undefined) return;
+    person.dirty.delete(draft.workingCopyId);
+    const saved = person.saved.get(fileId) ?? new Set();
+    for (const word of wordsOfText(draft.text)) saved.add(word);
+    person.saved.set(fileId, saved);
+    await person.device.checkpoint(draft, null);
+    person.wake();
+  }
+
+  /** The person moves a clean note to Trash. */
+  async trash(person: Person, fileId: string): Promise<void> {
+    if (person.dirty.has(`copy-${fileId}`)) return;
+    const path = person.device.mirror.get(fileId)?.path ?? `${fileId}.md`;
+    await person.device.checkpoint(
+      {
+        accountId,
+        workspaceId,
+        workingCopyId: `trash-${fileId}`,
+        fileId,
+        baseRevisionId: null,
+        text: '',
+        path,
+        deleted: true,
+        sequence: 1,
+      },
+      null,
+    );
+    person.wake();
+  }
+
+  /** Runs the engine until its first rest. */
+  async sync(person: Person): Promise<void> {
+    const { device } = person;
+    person.syncing = true;
+    // A pass that ends early leaves a request of its own behind.
+    const travelling: Promise<unknown>[] = [];
+    const engine = createSyncEngine(device, accountId, workspaceId, {
+      ownerId: device.name,
+      clock: () => device.nowMs,
+      random: () => 0,
+      id: () => device.newId('id'),
+      pollIntervalMs,
+      sleep: (ms) => {
+        if (ms < pollIntervalMs) return Promise.resolve();
+        engine.stop();
+        return Promise.reject(new DOMException('The test ends.', 'AbortError'));
+      },
+      announce: (notice) => {
+        if (notice.kind === 'preserved') this.refusals.push(notice.code);
+      },
+      operations: this.server.operations(accountId, {
+        offline: () => person.offline,
+        between: () => this.between(person),
+        sent: (request) => {
+          travelling.push(request);
+        },
+      }),
+    });
+    person.wake = () => {
+      engine.requestSync();
+    };
+    await engine.run(new AbortController().signal);
+    await Promise.allSettled(travelling);
+    person.wake = () => {};
+    person.syncing = false;
+  }
+
+  /** What can occur while a request of this device travels. */
+  async between(person: Person): Promise<void> {
+    const { faults, random } = this.server;
+    if (!faults || !random.chance(0.15)) return;
+    const other = this.people.find((one) => one !== person);
+    if (other !== undefined && !other.syncing && random.chance(0.4))
+      await this.act(other, 'sync');
+    else
+      await this.act(person, random.pick(['type', 'save', 'create', 'trash']));
+  }
+
+  /** Both devices come online, save their work and read to the end. */
+  async settle(): Promise<void> {
+    this.server.faults = false;
+    for (const person of this.people) {
+      person.offline = false;
+      for (const { fileId } of [...person.dirty.values()])
+        await this.save(person, fileId);
+    }
+    const waits = async (): Promise<boolean> => {
+      for (const { device } of this.people)
+        for (const entry of await device.pending(accountId, workspaceId))
+          if (entry.state !== 'conflict') return true;
+      return false;
+    };
+    for (let round = 0; round < 30 && (await waits()); round += 1)
+      for (const person of this.people) await this.sync(person);
+    assert.equal(await waits(), false, 'a queued save never left the device');
+    for (const person of this.people) await this.sync(person);
+  }
+
+  check(): void {
+    for (const code of this.refusals)
+      assert.ok(expectedRefusals.has(code), `the server refused with ${code}`);
+    const { files, accepted } = this.server;
+    const served = new Map(
+      [...files].map(([fileId, { head, path, deleted }]) => [
+        fileId,
+        { head, path, deleted },
+      ]),
+    );
+    for (const { device, saved } of this.people) {
+      const kept = device.keptWords();
+      assert.deepEqual(
+        device.mirror,
+        served,
+        `${device.name} holds other files than the server`,
+      );
+      for (const [fileId, file] of files) {
+        const held = device.documents.get(fileId) ?? new Set();
+        for (const word of accepted.get(fileId) ?? [])
+          assert.ok(
+            held.has(word) && file.words.has(word),
+            `${device.name} lost the accepted ${word}`,
+          );
+        for (const word of held)
+          assert.ok(
+            file.words.has(word) || kept.has(word),
+            `only ${device.name} holds ${word}`,
+          );
+      }
+      for (const [fileId, words] of saved)
+        for (const word of words)
+          assert.ok(
+            files.get(fileId)?.words.has(word) === true || kept.has(word),
+            `the saved ${word} is lost`,
+          );
+    }
+  }
+}
+
+async function failureOf(steps: readonly Step[]): Promise<unknown> {
+  const run = new Run();
+  try {
+    for (const step of steps) await run.step(step);
+    await run.settle();
+    run.check();
+    return null;
+  } catch (error: unknown) {
+    return error;
+  }
+}
+
+/** Removes each step that the failure does not need. */
+async function shortest(steps: readonly Step[]): Promise<readonly Step[]> {
+  let kept = steps;
+  for (let index = kept.length - 1; index >= 0; index -= 1) {
+    const fewer = kept.filter((_step, at) => at !== index);
+    if ((await failureOf(fewer)) !== null) kept = fewer;
+  }
+  return kept;
+}
+
+await test('two devices agree after any order of work and lost connections', async () => {
+  for (let seed = 1; seed <= cases; seed += 1) {
+    const random = seededRandom(seed);
+    const steps = Array.from({ length: 8 + random.below(24) }, () => ({
+      device: random.below(2),
+      action: random.pick(actions),
+      seed: random.below(2 ** 31),
+    }));
+    if ((await failureOf(steps)) === null) continue;
+    const fewest = await shortest(steps);
+    assert.fail(
+      `Seed ${String(seed)} fails with ${JSON.stringify(fewest)}: ${String(await failureOf(fewest))}`,
+    );
+  }
+});
