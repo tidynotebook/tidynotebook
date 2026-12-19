@@ -1008,3 +1008,67 @@ await test('the server imports only the React-free UI entries', () => {
     'The server imports only the React-free public footer and static entries',
   );
 });
+
+/** @param {Record<string, string>} files @returns {Record<string, string>} */
+const contextWorkspace = (files) =>
+  workspace({
+    'apps/web/package.json': manifest('web', {
+      '@tidynotebook/ui': 'workspace:*',
+      react: '19.0.0',
+    }),
+    'packages/ui/package.json': manifest('ui', { react: '19.0.0' }),
+    'packages/ui/src/index.ts':
+      "export { Button } from './button.tsx';\nexport type Tone = 'calm';\n",
+    'packages/ui/src/button.tsx': 'export const Button = () => null;\n',
+    ...files,
+  });
+const contextReason = 'A module that creates a React context must not load';
+
+await test('a module that creates a context cannot load a component file', () => {
+  rejected(
+    check(
+      contextWorkspace({
+        'apps/web/src/note-context.ts':
+          "import { createContext } from 'react';\nimport { start } from './start.ts';\nexport const NoteContext = createContext(start);\n",
+        'apps/web/src/start.ts': "export { start } from './note.tsx';\n",
+        'apps/web/src/note.tsx': 'export const start = null;\n',
+      }),
+    ),
+    `${contextReason} a component file: apps/web/src/note-context.ts -> apps/web/src/start.ts -> apps/web/src/note.tsx.`,
+  );
+});
+
+await test('a module that creates a context cannot load the UI package', () => {
+  rejected(
+    check(
+      contextWorkspace({
+        'apps/web/src/tone-context.ts':
+          "import * as React from 'react';\nimport { Button } from '@tidynotebook/ui';\nexport const ToneContext = React.createContext(Button);\n",
+      }),
+    ),
+    `${contextReason} a component file: apps/web/src/tone-context.ts -> packages/ui/src/index.ts -> packages/ui/src/button.tsx.`,
+  );
+});
+
+await test('a component file cannot create a context', () => {
+  rejected(
+    check(
+      contextWorkspace({
+        'apps/web/src/note.tsx':
+          "import { createContext } from 'react';\nconst NoteContext = createContext(null);\nexport const Note = () => NoteContext;\n",
+      }),
+    ),
+    `${contextReason} a component file: apps/web/src/note.tsx.`,
+  );
+});
+
+await test('a module that creates a context can import a type of the UI package', () => {
+  accepted(
+    check(
+      contextWorkspace({
+        'apps/web/src/tone-context.ts':
+          "import { createContext } from 'react';\nimport type { Tone } from '@tidynotebook/ui';\nexport const ToneContext = createContext<Tone | null>(null);\n",
+      }),
+    ),
+  );
+});

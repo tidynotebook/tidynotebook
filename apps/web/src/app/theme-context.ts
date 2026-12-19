@@ -22,9 +22,4 @@ export type ThemeValue = {
   readonly syncError: string | null;
 };
 
-/**
- * The default theme is in `theme.ts`. A value import of the UI package here
- * gives the development server a second copy of this context after an edit of
- * that package.
- */
 export const ThemeContext = createContext<ThemeValue | null>(null);

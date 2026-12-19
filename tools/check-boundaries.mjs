@@ -1,6 +1,6 @@
 import { builtinModules } from 'node:module';
 import { readFile } from 'node:fs/promises';
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { isAbsolute, posix, relative, resolve, sep } from 'node:path';
 import { parseSync } from 'oxc-parser';
 import { filesIn, record, root, workspaces } from './workspace.mjs';
 
@@ -665,6 +665,18 @@ const sources = (
 )
   .flat()
   .filter((file) => /\.(?:[cm]?[jt]s|tsx|jsx)$/.test(file));
+// The modules that each module loads, for the check of React contexts.
+/** @type {Map<string, Set<string>>} */
+const loads = new Map();
+/** @type {Set<string>} */
+const contextModules = new Set();
+/** @param {string} path @param {string} specifier @returns {string | null} */
+function loadedModule(path, specifier) {
+  if (specifier.startsWith('.'))
+    return posix.join(posix.dirname(path), specifier);
+  const [scope, name, entry = 'index'] = specifier.split('/');
+  return scope === '@tidynotebook' ? `packages/${name}/src/${entry}.ts` : null;
+}
 for (const file of sources) {
   const path = relative(directory, file).split(sep).join('/');
   const isGenerated = generated.some((prefix) => path.startsWith(prefix));
@@ -743,10 +755,21 @@ for (const file of sources) {
         type === 'TSImportType' ||
         node.importKind === 'type' ||
         node.exportKind === 'type';
-      if (typeof source.value === 'string')
+      if (typeof source.value === 'string') {
         checkImport(file, source.value, isTest, isGenerated, isTypeOnly);
-      else if (type === 'ImportExpression' && !indexLoaderFiles.has(path))
+        const loaded = loadedModule(path, source.value);
+        if (!isTypeOnly && loaded !== null)
+          loads.set(path, (loads.get(path) ?? new Set()).add(loaded));
+      } else if (type === 'ImportExpression' && !indexLoaderFiles.has(path))
         fail(file, 'Dynamic imports must use a literal path.');
+    }
+    if (type === 'CallExpression' && !isTest) {
+      const target = record(node.callee);
+      if (
+        target.name === 'createContext' ||
+        record(target.property).name === 'createContext'
+      )
+        contextModules.add(path);
     }
     // TypeScript `import name = require('module')` is an import too.
     if (type === 'TSImportEqualsDeclaration') {
@@ -902,6 +925,28 @@ for (const file of sources) {
     )
       fail(file, 'The asset worker cannot cache application API paths.');
   });
+}
+// Vite gives a new address to each module above an edited file, also above the
+// component that accepts the edit. The next edit then loads a second copy of
+// that module. A copy of a component is harmless, but a copy of a context has
+// no provider, and the page loses its state.
+for (const start of contextModules) {
+  const seen = new Set([start]);
+  const queue = [[start]];
+  for (const chain of queue) {
+    const current = chain.at(-1) ?? start;
+    if (current.endsWith('.tsx')) {
+      failures.push(
+        `${start}: A module that creates a React context must not load a component file: ${chain.join(' -> ')}. An edit of that file gives the development server a second copy of the context with no provider. Use \`import type\`, or move the value to the hook that reads the context.`,
+      );
+      break;
+    }
+    for (const next of loads.get(current) ?? []) {
+      if (seen.has(next)) continue;
+      seen.add(next);
+      queue.push([...chain, next]);
+    }
+  }
 }
 // A browser package must stay browser-safe through every workspace package it
 // imports, not only in its own files.
