@@ -46,7 +46,8 @@ import {
   wikiNotePath,
 } from '@tidynotebook/markdown';
 
-import { problemMessage, useWorkspace } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
+import { useWorkspace } from '../../app/workspace.ts';
 import {
   blockedLinkNotice,
   missingNoteNotice,

@@ -1,7 +1,7 @@
 import { CloseIcon, IconButton, Notice } from '@tidynotebook/ui';
 import { useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
-import { useSession } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
 import { searchWithSettings } from '../../lib/settings-address.ts';
 import { useOpenSettings } from '../../shell/settings-modal.tsx';
 

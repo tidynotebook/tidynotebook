@@ -36,7 +36,8 @@ import {
   type WorkspaceInviteRole,
 } from '@tidynotebook/api-client';
 
-import { problemMessage, useSession } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
+import { useSession } from '../../app/session.ts';
 import { invitationTokenOf } from '../../lib/accounts.ts';
 import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';

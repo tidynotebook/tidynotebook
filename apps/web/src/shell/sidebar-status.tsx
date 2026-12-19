@@ -18,7 +18,9 @@ import {
   type RefObject,
 } from 'react';
 
-import { useLocalStore, useSession, useSyncState } from '../app.tsx';
+import { useLocalStore } from '../app/store.ts';
+import { useSession } from '../app/session.ts';
+import { useSyncState } from '../app/sync.ts';
 import {
   useLiveConnection,
   useNoteSaveFact,

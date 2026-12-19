@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Notice, Switch } from '@tidynotebook/ui';
 import { getSetupStatus, updatePreferences } from '@tidynotebook/api-client';
 
-import { useSession } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
 import {
   browserRefusesTracking,
   browserSignals,

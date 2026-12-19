@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Role } from '@tidynotebook/core';
-import { useWorkspace } from '../app.tsx';
+import { useWorkspace } from '../app/workspace.ts';
 
 export function useWorkspaceRoleChange(workspaceId: string) {
   const { state } = useWorkspace();

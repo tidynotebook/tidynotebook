@@ -13,7 +13,7 @@ import {
   Stack,
 } from '@tidynotebook/ui';
 import { useEffect, useState, type ReactNode } from 'react';
-import { useSession } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
 import {
   observeHostedPlan,
   planActionPath,

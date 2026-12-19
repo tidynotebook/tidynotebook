@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { useWorkspace } from '../app.tsx';
+import { useWorkspace } from '../app/workspace.ts';
 
 const RecoveryToastView = lazy(async () => ({
   default: (await import('./workspace-recovery-toast-view.tsx'))

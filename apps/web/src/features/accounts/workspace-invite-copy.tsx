@@ -8,7 +8,7 @@ import {
   ReadOnlyField,
   Stack,
 } from '@tidynotebook/ui';
-import { problemMessage } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
 import { copyText } from '../../platform.ts';
 
 export const inviteLinkCopied = 'Invitation link copied.';

@@ -36,7 +36,9 @@ import {
 } from '@tidynotebook/ui';
 import { generateUUID, workspacePresenceColor } from '@tidynotebook/core';
 import type { Role } from '@tidynotebook/api-client';
-import { useSession, useTabNoticeStream, useWorkspace } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
+import { useTabNoticeStream } from '../../app/sync.ts';
+import { useWorkspace } from '../../app/workspace.ts';
 import { initialOf } from '../../lib/initial.ts';
 import { createLiveNoteJoin, type NoteAcceptance } from './live-note-join.ts';
 function readProperty(value: unknown, key: string): unknown {

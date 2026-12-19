@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { useLocalStore, useSession } from '../app.tsx';
+import { useLocalStore } from '../app/store.ts';
+import { useSession } from '../app/session.ts';
 import {
   AttentionLink,
   useAttentionCount,

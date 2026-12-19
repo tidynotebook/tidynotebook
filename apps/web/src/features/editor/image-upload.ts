@@ -13,7 +13,7 @@ import { generateUUID } from '@tidynotebook/core';
 import { insertText, type EditorView } from '@tidynotebook/editor';
 import { portableRelativePath } from '@tidynotebook/markdown';
 import type { LocalStore } from '@tidynotebook/sync';
-import { useRequestSync } from '../../app.tsx';
+import { useRequestSync } from '../../app/sync.ts';
 import {
   imageUploadInterruption,
   imageUploadTooLarge,

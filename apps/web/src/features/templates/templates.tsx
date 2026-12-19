@@ -13,7 +13,8 @@ import {
   updateTemplateSettings,
 } from '@tidynotebook/api-client';
 import type { TemplateSettings } from '@tidynotebook/core';
-import { problemMessage, useSession } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
+import { useSession } from '../../app/session.ts';
 import {
   useMemberSettings,
   type MemberSettings,

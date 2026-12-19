@@ -21,7 +21,7 @@ import {
 } from '@tidynotebook/ui';
 import { useLayoutEffect, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
-import { useSession } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
 import { formatBytes } from '../../lib/accounts.ts';
 import {
   billingDate,

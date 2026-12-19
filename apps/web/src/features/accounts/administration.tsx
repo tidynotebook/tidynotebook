@@ -75,7 +75,8 @@ import {
   type LinkReport,
 } from '@tidynotebook/api-client';
 
-import { problemMessage, useSession } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
+import { useSession } from '../../app/session.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import {
   SettingRow,

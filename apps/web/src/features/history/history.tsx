@@ -67,13 +67,11 @@ import { generateUUID, workspacePresenceColor } from '@tidynotebook/core';
 import type { DiffHunk, LineChangeCount } from '@tidynotebook/editor';
 import type { LocalStore } from '@tidynotebook/sync';
 
-import {
-  problemMessage,
-  useLocalStore,
-  useRequestSync,
-  useSession,
-  useWorkspaceRole,
-} from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
+import { useLocalStore } from '../../app/store.ts';
+import { useRequestSync } from '../../app/sync.ts';
+import { useSession } from '../../app/session.ts';
+import { useWorkspaceRole } from '../../app/workspace.ts';
 import {
   loadAttachmentBinary,
   type LoadedAttachment,

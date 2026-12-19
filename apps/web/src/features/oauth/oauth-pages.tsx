@@ -7,7 +7,7 @@ import {
   listConnectedApps,
 } from '@tidynotebook/api-client';
 import { buttonClassName, LoadingState, Notice } from '@tidynotebook/ui';
-import { useSession } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
 import {
   oauthAcceptedScope,
   initialOAuthAccess,

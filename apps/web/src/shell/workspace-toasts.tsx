@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
-import { useWorkspace } from '../app.tsx';
+import { useWorkspace } from '../app/workspace.ts';
 import { useWorkspaceRoleChange } from './workspace-role-change.ts';
 
 const Toasts = lazy(async () => ({

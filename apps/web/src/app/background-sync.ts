@@ -1,0 +1,154 @@
+import { useEffect, useMemo, useState } from 'react';
+import { createSyncEngine, type LocalStore } from '@tidynotebook/sync';
+import { onPageReturn } from '../lib/page-return.ts';
+import type { SyncSession } from '../pwa/sync-session.ts';
+import type { TabNotices } from '../pwa/notices.ts';
+
+/**
+ * Drains every workspace of the account that still holds queued work.
+ *
+ * A save is durable when it reaches the local store and it reaches the server
+ * when the engine of its workspace sends it. A person who writes in one
+ * workspace and switches to another must not leave that save on the device,
+ * so record 0050 keeps an engine running for every workspace with a queue
+ * until the queue drains.
+ *
+ * The open workspace is excluded here, because `useWorkspaceSync` already
+ * serves it. That is the one rule this hook has to hold: two engines on one
+ * workspace in one tab would both submit its queue. The exclusion is done in
+ * one place, over the same identifier the shell opens, so no caller can forget
+ * it.
+ *
+ * A background engine is quiet. It announces nothing to the person, because
+ * the sidebar speaks about the workspace that is open.
+ */
+export function useBackgroundSync(
+  store: LocalStore | null,
+  accountId: string | null,
+  openWorkspaceId: string | null,
+  syncSession: SyncSession,
+  notices: TabNotices | null,
+): void {
+  const [queued, setQueued] = useState<readonly string[]>([]);
+  const [served, setServed] = useState<readonly string[]>([]);
+
+  // The workspaces that other tabs read, which this tab serves while it
+  // holds the lease (record 0130).
+  useEffect(() => {
+    if (notices === null) {
+      setServed([]);
+      return;
+    }
+    setServed(notices.served());
+    return notices.onServed(() => {
+      setServed(notices.served());
+    });
+  }, [notices]);
+
+  useEffect(() => {
+    notices?.queued(queued);
+  }, [notices, queued]);
+
+  // Which workspaces hold work. The local store publishes a queue change on
+  // every enqueue and every acknowledgment, so the set follows the queue
+  // without a poll of its own.
+  useEffect(() => {
+    if (store === null || accountId === null) {
+      setQueued([]);
+      return;
+    }
+    const activeStore = store;
+    const activeAccount = accountId;
+    let cancelled = false;
+    const read = (): void => {
+      void activeStore
+        .queuedWorkspaces(activeAccount)
+        .then((workspaces) => {
+          if (cancelled) return;
+          // The identity of the array decides whether the engines below are
+          // torn down, so an unchanged set keeps the running engines alive.
+          setQueued((current) =>
+            current.length === workspaces.length &&
+            current.every((id) => workspaces.includes(id))
+              ? current
+              : workspaces,
+          );
+        })
+        .catch(() => {
+          // A queue that cannot be read changes nothing the person can act
+          // on. The open workspace reports a real storage failure already.
+        });
+    };
+    const unsubscribe = activeStore.subscribe((change) => {
+      if (
+        change.accountId === activeAccount &&
+        (change.kind === 'queue' || change.kind === 'reset')
+      )
+        read();
+    });
+    read();
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [store, accountId]);
+
+  const background = useMemo(
+    () =>
+      [...new Set([...queued, ...served])].filter(
+        (workspaceId) => workspaceId !== openWorkspaceId,
+      ),
+    [queued, served, openWorkspaceId],
+  );
+  // The joined key and not the array, so a re-read that answers the same set
+  // does not stop and start every engine.
+  const backgroundKey = background.join(' ');
+
+  useEffect(() => {
+    if (
+      store === null ||
+      accountId === null ||
+      notices === null ||
+      backgroundKey === ''
+    )
+      return;
+    const controller = new AbortController();
+    const runs = backgroundKey.split(' ').map((workspaceId) => {
+      const engine = createSyncEngine(store, accountId, workspaceId, {
+        // A background engine says nothing. The person is reading another
+        // workspace, and a sentence about this one would name a note they
+        // cannot see.
+        announce: () => {},
+        ownerId: syncSession.ownerId,
+        lease: notices.gate,
+        interval: notices.interval,
+        watchReturn: onPageReturn,
+      });
+      const unregisterWake = notices.register(workspaceId, () => {
+        engine.requestSync();
+      });
+      const finished = engine
+        .run(controller.signal)
+        .catch(() => {
+          // The workspace keeps its queue and the next pass tries again. The
+          // work is durable in the local store either way.
+        })
+        .finally(unregisterWake);
+      return { engine, finished };
+    });
+    const unregister = syncSession.register({
+      stop: () => {
+        controller.abort();
+        for (const run of runs) run.engine.stop();
+      },
+      finished: Promise.all(runs.map((run) => run.finished)).then(
+        () => undefined,
+      ),
+    });
+    return () => {
+      unregister();
+      controller.abort();
+      for (const run of runs) run.engine.stop();
+    };
+  }, [store, accountId, backgroundKey, syncSession, notices]);
+}

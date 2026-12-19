@@ -62,13 +62,10 @@ import {
   type PublicationScope,
 } from '@tidynotebook/core';
 
-import {
-  useLocalStore,
-  useRequestSync,
-  useSession,
-  useTabNoticeStream,
-  useWorkspaceRole,
-} from '../app.tsx';
+import { useLocalStore } from '../app/store.ts';
+import { useRequestSync, useTabNoticeStream } from '../app/sync.ts';
+import { useSession } from '../app/session.ts';
+import { useWorkspaceRole } from '../app/workspace.ts';
 import { useDeleteNotice } from '../features/trash/trash.tsx';
 import { deleteNotes } from '../features/editor/note-delete.ts';
 import { applyMoves } from '../features/folders/apply-moves.ts';

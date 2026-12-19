@@ -9,7 +9,9 @@ import {
 import { listWorkspaceMembers } from '@tidynotebook/api-client';
 import type { Task } from '@tidynotebook/core';
 import type { TaskDirectoryMember } from '@tidynotebook/sync';
-import { useLocalStore, useSession, useWorkspace } from '../../app.tsx';
+import { useLocalStore } from '../../app/store.ts';
+import { useSession } from '../../app/session.ts';
+import { useWorkspace } from '../../app/workspace.ts';
 import { workspaceRefreshMs } from '../../lib/workspace-refresh.ts';
 
 type Directory = ReadonlyMap<string, readonly TaskDirectoryMember[]>;

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { updatePreferences } from '@tidynotebook/api-client';
 import type { TaskListSort } from '@tidynotebook/core';
-import { useSession } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
 import type { TaskListId } from './lists.ts';
 
 export function useTaskListSort(list: TaskListId) {

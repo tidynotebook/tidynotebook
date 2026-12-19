@@ -9,7 +9,8 @@
  * the action that keeps the work. The confirmation loads only when needed.
  */
 import { lazy, Suspense, useCallback, useState, type ReactNode } from 'react';
-import { useLocalStore, useSession } from '../app.tsx';
+import { useLocalStore } from '../app/store.ts';
+import { useSession } from '../app/session.ts';
 
 const SignOutDialog = lazy(async () => ({
   default: (await import('./sign-out-dialog.tsx')).SignOutDialog,

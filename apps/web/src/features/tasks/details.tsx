@@ -35,7 +35,7 @@ import {
   SetupHint,
   reminderChannelsGuide,
 } from '../setup-hints/setup-hint.tsx';
-import { useSession } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
 import { writableRepeat } from './input.ts';
 import { taskPath } from './action-menu.tsx';
 import { taskPanelFieldId } from './task-facts.tsx';

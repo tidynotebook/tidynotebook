@@ -25,7 +25,8 @@ import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { requestPasswordReset, resetPassword } from '@tidynotebook/api-client';
 
-import { problemMessage, useSession } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
+import { useSession } from '../../app/session.ts';
 import { forgotPasswordRoute, resetTokenOf } from '../../lib/accounts.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';

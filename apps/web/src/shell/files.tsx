@@ -27,7 +27,9 @@ import type {
   LocalFileSummary,
   LocalStore,
 } from '@tidynotebook/sync';
-import { problemMessage, useLocalStore, useSession } from '../app.tsx';
+import { problemMessage } from '../app/problem-message.ts';
+import { useLocalStore } from '../app/store.ts';
+import { useSession } from '../app/session.ts';
 import { useLocalQuery } from '../local-state.ts';
 import {
   pruneEmptyFolders,

@@ -69,7 +69,9 @@ import {
   type TableMenuRequest,
 } from '@tidynotebook/editor';
 
-import { useFreshness, useSpellCheck, useTheme } from '../../app.tsx';
+import { useFreshness } from '../../app/sync.ts';
+import { useSpellCheck } from '../../app/session.ts';
+import { useTheme } from '../../app/theme.ts';
 import { ActiveNoteScope, useActiveNoteControl } from './active-note.tsx';
 import { LongNoteMetricsScope } from './long-note-metrics.tsx';
 import { downloadNote, transferFailureMessage } from '../export/export.ts';

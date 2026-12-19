@@ -7,7 +7,7 @@ import {
 import type { ReactNode } from 'react';
 import type { MenuItem } from '@tidynotebook/ui';
 
-import { problemMessage } from '../app.tsx';
+import { problemMessage } from '../app/problem-message.ts';
 
 export function workspaceInviteItems(
   invites: readonly PendingWorkspaceInvite[],

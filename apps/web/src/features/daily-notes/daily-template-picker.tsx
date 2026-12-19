@@ -24,7 +24,8 @@ import {
 import { useParams } from 'react-router';
 import type { DailyNoteSettings } from '@tidynotebook/core';
 
-import { useLocalStore, useSession } from '../../app.tsx';
+import { useLocalStore } from '../../app/store.ts';
+import { useSession } from '../../app/session.ts';
 import { useFiles } from '../../shell/files.tsx';
 import { readNoteText } from '../../shell/note-text.ts';
 import { templateChoices } from '../../lib/templates.ts';

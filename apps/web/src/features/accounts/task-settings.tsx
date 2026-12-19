@@ -10,7 +10,7 @@ import {
   Stack,
   Switch,
 } from '@tidynotebook/ui';
-import { useSession } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { SettingChoiceRow, SettingsSection } from './settings-section.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';

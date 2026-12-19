@@ -22,7 +22,7 @@ import {
   Switch,
   SectionAddAction,
 } from '@tidynotebook/ui';
-import { useSession } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
 import { relativeTime } from '../../lib/relative-time.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import {

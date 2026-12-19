@@ -114,16 +114,13 @@ import {
 } from 'react-router';
 
 import { trashPageGlyph } from '../lib/delete-label.ts';
-import {
-  SyncProvider,
-  useLocalStore,
-  useSession,
-  useSyncSession,
-  useTheme,
-  useWorkspace,
-  useWorkspaceRole,
-  useWorkspaceSync,
-} from '../app.tsx';
+import { SyncProvider } from '../app.tsx';
+import { useLocalStore } from '../app/store.ts';
+import { useSession } from '../app/session.ts';
+import { useSyncSession } from '../app/sync.ts';
+import { useTheme } from '../app/theme.ts';
+import { useWorkspace, useWorkspaceRole } from '../app/workspace.ts';
+import { useWorkspaceSync } from '../app/workspace-sync.ts';
 import { attentionTitle } from '../lib/save-status-words.ts';
 import type { CommandPalette } from './command-palette.tsx';
 import type { ShortcutsDialog } from './shortcuts.tsx';

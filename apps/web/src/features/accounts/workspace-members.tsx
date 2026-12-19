@@ -50,7 +50,9 @@ import {
   SectionAddAction,
   useValidationFocus,
 } from '@tidynotebook/ui';
-import { problemMessage, useSession, useWorkspace } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
+import { useSession } from '../../app/session.ts';
+import { useWorkspace } from '../../app/workspace.ts';
 import { normalizeEmail, workspacePresenceColor } from '@tidynotebook/core';
 import { relativeTime } from '../../lib/relative-time.ts';
 import { useNow } from '../../shell/now.ts';

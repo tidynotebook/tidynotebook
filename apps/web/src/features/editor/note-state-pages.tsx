@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { LocalStore } from '@tidynotebook/sync';
 
-import { useRequestSync } from '../../app.tsx';
+import { useRequestSync } from '../../app/sync.ts';
 import { useParkedSaves } from '../attention/attention-link.tsx';
 import { restoreNote } from '../trash/trash.tsx';
 import { displayNoteName } from '../../lib/note-name.ts';

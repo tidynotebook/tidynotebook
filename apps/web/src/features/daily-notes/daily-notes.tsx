@@ -38,7 +38,9 @@ import {
   type DailyNoteSettings,
 } from '@tidynotebook/core';
 import { isLocalStorageError } from '@tidynotebook/sync';
-import { problemMessage, useLocalStore, useSession } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
+import { useLocalStore } from '../../app/store.ts';
+import { useSession } from '../../app/session.ts';
 import { useFiles } from '../../shell/files.tsx';
 import { useMemberSettings } from '../../shell/member-settings.ts';
 import { useRoutePage } from '../../shell/route-page.ts';

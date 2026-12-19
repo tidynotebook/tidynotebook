@@ -48,7 +48,9 @@ import { deleteTheme, importTheme } from '@tidynotebook/api-client';
 
 import { actionIcon } from '../../shell/action-icons.tsx';
 import { deleteForGoodLabel, deleteGlyph } from '../../lib/delete-label.ts';
-import { problemMessage, useSession, useTheme } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
+import { useSession } from '../../app/session.ts';
+import { useTheme } from '../../app/theme.ts';
 import {
   familyAmong,
   importedThemeIdOf,

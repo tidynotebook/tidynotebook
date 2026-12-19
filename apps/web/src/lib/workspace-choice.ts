@@ -7,8 +7,8 @@
  * a normal thing to want.
  *
  * Everything here is a pure function of the answer of `listWorkspaces` and one
- * stored value, so the rules are tested without a browser. `app.tsx` owns the
- * browser storage and the state.
+ * stored value, so the rules are tested without a browser.
+ * `app/workspace-loader.ts` owns the browser storage and the state.
  */
 import type { Workspace, WorkspaceIcon } from '@tidynotebook/api-client';
 import {

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Inline } from '@tidynotebook/ui';
-import { useFreshness } from '../app.tsx';
+import { useFreshness } from '../app/sync.ts';
 import { freshnessLine, freshnessPhoneLine } from '../lib/freshness.ts';
 import { relativeTime } from '../lib/relative-time.ts';
 import { syncDotClassName } from '../lib/sync-state.ts';

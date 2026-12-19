@@ -33,7 +33,7 @@ import {
   type MailSettings,
 } from '@tidynotebook/api-client';
 
-import { problemMessage } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import {
   blankFields,

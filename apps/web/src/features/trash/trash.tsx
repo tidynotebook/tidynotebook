@@ -12,7 +12,7 @@ import {
 import { restoreFile } from '@tidynotebook/api-client';
 import { generateUUID } from '@tidynotebook/core';
 
-import { problemMessage } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
 
 /** How long a restore waits for a queued deletion to reach the server. */
 const restoreWaitMs = 15_000;

@@ -29,7 +29,8 @@ import { Link, useParams } from 'react-router';
 import type { DiffHunk } from '@tidynotebook/editor';
 import type { LocalStore, ReviewRecord } from '@tidynotebook/sync';
 
-import { useLocalStore, useSession } from '../../app.tsx';
+import { useLocalStore } from '../../app/store.ts';
+import { useSession } from '../../app/session.ts';
 import { attentionTitle } from '../attention/attention-link.tsx';
 import { requestDiff } from '../history/diff-worker.ts';
 import { InlineDiff } from '../history/inline-diff.tsx';

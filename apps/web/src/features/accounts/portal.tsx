@@ -19,7 +19,7 @@ import {
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 
-import { useSession } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
 import { portalStep } from '../../lib/portal.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { AuthFrame } from './accounts.tsx';

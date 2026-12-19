@@ -35,7 +35,7 @@ import {
   settingsValueOf,
 } from '../lib/settings-address.ts';
 import { initialOf } from '../lib/initial.ts';
-import { useSession } from '../app.tsx';
+import { useSession } from '../app/session.ts';
 import type { SettingsImportOutcome } from '../features/accounts/settings-import.tsx';
 
 /** Loads the old Settings routes, which the frame chunk owns. */

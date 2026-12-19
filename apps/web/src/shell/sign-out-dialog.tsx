@@ -10,7 +10,9 @@ import {
   DialogFooter,
   Notice,
 } from '@tidynotebook/ui';
-import { problemMessage, useLocalStore, useSession } from '../app.tsx';
+import { problemMessage } from '../app/problem-message.ts';
+import { useLocalStore } from '../app/store.ts';
+import { useSession } from '../app/session.ts';
 import {
   signOut as endSession,
   revokeSessionViaClient,

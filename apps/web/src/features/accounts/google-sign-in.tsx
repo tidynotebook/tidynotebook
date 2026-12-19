@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { signInWithProvider } from '@tidynotebook/api-client';
 import { Button, Notice, Stack } from '@tidynotebook/ui';
-import { problemMessage } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
 import { signInRoute } from '../../lib/sign-in-return.ts';
 // The mark is a file of the build and not JSX, because its colours belong to
 // Google and stay out of the theme registry. The address is of this origin,

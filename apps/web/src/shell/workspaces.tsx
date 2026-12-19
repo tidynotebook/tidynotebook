@@ -39,7 +39,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 
 import { deleteGlyph } from '../lib/delete-label.ts';
-import { useSession, useWorkspace } from '../app.tsx';
+import { useSession } from '../app/session.ts';
+import { useWorkspace } from '../app/workspace.ts';
 import {
   applicationLaunch,
   opensStartView,

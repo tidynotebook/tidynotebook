@@ -17,7 +17,7 @@ import {
   type ConnectedApp,
 } from '@tidynotebook/api-client';
 
-import { problemMessage } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
 import {
   connectedAppFacts,
   connectedAppIdentity,

@@ -29,7 +29,7 @@ import {
   type WorkspaceIcon,
 } from '@tidynotebook/core';
 import { WorkspaceMark } from './workspace-mark.tsx';
-import { problemMessage } from '../app.tsx';
+import { problemMessage } from '../app/problem-message.ts';
 import { HostedPlanUpgrade } from '../features/accounts/hosted-plan-action.tsx';
 import { problemCode, problemStatus } from '../lib/problem-text.ts';
 import { workspaceIconDraft } from '../lib/workspace-icon-draft.ts';

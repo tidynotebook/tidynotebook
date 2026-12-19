@@ -30,7 +30,7 @@ import {
 } from '@tidynotebook/api-client';
 import { apiKeyNameProblem, maxApiKeys } from '@tidynotebook/core';
 
-import { problemMessage } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
 import { apiKeyExpiryChoices, apiKeyRevokeText } from '../../lib/api-keys.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
