@@ -1,12 +1,14 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
     "types": ["node"],
     "lib": ["ES2025", "DOM"],
     "rewriteRelativeImportExtensions": false,
     "skipLibCheck": true
   },
-  "include": ["*.ts", "../dev.test.ts"],
+  "include": ["*.ts", "../dev.mjs", "../dev.test.ts"],
   "references": [
     { "path": "../../apps/server/tsconfig.build.json" },
     { "path": "../../packages/core/tsconfig.build.json" },

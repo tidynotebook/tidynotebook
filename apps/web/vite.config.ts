@@ -9,6 +9,7 @@ import {
   type Plugin,
 } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
 import {
   appIcons,
   rootIcons,
@@ -35,9 +36,11 @@ import {
 
 // The JSX transform comes from Vite's built-in esbuild support with the
 // automatic runtime, so no framework plugin is needed for the production
-// build. TypeScript package output stays in `dist`, while deployable browser
-// assets use `dist/web`. This separation lets every Vite build clean all old
-// hashed assets without deleting package declarations or compiled modules.
+// build. The React plugin runs in the development server only, where it keeps
+// the state of the page after an edit of a component. TypeScript package
+// output stays in `dist`, while deployable browser assets use `dist/web`. This
+// separation lets every Vite build clean all old hashed assets without
+// deleting package declarations or compiled modules.
 //
 // The diagram frame is built on its own and emitted as one self-contained
 // document; see `diagramFrame` below.
@@ -627,6 +630,7 @@ export default defineConfig(({ command }) => ({
     devicePalette(),
     tailwindcss(),
     themeAssets(import.meta.dirname),
+    ...(command === 'serve' ? [react()] : []),
     ...(command === 'build' ? [entryPreload()] : []),
     ...(command === 'build' ? [diagramFrame(import.meta.dirname)] : []),
     ...(command === 'build' ? [publishedPageScript(import.meta.dirname)] : []),

@@ -36,7 +36,7 @@ export async function startWebServer(
     logLevel: 'warn',
     server: {
       middlewareMode: { server: listener },
-      hmr: { server: listener },
+      ws: { server: listener },
       // The server of the application decides about other origins.
       cors: false,
       proxy: { [pattern]: { target: options.server, ws: true } },

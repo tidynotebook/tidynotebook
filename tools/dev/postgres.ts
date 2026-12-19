@@ -93,6 +93,10 @@ export async function connect(server: Server): Promise<pg.Client> {
       throw new DevError(
         `The PostgreSQL server on ${place} does not have the development role of Tidy Notebook.\nRun this command one time on this computer, then run "pnpm dev" again:\n\n  ${roleCommand(server.port)}\n`,
       );
+    if (code === '53300')
+      throw new DevError(
+        `The PostgreSQL server on ${place} has no free connection. Stop the application of another worktree with "pnpm dev stop", or raise max_connections.`,
+      );
     if (code === 'ECONNREFUSED' || code === null)
       throw new DevError(
         `No PostgreSQL server answers on ${place}.\nInstall PostgreSQL ${String(requiredMajor)} as a system package and start it. If it uses another port, set PGPORT.`,
