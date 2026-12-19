@@ -962,7 +962,6 @@ export function NoteTree({
         role="tree"
         aria-label={treeLabel}
         aria-multiselectable="true"
-        onKeyDown={onKeyDown}
       >
         {rendered.map((row) =>
           row.kind === 'empty' ? (
@@ -1017,6 +1016,7 @@ export function NoteTree({
                 focusedRow.current = element;
                 setFocusKey(row.key);
               }}
+              onKeyDown={onKeyDown}
               onLeave={(element) => {
                 if (focusedRow.current === element) focusedRow.current = null;
               }}
@@ -1126,6 +1126,7 @@ function TreeRow({
   drag,
   register,
   onFocus,
+  onKeyDown,
   onLeave,
   onPick,
   onPlainClick,
@@ -1156,6 +1157,7 @@ function TreeRow({
   /** The row took the focus, from itself or from an element inside it. */
   readonly onFocus: (element: HTMLElement) => void;
   /** The focus moved from the row to an element outside it. */
+  readonly onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => void;
   readonly onLeave: (element: HTMLElement) => void;
   /** Builds the selection when a modifier key is down, and says if it did. */
   readonly onPick: (event: ReactMouseEvent) => boolean;
@@ -1266,6 +1268,7 @@ function TreeRow({
         if (row.kind === 'note' && event.target === event.currentTarget)
           preloadNoteOnFocus(event);
       }}
+      onKeyDown={onKeyDown}
       onPointerEnter={row.kind === 'note' ? preloadNoteOnPointer : undefined}
       onBlur={(event) => {
         const next = event.relatedTarget;

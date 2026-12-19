@@ -1474,6 +1474,7 @@ function ShellFrame({
     folderToReveal,
     geometry.drawer,
     location.key,
+    menuButtonRef,
     rememberOpener,
     revealFolder,
     setSidebarView,

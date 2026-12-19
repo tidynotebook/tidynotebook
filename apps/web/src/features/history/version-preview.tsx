@@ -122,7 +122,7 @@ export default function VersionPreview({
           framePath: diagramFramePath,
         }),
     }),
-    [attachmentUrls, renderMath, path, resolved],
+    [attachmentUrls, attachmentUrlsRef, renderMath, path, resolved],
   );
   const richRef = useRef(rich);
   richRef.current = rich;

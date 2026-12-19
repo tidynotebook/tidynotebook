@@ -365,6 +365,7 @@ export function Dialog({
       {phone && !screen ? (
         <div
           data-sheet-scrim=""
+          role="presentation"
           className="absolute inset-0 bg-scrim/40 opacity-0"
           onMouseDown={onClose}
         />

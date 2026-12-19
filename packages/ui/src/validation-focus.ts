@@ -7,7 +7,7 @@ export function useValidationFocus(): (scope: HTMLElement) => void {
     if (!request?.scope.isConnected) return;
     const control = Array.from(
       request.scope.querySelectorAll<HTMLElement>(
-        'input:invalid, select:invalid, textarea:invalid, [aria-invalid="true"]',
+        'input:invalid, select:invalid, textarea:invalid, [aria-invalid="true"], [data-invalid="true"]',
       ),
     ).find(
       (element) =>

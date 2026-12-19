@@ -1,0 +1,129 @@
+{
+  "comment": "Baseline of react/exhaustive-deps. This list only shrinks: tools/check-effect-dependencies.mjs --prune removes a corrected entry.",
+  "allow": [
+    {
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has a complex expression in the dependency array."
+    },
+    {
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: account.accountPortal"
+    },
+    {
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: account.installationRole"
+    },
+    {
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: account.mcpAuthorization"
+    },
+    {
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: accountId"
+    },
+    {
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: activeAction"
+    },
+    {
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: onChoose"
+    },
+    {
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: onClose"
+    },
+    {
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: value"
+    },
+    {
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: workspaceId"
+    },
+    {
+      "file": "apps/web/src/features/accounts/installation-settings.tsx",
+      "match": "React Hook useEffect has a missing dependency: 'mail'"
+    },
+    {
+      "file": "apps/web/src/features/accounts/settings-action.tsx",
+      "match": "React Hook useLayoutEffect has a missing dependency: 'title'"
+    },
+    {
+      "file": "apps/web/src/features/editor/live-note.tsx",
+      "match": "React Hook useEffect has missing dependencies: 'account.name', and 'account'"
+    },
+    {
+      "file": "apps/web/src/features/editor/note-editor.tsx",
+      "match": "React Hook useCallback has missing dependencies: 'setStorageError', and 'bufferRef'"
+    },
+    {
+      "file": "apps/web/src/features/editor/note-editor.tsx",
+      "match": "React Hook useEffect has a missing dependency: 'holdSession'"
+    },
+    {
+      "file": "apps/web/src/features/editor/note-editor.tsx",
+      "match": "React Hook useEffect has missing dependencies: 'retryRecoveredDraft', and 'noteWork'"
+    },
+    {
+      "file": "apps/web/src/features/editor/note-editor.tsx",
+      "match": "React Hook useLayoutEffect has a missing dependency: 'showSaveFacts'"
+    },
+    {
+      "file": "apps/web/src/features/editor/note-editor.tsx",
+      "match": "React Hook useLayoutEffect has missing dependencies: 'bufferRef', 'richResolvers', 'clearImageUndo', 'inputBlockedRef', 'showSaveFacts', 'writtenSequenceRef', and 'holdSession'"
+    },
+    {
+      "file": "apps/web/src/features/editor/note-editor.tsx",
+      "match": "React Hook useMemo has missing dependencies: 'sessionRef', and 'readOnlyRef'"
+    },
+    {
+      "file": "apps/web/src/features/editor/note-editor.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: attachmentUrls"
+    },
+    {
+      "file": "apps/web/src/features/editor/note-editor.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: resolved"
+    },
+    {
+      "file": "apps/web/src/features/editor/note-word-count.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: revision"
+    },
+    {
+      "file": "apps/web/src/features/editor/outline.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: revision"
+    },
+    {
+      "file": "apps/web/src/features/history/version-preview.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: attachmentUrls"
+    },
+    {
+      "file": "apps/web/src/features/history/version-preview.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: resolved"
+    },
+    {
+      "file": "apps/web/src/features/tasks/editor.tsx",
+      "match": "React Hook useEffect contains a call to setState. Without a list of dependencies, this can lead to an infinite chain of updates."
+    },
+    {
+      "file": "apps/web/src/features/tasks/tasks-page.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: location.key"
+    },
+    {
+      "file": "apps/web/src/shell/shell.tsx",
+      "match": "React Hook useCallback has missing dependencies: 'openWorkspace.role', 'openShortcuts', 'newNote', 'daily', and 'session.account.installationRole'"
+    },
+    {
+      "file": "apps/web/src/shell/tree.tsx",
+      "match": "React Hook useCallback has a missing dependency: 'rowsInView'"
+    },
+    {
+      "file": "apps/web/src/shell/tree.tsx",
+      "match": "React Hook useLayoutEffect contains a call to setState. Without a list of dependencies, this can lead to an infinite chain of updates."
+    },
+    {
+      "file": "packages/ui/src/menu.tsx",
+      "match": "React hook useEffect depends on `back`, which changes every render"
+    }
+  ]
+}

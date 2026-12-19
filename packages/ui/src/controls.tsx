@@ -934,13 +934,12 @@ export const Field = TextField;
 export function FieldButton({
   invalid = false,
   className = '',
-  'aria-invalid': ariaInvalid,
   ...props
 }: ComponentProps<'button'> & { readonly invalid?: boolean }): ReactNode {
   return (
     <button
       {...props}
-      aria-invalid={ariaInvalid ?? (invalid || undefined)}
+      data-invalid={invalid || undefined}
       className={`${fieldClassName({ invalid })} flex cursor-pointer items-center gap-2 text-left ${className}`}
     />
   );

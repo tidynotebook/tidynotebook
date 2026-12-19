@@ -165,6 +165,7 @@ export function FormatToolbar({
       <div aria-hidden="true" className={formatToolbarInsetClassName} />
       <div
         data-note-toolbar-column=""
+        role="presentation"
         className={formatToolbarColumnClassName()}
         onPointerDown={(event): void => {
           const press = pressOf(event.target, event.pointerType);
@@ -182,6 +183,7 @@ export function FormatToolbar({
         <div
           ref={rowRef}
           role="toolbar"
+          tabIndex={-1}
           aria-label={formatToolbarLabel}
           aria-orientation="horizontal"
           className={formatToolbarClassName()}

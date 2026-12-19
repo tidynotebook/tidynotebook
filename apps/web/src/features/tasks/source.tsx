@@ -100,16 +100,18 @@ export function TaskSource({
           role="group"
           aria-label="Edit source link"
           data-dialog-escape="local"
-          onKeyDown={(event) => {
-            if (event.key !== 'Escape') return;
-            event.stopPropagation();
-            // During a composition, Escape belongs to the input method.
-            if (event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            stop();
-          }}
         >
-          <Stack gap={2}>
+          <Stack
+            gap={2}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape') return;
+              event.stopPropagation();
+              // During a composition, Escape belongs to the input method.
+              if (event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              stop();
+            }}
+          >
             <TextField
               id={id}
               inputRef={input}

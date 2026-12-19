@@ -430,16 +430,19 @@ export function useOpenFolders(workspaceId: string): OpenFoldersControl {
   }, [workspaceId]);
 
   /** Stores the open set so a reload keeps the shape of the tree. */
-  const remember = (next: ReadonlySet<string>): void => {
-    try {
-      window.localStorage.setItem(
-        `${openFoldersKey}${workspaceId}`,
-        JSON.stringify([...next]),
-      );
-    } catch {
-      // The tree still works when browser preference storage fails.
-    }
-  };
+  const remember = useCallback(
+    (next: ReadonlySet<string>): void => {
+      try {
+        window.localStorage.setItem(
+          `${openFoldersKey}${workspaceId}`,
+          JSON.stringify([...next]),
+        );
+      } catch {
+        // The tree still works when browser preference storage fails.
+      }
+    },
+    [workspaceId],
+  );
 
   const toggleFolder = useCallback(
     (path: string): void => {
@@ -451,7 +454,7 @@ export function useOpenFolders(workspaceId: string): OpenFoldersControl {
         return next;
       });
     },
-    [workspaceId],
+    [remember],
   );
 
   const openFolder = useCallback(
@@ -465,7 +468,7 @@ export function useOpenFolders(workspaceId: string): OpenFoldersControl {
         return next;
       });
     },
-    [workspaceId],
+    [remember],
   );
 
   const replaceOpenFolders = useCallback(
@@ -473,7 +476,7 @@ export function useOpenFolders(workspaceId: string): OpenFoldersControl {
       remember(next);
       setOpenFolders(next);
     },
-    [workspaceId],
+    [remember],
   );
 
   return {
