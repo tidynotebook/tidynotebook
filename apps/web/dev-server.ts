@@ -2,7 +2,11 @@
 import { once } from 'node:events';
 import { createServer as createHttpServer } from 'node:http';
 import { serverBoundaries } from '@tidynotebook/core';
-import { createServer } from 'vite';
+import {
+  createServer,
+  type EnvironmentModuleGraph,
+  type EnvironmentModuleNode,
+} from 'vite';
 
 export type WebServerOptions = {
   readonly host: string;
@@ -20,6 +24,55 @@ export type WebServerOptions = {
 export type WebServer = {
   close(): Promise<void>;
 };
+
+/** The modules that the page loads again after a change of `changed`: the
+ * module and its importers, up to the first ones that accept the change. */
+function reloadedModules(
+  changed: EnvironmentModuleNode,
+): Set<EnvironmentModuleNode> {
+  const reloaded = new Set([changed]);
+  for (const module of reloaded) {
+    if (module.isSelfAccepting) continue;
+    for (const importer of module.importers)
+      if (!importer.acceptedHmrDeps.has(module)) reloaded.add(importer);
+  }
+  return reloaded;
+}
+
+/**
+ * Vite gives a new address to each importer of a changed module, also to those
+ * above the component that accepted the change. The page keeps the old copies
+ * of those. The next edit of a component that imports one of them then loads a
+ * second copy, with React contexts that have no provider, and the page goes
+ * back to its start state. Here they keep their address.
+ */
+function keepAddressesOfKeptModules(graph: EnvironmentModuleGraph): void {
+  const invalidate = graph.invalidateModule.bind(graph);
+  let addresses: Map<EnvironmentModuleNode, number> | undefined;
+  graph.invalidateModule = (module, seen, timestamp, isHmr, soft) => {
+    if (!isHmr || timestamp === undefined) {
+      invalidate(module, seen, timestamp, isHmr, soft);
+      return;
+    }
+    // Vite calls this method again for each importer.
+    if (addresses) {
+      if (!addresses.has(module))
+        addresses.set(module, module.lastHMRTimestamp);
+      invalidate(module, seen, timestamp, isHmr, soft);
+      return;
+    }
+    const reloaded = reloadedModules(module);
+    addresses = new Map();
+    try {
+      invalidate(module, seen, timestamp, isHmr, soft);
+      for (const [importer, address] of addresses)
+        importer.lastHMRTimestamp = address;
+      for (const each of reloaded) each.lastHMRTimestamp = timestamp;
+    } finally {
+      addresses = undefined;
+    }
+  };
+}
 
 export async function startWebServer(
   options: WebServerOptions,
@@ -55,6 +108,7 @@ export async function startWebServer(
         // makes a new watcher.
         configureServer(server) {
           proxied.removeAllListeners('upgrade');
+          keepAddressesOfKeptModules(server.environments.client.moduleGraph);
           // Vite watches a file outside its root by itself, and such a watch
           // ends when an editor or git replaces the file. The watch of a
           // folder does not.
