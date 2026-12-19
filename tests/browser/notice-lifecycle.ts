@@ -25,8 +25,9 @@ import {
 } from './account-fixture.ts';
 import { migrationUrl, serverOf } from '../../tools/dev/postgres.ts';
 import { databaseOf } from '../../tools/dev/worktree.ts';
-import { origin } from './origin.ts';
+import { builtOrigin } from './origin.ts';
 
+const origin = await builtOrigin();
 const worktree = resolve('.');
 const database = migrationUrl(serverOf(process.env), databaseOf(worktree));
 const reconnecting = 'Reconnecting. Your edits are safe on this device.';
