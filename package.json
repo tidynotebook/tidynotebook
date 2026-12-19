@@ -56,8 +56,6 @@
     "@codemirror/state": "catalog:",
     "@codemirror/view": "catalog:",
     "@modelcontextprotocol/conformance": "0.1.16",
-    "@stryker-mutator/core": "10.1.1",
-    "@stryker-mutator/tap-runner": "10.1.1",
     "@tidynotebook/api-client": "workspace:*",
     "@tidynotebook/api-contract": "workspace:*",
     "@tidynotebook/core": "workspace:*",

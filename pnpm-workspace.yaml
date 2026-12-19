@@ -75,11 +75,6 @@ overrides:
   # own range.
   '@hey-api/shared>cross-spawn': 7.1.2
   '@hey-api/shared>semver': 7.8.6
-  # Stryker 10.1.1 and its client for web requests ask for vulnerable releases.
-  # These are the releases that the rest of the workspace already uses.
-  '@stryker-mutator/core>minimatch': 11.0.10
-  '@stryker-mutator/tap-runner>glob': 14.0.7
-  'typed-rest-client>qs': 6.17.1
 permissions:
   agent-browser:
     skills: false
