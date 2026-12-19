@@ -9,7 +9,7 @@
 import process from 'node:process';
 import { adoptLegacyEnvironment } from '@tidynotebook/core';
 import { processConnectionLimit } from '@tidynotebook/storage-server';
-import { createApp } from './app.ts';
+import { createApp, type AppOptions } from './app.ts';
 import { listenOperator } from './operator-listener.ts';
 import { telemetry } from './telemetry.ts';
 import {
@@ -91,8 +91,15 @@ function reportStart(
   );
 }
 
-/** Starts the HTTP server and gives the stop signals to the drain. */
-export async function main(): Promise<void> {
+/**
+ * Starts the HTTP server and gives the stop signals to the drain.
+ *
+ * `options` is the part of the composition that the caller decides. The
+ * development server passes it, because Vite serves the web application there.
+ */
+export async function main(
+  options: Pick<AppOptions, 'webDist'> = {},
+): Promise<void> {
   adoptLegacyEnvironment(process.env, (line) => process.stderr.write(line));
   let config;
   let legalTexts;
@@ -120,7 +127,7 @@ export async function main(): Promise<void> {
 
   let app;
   try {
-    app = await createApp(config, { lifecycle, legalTexts });
+    app = await createApp(config, { ...options, lifecycle, legalTexts });
   } catch (error) {
     // The composition finds some configuration errors itself, such as the
     // start check of the registration policy (record 0206), and each one

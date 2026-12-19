@@ -6,22 +6,22 @@ Follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) in project spaces.
 ## Setup
 
 Use the Node and pnpm versions in `package.json`.
-Install Docker with Compose, Bash, and jq.
+Install PostgreSQL 18 as a system package.
 Create a git worktree for your branch, then install dependencies there:
 
 ```sh
 pnpm install --frozen-lockfile
 ```
 
-For a disposable local application, run `tools/local/application.sh start`.
-Run `tools/local/application.sh bootstrap EMAIL` to create the first account.
-Use `tools/local/application.sh stop` to remove that deployment and its volumes.
+Run `pnpm dev` for the application of the worktree. `pnpm dev --help` states
+what it does.
 For visible changes, check the application at phone and desktop widths.
 Unit tests sit beside the code. `pnpm verify` runs every check and the unit
 tests. The performance scripts (`pnpm perf:*`) use the services in
 `compose.test.yaml`: `pnpm test:services` starts them, waits for their health
-checks, and runs the test-profile migration. Externally managed test services
-on the same ports are not used. Stop them first.
+checks, and runs the test-profile migration. They need Docker with Compose.
+Externally managed test services on the same ports are not used. Stop them
+first.
 For a focused unit test, run `pnpm test:unit path/to/file.test.ts`. The tests
 run the source, so they need no build. Run `pnpm contract:lint` and
 `pnpm generated:check` for API changes.

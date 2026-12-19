@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { origin } from './origin.ts';
 
 const session = process.env.BROWSER_TEST_SESSION;
 const workspace = process.env.SETTINGS_WORKSPACE_ID;
@@ -7,7 +8,6 @@ assert.ok(
   session && workspace,
   'Set BROWSER_TEST_SESSION and SETTINGS_WORKSPACE_ID.',
 );
-const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 
 function browser(...args: string[]): string {
   return execFileSync(

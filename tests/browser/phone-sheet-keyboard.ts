@@ -10,6 +10,7 @@ import {
   type Page,
   screenshotDirectory,
 } from './browser.ts';
+import { origin } from './origin.ts';
 
 const loaded: unknown = await import(
   process.env.PLAYWRIGHT_MODULE
@@ -17,7 +18,7 @@ const loaded: unknown = await import(
     : 'playwright-core'
 );
 assert.ok(hasChromium(loaded));
-const base = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
+const base = origin;
 const statePath =
   process.env.BROWSER_TEST_STATE ?? '.local-app/review-session.json';
 const fixture: unknown = JSON.parse(

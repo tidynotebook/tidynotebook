@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { screenshotDirectory, hasChromium, type Page } from './browser.ts';
+import { origin } from './origin.ts';
 
 const loaded: unknown = await import(
   process.env.PLAYWRIGHT_MODULE
@@ -20,7 +21,6 @@ assert.ok(
   otherPath?.startsWith('/w/'),
   'Set OUTLINE_OTHER_PATH to a second disposable note.',
 );
-const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const output = screenshotDirectory;
 mkdirSync(output, { recursive: true });
 const source = Array.from(

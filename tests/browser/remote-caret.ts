@@ -15,8 +15,8 @@ import {
   clearCollaborationFixtures,
   collaborationFixture,
 } from './collaboration-fixture.ts';
+import { origin } from './origin.ts';
 
-const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const output = resolve(screenshotDirectory);
 const marker = '- [ ] ';
 const lines = [

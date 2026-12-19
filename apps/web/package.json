@@ -14,8 +14,7 @@
   "scripts": {
     "typecheck": "tsc -b tsconfig.build.json && tsc -p tsconfig.json",
     "build": "tsc -b tsconfig.build.json && vite build && node ../../tools/precompress-assets.mjs dist/web",
-    "test:unit": "node ../../tools/run-tests.mjs unit .",
-    "dev": "node --conditions=source --import=../../tools/tsx-hook.mjs node_modules/vite/bin/vite.js --configLoader native"
+    "test:unit": "node ../../tools/run-tests.mjs unit ."
   },
   "dependencies": {
     "@tidynotebook/api-client": "workspace:*",

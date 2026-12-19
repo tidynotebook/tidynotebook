@@ -158,12 +158,36 @@ export async function readMigrationSecret(
   return value;
 }
 
+/**
+ * The passwords of the database roles that `pnpm dev` uses.
+ *
+ * They are in a public repository, so they protect nothing. The deploy
+ * profile refuses each one, and the server accepts them only on an
+ * installation that no other computer can reach. `tools/dev/role.sql` holds
+ * the first one again, because psql reads that file alone.
+ */
+export const developmentPasswords = {
+  migration: 'notesapp_migrate_development',
+  runtime: 'notesapp_app_development',
+  identity: 'notesapp_auth_development',
+} as const;
+
+/**
+ * Whether a password or a connection URL holds a development password.
+ *
+ * It searches the text, because a connection URL can carry a password in more
+ * than one place and need not be a URL that the platform parses.
+ */
+export function holdsDevelopmentPassword(value: string): boolean {
+  return Object.values(developmentPasswords).some((one) => value.includes(one));
+}
+
 /** Reads the three secrets of the deploy profile. */
 export async function readDeploySecrets(
   environment: Readonly<Record<string, string | undefined>>,
   read: (path: string) => Promise<string>,
 ): Promise<DeploySecrets> {
-  return {
+  const secrets = {
     databaseUrl: await readMigrationSecret(
       environment,
       'TIDYNOTEBOOK_MIGRATION_DATABASE_URL',
@@ -180,6 +204,11 @@ export async function readDeploySecrets(
       read,
     ),
   };
+  if (Object.values(secrets).some(holdsDevelopmentPassword))
+    throw new Error(
+      'Tidy Notebook: the deploy profile refuses the public development passwords. Set passwords of your own.',
+    );
+  return secrets;
 }
 
 /** Replaces the database name of a connection URL. */

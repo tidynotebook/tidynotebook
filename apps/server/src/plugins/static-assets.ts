@@ -30,6 +30,7 @@ import { createReadStream, readdirSync, readFileSync, statSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import { basename, join } from 'node:path';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
+import { serverBoundaries } from '@tidynotebook/core';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { StartRefusal } from '../config.ts';
 import {
@@ -95,24 +96,6 @@ export function servesApplicationShell(path: string): boolean {
   const lastSegment = path.slice(path.lastIndexOf('/') + 1);
   return !/\.[A-Za-z0-9]+$/.test(lastSegment);
 }
-
-/**
- * The first segment of every address that the server answers by itself.
- *
- * One list, because one rule reads it: an address under one of these names is
- * never a file of the build and never a page of the router on the device, so
- * the built assets answer none of them. For example, decision 0047 gives a
- * published link one document and one refusal. A reader that opens a mangled
- * address must read that document or that refusal, because the application
- * asks a person with no account to sign in.
- */
-const serverBoundaries = [
-  '/api',
-  '/health',
-  '/.well-known',
-  '/published',
-  '/mcp',
-] as const;
 
 /**
  * Whether the built browser assets answer this address at all.

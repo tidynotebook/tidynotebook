@@ -54,7 +54,10 @@ import {
 } from '@tidynotebook/core';
 import { Buffer } from 'node:buffer';
 import { readFile } from 'node:fs/promises';
-import type { ObjectStoreSettings } from '@tidynotebook/storage-server';
+import {
+  holdsDevelopmentPassword,
+  type ObjectStoreSettings,
+} from '@tidynotebook/storage-server';
 import {
   readOrigin,
   withMcpOrigin,
@@ -958,6 +961,37 @@ function hostedWriterIdentifier(value: string | undefined): string | null {
     : null;
 }
 
+/** Whether a host name always means the computer that reads it. */
+function isThisComputer(host: string): boolean {
+  return (
+    ['127.0.0.1', '::1', 'localhost'].includes(host) ||
+    host.endsWith('.localhost')
+  );
+}
+
+/**
+ * Refuses a public development password on an installation that another
+ * computer can reach.
+ *
+ * The addresses decide, and no setting does, so an environment that came from
+ * a development computer cannot switch the rule off. `hosts` are the listening
+ * address and every served host name.
+ */
+function developmentPasswordIssues(
+  raw: RawConfig,
+  hosts: readonly string[],
+): string[] {
+  if (hosts.every(isThisComputer)) return [];
+  return (
+    ['TIDYNOTEBOOK_DATABASE_URL', 'TIDYNOTEBOOK_AUTH_DATABASE_URL'] as const
+  )
+    .filter((name) => holdsDevelopmentPassword(raw[name]))
+    .map(
+      (name) =>
+        `${name}: this password is public and belongs to local development. Set a password of your own.`,
+    );
+}
+
 /**
  * Reads and validates the configuration. The error names each rejected
  * variable and never repeats its value, so a log cannot leak a secret.
@@ -1099,6 +1133,13 @@ export function loadServerConfig(
     partial.push(
       'TIDYNOTEBOOK_AUTH_DATABASE_URL: the identity connection must use its own role, not the runtime role.',
     );
+  partial.push(
+    ...developmentPasswordIssues(raw, [
+      listen.host,
+      ...served.origins.map((entry) => new URL(entry.origin).hostname),
+      ...(mcpOrigin === null ? [] : [new URL(mcpOrigin).hostname]),
+    ]),
+  );
   if (partial.length > 0) throw new ConfigError(partial);
   const accountPortal = readAccountPortal(raw.TIDYNOTEBOOK_ACCOUNT_PORTAL_URL);
   const notifications = readNotificationSettings(raw);

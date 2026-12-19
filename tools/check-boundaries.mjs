@@ -164,6 +164,7 @@ const assetFiles = new Set([
 // and the declaration build excludes it for the same reason.
 const buildFiles = new Set([
   'apps/web/vite.config.ts',
+  'apps/web/dev-server.ts',
   'apps/web/src/pwa/precache.ts',
   'apps/web/src/debug-ids.ts',
 ]);

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { hasChromium } from './browser.ts';
+import { origin } from './origin.ts';
 const loaded: unknown = await import(
   process.env.PLAYWRIGHT_MODULE
     ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href
     : 'playwright-core'
 );
 assert.ok(hasChromium(loaded));
-const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const browser = await loaded.chromium.launch();
 try {
   for (const colorScheme of ['light', 'dark'] as const)

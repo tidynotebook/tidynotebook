@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { origin } from './origin.ts';
 
-const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const state = process.env.BROWSER_TEST_STATE;
 const note = process.env.TABLET_NOTE_PATH;
 const output = process.env.TABLET_LAYOUT_OUTPUT;

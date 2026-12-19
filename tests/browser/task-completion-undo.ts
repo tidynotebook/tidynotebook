@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { origin } from './origin.ts';
 
 const { BROWSER_TEST_SESSION: session, TASK_WORKSPACE_ID: workspace } =
   process.env;
@@ -8,7 +9,6 @@ assert.ok(
   session && workspace,
   'Set BROWSER_TEST_SESSION and TASK_WORKSPACE_ID.',
 );
-const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const inbox = new URL(`/w/${workspace}/tasks/inbox`, origin).href;
 const suffix = randomUUID().slice(0, 8);
 const first = `Review the draft with the design team and confirm all drawing changes for the next project meeting ${suffix}`;

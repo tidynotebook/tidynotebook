@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { parseMarkdown } from '@tidynotebook/markdown';
 import { pathToFileURL } from 'node:url';
 import { screenshotDirectory, hasChromium, isRecord } from './browser.ts';
+import { origin } from './origin.ts';
 
 const loaded: unknown = await import(
   process.env.PLAYWRIGHT_MODULE
@@ -39,7 +40,6 @@ type TextNode = {
 const textOf = (node: TextNode): string =>
   node.value ?? node.children?.map(textOf).join('') ?? '';
 const cellRows = sourceTable.children.map((row) => row.children.map(textOf));
-const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 mkdirSync(screenshotDirectory, { recursive: true });
 const browser = await loaded.chromium.launch();
 try {

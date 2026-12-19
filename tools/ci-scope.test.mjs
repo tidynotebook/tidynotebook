@@ -51,7 +51,6 @@ await test('only image infrastructure selects image smoke', () => {
     'pnpm-lock.yaml',
     'patches/example.patch',
     'docker-compose.yml',
-    'compose.local.yaml',
   ])
     assert.equal(classifyImpact([path]).image, true, path);
   for (const path of [

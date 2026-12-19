@@ -13,13 +13,13 @@ import {
   clearCollaborationFixtures,
   collaborationFixture,
 } from './collaboration-fixture.ts';
+import { origin } from './origin.ts';
 
 async function runCollaborationActions(): Promise<void> {
   const variants = (process.env.TOUCH_WIDTHS ?? '1440,390,320')
     .split(',')
     .map(Number);
   const themes = process.env.TOUCH_SCHEMES?.split(',') ?? ['light', 'dark'];
-  const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
   const loaded: unknown = await import(
     process.env.PLAYWRIGHT_MODULE
       ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href

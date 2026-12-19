@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["ES2025", "DOM"],
+    "rewriteRelativeImportExtensions": false,
+    "skipLibCheck": true
+  },
+  "include": ["*.ts", "../dev.test.ts"],
+  "references": [
+    { "path": "../../apps/server/tsconfig.build.json" },
+    { "path": "../../packages/core/tsconfig.build.json" },
+    { "path": "../../packages/storage-server/tsconfig.build.json" }
+  ]
+}
