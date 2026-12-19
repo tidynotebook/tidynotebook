@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-// Generated runtime imports name build files, so test this owned build entry.
 import {
   createIngestTransport,
   flushWhenHidden,

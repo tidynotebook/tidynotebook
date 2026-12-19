@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import type { TaskCompletionList } from '@tidynotebook/api-client';
+import { origin } from './origin.ts';
 
 const session = process.env.BROWSER_TEST_SESSION;
 const workspaceId = process.env.TASK_WORKSPACE_ID;
@@ -9,7 +10,6 @@ assert.ok(
   session && workspaceId,
   'Set BROWSER_TEST_SESSION and TASK_WORKSPACE_ID.',
 );
-const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const tasksPath = '/w/' + workspaceId + '/tasks/';
 const endpoint = '/api/workspaces/' + workspaceId + '/tasks/completions';
 const author = randomUUID();

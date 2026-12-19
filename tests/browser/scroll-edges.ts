@@ -5,6 +5,7 @@ import { resolve, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
 import { hasChromium, isRecord, type Page } from './browser.ts';
+import { origin } from './origin.ts';
 const loaded: unknown = await import(
   process.env.PLAYWRIGHT_MODULE
     ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href
@@ -18,7 +19,7 @@ const fixture: unknown = JSON.parse(
   ),
 );
 assert.ok(isRecord(fixture) && typeof fixture.workspaceId === 'string');
-const base = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000',
+const base = origin,
   out = process.env.S2_SCREENSHOTS ?? '/tmp/review517/s2';
 mkdirSync(out, { recursive: true });
 const b = await loaded.chromium.launch(),

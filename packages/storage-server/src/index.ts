@@ -146,6 +146,8 @@ export {
 export {
   assertProfileDatabase,
   databaseName,
+  developmentPasswords,
+  holdsDevelopmentPassword,
   isTestDatabaseName,
   migrationVariables,
   parseProfile,

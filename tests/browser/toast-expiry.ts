@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { origin } from './origin.ts';
 
 const { BROWSER_TEST_SESSION: session, TOAST_NOTE_PATH: notePath } =
   process.env;
 assert.ok(session && notePath, 'Set BROWSER_TEST_SESSION and TOAST_NOTE_PATH.');
-const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const editor = 'main .cm-content';
 const close = '[data-toast-layer] button[aria-label="Close this notice"]';
 const search = 'input[aria-controls="command-palette-list"]';

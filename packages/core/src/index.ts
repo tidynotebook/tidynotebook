@@ -18,6 +18,7 @@ export {
   productNameUnbroken,
   productShortName,
 } from './product.ts';
+export { serverBoundaries } from './server-paths.ts';
 export {
   adoptLegacyEnvironment,
   adoptLegacyEnvironmentNames,

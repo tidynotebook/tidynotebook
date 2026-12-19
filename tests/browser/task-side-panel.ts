@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { origin } from './origin.ts';
 
 const session = process.env.BROWSER_TEST_SESSION;
 const workspace = process.env.TASK_WORKSPACE_ID;
@@ -8,7 +9,6 @@ assert.ok(
   session && workspace,
   'Set BROWSER_TEST_SESSION and TASK_WORKSPACE_ID.',
 );
-const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const run = randomUUID().slice(0, 6);
 const titles: [string, string, string] = [
   'Plan the trip ' + run,

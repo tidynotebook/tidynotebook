@@ -1,7 +1,6 @@
 /** The closed OAuth exception to problem normalization (0226). */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-// Generated runtime imports name build files, so test this owned build entry.
 import { normalizeProtocolError } from './configure.ts';
 
 function record(value: unknown): Record<string, unknown> {

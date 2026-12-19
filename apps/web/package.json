@@ -14,8 +14,7 @@
   "scripts": {
     "typecheck": "tsc -b tsconfig.build.json && tsc -p tsconfig.json",
     "build": "tsc -b tsconfig.build.json && vite build && node ../../tools/precompress-assets.mjs dist/web",
-    "test:unit": "node ../../tools/run-tests.mjs unit .",
-    "dev": "node --conditions=source --import=../../tools/tsx-hook.mjs node_modules/vite/bin/vite.js --configLoader native"
+    "test:unit": "node ../../tools/run-tests.mjs unit ."
   },
   "dependencies": {
     "@tidynotebook/api-client": "workspace:*",
@@ -38,6 +37,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "6.3.1",
     "fake-indexeddb": "6.2.9",
     "tailwindcss": "4.3.5",
     "type-fest": "6.0.3",

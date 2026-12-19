@@ -22,8 +22,8 @@ import {
   shortFormulaLine,
   shortMathStaysOnOneLine,
 } from './inline-math-cases.ts';
+import { origin } from './origin.ts';
 
-const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const output = process.env.PUBLISHED_OVERFLOW_OUTPUT;
 const session = `published-overflow-${process.pid}`;
 const token = 'LongUnbrokenExample'.repeat(10);

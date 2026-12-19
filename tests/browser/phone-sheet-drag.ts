@@ -9,6 +9,7 @@ import {
   hasChromium,
   isRecord,
 } from './browser.ts';
+import { origin } from './origin.ts';
 const loaded: unknown = await import(
   process.env.PLAYWRIGHT_MODULE
     ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href
@@ -22,7 +23,7 @@ const fixture: unknown = JSON.parse(
   ),
 );
 assert.ok(isRecord(fixture) && typeof fixture.workspaceId === 'string');
-const home = `${process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000'}/w/${fixture.workspaceId}`;
+const home = `${origin}/w/${fixture.workspaceId}`;
 const browser = await loaded.chromium.launch();
 const results: string[] = [];
 try {

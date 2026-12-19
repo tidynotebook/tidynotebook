@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
   configureClient,
@@ -22,10 +23,12 @@ import {
   password,
   signIn as signInFixture,
 } from './account-fixture.ts';
+import { migrationUrl, serverOf } from '../../tools/dev/postgres.ts';
+import { databaseOf } from '../../tools/dev/worktree.ts';
+import { origin } from './origin.ts';
 
-const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
-const postgres =
-  process.env.NOTICE_TEST_POSTGRES_CONTAINER ?? 'tidynotebook-local-postgres-1';
+const worktree = resolve('.');
+const database = migrationUrl(serverOf(process.env), databaseOf(worktree));
 const reconnecting = 'Reconnecting. Your edits are safe on this device.';
 const testSessions: { origin: string; cookie: string }[] = [];
 
@@ -37,21 +40,10 @@ function reservations(): Map<string, string> {
     join auth_user u on u.id = i.auth_user_id
     where u.email = 'owner@example.com' and r.expires_at > clock_timestamp()
   `;
-  const rows = execFileSync(
-    'docker',
-    [
-      'exec',
-      postgres,
-      'psql',
-      '-U',
-      'postgres',
-      '-d',
-      'notesapp',
-      '-Atqc',
-      sql,
-    ],
-    { encoding: 'utf8', timeout: 5_000 },
-  ).trim();
+  const rows = execFileSync('psql', [database, '-Atqc', sql], {
+    encoding: 'utf8',
+    timeout: 5_000,
+  }).trim();
   return new Map(
     rows === ''
       ? []

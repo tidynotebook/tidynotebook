@@ -5,7 +5,12 @@
     "lib": ["ES2024", "DOM"],
     "types": ["node", "vite/client"]
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "vite*.config.ts"],
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "vite*.config.ts",
+    "dev-server.ts"
+  ],
   "references": [
     { "path": "../../packages/api-client/tsconfig.build.json" },
     { "path": "../../packages/core/tsconfig.build.json" },

@@ -7,6 +7,7 @@ import {
   clearCollaborationFixtures,
   collaborationFixture,
 } from './collaboration-fixture.ts';
+import { origin } from './origin.ts';
 
 const loaded: unknown = await import(
   process.env.PLAYWRIGHT_MODULE
@@ -14,7 +15,6 @@ const loaded: unknown = await import(
     : 'playwright-core'
 );
 assert.ok(hasChromium(loaded));
-const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const runId = randomUUID().slice(0, 6);
 const output = '.local-app/collaboration-screenshots';
 mkdirSync(output, { recursive: true });

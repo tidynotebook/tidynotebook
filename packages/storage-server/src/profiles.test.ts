@@ -7,6 +7,7 @@ import {
   migrationSecrets,
   migrationVariables,
   parseProfile,
+  developmentPasswords,
   readDeploySecrets,
   readMigrationSecret,
   withCredentials,
@@ -196,6 +197,25 @@ await test('migration secrets: both forms, no form, and a bad file stop the comm
         `${name} ${JSON.stringify(environment)}`,
       );
   }
+});
+
+await test('migration secrets: the deploy profile refuses each development password', async () => {
+  const own = {
+    TIDYNOTEBOOK_MIGRATION_DATABASE_URL: 'postgres://migrate:own@db/notesapp',
+    TIDYNOTEBOOK_RUNTIME_PASSWORD: 'runtime-password',
+    TIDYNOTEBOOK_AUTH_PASSWORD: 'identity-password',
+  };
+  for (const change of [
+    {
+      TIDYNOTEBOOK_MIGRATION_DATABASE_URL: `postgres://migrate:${developmentPasswords.migration}@db/notesapp`,
+    },
+    { TIDYNOTEBOOK_RUNTIME_PASSWORD: developmentPasswords.runtime },
+    { TIDYNOTEBOOK_AUTH_PASSWORD: developmentPasswords.identity },
+  ])
+    await assert.rejects(
+      readDeploySecrets({ ...own, ...change }, filesOf({})),
+      /refuses the public development passwords/,
+    );
 });
 
 await test('migration secrets: the deploy profile reads the names of the image', async () => {

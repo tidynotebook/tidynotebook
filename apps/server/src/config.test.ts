@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { importPartBytes, maxArchiveBytes } from '@tidynotebook/core';
+import { developmentPasswords } from '@tidynotebook/storage-server';
 import {
   ConfigError,
   loadLegalTexts,
@@ -164,6 +165,34 @@ await test('a named analytics sink that is not complete stops startup', () => {
       policy: { minPriority: 'p2', disabledEvents: [] },
     },
   );
+});
+
+await test('a development password stops an installation that others can reach', () => {
+  const local = {
+    TIDYNOTEBOOK_ORIGIN: 'http://fix-ui.localhost:7200',
+    TIDYNOTEBOOK_HOST: '127.0.0.1',
+    TIDYNOTEBOOK_PORT: '7201',
+    TIDYNOTEBOOK_DATABASE_URL: `postgres://notesapp_app:${developmentPasswords.runtime}@127.0.0.1:5432/notesapp_dev_fix_ui`,
+  };
+  assert.equal(
+    loadServerConfig(environment(local)).origin,
+    local.TIDYNOTEBOOK_ORIGIN,
+  );
+  for (const change of [
+    { TIDYNOTEBOOK_ORIGIN: 'https://notes.example.com' },
+    { TIDYNOTEBOOK_HOST: '0.0.0.0' },
+    { TIDYNOTEBOOK_ADDITIONAL_ORIGINS: 'http://notes.example.com' },
+  ])
+    assert.throws(
+      () => loadServerConfig(environment({ ...local, ...change })),
+      (error) =>
+        error instanceof ConfigError &&
+        error.issues.some((issue) =>
+          issue.startsWith(
+            'TIDYNOTEBOOK_DATABASE_URL: this password is public',
+          ),
+        ),
+    );
 });
 
 await test('the identity connection must use its own role', () => {

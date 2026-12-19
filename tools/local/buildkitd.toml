@@ -1,4 +1,0 @@
-[worker.oci]
-  gc = true
-  maxUsedSpace = "10GB"
-  minFreeSpace = "20GB"
