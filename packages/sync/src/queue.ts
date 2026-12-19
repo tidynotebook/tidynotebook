@@ -794,16 +794,63 @@ export async function pushQueue(
   if (work.length === 0) return 'done';
   const head = work[0];
   if (head === undefined) return 'done';
-  if (head.state === 'sending')
-    return submitSingle(local, accountId, workspaceId, net, ctx, pull, head);
-  const batch = takeBatchable(work);
+  const batch =
+    head.state === 'sending'
+      ? await sentRun(net, workspaceId, work, head)
+      : takeBatchable(work);
   if (batch.length <= 1)
     return submitSingle(local, accountId, workspaceId, net, ctx, pull, head);
   return submitBatch(local, accountId, workspaceId, net, ctx, pull, batch);
 }
 
+/** The one body that carries a run of entries, under the first identity. */
+function batchBody(
+  workspaceId: string,
+  first: QueueEntry,
+  batch: readonly QueueEntry[],
+): ChangesetInput {
+  const expectedHeads: Record<string, string | null> = {};
+  for (const entry of batch) {
+    for (const [fileId, head] of Object.entries(entry.input.expectedHeads)) {
+      if (!(fileId in expectedHeads)) expectedHeads[fileId] = head;
+    }
+  }
+  return {
+    workspaceId,
+    mutationId: first.input.mutationId,
+    deviceId: first.input.deviceId,
+    expectedHeads,
+    revisions: batch.flatMap((entry) => entry.input.revisions),
+  };
+}
+
 /**
- * Submits the leading pending run as one atomic changeset.
+ * The run of entries that the frozen digest of a sent entry covers.
+ *
+ * Only the first entry of a batch records that it was sent. The server can
+ * hold the whole batch after a lost answer, and it refuses another body under
+ * the same identity, so the retry must carry the same entries. They are the
+ * entries that follow the sent one, and the digest shows how many. A digest
+ * that names no such run belongs to the entry alone.
+ */
+async function sentRun(
+  net: QueueNetwork,
+  workspaceId: string,
+  work: readonly QueueEntry[],
+  head: QueueEntry,
+): Promise<readonly QueueEntry[]> {
+  if (head.digest === null) return [head];
+  const run = takeBatchable([{ ...head, state: 'pending' }, ...work.slice(1)]);
+  for (let length = 1; length <= run.length; length += 1) {
+    const sent = run.slice(0, length);
+    const digest = await net.prepareCommit(batchBody(workspaceId, head, sent));
+    if (digest === head.digest) return sent;
+  }
+  return [head];
+}
+
+/**
+ * Submits a run of entries as one atomic changeset.
  *
  * The combined body travels under the first mutation identity with the
  * first entry's preconditions per file, and the revisions stay in parent
@@ -823,19 +870,7 @@ async function submitBatch(
 ): Promise<PushOutcome> {
   const first = batch[0];
   if (first === undefined) return 'done';
-  const expectedHeads: Record<string, string | null> = {};
-  for (const entry of batch) {
-    for (const [fileId, head] of Object.entries(entry.input.expectedHeads)) {
-      if (!(fileId in expectedHeads)) expectedHeads[fileId] = head;
-    }
-  }
-  const body: ChangesetInput = {
-    workspaceId,
-    mutationId: first.input.mutationId,
-    deviceId: first.input.deviceId,
-    expectedHeads,
-    revisions: batch.flatMap((entry) => entry.input.revisions),
-  };
+  const body = batchBody(workspaceId, first, batch);
   const digest = await net.prepareCommit(body);
   await local.markSending(accountId, first.input.mutationId, digest);
   const outcome = await sendWithRetry(ctx, (signal) =>
