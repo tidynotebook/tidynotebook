@@ -2,10 +2,25 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   diagnosticImage,
+  githubRepository,
   publicationImage,
   registryImage,
   releaseImage,
 } from './release-registry.mjs';
+
+await test('the repository comes from an HTTPS or an SSH remote', () => {
+  for (const url of [
+    'https://github.com/tidynotebook/tidynotebook.git',
+    'https://github.com/tidynotebook/tidynotebook',
+    'git@github.com:tidynotebook/tidynotebook.git',
+    'ssh://git@github.com/tidynotebook/tidynotebook.git',
+  ])
+    assert.equal(githubRepository(url), 'tidynotebook/tidynotebook');
+  assert.throws(
+    () => githubRepository('https://gitlab.com/a/b.git'),
+    /not a GitHub/,
+  );
+});
 
 await test('future image uses the full repository name', () => {
   assert.equal(

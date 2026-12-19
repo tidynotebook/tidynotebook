@@ -1,5 +1,19 @@
 /** Image policy for future publication and fixed release readback. */
-import { githubRepository } from './pr-screenshots.mjs';
+
+/**
+ * The owner and the name of a GitHub repository from a remote address.
+ *
+ * @param {string} url
+ */
+export function githubRepository(url) {
+  const match =
+    /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(
+      url.trim(),
+    );
+  if (match === null)
+    throw new Error(`The remote "${url}" is not a GitHub repository.`);
+  return `${match[1]}/${match[2]}`;
+}
 
 /** @param {string} origin */
 export function releaseImage(origin) {
