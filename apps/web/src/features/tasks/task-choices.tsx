@@ -12,25 +12,10 @@ import {
   ChoiceRow,
   Picker,
 } from '@tidynotebook/ui';
-import {
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { TaskAvatar } from './task-avatar.tsx';
 import { taskMemberName } from '../../lib/task-member-name.ts';
-
-export function moveTaskChoiceFocus(event: KeyboardEvent, list: HTMLElement) {
-  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-  const rows = [...list.querySelectorAll<HTMLButtonElement>('[data-menu-row]')];
-  if (!rows.length) return;
-  event.preventDefault();
-  const index = rows.findIndex((item) => item === event.target);
-  const next = event.key === 'ArrowDown' ? index + 1 : Math.max(0, index) - 1;
-  rows[(next + rows.length) % rows.length]?.focus();
-}
+import { moveTaskChoiceFocus } from './task-choice-focus.ts';
 
 export function AssigneeMemberRow({
   member,

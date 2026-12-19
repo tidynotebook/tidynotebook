@@ -21,7 +21,7 @@ import {
 } from '@tidynotebook/ui';
 import { useLayoutEffect, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
-import { useSession } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
 import { formatBytes } from '../../lib/accounts.ts';
 import {
   billingDate,
@@ -31,10 +31,8 @@ import {
   proPlanAction,
 } from '../../lib/hosted-plan.ts';
 import { monthEndText, monthNotices } from '../../lib/monthly-limits.ts';
-import {
-  HostedPlanActionButton,
-  useHostedPlan,
-} from './hosted-plan-action.tsx';
+import { HostedPlanActionButton } from './hosted-plan-action.tsx';
+import { useHostedPlan } from './use-hosted-plan.ts';
 
 function planStatus(plan: HostedPlan): string {
   switch (plan.state) {

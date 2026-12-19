@@ -22,7 +22,7 @@ import {
   Switch,
   SectionAddAction,
 } from '@tidynotebook/ui';
-import { useSession } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
 import { relativeTime } from '../../lib/relative-time.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import {
@@ -38,10 +38,8 @@ import {
   startChannelRead,
 } from '../../pwa/channel-attention.ts';
 import { notificationService, notificationServices } from '@tidynotebook/core';
-import {
-  ServiceChannelSettings,
-  serviceTestSent,
-} from './service-channel-settings.tsx';
+import { ServiceChannelSettings } from './service-channel-settings.tsx';
+import { serviceTestSent } from './service-test-sent.ts';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { SettingMessage, SettingsSection } from './settings-section.tsx';
 import { track } from '../../lib/product-analytics.ts';

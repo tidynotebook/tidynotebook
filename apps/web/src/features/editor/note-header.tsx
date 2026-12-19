@@ -25,11 +25,7 @@ import {
 import { noteNameInputPolicy } from '../../lib/note-name-input.ts';
 import { noteNameKey } from '../../lib/note-name-commit.ts';
 import { HeaderLeaf } from '../../shell/header-slot.tsx';
-
-/** The id of the message that states why a name cannot be kept. */
-export function noteNameErrorId(fileId: string): string {
-  return `notes-path-error-${fileId}`;
-}
+import { noteNameErrorId } from './note-name-error.ts';
 
 /** The editable name of one open note. */
 export function NoteHeader({

@@ -19,29 +19,9 @@ import {
  * (decision 0137). Settings and Accounts both take this one layout, because
  * Accounts is a part of Settings (record 0138).
  */
-import {
-  Children,
-  createContext,
-  useContext,
-  useSyncExternalStore,
-  type ReactNode,
-  type Ref,
-} from 'react';
-
-const phoneQuery = '(pointer: coarse) and (max-width: 1023px)';
-function subscribePhone(change: () => void): () => void {
-  const query = window.matchMedia(phoneQuery);
-  query.addEventListener('change', change);
-  return () => query.removeEventListener('change', change);
-}
-/** One phone layout boundary for every Settings row. */
-export function usePhoneSettings(): boolean {
-  return useSyncExternalStore(
-    subscribePhone,
-    () => window.matchMedia(phoneQuery).matches,
-    () => false,
-  );
-}
+import { Children, useContext, type ReactNode, type Ref } from 'react';
+import { usePhoneSettings } from './use-phone-settings.ts';
+import { SettingsTopicContext } from './settings-topic-context.ts';
 
 /** A whole action row on phone, with the existing flat action on desktop. */
 export function SettingActionRow({
@@ -93,18 +73,6 @@ export function SettingActionRow({
     />
   );
 }
-
-/**
- * The sections inside the Settings modal (issue 517, item 8).
- *
- * The page names its topic and one short scope line, so a section in it
- * shows no long paragraph: only a small group label, when the page has more
- * than one section, above compact rows.
- */
-export const SettingsTopicContext = createContext<{
-  readonly hiddenTitles: readonly string[];
-  readonly helpSection: string | null;
-} | null>(null);
 
 /** One section: its name and sentence, then its controls. */
 export function SettingsSection({

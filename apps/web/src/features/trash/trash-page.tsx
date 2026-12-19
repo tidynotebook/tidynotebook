@@ -53,13 +53,11 @@ import { generateUUID, type Task } from '@tidynotebook/core';
 
 import { emptyStateIcon } from '../../shell/action-icons.tsx';
 import { deleteTrashLabel, trashPageGlyph } from '../../lib/delete-label.ts';
-import {
-  problemMessage,
-  useLocalStore,
-  useRequestSync,
-  useSession,
-  useWorkspaceRole,
-} from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
+import { useLocalStore } from '../../app/store.ts';
+import { useRequestSync } from '../../app/sync.ts';
+import { useSession } from '../../app/session.ts';
+import { useWorkspaceRole } from '../../app/workspace.ts';
 import { useLocalQuery } from '../../local-state.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
 import { folderOf, relativeTime } from '../../lib/relative-time.ts';
@@ -69,7 +67,7 @@ import {
   type TrashItem,
 } from '../../lib/trash-view.ts';
 import { useNow } from '../../shell/now.ts';
-import { restoreNote } from './trash.tsx';
+import { restoreNote } from './restore-note.ts';
 const TaskRefusalNotice = lazy(
   () => import('../tasks/task-refusal-notice.tsx'),
 );

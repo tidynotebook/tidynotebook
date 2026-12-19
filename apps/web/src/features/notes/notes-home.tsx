@@ -49,11 +49,13 @@ import {
 } from 'react';
 import { Link, useParams } from 'react-router';
 
-import { useLocalStore, useSession, useWorkspaceRole } from '../../app.tsx';
+import { useLocalStore } from '../../app/store.ts';
+import { useSession } from '../../app/session.ts';
+import { useWorkspaceRole } from '../../app/workspace.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
-import { useOnline } from '../editor/save-status.tsx';
+import { useOnline } from '../editor/use-online.ts';
 import { useNow } from '../../shell/now.ts';
-import { useFiles } from '../../shell/files.tsx';
+import { useFiles } from '../../shell/files-context.ts';
 import { useCreateNote } from './new-note.tsx';
 import { groupNotesByRecency } from '../../lib/note-groups.ts';
 import {

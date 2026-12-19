@@ -48,7 +48,9 @@ import { deleteTheme, importTheme } from '@tidynotebook/api-client';
 
 import { actionIcon } from '../../shell/action-icons.tsx';
 import { deleteForGoodLabel, deleteGlyph } from '../../lib/delete-label.ts';
-import { problemMessage, useSession, useTheme } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
+import { useSession } from '../../app/session.ts';
+import { useTheme } from '../../app/theme.ts';
 import {
   familyAmong,
   importedThemeIdOf,
@@ -62,11 +64,8 @@ import {
   type SettingsSectionKey,
 } from '../../lib/page-sections.ts';
 import { save } from '../export/export.ts';
-import {
-  SettingActionRow,
-  usePhoneSettings,
-  SettingsSection,
-} from './settings-section.tsx';
+import { SettingActionRow, SettingsSection } from './settings-section.tsx';
+import { usePhoneSettings } from './use-phone-settings.ts';
 
 /** The three appearance choices, with the icon that names each of them. */
 const appearanceChoices: readonly {
@@ -90,7 +89,7 @@ function settingsSection(key: SettingsSectionKey) {
  * theme registry, so the card shows what the screen becomes on selection.
  */
 /** The mode of a family that has only one, or `null` for both modes. */
-export function onlyModeOf(family: ThemeFamily): 'light' | 'dark' | null {
+function onlyModeOf(family: ThemeFamily): 'light' | 'dark' | null {
   const modes = new Set(family.variants.map((variant) => variant.appearance));
   if (modes.size !== 1) return null;
   return modes.has('dark') ? 'dark' : 'light';

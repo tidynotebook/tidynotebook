@@ -22,7 +22,7 @@ import type {
   CreateTaskInput,
   UpdateTaskInput,
 } from '@tidynotebook/api-client';
-import { useTaskDirectory } from './members.tsx';
+import { useTaskDirectory } from './task-directory.ts';
 import type { newTaskDestination } from './input.ts';
 import {
   floatingTimeAt,
@@ -60,9 +60,9 @@ import {
   taskLists,
   type TaskRow,
 } from './lists.ts';
-import { taskPath } from './action-menu.tsx';
+import { taskPath } from './task-path.ts';
 import { TaskListRow, type RowActions } from './task-list-row.tsx';
-import { taskPanelFieldId } from './task-facts.tsx';
+import { taskPanelFieldId } from './task-panel-field.ts';
 import { TaskSortMenu } from './sort-menu.tsx';
 import { useTaskListSort } from './use-list-sort.ts';
 import type { CompletionHistory } from './completed.ts';
@@ -75,7 +75,7 @@ import {
 } from './completion-feedback.ts';
 import { TaskCompletionToast } from './completion-toast.tsx';
 import type { RowDraft, TaskInlineEditor } from './editor.tsx';
-import type { EditAnchor, keepEditedRow } from './edit-anchor.ts';
+import { editAnchor, keepEditedRow, type EditAnchor } from './edit-anchor.ts';
 const editorModule = () => import('./editor.tsx');
 const TaskComposer = lazy(async () => ({
   default: (await editorModule()).TaskComposer,
@@ -716,8 +716,8 @@ function TaskListContent({
     editorModule().then(
       (editor) => {
         setEditStart({
-          anchor: editor.editAnchor(groups, key, editRowKey),
-          keep: editor.keepEditedRow,
+          anchor: editAnchor(groups, key, editRowKey),
+          keep: keepEditedRow,
           Editor: editor.TaskInlineEditor,
           focusTitle,
         });

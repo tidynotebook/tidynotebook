@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useWorkspace } from '../../app.tsx';
+import { useWorkspace } from '../../app/workspace.ts';
 import type { Task } from '@tidynotebook/core';
 import type { TaskListId } from './lists.ts';
 import type { RemoteList, WorkspacesPage } from './all-workspaces.ts';

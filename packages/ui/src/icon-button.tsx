@@ -1,5 +1,9 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { buttonClassName, sidebarViewClassName } from './control-classes.ts';
+import {
+  buttonClassName,
+  sidebarViewClassName,
+  rowActionVisibility,
+} from './control-classes.ts';
 import { Button } from './controls.tsx';
 import { IconSlot } from './primitives.tsx';
 export type IconButtonSize = 'row' | 'toolbar' | 'header' | 'rail';
@@ -79,6 +83,3 @@ export function IconButton({
     control
   );
 }
-
-export const rowActionVisibility =
-  'fine:pointer-events-none fine:opacity-0 fine:group-hover:pointer-events-auto fine:group-hover:opacity-100 fine:group-hover/item:pointer-events-auto fine:group-hover/item:opacity-100 fine:group-focus-within:pointer-events-auto fine:group-focus-within:opacity-100 fine:group-focus-within/item:pointer-events-auto fine:group-focus-within/item:opacity-100 fine:aria-expanded:pointer-events-auto fine:aria-expanded:opacity-100';

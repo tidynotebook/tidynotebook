@@ -1,0 +1,196 @@
+import {
+  browserRefusesTracking,
+  browserSignals,
+  connectAnalytics,
+} from '../lib/product-analytics.ts';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  getAccount,
+  type Account,
+  type Preferences,
+} from '@tidynotebook/api-client';
+import { createAccountRecheck } from '../lib/locked.ts';
+import { createTrialRecheck } from '../lib/trial.ts';
+import { problemMessage } from './problem-message.ts';
+import { cachedAccount, rememberAccount } from './kept-account.ts';
+import type { SessionStatus } from './session-context.ts';
+
+/**
+ * Starts product analytics for the signed-in account while it allows them,
+ * and stops it when the account, its choice or its consent period changes.
+ */
+export function useProductAnalytics(
+  accountId: string | null,
+  allows: boolean,
+  period: string | undefined,
+): void {
+  useEffect(() => {
+    if (
+      accountId === null ||
+      !allows ||
+      period === undefined ||
+      browserRefusesTracking(browserSignals())
+    )
+      return;
+    return connectAnalytics(async () =>
+      (await import('../lib/analytics.ts')).startBrowserAnalytics(period),
+    );
+  }, [accountId, allows, period]);
+}
+
+/** Loads the account once and reloads it whenever `generation` changes. */
+export function useSessionLoader(
+  generation: number,
+  initialAccount: ReturnType<typeof getAccount<false>>,
+): {
+  readonly status: SessionStatus;
+  readonly account: Account | null;
+  readonly error: string | null;
+  readonly adoptPreferences: (preferences: Preferences) => void;
+  readonly adoptProfileName: (name: string) => void;
+  readonly recheck: () => void;
+  /** Moves the session epoch on, so a read that runs is dropped. */
+  readonly invalidate: () => void;
+  readonly reportError: (message: string) => void;
+} {
+  const [status, setStatus] = useState<SessionStatus>('loading');
+  const [account, setAccount] = useState<Account | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  // The session epoch. A load of the session and a sign-out move it on, and a
+  // read of the account again that started in an earlier one is dropped.
+  const epoch = useRef(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    epoch.current += 1;
+    async function load(): Promise<void> {
+      setStatus('loading');
+      setError(null);
+      const result = await (generation === 0 ? initialAccount : getAccount());
+      if (cancelled) return;
+      if (result.error !== undefined || result.data === undefined) {
+        const responseStatus = result.response?.status ?? 0;
+        if (responseStatus === 401) {
+          rememberAccount(null);
+          setAccount(null);
+          setStatus('signed-out');
+          return;
+        }
+        const cached = await cachedAccount();
+        if (cancelled) return;
+        if (
+          cached !== null &&
+          (responseStatus === 0 || responseStatus >= 500)
+        ) {
+          setAccount(cached);
+          setStatus('signed-in');
+          setError('The account is offline. Local notes remain available.');
+          return;
+        }
+        setAccount(null);
+        setStatus('signed-out');
+        setError(problemMessage(result.error));
+        return;
+      }
+      rememberAccount(result.data);
+      setAccount(result.data);
+      setStatus('signed-in');
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [generation, initialAccount]);
+
+  const adoptPreferences = useCallback((preferences: Preferences): void => {
+    setAccount((current) =>
+      current === null ? null : { ...current, preferences },
+    );
+  }, []);
+
+  const adoptProfileName = useCallback((name: string): void => {
+    setAccount((current) => (current === null ? null : { ...current, name }));
+  }, []);
+
+  // The cached account follows the settings that a write returned, so a start
+  // with no connection reads the settings of the last write.
+  useEffect(() => {
+    if (status === 'signed-in' && account !== null) rememberAccount(account);
+  }, [status, account]);
+
+  // One read at a time, and one more for the notices that came while it ran
+  // (`lib/locked.ts`). The recheck lives as long as the application.
+  const [recheck] = useState(() =>
+    createAccountRecheck<Account>({
+      read: async () => {
+        const result = await getAccount();
+        return {
+          status: result.response?.status ?? 0,
+          account: result.data,
+        };
+      },
+      epoch: () => epoch.current,
+      adopt: (read) => {
+        rememberAccount(read);
+        setAccount(read);
+        setStatus('signed-in');
+        setError(null);
+      },
+      signOut: () => {
+        rememberAccount(null);
+        setAccount(null);
+        setStatus('signed-out');
+      },
+    }),
+  );
+
+  const hosted = account?.hostedPlan !== undefined;
+  useEffect(() => {
+    if (!hosted) return;
+    window.addEventListener('focus', recheck);
+    return () => window.removeEventListener('focus', recheck);
+  }, [hosted, recheck]);
+
+  const [trialRecheck] = useState(() => createTrialRecheck(recheck));
+  useEffect(() => {
+    if (
+      account?.controls.trialState !== 'active' ||
+      account.controls.trialEndsAt === null
+    )
+      return;
+    const end = Date.parse(account.controls.trialEndsAt);
+    let timer: number | undefined;
+    const check = (): void => {
+      window.clearTimeout(timer);
+      const now = Date.now();
+      if (now >= end)
+        timer = window.setTimeout(check, trialRecheck(performance.now()));
+      else
+        timer = window.setTimeout(
+          check,
+          Math.min(2147483647, end - Date.now()),
+        );
+    };
+    check();
+    window.addEventListener('focus', check);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', check);
+    };
+  }, [account, trialRecheck]);
+
+  const invalidate = useCallback((): void => {
+    epoch.current += 1;
+  }, []);
+
+  return {
+    status,
+    account,
+    error,
+    adoptPreferences,
+    adoptProfileName,
+    recheck,
+    reportError: setError,
+    invalidate,
+  };
+}

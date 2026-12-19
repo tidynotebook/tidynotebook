@@ -16,9 +16,7 @@
  * one engine of `@tidynotebook/core` (record 0149).
  */
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -32,18 +30,17 @@ import {
 } from '@tidynotebook/api-client';
 import {
   dailyNotePath,
-  floatingTimeAt,
-  parseCalendarDate,
   type CalendarDate,
   type DailyNoteSettings,
 } from '@tidynotebook/core';
 import { isLocalStorageError } from '@tidynotebook/sync';
-import { problemMessage, useLocalStore, useSession } from '../../app.tsx';
-import { useFiles } from '../../shell/files.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
+import { useLocalStore } from '../../app/store.ts';
+import { useSession } from '../../app/session.ts';
+import { useFiles } from '../../shell/files-context.ts';
 import { useMemberSettings } from '../../shell/member-settings.ts';
 import { useRoutePage } from '../../shell/route-page.ts';
 import {
-  dateOfInstant,
   dailyNoteOf,
   dailyNoteProblems,
   dailyNoteSettingsName,
@@ -60,56 +57,12 @@ import { openedDaily, track } from '../../lib/product-analytics.ts';
 import {
   settingsAnswer,
   type MemberSettingsSource,
-  type MemberSettingsState,
 } from '../../lib/member-settings.ts';
-
-/** Where the settings of the member stand. */
-export type DailyNoteSettingsState = MemberSettingsState<DailyNoteSettings>;
-
-/** What the frame and the Daily notes page read. */
-export type DailyNotesValue = {
-  readonly settings: DailyNoteSettingsState;
-  /** Stores new settings. The visible choice moves at once. */
-  readonly save: (next: DailyNoteSettings) => void;
-  /** Why the last change of a setting did not reach the server. */
-  readonly saveProblem: string | null;
-  /** Opens the note of a date, and makes it first when there is none. */
-  readonly open: (date: CalendarDate) => void;
-  /** True while the note list that a lookup needs is still loading. */
-  readonly waiting: boolean;
-  /** Why the last open did not happen. */
-  readonly openProblem: string | null;
-};
-
-const DailyNotesContext = createContext<DailyNotesValue>({
-  settings: { status: 'loading' },
-  save: () => {},
-  saveProblem: null,
-  open: () => {},
-  waiting: true,
-  openProblem: null,
-});
-
-/** Reads the daily notes of the open workspace. */
-export function useDailyNotes(): DailyNotesValue {
-  return useContext(DailyNotesContext);
-}
-
-/**
- * The date of today in the time zone of the account, which follows this
- * device unless the person chose one, or on this device before it loads.
- */
-export function today(zone?: string | null): CalendarDate {
-  const date = zone
-    ? parseCalendarDate(floatingTimeAt(Date.now(), zone).date)
-    : null;
-  return date ?? dateOfInstant(new Date());
-}
-
-/** The time zone of the account, `null` until the account loads. */
-export function useAccountZone(): string | null {
-  return useSession().account?.preferences.tasks?.timeZone ?? null;
-}
+import { today } from './account-day.ts';
+import {
+  type DailyNotesValue,
+  DailyNotesContext,
+} from './daily-notes-context.ts';
 
 /** The settings that one answer of the server states. */
 function settingsOfAnswer(answer: DailyNoteSettings): DailyNoteSettings {

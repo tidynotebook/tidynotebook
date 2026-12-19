@@ -38,4 +38,5 @@ export function lastRouteKey(workspaceId: string): string {
   return `notesapp.last-route.${workspaceId}`;
 }
 
+/** The title of the settings page, which is also its breadcrumb part. */
 export const settingsTitle = 'Settings';

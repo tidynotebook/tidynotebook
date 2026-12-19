@@ -50,7 +50,9 @@ import {
   SectionAddAction,
   useValidationFocus,
 } from '@tidynotebook/ui';
-import { problemMessage, useSession, useWorkspace } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
+import { useSession } from '../../app/session.ts';
+import { useWorkspace } from '../../app/workspace.ts';
 import { normalizeEmail, workspacePresenceColor } from '@tidynotebook/core';
 import { relativeTime } from '../../lib/relative-time.ts';
 import { useNow } from '../../shell/now.ts';
@@ -66,13 +68,17 @@ import {
   HostedPlanSeatAction,
 } from './hosted-plan-action.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
-import { SettingRow, usePhoneSettings } from './settings-section.tsx';
+import { SettingRow } from './settings-section.tsx';
+import { usePhoneSettings } from './use-phone-settings.ts';
 import {
   CopyInviteButton,
   InviteCopyProblem,
+} from './workspace-invite-copy.tsx';
+import {
   inviteLinkCopied,
   useWorkspaceInviteCopy,
-} from './workspace-invite-copy.tsx';
+} from './use-workspace-invite-copy.ts';
+import { roleName } from './role-name.ts';
 
 const roles: readonly WorkspaceInviteRole[] = ['admin', 'editor', 'viewer'];
 const roleHelp = {
@@ -88,16 +94,6 @@ function badAddresses(addresses: readonly string[]): string[] {
     field.value = address;
     return normalizeEmail(address) === null || !field.validity.valid;
   });
-}
-
-export function roleName(role: Role): string {
-  return role === 'owner'
-    ? 'Owner'
-    : role === 'admin'
-      ? 'Admin'
-      : role === 'editor'
-        ? 'Editor'
-        : 'Viewer';
 }
 
 export function WorkspaceMembers({

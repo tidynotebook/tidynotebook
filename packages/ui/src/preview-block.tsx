@@ -4,7 +4,7 @@ import {
   type ElementType,
   type ReactNode,
 } from 'react';
-import { insetClasses } from './primitives.tsx';
+import { insetClasses } from './space-classes.ts';
 export function PreviewBlock<T extends ElementType = 'pre'>({
   as,
   className = '',

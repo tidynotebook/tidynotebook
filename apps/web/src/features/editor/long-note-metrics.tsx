@@ -1,20 +1,23 @@
 import { markdownGrammarOn } from '@tidynotebook/editor';
 import {
-  createContext,
   startTransition,
-  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
-import { useActiveNote, useSelectedNoteText } from './active-note.tsx';
+import { useActiveNote, useSelectedNoteText } from './active-note-context.ts';
 import {
   readNoteMetrics,
   wordCount,
   type NoteMetrics,
 } from './note-metrics.ts';
+import {
+  type LongNoteMetrics,
+  Context,
+  SelectedWordCount,
+} from './long-note-metrics-context.ts';
 
 const longNoteThreshold = 64 * 1024;
 /**
@@ -26,23 +29,6 @@ const longCountThreshold = 8 * 1024;
 type Source = string | { readonly length: number; toString(): string };
 type Job = { readonly source: Source; readonly outline: boolean };
 type Result = Job & { readonly metrics: NoteMetrics };
-type LongNoteMetrics = {
-  /** Whether the worker also reads the headings. */
-  readonly long: boolean;
-  readonly metrics?: NoteMetrics | undefined;
-  readonly current: boolean;
-};
-
-const Context = createContext<LongNoteMetrics | null>(null);
-const SelectedWordCount = createContext<number | null | undefined>(undefined);
-
-export function useLongNoteMetrics(): LongNoteMetrics | null {
-  return useContext(Context);
-}
-
-export function useSelectedWordCount(): number | null | undefined {
-  return useContext(SelectedWordCount);
-}
 
 function useLongMetrics(
   source: Source | null,

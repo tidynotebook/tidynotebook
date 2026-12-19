@@ -75,7 +75,8 @@ import {
   type LinkReport,
 } from '@tidynotebook/api-client';
 
-import { problemMessage, useSession } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
+import { useSession } from '../../app/session.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import {
   SettingRow,
@@ -83,8 +84,8 @@ import {
   SettingActionRow,
   SettingMessage,
   SettingSwitchRow,
-  usePhoneSettings,
 } from './settings-section.tsx';
+import { usePhoneSettings } from './use-phone-settings.ts';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { relativeTime } from '../../lib/relative-time.ts';
 import {

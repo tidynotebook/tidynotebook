@@ -49,7 +49,9 @@ import { RemoveOwnAccountDialog } from './remove-account-dialog.tsx';
 
 import { actionIcon } from '../../shell/action-icons.tsx';
 import { deleteGlyph } from '../../lib/delete-label.ts';
-import { problemMessage, useLocalStore, useSession } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
+import { useLocalStore } from '../../app/store.ts';
+import { useSession } from '../../app/session.ts';
 import { problemCode, problemStatus } from '../../lib/problem-text.ts';
 import { forgotPasswordRoute, signUpRoute } from '../../lib/accounts.ts';
 import { consentTo } from '../../lib/legal.ts';
@@ -77,9 +79,6 @@ import {
 
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { normalizeEmail } from '@tidynotebook/core';
-
-/** The title of the settings page, which is also its breadcrumb part. */
-export { settingsTitle } from '../../lib/settings-address.ts';
 
 export { RequireSession } from './require-session.tsx';
 

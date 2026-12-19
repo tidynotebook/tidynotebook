@@ -1,10 +1,5 @@
-import {
-  NotePresence,
-  UpdatingNotice,
-  ViewerNotice,
-  useEditorLiveBinding,
-  useNoteAccess,
-} from './live-note.tsx';
+import { NotePresence, UpdatingNotice, ViewerNotice } from './live-note.tsx';
+import { useEditorLiveBinding, useNoteAccess } from './use-live-note.ts';
 import {
   Inset,
   noteEditorGutterClassName,
@@ -69,20 +64,24 @@ import {
   type TableMenuRequest,
 } from '@tidynotebook/editor';
 
-import { useFreshness, useSpellCheck, useTheme } from '../../app.tsx';
-import { ActiveNoteScope, useActiveNoteControl } from './active-note.tsx';
+import { useFreshness } from '../../app/sync.ts';
+import { useSpellCheck } from '../../app/session.ts';
+import { useTheme } from '../../app/theme.ts';
+import { ActiveNoteScope } from './active-note.tsx';
+import { useActiveNoteControl } from './active-note-context.ts';
 import { LongNoteMetricsScope } from './long-note-metrics.tsx';
 import { downloadNote, transferFailureMessage } from '../export/export.ts';
-import { useFiles, type FilesValue } from '../../shell/files.tsx';
+import { useFiles, type FilesValue } from '../../shell/files-context.ts';
 import { useAttachmentUrls } from './note-editor-attachments.ts';
 import {
   useRegisterNoteActions,
-  useNoteActionsForRole,
   type NoteScreenActions,
-} from './note-actions.tsx';
+} from './note-actions-context.ts';
+import { useNoteActionsForRole } from './note-actions-for-role.ts';
 import { noteFrameClassName, noteRowClassName } from '../../lib/note-column.ts';
 import { localWriteFailureMessage } from '../../lib/local-write.ts';
-import { FormatToolbar, toolSlashCommands } from './format-toolbar.tsx';
+import { FormatToolbar } from './format-toolbar.tsx';
+import { toolSlashCommands } from './tool-slash-commands.ts';
 import { TableMenu } from './table-menu.tsx';
 import { NoteScrollEdges } from './note-scroll-edges.tsx';
 import { NoteHeader } from './note-header.tsx';
@@ -105,16 +104,17 @@ import {
   nameStillPending,
 } from '../../lib/note-name-commit.ts';
 import { shouldFocusNewNoteOnOpen } from '../../lib/note-name-input.ts';
-import { HeadingLinkTarget, useHeadingLinks } from './heading-links.tsx';
+import { HeadingLinkTarget } from './heading-links.tsx';
+import { useHeadingLinks } from './use-heading-links.tsx';
 import { useHeadingName } from './heading-name.ts';
 import { duplicateNote as makeCopy } from '../notes/duplicate-note.ts';
 import { NoteSide } from './note-side.tsx';
-import { useDeleteNotice } from '../trash/trash.tsx';
+import { useDeleteNotice } from '../trash/delete-notice-context.ts';
 import { createDiagramWidget, diagramFramePath } from '../../diagram/widget.ts';
 import {
   useRegisterNoteDraftFlush,
   useReportLiveConnection,
-} from './save-status.tsx';
+} from './note-save-context.ts';
 import { createDocumentWorkQueue } from './document-work.ts';
 import { createWriteSchedule } from './write-schedule.ts';
 import { createNoteWork, readAfterChange } from './note-work.ts';

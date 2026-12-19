@@ -1,4 +1,4 @@
-import { preloadCalendar } from '../features/daily-notes/calendar-entry.tsx';
+import { preloadCalendar } from '../features/daily-notes/preload-calendar.ts';
 import {
   IconButton,
   Rail,
@@ -16,19 +16,15 @@ import {
  * another one shows that view. `lib/sidebar-view.ts` holds the views, their
  * names and the stored choice, and `sidebarViewClassName` draws a button.
  */
-import { useCallback, useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 
-import {
-  TaskRailCount,
-  taskRailCountId,
-} from '../features/tasks/rail-count.tsx';
+import { TaskRailCount } from '../features/tasks/rail-count.tsx';
+import { taskRailCountId } from '../features/tasks/rail-count-id.ts';
 import { Link, useLocation } from 'react-router';
 import { actionIcon } from './action-icons.tsx';
 import { trashPageGlyph } from '../lib/delete-label.ts';
 import {
-  parseSidebarView,
   sidebarViewLabels,
-  sidebarViewStorageKey,
   sidebarViews,
   type SidebarView,
 } from '../lib/sidebar-view.ts';
@@ -40,31 +36,6 @@ const viewIcons: Readonly<Record<SidebarView, ReactNode>> = {
   calendar: <CalendarIcon />,
 };
 const taskRailButtonId = 'task-rail-button';
-
-/** The view of the sidebar on this device, kept across reloads. */
-export function useSidebarView(): readonly [
-  SidebarView,
-  (view: SidebarView) => void,
-] {
-  const [view, setView] = useState<SidebarView>(() => {
-    try {
-      return parseSidebarView(
-        window.localStorage.getItem(sidebarViewStorageKey),
-      );
-    } catch {
-      return parseSidebarView(null);
-    }
-  });
-  const choose = useCallback((next: SidebarView): void => {
-    setView(next);
-    try {
-      window.localStorage.setItem(sidebarViewStorageKey, next);
-    } catch {
-      // The sidebar still works when browser preference storage fails.
-    }
-  }, []);
-  return [view, choose] as const;
-}
 
 /** The column of view buttons. */
 export function SidebarViewBar({

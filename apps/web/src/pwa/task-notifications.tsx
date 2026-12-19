@@ -3,7 +3,9 @@ import {
   updatePreferences,
 } from '@tidynotebook/api-client';
 import { useEffect, useEffectEvent, useLayoutEffect } from 'react';
-import { useLocalStore, useSession, useWorkspace } from '../app.tsx';
+import { useLocalStore } from '../app/store.ts';
+import { useSession } from '../app/session.ts';
+import { useWorkspace } from '../app/workspace.ts';
 import { taskBadgeCount } from './task-badge.ts';
 import { createCoalescedRead } from '../lib/coalesced-read.ts';
 import { onWindowReturn } from '../lib/page-return.ts';

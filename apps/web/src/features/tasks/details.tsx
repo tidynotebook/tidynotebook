@@ -31,14 +31,12 @@ import { TaskRepeatChoice } from './repeat-fields.tsx';
 import { TaskReminders } from './reminders.tsx';
 import { TaskSource } from './source.tsx';
 import { useReminderReach } from '../../pwa/channel-attention.ts';
-import {
-  SetupHint,
-  reminderChannelsGuide,
-} from '../setup-hints/setup-hint.tsx';
-import { useSession } from '../../app.tsx';
+import { SetupHint } from '../setup-hints/setup-hint.tsx';
+import { reminderChannelsGuide } from '../setup-hints/reminder-channels-guide.ts';
+import { useSession } from '../../app/session.ts';
 import { writableRepeat } from './input.ts';
-import { taskPath } from './action-menu.tsx';
-import { taskPanelFieldId } from './task-facts.tsx';
+import { taskPath } from './task-path.ts';
+import { taskPanelFieldId } from './task-panel-field.ts';
 import { panelEscapeTarget } from './panel-escape.ts';
 import {
   taskAfterCompletion,

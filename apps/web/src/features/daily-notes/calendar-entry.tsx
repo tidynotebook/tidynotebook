@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-export const preloadCalendar = () => import('./calendar.tsx');
+import { preloadCalendar } from './preload-calendar.ts';
 export const SidebarCalendar = lazy(async () => ({
   default: (await preloadCalendar()).SidebarCalendar,
 }));

@@ -5,43 +5,12 @@ import {
   useEffect,
   useMemo,
   useState,
-  useId,
   type ComponentType,
   type ReactNode,
 } from 'react';
-import { Dialog, DialogBody, type DialogWidth } from './dialog.tsx';
-import { LoadingState } from './loading.tsx';
+import { type DialogWidth } from './dialog.tsx';
 import { DeferredDialogOpener } from './dialog-layout-context.ts';
-
-export function DialogLoading({
-  title,
-  width = 'small',
-  onClose,
-}: {
-  readonly title: string;
-  readonly width?: DialogWidth;
-  readonly onClose: () => void;
-}): ReactNode {
-  const id = useId();
-  return (
-    <Dialog
-      open
-      title={title}
-      titleId={id}
-      width={width}
-      onClose={onClose}
-      returnFocus={() => {}}
-    >
-      <DialogBody>
-        <LoadingState
-          shape="list"
-          rows={3}
-          label={`Loading ${title.toLowerCase()}`}
-        />
-      </DialogBody>
-    </Dialog>
-  );
-}
+import { DialogLoading } from './dialog-loading.tsx';
 
 export function deferredDialog<
   Props extends { readonly open: boolean; readonly onClose: () => void },

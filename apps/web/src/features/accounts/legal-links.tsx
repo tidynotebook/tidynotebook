@@ -8,30 +8,9 @@ import { Inline } from '@tidynotebook/ui';
  * sentence of the consent box. Every screen reads them from this module, so
  * each names the documents with the same words in the same order.
  */
-import { useEffect, useState, type ReactNode } from 'react';
-import { getSetupStatus, type LegalDocuments } from '@tidynotebook/api-client';
+import { type ReactNode } from 'react';
+import { type LegalDocuments } from '@tidynotebook/api-client';
 import { consentParts, legalLinks } from '../../lib/legal.ts';
-
-/**
- * The terms and the privacy notice of the installation, or `null` while they
- * load and when the installation names none (record 0120).
- */
-export function useLegalDocuments(
-  supplied?: LegalDocuments | null,
-): LegalDocuments | null {
-  const [documents, setDocuments] = useState<LegalDocuments | null>(null);
-  useEffect(() => {
-    if (supplied !== undefined) return;
-    let cancelled = false;
-    void getSetupStatus().then((result) => {
-      if (!cancelled) setDocuments(result.data?.legalDocuments ?? null);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [supplied]);
-  return supplied === undefined ? documents : supplied;
-}
 
 /** The class of a link to a document. */
 const linkClassName = 'text-accent underline';

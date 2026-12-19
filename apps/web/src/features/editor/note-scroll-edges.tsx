@@ -3,7 +3,7 @@ import {
   fixedRegionClasses,
   observeElementScrollEdges,
 } from '@tidynotebook/ui';
-import { useActiveNote } from './active-note.tsx';
+import { useActiveNote } from './active-note-context.ts';
 
 export function NoteScrollEdges(): ReactNode {
   const { view } = useActiveNote();

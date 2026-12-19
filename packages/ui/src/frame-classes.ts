@@ -3,6 +3,7 @@ import { pageRowClassName } from './layout-classes.ts';
 import { focusOutline } from './control-classes.ts';
 import { transitionSurface } from './motion.ts';
 import { pageGutter } from './public-layout.ts';
+
 export function noteColumnClassName(row = false): string {
   return `self-center flex w-full max-w-note ${row ? '' : 'flex-col gap-1'}`;
 }
@@ -52,3 +53,12 @@ export const syncStatusClassNames = {
   dotFrame: 'flex h-5 shrink-0 items-center',
   line: 'min-w-0 flex-1 text-muted',
 } as const;
+
+export const frameSidebarClass = 'w-frame-sidebar';
+
+export const frameSideClass =
+  'fixed top-frame-header bottom-0 right-0 z-20 w-frame-side flex-col border-l border-edge-line bg-surface';
+
+/** The side panel as a sheet over the lower half of a short screen. */
+export const frameSideSheetClass =
+  'fixed inset-x-0 bottom-0 z-40 h-1/2 flex-col overflow-hidden rounded-t-xl border-t border-edge-subtle bg-card shadow-modal';

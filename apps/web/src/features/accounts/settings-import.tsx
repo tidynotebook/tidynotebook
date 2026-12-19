@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import { Notice } from '@tidynotebook/ui';
-import { useRequestSync } from '../../app.tsx';
+import { useRequestSync } from '../../app/sync.ts';
 import { importResultSentence } from '../../lib/import-result.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import {

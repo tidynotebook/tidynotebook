@@ -1,0 +1,54 @@
+import { useEffect, useMemo, useState } from 'react';
+import { openLocalStore } from '@tidynotebook/storage-browser';
+import type { LocalStore } from '@tidynotebook/sync';
+import { describeStorageFailure } from '../pwa/lifecycle.ts';
+import type { StoreValue } from './store-context.ts';
+
+/** Opens the IndexedDB store of the page origin once. */
+export function useStoreLoader(origin: string): StoreValue {
+  const [store, setStore] = useState<LocalStore | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function open(): Promise<void> {
+      try {
+        const opened = await openLocalStore(origin);
+        if (!cancelled) setStore(opened);
+        else await opened.close();
+      } catch (failure: unknown) {
+        // The person reads one sentence about the cause and what to do, and
+        // never the notice of the storage engine.
+        if (!cancelled) setError(describeStorageFailure(failure));
+      }
+    }
+    void open();
+    return () => {
+      cancelled = true;
+    };
+  }, [origin]);
+
+  return useMemo(() => ({ origin, store, error }), [origin, store, error]);
+}
+
+/**
+ * Deletes the idle data of every other account when an account signs in.
+ *
+ * One browser profile serves the account of its session (record 0113). The
+ * partitions of an absent account that hold no work leave the device, and a
+ * partition with work waits out of view for its own account. Only an account
+ * that the server confirmed counts: a start with no connection reads the
+ * cached account, and the cookie of the browser may name another one.
+ */
+export function useIdleAccountReset(
+  store: LocalStore | null,
+  confirmedAccountId: string | null,
+): void {
+  useEffect(() => {
+    if (store === null || confirmedAccountId === null) return;
+    void store.clearIdleAccounts(confirmedAccountId).catch(() => {
+      // The data stays until the next sign-in tries again. A failed reset
+      // takes nothing from the person who is signed in.
+    });
+  }, [store, confirmedAccountId]);
+}

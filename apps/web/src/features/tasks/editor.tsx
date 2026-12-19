@@ -32,20 +32,15 @@ import {
   observeHorizontalScrollEdges,
   PanelLeftIcon,
 } from '@tidynotebook/ui';
-import {
-  TaskCheck,
-  TaskPanelMarks,
-  type TaskPanelField,
-} from './task-facts.tsx';
-import {
-  AssigneeMemberRow,
-  moveTaskChoiceFocus,
-  TaskChoices,
-} from './task-choices.tsx';
-import { useTaskDirectory } from './members.tsx';
+import { TaskCheck, TaskPanelMarks } from './task-facts.tsx';
+import { type TaskPanelField } from './task-panel-field.ts';
+import { AssigneeMemberRow, TaskChoices } from './task-choices.tsx';
+import { moveTaskChoiceFocus } from './task-choice-focus.ts';
+import { useTaskDirectory } from './task-directory.ts';
 import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser, localDateOrder } from './parser.ts';
-import { taskTextFieldClassName, TaskTitleField } from './title-field.tsx';
+import { taskTextFieldClassName } from './title-field-classes.ts';
+import { TaskTitleField } from './title-field.tsx';
 import { writableRepeat, type newTaskDestination } from './input.ts';
 import {
   editsChangedField,
@@ -53,8 +48,6 @@ import {
   taskEditFields,
   typedParts,
 } from './inline-edit.ts';
-
-export { editAnchor, keepEditedRow } from './edit-anchor.ts';
 
 type EditFields = Extract<
   UpdateTaskInput['command'],

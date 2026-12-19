@@ -15,7 +15,7 @@ import { Pill } from './section-heading.tsx';
 import {
   useSettingsSurface,
   useSettingsRowActions,
-} from './settings-layout.tsx';
+} from './settings-surface.ts';
 import { WrapText } from './inline-text.tsx';
 /**
  * Accessible application controls.
@@ -45,6 +45,7 @@ import {
   type IconSize,
   type ButtonTone,
   type ButtonVariant,
+  fieldLabelClassName,
 } from './control-classes.ts';
 import {
   CheckIcon,
@@ -53,9 +54,6 @@ import {
   SearchIcon,
   PlusIcon,
 } from './icons.tsx';
-
-/** The label above a field, and the label beside a checkbox. */
-export const fieldLabelClassName = 'block text-label text-strong';
 
 /** A named value against a maximum, with no state or callback. */
 export function Meter({

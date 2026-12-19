@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Notice } from '@tidynotebook/ui';
-import { useTheme } from '../../app.tsx';
+import { useTheme } from '../../app/theme.ts';
 
 const scriptAddress =
   'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';

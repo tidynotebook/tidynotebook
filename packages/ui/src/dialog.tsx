@@ -2,6 +2,9 @@ import {
   DialogInsetContext,
   SectionFormContext,
   DeferredDialogOpener,
+  PhoneSheetContext,
+  DialogHeaderActionsContext,
+  FixedDialogContext,
 } from './dialog-layout-context.ts';
 import { isComposingKey } from './composition.ts';
 import { Inline } from './primitives.tsx';
@@ -32,7 +35,6 @@ import {
   Fragment,
   cloneElement,
   isValidElement,
-  createContext,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -60,7 +62,7 @@ import { ChevronLeftIcon } from './icons.tsx';
 import { followPhoneSheetViewport } from './phone-sheet-viewport.ts';
 import { Button } from './controls.tsx';
 import { Region } from './scroll-region.tsx';
-import { useSettingsSurface } from './settings-layout.tsx';
+import { useSettingsSurface } from './settings-surface.ts';
 import { transitionRaise } from './motion.ts';
 
 export type { DialogWidth } from './dialog-classes.ts';
@@ -468,11 +470,6 @@ export function Dialog({
     : createPortal(rendered, document.body);
 }
 
-/** A body control can share its dialog's title row without another header. */
-export const DialogHeaderActionsContext = createContext<HTMLElement | null>(
-  null,
-);
-
 export function DialogHeaderAction({
   children,
 }: {
@@ -481,10 +478,6 @@ export function DialogHeaderAction({
   const target = useContext(DialogHeaderActionsContext);
   return target === null ? null : createPortal(children, target);
 }
-
-export const PhoneSheetContext = createContext(false);
-
-const FixedDialogContext = createContext(false);
 
 /** Keeps the body scrollable and the footer fixed inside a fixed-height view. */
 export function FixedDialogLayout({

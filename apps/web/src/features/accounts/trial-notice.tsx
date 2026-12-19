@@ -1,7 +1,7 @@
 import { Inline, Button, Notice } from '@tidynotebook/ui';
 import type { ReactNode } from 'react';
 
-import { useSession } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
 import { trialStatus } from '../../lib/trial.ts';
 import { portalHome } from '../../lib/portal.ts';
 import { useNow } from '../../shell/now.ts';

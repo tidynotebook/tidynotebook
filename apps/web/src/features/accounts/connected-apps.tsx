@@ -17,7 +17,7 @@ import {
   type ConnectedApp,
 } from '@tidynotebook/api-client';
 
-import { problemMessage } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
 import {
   connectedAppFacts,
   connectedAppIdentity,
@@ -32,8 +32,8 @@ import {
   SettingMessage,
   SettingRow,
   SettingsSection,
-  usePhoneSettings,
 } from './settings-section.tsx';
+import { usePhoneSettings } from './use-phone-settings.ts';
 
 export function ConnectedAppSettings(): ReactNode {
   const phone = usePhoneSettings();

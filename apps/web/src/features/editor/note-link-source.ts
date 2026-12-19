@@ -4,7 +4,7 @@ import {
   type EditorView,
   type NoteLinkSource,
 } from '@tidynotebook/editor';
-import { useLocalLinkNotes } from '../../shell/files.tsx';
+import { useLocalLinkNotes } from '../../shell/files-context.ts';
 
 export function useNoteLinkSource(
   workingCopyId: string,

@@ -28,13 +28,14 @@ import {
   SelectField,
 } from '@tidynotebook/ui';
 import { dayLabel } from './date-labels.ts';
-import { moveTaskChoiceFocus, TaskFieldRow } from './task-choices.tsx';
+import { moveTaskChoiceFocus } from './task-choice-focus.ts';
+import { TaskFieldRow } from './task-choices.tsx';
 import { TaskCalendar } from './task-calendar.tsx';
 import { absoluteReminderTime, timeBeforeDeadline } from './reminder-time.ts';
 
 type Write = (command: UpdateTaskInput['command']) => Promise<void>;
 
-export function offsetLabel(minutes: number) {
+function offsetLabel(minutes: number) {
   if (minutes === 0) return 'At the deadline';
   const unit =
     minutes % 1440 === 0 ? 'day' : minutes % 60 === 0 ? 'hour' : 'minute';

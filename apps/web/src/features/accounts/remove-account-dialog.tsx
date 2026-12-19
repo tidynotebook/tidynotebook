@@ -19,7 +19,7 @@ import { useState, type ReactNode } from 'react';
 import { removeOwnAccount } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
 
-import { problemMessage } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 
 /**

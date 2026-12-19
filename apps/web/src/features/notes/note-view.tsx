@@ -15,8 +15,9 @@
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { LoadingState, Page, PageHeader, PageRegion } from '@tidynotebook/ui';
-import { useLocalStore, useSession } from '../../app.tsx';
-import { useFiles } from '../../shell/files.tsx';
+import { useLocalStore } from '../../app/store.ts';
+import { useSession } from '../../app/session.ts';
+import { useFiles } from '../../shell/files-context.ts';
 import { MoveItemsDialog } from '../folders/folders.tsx';
 import { PublishDialog } from '../publishing/publish-dialog.tsx';
 import { useDocumentTitle } from '../../shell/document-title.ts';

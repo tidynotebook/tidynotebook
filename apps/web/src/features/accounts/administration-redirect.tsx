@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, useParams } from 'react-router';
-import { useSession } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
 
 /** Keep old administration bookmarks inside the normal Settings modal. */
 export function AdministrationRedirect(): ReactNode {

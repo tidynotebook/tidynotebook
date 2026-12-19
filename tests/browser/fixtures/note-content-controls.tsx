@@ -8,10 +8,8 @@ import {
   type EditorView,
 } from '@tidynotebook/editor';
 import { applyThemeToDocument, defaultThemeFor } from '@tidynotebook/ui';
-import {
-  ActiveNoteScope,
-  useActiveNoteControl,
-} from '../../../apps/web/src/features/editor/active-note.tsx';
+import { ActiveNoteScope } from '../../../apps/web/src/features/editor/active-note.tsx';
+import { useActiveNoteControl } from '../../../apps/web/src/features/editor/active-note-context.ts';
 import { FormatToolbar } from '../../../apps/web/src/features/editor/format-toolbar.tsx';
 import { OutlinePanel } from '../../../apps/web/src/features/editor/outline.tsx';
 import { NoteScrollEdges } from '../../../apps/web/src/features/editor/note-scroll-edges.tsx';

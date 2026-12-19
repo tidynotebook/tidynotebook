@@ -6,7 +6,7 @@
  */
 import { useCallback, useState } from 'react';
 import { openAccountPortal } from '@tidynotebook/api-client';
-import { problemMessage } from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
 
 /** The handoff to the portal, and what a person reads while it runs. */
 export type OpenPortal = {

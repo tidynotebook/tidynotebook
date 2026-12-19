@@ -58,6 +58,10 @@
   },
   "overrides": [
     {
+      "files": ["apps/web/src/**", "packages/ui/src/**"],
+      "rules": { "react/only-export-components": "error" }
+    },
+    {
       "files": ["apps/server/src/**"],
       "excludeFiles": [
         "apps/server/src/auth/better-auth.ts",

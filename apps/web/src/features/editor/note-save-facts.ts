@@ -13,12 +13,9 @@ import type {
   LocalStorageErrorKind,
   LocalStore,
 } from '@tidynotebook/sync';
-import {
-  noteSaveReport,
-  resolveSaveState,
-  useNoteSavePublisher,
-  useUnsafeReloadGuard,
-} from './save-status.tsx';
+import { noteSaveReport, resolveSaveState } from '../../lib/save-state.ts';
+import { useNoteSavePublisher } from './note-save-context.ts';
+import { useUnsafeReloadGuard } from './use-unsafe-reload-guard.ts';
 
 /** The save facts of one open note and the call that states them. */
 export type NoteSaveFacts = {

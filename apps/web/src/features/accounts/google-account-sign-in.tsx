@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { signInWithProvider } from '@tidynotebook/api-client';
 import { Notice, Stack } from '@tidynotebook/ui';
-import { useSession, useTheme } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
+import { useTheme } from '../../app/theme.ts';
 import {
   buttonOptions,
   hasFedCm,

@@ -11,11 +11,11 @@ import {
   Stack,
   Switch,
 } from '@tidynotebook/ui';
-import { useSession } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { SettingChoiceRow, SettingsSection } from './settings-section.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
-import { useDailyNotes } from '../daily-notes/daily-notes.tsx';
+import { useDailyNotes } from '../daily-notes/daily-notes-context.ts';
 import { effectiveStartView } from '../../lib/daily-note.ts';
 import { track } from '../../lib/product-analytics.ts';
 

@@ -41,12 +41,13 @@ import { useParams } from 'react-router';
 
 import { actionIcon } from '../../shell/action-icons.tsx';
 import { deleteGlyph } from '../../lib/delete-label.ts';
-import { attentionTitle, useParkedSaves } from './attention-link.tsx';
-import { useLocalStore, useSession, useWorkspaceRole } from '../../app.tsx';
-import {
-  HostedPlanActionButton,
-  useHostedPlan,
-} from '../accounts/hosted-plan-action.tsx';
+import { attentionTitle } from '../../lib/save-status-words.ts';
+import { useParkedSaves } from './use-parked-saves.ts';
+import { useLocalStore } from '../../app/store.ts';
+import { useSession } from '../../app/session.ts';
+import { useWorkspaceRole } from '../../app/workspace.ts';
+import { HostedPlanActionButton } from '../accounts/hosted-plan-action.tsx';
+import { useHostedPlan } from '../accounts/use-hosted-plan.ts';
 import { copyText } from '../../platform.ts';
 import { save as saveDownload } from '../export/export.ts';
 import { parkedSaveLines, type ParkedSave } from '../../lib/parked-saves.ts';

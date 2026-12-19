@@ -21,14 +21,14 @@ import {
 } from '@tidynotebook/ui';
 import { FolderTreePicker } from '../folders/folder-tree-picker.tsx';
 import { knownFolderPaths } from '../../lib/folder-selection.ts';
-import { useFiles } from '../../shell/files.tsx';
+import { useFiles } from '../../shell/files-context.ts';
 import {
   templateChoices,
   templateCountLine,
   templateFolderToStore,
 } from '../../lib/templates.ts';
 import { SettingChoiceRow } from '../accounts/settings-section.tsx';
-import { useTemplates } from './templates.tsx';
+import { useTemplates } from './templates-context.ts';
 
 /** The folder choice, applied with Done. */
 function FolderField({

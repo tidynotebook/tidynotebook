@@ -6,7 +6,7 @@ import { IconButton } from './icon-button.tsx';
 import { ChevronLeftIcon, CloseIcon } from './icons.tsx';
 import { LoadingState } from './loading.tsx';
 import { Inline, Stack } from './primitives.tsx';
-import { settingsContentClassName } from './settings-layout.tsx';
+import { settingsContentClassName } from './settings-surface.ts';
 
 export function SettingsLoading({
   listLevel,

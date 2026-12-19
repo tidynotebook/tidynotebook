@@ -17,8 +17,8 @@ import {
   fieldClassName,
 } from '@tidynotebook/ui';
 
-import { repeatLabel } from './task-facts.tsx';
-import { moveTaskChoiceFocus } from './task-choices.tsx';
+import { repeatLabel } from './repeat-label.ts';
+import { moveTaskChoiceFocus } from './task-choice-focus.ts';
 
 const days = [
   [1, 'Monday'],

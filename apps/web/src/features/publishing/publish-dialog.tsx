@@ -1,5 +1,6 @@
 import { HostedPlanUpgrade } from '../accounts/hosted-plan-action.tsx';
-import { useSession, useWorkspaceRole } from '../../app.tsx';
+import { useSession } from '../../app/session.ts';
+import { useWorkspaceRole } from '../../app/workspace.ts';
 import {
   Stack,
   Inset,

@@ -7,9 +7,9 @@ import {
   Inline,
   Notice,
 } from '@tidynotebook/ui';
-import { useWorkspace } from '../../app.tsx';
+import { useWorkspace } from '../../app/workspace.ts';
 import { hasOnlyWelcomeNote } from '../../lib/first-note.ts';
-import { useFiles } from '../../shell/files.tsx';
+import { useFiles } from '../../shell/files-context.ts';
 import { useCreateNote } from './new-note.tsx';
 
 export function FirstNoteInvitation({

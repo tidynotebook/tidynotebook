@@ -39,7 +39,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 
 import { deleteGlyph } from '../lib/delete-label.ts';
-import { useSession, useWorkspace } from '../app.tsx';
+import { useSession } from '../app/session.ts';
+import { useWorkspace } from '../app/workspace.ts';
 import {
   applicationLaunch,
   opensStartView,
@@ -47,7 +48,7 @@ import {
 } from '../lib/daily-note.ts';
 import { addressInWorkspace, isMemberOf } from '../lib/workspace-choice.ts';
 import { actionIcon } from './action-icons.tsx';
-import { useOpenSettings } from './settings-modal.tsx';
+import { useOpenSettings } from './open-settings.ts';
 import { StartupScreen } from './startup-screen.ts';
 import { WorkspaceMark } from './workspace-mark.tsx';
 
@@ -58,7 +59,7 @@ import { WorkspaceMark } from './workspace-mark.tsx';
  * sheet without a scroll, so a field there only adds a step. From six the
  * list scrolls, and typing a few letters is faster than scanning it.
  */
-export const workspaceSearchThreshold = 6;
+const workspaceSearchThreshold = 6;
 
 const workspaceSearch: MenuSearch = {
   label: 'Search workspaces',

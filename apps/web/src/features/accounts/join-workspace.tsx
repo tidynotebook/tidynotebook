@@ -18,12 +18,10 @@ import {
   ActionGroup,
   buttonClassName,
 } from '@tidynotebook/ui';
-import {
-  problemMessage,
-  useSession,
-  useTabNoticeStream,
-  useWorkspace,
-} from '../../app.tsx';
+import { problemMessage } from '../../app/problem-message.ts';
+import { useSession } from '../../app/session.ts';
+import { useTabNoticeStream } from '../../app/sync.ts';
+import { useWorkspace } from '../../app/workspace.ts';
 import { signInAddress } from '../../lib/sign-in-return.ts';
 import { invitationTokenOf } from '../../lib/accounts.ts';
 import { AuthFrame } from './auth-frame.tsx';

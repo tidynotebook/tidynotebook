@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, Toast } from '@tidynotebook/ui';
-import { useLocalStore, useRequestSync } from '../../app.tsx';
-import { restoreNote, type DeleteNotice } from './trash.tsx';
+import { useLocalStore } from '../../app/store.ts';
+import { useRequestSync } from '../../app/sync.ts';
+import { restoreNote } from './restore-note.ts';
+import { type DeleteNotice } from './delete-notice-context.ts';
 
 const undoNoticeMs = 8000;
 

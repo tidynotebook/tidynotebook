@@ -1,4 +1,4 @@
-import { deadlineLabel } from '../features/tasks/task-facts.tsx';
+import { deadlineLabel } from '../features/tasks/date-labels.ts';
 import { useTasks } from '../features/tasks/use-tasks.ts';
 import { taskDeadlineList } from '../features/tasks/lists.ts';
 import {

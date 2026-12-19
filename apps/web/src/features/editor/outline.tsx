@@ -12,8 +12,9 @@ import {
   previewStructureOf,
   type OutlineHeading,
 } from '@tidynotebook/editor';
-import { revealInNote, useActiveNote } from './active-note.tsx';
-import { useLongNoteMetrics } from './long-note-metrics.tsx';
+import { revealInNote } from './reveal-in-note.ts';
+import { useActiveNote } from './active-note-context.ts';
+import { useLongNoteMetrics } from './long-note-metrics-context.ts';
 
 /** The headings of one Markdown source, read from the shared grammar. */
 function outlineOfText(source: string): readonly OutlineHeading[] {

@@ -18,7 +18,6 @@
  * sides, both from the named scale, so no screen writes a clamp of its own.
  */
 import {
-  createContext,
   useContext,
   useLayoutEffect,
   useRef,
@@ -31,8 +30,7 @@ import { CloseIcon } from './icons.tsx';
 import { pageGutter } from './public-layout.ts';
 import { transitionRaise } from './motion.ts';
 import { followToastPosition } from './toast-position.ts';
-
-const ToastStackContext = createContext(false);
+import { ToastStackContext } from './toast-stack-context.ts';
 
 function ToastLayer({
   children,

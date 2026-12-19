@@ -9,9 +9,7 @@ import type { ReactNode } from 'react';
 import { Page, PageHeader, buttonClassName } from '@tidynotebook/ui';
 import { Link, useParams } from 'react-router';
 import { useDocumentTitle } from './document-title.ts';
-
-/** The title of the page, which is also the last part of the breadcrumb. */
-export const notFoundTitle = 'Page not found';
+import { notFoundTitle } from './not-found-title.ts';
 
 /** Shown for an address under a workspace that names no route. */
 export function NotFoundView(): ReactNode {
