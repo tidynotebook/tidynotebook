@@ -2,8 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { globSync, readFileSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { unmeasuredCopies } from './coverage-sources.mjs';
-import { record, root, trackedFiles } from './workspace.mjs';
+import { record, root } from './workspace.mjs';
 
 export const unitPatterns = [
   'apps/*/src/**/*.test.{ts,mjs}',
@@ -84,6 +83,14 @@ export function testFiles(directory = root) {
   ].sort();
 }
 
+/** @param {string[]} files @param {string[]} paths Files or directories. */
+function filesUnder(files, paths) {
+  if (paths.length === 0 || paths.includes('')) return files;
+  return files.filter((file) =>
+    paths.some((path) => file === path || file.startsWith(`${path}/`)),
+  );
+}
+
 /**
  * Seconds of each file from a JUnit report of the node test runner: the time
  * of its top-level tests plus the file overhead. A file at or below the
@@ -113,21 +120,8 @@ export function junitSeconds(report) {
   return Object.fromEntries(measured);
 }
 
-/**
- * The processes that a test starts write to the same coverage report, so they
- * must load the same files as the test.
- */
-function coverageEnvironment() {
-  const hook = new URL('coverage-hook.mjs', import.meta.url).href;
-  return {
-    ...process.env,
-    // This variable replaces the node options of the config file.
-    NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --enable-source-maps --disable-warning=ExperimentalWarning --import=${hook}`,
-  };
-}
-
 const usage =
-  'Usage: node tools/run-tests.mjs unit [--shard=index/count] [--lcov=file]\n' +
+  'Usage: node tools/run-tests.mjs unit [--shard=index/count] [--lcov=file] [<file or directory>...]\n' +
   '       node tools/run-tests.mjs timings unit [--print] <junit.xml>...';
 
 if (import.meta.main) {
@@ -148,8 +142,9 @@ if (import.meta.main) {
       writeFileSync(timingsFile, JSON.stringify(timings, undefined, 2) + '\n');
     }
   } else {
-    const { values } = parseArgs({
+    const { values, positionals } = parseArgs({
       args,
+      allowPositionals: true,
       options: {
         shard: { type: 'string', multiple: true },
         lcov: { type: 'string' },
@@ -157,22 +152,25 @@ if (import.meta.main) {
     });
     const { shard: [shard, ...otherShards] = [], lcov } = values;
     if (command !== 'unit' || otherShards.length > 0) throw new Error(usage);
-    const files = selectedTests(testFiles(), shard);
+    const paths = positionals.map((path) => relative(root, resolve(path)));
+    const found = filesUnder(testFiles(), paths);
+    if (found.length === 0)
+      throw new Error(`No unit test is in ${positionals.join(', ')}.`);
+    const files = selectedTests(found, shard);
     const report = process.env.TIDYNOTEBOOK_TEST_REPORT || undefined;
     if (files.length > 0) {
       const result = spawnSync(
         process.execPath,
         [
           '--config-file=' + resolve(root, 'node-test.config.json'),
+          '--conditions=source',
+          '--import=' + new URL('tsx-hook.mjs', import.meta.url).href,
           ...(lcov === undefined && process.env.TIDYNOTEBOOK_COVERAGE === 'off'
             ? ['--no-experimental-test-coverage']
             : []),
           ...(lcov === undefined
             ? []
             : [
-                ...unmeasuredCopies(trackedFiles(root), root).map(
-                  (pattern) => `--test-coverage-exclude=${pattern}`,
-                ),
                 '--test-reporter=lcov',
                 `--test-reporter-destination=${resolve(lcov)}`,
                 '--test-reporter=dot',
@@ -195,7 +193,6 @@ if (import.meta.main) {
         {
           cwd: root,
           stdio: 'inherit',
-          env: lcov === undefined ? process.env : coverageEnvironment(),
         },
       );
       if (result.error) process.stderr.write(`${result.error.message}\n`);

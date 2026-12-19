@@ -22,10 +22,9 @@ tests. The performance scripts (`pnpm perf:*`) use the services in
 `compose.test.yaml`: `pnpm test:services` starts them, waits for their health
 checks, and runs the test-profile migration. Externally managed test services
 on the same ports are not used. Stop them first.
-For a focused unit test, run `node --test path/to/file.test.ts`.
-Build the affected package with `pnpm --filter PACKAGE... build` when its tests
-import compiled output. Run `pnpm contract:lint` and `pnpm generated:check`
-for API changes.
+For a focused unit test, run `pnpm test:unit path/to/file.test.ts`. The tests
+run the source, so they need no build. Run `pnpm contract:lint` and
+`pnpm generated:check` for API changes.
 
 For MCP tool schema changes, use a new tool name if existing clients cannot
 use the new schema. Keep the existing tool for clients that use it. Run these

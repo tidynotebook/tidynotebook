@@ -2,12 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import {
-  CheckboxStack,
-  insetClasses,
-  spaceClasses,
-} from '../dist/primitives.js';
-import { listRowClasses } from '../dist/layout.js';
+import { CheckboxStack, insetClasses, spaceClasses } from './primitives.tsx';
+import { listRowClasses } from './layout.tsx';
 
 await test('spacing pairs use the larger inset and gap only on narrow touch screens', () => {
   assert.equal(

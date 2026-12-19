@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ListRow } from '../dist/layout.js';
+import { ListRow } from './layout.tsx';
 await test('button and link rows explicitly align their row and text column left', () => {
   for (const density of ['setting', 'tree', 'menu'] as const)
     for (const kind of ['button', 'link'] as const) {

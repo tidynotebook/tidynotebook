@@ -168,7 +168,12 @@ await openSession(testServerUrl());`,
         scenario.command === undefined
           ? spawnSync(
               process.execPath,
-              ['--input-type=module', '-e', String(scenario.code)],
+              [
+                '--conditions=source',
+                '--input-type=module',
+                '-e',
+                String(scenario.code),
+              ],
               { cwd: root, env, encoding: 'utf8' },
             )
           : spawnSync('sh', ['-c', scenario.command], {

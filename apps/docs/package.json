@@ -10,7 +10,7 @@
   "scripts": {
     "typecheck": "tsc -b ../../packages/core/tsconfig.build.json ../../packages/markdown/tsconfig.build.json ../../packages/ui/tsconfig.build.json && tsc -p tsconfig.json",
     "build": "node src/build.ts",
-    "test:unit": "node --config-file=../../node-test.config.json \"src/**/*.test.{ts,mjs}\"",
+    "test:unit": "node ../../tools/run-tests.mjs unit .",
     "serve": "node src/serve.ts"
   },
   "dependencies": {

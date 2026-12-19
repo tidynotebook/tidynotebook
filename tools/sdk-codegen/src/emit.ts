@@ -259,7 +259,7 @@ export function read${name}Message(frame: string): ${name}ServerMessage | null {
   return `${header('packages/api-contract/asyncapi.yaml')}
 import type {
 ${imports.map((name) => `  ${name},`).join('\n')}
-} from './types.gen.js';
+} from './types.gen.ts';
 
 ${sections.join('\n')}`;
 }

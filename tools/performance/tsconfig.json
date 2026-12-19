@@ -7,9 +7,13 @@
   },
   "include": ["**/*.ts"],
   "references": [
-    { "path": "../../packages/core/tsconfig.build.json" },
-    { "path": "../../packages/storage-server/tsconfig.build.json" },
+    { "path": "../../apps/server/tsconfig.build.json" },
     { "path": "../../packages/api-client/tsconfig.build.json" },
-    { "path": "../../apps/server/tsconfig.build.json" }
+    { "path": "../../packages/core/tsconfig.build.json" },
+    { "path": "../../packages/editor/tsconfig.build.json" },
+    { "path": "../../packages/markdown/tsconfig.build.json" },
+    { "path": "../../packages/storage-browser/tsconfig.build.json" },
+    { "path": "../../packages/storage-server/tsconfig.build.json" },
+    { "path": "../../packages/sync/tsconfig.build.json" }
   ]
 }

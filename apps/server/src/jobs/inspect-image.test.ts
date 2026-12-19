@@ -340,7 +340,7 @@ await test('a failed child startup cannot expose command text or local paths', (
   // environment never changes. The exec error contains both command and path.
   const output = execFileSync(
     process.execPath,
-    ['--input-type=module', '--eval', script],
+    ['--conditions=source', '--input-type=module', '--eval', script],
     { encoding: 'utf8' },
   );
   const result: unknown = JSON.parse(output);

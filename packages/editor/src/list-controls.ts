@@ -94,8 +94,10 @@ class ListControls {
   private stopListening: (() => void) | null = null;
   private readonly onPointer: (event: PointerEvent) => void;
   private readonly onLeave: () => void;
+  private readonly view: EditorView;
 
-  constructor(private readonly view: EditorView) {
+  constructor(view: EditorView) {
+    this.view = view;
     this.layer = document.createElement('div');
     this.layer.className = 'cm-np-list-controls';
     this.grip = document.createElement('button');

@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { record, root, trackedFiles, withoutTypes } from './workspace.mjs';
+import { record, root, trackedFiles } from './workspace.mjs';
 
 const baselineFile = 'tools/coverage-baseline.json';
 
@@ -76,8 +77,7 @@ export function packageOf(file) {
  * @param {string} file @param {string} source
  */
 export function runnableLines(file, source) {
-  const code = file.endsWith('.ts') ? withoutTypes(source) : undefined;
-  return (code ?? source)
+  return (file.endsWith('.ts') ? stripTypeScriptTypes(source) : source)
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .split('\n')
     .filter((line) => !/^\s*(?:\/\/.*|;)?\s*$/.test(line)).length;

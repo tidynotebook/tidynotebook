@@ -108,6 +108,7 @@ await test('the real preload starts with the Compose values of a DSN-only start'
   const result = spawnSync(
     process.execPath,
     [
+      '--conditions=source',
       '--import',
       new URL('./instrument.ts', import.meta.url).href,
       '-e',

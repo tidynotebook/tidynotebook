@@ -82,6 +82,7 @@ function results() {
       },
     },
     static: { result: 'success' },
+    build: { result: 'success' },
     unit: { result: 'success' },
     image: { result: 'skipped' },
     image_main: { result: 'skipped' },

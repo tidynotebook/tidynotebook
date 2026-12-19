@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement, isValidElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Notice } from '../dist/notice.js';
+import { Notice } from './notice.tsx';
 
 await test('a dismissible notice has a named button and calls its dismiss action', () => {
   let dismissed = false;

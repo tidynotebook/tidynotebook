@@ -61,7 +61,7 @@ jobs:
         run: |
           node tools/check-migration-history.mjs "$COMPARISON_BASE"
           node tools/check-operation-ids.mjs "$COMPARISON_BASE"
-      - name: Check source and bundle budget
+      - name: Check source
         shell: bash
         run: |
           status=0
@@ -76,7 +76,7 @@ jobs:
           format_pid=$!
           trap 'kill "$format_pid" 2>/dev/null || true; rm -f "$format_log"' EXIT
 
-          for check in contract:lint generated:check typecheck lint perf:bundle; do
+          for check in contract:lint generated:check typecheck lint; do
             pnpm "$check" || record_failure "$check"
           done
           wait "$format_pid" || record_failure format:check
@@ -88,6 +88,21 @@ jobs:
           fi
       - name: Check MCP tool compatibility
         run: node tools/check-mcp-contract.mjs --fetch-release
+
+  build:
+    name: Build
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The action is part of the checked out event commit.
+      - uses: ./.github/actions/setup # zizmor: ignore[self-repository]
+      - run: pnpm build
+      - run: node tools/performance/bundle-budget.mjs
+      - run: pnpm exec oxlint --type-aware --deny-warnings
 
   unit:
     name: Unit ${{ matrix.shard }}/3
@@ -105,9 +120,6 @@ jobs:
           persist-credentials: false
       # The action is part of the checked out event commit.
       - uses: ./.github/actions/setup # zizmor: ignore[self-repository]
-      - run: pnpm build
-      - if: matrix.shard == 1
-        run: pnpm exec oxlint --type-aware --deny-warnings
       - name: Run unit shard
         env:
           SHARD: ${{ matrix.shard }}
@@ -207,7 +219,8 @@ jobs:
     # Its raw expression name is deliberately not the required Check context.
     name: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && 'Use push checks' || 'Check' }}
     if: always() && needs.scope.result != 'skipped'
-    needs: [scope, static, unit, image, image_main, image_arm64, workflows]
+    needs:
+      [scope, static, build, unit, image, image_main, image_arm64, workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:

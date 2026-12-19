@@ -107,6 +107,7 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
   assert.deepEqual(record(jobs.check).needs, [
     'scope',
     'static',
+    'build',
     'unit',
     'image',
     'image_main',
@@ -124,8 +125,10 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     String(record(jobs.scope).if),
     /head.repo.full_name != github.repository/,
   );
-  assert.equal(record(jobs.unit).needs, undefined);
-  assert.equal(record(jobs.unit).if, record(jobs.scope).if);
+  for (const job of [jobs.build, jobs.unit]) {
+    assert.equal(record(job).needs, undefined);
+    assert.equal(record(job).if, record(jobs.scope).if);
+  }
 });
 
 await test('parallel check steps require both tasks to pass', async (context) => {
@@ -152,7 +155,7 @@ await test('parallel check steps require both tasks to pass', async (context) =>
   assert.ok(Array.isArray(steps));
   const run = steps
     .map(record)
-    .find((step) => step.name === 'Check source and bundle budget')?.run;
+    .find((step) => step.name === 'Check source')?.run;
   assert.equal(typeof run, 'string');
   for (const failure of [
     'format:check',
@@ -177,7 +180,6 @@ await test('parallel check steps require both tasks to pass', async (context) =>
       'generated:check',
       'typecheck',
       'lint',
-      'perf:bundle',
       'format:check',
       ...(failures.includes('format:check') ? ['[warn] file.ts'] : []),
       ...failures.map((check) => `::error::pnpm ${check} failed`),
@@ -254,6 +256,7 @@ await test('checkResults rejects every failed, cancelled or skipped selected job
         },
       },
       static: { result: 'success' },
+      build: { result: 'success' },
       unit: { result: 'success' },
       image: { result: main ? 'skipped' : 'success' },
       image_main: { result: main ? 'success' : 'skipped' },

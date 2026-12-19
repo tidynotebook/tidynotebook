@@ -10,6 +10,7 @@ export function checkResults(jobs, main = false) {
   const selected = {
     scope: true,
     static: true,
+    build: true,
     unit: true,
     image: scope?.image === 'true' && !main,
     image_main: scope?.image === 'true' && main,

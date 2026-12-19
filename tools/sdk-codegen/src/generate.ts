@@ -193,9 +193,7 @@ async function generateFrom(
     output: {
       path: directories.client,
       clean: true,
-      // The emitted modules import each other with a `.js` extension, so the
-      // consuming package compiles and emits without a rewrite step.
-      module: { extension: '.js' },
+      module: { extension: '.ts' },
     },
     logs: { level: 'silent' },
     plugins: ['@hey-api/client-fetch', '@hey-api/sdk', '@hey-api/typescript'],

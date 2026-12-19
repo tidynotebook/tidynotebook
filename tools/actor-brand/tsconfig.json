@@ -1,10 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": [],
-    "paths": {
-      "@tidynotebook/core": ["../../packages/core/dist/index.d.ts"]
-    }
+    "types": []
   },
   "include": ["fixture.ts"],
   "references": [{ "path": "../../packages/core/tsconfig.build.json" }]
