@@ -21,11 +21,6 @@ export const SyncSessionContext = createContext<SyncSession | null>(null);
 /** The notices of this tab and its account, or `null` before both exist. */
 export const NoticesContext = createContext<TabNotices | null>(null);
 
-/**
- * The default values are in `sync.ts`. A value import of `lib/sync-state.ts`
- * reaches the UI package, and it gives the development server a second copy of
- * these contexts after an edit of that package.
- */
 export const SyncContext = createContext<SyncValue | null>(null);
 
 /**
