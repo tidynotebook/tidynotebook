@@ -748,6 +748,7 @@ if (import.meta.main) {
         execFileSync('gh', args, {
           encoding: 'utf8',
           input,
+          stdio: 'pipe',
           maxBuffer: 64 * 1024 * 1024,
           timeout: 120_000,
         }),
