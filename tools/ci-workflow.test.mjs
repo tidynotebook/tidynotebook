@@ -88,18 +88,6 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     record(jobs.workflows).if,
     "needs.scope.outputs.workflows == 'true'",
   );
-  assert.equal(record(record(jobs.image).permissions).packages, undefined);
-  assert.equal(record(record(jobs.image_main).permissions).packages, undefined);
-  assert.equal(record(jobs.image_main).needs, 'scope');
-  assert.equal(record(jobs.image).needs, 'scope');
-  assert.match(
-    String(record(jobs.image_main).if),
-    /github.ref == 'refs\/heads\/main'/,
-  );
-  assert.match(
-    String(record(jobs.image).if),
-    /github.ref != 'refs\/heads\/main'/,
-  );
   assert.match(
     String(record(jobs.check).name),
     /'Use push checks' \|\| 'Check'/,
@@ -109,8 +97,6 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     'static',
     'build',
     'unit',
-    'image',
-    'image_main',
     'image_arm64',
     'workflows',
   ]);
@@ -214,28 +200,19 @@ await test('Dependabot opens its pull requests monthly', async () => {
     assert.equal(record(record(update).schedule).interval, 'monthly');
 });
 
-await test('the image composite supplies runtime auth and exports only on main', async () => {
-  const source = await readFile(
-    join(root, '.github/actions/image/action.yml'),
-    'utf8',
-  );
-  assert.doesNotMatch(source, /secrets\./);
-  const action = await loadYaml('.github/actions/image/action.yml');
-  const steps = record(action.runs).steps;
+await test('the image job supplies runtime auth and exports its cache only on main', async () => {
+  const workflow = await loadYaml('.github/workflows/ci.yml');
+  const steps = record(record(workflow.jobs).image_arm64).steps;
   assert.ok(Array.isArray(steps));
-  const login = steps
-    .map(record)
-    .find((step) => String(step.uses).startsWith('docker/login-action@'));
-  assert.equal(login, undefined);
-  const runtime = steps
-    .map(record)
-    .find((step) => step.uses === './.github/actions/cache-runtime');
-  assert.ok(runtime);
-  const prepare = steps
-    .map(record)
-    .find((step) => step.run === 'node tools/ci-image.mjs');
+  const actions = steps.map(record);
+  assert.ok(
+    actions.some((step) => step.uses === './.github/actions/cache-runtime'),
+  );
+  const build = actions.find((step) =>
+    String(step.run).startsWith('node tools/ci-cache.mjs native'),
+  );
   assert.equal(
-    record(prepare?.env).CACHE_WRITE,
+    record(build?.env).CACHE_WRITE,
     "${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}",
   );
   const runtimeAction = await loadYaml(
@@ -246,33 +223,27 @@ await test('the image composite supplies runtime auth and exports only on main',
 });
 
 await test('checkResults rejects every failed, cancelled or skipped selected job', () => {
-  for (const main of [false, true]) {
-    const jobs = {
-      scope: {
-        result: 'success',
-        outputs: {
-          image: 'true',
-          workflows: 'true',
-        },
+  const jobs = {
+    scope: {
+      result: 'success',
+      outputs: {
+        image: 'true',
+        workflows: 'true',
       },
-      static: { result: 'success' },
-      build: { result: 'success' },
-      unit: { result: 'success' },
-      image: { result: main ? 'skipped' : 'success' },
-      image_main: { result: main ? 'success' : 'skipped' },
-      image_arm64: { result: 'success' },
-      workflows: { result: 'success' },
-    };
-    checkResults(jobs, main);
-    for (const job of Object.values(jobs).filter(
-      (item) => item.result === 'success',
-    )) {
-      for (const result of ['failure', 'cancelled', 'skipped']) {
-        job.result = result;
-        assert.throws(() => checkResults(jobs, main), /passing result/);
-      }
-      job.result = 'success';
+    },
+    static: { result: 'success' },
+    build: { result: 'success' },
+    unit: { result: 'success' },
+    image_arm64: { result: 'success' },
+    workflows: { result: 'success' },
+  };
+  checkResults(jobs);
+  for (const job of Object.values(jobs)) {
+    for (const result of ['failure', 'cancelled', 'skipped']) {
+      job.result = result;
+      assert.throws(() => checkResults(jobs), /passing result/);
     }
+    job.result = 'success';
   }
 });
 

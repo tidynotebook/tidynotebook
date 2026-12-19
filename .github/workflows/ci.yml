@@ -125,44 +125,6 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: node tools/run-tests.mjs unit --shard="$SHARD/3"
 
-  image:
-    name: Image smoke
-    needs: scope
-    if: needs.scope.outputs.image == 'true' && github.ref != 'refs/heads/main'
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      TIDYNOTEBOOK_ORIGIN: https://notes.example.com
-      TIDYNOTEBOOK_BIND_HOST: 127.0.0.1
-      TIDYNOTEBOOK_PORT: '3000'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The action is part of the checked out event commit.
-      - uses: ./.github/actions/image # zizmor: ignore[self-repository]
-
-  image_main:
-    name: Image smoke and cache export
-    needs: scope
-    if: needs.scope.outputs.image == 'true' && github.ref == 'refs/heads/main'
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      TIDYNOTEBOOK_ORIGIN: https://notes.example.com
-      TIDYNOTEBOOK_BIND_HOST: 127.0.0.1
-      TIDYNOTEBOOK_PORT: '3000'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The action is part of the checked out event commit.
-      - uses: ./.github/actions/image # zizmor: ignore[self-repository]
-
   image_arm64:
     name: Image compliance arm64
     needs: scope
@@ -219,8 +181,7 @@ jobs:
     # Its raw expression name is deliberately not the required Check context.
     name: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && 'Use push checks' || 'Check' }}
     if: always() && needs.scope.result != 'skipped'
-    needs:
-      [scope, static, build, unit, image, image_main, image_arm64, workflows]
+    needs: [scope, static, build, unit, image_arm64, workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:
@@ -230,5 +191,4 @@ jobs:
       - name: Require every selected job
         env:
           RESULTS: ${{ toJSON(needs) }}
-          MAIN: ${{ github.ref == 'refs/heads/main' }}
         run: node tools/ci-check.mjs
