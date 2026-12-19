@@ -1,7 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { globSync, readFileSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
-import { record, root } from './workspace.mjs';
+import { parseArgs } from 'node:util';
+import { unmeasuredCopies } from './coverage-sources.mjs';
+import { record, root, trackedFiles } from './workspace.mjs';
 
 export const unitPatterns = [
   'apps/*/src/**/*.test.{ts,mjs}',
@@ -111,8 +113,21 @@ export function junitSeconds(report) {
   return Object.fromEntries(measured);
 }
 
+/**
+ * The processes that a test starts write to the same coverage report, so they
+ * must load the same files as the test.
+ */
+function coverageEnvironment() {
+  const hook = new URL('coverage-hook.mjs', import.meta.url).href;
+  return {
+    ...process.env,
+    // This variable replaces the node options of the config file.
+    NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --enable-source-maps --disable-warning=ExperimentalWarning --import=${hook}`,
+  };
+}
+
 const usage =
-  'Usage: node tools/run-tests.mjs unit [--shard=index/count]\n' +
+  'Usage: node tools/run-tests.mjs unit [--shard=index/count] [--lcov=file]\n' +
   '       node tools/run-tests.mjs timings unit [--print] <junit.xml>...';
 
 if (import.meta.main) {
@@ -133,33 +148,55 @@ if (import.meta.main) {
       writeFileSync(timingsFile, JSON.stringify(timings, undefined, 2) + '\n');
     }
   } else {
-    if (
-      command !== 'unit' ||
-      args.length > 1 ||
-      (args[0] !== undefined && !args[0].startsWith('--shard='))
-    )
-      throw new Error(usage);
-    const files = selectedTests(testFiles(), args[0]?.slice('--shard='.length));
+    const { values } = parseArgs({
+      args,
+      options: {
+        shard: { type: 'string', multiple: true },
+        lcov: { type: 'string' },
+      },
+    });
+    const { shard: [shard, ...otherShards] = [], lcov } = values;
+    if (command !== 'unit' || otherShards.length > 0) throw new Error(usage);
+    const files = selectedTests(testFiles(), shard);
     const report = process.env.TIDYNOTEBOOK_TEST_REPORT || undefined;
     if (files.length > 0) {
       const result = spawnSync(
         process.execPath,
         [
           '--config-file=' + resolve(root, 'node-test.config.json'),
-          ...(process.env.TIDYNOTEBOOK_COVERAGE === 'off'
+          ...(lcov === undefined && process.env.TIDYNOTEBOOK_COVERAGE === 'off'
             ? ['--no-experimental-test-coverage']
             : []),
+          ...(lcov === undefined
+            ? []
+            : [
+                ...unmeasuredCopies(trackedFiles(root), root).map(
+                  (pattern) => `--test-coverage-exclude=${pattern}`,
+                ),
+                '--test-reporter=lcov',
+                `--test-reporter-destination=${resolve(lcov)}`,
+                '--test-reporter=dot',
+                '--test-reporter-destination=stdout',
+              ]),
           ...(report === undefined
             ? []
             : [
-                '--test-reporter=spec',
-                '--test-reporter-destination=stdout',
+                ...(lcov === undefined
+                  ? [
+                      '--test-reporter=spec',
+                      '--test-reporter-destination=stdout',
+                    ]
+                  : []),
                 '--test-reporter=junit',
                 `--test-reporter-destination=${report}`,
               ]),
           ...files,
         ],
-        { cwd: root, stdio: 'inherit' },
+        {
+          cwd: root,
+          stdio: 'inherit',
+          env: lcov === undefined ? process.env : coverageEnvironment(),
+        },
       );
       if (result.error) process.stderr.write(`${result.error.message}\n`);
       process.exitCode = result.status ?? 1;

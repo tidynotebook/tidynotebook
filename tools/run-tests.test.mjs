@@ -132,7 +132,12 @@ await test('unit command propagates failure and keeps coverage configurable', ()
   const directory = mkdtempSync(join(tmpdir(), 'unit-runner-'));
   try {
     mkdirSync(join(directory, 'tools'));
-    for (const name of ['run-tests.mjs', 'workspace.mjs', 'test-timings.json'])
+    for (const name of [
+      'run-tests.mjs',
+      'coverage-sources.mjs',
+      'workspace.mjs',
+      'test-timings.json',
+    ])
       copyFileSync(
         new URL(name, import.meta.url),
         join(directory, 'tools', name),
