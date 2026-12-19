@@ -6,6 +6,13 @@ import { record, root, trackedFiles, withoutTypes } from './workspace.mjs';
 
 const baselineFile = 'tools/coverage-baseline.json';
 
+/**
+ * Percent points that a number can be below the recorded one. V8 reports a few
+ * lines after a `catch` as open or covered by the tests that share a run, so
+ * the merged shards read up to 0.1 lower than one run of all tests.
+ */
+const noise = 0.1;
+
 const usage = `Usage: node tools/coverage.mjs [--update] [<report.lcov>...]
 
 Runs the unit tests with coverage and fails when a package covers fewer lines
@@ -136,7 +143,7 @@ export function coverageProblems(current, baseline) {
     const recorded = baseline[name];
     if (recorded === undefined)
       return [`${name} has no recorded number. Run with --update.`];
-    if (percent >= recorded) return [];
+    if (Math.round((recorded - percent) * 10) <= noise * 10) return [];
     const open = files
       .slice(0, 5)
       .map(({ file, open }) => `    ${file}: ${open} lines`)

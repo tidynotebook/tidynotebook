@@ -85,8 +85,9 @@ const current = {
 
 await test('a package below its recorded number fails and names the open file', () => {
   assert.deepEqual(coverageProblems(current, { 'packages/a': 79.9 }), []);
-  const [problem] = coverageProblems(current, { 'packages/a': 80 });
-  assert.match(problem ?? '', /covers 79\.9%.*80% is recorded/);
+  assert.deepEqual(coverageProblems(current, { 'packages/a': 80 }), []);
+  const [problem] = coverageProblems(current, { 'packages/a': 80.1 });
+  assert.match(problem ?? '', /covers 79\.9%.*80\.1% is recorded/);
   assert.match(problem ?? '', /packages\/a\/src\/one\.ts: 12 lines/);
   assert.match(
     coverageProblems(current, {})[0] ?? '',
