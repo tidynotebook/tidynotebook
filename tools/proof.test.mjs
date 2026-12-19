@@ -13,6 +13,7 @@ import {
   readProof,
   renderPage,
 } from './proof.mjs';
+import { record } from './workspace.mjs';
 
 /** @type {Record<string, string>} */
 const files = {
@@ -320,7 +321,7 @@ await test('the command publishes on the head commit, or writes a file', () => {
       'PUT',
       'repos/o/r/pulls/7/artifacts/proof',
     ]);
-    const body = JSON.parse(calls[1]?.input ?? '');
+    const body = record(JSON.parse(calls[1]?.input ?? ''));
     assert.equal(body.type, 'embedded_html');
     assert.equal(body.commit_oid, pull.commit);
 
