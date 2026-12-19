@@ -44,6 +44,7 @@ class SourceServer {
   readonly files = new Set<string>();
   #child: ChildProcess | undefined;
   #settled = Promise.withResolvers<void>();
+  #starting = true;
   #restarting = false;
   #changed = false;
   #closed = false;
@@ -58,6 +59,11 @@ class SourceServer {
     return this.#settled.promise;
   }
 
+  #settle(): void {
+    this.#starting = false;
+    this.#settled.resolve();
+  }
+
   async start(): Promise<boolean> {
     const child = forkSource('server.ts', [], this.#environment);
     this.#child = child;
@@ -67,13 +73,13 @@ class SourceServer {
         this.files.add(fileURLToPath(message.loaded));
       if (message.ready === true) {
         ready = true;
-        this.#settled.resolve();
+        this.#settle();
       }
     });
     child.once('exit', () => {
       // A restart ends this process, and requests then wait for the next one.
       if (this.#restarting || this.#closed) return;
-      this.#settled.resolve();
+      this.#settle();
       process.stderr.write(
         'The server stopped. The next change of its source starts it again.\n',
       );
@@ -86,7 +92,9 @@ class SourceServer {
     this.#changed = true;
     if (this.#restarting || this.#closed) return;
     this.#restarting = true;
-    this.#settled = Promise.withResolvers();
+    // Requests that wait already must wait for the next process too.
+    if (!this.#starting) this.#settled = Promise.withResolvers();
+    this.#starting = true;
     while (this.#changed) {
       this.#changed = false;
       if (this.#child !== undefined) await end(this.#child);
@@ -150,32 +158,35 @@ export async function run(
     port: registration.port,
     server: `http://127.0.0.1:${String(registration.port + 1)}`,
     serverReady: () => server.settled(),
+    folders: globSync(['packages/*/src', 'apps/server/src'], {
+      cwd: worktree,
+    }).map((folder) => join(worktree, folder)),
+    onChange: (file) => {
+      if (server.files.has(file)) void server.restart();
+    },
   });
-  // Vite watches each package file by itself, and such a watch ends when an
-  // editor or git replaces the file. The watch of a folder does not.
-  web.watcher.add(
-    globSync(['packages/*/src', 'apps/server/src'], { cwd: worktree }).map(
-      (folder) => join(worktree, folder),
-    ),
-  );
-  web.watcher.on('all', (_event, file) => {
-    if (server.files.has(file)) void server.restart();
-  });
-  await Promise.race([server.start(), stopped.promise]);
-  process.stdout.write(
-    [
-      '',
-      `Tidy Notebook is ready in ${seconds(0)}: ${originOf(registration)}`,
-      `Sign in with ${account.email} and the password ${account.password}`,
-      '',
-      'This is the application from source with hot reload. An edit of a component',
-      'keeps the state of the page, and an edit of the server starts it again.',
-      `Database: ${databaseOf(worktree)}. Files: ${stateOf(worktree)}`,
-      'Stop it with Ctrl+C or "pnpm dev stop".',
-      '',
-      '',
-    ].join('\n'),
-  );
+  const ready = await Promise.race([
+    server.start(),
+    stopped.promise.then(() => null),
+  ]);
+  const address = originOf(registration);
+  if (ready !== null)
+    process.stdout.write(
+      [
+        '',
+        ready
+          ? `Tidy Notebook is ready in ${seconds(0)}: ${address}`
+          : `The server did not start. The address is ${address}`,
+        `Sign in with ${account.email} and the password ${account.password}`,
+        '',
+        'This is the application from source with hot reload. An edit of a component',
+        'keeps the state of the page, and an edit of the server starts it again.',
+        `Database: ${databaseOf(worktree)}. Files: ${stateOf(worktree)}`,
+        'Stop it with Ctrl+C or "pnpm dev stop".',
+        '',
+        '',
+      ].join('\n'),
+    );
   await stopped.promise;
   await Promise.all([server.close(), web.close()]);
 }
