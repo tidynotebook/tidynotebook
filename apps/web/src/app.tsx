@@ -924,7 +924,7 @@ function useWorkspaceLoader(
     return () => {
       cancelled = true;
     };
-  }, [status, accountId, generation, retryGeneration, store]);
+  }, [status, accountId, earlyList, generation, retryGeneration, store]);
 
   const remember = useCallback(
     (workspaceId: string): void => {

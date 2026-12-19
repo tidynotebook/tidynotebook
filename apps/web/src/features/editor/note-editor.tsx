@@ -969,7 +969,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
         }),
       onOpenImage: setOpenImage,
     }),
-    [attachmentUrls, mathReady, resolved],
+    [attachmentUrls, attachmentUrlsRef, mathReady, resolved],
   );
 
   useEffect(() => {

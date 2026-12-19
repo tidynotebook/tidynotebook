@@ -159,7 +159,7 @@ export function FieldPopover({
     <div
       id={id}
       ref={surface}
-      role={label === undefined ? undefined : 'dialog'}
+      role={label === undefined ? 'presentation' : 'dialog'}
       aria-label={label}
       tabIndex={label === undefined ? undefined : -1}
       popover="manual"

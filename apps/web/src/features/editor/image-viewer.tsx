@@ -564,7 +564,11 @@ function ImageViewerBody({
   };
 
   return (
-    <div className="relative h-full w-full bg-app" onKeyDown={onKeyDown}>
+    <div
+      className="relative h-full w-full bg-app"
+      role="presentation"
+      onKeyDown={onKeyDown}
+    >
       <Inline
         as="div"
         pad={media.kind === 'vector' ? 4 : 6}

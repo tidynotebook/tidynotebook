@@ -166,100 +166,105 @@ function TemplateSelection({
               className="lg:h-80 lg:overflow-y-auto"
               role="group"
               aria-label="Templates"
-              onKeyDown={(event) => {
-                if (
-                  !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)
-                )
-                  return;
-                const buttons = [
-                  ...event.currentTarget.querySelectorAll('button'),
-                ];
-                const at = buttons.findIndex(
-                  (button) => button === event.target,
-                );
-                if (at < 0) return;
-                event.preventDefault();
-                const next =
-                  event.key === 'Home'
-                    ? 0
-                    : event.key === 'End'
-                      ? buttons.length - 1
-                      : (at +
-                          (event.key === 'ArrowDown' ? 1 : -1) +
-                          buttons.length) %
-                        buttons.length;
-                buttons[next]?.focus();
-              }}
             >
-              <button
-                type="button"
-                className={rowClassName({
-                  selected: selected === null,
-                  className: 'ui-list-row w-full text-left',
-                })}
-                aria-pressed={selected === null}
-                onClick={() => choose(null)}
+              <div
+                role="presentation"
+                onKeyDown={(event) => {
+                  if (
+                    !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)
+                  )
+                    return;
+                  const buttons = [
+                    ...event.currentTarget.querySelectorAll('button'),
+                  ];
+                  const at = buttons.findIndex(
+                    (button) => button === event.target,
+                  );
+                  if (at < 0) return;
+                  event.preventDefault();
+                  const next =
+                    event.key === 'Home'
+                      ? 0
+                      : event.key === 'End'
+                        ? buttons.length - 1
+                        : (at +
+                            (event.key === 'ArrowDown' ? 1 : -1) +
+                            buttons.length) %
+                          buttons.length;
+                  buttons[next]?.focus();
+                }}
               >
-                No template
-              </button>
-              {outside === null ? null : (
                 <button
                   type="button"
                   className={rowClassName({
-                    selected: selected === outside.fileId,
+                    selected: selected === null,
                     className: 'ui-list-row w-full text-left',
                   })}
-                  aria-pressed={selected === outside.fileId}
-                  onClick={() => choose(outside.fileId)}
+                  aria-pressed={selected === null}
+                  onClick={() => choose(null)}
                 >
-                  {displayNoteName(
-                    outside.path.split('/').at(-1) ?? outside.path,
-                  )}{' '}
-                  <span className="text-secondary text-muted">
-                    Current template
-                  </span>
+                  No template
                 </button>
-              )}
-              {folder === null ? (
-                <Notice
-                  tone="info"
-                  message="Template settings are not available yet."
-                />
-              ) : files.loading ? (
-                <LoadingState label="Loading templates" />
-              ) : matching.length === 0 ? (
-                <p className="text-secondary text-muted">
-                  {choices.length === 0
-                    ? `No templates in ${folder}. Add a note to this folder to use it as a template.`
-                    : 'No matching templates.'}
-                </p>
-              ) : (
-                matching.map((choice) => (
+                {outside === null ? null : (
                   <button
                     type="button"
-                    key={choice.id}
                     className={rowClassName({
-                      selected: selected === choice.id,
+                      selected: selected === outside.fileId,
                       className: 'ui-list-row w-full text-left',
                     })}
-                    aria-pressed={selected === choice.id}
-                    onClick={() => choose(choice.id)}
+                    aria-pressed={selected === outside.fileId}
+                    onClick={() => choose(outside.fileId)}
                   >
-                    <TemplateIcon />
-                    <span className="min-w-0 flex-1 truncate">
-                      {choice.label}
+                    {displayNoteName(
+                      outside.path.split('/').at(-1) ?? outside.path,
+                    )}{' '}
+                    <span className="text-secondary text-muted">
+                      Current template
                     </span>
-                    {choices.some(
-                      (other) =>
-                        other.id !== choice.id && other.label === choice.label,
-                    ) ? (
-                      <span className="text-secondary text-muted">
-                        {choice.detail}
-                      </span>
-                    ) : null}
                   </button>
-                ))
-              )}
+                )}
+                {folder === null ? (
+                  <Notice
+                    tone="info"
+                    message="Template settings are not available yet."
+                  />
+                ) : files.loading ? (
+                  <LoadingState label="Loading templates" />
+                ) : matching.length === 0 ? (
+                  <p className="text-secondary text-muted">
+                    {choices.length === 0
+                      ? `No templates in ${folder}. Add a note to this folder to use it as a template.`
+                      : 'No matching templates.'}
+                  </p>
+                ) : (
+                  matching.map((choice) => (
+                    <button
+                      type="button"
+                      key={choice.id}
+                      className={rowClassName({
+                        selected: selected === choice.id,
+                        className: 'ui-list-row w-full text-left',
+                      })}
+                      aria-pressed={selected === choice.id}
+                      onClick={() => choose(choice.id)}
+                    >
+                      <TemplateIcon />
+                      <span className="min-w-0 flex-1 truncate">
+                        {choice.label}
+                      </span>
+                      {choices.some(
+                        (other) =>
+                          other.id !== choice.id &&
+                          other.label === choice.label,
+                      ) ? (
+                        <span className="text-secondary text-muted">
+                          {choice.detail}
+                        </span>
+                      ) : null}
+                    </button>
+                  ))
+                )}
+              </div>
             </div>
             {files.limitNotice === null ? null : (
               <Notice tone="info" message="Some templates may be missing." />

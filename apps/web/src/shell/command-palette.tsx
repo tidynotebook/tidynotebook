@@ -563,6 +563,7 @@ function PaletteDialog({
   const navigate = useNavigate();
   const { list } = useParams();
   const taskView = useTasks(workspaceId);
+  const taskZoneOf = taskView.zoneOf;
   const actions = useMemo(() => readActions(), [readActions]);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -654,7 +655,7 @@ function PaletteDialog({
       const taskRows = taskView.role
         ? rankTasks(text, taskView.tasks, noteLimit).map(
             ({ task, excerpt }): Row => {
-              const zone = taskView.zoneOf(task);
+              const zone = taskZoneOf(task);
               const list =
                 task.state === 'completed'
                   ? 'completed'
@@ -679,7 +680,7 @@ function PaletteDialog({
       workspaceId,
       taskView.role,
       taskView.tasks,
-      taskView.zoneOf,
+      taskZoneOf,
     ],
   );
   const rows = useMemo(

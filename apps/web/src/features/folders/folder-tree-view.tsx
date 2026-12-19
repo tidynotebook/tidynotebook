@@ -35,7 +35,7 @@ import {
  * shows, so the tree stays out of the first route.
  */
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 
 import {
   folderTreeKeyAction,
@@ -227,6 +227,25 @@ export default function FolderTreeView({
     choose(folder);
   };
 
+  /** The keys of the tree, from the row that has the focus. */
+  const onRowKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (
+      event.target instanceof Element &&
+      event.target.closest('input, button')
+    )
+      return;
+    if (current === null) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const action = folderTreeKeyAction(event.key, rows, current);
+    if (action.kind === 'none') return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (action.kind === 'focus') focusRow(action.path);
+    else if (action.kind === 'expand') toggle(action.path, true);
+    else if (action.kind === 'collapse') toggle(action.path, false);
+    else choose(action.path);
+  };
+
   const parentName =
     selected === '' ? null : (selected.split('/').at(-1) ?? selected);
 
@@ -242,6 +261,7 @@ export default function FolderTreeView({
         role="treeitem"
         aria-level={draftLevel}
         aria-label="New folder"
+        tabIndex={-1}
         data-dialog-escape="local"
         onKeyDown={(event) => {
           event.stopPropagation();
@@ -311,6 +331,7 @@ export default function FolderTreeView({
   const searchControl = canSearch ? (
     <span
       className="inline-flex shrink-0"
+      role="presentation"
       data-dialog-escape={searching ? 'local' : undefined}
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
@@ -353,6 +374,7 @@ export default function FolderTreeView({
       ) : null}
       {canSearch && searching ? (
         <div
+          role="presentation"
           data-dialog-escape="local"
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
@@ -381,23 +403,6 @@ export default function FolderTreeView({
         aria-label={label}
         gap={0.5}
         className={`${treeItemsClassName} max-h-72 overflow-y-auto`}
-        onKeyDown={(event) => {
-          if (
-            event.target instanceof Element &&
-            event.target.closest('input, button')
-          )
-            return;
-          if (current === null) return;
-          if (event.altKey || event.ctrlKey || event.metaKey) return;
-          const action = folderTreeKeyAction(event.key, rows, current);
-          if (action.kind === 'none') return;
-          event.preventDefault();
-          event.stopPropagation();
-          if (action.kind === 'focus') focusRow(action.path);
-          else if (action.kind === 'expand') toggle(action.path, true);
-          else if (action.kind === 'collapse') toggle(action.path, false);
-          else choose(action.path);
-        }}
       >
         {rows.length === 0 ? (
           <Inset padX={2} padY={2} as="p" className="text-secondary text-muted">
@@ -431,6 +436,7 @@ export default function FolderTreeView({
                 tabIndex={row.path === current ? 0 : -1}
                 className={`${treeIndentClassName(row.level)} ${treeItemClassName}`}
                 onFocus={() => setFocusPath(row.path)}
+                onKeyDown={onRowKeyDown}
                 onClick={() => {
                   if (!row.disabled) choose(row.path);
                 }}

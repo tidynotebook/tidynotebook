@@ -53,9 +53,9 @@ function bounds(node: MarkdownNode, bomUnits: number) {
   return { start: start + bomUnits, end: end + bomUnits };
 }
 
-function visit(node: MarkdownNode, use: (node: MarkdownNode) => void): void {
-  use(node);
-  for (const child of node.children ?? []) visit(child, use);
+function visit(node: MarkdownNode, read: (node: MarkdownNode) => void): void {
+  read(node);
+  for (const child of node.children ?? []) visit(child, read);
 }
 
 function section(

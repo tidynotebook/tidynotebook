@@ -443,6 +443,9 @@ export function Viewport<T extends Tag = 'div'>(
 ): ReactNode {
   return <Stack {...props} className={`min-h-dvh ${props.className ?? ''}`} />;
 }
-export function CanvasImage(props: ComponentPropsWithRef<'img'>): ReactNode {
-  return <img {...props} className={props.className} />;
+export function CanvasImage({
+  alt,
+  ...props
+}: ComponentPropsWithRef<'img'> & { readonly alt: string }): ReactNode {
+  return <img {...props} alt={alt} />;
 }
