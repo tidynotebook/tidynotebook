@@ -72,10 +72,12 @@ migrate() (
 )
 
 # The telemetry adapter loads only when the operator set a Sentry DSN, so an
-# installation without one never loads the SDK.
+# installation without one never loads the SDK. Node then applies the source maps
+# of the image to each stack, so a Sentry event names the TypeScript file and
+# line.
 serve() {
   if [ -n "${TIDYNOTEBOOK_SENTRY_DSN-}" ]; then
-    exec node --import "$app_root/server/dist/telemetry/instrument.js" "$app_root/server/dist/main.js"
+    exec node --enable-source-maps --import "$app_root/server/dist/telemetry/instrument.js" "$app_root/server/dist/main.js"
   fi
   exec node "$app_root/server/dist/main.js"
 }
