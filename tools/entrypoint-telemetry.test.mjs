@@ -1,7 +1,7 @@
 /**
- * The entry point preloads the Sentry adapter only when a DSN is set, so an
- * installation without one never loads the SDK (record 0260). A stand-in
- * server reports the preload that Node received.
+ * The entry point preloads the Sentry adapter and applies the source maps only
+ * when a DSN is set, so an installation without one never loads the SDK (record
+ * 0260). A stand-in server reports the options that Node received.
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -22,7 +22,7 @@ function serve(dsn) {
     );
     writeFileSync(
       join(appRoot, 'server/dist/main.js'),
-      'process.stdout.write(globalThis.adapterLoaded ? "adapter" : "plain");\n',
+      'process.stdout.write(`${globalThis.adapterLoaded ? "adapter" : "plain"}${process.sourceMapsEnabled ? " with source maps" : ""}`);\n',
     );
     /** @type {Record<string, string | undefined>} */
     const environment = {
@@ -47,6 +47,9 @@ await test('serve without a DSN starts the server without the adapter', () => {
   assert.equal(serve(''), 'plain');
 });
 
-await test('serve with a DSN preloads the adapter', () => {
-  assert.equal(serve('https://public@o1.ingest.de.sentry.io/42'), 'adapter');
+await test('serve with a DSN preloads the adapter and applies the source maps', () => {
+  assert.equal(
+    serve('https://public@o1.ingest.de.sentry.io/42'),
+    'adapter with source maps',
+  );
 });
