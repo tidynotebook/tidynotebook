@@ -89,6 +89,7 @@ function fakeStore(
     heads: () => Promise.resolve(new Map()),
     headStates: () => Promise.resolve(new Map()),
     revisionPaths: () => Promise.resolve(new Map()),
+    storedSaves: () => Promise.resolve(new Map()),
     parents: () => Promise.resolve(new Map()),
     purgedFiles: () => Promise.resolve([]),
     listFiles: () => Promise.resolve({ files: [], nextCursor: null }),

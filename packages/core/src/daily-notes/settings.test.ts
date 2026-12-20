@@ -81,6 +81,7 @@ function fakeStore(files: readonly FileRecord[]): WorkspaceStore & {
     heads: unused,
     headStates: unused,
     revisionPaths: unused,
+    storedSaves: unused,
     parents: unused,
     purgedFiles: unused,
     listFiles: unused,

@@ -17,7 +17,8 @@
  *   same digest    -> return the stored outcome
  *   other digest   -> mutation_reused
  * check purge markers                                       (one query)
- * check paths and rebase each stale update on its current head
+ * check paths and set aside each save that the workspace already holds
+ * rebase each stale update on its current head
  *   across a deletion boundary -> stale_head
  * check every Markdown text and its digest
  * accept: lock the affected files in identifier order, then write content,
@@ -40,6 +41,7 @@ import { contentDigest } from './digest.ts';
 import { acceptDocumentWork } from './documents.ts';
 import { replayedOutcome } from './replay.ts';
 import { validateGraph } from './graph.ts';
+import { separateHeldSaves } from './held-saves.ts';
 import {
   fail,
   ok,
@@ -105,35 +107,39 @@ function normalizeRevisions(
 /**
  * Reads the stored revisions that the submission refers to.
  *
- * A parent that the submission itself creates needs no lookup. Every other
- * parent, and every expected head, is resolved to the file that owns it, so
- * `validateGraph` can reject a parent of another file and can see that a file
- * already has stored history.
+ * Every parent, every expected head and every current head is resolved to the
+ * file that owns it, so `validateGraph` can reject a parent of another file
+ * and can see that a file already has stored history. The submitted
+ * identifiers of a file with a head join the same query, which finds a save
+ * that the workspace already holds. A file without a head holds none.
  */
 async function knownRevisions(
   tx: WorkspaceTransaction,
   input: ChangesetInput,
+  heads: ReadonlyMap<string, HeadState>,
 ): Promise<ReadonlyMap<string, string>> {
   const submitted = new Set(input.revisions.map((revision) => revision.id));
   const wanted = new Set<string>();
-  for (const revision of input.revisions)
+  for (const revision of input.revisions) {
+    if (heads.has(revision.fileId)) wanted.add(revision.id);
     for (const parent of revision.parents)
       if (!submitted.has(parent)) wanted.add(parent);
+  }
   for (const head of Object.values(input.expectedHeads))
     if (head !== null && !submitted.has(head)) wanted.add(head);
-  if (wanted.size === 0) return new Map();
-  return tx.parents([...wanted]);
+  const known = new Map(wanted.size === 0 ? [] : await tx.parents([...wanted]));
+  for (const [fileId, head] of heads) known.set(head.revisionId, fileId);
+  return known;
 }
 
 /** A rebased changeset and the heads that it passed. */
 type RebaseResult = {
   readonly input: ChangesetInput;
   readonly superseded: readonly SupersededHead[];
-  readonly heads: ReadonlyMap<string, HeadState>;
 };
 
 /**
- * Rebases each stale update chain on the accepted head.
+ * Checks that the changeset states one precondition for each changed file.
  *
  * The changeset must state a precondition for every file it changes: either
  * the head the client saw, or `null` for a file that must not exist yet. A
@@ -145,6 +151,21 @@ type RebaseResult = {
  * A precondition for a file that the changeset does not change is rejected as
  * well. Such a file is not locked by this transaction, so the answer would not
  * mean anything by the time the changeset commits.
+ */
+function checkPreconditions(
+  expected: ChangesetInput['expectedHeads'],
+  fileIds: readonly string[],
+): Result<void> {
+  const changed = new Set(fileIds);
+  for (const fileId of Object.keys(expected))
+    if (!changed.has(fileId)) return fail('invalid_graph', [fileId]);
+  const missing = fileIds.filter((fileId) => !Object.hasOwn(expected, fileId));
+  if (missing.length > 0) return fail('invalid_graph', missing);
+  return ok(undefined);
+}
+
+/**
+ * Rebases each stale update chain on the accepted head.
  *
  * A create and an update are different operations. A create that finds an
  * existing head, or an update that finds no head, fails instead of changing
@@ -171,16 +192,11 @@ type RebaseResult = {
 async function rebaseHeads(
   tx: WorkspaceTransaction,
   input: ChangesetInput,
-  fileIds: readonly string[],
+  heads: ReadonlyMap<string, HeadState>,
   preconditionMode: 'rebase' | 'strict',
 ): Promise<Result<RebaseResult>> {
   const expected = input.expectedHeads;
-  const changed = new Set(fileIds);
-  for (const fileId of Object.keys(expected))
-    if (!changed.has(fileId)) return fail('invalid_graph', [fileId]);
-  const missing = fileIds.filter((fileId) => !Object.hasOwn(expected, fileId));
-  if (missing.length > 0) return fail('invalid_graph', missing);
-  const heads = await tx.headStates(fileIds);
+  const fileIds = changedFiles(input);
   const headId = (fileId: string): string | null =>
     heads.get(fileId)?.revisionId ?? null;
   if (preconditionMode === 'strict') {
@@ -258,7 +274,6 @@ async function rebaseHeads(
       revisions,
     },
     superseded,
-    heads,
   });
 }
 
@@ -376,19 +391,38 @@ export async function commitChangeset(
       const normalized = normalizeRevisions(input);
       if (!normalized.ok) return normalized;
 
+      const stated = checkPreconditions(input.expectedHeads, fileIds);
+      if (!stated.ok) return stated;
+
+      const submitted = { ...input, revisions: normalized.value };
+      const heads = await tx.headStates(fileIds);
+      const known = await knownRevisions(tx, submitted, heads);
+      const storedIds = submitted.revisions
+        .map((revision) => revision.id)
+        .filter((revisionId) => known.has(revisionId));
+      const separated =
+        storedIds.length === 0 || preconditionMode === 'strict'
+          ? ok({ input: submitted, held: null })
+          : await separateHeldSaves(
+              store.documents,
+              tx,
+              actor,
+              submitted,
+              storedIds,
+            );
+      if (!separated.ok) return separated;
+      const { held } = separated.value;
+
       const rebased = await rebaseHeads(
         tx,
-        { ...input, revisions: normalized.value },
-        fileIds,
+        separated.value.input,
+        heads,
         preconditionMode,
       );
       if (!rebased.ok) return rebased;
       const accepted = rebased.value.input;
 
-      const graph = validateGraph(
-        accepted.revisions,
-        await knownRevisions(tx, accepted),
-      );
+      const graph = validateGraph(accepted.revisions, known);
       if (!graph.ok) return graph;
 
       // The text work of every note in this changeset applies here, against
@@ -401,9 +435,10 @@ export async function commitChangeset(
             .filter((revision) => revision.content.kind === 'markdown')
             .map((revision) => revision.fileId),
         ),
-        // No write runs between the rebase and this step. The workspace lock
-        // keeps its head state current, so the document reads the same map.
-        rebased.value.heads,
+        // No write runs between the head read and this step. The workspace
+        // lock keeps its head state current, so the document reads the same
+        // map.
+        heads,
         accepted.revisions,
       );
       if (!documents.ok) return documents;
@@ -417,11 +452,14 @@ export async function commitChangeset(
           ...accepted,
           revisions: documents.value.revisions,
           documents: documents.value.documents,
+          held,
         },
         digest,
         rebased.value.superseded,
       );
       if (!outcome.ok) return outcome;
+      if (accepted.revisions.length === 0)
+        return ok(replayedOutcome(outcome.value));
 
       // The last revision of a file in the submission is its new head, so a file
       // is deleted when that revision is a tombstone.
