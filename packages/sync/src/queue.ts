@@ -855,9 +855,9 @@ async function sentRun(
  * The combined body travels under the first mutation identity with the
  * first entry's preconditions per file, and the revisions stay in parent
  * order. When the server accepts, every entry is acknowledged with its exact
- * accepted revision IDs. When the combined write fails for a reason that
- * names no single entry, each entry is submitted alone so the healthy ones
- * still commit and only the true conflict branches.
+ * accepted revision IDs, all in one transaction. When the combined write
+ * fails for a reason that names no single entry, each entry is submitted alone
+ * so the healthy ones still commit and only the true conflict branches.
  */
 async function submitBatch(
   local: LocalStore,
@@ -879,7 +879,7 @@ async function submitBatch(
   if (outcome === null) return 'deferred';
   if (outcome.ok) {
     let offset = 0;
-    for (const entry of batch) {
+    const results = batch.map((entry): AcceptedChangeset => {
       const count = entry.input.revisions.length;
       const revisionIds = outcome.value.revisionIds.slice(
         offset,
@@ -887,7 +887,7 @@ async function submitBatch(
       );
       const revisions = outcome.value.revisions.slice(offset, offset + count);
       offset += count;
-      await local.acknowledge(accountId, {
+      return {
         mutationId: entry.input.mutationId,
         revisionIds,
         revisions,
@@ -897,8 +897,9 @@ async function submitBatch(
             (revision) => revision.fileId === moved.fileId,
           ),
         ),
-      });
-    }
+      };
+    });
+    await local.acknowledge(accountId, results);
     announceSuperseded(ctx, body, outcome.value);
     ctx.announce({
       kind: 'pushed',
@@ -967,13 +968,15 @@ async function submitSingle(
   );
   if (outcome === null) return 'deferred';
   if (outcome.ok) {
-    await local.acknowledge(accountId, {
-      mutationId: input.mutationId,
-      revisionIds: [...outcome.value.revisionIds],
-      revisions: [...outcome.value.revisions],
-      cursor: outcome.value.cursor,
-      superseded: [...outcome.value.superseded],
-    });
+    await local.acknowledge(accountId, [
+      {
+        mutationId: input.mutationId,
+        revisionIds: [...outcome.value.revisionIds],
+        revisions: [...outcome.value.revisions],
+        cursor: outcome.value.cursor,
+        superseded: [...outcome.value.superseded],
+      },
+    ]);
     announceSuperseded(ctx, input, outcome.value);
     ctx.announce({
       kind: 'pushed',
