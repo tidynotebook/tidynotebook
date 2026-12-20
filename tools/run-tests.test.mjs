@@ -34,7 +34,6 @@ await test('unit patterns select each test file once across three shards', async
       'tools/sdk-codegen/src/deep/c.test.ts',
     ];
     const excluded = [
-      'tests/browser/a.test.ts',
       'tests/image/a.test.ts',
       'apps/web/dist/a.test.ts',
       'packages/core/dist/a.test.ts',

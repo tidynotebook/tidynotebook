@@ -80,7 +80,6 @@ await test('internal Markdown is not on the allowlist', () => {
     'packages/core/AGENTS.md',
     'apps/web/CLAUDE.md',
     'CLAUDE.md',
-    'tests/browser/README.md',
     'tools/README.md',
     '.claude/skills/review/SKILL.md',
     '.github/copilot-instructions.md',

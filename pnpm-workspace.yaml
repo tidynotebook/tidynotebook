@@ -8,7 +8,6 @@ saveExact: true
 engineStrict: true
 linkWorkspacePackages: false
 allowBuilds:
-  agent-browser: false
   esbuild: false
 # Each version that more than one manifest declares sits here once, and each of
 # those manifests declares `catalog:`. `tools/check-versions.mjs` resolves the
@@ -75,6 +74,3 @@ overrides:
   # own range.
   '@hey-api/shared>cross-spawn': 7.1.2
   '@hey-api/shared>semver': 7.8.6
-permissions:
-  agent-browser:
-    skills: false
