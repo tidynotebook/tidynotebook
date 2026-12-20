@@ -969,9 +969,7 @@ export function buildPreview(
     const bodyFrom =
       line.to > content ? content : (marker.task?.to ?? marker.markTo);
     if (bodyFrom > line.from)
-      cells.push(
-        cellMark(['cm-np-list-lead']).range(line.from, bodyFrom),
-      );
+      cells.push(cellMark(['cm-np-list-lead']).range(line.from, bodyFrom));
     if (line.to > bodyFrom)
       cells.push(cellMark(['cm-np-list-body']).range(bodyFrom, line.to));
   };
