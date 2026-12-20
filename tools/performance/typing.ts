@@ -1,47 +1,65 @@
 /**
  * Measures typing in the note editor: the time from a key to the next frame,
  * and the changes of the page outside the editor that each key causes.
- *
- * Usage: `pnpm perf:typing`, which builds, installs the browser of the
- * `test-application` skill and runs this file. Pass `--keys <n>` to
- * type another number of keys per case, and `--cases <names>` with names such
- * as `2 KB,500 KB` to run some cases only.
- *
- * The run starts the built application on a new database, seeds the corpus
- * of `samples.ts`, opens one device and waits until it holds every note. Then
- * each case opens a note, waits until the device is quiet, and types plain
- * keys 40 ms apart, as the audit of 2026-10-02 did:
- *
- * - latency is the time from the `keydown` of a key to the task after the
- *   next animation frame, which is when the frame that shows the key is done;
- * - outside mutations are the records of one `MutationObserver` on the whole
- *   document whose target is not inside `.cm-editor`, given to the key that
- *   came last before them, and the records of the quiet time after the last
- *   key are counted apart;
- * - Event Timing counts the `keydown`, `keypress` and `input` entries of 16 ms
- *   or more, and the long task observer counts tasks over 50 ms;
- * - 4x CPU is the throttle of Chromium, which stands for a mid-range phone;
- * - the case `plain field` types into a bare text field on the same page,
- *   which no code of the application handles. A key waits for the next
- *   frame, so this is the floor of the latency in the browser of the run.
- *
- * Every number it prints is a measured result for the report of the run.
  */
-import process from 'node:process';
+import { setTimeout as pause } from 'node:timers/promises';
 import {
   awaitNoteCount,
+  caretToEnd,
   launchChromium,
-  notesBeforeSeed,
   openDevice,
-  pause,
-  report,
-  seedCorpus,
-  signInApi,
-  startApplication,
+  openEditor,
   type Device,
-  type SeededNote,
 } from './browser.ts';
-import { distribution } from './samples.ts';
+import { prepareCorpus, type CorpusNote } from './corpus.ts';
+import { measure, UsageError, type Installation } from './installation.ts';
+import { corpusPath, distribution } from './samples.ts';
+
+const about = `
+Usage: pnpm perf:typing [--keys <n>] [--cases <names>]
+
+Measures typing in the note editor: the time from a key to the next frame, and
+the changes of the page outside the editor that each key causes.
+
+One device waits until it holds every note. Each case then opens a note, waits
+until the device is quiet, and types plain keys 40 ms apart:
+
+- latency is the time from the keydown of a key to the task after the next
+  animation frame, which is when the frame that shows the key is done. No
+  request is part of it;
+- outside mutations are the changes of the page outside the editor, given to the
+  key that came last before them. The changes of the quiet time after the last
+  key are counted apart;
+- Event Timing counts the keydown, keypress and input entries of 16 ms or more,
+  and the long task count is the tasks over 50 ms;
+- 4x CPU is the throttle of Chromium on this computer, which stands for a
+  mid-range phone;
+- the case "plain field" types into a bare text field, which no code of the
+  application handles. It is the floor of the latency in this browser.
+
+  --keys <n>           The keys of each case, 120 by default.
+  --cases <names>      Some cases only, with commas between them, such as
+                       "2 KB,500 KB".
+`;
+
+type Settings = {
+  readonly keys: number;
+  readonly cases: readonly string[];
+};
+
+const smallNote = corpusPath(1);
+const largeNote = 'large/large-note.md';
+const hugeNote = 'large/huge-note.md';
+
+/** The cases: the note, or `null` for a bare text field, and the throttle. */
+const cases = [
+  { name: 'plain field', path: null, cpuRate: 1 },
+  { name: '2 KB', path: smallNote, cpuRate: 1 },
+  { name: '50 KB', path: largeNote, cpuRate: 1 },
+  { name: '500 KB', path: hugeNote, cpuRate: 1 },
+  { name: '2 KB at 4x CPU', path: smallNote, cpuRate: 4 },
+  { name: '500 KB at 4x CPU', path: hugeNote, cpuRate: 4 },
+] as const;
 
 /** What the probe of one case collects inside the page. */
 type TypingProbe = {
@@ -68,12 +86,6 @@ const keyText = 'the quick brown fox jumps over the lazy dog ';
 const keyGapMs = 40;
 /** The quiet time after the last key, longer than the pause of a version. */
 const idleMs = 4000;
-
-const keysArgument = process.argv.indexOf('--keys');
-const keysPerCase =
-  keysArgument === -1 ? 120 : Number(process.argv[keysArgument + 1]);
-if (!Number.isInteger(keysPerCase) || keysPerCase < 1)
-  throw new Error('--keys takes a positive whole number.');
 
 /** Installs the observers of one case inside the page. */
 function installProbe(): void {
@@ -176,14 +188,6 @@ function focusPlainField(): void {
   field.focus();
 }
 
-/** Puts the focus in the text of the open note. */
-function focusEditor(): void {
-  const content = document.querySelector('.cm-content');
-  if (!(content instanceof HTMLElement))
-    throw new Error('The note shows no editor.');
-  content.focus();
-}
-
 /** Ends the typing part of a case: later records count as idle. */
 function endTyping(): void {
   const probe = window.tidynotebookTypingProbe;
@@ -230,30 +234,19 @@ async function typeKeys(device: Device, count: number): Promise<void> {
 type TypingCase = {
   readonly name: string;
   /** The note to type into, or `null` for a bare text field. */
-  readonly note: SeededNote | null;
+  readonly note: CorpusNote | null;
   readonly cpuRate: number;
 };
 
 /** Opens the note of a case, types into it and reads the probe. */
-async function runCase(device: Device, item: TypingCase) {
+async function runCase(device: Device, item: TypingCase, keys: number) {
   if (item.note === null) {
     // The field stands on the page of All notes, where no editor runs.
-    await device.page.goto(
-      new URL(`/w/${device.workspaceId}`, device.page.url()).href,
-    );
-    await device.page.evaluate(focusPlainField, undefined);
+    await device.page.goto(device.address);
+    await device.page.evaluate(focusPlainField);
   } else {
-    await device.page.goto(
-      new URL(
-        `/w/${device.workspaceId}/notes/${item.note.fileId}`,
-        device.page.url(),
-      ).href,
-    );
-    await device.page.locator('.cm-content').waitFor({ timeout: 60_000 });
-    // A click on the text could land on a link, which opens it (record
-    // 0075), so the caret goes in through focus and the end key.
-    await device.page.evaluate(focusEditor, undefined);
-    await device.page.keyboard.press('Control+End');
+    await openEditor(device, item.note.fileId);
+    await caretToEnd(device);
     await device.page.keyboard.press('Enter');
   }
   // The open of a note reads the outline, the backlinks and the history. A
@@ -262,7 +255,7 @@ async function runCase(device: Device, item: TypingCase) {
   const cdp = await device.context.newCDPSession(device.page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: item.cpuRate });
   await device.page.evaluate(installProbe, undefined);
-  await typeKeys(device, keysPerCase);
+  await typeKeys(device, keys);
   await device.page.evaluate(endTyping, undefined);
   await pause(idleMs * item.cpuRate);
   const probe = await device.page.evaluate(collectProbe, undefined);
@@ -296,51 +289,53 @@ async function runCase(device: Device, item: TypingCase) {
   };
 }
 
-const app = await startApplication();
-try {
-  const session = await signInApi(app);
-  const before = await notesBeforeSeed(app, session);
-  const notes = await seedCorpus(app, session);
-  const browser = await launchChromium();
+async function run(
+  installation: Installation,
+  settings: Settings,
+): Promise<Record<string, unknown>> {
+  const chosen = cases.filter((item) => settings.cases.includes(item.name));
+  const corpus = await prepareCorpus(installation, [
+    ...new Set(chosen.flatMap(({ path }) => (path === null ? [] : [path]))),
+  ]);
+  const browser = await launchChromium(installation);
   try {
-    const device = await openDevice(browser, app);
-    await awaitNoteCount(device, before + notes.length);
-    const small = notes.find((note) => note.path.endsWith('note-0001.md'));
-    const large = notes.find((note) => note.path === 'large/large-note.md');
-    const huge = notes.find((note) => note.path === 'large/huge-note.md');
-    if (small === undefined || large === undefined || huge === undefined)
-      throw new Error('The corpus lacks a note of a case.');
-    const cases: TypingCase[] = [
-      { name: 'plain field', note: null, cpuRate: 1 },
-      { name: '2 KB', note: small, cpuRate: 1 },
-      { name: '50 KB', note: large, cpuRate: 1 },
-      { name: '500 KB', note: huge, cpuRate: 1 },
-      { name: '2 KB at 4x CPU', note: small, cpuRate: 4 },
-      { name: '500 KB at 4x CPU', note: huge, cpuRate: 4 },
-    ];
-    const casesAt = process.argv.indexOf('--cases');
-    const chosen =
-      casesAt === -1
-        ? cases
-        : cases.filter((item) =>
-            (process.argv[casesAt + 1] ?? '').split(',').includes(item.name),
-          );
+    const device = await openDevice(browser, installation);
+    await awaitNoteCount(device, corpus.noteCount);
     const results = [];
-    for (const item of chosen) results.push(await runCase(device, item));
-    report({
-      environment: {
-        node: process.version,
-        platform: `${process.platform}/${process.arch}`,
-      },
-      notes: before + notes.length,
-      keysPerCase,
+    for (const { name, path, cpuRate } of chosen)
+      results.push(
+        await runCase(
+          device,
+          { name, note: path === null ? null : corpus.note(path), cpuRate },
+          settings.keys,
+        ),
+      );
+    return {
+      notes: corpus.noteCount,
+      keysPerCase: settings.keys,
       keyGapMs,
       results,
       problems: device.problems,
-    });
+    };
   } finally {
     await browser.close();
   }
-} finally {
-  await app.stop();
 }
+
+await measure({
+  about,
+  options: {
+    keys: { type: 'string', default: '120' },
+    cases: { type: 'string', default: cases.map((item) => item.name).join() },
+  },
+  read: (options) => {
+    const names = options.text('cases').split(',');
+    const unknown = names.find(
+      (name) => !cases.some((item) => item.name === name),
+    );
+    if (unknown !== undefined)
+      throw new UsageError(`No case has the name "${unknown}".`);
+    return { keys: options.count('keys', 1), cases: names };
+  },
+  run,
+});

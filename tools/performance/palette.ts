@@ -1,66 +1,62 @@
 /**
  * Measures the command palette: the time to open it, the time from a key to
- * the next frame, and the time from the last key of a query to its complete
- * results.
- *
- * Usage: `pnpm perf:palette`. Pass `--extra <n>` to add `n` notes of 2 KB to
- * the corpus of `samples.ts`, for a large workspace, and `--rounds <n>` to
- * run the query set more times. Pass `--bytes` for a separate run that
- * counts the worker bytes at 1x CPU: the count serializes each message, so
- * a timing run does not count them.
- *
- * The run starts the built application on a new database, seeds the corpus,
- * opens one device and waits until it holds every note. Then, for each CPU
- * rate:
- *
- * - open is the time from the `keydown` of `Control+P` to the task after the
- *   first animation frame that shows the field with the focus and at least
- *   one option. The first open of the page is reported apart, because it
- *   loads the code of the palette;
- * - key is the time from the `keydown` of each key of a query to the task
- *   after the next animation frame, which is when the frame that shows the
- *   key is done. Keys are typed 80 ms apart;
- * - first content is the time from the `keydown` of the last key of a query
- *   to the first frame that shows a content match of the final query (the
- *   field and the list hold it and a marked excerpt starts with its last
- *   word), for the queries that have one; the edit case counts only the row
- *   of the edited note;
- * - results is the time from the `keydown` of the last key of a query to
- *   the first frame that shows options of the final query and no
- *   `Searching...` status;
- * - mutations counts the DOM mutation records inside the dialog from the
- *   first key of a query to its results, which follows the render work;
- * - worker bytes is the size of every message that the page posts to a
- *   worker during a query, as JSON, and open and query bytes counts from the
- *   key that opens the palette, so a sync that the open starts counts too;
- * - edit then search types a new word into a note, waits for the draft,
- *   opens the palette and searches the word: it states whether the device
- *   found it and how long it took, which a stale copy of the notes fails;
- * - long tasks counts tasks over 50 ms during the queries;
- * - 4x CPU is the throttle of Chromium, which stands for a mid-range phone.
- *
- * Every number it prints is a measured result for the report of the run.
+ * the next frame, and the time from the last key of a query to its results.
  */
 import process from 'node:process';
+import { setTimeout as pause } from 'node:timers/promises';
 import {
   awaitNoteCount,
+  caretToEnd,
   launchChromium,
-  notesBeforeSeed,
   openDevice,
-  pause,
-  report,
-  seedCorpus,
-  signInApi,
-  startApplication,
+  openEditor,
   type Device,
-  type SeededNote,
 } from './browser.ts';
+import { prepareCorpus, type CorpusNote } from './corpus.ts';
+import { measure, type Installation } from './installation.ts';
 import {
+  corpusPath,
   corpusPlan,
   distribution,
   markdownOfSize,
   type PlannedNote,
 } from './samples.ts';
+
+const about = `
+Usage: pnpm perf:palette [--rounds <n>] [--extra <n>] [--bytes]
+
+Measures the command palette. One device waits until it holds every note. Then,
+for each CPU rate:
+
+- open is the time from the keydown of Control+P to the first frame that shows
+  the field with the focus and at least one option. The first open of the page
+  is reported apart, because it loads the code of the palette;
+- key is the time from the keydown of each key of a query to the frame that
+  shows it. Keys are typed 80 ms apart;
+- first content is the time from the keydown of the last key of a query to the
+  first frame that shows a content match of the final query;
+- results is the time from that keydown to the first frame that shows options of
+  the final query and no "Searching..." status;
+- mutations counts the DOM changes inside the dialog during a query;
+- long tasks counts the tasks over 50 ms during the queries;
+- 4x CPU is the throttle of Chromium on this computer, which stands for a
+  mid-range phone;
+- edit then search types a new word into a note, opens the palette and searches
+  the word. It states whether the device found it and how long it took.
+
+  --rounds <n>         The runs of the query set, 3 by default.
+  --extra <n>          Adds n notes of 2 KB to the corpus, 0 by default. They
+                       stay in the workspace, so give --workspace another name.
+  --bytes              Counts the bytes that the page posts to its workers, at
+                       1x CPU and with 1 round by default. The count makes the
+                       times of such a run longer.
+`;
+
+type Settings = {
+  readonly rounds: number;
+  readonly extra: number;
+  readonly bytes: boolean;
+};
 
 /** The queries of one round: few and many results, actions and no match. */
 const queries = [
@@ -325,7 +321,11 @@ async function typeQuery(device: Device, query: string): Promise<void> {
 }
 
 /** Runs the opens and the query set at one CPU rate. */
-async function runRate(device: Device, cpuRate: number, rounds: number) {
+async function runRate(
+  device: Device,
+  cpuRate: number,
+  { rounds, bytes }: Settings,
+) {
   process.stderr.write(`rate ${String(cpuRate)}\n`);
   const cdp = await device.context.newCDPSession(device.page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpuRate });
@@ -377,7 +377,7 @@ async function runRate(device: Device, cpuRate: number, rounds: number) {
       ]),
     ),
     dialogMutationsPerQuery: distribution(mutations),
-    ...(bytesRun
+    ...(bytes
       ? {
           workerBytesPerQuery: distribution(workerBytes),
           workerBytesPerOpenAndQuery: distribution(openAndQueryBytes),
@@ -395,22 +395,15 @@ function workerBytesNow(): number {
   return window.tidynotebookWorkerBytes ?? 0;
 }
 
-/** Puts the caret at the end of the text of the open note. */
-function focusEditor(): void {
-  const content = document.querySelector('.cm-content');
-  if (!(content instanceof HTMLElement))
-    throw new Error('The note shows no editor.');
-  content.focus();
-}
-
 /** Types a new word into a note, then searches it from the palette. */
-async function editThenSearch(device: Device, note: SeededNote, times: number) {
+async function editThenSearch(
+  device: Device,
+  note: CorpusNote,
+  times: number,
+  countBytes: boolean,
+) {
   process.stderr.write('edit then search\n');
-  await device.page.goto(
-    new URL(`/w/${device.workspaceId}/notes/${note.fileId}`, device.page.url())
-      .href,
-  );
-  await device.page.locator('.cm-content').waitFor({ timeout: 60_000 });
+  await openEditor(device, note.fileId);
   await pause(2000);
   const found: boolean[] = [];
   const firstContent: number[] = [];
@@ -418,8 +411,7 @@ async function editThenSearch(device: Device, note: SeededNote, times: number) {
   const bytes: number[] = [];
   for (let index = 0; index < times; index += 1) {
     const word = `zqedit${'abcdefghij'[index] ?? 'z'}word`;
-    await device.page.evaluate(focusEditor, undefined);
-    await device.page.keyboard.press('Control+End');
+    await caretToEnd(device);
     await device.page.keyboard.type(` ${word}`);
     // The editor writes its draft within 150 ms of a key.
     await pause(1000);
@@ -445,64 +437,73 @@ async function editThenSearch(device: Device, note: SeededNote, times: number) {
     found: found.filter(Boolean).length,
     lastKeyToFirstContentMs: distribution(firstContent),
     lastKeyToResultsMs: distribution(results),
-    ...(bytesRun ? { workerBytesPerOpenAndQuery: distribution(bytes) } : {}),
+    ...(countBytes ? { workerBytesPerOpenAndQuery: distribution(bytes) } : {}),
   };
 }
 
-function numberArgument(name: string, fallback: number): number {
-  const at = process.argv.indexOf(name);
-  if (at === -1) return fallback;
-  const value = Number(process.argv[at + 1]);
-  if (!Number.isSafeInteger(value) || value < 0)
-    throw new Error(`${name} needs a whole number.`);
-  return value;
-}
-
-const extra = numberArgument('--extra', 0);
-const bytesRun = process.argv.includes('--bytes');
-const rounds = numberArgument('--rounds', bytesRun ? 1 : 3);
-const plan: PlannedNote[] = [
-  ...corpusPlan(),
-  ...Array.from({ length: extra }, (_, index) => ({
-    path: `extra-${String(index % 40).padStart(2, '0')}/extra-${String(index).padStart(5, '0')}.md`,
-    text: markdownOfSize(`Extra ${String(index)}`, 2 * 1024, index + 5000),
-  })),
-];
-
-const app = await startApplication();
-try {
-  const session = await signInApi(app);
-  const before = await notesBeforeSeed(app, session);
-  const notes = await seedCorpus(app, session, plan);
-  const browser = await launchChromium();
+async function run(
+  installation: Installation,
+  settings: Settings,
+): Promise<Record<string, unknown>> {
+  const plan: PlannedNote[] = [
+    ...corpusPlan(),
+    ...Array.from({ length: settings.extra }, (_, index) => ({
+      path: `extra-${String(index % 40).padStart(2, '0')}/extra-${String(index).padStart(5, '0')}.md`,
+      text: markdownOfSize(`Extra ${String(index)}`, 2 * 1024, index + 5000),
+    })),
+  ];
+  const corpus = await prepareCorpus(installation, [corpusPath(1)], plan);
+  const browser = await launchChromium(installation);
   try {
-    const device = await openDevice(browser, app);
-    if (bytesRun) await device.context.addInitScript(watchWorkers, undefined);
-    process.stderr.write(`seeded ${String(notes.length)} notes\n`);
-    await awaitNoteCount(device, before + notes.length);
-    process.stderr.write('device holds every note\n');
+    const device = await openDevice(browser, installation);
+    if (settings.bytes) await device.context.addInitScript(watchWorkers);
+    await awaitNoteCount(device, corpus.noteCount);
+    process.stderr.write('The device holds every note.\n');
     const firstOpenMs = Math.round(await openPalette(device));
     await closePalette(device);
     const rates = [];
-    for (const cpuRate of bytesRun ? [1] : [1, 4])
-      rates.push(await runRate(device, cpuRate, rounds));
-    const edited = notes.find((note) => note.path.endsWith('note-0001.md'));
-    if (edited === undefined) throw new Error('The corpus lacks note 1.');
-    const editCase = await editThenSearch(device, edited, 5);
-    report({
-      notes: before + notes.length,
-      rounds,
-      bytesRun,
+    for (const cpuRate of settings.bytes ? [1] : [1, 4])
+      rates.push(await runRate(device, cpuRate, settings));
+    return {
+      notes: corpus.noteCount,
+      rounds: settings.rounds,
+      bytesRun: settings.bytes,
       queries,
       keyGapMs,
       firstOpenMs,
       rates,
-      editThenSearch: editCase,
+      editThenSearch: await editThenSearch(
+        device,
+        corpus.note(corpusPath(1)),
+        5,
+        settings.bytes,
+      ),
       problems: device.problems,
-    });
+    };
   } finally {
     await browser.close();
   }
-} finally {
-  await app.stop();
 }
+
+await measure({
+  about,
+  options: {
+    rounds: { type: 'string', default: '' },
+    extra: { type: 'string', default: '0' },
+    bytes: { type: 'boolean', default: false },
+  },
+  read: (options) => {
+    const bytes = options.flag('bytes');
+    return {
+      rounds:
+        options.text('rounds') === ''
+          ? bytes
+            ? 1
+            : 3
+          : options.count('rounds', 1),
+      extra: options.count('extra', 0),
+      bytes,
+    };
+  },
+  run,
+});

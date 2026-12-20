@@ -57,8 +57,8 @@ updates:
 
   - package-ecosystem: docker
     # Dockerfile, which pins the Node base image by exact tag and digest in
-    # both stages. A bump fails tools/check-versions.mjs until .node-version,
-    # engines.node and the perf:service script move to the same release.
+    # both stages. A bump fails tools/check-versions.mjs until .node-version and
+    # engines.node move to the same release.
     directory: /
     schedule:
       interval: monthly
@@ -72,8 +72,8 @@ updates:
           - '*'
 
   - package-ecosystem: docker-compose
-    # docker-compose.yml, compose.test.yaml and deploy/compose.yaml, which pin
-    # PostgreSQL by major tag and digest.
+    # docker-compose.yml and deploy/compose.yaml, which pin PostgreSQL by major
+    # tag and digest.
     directories: [/, /deploy]
     schedule:
       interval: monthly

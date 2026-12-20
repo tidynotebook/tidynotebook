@@ -17,11 +17,11 @@ Run `pnpm dev` for the application of the worktree. `pnpm dev --help` states
 what it does.
 For visible changes, check the application at phone and desktop widths.
 Unit tests sit beside the code. `pnpm verify` runs every check and the unit
-tests. The performance scripts (`pnpm perf:*`) use the services in
-`compose.test.yaml`: `pnpm test:services` starts them, waits for their health
-checks, and runs the test-profile migration. They need Docker with Compose.
-Externally managed test services on the same ports are not used. Stop them
-first.
+tests.
+The performance scripts (`pnpm perf:*`) measure an installation that is already
+deployed, in a workspace of their own. `--help` of each script names what it
+needs. Run `pnpm exec playwright-core install chromium` one time for the scripts
+that use a browser. `pnpm perf:bundle` measures the local build.
 For a focused unit test, run `pnpm test:unit path/to/file.test.ts`. The tests
 run the source, so they need no build. Run `pnpm contract:lint` and
 `pnpm generated:check` for API changes.
