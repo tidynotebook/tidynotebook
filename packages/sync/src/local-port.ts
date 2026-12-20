@@ -1028,14 +1028,19 @@ export type LocalStore = {
   ): Promise<QueueEntry | null>;
 
   /**
-   * Applies one server acknowledgment.
+   * Applies one server answer to every mutation that it accepted.
    *
-   * Removes exactly the acknowledged mutation's queue entry, marks its
+   * `results` holds one result for each mutation of the sent request, in queue
+   * order. All of them apply in one transaction, so a tab that closes keeps
+   * the whole request in the queue or none of it. A request that left the
+   * queue in part would send saved revisions again under another identity.
+   *
+   * Each result removes exactly its mutation's queue entry, marks its
    * checkpoints accepted, moves the accepted heads to the acknowledged
    * revisions, advances the mutable precondition of its first pending child,
-   * and stores the receipt, in one transaction. Drafts and checkpoints created
-   * after the submission are preserved. Acknowledging the same mutation twice
-   * does nothing.
+   * and stores the receipt. Drafts and checkpoints created after the
+   * submission are preserved. Acknowledging the same mutation twice does
+   * nothing.
    *
    * A note whose accepted revision is merged gets a Review that names the
    * newest checkpoint of this mutation for that note. The answers of one
@@ -1045,7 +1050,10 @@ export type LocalStore = {
    * Each parked mutation that the accepted one supersedes leaves in the same
    * transaction, with its checkpoints and its kept text (record 0183).
    */
-  acknowledge(accountId: string, result: AcceptedChangeset): Promise<void>;
+  acknowledge(
+    accountId: string,
+    results: readonly AcceptedChangeset[],
+  ): Promise<void>;
 
   /** The moved saves of release 0.4 in one workspace, in their order. */
   legacySaves(

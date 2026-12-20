@@ -368,12 +368,19 @@ export class FakeStore implements LocalStore {
     return Promise.resolve({ waiting: this.waitingWork });
   }
 
-  acknowledge(_account: string, result: AcceptedChangeset): Promise<void> {
-    if (!this.entries.has(result.mutationId)) return Promise.resolve();
+  acknowledge(
+    _account: string,
+    results: readonly AcceptedChangeset[],
+  ): Promise<void> {
+    for (const result of results) this.applyResult(result);
+    return Promise.resolve();
+  }
+
+  protected applyResult(result: AcceptedChangeset): void {
+    if (!this.entries.has(result.mutationId)) return;
     this.entries.delete(result.mutationId);
     this.order = this.order.filter((id) => id !== result.mutationId);
     this.acks.push(result);
-    return Promise.resolve();
   }
 
   listCheckpoints(): Promise<readonly []> {

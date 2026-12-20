@@ -496,7 +496,7 @@ async function livedHistory(t: TestContext) {
   const saved = await server.acceptSave(
     await save(store, 'saved', '# Saved\n'),
   );
-  await store.acknowledge(accountId, saved.result);
+  await store.acknowledge(accountId, [saved.result]);
   await apply(store, [saved.change], server.cursor);
 
   // Another device writes first, so the answer is late and names merged work.
@@ -510,7 +510,7 @@ async function livedHistory(t: TestContext) {
   });
   const lateAnswer = await server.acceptSave(late);
   await apply(store, [before, lateAnswer.change], server.cursor);
-  await store.acknowledge(accountId, lateAnswer.result);
+  await store.acknowledge(accountId, [lateAnswer.result]);
 
   const merged = await save(
     store,
@@ -520,7 +520,9 @@ async function livedHistory(t: TestContext) {
   await server.accept('merged-answer', {
     text: `${textOf('merged-answer')}theirs\n`,
   });
-  await store.acknowledge(accountId, (await server.acceptSave(merged)).result);
+  await store.acknowledge(accountId, [
+    (await server.acceptSave(merged)).result,
+  ]);
 
   await store.saveDraft(await draftOf(store, 'drafted', '# A draft\n'));
   await save(store, 'unsent', '# Not sent\n');

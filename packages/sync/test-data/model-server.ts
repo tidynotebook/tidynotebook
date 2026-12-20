@@ -374,6 +374,14 @@ export class ModelServer {
       serverTime: null,
     };
   }
+
+  /** Whether a request carries a saved revision under another identity. */
+  repeats(input: ChangesetInput): boolean {
+    return (
+      !this.#receipts.has(input.mutationId) &&
+      input.revisions.some(({ id }) => this.#revisions.has(id))
+    );
+  }
 }
 
 function toSnapshotFile(file: ServerFile): SnapshotFile {

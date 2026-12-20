@@ -2,8 +2,8 @@
  * Order tests of the sync engine.
  *
  * Each case gives two devices a random order of edits, saves, deletions, lost
- * connections, lost answers and passes of the real engine, against a model of
- * the server. The seeds are fixed, so each run reads the same cases. A
+ * connections, lost answers, closed tabs and passes of the real engine, against
+ * a model of the server. The seeds are fixed, so each run reads the same cases. A
  * failure names its seed and the fewest steps that still fail.
  */
 import assert from 'node:assert/strict';
@@ -56,6 +56,8 @@ type Person = {
 class Run {
   readonly server = new ModelServer();
   readonly refusals: string[] = [];
+  /** The requests that carried a saved revision under another identity. */
+  readonly repeated: string[] = [];
   readonly people: readonly Person[] = ['left', 'right'].map((name) => ({
     device: new ModelDevice(name, accountId, workspaceId),
     dirty: new Map(),
@@ -135,12 +137,26 @@ class Run {
     person.wake();
   }
 
-  /** Runs the engine until its first rest. */
+  /** Runs the engine until its first rest, or until the tab closes. */
   async sync(person: Person): Promise<void> {
     const { device } = person;
     person.syncing = true;
     // A pass that ends early leaves a request of its own behind.
     const travelling: Promise<unknown>[] = [];
+    const closed = Promise.withResolvers<void>();
+    device.aroundAnswer = () => {
+      const { faults, random } = this.server;
+      if (!faults || !random.chance(0.1)) return Promise.resolve();
+      closed.resolve();
+      return new Promise(() => {});
+    };
+    const operations = this.server.operations(accountId, {
+      offline: () => person.offline,
+      between: () => this.between(person),
+      sent: (request) => {
+        travelling.push(request);
+      },
+    });
     const engine = createSyncEngine(device, accountId, workspaceId, {
       ownerId: device.name,
       clock: () => device.nowMs,
@@ -155,18 +171,21 @@ class Run {
       announce: (notice) => {
         if (notice.kind === 'preserved') this.refusals.push(notice.code);
       },
-      operations: this.server.operations(accountId, {
-        offline: () => person.offline,
-        between: () => this.between(person),
-        sent: (request) => {
-          travelling.push(request);
+      operations: {
+        ...operations,
+        commit: (input, signal) => {
+          if (this.server.repeats(input)) this.repeated.push(input.mutationId);
+          return operations.commit(input, signal);
         },
-      }),
+      },
     });
     person.wake = () => {
       engine.requestSync();
     };
-    await engine.run(new AbortController().signal);
+    await Promise.race([
+      engine.run(new AbortController().signal),
+      closed.promise,
+    ]);
     await Promise.allSettled(travelling);
     person.wake = () => {};
     person.syncing = false;
@@ -204,6 +223,7 @@ class Run {
   }
 
   check(): void {
+    assert.deepEqual(this.repeated, [], 'a saved revision was sent again');
     for (const code of this.refusals)
       assert.ok(expectedRefusals.has(code), `the server refused with ${code}`);
     const { files, accepted } = this.server;
