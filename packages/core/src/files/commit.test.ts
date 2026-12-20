@@ -1774,3 +1774,27 @@ await test('a stored identity that is not the same save is refused', async () =>
   });
   assert.equal(state.accepted.length, 2);
 });
+
+await test('a saved attachment is held only with the same deletion state', async () => {
+  const state = workspaceWith('owner');
+  const store = fakeStore(state);
+  const actor = actorWith(['read', 'write']);
+  const saved = await revision({
+    fileId: id('f'),
+    path: 'files/one.png',
+    content: { kind: 'attachment', digest: 'a'.repeat(64), objectId: id('b') },
+  });
+  accepted(await commitChangeset(store, actor, changeset([saved]), 'd-1'));
+  const resend = (entry: RevisionInput) =>
+    commitChangeset(
+      store,
+      actor,
+      changeset([entry], { expectedHeads: { [saved.fileId]: saved.id } }),
+      'again',
+    );
+  assert.deepEqual(accepted(await resend(saved)).revisionIds, [saved.id]);
+  assert.equal(
+    rejected(await resend({ ...saved, deleted: true })).code,
+    'invalid_graph',
+  );
+});

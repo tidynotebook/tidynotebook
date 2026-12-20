@@ -42,7 +42,11 @@ async function holdsContent(
 ): Promise<boolean> {
   const { content } = revision;
   if (content.kind === 'attachment')
-    return stored.epoch === null && stored.digest === content.digest;
+    return (
+      stored.epoch === null &&
+      stored.deleted === revision.deleted &&
+      stored.digest === content.digest
+    );
   const { epoch, work } = content.document;
   if (stored.epoch !== epoch || document?.epoch !== epoch) return false;
   if (revision.deleted) return stored.deleted;
