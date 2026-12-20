@@ -1,6 +1,3 @@
-import type pg from 'pg';
-import { OperationalError } from '@tidynotebook/core';
-
 /**
  * Bytes charged for the metadata of one accepted revision.
  *
@@ -40,68 +37,5 @@ export function writeChargeBytes(
     contentBytes +
     BigInt(revisions) * revisionOverheadBytes +
     BigInt(changesets) * receiptOverheadBytes
-  );
-}
-
-/** The room of the account that owns the workspace, in bytes. */
-export type OwnerUsage = {
-  readonly active: boolean;
-  readonly bytesUsed: bigint;
-  readonly limitBytes: bigint;
-  readonly textBytes: bigint;
-  readonly textLimitBytes: bigint | null;
-};
-
-/**
- * Reads the usage of the owner.
- *
- * The limit belongs to the account that owns the workspace, and the owner
- * pays for every workspace it owns (record 0112). The read takes the lock of
- * that account after the workspace lock this transaction holds, so two writes
- * to two workspaces of one owner check the sum one after the other.
- */
-export async function ownerUsage(
-  client: pg.PoolClient,
-  workspaceId: string,
-): Promise<OwnerUsage> {
-  const rows = await client.query<{
-    used_bytes: string;
-    limit_bytes: string;
-    text_bytes: string;
-    text_limit_bytes: string | null;
-    standing: string;
-  }>(
-    `select used_bytes, limit_bytes, text_bytes, text_limit_bytes, standing
-       from notesapp_account_usage($1)`,
-    [workspaceId],
-  );
-  const row = rows.rows[0];
-  if (row === undefined) {
-    throw new OperationalError(
-      'unexpected',
-      'Tidy Notebook: the workspace has no owner account.',
-    );
-  }
-  return {
-    active: row.standing === 'active',
-    bytesUsed: BigInt(row.used_bytes),
-    limitBytes: BigInt(row.limit_bytes),
-    textBytes: BigInt(row.text_bytes),
-    textLimitBytes:
-      row.text_limit_bytes === null ? null : BigInt(row.text_limit_bytes),
-  };
-}
-
-/** Whether a write passes the limits of the owner, less `reserve`. */
-export function passesLimit(
-  usage: OwnerUsage,
-  addedBytes: bigint,
-  textBytes: bigint,
-  reserve: bigint,
-): boolean {
-  return (
-    usage.bytesUsed + addedBytes > usage.limitBytes - reserve ||
-    (usage.textLimitBytes !== null &&
-      usage.textBytes + textBytes > usage.textLimitBytes - reserve)
   );
 }

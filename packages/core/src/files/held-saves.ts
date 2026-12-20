@@ -12,6 +12,7 @@ import { sameBytes } from './documents.ts';
 import {
   fail,
   ok,
+  type AcceptedChangeset,
   type AcceptedRevision,
   type ChangesetInput,
   type HeldSaves,
@@ -152,6 +153,20 @@ export async function separateHeldSaves(
       cursor: cursor.toString(),
     },
   });
+}
+
+/** The answer to a request whose every save the workspace already holds. */
+export function heldOutcome(
+  mutationId: string,
+  held: HeldSaves,
+): AcceptedChangeset {
+  return {
+    mutationId,
+    revisionIds: held.order,
+    cursor: held.cursor,
+    revisions: held.revisions,
+    superseded: [],
+  };
 }
 
 /**

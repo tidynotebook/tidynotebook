@@ -20,6 +20,7 @@ import {
   ok,
   snapshotTtlMs,
   type AcceptedChangeset,
+  type AcceptedRevision,
   type Actor,
   type MutationReceipt,
   type Result,
@@ -57,21 +58,133 @@ import {
   updateAcceptedIndexes,
 } from './portable-links.ts';
 
-import {
-  parseOutcome,
-  writeHeldReceipt,
-  writeReceipt,
-} from './mutation-receipts.ts';
-import {
-  contentWriteReserveBytes,
-  ownerUsage,
-  passesLimit,
-  writeChargeBytes,
-} from './sync-quota.ts';
+import { contentWriteReserveBytes, writeChargeBytes } from './sync-quota.ts';
 
 /** The SHA-256 digest of UTF-8 Markdown, in lower case hexadecimal. */
 function markdownDigest(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+/** Reads one accepted revision record out of a stored outcome. */
+function parseAcceptedRevision(value: unknown): AcceptedRevision {
+  const record: Record<string, unknown> =
+    typeof value === 'object' && value !== null
+      ? Object.fromEntries(Object.entries(value))
+      : {};
+  const parents = record.parents;
+  if (
+    typeof record.revisionId === 'string' &&
+    typeof record.fileId === 'string' &&
+    Array.isArray(parents) &&
+    parents.every((entry: unknown) => typeof entry === 'string') &&
+    typeof record.path === 'string' &&
+    typeof record.deleted === 'boolean' &&
+    typeof record.digest === 'string' &&
+    typeof record.size === 'number' &&
+    typeof record.actorAccountId === 'string' &&
+    typeof record.serverTime === 'string' &&
+    (record.message === null || typeof record.message === 'string')
+  ) {
+    return {
+      revisionId: record.revisionId,
+      fileId: record.fileId,
+      parents: [...parents],
+      path: record.path,
+      deleted: record.deleted,
+      digest: record.digest,
+      size: record.size,
+      epoch: typeof record.epoch === 'number' ? record.epoch : null,
+      acceptedState:
+        typeof record.acceptedState === 'string'
+          ? new Uint8Array(Buffer.from(record.acceptedState, 'base64'))
+          : null,
+      merged: record.merged === true,
+      actorAccountId: record.actorAccountId,
+      serverTime: record.serverTime,
+      message: record.message,
+    };
+  }
+  throw new OperationalError(
+    'unexpected',
+    'Tidy Notebook: a stored accepted revision has an unknown shape.',
+  );
+}
+
+/**
+ * Reads the moved heads of a stored outcome.
+ *
+ * A receipt written before this member existed carries none, which reads as an
+ * answer with no superseded head.
+ */
+function parseSuperseded(value: unknown): readonly SupersededHead[] {
+  if (!Array.isArray(value)) return [];
+  const entries: SupersededHead[] = [];
+  for (const entry of value) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    // Only own enumerable members count, so an inherited member of a value
+    // that another tool wrote cannot pass a check.
+    const record: Record<string, unknown> = Object.fromEntries(
+      Object.entries(entry),
+    );
+    const fileId = readString(record, 'fileId');
+    const previous = readString(record, 'previousHeadRevisionId');
+    const accepted = readString(record, 'acceptedRevisionId');
+    if (fileId === null || previous === null || accepted === null) continue;
+    entries.push({
+      fileId,
+      previousHeadRevisionId: previous,
+      acceptedRevisionId: accepted,
+    });
+  }
+  return entries;
+}
+
+/** One string member of an unknown stored record, or `null`. */
+function readString(
+  record: Record<string, unknown>,
+  key: string,
+): string | null {
+  const member: unknown = record[key];
+  return typeof member === 'string' ? member : null;
+}
+
+/**
+ * Reads the stored outcome of a mutation receipt.
+ *
+ * The outcome column holds the JSON that `accept` wrote. A retry answers from
+ * it without repeating the write, so the value must carry every member of an
+ * accepted changeset. A value that does not is a defect of a writer, and the
+ * refusal is loud: an unchecked outcome would reach the client as the answer
+ * of a save that it cannot compare with its own state.
+ */
+function parseOutcome(value: unknown): AcceptedChangeset {
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    'mutationId' in value &&
+    typeof value.mutationId === 'string' &&
+    'cursor' in value &&
+    typeof value.cursor === 'string' &&
+    'revisionIds' in value &&
+    Array.isArray(value.revisionIds) &&
+    value.revisionIds.every((entry: unknown) => typeof entry === 'string') &&
+    'revisions' in value &&
+    Array.isArray(value.revisions)
+  ) {
+    return {
+      mutationId: value.mutationId,
+      cursor: value.cursor,
+      revisionIds: [...value.revisionIds],
+      revisions: value.revisions.map(parseAcceptedRevision),
+      superseded: parseSuperseded(
+        'superseded' in value ? value.superseded : undefined,
+      ),
+    };
+  }
+  throw new OperationalError(
+    'unexpected',
+    'Tidy Notebook: a stored mutation outcome has an unknown shape.',
+  );
 }
 
 /** The last submitted revision of each file, which becomes its new head. */
@@ -155,29 +268,9 @@ export function syncRepository(
         );
       }
       if (input.revisions.length === 0) {
-        if (!input.held)
-          throw new OperationalError(
-            'unexpected',
-            'Tidy Notebook: a changeset must carry at least one revision.',
-          );
-        const { held } = input;
-        const heldFiles = [
-          ...new Set(held.revisions.map((revision) => revision.fileId)),
-        ].sort();
-        return withAcceptSavepoint(
-          client,
-          () =>
-            writeHeldReceipt(
-              client,
-              db,
-              writer,
-              workspaceId,
-              input,
-              held,
-              digest,
-              heldFiles,
-            ),
-          (error) => domainFailure(error, heldFiles),
+        throw new OperationalError(
+          'unexpected',
+          'Tidy Notebook: a changeset must carry at least one revision.',
         );
       }
       const expanded = await expandMovedReferences(
@@ -294,6 +387,7 @@ export function syncRepository(
   };
 }
 
+/** Performs the atomic write of one validated changeset. */
 /** The document that one changeset wrote for a note, or undefined. */
 function documentOf(
   input: AcceptedInput,
@@ -302,7 +396,6 @@ function documentOf(
   return input.documents.find((document) => document.fileId === fileId);
 }
 
-/** Performs the atomic write of one validated changeset. */
 async function writeChangeset(
   client: pg.PoolClient,
   db: NodePgDatabase,
@@ -468,10 +561,40 @@ async function writeChangeset(
     1,
   );
   const textBytes = addedBytes - attachmentBytes;
-  const usage = await ownerUsage(client, workspaceId);
+  // The limit belongs to the account that owns the workspace, and the owner
+  // pays for every workspace it owns (record 0112). The read takes the lock of
+  // that account after the workspace lock this transaction holds, so two writes
+  // to two workspaces of one owner check the sum one after the other.
+  const usageRows = await client.query<{
+    used_bytes: string;
+    limit_bytes: string;
+    text_bytes: string;
+    text_limit_bytes: string | null;
+    standing: string;
+  }>(
+    `select used_bytes, limit_bytes, text_bytes, text_limit_bytes, standing
+       from notesapp_account_usage($1)`,
+    [workspaceId],
+  );
+  const usageRow = usageRows.rows[0];
+  if (usageRow === undefined) {
+    throw new OperationalError(
+      'unexpected',
+      'Tidy Notebook: the workspace has no owner account.',
+    );
+  }
   // A locked owner writes nothing, whoever sends the write, and the function
   // below refuses the same write again (records 0189 and 0201).
-  if (!usage.active) return fail('account_locked', fileIds);
+  if (usageRow.standing !== 'active') return fail('account_locked', fileIds);
+  const usage = {
+    bytesUsed: BigInt(usageRow.used_bytes),
+    limitBytes: BigInt(usageRow.limit_bytes),
+    textBytes: BigInt(usageRow.text_bytes),
+    textLimitBytes:
+      usageRow.text_limit_bytes === null
+        ? null
+        : BigInt(usageRow.text_limit_bytes),
+  };
   // Only a changeset that deletes every file it touches and adds no content
   // byte may use the control reserve. A deletion that carried new content
   // would otherwise reach the reserved capacity through a disguised write, and
@@ -484,7 +607,10 @@ async function writeChangeset(
     contentBytes === 0n &&
     input.revisions.every((revision) => revision.deleted);
   const reserve = control ? 0n : contentWriteReserveBytes;
-  const aboveQuota = passesLimit(usage, addedBytes, textBytes, reserve);
+  const aboveQuota =
+    usage.bytesUsed + addedBytes > usage.limitBytes - reserve ||
+    (usage.textLimitBytes !== null &&
+      usage.textBytes + textBytes > usage.textLimitBytes - reserve);
   let reclaiming = false;
   if (aboveQuota) {
     const check = await client.query<{ enabled: boolean }>(
@@ -717,7 +843,24 @@ async function writeChangeset(
     // lost answer reports the same superseded heads instead of none.
     superseded: superseded.map((entry) => ({ ...entry })),
   };
-  await writeReceipt(db, actor, workspaceId, outcome, digest);
+  await db.insert(mutationReceipts).values({
+    workspaceId,
+    actorAccountId: actor.accountId,
+    mutationId: input.mutationId,
+    requestDigest: digest,
+    // A replay answers exactly what the first attempt answered, so the stored
+    // outcome keeps the complete accepted state as text (record 0085).
+    outcome: {
+      ...outcome,
+      revisions: outcome.revisions.map((revision) => ({
+        ...revision,
+        acceptedState:
+          revision.acceptedState === null
+            ? null
+            : Buffer.from(revision.acceptedState).toString('base64'),
+      })),
+    },
+  });
 
   // Force the deferred checks now, so a path conflict is an expected outcome
   // of this call rather than a failure at commit time.

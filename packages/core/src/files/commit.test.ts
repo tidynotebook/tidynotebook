@@ -197,7 +197,7 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
     ): Promise<Result<AcceptedChangeset>> => {
       if (state.refuse !== null) return Promise.resolve(state.refuse);
       state.accepted.push(input);
-      if (input.revisions.length > 0) state.cursor += 1;
+      state.cursor += 1;
       // The documents of the changeset commit with its revisions, so a later
       // save in the same test reads what this one accepted.
       for (const document of input.documents)
@@ -284,7 +284,7 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
       const outcome: AcceptedChangeset = {
         mutationId: input.mutationId,
         revisionIds: revisions.map((revision) => revision.revisionId),
-        cursor: written.length === 0 ? (input.held?.cursor ?? '') : cursor,
+        cursor,
         revisions,
         superseded: superseded.map((entry) => ({ ...entry })),
       };
@@ -1640,6 +1640,9 @@ async function workspaceWithSavedChain() {
 await test('saved revisions under a new mutation are accepted and change nothing', async () => {
   const { state, store, actor, fileId, first, second, elsewhere, sent } =
     await workspaceWithSavedChain();
+  // The owner is over the limit, so each write is refused.
+  state.refuse = fail<AcceptedChangeset>('quota', [fileId]);
+  const receipts = state.receipts.size;
   for (const [revisions, expectedHead] of [
     [[first, second], null],
     [[second], first.id],
@@ -1678,6 +1681,7 @@ await test('saved revisions under a new mutation are accepted and change nothing
   }
   assert.equal(state.files.get(fileId)?.headRevisionId, elsewhere.id);
   assert.equal(state.revisions.size, 3);
+  assert.equal(state.receipts.size, receipts);
 });
 
 await test('a request joins saved revisions and new ones in its own order', async () => {

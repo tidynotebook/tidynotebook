@@ -18,6 +18,7 @@
  *   other digest   -> mutation_reused
  * check purge markers                                       (one query)
  * check paths and set aside each save that the workspace already holds
+ *   no save is left -> return the stored saves, and write nothing
  * rebase each stale update on its current head
  *   across a deletion boundary -> stale_head
  * check every Markdown text and its digest
@@ -41,7 +42,7 @@ import { contentDigest } from './digest.ts';
 import { acceptDocumentWork } from './documents.ts';
 import { replayedOutcome } from './replay.ts';
 import { validateGraph } from './graph.ts';
-import { separateHeldSaves } from './held-saves.ts';
+import { heldOutcome, separateHeldSaves } from './held-saves.ts';
 import {
   fail,
   ok,
@@ -412,6 +413,11 @@ export async function commitChangeset(
             );
       if (!separated.ok) return separated;
       const { held } = separated.value;
+      // The held saves are their own receipt: the same request finds them
+      // again. A write here would grow the storage of an owner without a
+      // bound, or refuse an owner who is over the limit.
+      if (held !== null && separated.value.input.revisions.length === 0)
+        return ok(replayedOutcome(heldOutcome(input.mutationId, held)));
 
       const rebased = await rebaseHeads(
         tx,
@@ -458,8 +464,6 @@ export async function commitChangeset(
         rebased.value.superseded,
       );
       if (!outcome.ok) return outcome;
-      if (accepted.revisions.length === 0)
-        return ok(replayedOutcome(outcome.value));
 
       // The last revision of a file in the submission is its new head, so a file
       // is deleted when that revision is a tombstone.

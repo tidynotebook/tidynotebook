@@ -193,7 +193,8 @@ export class ModelServer {
     };
     for (const [id, revision] of written)
       this.#saves.set(id, { cursor, revision });
-    this.#receipts.set(input.mutationId, { digest, outcome });
+    if (added.length > 0)
+      this.#receipts.set(input.mutationId, { digest, outcome });
     return { ok: true, value: outcome };
   }
 

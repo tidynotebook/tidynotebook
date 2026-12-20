@@ -436,7 +436,8 @@ export type WorkspaceTransaction = {
    *
    * `input.held` carries the saves that the workspace held before. They join
    * the answer and the receipt, and nothing else is written for them. An input
-   * with held saves and no new revision writes the receipt alone.
+   * always has a new revision, because a request of held saves alone writes
+   * nothing and does not come here.
    */
   accept(
     actor: Actor,
