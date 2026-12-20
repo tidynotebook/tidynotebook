@@ -11,7 +11,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - The caret of an empty checklist, bullet or numbered item now stands where the text starts, and not on the edge of the checkbox. ([PR 1094](https://github.com/tidynotebook/tidynotebook/pull/1094))
 - In Chrome and other Chromium browsers, the text of a nested list item no longer stands under its checkbox or bullet. ([PR 1094](https://github.com/tidynotebook/tidynotebook/pull/1094))
-- With Sentry on, the stack of a server error now names the TypeScript file and line. Before, it named the compiled JavaScript file and line.
+- With Sentry on, the stack of a server error now names the TypeScript file and line. Before, it named the compiled JavaScript file and line. ([PR 1095](https://github.com/tidynotebook/tidynotebook/pull/1095))
 
 ## 0.38.39 - 2026-12-18
 
