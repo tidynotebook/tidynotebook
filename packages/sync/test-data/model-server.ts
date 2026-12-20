@@ -105,6 +105,13 @@ export class ModelServer {
     for (const revision of input.revisions) {
       const { fileId } = revision;
       const before = working.get(fileId) ?? this.files.get(fileId);
+      // The graph check sees the current head, and the database refuses the
+      // key of any other stored revision.
+      if (this.#revisions.has(revision.id))
+        return before?.head === revision.id &&
+          input.expectedHeads[fileId] !== revision.id
+          ? problem(422, 'invalid_graph', [fileId])
+          : problem(500, 'internal_error');
       const refused = this.#refusal(input, revision, before);
       if (refused !== null) return problem(422, refused, [fileId]);
       if (!working.has(fileId) && before !== undefined)
@@ -184,7 +191,6 @@ export class ModelServer {
   ): string | null {
     const known = (id: string): boolean =>
       this.#revisions.has(id) || input.revisions.some((one) => one.id === id);
-    if (this.#revisions.has(revision.id)) return 'invalid_graph';
     if (!revision.parents.every(known)) return 'invalid_graph';
     if (revision.parents.length === 0 && before !== undefined)
       return 'invalid_graph';
