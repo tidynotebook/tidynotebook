@@ -12,8 +12,8 @@
  * same address again in that context. Each start reports:
  *
  * - the first contentful paint;
- * - when All notes states the note count, which is when a person can read
- *   the list;
+ * - when All notes lists every note, which is when a person can read the
+ *   list;
  * - the script files that the page loaded before that moment, with their
  *   compressed and decoded bytes, which is what record 0136 budgets.
  *
@@ -21,9 +21,9 @@
  */
 import process from 'node:process';
 import {
+  installListedNotes,
   laptop,
   launchChromium,
-  noteCountSelector,
   notesBeforeSeed,
   report,
   seedCorpus,
@@ -52,18 +52,12 @@ if (!Number.isInteger(runs) || runs < 1)
   throw new Error('--runs takes a positive whole number.');
 
 /**
- * Watches the page from its first script until All notes states the count
- * of the whole workspace, `expected`.
+ * Watches the page from its first script until All notes lists the whole
+ * workspace, `expected` notes.
  *
  * It runs before every script of the page, so it sees the whole load.
  */
-function watchStart({
-  selector,
-  expected,
-}: {
-  selector: string;
-  expected: string;
-}): void {
+function watchStart(expected: number): void {
   const probe: StartProbe = { paintAt: null, countAt: null, scripts: [] };
   window.tidynotebookStartProbe = probe;
   new PerformanceObserver((list) => {
@@ -71,14 +65,10 @@ function watchStart({
       if (entry.name === 'first-contentful-paint')
         probe.paintAt = entry.startTime;
   }).observe({ type: 'paint', buffered: true });
-  const found = (): boolean =>
-    [...document.querySelectorAll(selector)].some(
-      (element) => element.textContent === expected,
-    );
   const observer = new MutationObserver(() => {
-    if (!found()) return;
+    if (window.tidynotebookListedNotes?.() !== expected) return;
     observer.disconnect();
-    // The count is stated once the frame that holds it is drawn, which is
+    // A person sees the list once the frame that holds it is drawn, which is
     // the task after the next animation frame.
     requestAnimationFrame(() => {
       const channel = new MessageChannel();
@@ -104,7 +94,7 @@ function watchStart({
     observer.observe(document.documentElement, {
       subtree: true,
       childList: true,
-      characterData: true,
+      attributeFilter: ['aria-setsize'],
     });
   };
   if (document.documentElement === null)
@@ -117,7 +107,7 @@ function readStart(): StartProbe | null {
   return window.tidynotebookStartProbe ?? null;
 }
 
-/** Whether the count is on the screen yet. */
+/** Whether the whole list is on the screen yet. */
 function countShown(): boolean {
   const probe = window.tidynotebookStartProbe;
   return probe?.countAt != null && probe.paintAt !== null;
@@ -203,10 +193,8 @@ try {
       });
       try {
         await context.addCookies(cookies);
-        await context.addInitScript(watchStart, {
-          selector: noteCountSelector,
-          expected: String(noteCount),
-        });
+        await context.addInitScript(installListedNotes, undefined);
+        await context.addInitScript(watchStart, noteCount);
         const sample = await startOnce(context, address, false);
         cold.push(sample);
         warm.push(await startOnce(context, address, true));
