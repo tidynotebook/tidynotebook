@@ -44,6 +44,8 @@ export class ModelDevice extends FakeStore {
   /** The newest revision of this device, which the next save follows. */
   readonly #localHeads = new Map<string, string>();
   readonly #parents = new Map<string, readonly string[]>();
+  /** Runs before and after each write of an answer, where the tab can close. */
+  aroundAnswer: () => Promise<void> = () => Promise.resolve();
   #nextId = 0;
 
   constructor(name: string, accountId: string, workspaceId: string) {
@@ -148,11 +150,17 @@ export class ModelDevice extends FakeStore {
 
   override async acknowledge(
     account: string,
-    result: AcceptedChangeset,
+    results: readonly AcceptedChangeset[],
   ): Promise<void> {
+    await this.aroundAnswer();
+    await super.acknowledge(account, results);
+    await this.aroundAnswer();
+  }
+
+  protected override applyResult(result: AcceptedChangeset): void {
     const entry = this.entries.get(result.mutationId);
     if (entry === undefined) return;
-    await super.acknowledge(account, result);
+    super.applyResult(result);
     for (const revision of entry.input.revisions) {
       this.mirror.set(revision.fileId, {
         head: revision.id,
