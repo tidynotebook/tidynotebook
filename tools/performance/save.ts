@@ -24,7 +24,7 @@
  * how long a save waits for that sync (record 0176).
  *
  * A move trial opens a note of the tree and then the All notes row, and
- * measures from the click on the row until the list states the note count.
+ * measures from the click on the row until the list holds every note.
  * Every trial over two seconds is listed with its number, so a slow trial can
  * be read against the server log. Every number is a measured result for the
  * report of the run.

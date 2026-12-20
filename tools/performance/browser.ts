@@ -141,6 +141,7 @@ type RequestWatch = { lastAt: number; count: number };
 declare global {
   interface Window {
     tidynotebookRequests?: RequestWatch;
+    tidynotebookListedNotes?: () => number;
   }
 }
 
@@ -158,6 +159,33 @@ function watchRequests(): void {
         watch.count += 1;
       }
   }).observe({ type: 'resource' });
+}
+
+/**
+ * Gives the page a function that counts the notes that All notes lists.
+ *
+ * The page groups the notes in time bands and renders only the rows near the
+ * view, so the number of rows is not the number of notes. Each rendered row
+ * states the size of its whole band in `aria-setsize`, and every band renders
+ * some rows, so the sizes of the bands add up to the whole list.
+ */
+export function installListedNotes(): void {
+  window.tidynotebookListedNotes = () =>
+    [...document.querySelectorAll('.ui-section ul')].reduce(
+      (sum, band) =>
+        sum +
+        Number(
+          band
+            .querySelector('li[aria-setsize]')
+            ?.getAttribute('aria-setsize') ?? 0,
+        ),
+      0,
+    );
+}
+
+/** Whether All notes lists `count` notes. */
+function listsNotes(count: number): boolean {
+  return window.tidynotebookListedNotes?.() === count;
 }
 
 /** Whether a page made no request of the server for `quietMs`. */
@@ -276,6 +304,7 @@ export async function openDevice(
 ): Promise<Device> {
   const context = await browser.newContext({ viewport: laptop, colorScheme });
   await context.addInitScript(watchRequests, undefined);
+  await context.addInitScript(installListedNotes, undefined);
   const page = await context.newPage();
   const problems: string[] = [];
   page.on('pageerror', (error) => {
@@ -332,8 +361,8 @@ export async function signInApi(app: LocalApplication): Promise<ApiSession> {
 /**
  * The number of notes that the workspace holds before a seed.
  *
- * A new account starts with a note of its own, so the count that All notes
- * states after a seed is this count and the seed together.
+ * A new account starts with a note of its own, so All notes lists this count
+ * and the seed together after a seed.
  */
 export async function notesBeforeSeed(
   app: LocalApplication,
@@ -398,27 +427,21 @@ export async function seedCorpus(
   });
 }
 
-/** The count next to the title of the current page. */
-export const noteCountSelector = '.ui-page-header h1 + span';
-
-/** Waits until All notes shows the expected count. */
-export function waitForListedNoteCount(
+/** Waits until All notes lists the expected number of notes. */
+export async function waitForListedNoteCount(
   page: Page,
   count: number,
   timeout: number,
 ): Promise<void> {
-  return page
-    .locator(`${noteCountSelector}:text-is("${String(count)}")`)
-    .first()
-    .waitFor({ timeout });
+  await page.waitForFunction(listsNotes, count, { timeout });
 }
 
 /**
  * Waits until the open device lists every note and its first sync ended.
  *
- * All notes states the count of the notes that the device lists, and the
- * first sync reads every note, so the device holds the corpus once the count
- * is the size of the corpus and the device went quiet. The answer is how
+ * All notes lists the notes that the device knows, and the first sync reads
+ * every note, so the device holds the corpus once the list has the size of
+ * the corpus and the device went quiet. The answer is how
  * long the first sync took, from the call.
  */
 export async function awaitNoteCount(
