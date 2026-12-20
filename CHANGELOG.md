@@ -5,6 +5,13 @@ All notable changes to this project are recorded here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- The caret of an empty checklist, bullet or numbered item now stands where the text starts, and not on the edge of the checkbox. ([PR 1094](https://github.com/tidynotebook/tidynotebook/pull/1094))
+- In Chrome and other Chromium browsers, the text of a nested list item no longer stands under its checkbox or bullet. ([PR 1094](https://github.com/tidynotebook/tidynotebook/pull/1094))
+
 ## 0.38.39 - 2026-12-18
 
 ### Fixed

@@ -501,6 +501,23 @@ await test('a nested item uses the list indent while its marker is drawn', () =>
   assert.equal(visibleText(doc, { from: 6, to: 14 }), 'one\n  - [ ] two\n');
 });
 
+await test('the line of a nested item carries the depth of its indent', () => {
+  const state = stateOf('- one\n  - [ ] two\n    - [ ] \n');
+  const built = buildPreview(state, [{ from: 0, to: state.doc.length }], {
+    from: 0,
+    to: 0,
+  });
+  const styles: [number, unknown][] = [];
+  eachDecoration(built, 0, state.doc.length, (from, to, value) => {
+    const style: unknown = value.spec.attributes?.style;
+    if (from === to && style !== undefined) styles.push([from, style]);
+  });
+  assert.deepEqual(styles, [
+    [6, '--cm-np-list-depth: 1'],
+    [18, '--cm-np-list-depth: 2'],
+  ]);
+});
+
 await test('only the marker line of an item is a row', () => {
   // A later line of the same item already carries its indentation in the
   // source, so it stays an ordinary line and nothing moves it twice.
@@ -530,11 +547,32 @@ await test('sibling nested task lists keep their separator', () => {
   assert.ok(!has(found, 'line', 'cm-np-task-separator'));
 });
 
-await test('an item with no text grows no body', () => {
-  // A mark decoration may not be empty, so an item that holds only its marker
-  // gets the lead alone.
-  const found = describe('- \n');
-  assert.ok(has(found, 'mark', 'cm-np-list-lead', 0, 2));
+await test('an item with no text holds its caret in the body', () => {
+  // The defect this covers: an empty item had the lead alone, so the browser
+  // drew its caret on the edge of the box and not where the text starts.
+  for (const item of [
+    { doc: '- [ ] \n', gap: [5, 6] },
+    { doc: '- [x]   \n', gap: [5, 8] },
+    { doc: '  - [ ] \n', gap: [7, 8] },
+    { doc: '- \n', gap: [1, 2] },
+    { doc: '1. \n', gap: [2, 3] },
+  ]) {
+    const [from = 0, to = 0] = item.gap;
+    const found = describe(item.doc, { from: to, to });
+    assert.ok(
+      has(found, 'mark', 'cm-np-list-lead', 0, from),
+      `${item.doc} has no lead before its gap`,
+    );
+    assert.ok(
+      has(found, 'mark', 'cm-np-list-body', from, to),
+      `${item.doc} has no body at its caret`,
+    );
+  }
+});
+
+await test('a marker with no gap after it grows no body', () => {
+  const found = describe('-\n');
+  assert.ok(has(found, 'mark', 'cm-np-list-lead', 0, 1));
   assert.ok(!has(found, 'mark', 'cm-np-list-body'));
 });
 

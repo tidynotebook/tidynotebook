@@ -930,6 +930,11 @@ export function buildPreview(
    * Only the line that carries the marker is a row. A later line of the same
    * item already holds its own indentation in the source, and a table row
    * inside an item keeps the leading cell that `tableLeadMark` gives it.
+   *
+   * An item with no text has only the gap after its marker to make a body
+   * from, because a mark may not be empty. Without a body the caret of the
+   * item has no place but the lead, and the browser draws it on the edge of
+   * the box.
    */
   const hangingIndent = (item: SyntaxNode, depth: number): void => {
     const marker = listMarkerOf(state, item);
@@ -948,6 +953,13 @@ export function buildPreview(
       !(selection.from < marker.markFrom && selection.to > line.from) &&
       /^[ \t]*$/.test(doc.sliceString(line.from, marker.markFrom));
     if (useListIndent) hide(line.from, marker.markFrom);
+    if (useListIndent && depth > 1)
+      items.push(
+        Decoration.line({
+          class: 'cm-np-list-nested',
+          attributes: { style: `--cm-np-list-depth: ${String(depth - 1)}` },
+        }).range(line.from),
+      );
     if (!showsSource) {
       if (marker.task !== null) hide(marker.markTo, marker.task.from);
       hide(marker.task?.to ?? marker.markTo, content);
@@ -955,17 +967,12 @@ export function buildPreview(
     // Both cells are inclusive (`cellMark`): the drawn marker at the start
     // of the line stays in the lead, and a formula that opens the text or
     // the hidden marks of a bold word that ends it stay in the body.
-    if (content > line.from)
-      cells.push(
-        cellMark(
-          ['cm-np-list-lead'],
-          useListIndent && depth > 1
-            ? { style: `--cm-np-list-depth: ${String(depth - 1)}` }
-            : undefined,
-        ).range(line.from, content),
-      );
-    if (line.to > content)
-      cells.push(cellMark(['cm-np-list-body']).range(content, line.to));
+    const bodyFrom =
+      line.to > content ? content : (marker.task?.to ?? marker.markTo);
+    if (bodyFrom > line.from)
+      cells.push(cellMark(['cm-np-list-lead']).range(line.from, bodyFrom));
+    if (line.to > bodyFrom)
+      cells.push(cellMark(['cm-np-list-body']).range(bodyFrom, line.to));
   };
 
   /**
