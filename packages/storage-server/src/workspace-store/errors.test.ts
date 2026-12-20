@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   DatabaseFailure,
+  domainFailure,
   isLockTimeout,
   operational,
   uuidLiteral,
@@ -34,6 +35,16 @@ await test('a database defect remains unexpected', () => {
   assert.equal(operational({ code: '42601' }).kind, 'unexpected');
   assert.equal(operational({ code: 'XX000' }).kind, 'unexpected');
   assert.equal(operational({ code: '23505' }).kind, 'unexpected');
+});
+
+await test('a stored revision identity is a refusal and not a defect', () => {
+  assert.deepEqual(
+    domainFailure(
+      { code: '23505', constraint: 'revisions_workspace_id_id_pk' },
+      ['file'],
+    ),
+    { ok: false, error: { code: 'invalid_graph', fileIds: ['file'] } },
+  );
 });
 
 await test('database capacity failures have their own class', () => {

@@ -15,6 +15,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
 import {
   OperationalError,
+  answeredRevisions,
   fail,
   ok,
   snapshotTtlMs,
@@ -554,7 +555,11 @@ async function writeChangeset(
   // live in PostgreSQL beside the Markdown, so they count as text, and the
   // bytes of an attachment count toward the storage limit alone (record
   // 0189).
-  const addedBytes = writeChargeBytes(contentBytes, input.revisions.length, 1);
+  const addedBytes = writeChargeBytes(
+    contentBytes,
+    input.revisions.length + (input.held?.revisions.length ?? 0),
+    1,
+  );
   const textBytes = addedBytes - attachmentBytes;
   // The limit belongs to the account that owns the workspace, and the owner
   // pays for every workspace it owns (record 0112). The read takes the lock of
@@ -801,11 +806,9 @@ async function writeChangeset(
     ],
   );
 
-  const outcome: AcceptedChangeset = {
-    mutationId: input.mutationId,
-    revisionIds: input.revisions.map((revision) => revision.id),
-    cursor: cursor.toString(),
-    revisions: input.revisions.map((revision) => {
+  const answered = answeredRevisions(
+    input.held,
+    input.revisions.map((revision) => {
       const serverTime = serverTimes.get(revision.id);
       if (serverTime === undefined) {
         throw new OperationalError(
@@ -830,6 +833,12 @@ async function writeChangeset(
         message: revision.message,
       };
     }),
+  );
+  const outcome: AcceptedChangeset = {
+    mutationId: input.mutationId,
+    revisionIds: answered.map((revision) => revision.revisionId),
+    cursor: cursor.toString(),
+    revisions: answered,
     // The receipt stores the moved heads with the outcome, so a retry after a
     // lost answer reports the same superseded heads instead of none.
     superseded: superseded.map((entry) => ({ ...entry })),

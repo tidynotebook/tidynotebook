@@ -239,6 +239,8 @@ export function domainFailure(
     if (constraint.startsWith('mutation_receipts')) {
       return fail<never>('mutation_reused', fileIds);
     }
+    if (constraint === 'revisions_workspace_id_id_pk')
+      return fail<never>('invalid_graph', fileIds);
     return null;
   }
   if (failure.code === '23503') {

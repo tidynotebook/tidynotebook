@@ -11,6 +11,7 @@ import test from 'node:test';
 import { verifyActor, type Actor, type Role } from '../identity/actor.ts';
 import { commitChangeset, maxFilesPerChangeset } from './commit.ts';
 import { contentDigest } from './digest.ts';
+import { answeredRevisions } from './held-saves.ts';
 import { isReplayedOutcome } from './replay.ts';
 import type {
   AcceptedChangeset,
@@ -32,6 +33,7 @@ import type {
   MutationReceipt,
   PageRequest,
   RevisionRecord,
+  StoredSave,
   WorkspaceStore,
   WorkspaceTransaction,
 } from './ports.ts';
@@ -55,6 +57,7 @@ class FakeWorkspace {
   readonly files = new Map<string, FileRecord>();
   readonly revisions = new Map<string, StoredRevision>();
   readonly receipts = new Map<string, MutationReceipt>();
+  readonly saves = new Map<string, StoredSave>();
   readonly purged = new Set<string>();
   /** Every call of `onFilesDeleted`, so a test can prove that it ran. */
   readonly deletions: string[][] = [];
@@ -138,6 +141,15 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
           ids.flatMap((id) => {
             const revision = state.revisions.get(id);
             return revision === undefined ? [] : [[id, revision.fileId]];
+          }),
+        ),
+      ),
+    storedSaves: (ids: readonly string[]) =>
+      Promise.resolve(
+        new Map(
+          ids.flatMap((revisionId) => {
+            const save = state.saves.get(revisionId);
+            return save === undefined ? [] : [[revisionId, save] as const];
           }),
         ),
       ),
@@ -239,37 +251,41 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
           updatedAt: '2026-09-06T10:00:00.000Z',
         });
       }
+      const written = input.revisions.map((revision) => ({
+        revisionId: revision.id,
+        fileId: revision.fileId,
+        parents: [...revision.parents],
+        path: revision.path,
+        deleted: revision.deleted,
+        digest: revision.content.digest,
+        size:
+          revision.content.kind === 'markdown'
+            ? revision.content.text.length
+            : 0,
+        actorAccountId: writer.accountId,
+        serverTime: '2026-09-06T10:00:00.000Z',
+        message: revision.message,
+        epoch:
+          input.documents.find(
+            (document) => document.fileId === revision.fileId,
+          )?.epoch ?? null,
+        acceptedState:
+          input.documents.find(
+            (document) => document.fileId === revision.fileId,
+          )?.state ?? null,
+        merged: input.documents.some(
+          (document) => document.fileId === revision.fileId && document.merged,
+        ),
+      }));
+      const cursor = String(state.cursor);
+      for (const save of written)
+        state.saves.set(save.revisionId, { ...save, cursor });
+      const revisions = answeredRevisions(input.held, written);
       const outcome: AcceptedChangeset = {
         mutationId: input.mutationId,
-        revisionIds: input.revisions.map((revision) => revision.id),
-        cursor: String(state.cursor),
-        revisions: input.revisions.map((revision) => ({
-          revisionId: revision.id,
-          fileId: revision.fileId,
-          parents: [...revision.parents],
-          path: revision.path,
-          deleted: revision.deleted,
-          digest: revision.content.digest,
-          size:
-            revision.content.kind === 'markdown'
-              ? revision.content.text.length
-              : 0,
-          actorAccountId: writer.accountId,
-          serverTime: '2026-09-06T10:00:00.000Z',
-          message: revision.message,
-          epoch:
-            input.documents.find(
-              (document) => document.fileId === revision.fileId,
-            )?.epoch ?? null,
-          acceptedState:
-            input.documents.find(
-              (document) => document.fileId === revision.fileId,
-            )?.state ?? null,
-          merged: input.documents.some(
-            (document) =>
-              document.fileId === revision.fileId && document.merged,
-          ),
-        })),
+        revisionIds: revisions.map((revision) => revision.revisionId),
+        cursor,
+        revisions,
         superseded: superseded.map((entry) => ({ ...entry })),
       };
       state.receipts.set(`${writer.accountId}:${input.mutationId}`, {
@@ -1572,4 +1588,217 @@ await test('a refused update leaves the accepted state unchanged', async () => {
   }
   assert.equal(state.accepted.length, 1);
   assert.equal(state.files.get(fileId)?.headRevisionId, first.id);
+});
+
+/** A workspace that holds two saves of one note and a later save of another device. */
+async function workspaceWithSavedChain() {
+  const state = workspaceWith('owner');
+  const store: WorkspaceStore = {
+    ...fakeStore(state),
+    // Each update adds its words, so work that the document holds adds nothing.
+    documents: {
+      ...documentService,
+      apply: (document: Uint8Array, update: Uint8Array) => {
+        const words = [textOf(document), textOf(update)]
+          .flatMap((text) => text.split(' '))
+          .filter((word) => word !== '');
+        const text = [...new Set(words)].join(' ');
+        return ok({ bytes: bytesOf(text), text, state: bytesOf(text) });
+      },
+    },
+  };
+  const actor = actorWith(['read', 'write']);
+  const fileId = id('f');
+  const path = 'notes/one.md';
+  const first = await revision({ fileId, path, content: content('one') });
+  const second = await revision({
+    fileId,
+    path,
+    parents: [first.id],
+    content: content('two'),
+  });
+  const sent = accepted(
+    await commitChangeset(store, actor, changeset([first, second]), 'd-1'),
+  );
+  const elsewhere = await revision({
+    fileId,
+    path,
+    parents: [second.id],
+    content: content('three', 'one two'),
+  });
+  accepted(
+    await commitChangeset(
+      store,
+      actor,
+      changeset([elsewhere], { expectedHeads: { [fileId]: second.id } }),
+      'd-2',
+    ),
+  );
+  return { state, store, actor, fileId, path, first, second, elsewhere, sent };
+}
+
+await test('saved revisions under a new mutation are accepted and change nothing', async () => {
+  const { state, store, actor, fileId, first, second, elsewhere, sent } =
+    await workspaceWithSavedChain();
+  // The owner is over the limit, so each write is refused.
+  state.refuse = fail<AcceptedChangeset>('quota', [fileId]);
+  const receipts = state.receipts.size;
+  for (const [revisions, expectedHead] of [
+    [[first, second], null],
+    [[second], first.id],
+    [[second], elsewhere.id],
+  ] as const) {
+    const input = changeset(revisions, {
+      expectedHeads: { [fileId]: expectedHead },
+    });
+    const outcome = accepted(
+      await commitChangeset(store, actor, input, 'again'),
+    );
+    assert.deepEqual(
+      outcome.revisionIds,
+      revisions.map((entry) => entry.id),
+    );
+    assert.deepEqual(
+      outcome.revisions.map(({ parents, digest, merged }) => ({
+        parents,
+        digest,
+        merged,
+      })),
+      revisions.map((entry) => ({
+        parents: entry.parents,
+        digest: sent.revisions.find((save) => save.revisionId === entry.id)
+          ?.digest,
+        merged: false,
+      })),
+    );
+    assert.deepEqual(outcome.superseded, []);
+    assert.equal(outcome.cursor, sent.cursor);
+    assert.equal(isReplayedOutcome(outcome), true);
+    assert.deepEqual(
+      accepted(await commitChangeset(store, actor, input, 'again')),
+      outcome,
+    );
+  }
+  assert.equal(state.files.get(fileId)?.headRevisionId, elsewhere.id);
+  assert.equal(state.revisions.size, 3);
+  assert.equal(state.receipts.size, receipts);
+});
+
+await test('a request joins saved revisions and new ones in its own order', async () => {
+  const { state, store, actor, fileId, path, second, elsewhere } =
+    await workspaceWithSavedChain();
+  const other = await revision({
+    fileId: id('f'),
+    path: 'notes/two.md',
+    content: content('new', ''),
+  });
+  const third = await revision({
+    fileId,
+    path,
+    parents: [second.id],
+    content: content('four', 'one two'),
+  });
+  const outcome = accepted(
+    await commitChangeset(
+      store,
+      actor,
+      changeset([other, second, third], {
+        expectedHeads: {
+          [other.fileId]: null,
+          [fileId]: second.parents[0] ?? null,
+        },
+      }),
+      'mixed',
+    ),
+  );
+  assert.deepEqual(
+    outcome.revisions.map(({ revisionId, parents, merged }) => ({
+      revisionId,
+      parents,
+      merged,
+    })),
+    [
+      { revisionId: other.id, parents: [], merged: false },
+      { revisionId: second.id, parents: second.parents, merged: false },
+      { revisionId: third.id, parents: [elsewhere.id], merged: true },
+    ],
+  );
+  assert.deepEqual(outcome.superseded, [
+    {
+      fileId,
+      previousHeadRevisionId: elsewhere.id,
+      acceptedRevisionId: third.id,
+    },
+  ]);
+  assert.deepEqual(
+    state.accepted.at(-1)?.revisions.map((entry) => entry.id),
+    [other.id, third.id],
+  );
+  assert.equal(state.revisions.get(third.id)?.text, 'one two three four');
+});
+
+await test('a stored identity that is not the same save is refused', async () => {
+  const { state, store, actor, fileId, first, second, elsewhere } =
+    await workspaceWithSavedChain();
+  const heads = { expectedHeads: { [fileId]: elsewhere.id } };
+  const send = (entry: RevisionInput) =>
+    commitChangeset(store, actor, changeset([entry], heads), 'other');
+  for (const [name, entry] of [
+    ['text', { ...second, content: content('other') }],
+    ['parents', { ...second, parents: [elsewhere.id] }],
+    ['path', { ...second, path: 'notes/other.md' }],
+    ['generation', { ...second, content: content('two', 'two', 2) }],
+    ['deletion', { ...second, deleted: true, content: seenOnly('one two') }],
+  ] as const)
+    assert.equal(rejected(await send(entry)).code, 'invalid_graph', name);
+
+  const unlinked = { ...second, parents: [] };
+  assert.equal(
+    rejected(
+      await commitChangeset(
+        store,
+        actor,
+        changeset([first, unlinked], { expectedHeads: { [fileId]: null } }),
+        'other',
+      ),
+    ).code,
+    'invalid_graph',
+  );
+
+  const saved = state.saves.get(second.id);
+  assert.ok(saved);
+  state.saves.set(second.id, { ...saved, actorAccountId: id('a') });
+  assert.equal(rejected(await send(second)).code, 'invalid_graph');
+  state.saves.set(second.id, saved);
+
+  state.roles.set(accountId, 'viewer');
+  assert.deepEqual(rejected(await send(second)), {
+    code: 'forbidden',
+    fileIds: [],
+  });
+  assert.equal(state.accepted.length, 2);
+});
+
+await test('a saved attachment is held only with the same deletion state', async () => {
+  const state = workspaceWith('owner');
+  const store = fakeStore(state);
+  const actor = actorWith(['read', 'write']);
+  const saved = await revision({
+    fileId: id('f'),
+    path: 'files/one.png',
+    content: { kind: 'attachment', digest: 'a'.repeat(64), objectId: id('b') },
+  });
+  accepted(await commitChangeset(store, actor, changeset([saved]), 'd-1'));
+  const resend = (entry: RevisionInput) =>
+    commitChangeset(
+      store,
+      actor,
+      changeset([entry], { expectedHeads: { [saved.fileId]: saved.id } }),
+      'again',
+    );
+  assert.deepEqual(accepted(await resend(saved)).revisionIds, [saved.id]);
+  assert.equal(
+    rejected(await resend({ ...saved, deleted: true })).code,
+    'invalid_graph',
+  );
 });

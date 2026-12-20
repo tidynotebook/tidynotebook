@@ -20,6 +20,7 @@ import type { Actor, Role } from '../identity/actor.ts';
 import type {
   AcceptedChangeset,
   AcceptedInput,
+  AcceptedRevision,
   DomainErrorCode,
   Result,
   SupersededHead,
@@ -285,6 +286,11 @@ export type SnapshotRevisionRecord = Pick<
   | 'serverTime'
 >;
 
+/** One stored revision as its commit accepted it, with that commit. */
+export type StoredSave = Omit<AcceptedRevision, 'acceptedState' | 'merged'> & {
+  readonly cursor: string;
+};
+
 /** Reads and the one write of an open workspace transaction. */
 export type WorkspaceTransaction = {
   tasks(): TaskRepository;
@@ -339,6 +345,11 @@ export type WorkspaceTransaction = {
    * `known` argument of `validateGraph`.
    */
   parents(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  /**
+   * The accepted record of each requested stored revision. A revision that
+   * this workspace does not hold is absent from the result.
+   */
+  storedSaves(ids: readonly string[]): Promise<ReadonlyMap<string, StoredSave>>;
   /**
    * The requested file identifiers that were permanently purged.
    *
@@ -422,6 +433,11 @@ export type WorkspaceTransaction = {
    * `superseded` names the files whose accepted head this changeset rebased.
    * The implementation copies it into the outcome and into the stored
    * receipt, so a retry of the same mutation reports the moved parent again.
+   *
+   * `input.held` carries the saves that the workspace held before. They join
+   * the answer and the receipt, and nothing else is written for them. An input
+   * always has a new revision, because a request of held saves alone writes
+   * nothing and does not come here.
    */
   accept(
     actor: Actor,

@@ -52,7 +52,7 @@ export type AcceptedDocuments = {
 };
 
 /** Whether two byte strings hold the same value. */
-function sameBytes(one: Uint8Array, other: Uint8Array): boolean {
+export function sameBytes(one: Uint8Array, other: Uint8Array): boolean {
   if (one.byteLength !== other.byteLength) return false;
   return one.every((value, index) => value === other[index]);
 }

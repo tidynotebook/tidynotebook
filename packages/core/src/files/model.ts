@@ -231,6 +231,21 @@ export type AcceptedChangeset = {
 export type AcceptedInput = Omit<ChangesetInput, 'revisions'> & {
   readonly revisions: readonly StoredRevisionInput[];
   readonly documents: readonly DocumentWrite[];
+  /** The saves of the request that the workspace held before it. */
+  readonly held?: HeldSaves | null;
+};
+
+/**
+ * The saves of one request that the workspace already holds.
+ *
+ * `order` names every revision of the request, so the answer keeps its order.
+ * `cursor` is the commit that stored the newest held save, which is the cursor
+ * of an answer that writes no new revision.
+ */
+export type HeldSaves = {
+  readonly order: readonly string[];
+  readonly revisions: readonly AcceptedRevision[];
+  readonly cursor: string;
 };
 
 /**

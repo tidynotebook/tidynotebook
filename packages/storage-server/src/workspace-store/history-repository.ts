@@ -5,16 +5,18 @@
  * owners, one revision record, whether a revision is on the accepted history
  * of a file, and one page of history for a file.
  */
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   maxPageSize,
   snapshotRevisionBatchBytes,
   type HistoryPage,
   type PageRequest,
   type RevisionRecord,
+  type StoredSave,
   type WorkspaceTransaction,
 } from '@tidynotebook/core';
 import {
+  changesets,
   contents,
   files,
   noteDocuments,
@@ -45,6 +47,7 @@ export function historyRepository(
   WorkspaceTransaction,
   | 'revisionPaths'
   | 'parents'
+  | 'storedSaves'
   | 'revision'
   | 'snapshotRevisions'
   | 'isAcceptedRevision'
@@ -87,6 +90,75 @@ export function historyRepository(
           ),
         );
       for (const row of rows) result.set(row.id, row.fileId);
+      return result;
+    },
+
+    async storedSaves(
+      ids: readonly string[],
+    ): Promise<ReadonlyMap<string, StoredSave>> {
+      const result = new Map<string, StoredSave>();
+      if (ids.length === 0) return result;
+      for (const id of ids) assertUuid(id, 'a revision');
+      const rows = await db
+        .select({
+          id: revisions.id,
+          fileId: revisions.fileId,
+          path: revisions.path,
+          deleted: revisions.deleted,
+          digest: revisions.contentDigest,
+          size: contents.size,
+          actorAccountId: revisions.actorAccountId,
+          serverTime: revisions.serverTime,
+          message: revisions.message,
+          epoch: revisions.documentEpoch,
+          cursor: changesets.cursor,
+        })
+        .from(revisions)
+        .innerJoin(
+          contents,
+          and(
+            eq(contents.workspaceId, revisions.workspaceId),
+            eq(contents.digest, revisions.contentDigest),
+          ),
+        )
+        .innerJoin(
+          changesets,
+          and(
+            eq(changesets.workspaceId, revisions.workspaceId),
+            eq(changesets.id, revisions.changesetId),
+          ),
+        )
+        .where(
+          and(
+            eq(revisions.workspaceId, workspaceId),
+            inArray(revisions.id, [...ids]),
+          ),
+        );
+      const edges = await db
+        .select({
+          childId: revisionParents.childId,
+          parentId: revisionParents.parentId,
+        })
+        .from(revisionParents)
+        .where(
+          and(
+            eq(revisionParents.workspaceId, workspaceId),
+            inArray(revisionParents.childId, [...ids]),
+          ),
+        )
+        .orderBy(asc(revisionParents.ordinal));
+      const parents = new Map<string, string[]>();
+      for (const { childId, parentId } of edges)
+        parents.set(childId, [...(parents.get(childId) ?? []), parentId]);
+      for (const { id, size, serverTime, cursor, ...row } of rows)
+        result.set(id, {
+          ...row,
+          revisionId: id,
+          parents: parents.get(id) ?? [],
+          size: Number(size),
+          serverTime: serverTime.toISOString(),
+          cursor: cursor.toString(),
+        });
       return result;
     },
 

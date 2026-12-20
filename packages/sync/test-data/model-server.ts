@@ -9,6 +9,7 @@
 import {
   syncProtocolVersion,
   type AcceptedChangeset,
+  type AcceptedRevision,
   type ChangesetInput,
   type RevisionInput,
 } from '@tidynotebook/core';
@@ -67,6 +68,11 @@ export class ModelServer {
   /** Every word that a committed save carried, by file. */
   readonly accepted = new Map<string, Set<string>>();
   readonly #revisions = new Map<string, ServerFile>();
+  /** The answer to each saved revision, with the cursor of its commit. */
+  readonly #saves = new Map<
+    string,
+    { readonly cursor: string; readonly revision: AcceptedRevision }
+  >();
   readonly #receipts = new Map<
     string,
     { readonly digest: string; readonly outcome: AcceptedChangeset }
@@ -91,29 +97,38 @@ export class ModelServer {
         : problem(409, 'mutation_reused', fileIds);
     if (this.faults && this.random.chance(0.05))
       return problem(413, 'managed_quota_exceeded', fileIds);
+    const { saved, added, expectedHeads } = this.#separateSaved(input);
     const changed = fileIds.filter((fileId) => {
+      if (!added.some((revision) => revision.fileId === fileId)) return false;
       const head = this.files.get(fileId)?.head ?? null;
-      const expected = input.expectedHeads[fileId] ?? null;
+      const expected = expectedHeads[fileId] ?? null;
       return head !== expected && (head === null || expected === null);
     });
     if (changed.length > 0) return problem(412, 'stale_head', changed);
 
-    const cursor = String(this.#feed.length + 1);
+    const cursor =
+      added.length === 0
+        ? String(Math.max(...[...saved.values()].map((save) => +save.cursor)))
+        : String(this.#feed.length + 1);
     const working = new Map<string, ServerFile>();
     const stored: ServerFile[] = [];
     const superseded: AcceptedChangeset['superseded'][number][] = [];
-    for (const revision of input.revisions) {
+    const written = new Map<string, AcceptedRevision>();
+    for (const revision of added) {
       const { fileId } = revision;
       const before = working.get(fileId) ?? this.files.get(fileId);
       const refused = this.#refusal(input, revision, before);
       if (refused !== null) return problem(422, refused, [fileId]);
-      if (!working.has(fileId) && before !== undefined)
-        if (before.head !== input.expectedHeads[fileId])
-          superseded.push({
-            fileId,
-            previousHeadRevisionId: before.head,
-            acceptedRevisionId: revision.id,
-          });
+      const passed =
+        !working.has(fileId) && before?.head !== expectedHeads[fileId]
+          ? before?.head
+          : undefined;
+      if (passed !== undefined)
+        superseded.push({
+          fileId,
+          previousHeadRevisionId: passed,
+          acceptedRevisionId: revision.id,
+        });
       const held = before?.words ?? new Set<string>();
       const words = new Set([...held, ...updateOf(revision)]);
       const next: ServerFile = {
@@ -128,8 +143,23 @@ export class ModelServer {
       };
       working.set(fileId, next);
       stored.push(next);
+      written.set(revision.id, {
+        revisionId: revision.id,
+        fileId,
+        parents: passed === undefined ? revision.parents : [passed],
+        path: revision.path,
+        deleted: revision.deleted,
+        digest: revision.id,
+        size: 0,
+        actorAccountId: accountId,
+        serverTime: revision.clientTime,
+        message: revision.message,
+        epoch: 1,
+        acceptedState: null,
+        merged: false,
+      });
     }
-    for (const [index, revision] of input.revisions.entries()) {
+    for (const [index, revision] of added.entries()) {
       const file = stored[index] ?? never();
       this.#revisions.set(revision.id, file);
       const update = updateOf(revision);
@@ -156,25 +186,46 @@ export class ModelServer {
       mutationId: input.mutationId,
       revisionIds: input.revisions.map(({ id }) => id),
       cursor,
-      revisions: input.revisions.map((revision) => ({
-        revisionId: revision.id,
-        fileId: revision.fileId,
-        parents: revision.parents,
-        path: revision.path,
-        deleted: revision.deleted,
-        digest: revision.id,
-        size: 0,
-        actorAccountId: accountId,
-        serverTime: revision.clientTime,
-        message: revision.message,
-        epoch: 1,
-        acceptedState: null,
-        merged: false,
-      })),
+      revisions: input.revisions.map(
+        ({ id }) => saved.get(id)?.revision ?? written.get(id) ?? never(),
+      ),
       superseded,
     };
-    this.#receipts.set(input.mutationId, { digest, outcome });
+    for (const [id, revision] of written)
+      this.#saves.set(id, { cursor, revision });
+    if (added.length > 0)
+      this.#receipts.set(input.mutationId, { digest, outcome });
     return { ok: true, value: outcome };
+  }
+
+  /** The saves that the server already holds, and the rest of the request. */
+  #separateSaved(input: ChangesetInput) {
+    const saved = new Map<
+      string,
+      { readonly cursor: string; readonly revision: AcceptedRevision }
+    >();
+    const added: RevisionInput[] = [];
+    const expectedHeads = { ...input.expectedHeads };
+    for (const revision of input.revisions) {
+      const { fileId, id } = revision;
+      const save = this.#saves.get(id);
+      const words = this.files.get(fileId)?.words;
+      if (
+        save === undefined ||
+        added.some((earlier) => earlier.fileId === fileId) ||
+        save.revision.fileId !== fileId ||
+        save.revision.path !== revision.path ||
+        save.revision.deleted !== revision.deleted ||
+        save.revision.parents.join() !== revision.parents.join() ||
+        ![...updateOf(revision)].every((word) => words?.has(word))
+      ) {
+        added.push(revision);
+        continue;
+      }
+      saved.set(id, save);
+      expectedHeads[fileId] = id;
+    }
+    return { saved, added, expectedHeads };
   }
 
   #refusal(

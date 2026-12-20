@@ -154,6 +154,7 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
           }),
         ),
       ),
+    storedSaves: () => Promise.resolve(new Map()),
     revisionPaths: (ids: readonly string[]) =>
       Promise.resolve(
         new Map(

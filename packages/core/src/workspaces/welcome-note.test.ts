@@ -109,6 +109,7 @@ function fakeStore(code: DomainErrorCode | null, state: Partial<State> = {}) {
     },
     heads: unused,
     revisionPaths: () => Promise.resolve(new Map()),
+    storedSaves: () => Promise.resolve(new Map()),
     parents: unused,
     listFiles: unused,
     listDeletedFiles: unused,
