@@ -19,7 +19,7 @@ import {
   type Registration,
 } from './worktree.ts';
 
-/** The first account. The scripts of `tests/browser` sign in with it too. */
+/** The first account. */
 export const account = {
   email: 'owner@example.com',
   password: 'Workspace notes test 2026!',
@@ -57,8 +57,6 @@ export function serverEnvironment(
   const storage = join(state, 'storage');
   mkdirSync(storage, { recursive: true, mode: 0o700 });
   const origin = originOf(registration, command);
-  // The browser scripts of this worktree read the address here.
-  writeFileSync(join(state, 'origin'), `${origin}\n`);
   return {
     ...Object.fromEntries(
       Object.entries(process.env).filter(

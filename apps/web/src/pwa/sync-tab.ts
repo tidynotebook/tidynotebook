@@ -1,6 +1,6 @@
 import { generateUUID } from '@tidynotebook/core';
 
-export const syncTabKey = 'notesapp.sync-worker';
+const syncTabKey = 'notesapp.sync-worker';
 
 type Release = () => void;
 type Claim = { readonly id: string; readonly release: Release | null };
