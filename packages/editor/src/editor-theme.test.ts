@@ -305,6 +305,10 @@ await test('a wrapped item starts on the first letter of its own text', () => {
   assert.equal(line.paddingBlockEnd, 'var(--spacing-note-list-item)');
   assert.equal(lead.display, 'table-cell');
   assert.equal(lead.width, undefined);
+  // Chromium leaves a percentage in the padding of a cell out of the width of
+  // its column, so the line carries the indent of a nested item.
+  assert.match(String(line.paddingInlineStart), /--cm-np-list-depth/);
+  assert.equal(lead.paddingInlineStart, undefined);
   // The source spaces of a nested item keep their own width in the lead.
   assert.equal(lead.whiteSpace, 'pre');
   assert.equal(lead.paddingInlineEnd, 'var(--spacing-note-list-gap)');
