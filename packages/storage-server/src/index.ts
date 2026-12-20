@@ -130,9 +130,6 @@ export {
   requiredSchemaVersion,
   runMigrations,
   runtimeRole,
-  testAuthPassword,
-  testDatabaseUrl,
-  testRuntimePassword,
   type MigrationRun,
 } from './migrate.ts';
 export {
@@ -144,19 +141,12 @@ export {
   type NoteDocumentMigrationResult,
 } from './note-document-migration.ts';
 export {
-  assertProfileDatabase,
   databaseName,
   developmentPasswords,
   holdsDevelopmentPassword,
-  isTestDatabaseName,
   migrationVariables,
-  parseProfile,
-  testDatabasePrefix,
   withCredentials,
-  withDatabaseName,
-  type MigrationProfile,
 } from './profiles.ts';
-export { createTestDatabase, dropTestDatabase } from './admin.ts';
 export {
   openIdentityStore,
   type IdentityStoreHandle,
@@ -184,12 +174,6 @@ export {
   type AttemptCount,
   type CoordinationHandle,
 } from './coordination.ts';
-export {
-  provisionAccounts,
-  provisionWorkspace,
-  type AccountSeed,
-  type WorkspaceSeed,
-} from './provision.ts';
 export { writeChargeBytes } from './workspace-store/sync-quota.ts';
 
 export {

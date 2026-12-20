@@ -630,7 +630,7 @@ await test('rejects a test file outside a runnable tree', () => {
           "import test from 'node:test';\nawait test('queue', () => undefined);\n",
       }),
     ),
-    'Test files must live under a package src tree or the root tests tree.',
+    'Test files must live under a package src tree or directly in tools.',
   );
 });
 
@@ -727,29 +727,6 @@ await test('accepts a transport name as an object literal key', () => {
   accepted(
     webSource(
       'const value = 1;\nexport const counts = { fetch: 1 };\nexport const options = { fetch: value };\n',
-    ),
-  );
-});
-
-await test('rejects a fetch call in the root tests tree', () => {
-  rejected(
-    check(
-      workspace({
-        'tests/support/contract.ts':
-          "await fetch('http://127.0.0.1/api/health');\n",
-      }),
-    ),
-    'Handwritten fetch is outside the generated HTTP boundary',
-  );
-});
-
-await test('accepts an in-process inject call in the root tests tree', () => {
-  accepted(
-    check(
-      workspace({
-        'tests/support/contract.ts':
-          "import { domain } from '@tidynotebook/core';\nexport const probe = domain;\n",
-      }),
     ),
   );
 });
@@ -939,7 +916,6 @@ await test('the MCP SDK stays inside the server mcp directory', () => {
   for (const path of [
     'apps/server/src/routes/mcp.ts',
     'apps/server/src/auth/mcp.ts',
-    'tests/support/mcp.ts',
   ])
     rejected(
       check(

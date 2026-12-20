@@ -1,37 +1,31 @@
-/**
- * Measures the start of the web application on a new device and a known one.
- *
- * Usage: `pnpm perf:start`, which builds, installs the browser of the
- * `test-application` skill and runs this file. `--runs <n>` sets
- * the number of starts of each kind, 8 by default.
- *
- * The run starts the built application on a new database and seeds the
- * corpus of `samples.ts`. A cold start is a new browser context with the
- * session cookie and nothing else: no HTTP cache, no worker and an empty
- * IndexedDB, as the audit of 2026-10-02 defined it. A warm start loads the
- * same address again in that context. Each start reports:
- *
- * - the first contentful paint;
- * - when All notes lists every note, which is when a person can read the
- *   list;
- * - the script files that the page loaded before that moment, with their
- *   compressed and decoded bytes, which is what record 0136 budgets.
- *
- * Every number is a measured result for the report of the run.
- */
-import process from 'node:process';
+/** Measures the start of the web application on a new device and a known one. */
+import type { BrowserContext } from 'playwright-core';
 import {
-  installListedNotes,
-  laptop,
   launchChromium,
-  notesBeforeSeed,
-  report,
-  seedCorpus,
-  signInApi,
-  startApplication,
-  type Context,
+  openContext,
+  watchProblems,
+  workspaceAddress,
 } from './browser.ts';
+import { prepareCorpus } from './corpus.ts';
+import { measure, type Installation } from './installation.ts';
 import { distribution } from './samples.ts';
+
+const about = `
+Usage: pnpm perf:start [--runs <n>]
+
+Measures the start of the web application on a new device and a known one.
+
+A cold start is a new browser context with the session cookie and nothing else:
+no HTTP cache, no worker and an empty IndexedDB. A warm start loads the same
+address again in that context. Each start reports:
+
+- the first contentful paint;
+- when All notes lists every note, which is when a person can read the list;
+- the script files that the page loaded before that moment, with their
+  compressed and decoded bytes.
+
+  --runs <n>           The starts of each kind, 8 by default.
+`;
 
 /** What the probe of one start collects. */
 type StartProbe = {
@@ -45,11 +39,6 @@ declare global {
     tidynotebookStartProbe?: StartProbe;
   }
 }
-
-const runsAt = process.argv.indexOf('--runs');
-const runs = runsAt === -1 ? 8 : Number(process.argv[runsAt + 1]);
-if (!Number.isInteger(runs) || runs < 1)
-  throw new Error('--runs takes a positive whole number.');
 
 /**
  * Watches the page from its first script until All notes lists the whole
@@ -125,11 +114,13 @@ type StartSample = {
 
 /** Loads the workspace address in a context and reads the probe. */
 async function startOnce(
-  context: Context,
+  context: BrowserContext,
   address: string,
   reload: boolean,
+  problems: string[],
 ): Promise<StartSample> {
   const page = await context.newPage();
+  watchProblems(page, problems);
   try {
     await page.goto(address);
     if (reload) await page.goto(address);
@@ -167,55 +158,43 @@ function summary(samples: readonly StartSample[]) {
   };
 }
 
-const app = await startApplication();
-try {
-  const session = await signInApi(app);
-  const before = await notesBeforeSeed(app, session);
-  const notes = await seedCorpus(app, session);
-  const noteCount = before + notes.length;
-  const address = new URL(`/w/${session.workspaceId}`, app.origin).href;
-  const cookies = session.cookie.split('; ').map((pair) => {
-    const at = pair.indexOf('=');
-    return {
-      name: pair.slice(0, at),
-      value: pair.slice(at + 1),
-      url: app.origin,
-    };
-  });
-  const browser = await launchChromium();
+async function run(
+  installation: Installation,
+  runs: number,
+): Promise<Record<string, unknown>> {
+  const corpus = await prepareCorpus(installation);
+  const address = workspaceAddress(installation);
+  const browser = await launchChromium(installation);
   try {
     const cold: StartSample[] = [];
     const warm: StartSample[] = [];
-    for (let run = 0; run < runs; run += 1) {
-      const context = await browser.newContext({
-        viewport: laptop,
-        colorScheme: 'light',
-      });
+    const problems: string[] = [];
+    for (let start = 0; start < runs; start += 1) {
+      const context = await openContext(browser, installation);
       try {
-        await context.addCookies(cookies);
-        await context.addInitScript(installListedNotes, undefined);
-        await context.addInitScript(watchStart, noteCount);
-        const sample = await startOnce(context, address, false);
-        cold.push(sample);
-        warm.push(await startOnce(context, address, true));
+        await context.addInitScript(watchStart, corpus.noteCount);
+        cold.push(await startOnce(context, address, false, problems));
+        warm.push(await startOnce(context, address, true, problems));
       } finally {
         await context.close();
       }
     }
-    report({
-      environment: {
-        node: process.version,
-        platform: `${process.platform}/${process.arch}`,
-      },
-      notes: noteCount,
+    return {
+      notes: corpus.noteCount,
       runs,
       cold: summary(cold),
       warm: summary(warm),
       firstColdScripts: cold[0]?.files ?? [],
-    });
+      problems,
+    };
   } finally {
     await browser.close();
   }
-} finally {
-  await app.stop();
 }
+
+await measure({
+  about,
+  options: { runs: { type: 'string', default: '8' } },
+  read: (options) => options.count('runs', 1),
+  run,
+});

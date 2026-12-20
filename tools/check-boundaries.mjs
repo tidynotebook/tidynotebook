@@ -296,16 +296,14 @@ function browserBlocker(specifier) {
     return `server-only package ${dependency}`;
   return null;
 }
-// A recognized test file: `*.test.ts`, `*.test.tsx`, or `*.test.mjs` anywhere,
-// plus every file in the repository-root `tests/` tree.
+// A recognized test file: `*.test.ts`, `*.test.tsx`, or `*.test.mjs` anywhere.
 /** @param {string} path @returns {boolean} */
-const isTestPath = (path) =>
-  /\.test\.(?:tsx?|mjs)$/.test(path) || path.startsWith('tests/');
-// A test file must sit where a command runs it: a package `src` tree, the
-// repository-root `tests` tree, or directly in `tools` for a root tool test.
+const isTestPath = (path) => /\.test\.(?:tsx?|mjs)$/.test(path);
+// A test file must sit where a command runs it: a package `src` tree, or
+// directly in `tools` for a root tool test.
 /** @param {string} file @param {string} path @returns {boolean} */
 function isTestLocation(file, path) {
-  if (path.startsWith('tests/') || /^tools\/[^/]+$/.test(path)) return true;
+  if (/^tools\/[^/]+$/.test(path)) return true;
   const item = owner(file);
   return item !== undefined && file.startsWith(resolve(item.path, 'src') + sep);
 }
@@ -658,7 +656,7 @@ function isValueReference(parent, key, inType) {
 
 const sources = (
   await Promise.all(
-    ['apps', 'packages', 'tools', 'tests/support'].map((folder) =>
+    ['apps', 'packages', 'tools'].map((folder) =>
       filesIn(resolve(directory, folder)),
     ),
   )
@@ -682,21 +680,18 @@ for (const file of sources) {
   const isGenerated = generated.some((prefix) => path.startsWith(prefix));
   const isTest = isTestPath(path);
   const item = owner(file);
-  // Application code owns the generated HTTP boundary. The repository-root
-  // `tests/` tree is application test code, so the transport rules apply there
-  // too: a test calls a generated operation or the framework's in-process
-  // inject utility, never a transport by hand. Only the generator workspace is
-  // outside this rule, because it produces the boundary rather than using it.
+  // Application code owns the generated HTTP boundary. Only the generator
+  // workspace is outside this rule, because it produces the boundary rather
+  // than using it.
   const isApplication =
-    (Boolean(item) && item?.manifest.name !== '@tidynotebook/sdk-codegen') ||
-    path.startsWith('tests/');
+    Boolean(item) && item?.manifest.name !== '@tidynotebook/sdk-codegen';
   const protocol = protocolFiles.has(path);
   const asset = assetFiles.has(path);
   const clientConfig = clientConfigFiles.has(path);
   if (isTest && !isTestLocation(file, path))
     fail(
       file,
-      'Test files must live under a package src tree or the root tests tree.',
+      'Test files must live under a package src tree or directly in tools.',
     );
   const contents = await readFile(file, 'utf8');
   // A storage-browser source file stays small so the split local store cannot

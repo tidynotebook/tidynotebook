@@ -53,7 +53,6 @@
     "tools/run-tests.test.mjs": 1.6,
     "tools/runtime-dependencies.test.mjs": 0.6,
     "tools/sdk-codegen/src/dialect.test.ts": 4.9,
-    "tools/sdk-codegen/src/generate.test.ts": 5.5,
-    "tools/test-database.test.mjs": 2.5
+    "tools/sdk-codegen/src/generate.test.ts": 5.5
   }
 }

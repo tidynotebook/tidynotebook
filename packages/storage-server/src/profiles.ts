@@ -1,17 +1,9 @@
 /**
- * Migration profiles and their database guards.
+ * The deploy profile of the migration and its secrets.
  *
  * The migration command requires an explicit profile, so no default can point
- * a developer command at an operator database. Each profile reads its own
- * configuration source and refuses a database whose name belongs to the other
- * profile.
+ * a developer command at an operator database.
  */
-
-/** The two migration profiles. A caller must name one. */
-export type MigrationProfile = 'test' | 'deploy';
-
-/** The prefix that marks a disposable test database. */
-export const testDatabasePrefix = 'notesapp_test';
 
 /** The name of the database that a PostgreSQL connection URL selects. */
 export function databaseName(url: string): string {
@@ -33,43 +25,13 @@ export function databaseName(url: string): string {
   return name;
 }
 
-/** Whether the name marks a disposable test database. */
-export function isTestDatabaseName(name: string): boolean {
-  return name.startsWith(testDatabasePrefix);
-}
-
 /**
- * Rejects a database that does not belong to the profile.
+ * Stops the migration unless the arguments name the deploy profile.
  *
- * The test profile accepts only a `notesapp_test` database, so a test run
- * cannot migrate an operator database. The deployment profile rejects such a
- * name, so an operator command cannot be pointed at a throwaway database by a
- * stale environment value.
+ * Accepts `--profile deploy` and `--profile=deploy`. Any other argument, a
+ * missing profile, or an unknown value is a usage error.
  */
-export function assertProfileDatabase(
-  profile: MigrationProfile,
-  url: string,
-): void {
-  const name = databaseName(url);
-  if (profile === 'test' && !isTestDatabaseName(name)) {
-    throw new Error(
-      `Tidy Notebook: the test profile needs a database named ${testDatabasePrefix}*; found ${name}.`,
-    );
-  }
-  if (profile === 'deploy' && isTestDatabaseName(name)) {
-    throw new Error(
-      `Tidy Notebook: the deploy profile refuses the test database ${name}.`,
-    );
-  }
-}
-
-/**
- * Reads the profile from command arguments.
- *
- * Accepts `--profile test` and `--profile=test`. Any other argument, a missing
- * profile, or an unknown value is a usage error.
- */
-export function parseProfile(argv: readonly string[]): MigrationProfile {
+export function requireDeployProfile(argv: readonly string[]): void {
   let value: string | null = null;
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index] ?? '';
@@ -87,8 +49,8 @@ export function parseProfile(argv: readonly string[]): MigrationProfile {
     }
     throw new Error(`Tidy Notebook: unknown argument ${argument}.`);
   }
-  if (value === 'test' || value === 'deploy') return value;
-  throw new Error('Tidy Notebook: pass --profile test or --profile deploy.');
+  if (value !== 'deploy')
+    throw new Error('Tidy Notebook: pass --profile deploy.');
 }
 
 /**
@@ -209,13 +171,6 @@ export async function readDeploySecrets(
       'Tidy Notebook: the deploy profile refuses the public development passwords. Set passwords of your own.',
     );
   return secrets;
-}
-
-/** Replaces the database name of a connection URL. */
-export function withDatabaseName(url: string, name: string): string {
-  const parsed = new URL(url);
-  parsed.pathname = `/${encodeURIComponent(name)}`;
-  return parsed.toString();
 }
 
 /** Replaces the user and the password of a connection URL. */

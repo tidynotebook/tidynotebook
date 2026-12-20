@@ -6,7 +6,7 @@
  * itself and receives its password here, so no password is stored in a
  * committed SQL file.
  *
- * The command requires an explicit profile. See `profiles.ts` for the guards
+ * The command requires an explicit profile. See `profiles.ts` for its secrets
  * and `docs/guide/operations.md` for the migration procedure.
  */
 import { readFile } from 'node:fs/promises';
@@ -29,11 +29,9 @@ import { withMigrationSession } from './migration-session.ts';
 import { setQueryWorkload } from './pool.ts';
 import { migrateTaskTimeZones } from './task-time-zones.ts';
 import {
-  assertProfileDatabase,
   databaseName,
-  parseProfile,
   readDeploySecrets,
-  type MigrationProfile,
+  requireDeployProfile,
 } from './profiles.ts';
 import {
   notificationWorkerRole,
@@ -256,49 +254,19 @@ export async function runMigrations(run: MigrationRun): Promise<void> {
   });
 }
 
-/**
- * The connection values of the disposable Compose test service.
- *
- * They belong to `compose.test.yaml` and to no other service. The test profile
- * still refuses any database whose name does not start with `notesapp_test`,
- * so an overridden value cannot reach an operator database either.
- */
-export const testDatabaseUrl =
-  'postgres://notesapp_migrate:notesapp_migrate_test@127.0.0.1:55432/notesapp_test';
-export const testRuntimePassword = 'notesapp_app_test_password';
-export const testAuthPassword = 'notesapp_auth_test_password';
-
-/** The connection URL and the runtime password of one profile. */
-async function loadProfile(profile: MigrationProfile): Promise<MigrationRun> {
-  if (profile === 'test') {
-    return {
-      databaseUrl:
-        process.env['TIDYNOTEBOOK_TEST_DATABASE_URL'] || testDatabaseUrl,
-      runtimePassword:
-        process.env['TIDYNOTEBOOK_RUNTIME_PASSWORD'] || testRuntimePassword,
-      authPassword:
-        process.env['TIDYNOTEBOOK_AUTH_DATABASE_PASSWORD'] || testAuthPassword,
-      documents: createDocumentService(),
-    };
-  }
+/** The command entry point of `pnpm db:migrate --profile deploy`. */
+export async function main(argv: readonly string[]): Promise<void> {
+  adoptLegacyEnvironment(process.env, (line) => process.stderr.write(line));
+  requireDeployProfile(argv);
   // Each secret comes from its variable or from its file (record 0207). The
   // names belong to the migration alone, so the runtime address of a
   // container that migrates and then serves never reaches the migration.
-  return {
-    ...(await readDeploySecrets(process.env, (path) => readFile(path, 'utf8'))),
-    documents: createDocumentService(),
-  };
-}
-
-/** The command entry point of `pnpm db:migrate --profile test|deploy`. */
-export async function main(argv: readonly string[]): Promise<void> {
-  adoptLegacyEnvironment(process.env, (line) => process.stderr.write(line));
-  const profile = parseProfile(argv);
-  const run = await loadProfile(profile);
-  assertProfileDatabase(profile, run.databaseUrl);
-  await runMigrations(run);
+  const secrets = await readDeploySecrets(process.env, (path) =>
+    readFile(path, 'utf8'),
+  );
+  await runMigrations({ ...secrets, documents: createDocumentService() });
   process.stdout.write(
-    `Tidy Notebook: migrations applied to ${databaseName(run.databaseUrl)} (${profile} profile)\n`,
+    `Tidy Notebook: migrations applied to ${databaseName(secrets.databaseUrl)} (deploy profile)\n`,
   );
 }
 
