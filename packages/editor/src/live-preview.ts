@@ -956,6 +956,7 @@ export function buildPreview(
     if (useListIndent && depth > 1)
       items.push(
         Decoration.line({
+          class: 'cm-np-list-nested',
           attributes: { style: `--cm-np-list-depth: ${String(depth - 1)}` },
         }).range(line.from),
       );

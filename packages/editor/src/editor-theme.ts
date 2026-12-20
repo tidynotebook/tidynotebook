@@ -698,18 +698,21 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // above it. The editor wraps every line, so the second line of a long
     // item started again at the left edge, under the box or the bullet, and
     // the item read as two items.
-    //
-    // The line carries the indent of its depth and the lead does not: Chromium
-    // leaves a percentage in the padding of a cell out of the width of the
-    // column, so the text of a nested item stood under its own box.
     '.cm-np-list-line': {
       display: 'table',
       width: '100%',
       boxSizing: 'border-box',
-      paddingInlineStart:
-        'clamp(0px, 100% - var(--spacing-note-min-content) - var(--spacing-note-list-indent), var(--spacing-note-list-indent) * var(--cm-np-list-depth, 0))',
       lineHeight: 'var(--leading-note-list)',
       paddingBlockEnd: 'var(--spacing-note-list-item)',
+    },
+    // The line carries the indent of its depth and the lead does not: Chromium
+    // leaves a percentage in the padding of a cell out of the width of the
+    // column, so the text of a nested item stood under its own box.
+    // Only a nested line takes this rule, because the line of a list in a quote
+    // has the gutter of the quote as its padding.
+    '.cm-np-list-nested': {
+      paddingInlineStart:
+        'clamp(0px, 100% - var(--spacing-note-min-content) - var(--spacing-note-list-indent), var(--spacing-note-list-indent) * var(--cm-np-list-depth))',
     },
     '.cm-np-task-separator': { lineHeight: '0' },
     '.cm-np-list-lead': {
