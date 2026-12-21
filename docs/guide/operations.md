@@ -147,8 +147,15 @@ docker compose exec app /app/entrypoint.sh features restore sign-up --reason "Th
 
 Each app process reads the switches every 5 seconds and writes a
 `feature.switched` log line when one changes. If a read fails, the process
-keeps the last known switches and writes `feature.read_failed`. The reason goes
-into the database and the logs, so put no private data in it.
+keeps the last known switches and writes `feature.read_failed`. A process that
+starts and cannot read them uses the settings of the app until a read succeeds.
+
+The accounts page still shows the stored choice for sign-up while the `sign-up`
+switch is off. The list of the command shows what applies.
+
+The reason of `off` goes into the database and the logs. The reason of
+`restore` shows only in the output of the command. Put no private data in a
+reason.
 
 ## Health and logs
 
