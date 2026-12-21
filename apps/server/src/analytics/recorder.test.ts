@@ -715,24 +715,3 @@ await test('a billing event before the account turned analytics on is not sent',
   );
   await recorder.close();
 });
-
-await test('a switch of the operator drops the events that wait and the new ones', async () => {
-  let off = false;
-  const { recorder, sent, logs } = harness({ switchedOff: () => off });
-  recorder.markActive({ accountId: alice }, 'web');
-  off = true;
-  recorder.markActive({ accountId: bob }, 'web');
-  assert.equal(recorder.policy, null);
-  await recorder.flush();
-  assert.equal(sent.length, 0);
-  assert.deepEqual(
-    logs.map(({ event, reason, count }) => ({ event, reason, count })),
-    [{ event: 'analytics.dropped', reason: 'switched_off', count: 1 }],
-  );
-  off = false;
-  recorder.markActive({ accountId: bob }, 'web');
-  assert.equal(recorder.policy, defaultAnalyticsPolicy);
-  await recorder.flush();
-  assert.equal(sent.flat().length, 1);
-  await recorder.close();
-});

@@ -10,6 +10,7 @@ import {
   type FeatureSwitch,
   type FeatureSwitchStore,
   type RegistrationPolicy,
+  type RegistrationRequest,
   type RegistrationStore,
 } from '@tidynotebook/core';
 import type { Logger } from '@tidynotebook/logging';
@@ -17,18 +18,37 @@ import type { ServerConfig } from './config.ts';
 
 export const featureSwitchReadMs = 5000;
 
-export type FeatureSwitches = {
+/** The settings that a switch can turn off. */
+type SwitchedSettings = Pick<
+  ServerConfig,
+  'turnstile' | 'archiveIntakeV2' | 'archiveInactivityCleanup'
+>;
+
+export type FeatureSwitches<Config, Store> = {
   isOff(feature: FeatureSwitch): boolean;
+  /**
+   * The configuration with each switched setting read at the moment of its
+   * use. A copy or a destructured value keeps the state of that moment.
+   */
+  readonly config: Config;
+  /** The store of the public sign-ups, which the `sign-up` switch closes. */
+  readonly signUpStore: Store;
   refresh(): Promise<void>;
   /** Reads the switches once, then again on each interval. */
   start(): Promise<void>;
   close(): void;
 };
 
-export function createFeatureSwitches(input: {
-  readonly store: Pick<FeatureSwitchStore, 'disabledFeatures'>;
+export function createFeatureSwitches<
+  Config extends SwitchedSettings,
+  Store extends RegistrationStore &
+    Pick<FeatureSwitchStore, 'disabledFeatures'>,
+>(input: {
+  readonly config: Config;
+  readonly store: Store;
   readonly logger: Logger;
-}): FeatureSwitches {
+}): FeatureSwitches<Config, Store> {
+  const { config, store, logger } = input;
   let disabled: DisabledFeatures = new Map();
   let failing = false;
   let running: Promise<void> | null = null;
@@ -38,9 +58,9 @@ export function createFeatureSwitches(input: {
   async function read(): Promise<void> {
     let next: DisabledFeatures;
     try {
-      next = await input.store.disabledFeatures();
+      next = await store.disabledFeatures();
     } catch {
-      if (!failing && !closed) input.logger.emit('feature.read_failed', {});
+      if (!failing && !closed) logger.emit('feature.read_failed', {});
       failing = true;
       return;
     }
@@ -50,7 +70,7 @@ export function createFeatureSwitches(input: {
     for (const feature of featureSwitches) {
       const entry = next.get(feature);
       if (before.has(feature) !== next.has(feature))
-        input.logger.emit('feature.switched', {
+        logger.emit('feature.switched', {
           feature,
           switch: entry === undefined ? 'removed' : 'off',
           ...(entry === undefined ? {} : { reason: entry.reason }),
@@ -63,8 +83,30 @@ export function createFeatureSwitches(input: {
       running = null;
     }));
 
+  const isOff = (feature: FeatureSwitch): boolean => disabled.has(feature);
   return {
-    isOff: (feature) => disabled.has(feature),
+    isOff,
+    config: {
+      ...config,
+      get turnstile() {
+        return isOff('sign-up-turnstile') ? null : config.turnstile;
+      },
+      get archiveIntakeV2() {
+        return config.archiveIntakeV2 && !isOff('archive-intake');
+      },
+      get archiveInactivityCleanup() {
+        return config.archiveInactivityCleanup && !isOff('archive-cleanup');
+      },
+    },
+    signUpStore: {
+      ...store,
+      registrationPolicy: async (): Promise<RegistrationPolicy> =>
+        isOff('sign-up') ? 'invitation' : store.registrationPolicy(),
+      register: async (request: RegistrationRequest) =>
+        request.ground.kind === 'open' && isOff('sign-up')
+          ? null
+          : store.register(request),
+    },
     refresh,
     start: async () => {
       await refresh();
@@ -79,28 +121,9 @@ export function createFeatureSwitches(input: {
   };
 }
 
-/** The store of the public sign-ups, which the `sign-up` switch closes. */
-export function switchedSignUp<Store extends RegistrationStore>(
-  store: Store,
-  switches: Pick<FeatureSwitches, 'isOff'>,
-): Store {
-  return {
-    ...store,
-    registrationPolicy: async (): Promise<RegistrationPolicy> =>
-      switches.isOff('sign-up') ? 'invitation' : store.registrationPolicy(),
-    register: async (request) =>
-      request.ground.kind === 'open' && switches.isOff('sign-up')
-        ? null
-        : store.register(request),
-  };
-}
-
 /** What each feature is with no switch. */
 export function permittedFeatures(
-  config: Pick<
-    ServerConfig,
-    'turnstile' | 'analytics' | 'archiveIntakeV2' | 'archiveInactivityCleanup'
-  >,
+  config: SwitchedSettings & Pick<ServerConfig, 'analytics'>,
   registrationPolicy: RegistrationPolicy,
 ): Readonly<Record<FeatureSwitch, boolean>> {
   return {

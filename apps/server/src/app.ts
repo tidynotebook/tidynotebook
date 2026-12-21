@@ -71,11 +71,7 @@ import {
   createAuthPool,
   createAuthProtocol,
 } from './auth/better-auth.ts';
-import {
-  turnstilePasses,
-  type TurnstileConfig,
-  type TurnstileVerify,
-} from './auth/turnstile.ts';
+import { turnstilePasses, type TurnstileVerify } from './auth/turnstile.ts';
 import {
   accountNeedsConsent,
   consentAwareNoticeAccess,
@@ -105,12 +101,12 @@ import { asksNotToTrack } from './analytics/privacy.ts';
 import { announceSetupCode } from './auth/setup-code.ts';
 import { passwordMatches, sessionAllowedBy } from './auth/registration.ts';
 import {
-  budgetedTransport,
   createMailTransport,
   type ApplicationMail,
   type MailTransport,
 } from './auth/mail.ts';
-import { createFeatureSwitches, switchedSignUp } from './feature-switches.ts';
+import { createMailBudgets } from './auth/mail-budgets.ts';
+import { createFeatureSwitches } from './feature-switches.ts';
 import { createInstallationSettings } from './installation-settings.ts';
 import {
   createDocumentService,
@@ -224,13 +220,6 @@ const requestIdPattern = /^[A-Za-z0-9._-]{1,128}$/;
  * of the two wins.
  */
 const maxHeadersTimeoutMs = 10000;
-
-/**
- * The sign-up messages that a hosted installation sends in one day. The
- * daily plan of its mail service holds 100 messages, and the other messages
- * of strangers, such as password resets, need the rest.
- */
-const hostedSignUpMailPerDay = 60;
 
 /** The caller's correlation id when it is usable, otherwise a new UUID. */
 export function requestId(supplied: unknown): string {
@@ -1050,15 +1039,18 @@ export async function closeOpened(
   }
 }
 
-/** The Turnstile check of a sign-up, or `null` when it is off (record 0261). */
+/** The Turnstile check of a sign-up (record 0261). It passes when it is off. */
 function humanCheckOf(
-  config: TurnstileConfig | null,
+  config: Pick<ServerConfig, 'turnstile'>,
   verify: TurnstileVerify,
-  switchedOff: () => boolean,
-): ((token: string | null, clientAddress: string) => Promise<boolean>) | null {
-  if (config === null) return null;
-  return async (token, clientAddress) =>
-    switchedOff() || turnstilePasses(config, token, clientAddress, verify);
+) {
+  return async (token: string | null, clientAddress: string) => {
+    const { turnstile } = config;
+    return (
+      turnstile === null ||
+      turnstilePasses(turnstile, token, clientAddress, verify)
+    );
+  };
 }
 
 /**
@@ -1108,16 +1100,15 @@ async function composeApp(
   // The notice gateway, analytics, the mail budgets and the switches write to
   // the instance log, which exists only after the app is built.
   const noticeLog: { logger?: ReturnType<typeof createServerLogger> } = {};
-  const switches = createFeatureSwitches({
+  const switched = createFeatureSwitches({
+    config,
     store: identity,
     logger: laterLogger(noticeLog),
   });
-  opened.push(() => Promise.resolve(switches.close()));
-  const signUpStore = switchedSignUp(identity, switches);
+  opened.push(() => Promise.resolve(switched.close()));
   // The attempt counters and the job locks that every process shares.
   const coordination = openCoordination(config.databaseUrl, {
-    archiveInactivityCleanup: () =>
-      config.archiveInactivityCleanup && !switches.isOff('archive-cleanup'),
+    archiveInactivityCleanup: () => switched.config.archiveInactivityCleanup,
   });
   opened.push(() => coordination.close());
   // The content store uses the same runtime role. It opens its own pool,
@@ -1248,39 +1239,12 @@ async function composeApp(
   // The Sentry adapter starts before the database, so it counts alone until
   // here. From now on every replica counts the errors in one budget.
   shareErrorBudget(attempts);
-  // Every message that a person with no session can cause goes through this
-  // one transport, so each counts against the budget of its address. The count
-  // is shared by every server process (records 0121 and 0141).
-  const strangerMail = budgetedTransport(
+  const { strangerMail, signUpBudget } = createMailBudgets({
     mail,
-    async (address) =>
-      (
-        await attempts.count(
-          `stranger-mail:${address}`,
-          config.rateLimit.routes.addressMail.windowSeconds * 1000,
-          Date.now(),
-        )
-      ).current <= config.rateLimit.routes.addressMail.max,
-    () => noticeLog.logger?.emit('mail.budget_exhausted', { scope: 'address' }),
-  );
-  // A hosted installation sends at most this many sign-up messages in a day.
-  // A sign-up over it is refused before it makes an identity user, so no
-  // account waits for a verification message that cannot leave.
-  const signUpBudget =
-    config.accounts.planLimits == null
-      ? null
-      : async (): Promise<boolean> => {
-          const { current } = await attempts.count(
-            'hosted-signup-mail',
-            86_400_000,
-            Date.now(),
-          );
-          if (current <= hostedSignUpMailPerDay) return true;
-          noticeLog.logger?.emit('mail.budget_exhausted', {
-            scope: 'signup_day',
-          });
-          return false;
-        };
+    attempts,
+    config,
+    logger: laterLogger(noticeLog),
+  });
   const authPool = createAuthPool(config);
   opened.push(() => authPool.end());
   // A test passes its own recorder to read the events of the composition.
@@ -1290,7 +1254,7 @@ async function composeApp(
       allowed: (accountIds, read) =>
         identity.usageAnalyticsAllowedAccounts(accountIds, read),
       logger: laterLogger(noticeLog),
-      switchedOff: () => switches.isOff('product-analytics'),
+      switchedOff: () => switched.isOff('product-analytics'),
       appVersion: config.hostedPlanWriterIdentity.buildCommit,
     });
   opened.push(() => analytics.close());
@@ -1313,7 +1277,7 @@ async function composeApp(
       return served === null || accountNeedsConsent(consent, served.accountId);
     },
     providerSignIn: providerSignIn({
-      identity: signUpStore,
+      identity: switched.signUpStore,
       canonicalOwner: (email) => canonicalOwnerOf(authPool, identity, email),
       newAccount: config.accounts,
       serialize: (key, run) => coordination.runRegistrationSerialized(key, run),
@@ -1404,10 +1368,8 @@ async function composeApp(
   });
   const app: FastifyInstance = await createAppWithHandlers(config, {
     handlers: {
-      ...createHandlers(config, probes, {
+      ...createHandlers(switched.config, probes, {
         analytics,
-        archiveIntake: () =>
-          config.archiveIntakeV2 && !switches.isOff('archive-intake'),
         attempts,
         webDebugIds: readDebugIds(webDist),
         channelProviders: notifications.providers,
@@ -1475,15 +1437,12 @@ async function composeApp(
       }),
       ...createSetupHandlers({
         auth: auth.auth,
-        identity: signUpStore,
+        identity: switched.signUpStore,
         content,
         servedOrigins: config.servedOrigins,
         newAccount: config.accounts,
         analytics,
-        turnstileSiteKey: () =>
-          switches.isOff('sign-up-turnstile')
-            ? null
-            : (config.turnstile?.siteKey ?? null),
+        turnstileSiteKey: () => switched.config.turnstile?.siteKey ?? null,
         googleSignIn: config.google !== null,
         googleAccountButton: googleAccountButtonClientId(config.google),
         errorReports: config.browserErrors !== null,
@@ -1502,9 +1461,8 @@ async function composeApp(
           useChallenge: (digest, expiresAt) =>
             identity.useChallenge(digest, expiresAt),
           humanCheck: humanCheckOf(
-            config.turnstile,
+            switched.config,
             options?.turnstileVerify ?? cloudflareTurnstileVerify,
-            () => switches.isOff('sign-up-turnstile'),
           ),
           canonicalOwner: (email) =>
             canonicalOwnerOf(authPool, identity, email),
@@ -1781,7 +1739,7 @@ async function composeApp(
     (job) => logger.emit('maintenance.failed', { job }),
   );
   opened.push(stopNotifications);
-  app.addHook('onReady', () => switches.start());
+  app.addHook('onReady', () => switched.start());
   app.addHook('onReady', async () => {
     await announceSetupCode(
       config.setupCode,
@@ -1800,7 +1758,7 @@ async function composeApp(
       async () => {
         cleanupStopped = true;
         consentWatch.close();
-        switches.close();
+        switched.close();
         clearInterval(cleanupTimer);
         clearInterval(erasureTimer);
         await Promise.all([

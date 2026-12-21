@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { DisabledFeatures, FeatureSwitch } from '@tidynotebook/core';
+import {
+  featureSwitches,
+  type DisabledFeatures,
+  type FeatureSwitch,
+  type RegistrationRequest,
+} from '@tidynotebook/core';
 import { createLogger, createMemorySink } from '@tidynotebook/logging';
 import { featureTable, readSwitchArguments } from './cli/feature-switches.ts';
 import { createFeatureSwitches } from './feature-switches.ts';
@@ -13,6 +18,75 @@ const off = (...features: FeatureSwitch[]): DisabledFeatures =>
     ]),
   );
 
+const turnstile = { siteKey: 'site', secretKey: 'secret' };
+const config = {
+  turnstile,
+  archiveIntakeV2: true,
+  archiveInactivityCleanup: false,
+};
+
+/** A store with open sign-up that answers each new account with its ground. */
+const storeOf = (disabledFeatures: () => Promise<DisabledFeatures>) => ({
+  disabledFeatures,
+  registrationPolicy: () => Promise.resolve('open' as const),
+  register: ({ ground }: RegistrationRequest) =>
+    Promise.resolve<string | null>(ground.kind),
+  invitationAddress: () => Promise.resolve(null),
+});
+
+await test('a switch turns off what the environment permits, and nothing more', async () => {
+  let disabled = off();
+  const switches = createFeatureSwitches({
+    config,
+    store: storeOf(() => Promise.resolve(disabled)),
+    logger: createLogger(createMemorySink().sink),
+  });
+  const request = {
+    authUserId: 'user',
+    accountId: 'account',
+    workspaceId: 'workspace',
+    workspaceName: 'Personal',
+    newAccount: {
+      limitBytes: 0n,
+      standing: 'active' as const,
+      removeAfterSeconds: null,
+    },
+  };
+  const state = async () => ({
+    ...switches.config,
+    policy: await switches.signUpStore.registrationPolicy(),
+    open: await switches.signUpStore.register({
+      ...request,
+      ground: { kind: 'open' },
+    }),
+    invited: await switches.signUpStore.register({
+      ...request,
+      ground: { kind: 'invitation', tokenDigest: 'digest' },
+    }),
+  });
+  const permitted = {
+    ...config,
+    policy: 'open',
+    open: 'open',
+    invited: 'invitation',
+  };
+  await switches.refresh();
+  assert.deepEqual(await state(), permitted);
+  disabled = off(...featureSwitches);
+  await switches.refresh();
+  assert.deepEqual(await state(), {
+    turnstile: null,
+    archiveIntakeV2: false,
+    archiveInactivityCleanup: false,
+    policy: 'invitation',
+    open: null,
+    invited: 'invitation',
+  });
+  disabled = off();
+  await switches.refresh();
+  assert.deepEqual(await state(), permitted);
+});
+
 await test('a process logs each change once and keeps the last known switches', async () => {
   const answers = [
     off('sign-up-turnstile'),
@@ -23,14 +97,13 @@ await test('a process logs each change once and keeps the last known switches', 
   ];
   const { sink, records } = createMemorySink();
   const switches = createFeatureSwitches({
-    store: {
-      disabledFeatures: () => {
-        const answer = answers.shift() ?? null;
-        return answer === null
-          ? Promise.reject(new Error('The database is away.'))
-          : Promise.resolve(answer);
-      },
-    },
+    config,
+    store: storeOf(() => {
+      const answer = answers.shift() ?? null;
+      return answer === null
+        ? Promise.reject(new Error('The database is away.'))
+        : Promise.resolve(answer);
+    }),
     logger: createLogger(sink, { now: () => 'time' }),
   });
   const states = [switches.isOff('sign-up-turnstile')];

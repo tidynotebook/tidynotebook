@@ -448,8 +448,7 @@ export function openCoordination(
     readonly archiveInactivityCleanup?: () => boolean;
   } = {},
 ): CoordinationHandle {
-  const archiveInactivityCleanup =
-    options.archiveInactivityCleanup ?? (() => false);
+  const cleansInactive = options.archiveInactivityCleanup ?? (() => false);
   const pool = openPool({
     connectionString: databaseUrl,
     poolName: 'coordination',
@@ -916,7 +915,7 @@ export function openCoordination(
         }
       >(
         'select object_key as key, action, session_id as "sessionId", retirement_observed_at as "observedAt", retirement_delete_started as "deleteStarted" from notesapp_due_archive_import_deletes($1, $2, $3)',
-        [now, workspaceId ?? null, archiveInactivityCleanup()],
+        [now, workspaceId ?? null, cleansInactive()],
         deadline,
       );
       return result.rows.map(({ observedAt, deleteStarted, ...entry }) =>
@@ -941,7 +940,7 @@ export function openCoordination(
           now,
           inactiveBefore,
           archiveWriteRoles,
-          archiveInactivityCleanup(),
+          cleansInactive(),
         ],
         deadline,
       );

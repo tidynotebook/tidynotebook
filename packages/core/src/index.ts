@@ -638,13 +638,7 @@ export type {
   LegalDocument,
   LegalDocuments,
 } from './identity/legal.ts';
-export {
-  featureSwitches,
-  type DisabledFeature,
-  type DisabledFeatures,
-  type FeatureSwitch,
-  type FeatureSwitchStore,
-} from './identity/feature-switches.ts';
+export * from './identity/feature-switches.ts';
 export type {
   InstallationEnvironment,
   LegalDocumentInput,
@@ -680,8 +674,7 @@ export {
   templateBlanks,
   utf8Length,
 } from './identity/installation-settings.ts';
-export type { LegalTemplateFacts } from './identity/legal-templates.ts';
-export { legalTemplate } from './identity/legal-templates.ts';
+export * from './identity/legal-templates.ts';
 export {
   acceptLegalDocuments,
   consentMatches,
