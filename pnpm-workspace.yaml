@@ -74,3 +74,7 @@ overrides:
   # own range.
   '@hey-api/shared>cross-spawn': 7.1.2
   '@hey-api/shared>semver': 7.8.6
+  # PGlite is an optional peer of drizzle-orm, and only the tests of the
+  # storage server use it. The peer would give that package a second copy of
+  # drizzle-orm, and would put PGlite in the production installation.
+  'drizzle-orm>@electric-sql/pglite': '-'
