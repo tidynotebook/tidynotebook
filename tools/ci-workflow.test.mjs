@@ -58,26 +58,19 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     record(record(record(jobs.unit).strategy).matrix).shard,
     [1, 2, 3],
   );
-  const staticSteps = record(jobs.static).steps;
-  assert.ok(Array.isArray(staticSteps));
-  const staticActions = staticSteps.map(record);
-  const checkout = staticActions.find((step) =>
+  const scopeSteps = record(jobs.scope).steps;
+  assert.ok(Array.isArray(scopeSteps));
+  const scopeActions = scopeSteps.map(record);
+  const checkout = scopeActions.find((step) =>
     String(step.uses).startsWith('actions/checkout@'),
   );
-  assert.equal(record(checkout?.with)['fetch-depth'], undefined);
-  const fetchComparison = staticActions.find(
-    (step) => step.name === 'Fetch comparison commit',
-  );
-  assert.equal(
-    String(fetchComparison?.run),
-    'git fetch --depth=1 --no-tags origin "$COMPARISON_BASE"',
-  );
-  const protectedHistory = staticActions.find(
+  assert.equal(record(checkout?.with)['fetch-depth'], 0);
+  const protectedHistory = scopeActions.find(
     (step) => step.name === 'Check protected history',
   );
   assert.equal(
     record(protectedHistory?.env).COMPARISON_BASE,
-    '${{ needs.scope.outputs.comparison }}',
+    '${{ steps.scope.outputs.comparison }}',
   );
   assert.equal(record(jobs.workflows).needs, 'scope');
   assert.equal(
@@ -100,7 +93,7 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     String(record(jobs.scope).if),
     /head.repo.full_name != github.repository/,
   );
-  for (const job of [jobs.build, jobs.unit]) {
+  for (const job of [jobs.static, jobs.build, jobs.unit]) {
     assert.equal(record(job).needs, undefined);
     assert.equal(record(job).if, record(jobs.scope).if);
   }
