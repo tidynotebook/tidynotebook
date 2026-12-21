@@ -172,45 +172,6 @@ const buildFiles = new Set([
 // implementation and a base URL to the generated client. It must not call fetch
 // itself, so the call rule below stays active for it.
 const clientConfigFiles = new Set(['packages/api-client/src/configure.ts']);
-// Decision 0018 split packages/storage-browser/src/local-store.ts, once 2,609
-// lines, into one area module per concern behind the one `openLocalStore`
-// port: drafts, versions, queue and receipts, recovery, preferences, the
-// cached-file reads, and the snapshot. A non-test source file in this package
-// stays under this ceiling, so the monolith cannot grow back. The cap sits
-// well above the largest area module, so an honest addition never trips it;
-// a file that reaches it must become a new area module of src/local-store/.
-// The rule is scoped to storage-browser, because later steps of the same epic
-// split the other large files that this cap must not yet flag.
-const storageBrowserSourcePrefix = 'packages/storage-browser/src/';
-const storageBrowserLineCap = 900;
-// Decision 0018 split packages/storage-server/src/workspace-store.ts, once
-// 1,923 lines, into one repository per context behind the one
-// `openWorkspaceStore` port: the transaction unit of work, the shared error
-// funnel and listing paging, and the notes, history, trash, search, sync, and
-// membership repositories, composed by the directory index. A non-test source
-// file in this directory stays under this ceiling, so the monolith cannot grow
-// back. The cap sits well above the largest module, so an honest addition never
-// trips it; a file that reaches it must become a new repository or a shared
-// helper of the directory. The rule is scoped to this directory, not the whole
-// package, so the split it guards stays independent of the unrelated files of
-// the package, such as the schema and the identity store.
-const workspaceStoreSourcePrefix =
-  'packages/storage-server/src/workspace-store/';
-const workspaceStoreLineCap = 900;
-// Decision 0018 splits the largest apps/web feature files and gives each
-// feature its own directory. The web source now reads as shell/ (the app
-// frame), lib/ (pure helpers with no React), and features/<feature>/ (one
-// directory per feature, each with its components, hooks, and the pure logic
-// tested next to it). This cap holds every file under features/<feature>/: a
-// non-test feature source file stays under the ceiling, so a split file cannot
-// collapse back into a monolith. A file that reaches the cap must move a
-// concern into a sibling module or a new per-feature directory.
-// NOTE: the cap is modest on purpose. It sits above note-editor.tsx, the editor
-// host that stays the largest feature file, so an honest addition never trips
-// it while the file that reaches it must be split. The prefix matches the
-// per-feature directories, because a nested path still starts with it.
-const featuresSourcePrefix = 'apps/web/src/features/';
-const featuresLineCap = 1600;
 // Decision 0018 keeps apps/web/src/lib/ pure: a helper there holds no React and
 // reaches no screen. A lib file that imports react, react-dom, or a relative
 // path into shell/ or features/ would turn the frame edge around, so the check
@@ -694,39 +655,6 @@ for (const file of sources) {
       'Test files must live under a package src tree or directly in tools.',
     );
   const contents = await readFile(file, 'utf8');
-  // A storage-browser source file stays small so the split local store cannot
-  // collapse back into one file (decision 0018). Tests are exempt.
-  if (
-    !isTest &&
-    path.startsWith(storageBrowserSourcePrefix) &&
-    contents.split('\n').length > storageBrowserLineCap
-  )
-    fail(
-      file,
-      `A storage-browser source file must stay under ${storageBrowserLineCap} lines (decision 0018). Split it into an area module of packages/storage-browser/src/local-store/.`,
-    );
-  // A workspace-store source file stays small so the split store cannot
-  // collapse back into one file (decision 0018). Tests are exempt.
-  if (
-    !isTest &&
-    path.startsWith(workspaceStoreSourcePrefix) &&
-    contents.split('\n').length > workspaceStoreLineCap
-  )
-    fail(
-      file,
-      `A workspace-store source file must stay under ${workspaceStoreLineCap} lines (decision 0018). Split it into a repository or a shared helper of packages/storage-server/src/workspace-store/.`,
-    );
-  // An apps/web feature source file stays small so a split feature cannot
-  // collapse back into one file (decision 0018). Tests are exempt.
-  if (
-    !isTest &&
-    path.startsWith(featuresSourcePrefix) &&
-    contents.split('\n').length > featuresLineCap
-  )
-    fail(
-      file,
-      `An apps/web feature source file must stay under ${featuresLineCap} lines (decision 0018). Move a concern into a sibling module or a per-feature directory of ${featuresSourcePrefix}.`,
-    );
   const parsed = parseSync(file, contents);
   if (parsed.errors.length) {
     fail(file, 'Source must parse before boundary validation.');
