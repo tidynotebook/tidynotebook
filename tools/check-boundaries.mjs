@@ -483,7 +483,7 @@ function checkImport(file, specifier, isTest, isGenerated, isTypeOnly = false) {
   if (
     key === 'storage-server' &&
     dependency === '@aws-sdk/client-s3' &&
-    filePath !== 'packages/storage-server/src/object-store/s3-store.ts'
+    !filePath.startsWith('packages/storage-server/src/object-store/s3-store/')
   )
     fail(file, 'Use the object store port for S3 access.');
   if (

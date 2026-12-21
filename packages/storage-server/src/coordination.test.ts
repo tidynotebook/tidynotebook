@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isOperationalError } from '@tidynotebook/core';
-import { archiveReservation } from './coordination.ts';
+import { archiveReservation } from './coordination/archive-jobs.ts';
 
 await test('a reserved job carries the disk of the other running jobs', () => {
   assert.deepEqual(
