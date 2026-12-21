@@ -272,6 +272,7 @@ overrides:
   micromark-extension-math>katex: 0.19.1
   '@hey-api/shared>cross-spawn': 7.1.2
   '@hey-api/shared>semver': 7.8.6
+  drizzle-orm>@electric-sql/pglite: '-'
 
 pnpmfileChecksum: sha256-uw8IOrA7gWKznZWy6g4Hdaso7qaMKIFH/iygm9dnsZM=
 
@@ -886,7 +887,7 @@ importers:
         version: link:../note-document
       drizzle-orm:
         specifier: 'catalog:'
-        version: 0.45.4(@electric-sql/pglite@0.6.3)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.5)(pg@8.23.1)
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.5)(pg@8.23.1)
       pg:
         specifier: 'catalog:'
         version: 8.23.1
@@ -3469,7 +3470,6 @@ packages:
     peerDependencies:
       '@aws-sdk/client-rds-data': '>=3'
       '@cloudflare/workers-types': '>=4'
-      '@electric-sql/pglite': '>=0.2.0'
       '@libsql/client': '>=0.10.0'
       '@libsql/client-wasm': '>=0.10.0'
       '@neondatabase/serverless': '>=0.10.0'
@@ -3501,8 +3501,6 @@ packages:
       '@aws-sdk/client-rds-data':
         optional: true
       '@cloudflare/workers-types':
-        optional: true
-      '@electric-sql/pglite':
         optional: true
       '@libsql/client':
         optional: true
@@ -7122,14 +7120,6 @@ snapshots:
       '@esbuild-kit/esm-loader': 2.6.5
       esbuild: 0.25.12
       tsx: 4.23.13
-
-  drizzle-orm@0.45.4(@electric-sql/pglite@0.6.3)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.5)(pg@8.23.1):
-    optionalDependencies:
-      '@electric-sql/pglite': 0.6.3
-      '@opentelemetry/api': 1.10.0
-      '@types/pg': 8.23.1
-      kysely: 0.29.5
-      pg: 8.23.1
 
   drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.5)(pg@8.23.1):
     optionalDependencies:
