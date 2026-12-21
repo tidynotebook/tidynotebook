@@ -187,6 +187,18 @@ export type LogEventFields = {
   readonly 'auth.failed': { readonly source: 'better-auth' };
   readonly 'auth.sign_up_mail_failed': Record<string, never>;
   /**
+   * This process obeys a changed switch of the operator. `off` turns the
+   * feature off for the reason that the operator gave, and `removed` lets the
+   * environment decide again.
+   */
+  readonly 'feature.switched': {
+    readonly feature: string;
+    readonly switch: 'off' | 'removed';
+    readonly reason?: string;
+  };
+  /** The switches cannot be read, so the last known ones stay. */
+  readonly 'feature.read_failed': Record<string, never>;
+  /**
    * A mail budget was used up, so the server did not send one message
    * (records 0121 and 0141). `address` is the hourly budget of one address
    * and `signup_day` is the daily sign-up budget of a hosted installation.
@@ -317,6 +329,11 @@ export const logEventCatalog = {
   'auth.breach_check_unavailable': { level: 'warn', fields: [] },
   'auth.failed': { level: 'error', fields: ['source'] },
   'auth.sign_up_mail_failed': { level: 'error', fields: [] },
+  'feature.switched': {
+    level: 'warn',
+    fields: ['feature', 'switch', 'reason'],
+  },
+  'feature.read_failed': { level: 'warn', fields: [] },
   'mail.budget_exhausted': { level: 'warn', fields: ['scope'] },
   'edge.proof_refused': { level: 'warn', fields: ['listener', 'route'] },
   'welcome_note.failed': { level: 'error', fields: ['code'] },

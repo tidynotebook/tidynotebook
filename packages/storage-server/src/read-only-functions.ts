@@ -18,6 +18,7 @@ export const readOnlyFunctions: ReadonlySet<string> = new Set([
   'notesapp_current_account',
   'notesapp_current_member_color',
   'notesapp_deadline_label',
+  'notesapp_disabled_features',
   'notesapp_effective_standing',
   'notesapp_enabled_administrators',
   'notesapp_has_account',

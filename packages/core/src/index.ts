@@ -638,6 +638,13 @@ export type {
   LegalDocument,
   LegalDocuments,
 } from './identity/legal.ts';
+export {
+  featureSwitches,
+  type DisabledFeature,
+  type DisabledFeatures,
+  type FeatureSwitch,
+  type FeatureSwitchStore,
+} from './identity/feature-switches.ts';
 export type {
   InstallationEnvironment,
   LegalDocumentInput,

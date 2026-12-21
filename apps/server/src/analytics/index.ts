@@ -12,6 +12,7 @@ import { logSink, postHogSink, type JsonPost } from './sinks.ts';
 export type AnalyticsDependencies = {
   readonly allowed: ConsentRead;
   readonly logger: Logger;
+  readonly switchedOff?: () => boolean;
   readonly post?: JsonPost;
   /** The build commit of the server. Each event names it as `app_version`. */
   readonly appVersion?: string | null;
@@ -40,6 +41,9 @@ export function createAnalytics(
     sink,
     allowed: dependencies.allowed,
     logger: dependencies.logger,
+    ...(dependencies.switchedOff === undefined
+      ? {}
+      : { switchedOff: dependencies.switchedOff }),
     appVersion: dependencies.appVersion ?? null,
   });
 }

@@ -145,6 +145,8 @@ export type RecorderOptions = {
    */
   readonly allowed: ConsentRead;
   readonly logger: Logger;
+  /** Whether the operator switched analytics off while the server runs. */
+  readonly switchedOff?: () => boolean;
   readonly appVersion?: string | null;
   readonly now?: () => Date;
   readonly batchSize?: number;
@@ -192,6 +194,7 @@ function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 }
 
 export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
+  const switchedOff = options.switchedOff ?? (() => false);
   const now = options.now ?? (() => new Date());
   const batchSize = options.batchSize ?? 50;
   const maxQueue = options.maxQueue ?? 2000;
@@ -236,7 +239,7 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
     consentPeriod: string | null = null,
     capturedMs: number = now().getTime(),
   ): IngestOutcome {
-    if (closed) return 'dropped';
+    if (closed || switchedOff()) return 'dropped';
     if (context.doNotTrack === true) return 'dropped';
     if (!analyticsAllows(options.policy, event.name)) return 'dropped';
     if (waiting() >= maxQueue) {
@@ -345,6 +348,10 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
         failure = { pending, reason: 'consent_unknown', retry: true };
         return;
       }
+      if (switchedOff()) {
+        drop('switched_off', pending.items.length);
+        return;
+      }
       // An event that the server took before the account last turned
       // analytics on belongs to a period without consent.
       const items = pending.items.filter((item) => {
@@ -404,7 +411,9 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
   timer.unref();
 
   return {
-    policy: options.policy,
+    get policy() {
+      return switchedOff() ? null : options.policy;
+    },
     capture(context, name, properties): void {
       const event = checked(name, properties, 'server');
       if (event === null) return;
@@ -476,7 +485,7 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
       );
     },
     markActive(context, client): void {
-      if (context.doNotTrack === true) return;
+      if (context.doNotTrack === true || switchedOff()) return;
       const day = now().toISOString().slice(0, 10);
       if (activeDays.get(context.accountId) === day) return;
       if (activeDays.size > 100_000) activeDays.clear();

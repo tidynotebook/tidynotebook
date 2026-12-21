@@ -56,7 +56,9 @@ import type {
   AppearanceChoice,
   ConsentRecord,
   ConsentVersions,
+  DisabledFeatures,
   EnvironmentPolicyStore,
+  FeatureSwitchStore,
   ImportedPalette,
   ImportedTheme,
   InstallationRole,
@@ -89,6 +91,7 @@ import {
   accountStates,
   defaultSpellCheck,
   defaultUsageAnalytics,
+  featureSwitches,
   startViews,
   defaultTaskPreferences,
   importedFamilyOf,
@@ -431,6 +434,7 @@ export type IdentityStoreHandle = CollaborationStore &
   WorkspaceAdminStore &
   InstallationStore &
   InstallationSettingsReader &
+  FeatureSwitchStore &
   EnvironmentPolicyStore &
   RegistrationStore &
   OperatorStore &
@@ -2394,6 +2398,34 @@ export function openIdentityStore(
 
     async installationSettings(): Promise<StoredInstallationSettings> {
       return withClient(readInstallationSettings);
+    },
+
+    async disabledFeatures(): Promise<DisabledFeatures> {
+      const rows = await oneStatement<{
+        feature: string;
+        reason: string;
+        at: Date;
+      }>(
+        'select feature, reason, disabled_at as at from notesapp_disabled_features()',
+      );
+      const stored = new Map(rows.map((row) => [row.feature, row]));
+      return new Map(
+        featureSwitches.flatMap((feature) => {
+          const row = stored.get(feature);
+          return row === undefined
+            ? []
+            : [[feature, { reason: row.reason, at: row.at }] as const];
+        }),
+      );
+    },
+
+    async operatorSwitchFeature(feature, reason): Promise<void> {
+      await asOperator((client) =>
+        client.query('select notesapp_switch_feature($1, $2)', [
+          feature,
+          reason,
+        ]),
+      );
     },
 
     async hasAccount(): Promise<boolean> {

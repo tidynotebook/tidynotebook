@@ -198,6 +198,8 @@ export type PublicationDependencies = {
 
 /** What the handlers need from the composition. */
 export type HandlerDependencies = {
+  /** Whether a new import uses the intake. The configuration by default. */
+  readonly archiveIntake?: () => boolean;
   /** The account, workspace and installation store of the deployment. */
   readonly store?: WorkspaceAdminStore & InstallationStore;
   /**
@@ -400,7 +402,7 @@ export function createHandlers(
       dependencies.archiveJobs ?? missingArchiveJobs(),
       config.limits,
       scratchFolder(config.storageRoot),
-      config.archiveIntakeV2,
+      dependencies.archiveIntake ?? (() => config.archiveIntakeV2),
     ),
     ...createWorkspaceHandlers(
       store,

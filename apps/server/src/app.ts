@@ -110,6 +110,7 @@ import {
   type ApplicationMail,
   type MailTransport,
 } from './auth/mail.ts';
+import { createFeatureSwitches, switchedSignUp } from './feature-switches.ts';
 import { createInstallationSettings } from './installation-settings.ts';
 import {
   createDocumentService,
@@ -1053,10 +1054,11 @@ export async function closeOpened(
 function humanCheckOf(
   config: TurnstileConfig | null,
   verify: TurnstileVerify,
+  switchedOff: () => boolean,
 ): ((token: string | null, clientAddress: string) => Promise<boolean>) | null {
   if (config === null) return null;
-  return (token, clientAddress) =>
-    turnstilePasses(config, token, clientAddress, verify);
+  return async (token, clientAddress) =>
+    switchedOff() || turnstilePasses(config, token, clientAddress, verify);
 }
 
 /**
@@ -1103,9 +1105,19 @@ async function composeApp(
   opened.push(() => identity.close());
   if (config.disableScheduledAccountRemoval)
     await identity.disableScheduledAccountRemoval();
+  // The notice gateway, analytics, the mail budgets and the switches write to
+  // the instance log, which exists only after the app is built.
+  const noticeLog: { logger?: ReturnType<typeof createServerLogger> } = {};
+  const switches = createFeatureSwitches({
+    store: identity,
+    logger: laterLogger(noticeLog),
+  });
+  opened.push(() => Promise.resolve(switches.close()));
+  const signUpStore = switchedSignUp(identity, switches);
   // The attempt counters and the job locks that every process shares.
   const coordination = openCoordination(config.databaseUrl, {
-    archiveInactivityCleanup: config.archiveInactivityCleanup,
+    archiveInactivityCleanup: () =>
+      config.archiveInactivityCleanup && !switches.isOff('archive-cleanup'),
   });
   opened.push(() => coordination.close());
   // The content store uses the same runtime role. It opens its own pool,
@@ -1236,9 +1248,6 @@ async function composeApp(
   // The Sentry adapter starts before the database, so it counts alone until
   // here. From now on every replica counts the errors in one budget.
   shareErrorBudget(attempts);
-  // The notice gateway, analytics and the mail budgets write to the instance
-  // log, which exists only after the app is built.
-  const noticeLog: { logger?: ReturnType<typeof createServerLogger> } = {};
   // Every message that a person with no session can cause goes through this
   // one transport, so each counts against the budget of its address. The count
   // is shared by every server process (records 0121 and 0141).
@@ -1281,6 +1290,7 @@ async function composeApp(
       allowed: (accountIds, read) =>
         identity.usageAnalyticsAllowedAccounts(accountIds, read),
       logger: laterLogger(noticeLog),
+      switchedOff: () => switches.isOff('product-analytics'),
       appVersion: config.hostedPlanWriterIdentity.buildCommit,
     });
   opened.push(() => analytics.close());
@@ -1303,7 +1313,7 @@ async function composeApp(
       return served === null || accountNeedsConsent(consent, served.accountId);
     },
     providerSignIn: providerSignIn({
-      identity,
+      identity: signUpStore,
       canonicalOwner: (email) => canonicalOwnerOf(authPool, identity, email),
       newAccount: config.accounts,
       serialize: (key, run) => coordination.runRegistrationSerialized(key, run),
@@ -1396,6 +1406,8 @@ async function composeApp(
     handlers: {
       ...createHandlers(config, probes, {
         analytics,
+        archiveIntake: () =>
+          config.archiveIntakeV2 && !switches.isOff('archive-intake'),
         attempts,
         webDebugIds: readDebugIds(webDist),
         channelProviders: notifications.providers,
@@ -1463,12 +1475,15 @@ async function composeApp(
       }),
       ...createSetupHandlers({
         auth: auth.auth,
-        identity,
+        identity: signUpStore,
         content,
         servedOrigins: config.servedOrigins,
         newAccount: config.accounts,
         analytics,
-        turnstileSiteKey: config.turnstile?.siteKey ?? null,
+        turnstileSiteKey: () =>
+          switches.isOff('sign-up-turnstile')
+            ? null
+            : (config.turnstile?.siteKey ?? null),
         googleSignIn: config.google !== null,
         googleAccountButton: googleAccountButtonClientId(config.google),
         errorReports: config.browserErrors !== null,
@@ -1489,6 +1504,7 @@ async function composeApp(
           humanCheck: humanCheckOf(
             config.turnstile,
             options?.turnstileVerify ?? cloudflareTurnstileVerify,
+            () => switches.isOff('sign-up-turnstile'),
           ),
           canonicalOwner: (email) =>
             canonicalOwnerOf(authPool, identity, email),
@@ -1765,6 +1781,7 @@ async function composeApp(
     (job) => logger.emit('maintenance.failed', { job }),
   );
   opened.push(stopNotifications);
+  app.addHook('onReady', () => switches.start());
   app.addHook('onReady', async () => {
     await announceSetupCode(
       config.setupCode,
@@ -1783,6 +1800,7 @@ async function composeApp(
       async () => {
         cleanupStopped = true;
         consentWatch.close();
+        switches.close();
         clearInterval(cleanupTimer);
         clearInterval(erasureTimer);
         await Promise.all([

@@ -124,6 +124,32 @@ warning about `localStorage`.
 Without mail, the invite command prints the link once. Add `--print-link` to
 get the link when the app has mail. Treat the link as a password.
 
+## Turn a feature off without a restart
+
+An operator can turn a feature off while the app runs. The settings of the app
+still decide what is permitted, so a switch never turns on a feature that they
+do not permit. With no argument, the command lists each feature, its setting,
+its switch and the reason:
+
+```sh
+docker compose exec app /app/entrypoint.sh features
+docker compose exec app /app/entrypoint.sh features off sign-up --reason "Too many false accounts"
+docker compose exec app /app/entrypoint.sh features restore sign-up --reason "The attack stopped"
+```
+
+| Feature             | Effect when it is off                                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `sign-up`           | Nobody can make an account without an invitation. The list shows the policy that applies, also from the accounts page. |
+| `sign-up-turnstile` | A sign-up works without the Turnstile check. Use it when Cloudflare has a fault, and restore the check soon.           |
+| `product-analytics` | The app sends no analytics events, and it drops the events that wait.                                                  |
+| `archive-intake`    | A new import uses the older path.                                                                                      |
+| `archive-cleanup`   | The hourly cleanup leaves inactive archive uploads.                                                                    |
+
+Each app process reads the switches every 5 seconds and writes a
+`feature.switched` log line when one changes. If a read fails, the process
+keeps the last known switches and writes `feature.read_failed`. The reason goes
+into the database and the logs, so put no private data in it.
+
 ## Health and logs
 
 `GET /ready` checks the settings, the database, the storage and the database

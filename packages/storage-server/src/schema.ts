@@ -393,6 +393,9 @@ export const installationSettings = pgTable(
     hostedPlanWriterActive: boolean('hosted_plan_writer_active')
       .notNull()
       .default(false),
+    disabledFeatures: jsonb('disabled_features')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     mailHost: text('mail_host'),
     mailPort: integer('mail_port'),
     mailSecurity: mailSecurity('mail_security'),

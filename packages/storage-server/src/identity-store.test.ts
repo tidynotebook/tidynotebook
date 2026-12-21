@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
+import pg from 'pg';
 import {
   commitChangeset,
   createWorkspace,
@@ -250,6 +251,31 @@ void test('a deleted workspace is closed at once and then loses each row', async
     ).map(({ fileId }) => fileId),
     [kept.fileId],
   );
+});
+
+void test('an operator turns a feature off with a reason and removes the switch', async () => {
+  assert.equal((await identities.disabledFeatures()).size, 0);
+  await identities.operatorSwitchFeature('sign-up', 'Too many accounts');
+  await identities.operatorSwitchFeature('archive-intake', 'An import fault');
+  await identities.operatorSwitchFeature('archive-intake', null);
+  const disabled = await identities.disabledFeatures();
+  assert.deepEqual([...disabled.keys()], ['sign-up']);
+  assert.equal(disabled.get('sign-up')?.reason, 'Too many accounts');
+  assert.ok(disabled.get('sign-up')?.at instanceof Date);
+  await identities.operatorSwitchFeature('sign-up', null);
+  assert.equal((await identities.disabledFeatures()).size, 0);
+});
+
+void test('only the operator command can switch a feature', async () => {
+  const pool = new pg.Pool({ connectionString: database.appUrl, max: 1 });
+  try {
+    await assert.rejects(
+      pool.query("select notesapp_switch_feature('sign-up', 'A fault')"),
+      { code: '42501' },
+    );
+  } finally {
+    await pool.end();
+  }
 });
 
 void test('an account always keeps one workspace', async () => {

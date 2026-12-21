@@ -27,6 +27,7 @@
     "owner:bootstrap": "node --conditions=source apps/server/src/cli/bootstrap.ts",
     "account:recover": "node --conditions=source apps/server/src/cli/recover-account.ts",
     "account:invite": "node --conditions=source apps/server/src/cli/invite-account.ts",
+    "feature:switch": "node --conditions=source apps/server/src/cli/feature-switches.ts",
     "account:promote": "node --conditions=source apps/server/src/cli/promote-account.ts",
     "start": "node apps/server/dist/main.js",
     "docs:build": "pnpm build",
