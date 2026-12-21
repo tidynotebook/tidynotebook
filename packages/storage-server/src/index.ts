@@ -73,12 +73,14 @@ export {
 } from './workspace-store/errors.ts';
 export {
   openAttachmentStore,
-  type AttachmentBytes,
-  type ArchivePlanRow,
-  type AttachmentStore,
   type AttachmentStoreHandle,
   type AttachmentStoreOptions,
 } from './attachments.ts';
+export type {
+  ArchivePlanRow,
+  AttachmentBytes,
+  AttachmentStore,
+} from './attachments/port.ts';
 export {
   accountImportPrefix,
   archiveImportPrefix,
@@ -163,17 +165,18 @@ export {
   authRateLimit,
   authVerification,
 } from './schema.ts';
+export { openCoordination, type CoordinationHandle } from './coordination.ts';
+export type { ArchiveJobReservation } from './coordination/archive-jobs.ts';
+export type { ArchiveMultipartQueue } from './coordination/archive-multipart.ts';
 export {
   maxAttemptKeyLength,
-  openCoordination,
-  CoordinationLockTimeoutError,
-  type ArchiveCleanupDeadline,
-  type ArchiveMultipartQueue,
-  type ArchiveDeleteClaim,
-  type ArchiveJobReservation,
   type AttemptCount,
-  type CoordinationHandle,
-} from './coordination.ts';
+} from './coordination/attempts.ts';
+export { CoordinationLockTimeoutError } from './coordination/locks.ts';
+export type {
+  ArchiveCleanupDeadline,
+  ArchiveDeleteClaim,
+} from './coordination/queries.ts';
 export { writeChargeBytes } from './workspace-store/sync-quota.ts';
 
 export {

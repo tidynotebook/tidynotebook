@@ -87,10 +87,10 @@ async function openStore(root, configFile) {
       textSetting(settings, 'secretAccessKeyFile'),
     ),
   };
-  const { openS3ObjectStore, defaultS3Timeouts } =
+  const { openS3ObjectStore } =
     await import('../packages/storage-server/src/object-store/s3-store.ts');
   return {
-    store: openS3ObjectStore(config, defaultS3Timeouts),
+    store: openS3ObjectStore(config),
     async assertEmpty() {
       const { S3Client, ListObjectsV2Command } =
         await import('@aws-sdk/client-s3');

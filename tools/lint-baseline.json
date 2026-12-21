@@ -1442,64 +1442,10 @@
       "size": 457
     },
     {
-      "rule": "max-lines",
-      "file": "packages/storage-server/src/attachments.ts",
-      "match": "File",
-      "size": 908
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-server/src/attachments.ts",
-      "match": "function `openAttachmentStore`",
-      "size": 713
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/collaboration-store.ts",
       "match": "function `collaborationTransaction`",
       "size": 240
-    },
-    {
-      "rule": "max-lines",
-      "file": "packages/storage-server/src/coordination.ts",
-      "match": "File",
-      "size": 930
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-server/src/coordination.ts",
-      "match": "function `openCoordination`",
-      "size": 600
-    },
-    {
-      "rule": "complexity",
-      "file": "packages/storage-server/src/object-store/file-store.ts",
-      "match": "async function `completeUpload`",
-      "size": 37
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-server/src/object-store/file-store.ts",
-      "match": "function `openFileObjectStore`",
-      "size": 508
-    },
-    {
-      "rule": "complexity",
-      "file": "packages/storage-server/src/object-store/s3-store.ts",
-      "match": "async function `listArchiveMultipartPage`",
-      "size": 28
-    },
-    {
-      "rule": "max-lines",
-      "file": "packages/storage-server/src/object-store/s3-store.ts",
-      "match": "File",
-      "size": 806
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-server/src/object-store/s3-store.ts",
-      "match": "function `openS3ObjectStore`",
-      "size": 596
     },
     {
       "rule": "max-lines",
