@@ -277,9 +277,6 @@ async function verify(tag, version) {
     print('The GitHub Release with', assetName, 'is at', published.html_url);
   }
   print('Update the install guides from this exact tag and image index.');
-  print(
-    'For a separately authorized cloud deployment, use this source SHA and image address in core.json.',
-  );
 }
 
 if (import.meta.main) {

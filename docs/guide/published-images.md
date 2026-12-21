@@ -46,4 +46,8 @@ Set `digest` to the `Digest` value of the first command, which starts with
 `sha256:`. When the check fails, `.env` does not change. Remove the
 `TIDYNOTEBOOK_IMAGE` line before an upgrade, or name the digest of the new release.
 
+The package `tidynotebook-main` holds builds of `main` for hosted use. Its images
+are not releases, have no upgrade notes, and are deleted later. Do not install
+them.
+
 The image lists its sources and licenses in `/app/licenses`.

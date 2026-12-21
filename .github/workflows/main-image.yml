@@ -1,0 +1,41 @@
+name: Main image
+
+# Builds the image of each main commit for hosted use. It has its own package,
+# so the package of the releases holds only releases. A newer commit cancels
+# the build of an older one.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-image
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: Publish main image
+    if: github.repository == 'tidynotebook/tidynotebook'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: image
+        uses: ./.github/actions/build-core # zizmor: ignore[self-repository]
+        with:
+          arch: amd64
+          sha: ${{ github.sha }}
+          name: ghcr.io/tidynotebook/tidynotebook-main:${{ github.sha }}
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/tidynotebook/tidynotebook-main
+          subject-digest: ${{ steps.image.outputs.digest }}

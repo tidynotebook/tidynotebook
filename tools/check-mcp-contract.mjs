@@ -40,12 +40,14 @@ function latestRelease(fetchRelease) {
   return tag;
 }
 
-/** @param {string} tag */
-function releasedContract(tag) {
-  const baseline = record(JSON.parse(git(['show', `${tag}:${firstSnapshot}`])));
-  if (!git(['ls-tree', '--name-only', tag, '--', snapshot]).trim())
+/** @param {string} revision */
+function recordedContract(revision) {
+  const baseline = record(
+    JSON.parse(git(['show', `${revision}:${firstSnapshot}`])),
+  );
+  if (!git(['ls-tree', '--name-only', revision, '--', snapshot]).trim())
     return baseline;
-  const changes = record(JSON.parse(git(['show', `${tag}:${snapshot}`])));
+  const changes = record(JSON.parse(git(['show', `${revision}:${snapshot}`])));
   return { ...baseline, ...changes };
 }
 
@@ -221,10 +223,30 @@ export function checkToolContract(released, current) {
   return errors;
 }
 
-if (import.meta.main) {
+/**
+ * @param {string} base
+ * @param {Record<string, unknown>} before
+ * @param {Record<string, unknown>} after
+ */
+function requireContract(base, before, after) {
+  const errors = checkToolContract(before, after);
+  assert.equal(
+    errors.length,
+    0,
+    `MCP tools must keep the contract from ${base}. Use a new name for a breaking change.\n${errors.join('\n')}`,
+  );
+  process.stdout.write(`MCP tool contracts are compatible with ${base}.\n`);
+}
+
+const [action, base] = process.argv.slice(2);
+if (import.meta.main && action === 'since') {
+  // Hosted servers run main, so a client can know a tool before its release.
+  assert.ok(base, 'Specify the main base commit.');
+  requireContract(base, recordedContract(base), recordedContract('HEAD'));
+} else if (import.meta.main) {
   const contract = currentContract();
   const baseline = await readJson(join(root, firstSnapshot));
-  if (process.argv[2] === 'snapshot') {
+  if (action === 'snapshot') {
     const changes = Object.fromEntries(
       Object.entries(contract).filter(
         ([name, tool]) => !isDeepStrictEqual(baseline[name], tool),
@@ -233,12 +255,10 @@ if (import.meta.main) {
     process.stdout.write(`${JSON.stringify(changes, null, 2)}\n`);
   } else {
     const tag = latestRelease(process.argv.includes('--fetch-release'));
-    const released = tag === firstRelease ? baseline : releasedContract(tag);
-    const errors = checkToolContract(released, contract);
-    assert.equal(
-      errors.length,
-      0,
-      `MCP tools must keep the contract from ${tag}. Use a new name for a breaking change.\n${errors.join('\n')}`,
+    requireContract(
+      tag,
+      tag === firstRelease ? baseline : recordedContract(tag),
+      contract,
     );
     const changes = await readJson(join(root, snapshot)).catch((error) => {
       if (record(error).code === 'ENOENT') return {};
@@ -248,6 +268,5 @@ if (import.meta.main) {
       isDeepStrictEqual({ ...baseline, ...changes }, contract),
       `Regenerate ${snapshot} with node tools/check-mcp-contract.mjs snapshot.`,
     );
-    process.stdout.write(`MCP tool contracts are compatible with ${tag}.\n`);
   }
 }

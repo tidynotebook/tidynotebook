@@ -29,6 +29,7 @@ run the source, so they need no build. Run `pnpm contract:lint` and
 For MCP tool schema changes, use a new tool name if existing clients cannot
 use the new schema. Keep the existing tool for clients that use it. Run these
 commands to record compatible changes and check them against the last release.
+CI also checks them against `main`, because hosted servers run `main`.
 
 ```sh
 pnpm --filter @tidynotebook/server... build

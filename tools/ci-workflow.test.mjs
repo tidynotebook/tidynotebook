@@ -272,7 +272,10 @@ await test('release tag builds reach the registry by digest and publish one sign
   assert.ok(Array.isArray(steps));
   const commands = steps.map((step) => String(record(step).run)).join('\n');
   assert.match(commands, /--platform "linux\/\$ARCH"/);
-  assert.match(commands, /push-by-digest=true,.*push=true/);
+  assert.match(
+    commands,
+    /if \[\[ "\$NAME" != \*:\* \]\]; then\n\s*output\+=",push-by-digest=true/,
+  );
   assert.doesNotMatch(commands, /--load|docker (?:save|load)|node --test/);
 
   const publish = record(jobs.publish);
@@ -311,8 +314,27 @@ await test('release tag builds reach the registry by digest and publish one sign
   const ci = await readFile(join(root, '.github/workflows/ci.yml'), 'utf8');
   assert.match(
     ci,
-    /actionlint" \.github\/workflows\/ci.yml \.github\/workflows\/release.yml/,
+    /actionlint" \.github\/workflows\/ci.yml \.github\/workflows\/release.yml \.github\/workflows\/main-image.yml/,
   );
+});
+
+await test('a main commit gets an attested image outside the release package', async () => {
+  const workflow = await loadYaml('.github/workflows/main-image.yml');
+  assert.deepEqual(workflow.on, { push: { branches: ['main'] } });
+  assert.deepEqual(workflow.permissions, { contents: 'read' });
+  const publish = record(record(workflow.jobs).publish);
+  assert.ok(Array.isArray(publish.steps));
+  const [, image, attest] = publish.steps.map(record);
+  const { image: releases } = await import('./core-image.mjs');
+  assert.deepEqual(image?.with, {
+    arch: 'amd64',
+    sha: '${{ github.sha }}',
+    name: `${releases}-main:\${{ github.sha }}`,
+  });
+  assert.deepEqual(attest?.with, {
+    'subject-name': `${releases}-main`,
+    'subject-digest': '${{ steps.image.outputs.digest }}',
+  });
 });
 
 await test('a published release gets the Compose file of its tag', async () => {
