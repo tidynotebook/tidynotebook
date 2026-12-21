@@ -9,7 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
-- A task list request of the API or the MCP server with the sort `added-asc` or `added-desc` now gives the tasks by the date they were added. Before, each such request failed.
+- A task list request of the API or the MCP server with the sort `added-asc` or `added-desc` now gives the tasks by the date they were added. Before, each such request failed. ([PR 1101](https://github.com/tidynotebook/tidynotebook/pull/1101))
 
 ## 0.38.40 - 2026-12-22
 
