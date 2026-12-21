@@ -14,6 +14,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Operator changes
 
 - The container image is about 19 % smaller, 119 MB in place of 148 MB. An upgrade with the same Node release, base image and dependencies downloads about 17 MB in place of 62 MB. The image holds the Node program only, without npm. ([PR 1104](https://github.com/tidynotebook/tidynotebook/pull/1104))
+- The container command `/app/entrypoint.sh features` turns a feature off without a restart: open sign-up, the Turnstile check of a sign-up, product analytics, the archive intake or the archive cleanup. Each server process obeys a change in about 5 seconds. See [Operations](docs/guide/operations.md#turn-a-feature-off-without-a-restart). ([PR 1107](https://github.com/tidynotebook/tidynotebook/pull/1107))
 
 ## 0.38.40 - 2026-12-22
 

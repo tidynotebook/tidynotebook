@@ -1330,7 +1330,7 @@ export function createImportHandlers(
     readonly requestTimeoutMs: number;
   },
   scratch: string,
-  archiveIntakeV2: boolean,
+  archiveIntakeV2: () => boolean,
 ): HandlerMap {
   const multipartDelayMs = multipartAbortDelay(limits.requestTimeoutMs);
   function closeImportIntake(
@@ -1710,7 +1710,7 @@ export function createImportHandlers(
           };
         if (upload?.closed) throw noImport();
         lease.assertHeld();
-        const useIntake = archiveIntakeV2 || upload !== null;
+        const useIntake = archiveIntakeV2() || upload !== null;
         if (useIntake)
           sessionId =
             upload === null

@@ -12,6 +12,8 @@ import { logSink, postHogSink, type JsonPost } from './sinks.ts';
 export type AnalyticsDependencies = {
   readonly allowed: ConsentRead;
   readonly logger: Logger;
+  /** Whether the operator switched analytics off while the server runs. */
+  readonly switchedOff?: () => boolean;
   readonly post?: JsonPost;
   /** The build commit of the server. Each event names it as `app_version`. */
   readonly appVersion?: string | null;
@@ -34,14 +36,38 @@ export function createAnalytics(
             ? {}
             : { post: dependencies.post }),
         });
-  return createAnalyticsRecorder({
+  const switchedOff = dependencies.switchedOff ?? (() => false);
+  const recorder = createAnalyticsRecorder({
     policy: config.policy,
     idKey: config.idKey,
     sink,
-    allowed: dependencies.allowed,
+    // The recorder drops each event of an account that this read leaves out,
+    // so a switch also drops the events that wait.
+    allowed: async (accountIds, read) =>
+      switchedOff() ? new Map() : dependencies.allowed(accountIds, read),
     logger: dependencies.logger,
     appVersion: dependencies.appVersion ?? null,
   });
+  const current = (): Analytics =>
+    switchedOff() ? analyticsOffRecorder : recorder;
+  return {
+    get policy() {
+      return current().policy;
+    },
+    capture: (context, name, properties) => {
+      current().capture(context, name, properties);
+    },
+    record: (...event) => {
+      current().record(...event);
+    },
+    ingest: (...event) => current().ingest(...event),
+    recordBilling: (...event) => current().recordBilling(...event),
+    markActive: (...active) => {
+      current().markActive(...active);
+    },
+    flush: () => recorder.flush(),
+    close: (deadlineMs) => recorder.close(deadlineMs),
+  };
 }
 
 /**

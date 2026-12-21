@@ -37,6 +37,7 @@ function trialOf(identity: IdentityStoreHandle, email: string) {
 function cliAnalytics(
   config: ServerConfig,
   identity: IdentityStoreHandle,
+  switchedOff: boolean,
 ): Analytics {
   return createAnalytics(config.analytics, {
     allowed: (accountIds, read) =>
@@ -46,6 +47,7 @@ function cliAnalytics(
         process.stderr.write(`${JSON.stringify(record)}\n`);
       },
     }),
+    switchedOff: () => switchedOff,
     appVersion: config.hostedPlanWriterIdentity.buildCommit,
   });
 }
@@ -61,8 +63,13 @@ export async function promoteAccount(input: {
   readonly analytics?: Analytics;
 }): Promise<string> {
   const identity = openIdentityStore(input.config.databaseUrl, { poolSize: 1 });
-  const analytics = input.analytics ?? cliAnalytics(input.config, identity);
+  let analytics = input.analytics;
   try {
+    analytics ??= cliAnalytics(
+      input.config,
+      identity,
+      (await identity.disabledFeatures()).has('product-analytics'),
+    );
     const before = await trialOf(identity, input.email);
     const promoted = await identity.operatorPromote(input.email);
     if (promoted === null)
@@ -78,7 +85,7 @@ export async function promoteAccount(input: {
       recordTrialEnded(analytics, promoted, 'operator');
     return promoted;
   } finally {
-    await analytics.close();
+    await analytics?.close();
     await identity.close();
   }
 }

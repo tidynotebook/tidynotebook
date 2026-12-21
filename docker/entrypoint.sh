@@ -8,6 +8,8 @@
 #   init     writes the missing secret files and prepares the storage folder,
 #            as root, and exits. The init service of deploy/compose.yaml
 #            runs it before every start.
+#   features lists the features that an operator can turn off while the server
+#            runs, or changes one: features off <feature> --reason <text>.
 #   (none)   applies the migrations and then serves, as one self-hosted
 #            container does.
 #
@@ -92,12 +94,16 @@ case "${1-}" in
   serve)
     serve
     ;;
+  features)
+    shift
+    exec node "$app_root/server/dist/cli/feature-switches.js" "$@"
+    ;;
   '')
     migrate
     serve
     ;;
   *)
-    printf '%s\n' "Tidy Notebook: the entry point knows no command \"$1\". Give init, migrate, serve, or no command." >&2
+    printf '%s\n' "Tidy Notebook: the entry point knows no command \"$1\". Give init, migrate, serve, features, or no command." >&2
     exit 2
     ;;
 esac

@@ -26,9 +26,10 @@ import { apiKeyOf, type ApiKeyRow } from './api-key-row.ts';
 import { connectedAppOf, type ConnectedAppRow } from './connected-app-row.ts';
 import { readOperatorSeatUsage } from './operator-seats.ts';
 import {
-  installationSettingsOf,
-  type InstallationSettingsRow,
-} from './installation-settings-row.ts';
+  asRegistrationPolicy,
+  installationSettingsReads,
+  readInstallationSettings,
+} from './installation-settings-reads.ts';
 import type {
   CollaborationStore,
   CollaborationTransaction,
@@ -57,6 +58,7 @@ import type {
   ConsentRecord,
   ConsentVersions,
   EnvironmentPolicyStore,
+  FeatureSwitchStore,
   ImportedPalette,
   ImportedTheme,
   InstallationRole,
@@ -98,7 +100,6 @@ import {
   customIconPart,
   isWorkspaceIconColor,
   OperationalError,
-  registrationPolicies,
   reportReasons,
   reportedLinkStates,
 } from '@tidynotebook/core';
@@ -281,33 +282,6 @@ function asEventKind(value: string): AccountEventKind {
   return known;
 }
 
-/** Narrows a stored registration policy. An unexpected value is a defect. */
-/** The one read of the settings row (record 0148). */
-async function readInstallationSettings(
-  client: pg.PoolClient,
-): Promise<StoredInstallationSettings> {
-  const rows = await client.query<InstallationSettingsRow>(
-    'select * from notesapp_installation_settings()',
-  );
-  const row = rows.rows[0];
-  if (row === undefined)
-    throw new OperationalError(
-      'unexpected',
-      'Tidy Notebook: the installation has no settings row.',
-    );
-  return installationSettingsOf(row);
-}
-
-function asRegistrationPolicy(value: string): RegistrationPolicy {
-  const known = registrationPolicies.find((policy) => policy === value);
-  if (known === undefined)
-    throw new OperationalError(
-      'unexpected',
-      'Tidy Notebook: the settings hold an unknown registration policy.',
-    );
-  return known;
-}
-
 /** Narrows the stored reason and link state of a report. */
 function asReportFacts(
   reason: string,
@@ -431,6 +405,7 @@ export type IdentityStoreHandle = CollaborationStore &
   WorkspaceAdminStore &
   InstallationStore &
   InstallationSettingsReader &
+  FeatureSwitchStore &
   EnvironmentPolicyStore &
   RegistrationStore &
   OperatorStore &
@@ -1882,6 +1857,8 @@ export function openIdentityStore(
   }
 
   return {
+    ...installationSettingsReads(withClient, asOperator),
+
     collaboration<T>(
       actor: Actor | null,
       workspaceId: string | null,
@@ -2374,13 +2351,6 @@ export function openIdentityStore(
       });
     },
 
-    async registrationPolicy(): Promise<RegistrationPolicy> {
-      const [row] = await oneStatement<{ policy: string }>(
-        'select notesapp_registration_policy()::text as policy',
-      );
-      return asRegistrationPolicy(row?.policy ?? '');
-    },
-
     async applyRegistrationPolicy(policy: RegistrationPolicy): Promise<void> {
       // The start has no session, so the transaction names no actor
       // (record 0206).
@@ -2390,10 +2360,6 @@ export function openIdentityStore(
           [policy],
         );
       });
-    },
-
-    async installationSettings(): Promise<StoredInstallationSettings> {
-      return withClient(readInstallationSettings);
     },
 
     async hasAccount(): Promise<boolean> {

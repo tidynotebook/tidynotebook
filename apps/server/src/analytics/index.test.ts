@@ -59,3 +59,42 @@ await test('a server without a build commit sends no app version', async () => {
   const properties = firstProperties(await sentBodies(null));
   assert.equal('app_version' in properties, false);
 });
+
+await test('a switch of the operator drops the events that wait and the new ones', async () => {
+  const bodies: string[] = [];
+  let off = false;
+  const analytics = createAnalytics(
+    {
+      sink: 'posthog',
+      policy: defaultAnalyticsPolicy,
+      idKey: 'index-test-pseudonym-key-0123456789abcdef',
+      projectKey: 'phc_test',
+      environment: 'production',
+    },
+    {
+      allowed: (ids) =>
+        Promise.resolve(
+          new Map(ids.map((id) => [id, { since: null, period: 'p' }])),
+        ),
+      logger: quiet,
+      switchedOff: () => off,
+      post: (_url, body) => {
+        bodies.push(body);
+        return Promise.resolve(200);
+      },
+    },
+  );
+  analytics.capture({ accountId }, 'account.signed_in', {});
+  off = true;
+  analytics.markActive({ accountId }, 'web');
+  assert.equal(analytics.policy, null);
+  await analytics.flush();
+  assert.equal(bodies.length, 0);
+  off = false;
+  analytics.markActive({ accountId }, 'web');
+  assert.equal(analytics.policy, defaultAnalyticsPolicy);
+  await analytics.close(1000);
+  assert.equal(bodies.length, 1);
+  assert.match(bodies[0] ?? '', /account\.active/);
+  assert.doesNotMatch(bodies[0] ?? '', /account\.signed_in/);
+});
