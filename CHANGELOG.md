@@ -5,6 +5,12 @@ All notable changes to this project are recorded here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- A task list request of the API or the MCP server with the sort `added-asc` or `added-desc` now gives the tasks by the date they were added. Before, each such request failed.
+
 ## 0.38.40 - 2026-12-22
 
 ### Fixed

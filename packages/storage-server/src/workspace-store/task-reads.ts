@@ -55,7 +55,9 @@ const clockJoin =
   'left join lateral notesapp_task_clock(t.workspace_id,t.assignee_id,t.created_by) clock on true';
 
 const deadline = "t.due_date::text || 'T' || coalesce(t.due_time,'24:00')";
-const addedAt = `to_char(t.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US')`;
+const addedAt = `(select to_char(e.at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US')
+  from task_events e
+  where e.workspace_id=t.workspace_id and e.task_id=t.id and e.revision=1 and e.command='create')`;
 const sortColumns = {
   'deadline-asc': `coalesce(${deadline},'z'),`,
   'deadline-desc': `coalesce(${deadline},''),`,
