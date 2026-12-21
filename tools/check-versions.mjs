@@ -129,22 +129,38 @@ export function nodeImageFailures(image, runtime, where) {
 /**
  * The failures of the container images against the pinned runtime.
  *
- * Each stage of `Dockerfile` must name one reference, so the image that
- * production runs and the release that the checks run are the same.
+ * The builder gives the runner its Node binary, so the image that production
+ * runs and the release that the checks run are the same. The runner starts
+ * from the Debian release of the Node image, because the binary links the
+ * libraries of that release.
  *
  * @param {string} dockerfile
  * @param {string} runtime
  * @returns {string[]}
  */
 export function imageFailures(dockerfile, runtime) {
-  const images = baseImages(dockerfile);
-  if (images.length === 0) return ['Dockerfile names no base image.'];
-  /** @type {string[]} */
-  const failures = [];
-  for (const image of new Set(images))
-    failures.push(...nodeImageFailures(image, runtime, 'Dockerfile'));
-  if (new Set(images).size > 1)
-    failures.push('The stages of Dockerfile name different base images.');
+  const images = [...new Set(baseImages(dockerfile))];
+  const debian = images.filter((image) => image.startsWith('debian:'));
+  const node = images.filter((image) => !image.startsWith('debian:'));
+  if (node.length === 0) return ['Dockerfile names no Node image.'];
+  const failures = node.flatMap((image) =>
+    nodeImageFailures(image, runtime, 'Dockerfile'),
+  );
+  if (node.length > 1)
+    failures.push('The stages of Dockerfile name different Node images.');
+  if (debian.length > 1)
+    failures.push('The stages of Dockerfile name different Debian images.');
+  for (const image of debian) {
+    const tag = /^debian:([^@\s]+)@sha256:[0-9a-f]{64}$/.exec(image)?.[1];
+    if (tag === undefined)
+      failures.push(
+        `Dockerfile names ${image}; pin a debian tag and its digest.`,
+      );
+    else if (!node.every((one) => one.includes(`-${tag}@`)))
+      failures.push(
+        `Dockerfile runs on debian:${tag}; use the Debian release of the Node image.`,
+      );
+  }
   return failures;
 }
 

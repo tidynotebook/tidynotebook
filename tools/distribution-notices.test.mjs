@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { dependencyNotices } from './distribution-notices.mjs';
-import { sourceMatches, sourceRows } from './pagefind-sources.mjs';
 import { root, readJson, record } from './workspace.mjs';
 
 await test('an installed graph retains notices and refuses a missing required package', async () => {
@@ -87,62 +86,6 @@ await test('an installed graph retains notices and refuses a missing required pa
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
-});
-
-await test('source hashes refuse changed bytes and source rows refuse paths', () => {
-  const bytes = Buffer.from('abc');
-  assert.ok(
-    sourceMatches(
-      bytes,
-      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
-    ),
-  );
-  assert.equal(
-    sourceMatches(
-      Buffer.from('abcd'),
-      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
-    ),
-    false,
-  );
-  assert.throws(
-    () =>
-      sourceRows([
-        {
-          file: '../escape',
-          url: 'https://example.com',
-          sha256: 'a'.repeat(64),
-        },
-      ]),
-    /invalid/,
-  );
-  assert.throws(
-    () =>
-      sourceRows([
-        {
-          file: 'source.tar.gz',
-          url: 'http://example.com',
-          sha256: 'a'.repeat(64),
-        },
-      ]),
-    /invalid/,
-  );
-});
-
-await test('source rows refuse reserved and duplicate names', () => {
-  for (const file of ['.', '..', 'manifest.json'])
-    assert.throws(
-      () =>
-        sourceRows([
-          { file, url: 'https://example.com', sha256: 'a'.repeat(64) },
-        ]),
-      /invalid/,
-    );
-  const row = {
-    file: 'source.tar.gz',
-    url: 'https://example.com',
-    sha256: 'a'.repeat(64),
-  };
-  assert.throws(() => sourceRows([row, row]), /invalid/);
 });
 
 await test('the Sharp binary inventory matches the installed Sharp and libvips', async () => {

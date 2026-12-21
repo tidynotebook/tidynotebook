@@ -74,3 +74,6 @@ overrides:
   # own range.
   '@hey-api/shared>cross-spawn': 7.1.2
   '@hey-api/shared>semver': 7.8.6
+  # Only the bundler entry points of @sentry/node import this package, and the
+  # server uses none of them. It brings the Sentry CLI, oxc-parser and glob.
+  '@sentry/node>@sentry/bundler-plugins': '-'

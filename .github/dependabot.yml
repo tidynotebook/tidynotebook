@@ -56,9 +56,10 @@ updates:
           - '*'
 
   - package-ecosystem: docker
-    # Dockerfile, which pins the Node base image by exact tag and digest in
-    # both stages. A bump fails tools/check-versions.mjs until .node-version and
-    # engines.node move to the same release.
+    # Dockerfile, which pins the Node image of the build and the Debian image
+    # of the runner by tag and digest. A Node bump fails
+    # tools/check-versions.mjs until .node-version and engines.node move to the
+    # same release.
     directory: /
     schedule:
       interval: monthly

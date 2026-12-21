@@ -308,21 +308,35 @@ await test('a base image with no digest is refused', () => {
   assert.match(result.output, /pin a node tag and its digest/);
 });
 
-await test('two stages on two base images are refused', () => {
+await test('two stages on two Node images are refused', () => {
   const result = check({
     Dockerfile: dockerfile(image, `node:2.3.4-bookworm@${digest}`),
   });
   assert.equal(result.status, 1, result.output);
   assert.match(
     result.output,
-    /stages of Dockerfile name different base images/,
+    /stages of Dockerfile name different Node images/,
+  );
+});
+
+await test('the runner uses the Debian release of the Node image', () => {
+  const runner = (/** @type {string} */ debian) =>
+    imageFailures(dockerfile(image, debian), '2.3.4');
+  assert.deepEqual(runner(`debian:bookworm-slim@${digest}`), []);
+  assert.match(
+    runner(`debian:trixie-slim@${digest}`).join('\n'),
+    /use the Debian release of the Node image/,
+  );
+  assert.match(
+    runner('debian:bookworm-slim').join('\n'),
+    /pin a debian tag and its digest/,
   );
 });
 
 await test('a tree with no Dockerfile is refused', () => {
   const result = check({ Dockerfile: '' });
   assert.equal(result.status, 1, result.output);
-  assert.match(result.output, /Dockerfile names no base image/);
+  assert.match(result.output, /Dockerfile names no Node image/);
 });
 
 await test('the image reader skips a stage name and a platform flag', () => {

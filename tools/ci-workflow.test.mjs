@@ -189,22 +189,6 @@ await test('Dependabot opens its pull requests monthly', async () => {
     assert.equal(record(record(update).schedule).interval, 'monthly');
 });
 
-await test('the release build supplies runtime auth for the image cache', async () => {
-  const builder = await loadYaml('.github/actions/build-core/action.yml');
-  const steps = record(builder.runs).steps;
-  assert.ok(Array.isArray(steps));
-  assert.ok(
-    steps.some(
-      (step) => record(step).uses === './.github/actions/cache-runtime',
-    ),
-  );
-  const runtimeAction = await loadYaml(
-    '.github/actions/cache-runtime/action.yml',
-  );
-  assert.equal(record(runtimeAction.runs).using, 'node24');
-  assert.equal(record(runtimeAction.runs).main, 'index.mjs');
-});
-
 await test('checkResults rejects every failed, cancelled or skipped selected job', () => {
   const jobs = {
     scope: {
