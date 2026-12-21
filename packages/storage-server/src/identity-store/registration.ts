@@ -29,20 +29,9 @@ export type AccountRegistration = Omit<
     useChallenge(digest: string, expiresAt: Date): Promise<boolean>;
     /** Removes the used challenges that expired before `cutoff`. */
     pruneChallenges(cutoff: Date): Promise<number>;
-    /**
-     * Removes an account that a sign-up attempt created and never used.
-     *
-     * The call is bound to that account: the database function refuses every
-     * account that is not the identity of the transaction, so one account can
-     * never remove another. It also refuses when any retained record still names
-     * the account, when it belongs to a workspace that is not its own personal
-     * one, or when that workspace holds anything at all. The answer is then
-     * false rather than a failure.
-     */
-    discardAccount(authUserId: string): Promise<boolean>;
   };
 
-/** How an account comes to exist, and how an unused sign-up goes away. */
+/** How an account comes to exist, and how a pending sign-up goes away. */
 export function accountRegistration({
   inTransaction,
   oneStatement,
@@ -155,22 +144,6 @@ export function accountRegistration({
           [cutoff],
         );
         return rows.rows[0]?.removed ?? 0;
-      });
-    },
-
-    async discardAccount(authUserId: string): Promise<boolean> {
-      // The function is bound to the account of the transaction, so the
-      // identity is set to the account that is being removed. An identity free
-      // call would be refused, which is what stops one account from removing
-      // another.
-      const accountId = await this.accountOf(authUserId);
-      if (accountId === null) return false;
-      return inTransaction(accountId, null, async (client) => {
-        const rows = await client.query<{ discarded: boolean }>(
-          'select notesapp_discard_account($1) as discarded',
-          [authUserId],
-        );
-        return rows.rows[0]?.discarded ?? false;
       });
     },
   };
