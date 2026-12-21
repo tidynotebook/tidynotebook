@@ -15,58 +15,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkResults } from './ci-check.mjs';
 
-await test('only image infrastructure selects the image check', () => {
-  for (const path of [
-    'Dockerfile',
-    'tools/image-sources.mjs',
-    'tools/sharp-binaries.json',
-    'tools/third-party/fallbacks.json',
-    'tools/workspace.mjs',
-    'apps/server/package.json',
-    'packages/core/package.json',
-    'tools/sdk-codegen/package.json',
-    'packages/ui/THIRD_PARTY_LICENSES.md',
-    'tools/precompress-assets.mjs',
-    'apps/web/vite.config.ts',
-    'apps/server/tsconfig.build.json',
-    'tests/image/compliance.mjs',
-    '.github/workflows/release.yml',
-    '.github/actions/build-core/action.yml',
-    'tools/ci-cache.mjs',
-    'tools/new-image-build-tool.mjs',
-    'tools/sdk-codegen/src/generate.ts',
-    '.github/actions/cache-runtime/index.mjs',
-    'package.json',
-    'pnpm-workspace.yaml',
-    '.node-version',
-    '.npmrc',
-    '.pnpmfile.cjs',
-    'tools/runtime-dependencies.mjs',
-    'tsconfig.base.json',
-    'LICENSE',
-    '.dockerignore',
-    'docker/entrypoint.sh',
-    'pnpm-lock.yaml',
-    'patches/example.patch',
-  ])
-    assert.equal(classifyImpact([path]).image, true, path);
-  for (const path of [
-    'README.md',
-    'apps/server/src/main.ts',
-    'packages/core/src/product.ts',
-    'integrations/tidy-notebook/mcp.json',
-    'tools/connector-package.mjs',
-    'tools/new-image-build-tool.test.mjs',
-    'apps/docs/package.json',
-    'docs/README.md',
-    'docker-compose.yml',
-    '.github/workflows/ci.yml',
-  ])
-    assert.equal(classifyImpact([path]).image, false, path);
-  assert.equal(
-    classifyImpact(['.github/actions/setup/action.yml']).workflows,
-    true,
-  );
+await test('only a change under .github selects the workflow lint', () => {
+  for (const [path, workflows] of /** @type {const} */ ([
+    ['.github/actions/setup/action.yml', true],
+    ['Dockerfile', false],
+  ]))
+    assert.deepEqual(classifyImpact([path]), { workflows });
 });
 
 function results() {
@@ -74,14 +28,12 @@ function results() {
     scope: {
       result: 'success',
       outputs: {
-        image: 'false',
         workflows: 'false',
       },
     },
     static: { result: 'success' },
     build: { result: 'success' },
     unit: { result: 'success' },
-    image_arm64: { result: 'skipped' },
     workflows: { result: 'skipped' },
   };
 }
@@ -94,10 +46,10 @@ await test('Check accepts correct skips and rejects missing, failed or cancelled
     assert.throws(() => checkResults(jobs), /unit/);
   }
   const unexpected = results();
-  unexpected.image_arm64.result = 'success';
-  assert.throws(() => checkResults(unexpected), /image/);
+  unexpected.workflows.result = 'success';
+  assert.throws(() => checkResults(unexpected), /workflows/);
   const invalid = results();
-  invalid.scope.outputs.image = '';
+  invalid.scope.outputs.workflows = '';
   assert.throws(() => checkResults(invalid), /scope/);
   assert.throws(() => checkResults({}), /scope/);
 });
@@ -131,7 +83,6 @@ await test('only a successful Check from CI push or manual proof permits a short
     );
     assert.equal(passed, false);
     assert.deepEqual(checkedImpact(['docs/guide/note.md'], passed), {
-      image: true,
       workflows: true,
     });
   }
@@ -157,37 +108,11 @@ await test('only a successful Check from CI push or manual proof permits a short
       false,
     );
   assert.deepEqual(checkedImpact(['docs/guide/note.md'], true), {
-    image: false,
     workflows: false,
   });
   assert.deepEqual(checkedImpact(null, true), {
-    image: true,
     workflows: true,
   });
-});
-
-await test('root build inputs copied by the Dockerfile select the image check', () => {
-  const dockerfile = readFileSync(
-    new URL('../Dockerfile', import.meta.url),
-    'utf8',
-  );
-  const rootInputs = [...dockerfile.matchAll(/^COPY (?!-)(.+) \.\/$/gm)]
-    .flatMap((match) => (match[1] ?? '').split(' '))
-    .filter((path) => !path.includes('/'));
-  assert.ok(rootInputs.length > 0);
-  const manifests = [
-    ...dockerfile.matchAll(/^COPY ([^ ]+\/package\.json) /gm),
-  ].map((match) => match[1] ?? '');
-  for (const path of [
-    ...rootInputs,
-    ...manifests,
-    'tools/sharp-binaries.json',
-    'tools/image-sources.mjs',
-    'tools/third-party/fallbacks.json',
-    'tools/workspace.mjs',
-    'packages/ui/THIRD_PARTY_LICENSES.md',
-  ])
-    assert.equal(classifyImpact([path]).image, true, path);
 });
 
 await test('push proof skips cancelled ancestors and selects the nearest success', async () => {
@@ -225,7 +150,6 @@ await test('push proof is bounded and fails closed on missing or failed access',
     undefined,
   );
   assert.deepEqual(checkedImpact(null, false), {
-    image: true,
     workflows: true,
   });
 });
@@ -396,7 +320,7 @@ await test('comparison uses the protected tree without treating it as push proof
     });
     assert.equal(
       readFileSync(output, 'utf8'),
-      `comparison=${comparison}\nimage=true\nworkflows=true\n`,
+      `comparison=${comparison}\nworkflows=true\n`,
     );
     rmSync(output);
   }

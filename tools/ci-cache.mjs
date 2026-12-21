@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 
-/** Remote cache is optional. Missing runtime credentials select a cold build.
+/** The `--cache-from` values. Missing runtime credentials select a cold build.
  * @param {string} arch
  * @param {NodeJS.ProcessEnv} [env] */
 export function imageCache(arch, env = process.env) {
@@ -11,17 +11,8 @@ export function imageCache(arch, env = process.env) {
     !env.ACTIONS_RUNTIME_TOKEN ||
     !env.ACTIONS_RESULTS_URL
   )
-    return { from: [], to: [] };
-  const cache = `type=gha,version=2,scope=core-${arch},timeout=60s`;
-  const write =
-    env.CACHE_WRITE === 'true' &&
-    env.GITHUB_REPOSITORY === 'tidynotebook/tidynotebook' &&
-    env.GITHUB_REF === 'refs/heads/main' &&
-    ['push', 'workflow_dispatch'].includes(env.GITHUB_EVENT_NAME ?? '');
-  return {
-    from: [cache],
-    to: write ? [`${cache},mode=max,ignore-error=true`] : [],
-  };
+    return [];
+  return [`type=gha,version=2,scope=core-${arch},timeout=60s`];
 }
 
 /** Retry a failed remote-cache build without remote cache. The retry must pass.
@@ -44,9 +35,6 @@ if (import.meta.main) {
   process.exitCode = buildWithCache(
     ['buildx', 'build', ...args],
     (command) => spawnSync('docker', command, { stdio: 'inherit' }).status ?? 1,
-    [
-      ...cache.from.flatMap((value) => ['--cache-from', value]),
-      ...cache.to.flatMap((value) => ['--cache-to', value]),
-    ],
+    cache.flatMap((value) => ['--cache-from', value]),
   );
 }

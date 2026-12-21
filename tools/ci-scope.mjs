@@ -1,60 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
-import { outsideContext } from './check-versions.mjs';
 import { record } from './workspace.mjs';
 
-const imageIgnore = readFileSync(
-  new URL('../.dockerignore', import.meta.url),
-  'utf8',
-);
-
-/** Build tools that the root compiler or the generator build reads.
- * @param {string} path */
-function imageBuildTool(path) {
-  return (
-    /^tools\/(?:[^/]+\.mjs$|sdk-codegen\/src\/)/.test(path) &&
-    !outsideContext(imageIgnore, path)
-  );
-}
-
-// Build metadata, image tooling and notice inputs. Application source changes
-// still use source proof; these paths also need the image compliance check.
-const imageFiles = new Set([
-  'Dockerfile',
-  '.dockerignore',
-  'LICENSE',
-  'package.json',
-  'pnpm-lock.yaml',
-  'pnpm-workspace.yaml',
-  '.node-version',
-  '.npmrc',
-  '.pnpmfile.cjs',
-  'tsconfig.json',
-  'tsconfig.base.json',
-  'tools/ci-cache.mjs',
-  '.github/workflows/release.yml',
-  'tools/runtime-dependencies.mjs',
-  'tools/distribution-notices.mjs',
-  'tools/workspace.mjs',
-  'tools/image-sources.mjs',
-  'tools/sharp-binaries.json',
-  'tools/precompress-assets.mjs',
-  'apps/web/vite.config.ts',
-  'packages/ui/THIRD_PARTY_LICENSES.md',
-]);
-
-/** Select checks from the complete push diff. Unknown paths require source checks.
+/** Select checks from the complete push diff.
  * @param {string[]} paths */
 export function classifyImpact(paths) {
   return {
-    image: paths.some(
-      (path) =>
-        imageFiles.has(path) ||
-        imageBuildTool(path) ||
-        /^(?:docker\/|tests\/image\/|\.github\/actions\/(?:build-core|cache-runtime)\/|tools\/third-party\/|patches\/|(?:apps(?!\/docs\/)|packages)\/[^/]+\/(?:package\.json|tsconfig(?:\.[^/]+)?\.json)$|tools\/sdk-codegen\/(?:package|tsconfig)\.json$)/.test(
-          path,
-        ),
-    ),
     workflows: paths.some((path) => path.startsWith('.github/')),
   };
 }
@@ -127,7 +78,7 @@ export function hasPassingCheck(payload, base, workflows) {
 export function checkedImpact(paths, basePassed) {
   return paths !== null && basePassed
     ? classifyImpact(paths)
-    : { image: true, workflows: true };
+    : { workflows: true };
 }
 
 /** API errors, missing access and timeouts all select the full scope.
@@ -275,6 +226,6 @@ if (import.meta.main) {
     throw new Error('The comparison commit is missing.');
   appendFileSync(
     outputPath,
-    `comparison=${comparison}\nimage=${impact.image}\nworkflows=${impact.workflows}\n`,
+    `comparison=${comparison}\nworkflows=${impact.workflows}\n`,
   );
 }

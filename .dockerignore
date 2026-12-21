@@ -18,9 +18,8 @@ apps/docs
 backups
 progress.md
 AGENTS.md
-tests
 tools/performance
-# The tests of the tools do not ship, and some read the docs site or tests.
+# The tests of the tools do not ship, and some read the docs site.
 tools/*.test.mjs
 # Connector tooling runs only in the source checkout.
 integrations

@@ -49,13 +49,9 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
   for (const [name, job] of Object.entries(jobs))
     if (name !== 'scope')
       assert.equal(record(record(job).permissions).checks, undefined);
-  /** @type {Record<string, string>} */
-  const runners = {
-    image_arm64: 'ubuntu-24.04-arm',
-  };
-  for (const [name, value] of Object.entries(jobs)) {
+  for (const value of Object.values(jobs)) {
     const job = record(value);
-    assert.equal(job['runs-on'], runners[name] ?? 'ubuntu-latest');
+    assert.equal(job['runs-on'], 'ubuntu-latest');
     assert.ok(typeof job['timeout-minutes'] === 'number');
   }
   assert.deepEqual(
@@ -97,15 +93,8 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     'static',
     'build',
     'unit',
-    'image_arm64',
     'workflows',
   ]);
-  assert.equal(record(jobs.image_arm64).needs, 'scope');
-  assert.equal(
-    record(jobs.image_arm64).if,
-    "needs.scope.outputs.image == 'true'",
-  );
-  assert.equal(record(jobs.image_arm64)['runs-on'], 'ubuntu-24.04-arm');
   assert.match(String(record(jobs.check).if), /always\(\)/);
   assert.match(
     String(record(jobs.scope).if),
@@ -200,20 +189,14 @@ await test('Dependabot opens its pull requests monthly', async () => {
     assert.equal(record(record(update).schedule).interval, 'monthly');
 });
 
-await test('the image job supplies runtime auth and exports its cache only on main', async () => {
-  const workflow = await loadYaml('.github/workflows/ci.yml');
-  const steps = record(record(workflow.jobs).image_arm64).steps;
+await test('the release build supplies runtime auth for the image cache', async () => {
+  const builder = await loadYaml('.github/actions/build-core/action.yml');
+  const steps = record(builder.runs).steps;
   assert.ok(Array.isArray(steps));
-  const actions = steps.map(record);
   assert.ok(
-    actions.some((step) => step.uses === './.github/actions/cache-runtime'),
-  );
-  const build = actions.find((step) =>
-    String(step.run).startsWith('node tools/ci-cache.mjs native'),
-  );
-  assert.equal(
-    record(build?.env).CACHE_WRITE,
-    "${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}",
+    steps.some(
+      (step) => record(step).uses === './.github/actions/cache-runtime',
+    ),
   );
   const runtimeAction = await loadYaml(
     '.github/actions/cache-runtime/action.yml',
@@ -227,14 +210,12 @@ await test('checkResults rejects every failed, cancelled or skipped selected job
     scope: {
       result: 'success',
       outputs: {
-        image: 'true',
         workflows: 'true',
       },
     },
     static: { result: 'success' },
     build: { result: 'success' },
     unit: { result: 'success' },
-    image_arm64: { result: 'success' },
     workflows: { result: 'success' },
   };
   checkResults(jobs);
