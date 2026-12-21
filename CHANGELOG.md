@@ -7,10 +7,6 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## 0.38.40 - 2026-12-22
 
-### Changed
-
-- The server does not start with the database password of local development when another computer can reach it. This password is public. Set a password of your own. ([PR 1080](https://github.com/tidynotebook/tidynotebook/pull/1080))
-
 ### Fixed
 
 - A note that the server already saved no longer goes to **Needs attention** when the answer to its save is lost on the way. ([PR 1074](https://github.com/tidynotebook/tidynotebook/pull/1074))
@@ -20,6 +16,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - In Chrome and other Chromium browsers, the text of a nested list item no longer stands under its checkbox or bullet. ([PR 1094](https://github.com/tidynotebook/tidynotebook/pull/1094))
 - With Sentry on, the stack of a server error now names the TypeScript file and line. Before, it named the compiled JavaScript file and line. ([PR 1095](https://github.com/tidynotebook/tidynotebook/pull/1095))
 - In Settings, the three-dot icon at the end of a row, such as a row of **Users**, now stands in the center of its hover surface. ([PR 1096](https://github.com/tidynotebook/tidynotebook/pull/1096))
+
+### Operator changes
+
+- The server does not start with the database password of local development when another computer can reach it. This password is public. Set a password of your own. ([PR 1080](https://github.com/tidynotebook/tidynotebook/pull/1080))
 
 ## 0.38.39 - 2026-12-18
 
