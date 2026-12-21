@@ -15,7 +15,7 @@ import {
   gripPointerQuery,
   noteSurfaceStyle,
 } from './editor-theme.ts';
-import { layoutClasses } from './live-preview.ts';
+import { layoutClasses } from './live-preview/cells.ts';
 
 /** One rule of the surface style, as CodeMirror declares it. */
 type SurfaceRule = ReturnType<typeof noteSurfaceStyle>[string];
@@ -349,7 +349,7 @@ await test('every cell of a line is a mark that no other mark splits', () => {
 await test('the pointer over a link says that a click opens it', () => {
   // A plain click on a link opens it, so the cursor states that before the
   // click. A link the selection touches shows its source and is being edited,
-  // so it takes the text cursor back. `live-preview.ts` adds the open class
+  // so it takes the text cursor back. `live-preview/links.ts` adds the open class
   // from the same reveal rule that shows the source.
   assert.equal(rule('.cm-np-link').cursor, 'pointer');
   assert.equal(rule('.cm-np-link-open').cursor, 'text');

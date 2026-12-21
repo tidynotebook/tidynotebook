@@ -11,8 +11,8 @@
  * The rules that shape this module:
  *
  * - The table comes from the Lezer tree, like every decoration. A cell is the
- *   stretch between two pipes, padding included, as `live-preview.ts` cuts
- *   it, because an empty cell has no node of its own.
+ *   stretch between two pipes, padding included, as
+ *   `live-preview/tables.ts` cuts it, because an empty cell has no node of its own.
  * - A table command reads the table into a model, changes the model, and
  *   writes the whole table again as aligned GFM. The difference is applied as
  *   the smallest character changes, so the text of a cell that the command
@@ -52,12 +52,12 @@ import { diffArrays, diffChars } from 'diff';
 import { TableScrollRecords } from './table-scroll.ts';
 import { fitTableColumns } from './table-widths.ts';
 import { isEditOfAPerson } from './commands.ts';
+import { contentText } from './heading-text.ts';
 import {
   delimiterRowParts,
-  contentText,
   tableAlignments,
   type ColumnAlign,
-} from './live-preview.ts';
+} from './live-preview/delimiter-row.ts';
 
 /**
  * How long one command may parse the note to find its table, in

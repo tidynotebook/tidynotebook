@@ -1202,30 +1202,6 @@
       "size": 1106
     },
     {
-      "rule": "complexity",
-      "file": "packages/editor/src/live-preview.ts",
-      "match": "function",
-      "size": 137
-    },
-    {
-      "rule": "max-lines",
-      "file": "packages/editor/src/live-preview.ts",
-      "match": "File",
-      "size": 1196
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/editor/src/live-preview.ts",
-      "match": "function",
-      "size": 444
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/editor/src/live-preview.ts",
-      "match": "function `buildPreview`",
-      "size": 769
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "packages/editor/src/search-panel.ts",
       "match": "constructor `constructor`",
