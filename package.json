@@ -47,7 +47,7 @@
     "@codemirror/language": "catalog:",
     "@codemirror/state": "catalog:",
     "@codemirror/view": "catalog:",
-    "@modelcontextprotocol/conformance": "0.1.16",
+    "@modelcontextprotocol/conformance": "0.2.0",
     "@tidynotebook/api-client": "workspace:*",
     "@tidynotebook/api-contract": "workspace:*",
     "@tidynotebook/core": "workspace:*",
@@ -66,13 +66,13 @@
     "happy-dom": "21.0.4",
     "oxc-parser": "0.163.0",
     "oxlint": "1.98.0",
-    "oxlint-tsgolint": "7.0.2009",
+    "oxlint-tsgolint": "7.1.2000",
     "pg": "catalog:",
-    "playwright-core": "1.66.0",
+    "playwright-core": "1.66.1",
     "prettier": "3.10.3",
-    "rolldown": "1.5.0",
+    "rolldown": "1.5.1",
     "sharp": "catalog:",
     "typescript": "catalog:toolchain",
-    "ws": "8.23.2"
+    "ws": "8.23.4"
   }
 }
