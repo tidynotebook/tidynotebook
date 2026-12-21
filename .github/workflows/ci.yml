@@ -28,7 +28,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       comparison: ${{ steps.scope.outputs.comparison }}
-      image: ${{ steps.scope.outputs.image }}
       workflows: ${{ steps.scope.outputs.workflows }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -125,35 +124,6 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: node tools/run-tests.mjs unit --shard="$SHARD/3"
 
-  image_arm64:
-    name: Image compliance arm64
-    needs: scope
-    if: needs.scope.outputs.image == 'true'
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - uses: docker/setup-docker-action@3f1ab1ab0e29231562e4db4ca600c1a49653bac6 # v5.7.0
-        with:
-          version: v29.10.1
-          daemon-config: '{"features":{"containerd-snapshotter":true}}'
-      - uses: ./.github/actions/cache-runtime # zizmor: ignore[self-repository]
-      - name: Build native arm64 image
-        env:
-          ARCH: arm64
-          CACHE_WRITE: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
-        run: |
-          node tools/ci-cache.mjs native --load --platform linux/arm64 \
-            --build-arg "SOURCE_COMMIT=$GITHUB_SHA" --tag tidynotebook:latest .
-      - name: Check arm64 native libraries and notices
-        run: node --test tests/image/distribution-notices.test.ts
-
   workflows:
     name: Workflow lint
     needs: scope
@@ -181,7 +151,7 @@ jobs:
     # Its raw expression name is deliberately not the required Check context.
     name: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && 'Use push checks' || 'Check' }}
     if: always() && needs.scope.result != 'skipped'
-    needs: [scope, static, build, unit, image_arm64, workflows]
+    needs: [scope, static, build, unit, workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:

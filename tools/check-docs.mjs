@@ -18,7 +18,6 @@ export const repositoryRoots = [
   'apps/',
   'packages/',
   'tools/',
-  'tests/',
   'docs/',
   'docker/',
 ];

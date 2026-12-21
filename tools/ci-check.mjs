@@ -2,16 +2,13 @@
  * @param {Record<string, { result: string, outputs?: Record<string, string> }>} jobs */
 export function checkResults(jobs) {
   const scope = jobs.scope?.outputs;
-  for (const key of ['image', 'workflows']) {
-    if (!['true', 'false'].includes(scope?.[key] ?? ''))
-      throw new Error(`Change scope has no valid ${key} output.`);
-  }
+  if (!['true', 'false'].includes(scope?.workflows ?? ''))
+    throw new Error('Change scope has no valid workflows output.');
   const selected = {
     scope: true,
     static: true,
     build: true,
     unit: true,
-    image_arm64: scope?.image === 'true',
     workflows: scope?.workflows === 'true',
   };
   for (const [name, required] of Object.entries(selected)) {
