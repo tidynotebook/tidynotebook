@@ -45,8 +45,9 @@ export type ReadinessCheck = {
 /**
  * One startup requirement that readiness reports.
  *
- * `src/app.ts` wires the default probe list at startup, and that list holds
- * the configuration probe, the storage probe, and the two database probes.
+ * `src/composition/stores.ts` wires the default probe list at startup, and
+ * that list holds the configuration probe, the storage probe, and the two
+ * database probes.
  * The list stays injectable, so a test can supply its own probe and force a
  * degraded report.
  */
@@ -76,7 +77,7 @@ function readDetailLevel(query: unknown): 'summary' | 'full' {
  * The configuration probe.
  *
  * The storage probe and the two database probes live next to it, and
- * `src/app.ts` wires them into the probe list at startup.
+ * `src/composition/stores.ts` wires them into the probe list at startup.
  */
 export function configurationProbe(config: ServerConfig): ReadinessProbe {
   return () =>

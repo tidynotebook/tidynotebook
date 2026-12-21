@@ -16,7 +16,7 @@
  *
  * A deployment counts in PostgreSQL, so every server process of one
  * installation reads one count and a limit survives a restart (record 0121).
- * `databaseAttemptCounter` is that counter, and `app.ts` builds the store of
+ * `databaseAttemptCounter` is that counter, and `http-app.ts` builds the store of
  * the plugin over it with `attemptStoreFor`. The map of this process stays for
  * a server that has no database, which is what a test of the boundary runs.
  * This file is the one place that decides where a count lives.

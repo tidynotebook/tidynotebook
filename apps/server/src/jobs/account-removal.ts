@@ -7,10 +7,10 @@
  * the database reads the standing and the time again before it removes, so
  * an active account is never removed.
  *
- * The job is daily, as the record names it. The hourly `runCleanup` of
- * `app.ts` asks it each hour under its advisory lock (record 0121), and the
- * job runs only when it claims the day in UTC, which one process of the
- * installation does once a day. A mail is claimed before it goes, so no mail
+ * The job is daily, as the record names it. The hourly run of
+ * `composition/maintenance.ts` asks it each hour under its advisory lock
+ * (record 0121), and the job runs only when it claims the day in UTC, which
+ * one process of the installation does once a day. A mail is claimed before it goes, so no mail
  * goes twice.
  */
 import {

@@ -14,36 +14,6 @@
       "size": 284
     },
     {
-      "rule": "complexity",
-      "file": "apps/server/src/app.ts",
-      "match": "async function",
-      "size": 28
-    },
-    {
-      "rule": "complexity",
-      "file": "apps/server/src/app.ts",
-      "match": "async function `composeApp`",
-      "size": 36
-    },
-    {
-      "rule": "max-lines",
-      "file": "apps/server/src/app.ts",
-      "match": "File",
-      "size": 1420
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/server/src/app.ts",
-      "match": "async function `composeApp`",
-      "size": 630
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/server/src/app.ts",
-      "match": "async function `createAppWithHandlers`",
-      "size": 416
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/auth/actor.ts",
       "match": "function `createIdentityAdapter`",

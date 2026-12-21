@@ -16,7 +16,10 @@ const writtenName = new RegExp(
 const formerNames = /Notes ?[Aa]pp\b|Tidy[Nn]otebook\b/g;
 
 const compatibility = new Map([
-  ['apps/server/src/app.ts', ['Bearer realm="tidy notebook"']],
+  [
+    'apps/server/src/plugins/error-handler.ts',
+    ['Bearer realm="tidy notebook"'],
+  ],
   ['apps/server/src/auth/mail.ts', ['^tidy notebook (?=<)']],
   [
     'apps/server/src/auth/mail.test.ts',
