@@ -10,15 +10,16 @@
  * The server never serves a map (record 0013).
  *
  * Usage: `SENTRY_AUTH_TOKEN=... AMD64_DIGEST=sha256:... SOURCE_SHA=<commit>
- * node tools/upload-source-maps.mjs`. Without `SENTRY_AUTH_TOKEN` it uploads
- * nothing and stops without an error.
+ * node tools/upload-source-maps.mjs`. `CORE_IMAGE` names another package than
+ * the one of the releases. Without `SENTRY_AUTH_TOKEN` it uploads nothing and
+ * stops without an error.
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { image } from './core-release.mjs';
+import { image as releaseImage } from './core-image.mjs';
 
 /**
  * The Sentry CLI, pinned to a release older than the release-age gate.
@@ -81,6 +82,7 @@ if (import.meta.main) {
   const commit = process.env.SOURCE_SHA ?? '';
   assert.match(commit, /^[a-f0-9]{40}$/);
   const release = `core@${commit}`;
+  const image = process.env.CORE_IMAGE ?? releaseImage;
 
   const work = mkdtempSync(join(tmpdir(), 'tidynotebook-maps-'));
   const container = `tidynotebook-maps-${String(process.pid)}`;

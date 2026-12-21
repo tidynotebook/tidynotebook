@@ -1,5 +1,5 @@
 name: Build and push a native core image
-description: Push one platform to the release package by digest.
+description: Push one platform to a package, by digest or with a tag.
 inputs:
   arch:
     description: Native architecture
@@ -7,6 +7,9 @@ inputs:
   sha:
     description: Source commit from checkout
     required: true
+  name:
+    description: Image to push. A name with a tag also gets that tag.
+    default: ghcr.io/tidynotebook/tidynotebook
 outputs:
   digest:
     description: Pushed image manifest digest
@@ -29,14 +32,19 @@ runs:
       env:
         ARCH: ${{ inputs.arch }}
         SOURCE_SHA: ${{ inputs.sha }}
+        NAME: ${{ inputs.name }}
       shell: bash
       run: |
         version="${GITHUB_REF_NAME#v}"
         metadata="$RUNNER_TEMP/core-image.json"
+        output="type=image,name=$NAME,push=true,oci-mediatypes=true"
+        if [[ "$NAME" != *:* ]]; then
+          output+=",push-by-digest=true,name-canonical=true"
+        fi
         docker buildx build --platform "linux/$ARCH" \
           --build-arg "SOURCE_COMMIT=$SOURCE_SHA" \
           --provenance=false --sbom=false \
-          --output "type=image,name=ghcr.io/tidynotebook/tidynotebook,push-by-digest=true,name-canonical=true,push=true,oci-mediatypes=true" \
+          --output "$output" \
           --label "org.opencontainers.image.source=https://github.com/tidynotebook/tidynotebook" \
           --label "org.opencontainers.image.revision=$SOURCE_SHA" \
           --label "org.opencontainers.image.version=$version" \
