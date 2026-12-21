@@ -81,6 +81,7 @@ COPY --link --from=builder /prod/packages /
 WORKDIR /app
 COPY --link --chown=10001:10001 --from=builder /prod/application /app/server
 COPY --link --chown=10001:10001 --from=builder /app/apps/web/dist/web /app/web/dist/web
+COPY --link --chown=10001:10001 --from=builder /app/apps/web/dist/debug-ids.json /app/web/dist/debug-ids.json
 COPY --link --from=builder /prod/licenses /app/licenses
 COPY --link tools/sharp-binaries.json /app/licenses/sharp-binaries.json
 COPY --link --from=builder /app/LICENSE /app/LICENSE
