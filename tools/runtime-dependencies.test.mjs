@@ -100,6 +100,37 @@ await test('the runtime graph resolves dependencies, aliases and required peers 
   });
 });
 
+await test('only the Sentry bundler package can be absent, and it cannot be installed', async () => {
+  await fixture(async (directory) => {
+    const sentry = join(directory, 'node_modules/@sentry/node');
+    await manifest(sentry, {
+      name: '@sentry/node',
+      dependencies: { '@sentry/bundler-plugins': '1.0.0' },
+    });
+    assert.deepEqual(await checkRuntimeDependencies(directory), {
+      packages: 2,
+    });
+    await manifest(join(directory, 'node_modules/@sentry/bundler-plugins'), {
+      name: '@sentry/bundler-plugins',
+    });
+    await assert.rejects(
+      checkRuntimeDependencies(directory),
+      /excluded runtime tool is installed: @sentry\/bundler-plugins/,
+    );
+    await rm(join(directory, 'node_modules/@sentry/bundler-plugins'), {
+      recursive: true,
+    });
+    await manifest(sentry, {
+      name: '@sentry/node',
+      dependencies: { '@sentry/core': '1.0.0' },
+    });
+    await assert.rejects(
+      checkRuntimeDependencies(directory),
+      /unresolved required dependency: @sentry\/core/,
+    );
+  });
+});
+
 await test('a first-party runtime package cannot ship its source directory', async () => {
   await fixture(async (directory) => {
     await mkdir(join(directory, 'src'));
@@ -324,17 +355,10 @@ await test('the hook refuses an unreviewed Better Auth version or changed schema
 await test('the image recipe copies the hook before installation', async () => {
   const dockerfile = await readFile(join(root, 'Dockerfile'), 'utf8');
   const copy = dockerfile.indexOf('.pnpmfile.cjs ./');
-  const fetch = dockerfile.indexOf('RUN pnpm fetch');
-  const install = dockerfile.search(
-    /^RUN .*pnpm install --offline --frozen-lockfile/m,
-  );
-  assert.ok(copy > 0 && copy < fetch && fetch < install);
+  const install = dockerfile.search(/^RUN pnpm install --frozen-lockfile/m);
+  assert.ok(copy > 0 && copy < install);
   const deploy = dockerfile.indexOf(' deploy --prod ');
-  const check = dockerfile.indexOf(
-    'RUN node tools/runtime-dependencies.mjs /prod/server',
-  );
-  const notices = dockerfile.indexOf(
-    'node tools/distribution-notices.mjs /prod/server',
-  );
+  const check = dockerfile.indexOf('node tools/runtime-dependencies.mjs');
+  const notices = dockerfile.indexOf('node tools/distribution-notices.mjs');
   assert.ok(install < deploy && deploy < check && check < notices);
 });

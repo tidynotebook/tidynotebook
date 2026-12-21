@@ -11,6 +11,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - A task list request of the API or the MCP server with the sort `added-asc` or `added-desc` now gives the tasks by the date they were added. Before, each such request failed. ([PR 1101](https://github.com/tidynotebook/tidynotebook/pull/1101))
 
+### Operator changes
+
+- The container image is about 19 % smaller, 119 MB in place of 148 MB. An upgrade with the same Node release, base image and dependencies downloads about 17 MB in place of 62 MB. The image holds the Node program only, without npm. ([PR 1104](https://github.com/tidynotebook/tidynotebook/pull/1104))
+
 ## 0.38.40 - 2026-12-22
 
 ### Fixed

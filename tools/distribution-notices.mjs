@@ -10,7 +10,7 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readJson, record, root } from './workspace.mjs';
-import { prepareNativeSources } from './pagefind-sources.mjs';
+import { isRemovedDependency } from './runtime-dependencies.mjs';
 
 /** @param {unknown} value @returns {string} */
 function text(value) {
@@ -178,11 +178,12 @@ export async function dependencyNotices(entry) {
     }
     const required = record(manifest.dependencies);
     const optional = record(manifest.optionalDependencies);
-    for (const name of Object.keys({ ...required, ...optional }).sort()) {
-      const child = await installedPackage(name, directory);
+    for (const dependency of Object.keys({ ...required, ...optional }).sort()) {
+      if (isRemovedDependency(name, dependency)) continue;
+      const child = await installedPackage(dependency, directory);
       if (child === null) {
-        if (Object.hasOwn(required, name))
-          throw new Error(`The installed dependency ${name} is missing.`);
+        if (Object.hasOwn(required, dependency))
+          throw new Error(`The installed dependency ${dependency} is missing.`);
         continue;
       }
       await visit(child);
@@ -256,27 +257,17 @@ if (
     const pagefind = (await dependencyNotices(join(root, 'apps/docs'))).find(
       (pkg) => pkg.name === 'pagefind',
     );
-    const sourceManifest = await readJson(
-      join(root, 'tools/pagefind-sources.json'),
-    );
-    if (pagefind?.version !== sourceManifest.packageVersion)
+    if (pagefind?.version !== '1.6.0')
       throw new Error(
-        'The Pagefind source does not match the documentation build.',
+        'Update the Pagefind notices to the version of the documentation build.',
       );
-    await prepareNativeSources(
-      join(root, 'apps/docs/dist/site/licenses/pagefind-source'),
-      join(root, 'tools/pagefind-sources.json'),
-    );
     await writeFile(
       join(root, 'apps/docs/dist/site/licenses/PAGEFIND-SOURCE.txt'),
       [
         'The search WebAssembly crate notices are in borrowed-work/pagefind-wasm-notices.txt.',
-        'Its preferred source and build inputs are in pagefind-source/.',
-        'The manifest keeps source archive and crate SHA-256 hashes.',
-        'Unpack the Pagefind repository and the Snowball archive beside each other.',
-        'The Pagefind pagefind_web/Cargo.lock identifies the included crate sources.',
-        'The Pagefind pagefind_web/local_build.sh builds the search program.',
-        'The upstream release workflow names wasm-pack and Rust build inputs.',
+        'Pagefind source: https://github.com/Pagefind/pagefind/tree/v1.6.0/pagefind_web',
+        'Snowball source: https://github.com/snowballstem/snowball/tree/v3.0.0',
+        'borrowed-work/pagefind-wasm-inventory.json names the source address and SHA-256 hash of each crate.',
         'The generic and English release files identify rustc 1.101.0-nightly (f9ceb4a4d 2026-10-31).',
         'See borrowed-work/rust-runtime/ for the compiler standard library notices.',
         '',

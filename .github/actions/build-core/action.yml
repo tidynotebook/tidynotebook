@@ -19,7 +19,6 @@ runs:
         node-version-file: .node-version
         package-manager-cache: false
     - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-    - uses: ./.github/actions/cache-runtime # zizmor: ignore[self-repository]
     - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
       with:
         registry: ghcr.io
@@ -34,7 +33,7 @@ runs:
       run: |
         version="${GITHUB_REF_NAME#v}"
         metadata="$RUNNER_TEMP/core-image.json"
-        node tools/ci-cache.mjs native --platform "linux/$ARCH" \
+        docker buildx build --platform "linux/$ARCH" \
           --build-arg "SOURCE_COMMIT=$SOURCE_SHA" \
           --provenance=false --sbom=false \
           --output "type=image,name=ghcr.io/tidynotebook/tidynotebook,push-by-digest=true,name-canonical=true,push=true,oci-mediatypes=true" \

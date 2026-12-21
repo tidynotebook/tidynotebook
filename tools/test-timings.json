@@ -48,7 +48,6 @@
     "tools/dependency-security.test.mjs": 3.1,
     "tools/distribution-notices.test.mjs": 0.7,
     "tools/legacy-environment.test.mjs": 0.5,
-    "tools/pagefind-sources.test.mjs": 2.2,
     "tools/performance-samples.test.ts": 1.8,
     "tools/product-name.test.mjs": 0.7,
     "tools/publish-core.test.mjs": 0.9,

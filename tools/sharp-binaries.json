@@ -32,15 +32,5 @@
     "webp": "1.6.0",
     "xml2": "2.15.4",
     "zlib-ng": "2.3.3"
-  },
-  "binaries": {
-    "x64": {
-      "addonSha256": "17355ad40b4693e1a743b384211bb807309080d243fb59fd908fb92faab364ab",
-      "libvipsSha256": "b0c697d2c03b0da57649e2243be4b2a42c7f35a28c7fc97dfda94b22c26869cc"
-    },
-    "arm64": {
-      "addonSha256": "71d2104fca2e1609c198581d2844734edcd7d1ca3167302064e730ba6b78e9f9",
-      "libvipsSha256": "a2c94b954a2352bbd1dcb4c2b9e69d9d81bbcdf9ad0b2416778776135149298e"
-    }
   }
 }

@@ -25,9 +25,22 @@ function packageName(name) {
   return name;
 }
 
+/**
+ * Tells whether `overrides` of `pnpm-workspace.yaml` removes a dependency that
+ * the manifest of its package still names.
+ *
+ * @param {string} name
+ * @param {string} dependency
+ */
+export function isRemovedDependency(name, dependency) {
+  return name === '@sentry/node' && dependency === '@sentry/bundler-plugins';
+}
+
 /** @param {string} name */
 function excluded(name) {
   return (
+    name === '@sentry/bundler-plugins' ||
+    name === 'sentry' ||
     name === 'drizzle-kit' ||
     name === 'esbuild' ||
     name.startsWith('@esbuild/') ||
@@ -154,6 +167,7 @@ export async function checkRuntimeDependencies(entry) {
     ];
     for (const [type, entries] of groups) {
       for (const alias of Object.keys(object(entries))) {
+        if (isRemovedDependency(name, alias)) continue;
         const isOptional =
           type === 'peer'
             ? group(peers[alias]).optional === true
