@@ -5,14 +5,21 @@ All notable changes to this project are recorded here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 0.38.40 - 2026-12-22
 
 ### Fixed
 
+- A note that the server already saved no longer goes to **Needs attention** when the answer to its save is lost on the way. ([PR 1074](https://github.com/tidynotebook/tidynotebook/pull/1074))
+- A device no longer stops its saves when it sends a note that the server already holds. Before, the server answered each try with an error, and no later note of that device reached the server. ([PR 1085](https://github.com/tidynotebook/tidynotebook/pull/1085))
+- A browser tab that closes while it records the answer to several saves no longer sends the saved notes a second time. ([PR 1086](https://github.com/tidynotebook/tidynotebook/pull/1086))
 - The caret of an empty checklist, bullet or numbered item now stands where the text starts, and not on the edge of the checkbox. ([PR 1094](https://github.com/tidynotebook/tidynotebook/pull/1094))
 - In Chrome and other Chromium browsers, the text of a nested list item no longer stands under its checkbox or bullet. ([PR 1094](https://github.com/tidynotebook/tidynotebook/pull/1094))
 - With Sentry on, the stack of a server error now names the TypeScript file and line. Before, it named the compiled JavaScript file and line. ([PR 1095](https://github.com/tidynotebook/tidynotebook/pull/1095))
 - In Settings, the three-dot icon at the end of a row, such as a row of **Users**, now stands in the center of its hover surface. ([PR 1096](https://github.com/tidynotebook/tidynotebook/pull/1096))
+
+### Operator changes
+
+- The server does not start with the database password of local development when another computer can reach it. This password is public. Set a password of your own. ([PR 1080](https://github.com/tidynotebook/tidynotebook/pull/1080))
 
 ## 0.38.39 - 2026-12-18
 
