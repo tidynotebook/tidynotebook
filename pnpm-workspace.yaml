@@ -77,3 +77,7 @@ overrides:
   # Only the bundler entry points of @sentry/node import this package, and the
   # server uses none of them. It brings the Sentry CLI, oxc-parser and glob.
   '@sentry/node>@sentry/bundler-plugins': '-'
+  # PGlite is an optional peer of drizzle-orm, and only the tests of the
+  # storage server use it. The peer would give that package a second copy of
+  # drizzle-orm, and would put PGlite in the production installation.
+  'drizzle-orm>@electric-sql/pglite': '-'
