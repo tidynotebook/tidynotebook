@@ -1,0 +1,131 @@
+import { randomUUID } from 'node:crypto';
+import {
+  commitChangeset,
+  createFileChangeset,
+  updateFileChangeset,
+  workspaceText,
+  type Actor,
+  type Result,
+  type TaskWrite,
+  type TaskWriteResult,
+  type WorkspaceStore,
+} from '@tidynotebook/core';
+import type { TestDatabase } from './database.ts';
+
+const submission = () => ({
+  mutationId: randomUUID(),
+  deviceId: randomUUID(),
+  clientTime: new Date().toISOString(),
+});
+
+/** The value of a result that must hold one. */
+export function valueOf<T>(result: Result<T>): T {
+  if (!result.ok)
+    throw new Error(`The store answered ${JSON.stringify(result.error)}.`);
+  return result.value;
+}
+
+/** The refusal of a result, or undefined for a success. */
+export function refusalOf(result: Result<unknown>): string | undefined {
+  return result.ok ? undefined : result.error.code;
+}
+
+export type Note = {
+  readonly fileId: string;
+  readonly path: string;
+  readonly head: string;
+};
+
+/** The changeset of a new note, which a test can send more than one time. */
+export function newNote(workspaceId: string, path: string, text: string) {
+  return createFileChangeset({
+    workspaceId,
+    fileId: randomUUID(),
+    revisionId: randomUUID(),
+    path,
+    content: workspaceText(text, 1),
+    message: null,
+    ids: submission(),
+  });
+}
+
+export async function writeNote(
+  store: WorkspaceStore,
+  actor: Actor,
+  workspaceId: string,
+  path: string,
+  text: string,
+): Promise<Note> {
+  const input = newNote(workspaceId, path, text);
+  const saved = valueOf(
+    await commitChangeset(store, actor, input, input.mutationId),
+  );
+  const revision = saved.revisions[0];
+  if (revision === undefined) throw new Error('The save wrote no revision.');
+  return { fileId: revision.fileId, path, head: revision.revisionId };
+}
+
+/** Saves a change of one note. A change with no text moves it to the trash. */
+export function changeNote(
+  store: WorkspaceStore,
+  actor: Actor,
+  workspaceId: string,
+  note: Note,
+  change: { readonly text: string; readonly path?: string } | 'delete',
+) {
+  const input = updateFileChangeset({
+    workspaceId,
+    fileId: note.fileId,
+    revisionId: randomUUID(),
+    expectedHead: note.head,
+    path: (change === 'delete' ? undefined : change.path) ?? note.path,
+    content: workspaceText(change === 'delete' ? '' : change.text, 1),
+    deleted: change === 'delete',
+    message: null,
+    ids: submission(),
+  });
+  return commitChangeset(store, actor, input, input.mutationId);
+}
+
+export function writeTask(
+  store: WorkspaceStore,
+  actor: Actor,
+  workspaceId: string,
+  taskId: string,
+  command: TaskWrite,
+): Promise<Result<TaskWriteResult>> {
+  const mutationId = randomUUID();
+  return store.transact(actor, workspaceId, (tx) =>
+    tx.tasks().write({
+      taskId,
+      mutationId,
+      deviceId: randomUUID(),
+      digest: mutationId,
+      grantId: null,
+      command,
+    }),
+  );
+}
+
+/** The number of rows that each table holds for one workspace. */
+export async function rowsOf(
+  { admin }: TestDatabase,
+  workspaceId: string,
+): Promise<Record<string, number>> {
+  const { rows: tables } = await admin.query<{ name: string }>(
+    `select c.relname as name from pg_class c
+       join pg_attribute a on a.attrelid = c.oid and a.attname = 'workspace_id'
+      where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+        and not a.attisdropped
+      order by 1`,
+  );
+  const counts: Record<string, number> = {};
+  for (const { name } of tables) {
+    const { rows } = await admin.query<{ held: number }>(
+      `select count(*)::int as held from ${name} where workspace_id = $1`,
+      [workspaceId],
+    );
+    counts[name] = rows[0]?.held ?? 0;
+  }
+  return counts;
+}
