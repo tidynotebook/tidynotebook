@@ -1250,24 +1250,6 @@
       "size": 888
     },
     {
-      "rule": "complexity",
-      "file": "packages/storage-browser/src/local-store/drafts.ts",
-      "match": "async function",
-      "size": 27
-    },
-    {
-      "rule": "complexity",
-      "file": "packages/storage-browser/src/local-store/drafts.ts",
-      "match": "async function `readCachedNote`",
-      "size": 31
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-browser/src/local-store/drafts.ts",
-      "match": "function `createDraftsSlice`",
-      "size": 520
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/file-actions.ts",
       "match": "function",
@@ -1299,12 +1281,6 @@
     },
     {
       "rule": "max-lines-per-function",
-      "file": "packages/storage-browser/src/local-store/legacy-placement.ts",
-      "match": "function `createLegacyPlacement`",
-      "size": 611
-    },
-    {
-      "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/preferences.ts",
       "match": "function `createPreferencesSlice`",
       "size": 175
@@ -1326,12 +1302,6 @@
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "function `createQueueSlice`",
       "size": 483
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-browser/src/local-store/recovery.ts",
-      "match": "function `createRecoverySlice`",
-      "size": 606
     },
     {
       "rule": "complexity",

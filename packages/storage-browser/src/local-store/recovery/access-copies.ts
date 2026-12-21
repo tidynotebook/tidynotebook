@@ -1,0 +1,206 @@
+import { Dexie } from 'dexie';
+import { contentDigest } from '@tidynotebook/core';
+import { readDocumentText } from '@tidynotebook/note-document';
+import { LocalStorageError, type AccessRecoveryCopy } from '@tidynotebook/sync';
+import type { FileRow } from '../../database.ts';
+import {
+  validateAcceptedFile,
+  validateCheckpoint,
+  validateContent,
+  validateDocumentUpdate,
+  validateDraft,
+  validateRecovery,
+} from '../../migrations.ts';
+import { readDocumentRow } from '../documents.ts';
+import {
+  draftHoldsWork,
+  matchesPartition,
+  type LocalStoreContext,
+} from '../shared.ts';
+
+type AddCopy = (copy: AccessRecoveryCopy) => void;
+
+function matchesAcceptedText(
+  file: FileRow | null,
+  path: string,
+  text: string,
+): Promise<boolean> {
+  if (file?.acceptedPath !== path || file.acceptedHeadDigest === null)
+    return Promise.resolve(false);
+  // The cached document can include live text or other work beyond this head.
+  return Dexie.waitFor(contentDigest(text)).then(
+    (digest) => digest === file.acceptedHeadDigest,
+  );
+}
+
+/** The drafts whose text the server does not hold. */
+async function addDrafts(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  add: AddCopy,
+): Promise<void> {
+  const { serverOrigin, tables } = ctx;
+  for (const raw of await tables.drafts.toArray()) {
+    const draft = validateDraft(raw);
+    if (!matchesPartition(ctx, draft, accountId, workspaceId)) continue;
+    const stored = await tables.acceptedFiles.get([
+      serverOrigin,
+      accountId,
+      workspaceId,
+      draft.fileId,
+    ]);
+    const file = stored === undefined ? null : validateAcceptedFile(stored);
+    if (!(await draftHoldsWork(ctx, draft, file))) continue;
+    if (
+      !draft.deleted &&
+      (await matchesAcceptedText(file, draft.path, draft.text))
+    )
+      continue;
+    const document = await readDocumentRow(tables, {
+      serverOrigin,
+      accountId,
+      workspaceId,
+      fileId: draft.fileId,
+    });
+    const text =
+      document === null ? draft.text : readDocumentText(document.bytes);
+    add({ identity: draft.workingCopyId, path: draft.path, text });
+    if (text !== draft.text)
+      add({
+        identity: draft.workingCopyId,
+        path: draft.path,
+        text: draft.text,
+      });
+  }
+}
+
+/** The versions that the server has not accepted. */
+async function addCheckpoints(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  add: AddCopy,
+): Promise<void> {
+  const { serverOrigin, tables } = ctx;
+  for (const raw of await tables.checkpoints.toArray()) {
+    const checkpoint = validateCheckpoint(raw);
+    if (
+      !matchesPartition(ctx, checkpoint, accountId, workspaceId) ||
+      checkpoint.accepted ||
+      checkpoint.deleted
+    )
+      continue;
+    const stored = await tables.contents.get([
+      serverOrigin,
+      accountId,
+      workspaceId,
+      checkpoint.digest,
+    ]);
+    if (stored === undefined)
+      throw new LocalStorageError('corrupt', 'a pending copy has no content');
+    const content = validateContent(stored);
+    if (content.text !== null)
+      add({
+        identity: checkpoint.revisionId,
+        path: checkpoint.path,
+        text: content.text,
+      });
+  }
+}
+
+/** The texts of the recovery area. */
+async function addKeptTexts(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  add: AddCopy,
+): Promise<void> {
+  const { tables } = ctx;
+  for (const raw of await tables.recovery.toArray()) {
+    const copy = validateRecovery(raw);
+    if (matchesPartition(ctx, copy, accountId, workspaceId))
+      add({ identity: copy.recoveryId, path: copy.path, text: copy.text });
+  }
+}
+
+/** The unsent work of live documents. */
+async function addDocuments(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  add: AddCopy,
+): Promise<void> {
+  const { serverOrigin, tables } = ctx;
+  for (const raw of await tables.documentUpdates.toArray()) {
+    const work = validateDocumentUpdate(raw);
+    if (!matchesPartition(ctx, work, accountId, workspaceId)) continue;
+    const row = await readDocumentRow(tables, {
+      serverOrigin,
+      accountId,
+      workspaceId,
+      fileId: work.fileId,
+    });
+    const file = await tables.acceptedFiles.get([
+      serverOrigin,
+      accountId,
+      workspaceId,
+      work.fileId,
+    ]);
+    if (row === null || file === undefined) continue;
+    const accepted = validateAcceptedFile(file);
+    const text = readDocumentText(row.bytes);
+    if (!(await matchesAcceptedText(accepted, accepted.path, text)))
+      add({ identity: work.fileId, path: accepted.path, text });
+  }
+}
+
+/** The task changes that the server has not accepted. */
+async function addTaskChanges(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  add: AddCopy,
+): Promise<void> {
+  const { serverOrigin, tables } = ctx;
+  for (const row of await tables.taskQueue
+    .where('[serverOrigin+accountId+workspaceId]')
+    .equals([serverOrigin, accountId, workspaceId])
+    .toArray()) {
+    if (row.accepted) continue;
+    const title =
+      row.command.operation === 'createTask'
+        ? row.command.body.title
+        : 'Task change';
+    add({
+      identity: row.mutationId,
+      path: title,
+      text: JSON.stringify(row.command, null, 2),
+    });
+  }
+}
+
+/**
+ * Every text of one partition that the server does not hold, once each. The
+ * caller opens the transaction.
+ */
+export async function accessCopies(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+): Promise<AccessRecoveryCopy[]> {
+  const copies: AccessRecoveryCopy[] = [];
+  const noted = new Set<string>();
+  const add = (copy: AccessRecoveryCopy): void => {
+    const key = JSON.stringify([copy.path, copy.text]);
+    if (noted.has(key)) return;
+    noted.add(key);
+    copies.push(copy);
+  };
+  await addDrafts(ctx, accountId, workspaceId, add);
+  await addCheckpoints(ctx, accountId, workspaceId, add);
+  await addKeptTexts(ctx, accountId, workspaceId, add);
+  await addDocuments(ctx, accountId, workspaceId, add);
+  await addTaskChanges(ctx, accountId, workspaceId, add);
+  return copies;
+}
