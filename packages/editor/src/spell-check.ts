@@ -29,7 +29,7 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from '@codemirror/view';
-import type { PreviewRange } from './live-preview.ts';
+import type { PreviewRange } from './live-preview/canvas.ts';
 import { inlineMathNode, mathBlockNode } from './math-syntax.ts';
 
 /**
