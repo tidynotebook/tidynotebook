@@ -1502,36 +1502,6 @@
       "size": 600
     },
     {
-      "rule": "max-lines",
-      "file": "packages/storage-server/src/identity-store.ts",
-      "match": "File",
-      "size": 2035
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-server/src/identity-store.ts",
-      "match": "function `accountTransaction`",
-      "size": 332
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-server/src/identity-store.ts",
-      "match": "function `installationTransaction`",
-      "size": 203
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-server/src/identity-store.ts",
-      "match": "function `openIdentityStore`",
-      "size": 1591
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-server/src/identity-store.ts",
-      "match": "function `operatorTransaction`",
-      "size": 181
-    },
-    {
       "rule": "complexity",
       "file": "packages/storage-server/src/object-store/file-store.ts",
       "match": "async function `completeUpload`",
