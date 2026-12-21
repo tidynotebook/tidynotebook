@@ -7,9 +7,9 @@
  * resolve rule reads the record on every call. This run only removes the dead
  * row.
  *
- * The hourly `runCleanup` of `app.ts` calls it beside the sync run and the
- * attachment run, so this deployment gains no second scheduler and no timer of
- * its own, which is the acceptance of plan 007 item 29.
+ * The hourly run of `composition/maintenance.ts` calls it beside the sync run
+ * and the attachment run, so this deployment gains no second scheduler and no
+ * timer of its own, which is the acceptance of plan 007 item 29.
  *
  * The cutoff is the instant of the run. A record that stopped one moment ago
  * is already dead, so nothing waits: `packages/storage-server` deletes by the

@@ -204,7 +204,7 @@ export type ServerConfig = {
    *
    * An empty list trusts nothing, so the client address is the peer address
    * of the socket. `apps/server/src/trusted-proxies.ts` builds the list and
-   * `apps/server/src/app.ts` gives it to Fastify. See
+   * `apps/server/src/plugins/instance.ts` gives it to Fastify. See
    * [decision 0043](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0043-one-decider-of-the-client-address.md).
    */
   readonly trustedProxies: readonly string[];
@@ -245,7 +245,7 @@ export type ServerConfig = {
      * The Node HTTP server owns it, and it cannot hold one value per route.
      * It must therefore cover the largest declared body of any route, which
      * is the attachment upload, at a modest rate over a slow link. The two
-     * bounds that stay tight are the header bound of `app.ts` and
+     * bounds that stay tight are the header bound of `plugins/instance.ts` and
      * `uploadIdleTimeoutMs` below.
      */
     readonly requestTimeoutMs: number;

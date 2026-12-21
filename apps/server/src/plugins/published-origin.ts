@@ -11,8 +11,8 @@
  * a temporary redirect, because a browser keeps a permanent one forever and
  * an operator can move the published origin later.
  *
- * `app.ts` runs these rules in one request hook. They are pure, so a unit
- * test states every case.
+ * `request-gates.ts` runs these rules in one request hook. They are pure, so
+ * a unit test states every case.
  */
 import type { ServedOriginRole } from '../served-origins.ts';
 import {

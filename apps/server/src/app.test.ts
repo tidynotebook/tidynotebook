@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { closeOpened, hostName, requestId } from './app.ts';
+import { closeOpened } from './app.ts';
+import { hostName } from './plugins/host.ts';
+import { requestId } from './plugins/instance.ts';
 
 await test('a host name drops its port and its case', () => {
   assert.equal(hostName('Notes.Example:8443'), 'notes.example');

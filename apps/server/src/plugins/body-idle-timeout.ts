@@ -15,7 +15,7 @@
  * The bound interacts with two other numbers, and both relations are held
  * elsewhere:
  *
- * - `requestTimeout` of `app.ts` is the total receive bound of the Node HTTP
+ * - `requestTimeout` of `instance.ts` is the total receive bound of the Node HTTP
  *   server, and it applies to every request. It must stay longer than this
  *   bound, or the total bound always fires first and answers with the bare
  *   `408` of the framework instead of a problem body. `config.ts` refuses a

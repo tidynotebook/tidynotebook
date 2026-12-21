@@ -229,7 +229,7 @@ const policyPath = /^\/[A-Za-z0-9._/-]+$/;
  * each code block with no copy action.
  *
  * @param host the `Host` header of the request, which the host allowlist of
- *   `app.ts` already accepted.
+ *   `request-gates.ts` already accepted.
  * @param frames whether the note holds a diagram, which needs the frame.
  */
 export function publishedScriptContentPolicy(

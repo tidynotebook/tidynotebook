@@ -1,8 +1,8 @@
 /**
  * The cleanup of the object store (record 0192).
  *
- * The hourly run of `app.ts` scans a page of archive intakes and drains the
- * archive outbox. Once a day it removes other staged objects and scratch
+ * The hourly run of `composition/maintenance.ts` scans a page of archive
+ * intakes and drains the archive outbox. Once a day it removes other staged objects and scratch
  * files older than one day, including files left by interrupted requests.
  */
 import { addAbortListener } from 'node:events';
