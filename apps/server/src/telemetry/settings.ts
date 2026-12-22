@@ -1,10 +1,19 @@
 /**
  * The settings of the optional Sentry adapter.
  *
- * This module imports nothing, because the adapter reads it before any other
- * module of the server loads. The configuration reads it too, so a wrong
- * value refuses the start in the same words in both places.
+ * This module loads no HTTP and no database module, because the adapter reads
+ * it before the rest of the server, and the SDK must start before those. The
+ * configuration reads it too, so a wrong value refuses the start in the same
+ * words in both places.
  */
+import {
+  isEnvironmentName,
+  isSampleRate,
+  readDsn,
+  SentrySettingsError,
+} from '@tidynotebook/logging/sentry';
+
+export { SentrySettingsError };
 
 /** The settings of the adapter, when the operator set a DSN. */
 export type SentrySettings = {
@@ -32,35 +41,8 @@ export type BrowserErrorSettings = {
 /** The share of request traces that the adapter keeps by default. */
 export const defaultTracesSampleRate = 0.05;
 
-/** One refused setting, in the words of the configuration errors. */
-export class SentrySettingsError extends Error {
-  readonly issues: readonly string[];
-
-  constructor(issues: readonly string[]) {
-    super(issues.join('\n'));
-    this.issues = issues;
-    this.name = 'SentrySettingsError';
-  }
-}
-
 function set(value: string | undefined): value is string {
   return value !== undefined && value !== '';
-}
-
-function readDsn(value: string): string | null {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' &&
-      url.username !== '' &&
-      url.password === '' &&
-      /^\/\d+$/.test(url.pathname) &&
-      url.search === '' &&
-      url.hash === ''
-      ? url.href
-      : null;
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -95,7 +77,7 @@ export function readSentrySettings(
   const sampleRate = set(rate) ? Number(rate) : defaultTracesSampleRate;
   // Compose passes an unset variable as an empty value, so an empty rate is
   // the default rate.
-  if (set(rate) && !/^(0(\.\d{1,4})?|1(\.0{1,4})?)$/.test(rate))
+  if (set(rate) && !isSampleRate(rate))
     issues.push(
       'TIDYNOTEBOOK_SENTRY_TRACES_SAMPLE_RATE: name a number from 0 to 1, such as 0.05.',
     );
@@ -114,7 +96,7 @@ function dsnIssue(variable: string): string {
 }
 
 function readEnvironmentName(name: string | undefined): string | null {
-  return set(name) && !/^[a-z0-9][a-z0-9-]{0,31}$/.test(name)
+  return set(name) && !isEnvironmentName(name)
     ? 'TIDYNOTEBOOK_SENTRY_ENVIRONMENT: use up to 32 lowercase letters, digits and hyphens.'
     : null;
 }
