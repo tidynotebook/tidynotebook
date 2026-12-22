@@ -42,6 +42,7 @@ import remarkMath from 'remark-math';
 import remarkParse from 'remark-parse';
 import { unified, type Processor } from 'unified';
 import { remarkLinearLiteralLinks } from './autolink-literals.ts';
+import { codeSpanExtension } from './code-span.ts';
 import {
   assertAuthorHtmlDepth,
   assertBlockMarks,
@@ -78,20 +79,25 @@ export function createMarkdownProcessor() {
       // many texts costs its size and not its square (record 0185).
       .use(remarkLinearLiteralLinks)
       .use(remarkMath, { singleDollarTextMath })
-      .use(remarkMathParens)
+      .use(remarkTextConstructs)
   );
 }
 
 /**
- * Adds the `\(...\)` pair and the one dollar of inline math to the parser.
+ * Adds the `\(...\)` pair, the one dollar of inline math and the code span of
+ * this package to the parser.
  *
  * It runs after remark-math, so the mdast handlers of remark-math are already
  * installed and they read the tokens these constructs write.
  */
-function remarkMathParens(this: Processor): undefined {
+function remarkTextConstructs(this: Processor): undefined {
   const data = this.data();
   const extensions = data.micromarkExtensions ?? [];
-  extensions.push(mathTextParensExtension, mathTextDollarExtension);
+  extensions.push(
+    mathTextParensExtension,
+    mathTextDollarExtension,
+    codeSpanExtension,
+  );
   data.micromarkExtensions = extensions;
 }
 
@@ -148,7 +154,6 @@ const inlineConstructs = [
   'autolink',
   'characterEscape',
   'characterReference',
-  'codeText',
   'hardBreakEscape',
   'htmlText',
   'labelEnd',
@@ -161,6 +166,8 @@ const inlineConstructs = [
   'protocolAutolink',
   'strikethrough',
   'wwwAutolink',
+  // The code span of this package.
+  'codeSpan',
   // Math, with the two constructs of this package.
   'mathText',
   'mathTextDollar',

@@ -52,11 +52,8 @@ patchedDependencies:
   better-auth@1.7.31: patches/better-auth@1.7.31.patch
   mermaid@12.4.1: patches/mermaid@12.4.1.patch
   '@lezer/markdown@1.8.3': patches/@lezer__markdown@1.8.3.patch
-  mdast-util-from-markdown@2.0.3: patches/mdast-util-from-markdown@2.0.3.patch
-  mdast-util-to-hast@13.2.1: patches/mdast-util-to-hast@13.2.1.patch
-  micromark-core-commonmark@2.0.3: patches/micromark-core-commonmark@2.0.3.patch
-  micromark@4.0.2: patches/micromark@4.0.2.patch
   y-codemirror.next@0.3.6: patches/y-codemirror.next@0.3.6.patch
+  micromark@4.0.3: patches/micromark@4.0.3.patch
 # These parent packages pin affected releases. Keep the fixes within the
 # same major line. The dependency security tests exercise both refusals.
 # Remove each override when its parent selects a fixed release on its own.
