@@ -54,11 +54,11 @@ import type {
 } from 'hast';
 import { highlightCode } from '@lezer/highlight';
 import { raw } from 'hast-util-raw';
-import type { Code, Nodes, Root as MdastRoot } from 'mdast';
+import type { Code, Nodes, PhrasingContent, Root as MdastRoot } from 'mdast';
 import rehypeSanitize from 'rehype-sanitize';
 import rehypeStringify from 'rehype-stringify';
 import remarkRehype from 'remark-rehype';
-import { visit } from 'unist-util-visit';
+import { SKIP, visit } from 'unist-util-visit';
 import { alertMarkerLength, alertTitle, alertToneOf } from './alerts.ts';
 import {
   codeBlockLabel,
@@ -840,9 +840,37 @@ function checkSanitizedUrls() {
   };
 }
 
+/** The nodes with each link replaced by its label. */
+function withoutLinks(nodes: readonly PhrasingContent[]): PhrasingContent[] {
+  return nodes.flatMap((node): PhrasingContent[] => {
+    if (!('children' in node)) return [node];
+    const children = withoutLinks(node.children);
+    return node.type === 'link' || node.type === 'linkReference'
+      ? children
+      : [{ ...node, children }];
+  });
+}
+
+/**
+ * Keeps one link where a label holds an address, as in `[<a>](b)`.
+ *
+ * CommonMark nests the two links. A browser cannot, so it closes the outer
+ * link and opens the address. The editor opens the target of the outer link.
+ */
+function keepOuterLinks() {
+  return (tree: MdastRoot): undefined => {
+    visit(tree, (node) => {
+      if (node.type !== 'link' && node.type !== 'linkReference') return true;
+      node.children = withoutLinks(node.children);
+      return SKIP;
+    });
+  };
+}
+
 function buildRenderProcessor(options: RenderMarkdownOptions = {}) {
   return createMarkdownProcessor()
     .use(showLineBreaks)
+    .use(keepOuterLinks)
     .use(remarkRehype, {
       // The HTML of the author stays as raw nodes here, and `keepAuthorHtml`
       // parses it and keeps the safe set of record 0157 right after.
