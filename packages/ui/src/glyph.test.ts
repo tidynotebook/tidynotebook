@@ -1,7 +1,7 @@
 /**
  * The glyphs that plain DOM draws stay on the grid of the icon set.
  *
- * `tools/source-text.test.mjs` holds each glyph to the icon of the same name
+ * `tools/checks/source-text.test.mjs` holds each glyph to the icon of the same name
  * in `./icons.tsx`, which a test of this package cannot read.
  */
 import assert from 'node:assert/strict';

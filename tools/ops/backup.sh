@@ -15,7 +15,7 @@ KEY_FILE=""
 INSTALLATION_ID_FILE=""
 POSTGRES_CONTAINER=""
 OBJECT_STORE_CONFIG_FILE=""
-OBJECTS_TOOL="$(cd "$(dirname "$0")/.." && pwd)/backup-objects.mjs"
+OBJECTS_TOOL="$(cd "$(dirname "$0")" && pwd)/backup-objects.mjs"
 
 usage() {
   printf '%s\n' \

@@ -55,7 +55,7 @@ import {
 // decision 0044. Background Sync is never used; the foreground tab drives
 // sync.
 //
-// After the build, `tools/precompress-assets.mjs` writes a `.br` and a `.gz`
+// After the build, `tools/release/precompress-assets.mjs` writes a `.br` and a `.gz`
 // neighbour for every compressible emitted file. The Fastify static handler
 // serves the one that the browser accepts, so nothing is compressed per
 // request. A `.map` file is left uncompressed: no shipped file names it.

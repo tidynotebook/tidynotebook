@@ -205,7 +205,7 @@ export function Card<T extends ElementType = 'div'>({
  * no plane of its own.
  *
  * The caller passes the icon at 20 px, the one size an icon takes outside a
- * control, and the `icon-size` rule of `tools/check-design-rules.mjs` refuses
+ * control, and the `icon-size` rule of `tools/checks/check-design-rules.mjs` refuses
  * any other size.
  *
  * The title is a heading and not a paragraph that looks like one. An empty

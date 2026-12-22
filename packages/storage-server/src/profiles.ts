@@ -125,7 +125,7 @@ export async function readMigrationSecret(
  *
  * They are in a public repository, so they protect nothing. The deploy
  * profile refuses each one, and the server accepts them only on an
- * installation that no other computer can reach. `tools/dev/role.sql` holds
+ * installation that no other computer can reach. `tools/local/dev/role.sql` holds
  * the first one again, because psql reads that file alone.
  */
 export const developmentPasswords = {

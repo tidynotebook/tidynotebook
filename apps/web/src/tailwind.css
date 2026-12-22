@@ -44,7 +44,7 @@
  * Decision 0061 sets the whole product in Geist and its code in Geist Mono.
  * This stylesheet is the one file that may declare a face, and no module names
  * a family: the editor adapter reads `--font-sans` and `--font-mono` like
- * every other value, and `tools/check-design-rules.mjs` refuses a family name
+ * every other value, and `tools/checks/check-design-rules.mjs` refuses a family name
  * anywhere else.
  *
  * Each file is the variable weight axis from 100 to 900, so one file carries

@@ -48,7 +48,7 @@ export type StoredGrant = {
  * is required. Only `verifyActor` creates the marker, and only the identity
  * adapter calls it after it has checked a session. The package
  * entry point does not export the symbol, so no other package can build an
- * actor by hand. `tools/actor-brand/fixture.ts` proves the compile-time part
+ * actor by hand. `tools/checks/actor-brand/fixture.ts` proves the compile-time part
  * of this rule.
  */
 export const verifiedActorMark: unique symbol = Symbol(

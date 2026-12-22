@@ -5,7 +5,7 @@ RUN npm install -g --ignore-scripts pnpm@12.29.0
 WORKDIR /app
 
 # Copy every workspace manifest that the context keeps, so the frozen install
-# compares each one with the lockfile. tools/check-versions.mjs holds the list.
+# compares each one with the lockfile. tools/checks/check-versions.mjs holds the list.
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json .node-version .npmrc ./
 COPY patches ./patches
 COPY packages/api-client/package.json ./packages/api-client/
@@ -49,9 +49,9 @@ RUN --network=none pnpm build
 RUN --network=none set -e; \
     server=/prod/packages/app/server; \
     pnpm --filter @tidynotebook/server deploy --prod --offline --ignore-scripts --config.minimumReleaseAge=0 "$server"; \
-    node tools/runtime-dependencies.mjs "$server"; \
-    node tools/distribution-notices.mjs "$server" /prod/licenses; \
-    node tools/distribution-notices.mjs /usr/local/lib/node_modules/npm /prod/licenses/base-npm; \
+    node tools/release/runtime-dependencies.mjs "$server"; \
+    node tools/release/distribution-notices.mjs "$server" /prod/licenses; \
+    node tools/release/distribution-notices.mjs /usr/local/lib/node_modules/npm /prod/licenses/base-npm; \
     cd "$server"; \
     find . -type f \( -name '*.ts' -o -name '*.[cm]ts' -o -name '*.tsx' -o -name '*.d.ts.map' \) -delete; \
     find node_modules -type f \( -name '*.map' -o -iname '*.md' \) \
@@ -83,7 +83,7 @@ COPY --link --chown=10001:10001 --from=builder /prod/application /app/server
 COPY --link --chown=10001:10001 --from=builder /app/apps/web/dist/web /app/web/dist/web
 COPY --link --chown=10001:10001 --from=builder /app/apps/web/dist/debug-ids.json /app/web/dist/debug-ids.json
 COPY --link --from=builder /prod/licenses /app/licenses
-COPY --link tools/sharp-binaries.json /app/licenses/sharp-binaries.json
+COPY --link tools/release/sharp-binaries.json /app/licenses/sharp-binaries.json
 COPY --link --from=builder /app/LICENSE /app/LICENSE
 
 # The entry point, its commands and the readiness health check.
@@ -95,7 +95,7 @@ RUN --mount=type=bind,from=debian,source=/var/lib/dpkg,target=/tmp/base-dpkg \
     format='${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' && \
     dpkg-query --admindir=/tmp/base-dpkg -W -f="$format" > /app/licenses/debian-base.tsv && \
     dpkg-query -W -f="$format" > /app/licenses/debian-runtime.tsv && \
-    node /tmp/tools/image-sources.mjs /app/licenses "$SOURCE_COMMIT"
+    node /tmp/tools/release/image-sources.mjs /app/licenses "$SOURCE_COMMIT"
 
 USER tidynotebook:tidynotebook
 

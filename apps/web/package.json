@@ -13,8 +13,8 @@
   },
   "scripts": {
     "typecheck": "tsc -b tsconfig.build.json && tsc -p tsconfig.json",
-    "build": "tsc -b tsconfig.build.json && vite build && node ../../tools/precompress-assets.mjs dist/web",
-    "test:unit": "node ../../tools/run-tests.mjs unit ."
+    "build": "tsc -b tsconfig.build.json && vite build && node ../../tools/release/precompress-assets.mjs dist/web",
+    "test:unit": "node ../../tools/ci/run-tests.mjs unit ."
   },
   "dependencies": {
     "@tidynotebook/api-client": "workspace:*",

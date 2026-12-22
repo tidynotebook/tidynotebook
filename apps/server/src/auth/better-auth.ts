@@ -3,7 +3,7 @@
  *
  * The files of `protocol/` translate between Fastify and the Web standard
  * `Request` and `Response` that Better Auth's handler uses. This file is
- * listed in the exact protocol-file exemption of `tools/check-boundaries.mjs`,
+ * listed in the exact protocol-file exemption of `tools/checks/check-boundaries.mjs`,
  * because a maintained protocol library owns its own transport shapes. Every
  * other rule, including package direction and deep imports, still applies
  * here.

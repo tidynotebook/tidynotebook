@@ -20,9 +20,9 @@ progress.md
 AGENTS.md
 tools/performance
 # The tests of the tools do not ship, and some read the docs site.
-tools/*.test.mjs
+tools/**/*.test.mjs
 # Connector tooling runs only in the source checkout.
 integrations
-tools/connector-package.mjs
+tools/release/connector-package.mjs
 
 .local-app

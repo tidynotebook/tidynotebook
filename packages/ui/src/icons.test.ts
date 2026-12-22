@@ -1,12 +1,12 @@
 /**
  * The one grid of the icon set.
  *
- * Node loads no `.tsx` file, and `tools/check-boundaries.mjs` allows a test
+ * Node loads no `.tsx` file, and `tools/checks/check-boundaries.mjs` allows a test
  * of a browser package no Node built in module but the test runner, so this
  * file cannot read `./icons.tsx` at all. It proves the facts instead: the
  * grid, the two sizes and the shared attributes that one frame in `icons.tsx`
  * spreads. Every icon reads them, and the `icon-attribute` rule of
- * `tools/check-design-rules.mjs` refuses an element anywhere in the product
+ * `tools/checks/check-design-rules.mjs` refuses an element anywhere in the product
  * that writes a viewport, a stroke or a line end of its own, which is what
  * makes reading them the only way an icon can be drawn.
  *

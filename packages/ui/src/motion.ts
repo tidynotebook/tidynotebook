@@ -9,7 +9,7 @@
  * `apps/web/src/tailwind.css`.
  *
  * Every name carries `motion-safe`, so the preference of the person is held
- * by the scale and never by the caller. `tools/check-design-rules.mjs`
+ * by the scale and never by the caller. `tools/checks/check-design-rules.mjs`
  * refuses a transition, a duration, and an easing utility everywhere else.
  *
  * See

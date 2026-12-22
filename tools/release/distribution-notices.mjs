@@ -1,0 +1,280 @@
+/** Build notices from the installed production dependency graph. */
+import {
+  cp,
+  mkdir,
+  readdir,
+  readFile,
+  realpath,
+  writeFile,
+} from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readJson, record, root } from '../workspace.mjs';
+import { isRemovedDependency } from './runtime-dependencies.mjs';
+
+/** @param {unknown} value @returns {string} */
+function text(value) {
+  return typeof value === 'string' ? value : '';
+}
+
+/** @param {string} name @param {string} from */
+async function installedPackage(name, from) {
+  for (let directory = from; ; directory = dirname(directory)) {
+    try {
+      return await realpath(join(directory, 'node_modules', name));
+    } catch (error) {
+      if (record(error).code !== 'ENOENT') throw error;
+    }
+    if (directory === dirname(directory)) return null;
+  }
+}
+
+/** @param {Record<string, unknown>} manifest */
+function licenseOf(manifest) {
+  const declared = text(manifest.license);
+  if (declared !== '') return declared;
+  const licenses = manifest.licenses;
+  if (Array.isArray(licenses))
+    return licenses.map((item) => text(record(item).type)).join(' OR ');
+  throw new Error(`No license is declared for ${text(manifest.name)}.`);
+}
+
+/** @param {Record<string, unknown>} manifest */
+function sourceOf(manifest) {
+  const repository = manifest.repository;
+  return (
+    typeof repository === 'string' ? repository : text(record(repository).url)
+  )
+    .replace(/^git\+/, '')
+    .replace(/^git:\/\//, 'https://')
+    .replace(/\.git(?:#.*)?$/, '');
+}
+
+/** @param {string} directory @returns {Promise<string[]>} */
+async function filesBelow(directory) {
+  const entries = await readdir(directory, { withFileTypes: true });
+  return (
+    await Promise.all(
+      entries.map(async (entry) => {
+        const file = join(directory, entry.name);
+        return entry.isDirectory()
+          ? filesBelow(file)
+          : entry.isFile()
+            ? [file]
+            : [];
+      }),
+    )
+  ).flat();
+}
+
+/**
+ * A complete graph can contain unused modules. It is a conservative input
+ * inventory, not a claim that every dependency appears in a bundle.
+ * @param {string} entry
+ */
+export async function dependencyNotices(entry) {
+  /** @type {Set<string>} */
+  const seen = new Set();
+  /** @type {{name: string, version: string, license: string, source: string, notices: {file: string, text: string}[]}[]} */
+  const packages = [];
+  /** @param {string} directory */
+  async function visit(directory) {
+    directory = await realpath(directory);
+    if (seen.has(directory)) return;
+    seen.add(directory);
+    const manifest = await readJson(join(directory, 'package.json'));
+    const name = text(manifest.name);
+    if (!name.startsWith('@tidynotebook/')) {
+      // Record 0219: ELK is installed by Mermaid but is absent from output.
+      if (name === 'elkjs') return;
+      const named = (await readdir(directory, { withFileTypes: true })).filter(
+        (file) =>
+          /^(?:license|licence|copying|notice|copyright)(?:[.-]|$)/i.test(
+            file.name,
+          ),
+      );
+      const files = (
+        await Promise.all(
+          named.map(async (file) =>
+            file.isDirectory()
+              ? (await filesBelow(join(directory, file.name))).map((path) =>
+                  path.slice(directory.length + 1),
+                )
+              : file.isFile()
+                ? [file.name]
+                : [],
+          ),
+        )
+      )
+        .flat()
+        .sort();
+      const notices = await Promise.all(
+        files.map(async (file) => ({
+          file,
+          text: await readFile(join(directory, file), 'utf8'),
+        })),
+      );
+      for (const file of ['README.md', 'Readme.md', 'readme.md']) {
+        try {
+          const readme = await readFile(join(directory, file), 'utf8');
+          const match = /^(?:#{1,3} )?licen[cs]e[^\n]*\n(?:[=-]+\n)?/im.exec(
+            readme,
+          );
+          if (match)
+            notices.push({
+              file: `${file} license section`,
+              text: readme.slice(match.index),
+            });
+          break;
+        } catch (error) {
+          if (record(error).code !== 'ENOENT') throw error;
+        }
+      }
+      const fallbacks = await readJson(
+        join(root, 'tools/release/third-party/fallbacks.json'),
+      );
+      const fallback = record(fallbacks[name]);
+      const fallbackFile = text(fallback.file);
+      const completeReadme = notices.some(
+        (notice) =>
+          /Copyright/i.test(notice.text) &&
+          /Permission is hereby granted/.test(notice.text),
+      );
+      if (files.length === 0 && !completeReadme && fallbackFile !== '') {
+        if (
+          text(fallback.license) !== licenseOf(manifest) ||
+          text(fallback.repository) !== sourceOf(manifest)
+        )
+          throw new Error(
+            `The reviewed notice does not match ${name}@${text(manifest.version)}.`,
+          );
+        const notice = await readFile(
+          join(root, 'tools/release/third-party', fallbackFile),
+          'utf8',
+        );
+        if (notice.trim() === '')
+          throw new Error(`The reviewed notice is empty for ${name}.`);
+        notices.push({ file: 'upstream license', text: notice });
+      } else if (files.length === 0 && !completeReadme)
+        throw new Error(`No complete notice is available for ${name}.`);
+      // Khroma omits the SPDX field but its package carries its full MIT text.
+      const license =
+        name === 'khroma' &&
+        files.some((file) => file.toLowerCase() === 'license')
+          ? 'MIT'
+          : licenseOf(manifest);
+      if (notices.length === 0)
+        throw new Error(`No notice is available for ${name}.`);
+      packages.push({
+        name,
+        version: text(manifest.version),
+        license,
+        source: sourceOf(manifest),
+        notices,
+      });
+    }
+    const required = record(manifest.dependencies);
+    const optional = record(manifest.optionalDependencies);
+    for (const dependency of Object.keys({ ...required, ...optional }).sort()) {
+      if (isRemovedDependency(name, dependency)) continue;
+      const child = await installedPackage(dependency, directory);
+      if (child === null) {
+        if (Object.hasOwn(required, dependency))
+          throw new Error(`The installed dependency ${dependency} is missing.`);
+        continue;
+      }
+      await visit(child);
+    }
+  }
+  await visit(resolve(entry));
+  return packages.sort((a, b) =>
+    `${a.name}@${a.version}`.localeCompare(`${b.name}@${b.version}`, 'en'),
+  );
+}
+
+/** @param {string} entry @param {string} output @param {string} [scope] */
+export async function writeNotices(entry, output, scope = 'server image') {
+  await mkdir(output, { recursive: true });
+  const packages = await dependencyNotices(entry);
+  await writeFile(
+    join(output, 'inventory.json'),
+    JSON.stringify(
+      {
+        scope:
+          'Installed production input graph. Unused dependencies can appear. ELK is excluded from distributed assets.',
+        packages,
+      },
+      null,
+      2,
+    ) + '\n',
+  );
+  await cp(join(root, 'LICENSE'), join(output, 'LICENSE'));
+  await cp(
+    join(root, 'packages/ui/THIRD_PARTY_LICENSES.md'),
+    join(output, 'palettes-and-fonts.txt'),
+  );
+  await cp(
+    join(root, 'tools/release/third-party'),
+    join(output, 'borrowed-work'),
+    {
+      recursive: true,
+    },
+  );
+  const notices = packages
+    .map(
+      (pkg) =>
+        `${pkg.name}@${pkg.version}\nLicense: ${pkg.license}\nSource: ${pkg.source}\n\n${pkg.notices.map((notice) => `${notice.file}\n${notice.text}`).join('\n\n')}`,
+    )
+    .join('\n\n========================================\n\n');
+  await writeFile(join(output, 'THIRD-PARTY-NOTICES.txt'), notices + '\n');
+  await writeFile(
+    join(output, 'SOURCE.txt'),
+    `Scope: ${scope}.\nFirst-party source and build inputs are under AGPL-3.0-only.\nSource repository: https://github.com/tidynotebook/tidynotebook\nPublic releases identify the exact source commit in the release manifest.\n`,
+  );
+}
+
+if (
+  process.argv[1] !== undefined &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  const [entry, output] = process.argv.slice(2);
+  if (entry === undefined) {
+    await writeNotices(
+      join(root, 'apps/web'),
+      join(root, 'apps/web/dist/web/licenses'),
+      'web app',
+    );
+    try {
+      await realpath(join(root, 'apps/docs/dist/site'));
+    } catch (error) {
+      if (record(error).code !== 'ENOENT') throw error;
+      process.exit(0);
+    }
+    await writeNotices(
+      join(root, 'apps/docs'),
+      join(root, 'apps/docs/dist/site/licenses'),
+      'documentation site',
+    );
+    const pagefind = (await dependencyNotices(join(root, 'apps/docs'))).find(
+      (pkg) => pkg.name === 'pagefind',
+    );
+    if (pagefind?.version !== '1.6.0')
+      throw new Error(
+        'Update the Pagefind notices to the version of the documentation build.',
+      );
+    await writeFile(
+      join(root, 'apps/docs/dist/site/licenses/PAGEFIND-SOURCE.txt'),
+      [
+        'The search WebAssembly crate notices are in borrowed-work/pagefind-wasm-notices.txt.',
+        'Pagefind source: https://github.com/Pagefind/pagefind/tree/v1.6.0/pagefind_web',
+        'Snowball source: https://github.com/snowballstem/snowball/tree/v3.0.0',
+        'borrowed-work/pagefind-wasm-inventory.json names the source address and SHA-256 hash of each crate.',
+        'The generic and English release files identify rustc 1.101.0-nightly (f9ceb4a4d 2026-10-31).',
+        'See borrowed-work/rust-runtime/ for the compiler standard library notices.',
+        '',
+      ].join('\n'),
+    );
+  } else if (output !== undefined)
+    await writeNotices(resolve(entry), resolve(output));
+  else throw new Error('Give both the package and the notice folder.');
+}

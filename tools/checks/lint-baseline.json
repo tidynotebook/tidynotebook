@@ -1,0 +1,1476 @@
+{
+  "comment": "Baseline of the rules in tools/checks/lint-baseline.oxlintrc.json. This list only shrinks: node tools/checks/check-lint-baseline.mjs --prune removes a corrected entry and lowers the size of a smaller one.",
+  "entries": [
+    {
+      "rule": "complexity",
+      "file": "apps/server/src/analytics/config.ts",
+      "match": "function `readAnalyticsConfig`",
+      "size": 26
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/analytics/recorder.ts",
+      "match": "function `createAnalyticsRecorder`",
+      "size": 284
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/auth/actor.ts",
+      "match": "function `createIdentityAdapter`",
+      "size": 183
+    },
+    {
+      "rule": "max-lines",
+      "file": "apps/server/src/auth/better-auth.ts",
+      "match": "File",
+      "size": 988
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/auth/better-auth.ts",
+      "match": "function `buildAuth`",
+      "size": 273
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/auth/setup.ts",
+      "match": "function `createSetupHandlers`",
+      "size": 264
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/server/src/config.ts",
+      "match": "function `loadServerConfig`",
+      "size": 55
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/server/src/config.ts",
+      "match": "function `readAccounts`",
+      "size": 29
+    },
+    {
+      "rule": "max-lines",
+      "file": "apps/server/src/config.ts",
+      "match": "File",
+      "size": 1437
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/config.ts",
+      "match": "function `loadServerConfig`",
+      "size": 269
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/server/src/mcp/incremental-tools.ts",
+      "match": "async function",
+      "size": 27
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/mcp/incremental-tools.ts",
+      "match": "async function",
+      "size": 160
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/mcp/incremental-tools.ts",
+      "match": "function `incrementalTool`",
+      "size": 227
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/mcp/note-batches.ts",
+      "match": "async function",
+      "size": 195
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/mcp/note-batches.ts",
+      "match": "function `withNoteBatch`",
+      "size": 255
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/server/src/mcp/read-tools.ts",
+      "match": "async function `readNotePage`",
+      "size": 33
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/server/src/mcp/read-tools.ts",
+      "match": "function `readSearchPosition`",
+      "size": 27
+    },
+    {
+      "rule": "max-lines",
+      "file": "apps/server/src/mcp/read-tools.ts",
+      "match": "File",
+      "size": 803
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/mcp/task-tools.ts",
+      "match": "function `taskWriteTool`",
+      "size": 161
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/notices/gateway.ts",
+      "match": "function `createNoticeGateway`",
+      "size": 462
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/notices/live-cluster.ts",
+      "match": "function `createLiveCluster`",
+      "size": 402
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/server/src/notices/live-relay.ts",
+      "match": "function `receivePiece`",
+      "size": 29
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/notices/live-relay.ts",
+      "match": "function `openLiveRelay`",
+      "size": 216
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/server/src/notifications/settings.ts",
+      "match": "function `readNotificationSettings`",
+      "size": 28
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/server/src/plugins/problem.ts",
+      "match": "function `classifyError`",
+      "size": 53
+    },
+    {
+      "rule": "max-lines",
+      "file": "apps/server/src/plugins/problem.ts",
+      "match": "File",
+      "size": 1067
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/plugins/problem.ts",
+      "match": "function `classifyError`",
+      "size": 337
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/server/src/plugins/register.ts",
+      "match": "function `registerOperations`",
+      "size": 27
+    },
+    {
+      "rule": "max-lines",
+      "file": "apps/server/src/plugins/register.ts",
+      "match": "File",
+      "size": 908
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/plugins/register.ts",
+      "match": "function `registerOperations`",
+      "size": 258
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/routes/accounts.ts",
+      "match": "function `createAccountHandlers`",
+      "size": 272
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/routes/administration.ts",
+      "match": "function `createAdministrationHandlers`",
+      "size": 398
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/routes/archive-jobs.ts",
+      "match": "async function `reserve`",
+      "size": 163
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/routes/archive-jobs.ts",
+      "match": "function `coordinatedArchiveJobs`",
+      "size": 221
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/routes/attachments.ts",
+      "match": "async function `uploadAttachment`",
+      "size": 208
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/routes/attachments.ts",
+      "match": "function `createAttachmentHandlers`",
+      "size": 375
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/routes/collaboration.ts",
+      "match": "function `createCollaborationHandlers`",
+      "size": 344
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/routes/export.ts",
+      "match": "function `createExportHandlers`",
+      "size": 395
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/routes/files.ts",
+      "match": "function `createFileHandlers`",
+      "size": 375
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/server/src/routes/handlers.ts",
+      "match": "function `createHandlers`",
+      "size": 43
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/routes/handlers.ts",
+      "match": "function `createHandlers`",
+      "size": 175
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/routes/history.ts",
+      "match": "function `createHistoryHandlers`",
+      "size": 166
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/routes/notification-channels.ts",
+      "match": "function `createNotificationChannelHandlers`",
+      "size": 229
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/routes/operator.ts",
+      "match": "function `createOperatorHandlers`",
+      "size": 197
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/routes/published.ts",
+      "match": "function `createPublishedHandlers`",
+      "size": 258
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/routes/sync.ts",
+      "match": "function `createSyncHandlers`",
+      "size": 174
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/server/src/routes/tasks.ts",
+      "match": "function `createTaskHandlers`",
+      "size": 173
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/server/src/routes/unzip.ts",
+      "match": "async function `readArchiveDirectory`",
+      "size": 30
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/app.tsx",
+      "match": "function `AppProviders`",
+      "size": 166
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/app/workspace-loader.ts",
+      "match": "async function `load`",
+      "size": 32
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/app/workspace-loader.ts",
+      "match": "function",
+      "size": 163
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/app/workspace-loader.ts",
+      "match": "function `useWorkspaceLoader`",
+      "size": 270
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/app/workspace-sync.ts",
+      "match": "function",
+      "size": 162
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/app/workspace-sync.ts",
+      "match": "function `useWorkspaceSync`",
+      "size": 241
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/diagram/frame.ts",
+      "match": "function `createDiagramFrame`",
+      "size": 163
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "function `SettingsModal`",
+      "size": 79
+    },
+    {
+      "rule": "exhaustive-deps",
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has a complex expression in the dependency array."
+    },
+    {
+      "rule": "exhaustive-deps",
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: account.accountPortal"
+    },
+    {
+      "rule": "exhaustive-deps",
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: account.installationRole"
+    },
+    {
+      "rule": "exhaustive-deps",
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: account.mcpAuthorization"
+    },
+    {
+      "rule": "exhaustive-deps",
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: accountId"
+    },
+    {
+      "rule": "exhaustive-deps",
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: activeAction"
+    },
+    {
+      "rule": "exhaustive-deps",
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: onChoose"
+    },
+    {
+      "rule": "exhaustive-deps",
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: onClose"
+    },
+    {
+      "rule": "exhaustive-deps",
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: value"
+    },
+    {
+      "rule": "exhaustive-deps",
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: workspaceId"
+    },
+    {
+      "rule": "max-lines",
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "File",
+      "size": 1403
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "function `ProfileSettings`",
+      "size": 196
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "function `SessionsSettings`",
+      "size": 189
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/account-settings.tsx",
+      "match": "function `SettingsModal`",
+      "size": 771
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/accounts/accounts.tsx",
+      "match": "function `LoginPage`",
+      "size": 42
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/accounts.tsx",
+      "match": "function `LoginPage`",
+      "size": 310
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/accounts/administration.tsx",
+      "match": "function `AccountsPage`",
+      "size": 35
+    },
+    {
+      "rule": "max-lines",
+      "file": "apps/web/src/features/accounts/administration.tsx",
+      "match": "File",
+      "size": 1144
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/administration.tsx",
+      "match": "function `AccountsPage`",
+      "size": 617
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/administration.tsx",
+      "match": "function `ControlsDialog`",
+      "size": 161
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/api-keys.tsx",
+      "match": "function `ApiKeySettings`",
+      "size": 161
+    },
+    {
+      "rule": "exhaustive-deps",
+      "file": "apps/web/src/features/accounts/installation-settings.tsx",
+      "match": "React Hook useEffect has a missing dependency: 'mail'"
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/installation-settings.tsx",
+      "match": "function `LegalDocumentEditor`",
+      "size": 241
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/installation-settings.tsx",
+      "match": "function `MailSettingsForm`",
+      "size": 267
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/invitation.tsx",
+      "match": "function `AcceptForm`",
+      "size": 169
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/join-workspace.tsx",
+      "match": "function `JoinWorkspacePage`",
+      "size": 248
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/accounts/notification-settings.tsx",
+      "match": "function `NotificationSettings`",
+      "size": 29
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/notification-settings.tsx",
+      "match": "function `NotificationSettings`",
+      "size": 341
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/password-reset.tsx",
+      "match": "function `ResetPasswordPage`",
+      "size": 162
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/accounts/service-channel-settings.tsx",
+      "match": "async function `submit`",
+      "size": 30
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/service-channel-settings.tsx",
+      "match": "function `ServiceChannelSettings`",
+      "size": 283
+    },
+    {
+      "rule": "exhaustive-deps",
+      "file": "apps/web/src/features/accounts/settings-action.tsx",
+      "match": "React Hook useLayoutEffect has a missing dependency: 'title'"
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/sign-up.tsx",
+      "match": "function `SignUpForm`",
+      "size": 166
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/theme-settings.tsx",
+      "match": "function `ThemeSettings`",
+      "size": 302
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/accounts/workspace-members.tsx",
+      "match": "function `InvitePeople`",
+      "size": 34
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/accounts/workspace-members.tsx",
+      "match": "function `WorkspaceMembers`",
+      "size": 47
+    },
+    {
+      "rule": "max-lines",
+      "file": "apps/web/src/features/accounts/workspace-members.tsx",
+      "match": "File",
+      "size": 949
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/workspace-members.tsx",
+      "match": "function `InvitePeople`",
+      "size": 226
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/accounts/workspace-members.tsx",
+      "match": "function `WorkspaceMembers`",
+      "size": 476
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/attention/attention.tsx",
+      "match": "function `AttentionRoute`",
+      "size": 205
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/daily-notes/calendar.tsx",
+      "match": "function `SidebarCalendar`",
+      "size": 167
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/daily-notes/daily-notes.tsx",
+      "match": "function `DailyNotesProvider`",
+      "size": 173
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/daily-notes/daily-template-picker.tsx",
+      "match": "function `TemplateSelection`",
+      "size": 29
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/daily-notes/daily-template-picker.tsx",
+      "match": "function `TemplateSelection`",
+      "size": 268
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/editor/format-toolbar.tsx",
+      "match": "function `FormatToolbar`",
+      "size": 159
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/editor/image-viewer.tsx",
+      "match": "function `ImageViewerBody`",
+      "size": 37
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/editor/image-viewer.tsx",
+      "match": "function `ImageViewerBody`",
+      "size": 512
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/editor/note-loader.tsx",
+      "match": "async function `load`",
+      "size": 55
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/editor/note-loader.tsx",
+      "match": "function `NoteEditorLoader`",
+      "size": 27
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/editor/note-loader.tsx",
+      "match": "function `NoteEditorLoader`",
+      "size": 494
+    },
+    {
+      "rule": "exhaustive-deps",
+      "file": "apps/web/src/features/editor/note-word-count.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: revision"
+    },
+    {
+      "rule": "exhaustive-deps",
+      "file": "apps/web/src/features/editor/outline.tsx",
+      "match": "React Hook useMemo has unnecessary dependency: revision"
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/editor/stale-draft-recovery.tsx",
+      "match": "function `StaleDraftRecovery`",
+      "size": 193
+    },
+    {
+      "rule": "exhaustive-deps",
+      "file": "apps/web/src/features/editor/use-live-note.ts",
+      "match": "React Hook useEffect has missing dependencies: 'account.name', and 'account'"
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/editor/use-live-note.ts",
+      "match": "function",
+      "size": 249
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/editor/use-live-note.ts",
+      "match": "function `useLiveNote`",
+      "size": 292
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/folders/folder-tree-view.tsx",
+      "match": "function `FolderTreeView`",
+      "size": 29
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/folders/folder-tree-view.tsx",
+      "match": "function `FolderTreeView`",
+      "size": 462
+    },
+    {
+      "rule": "max-lines",
+      "file": "apps/web/src/features/history/history.tsx",
+      "match": "File",
+      "size": 934
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/history/history.tsx",
+      "match": "function `HistoryDetail`",
+      "size": 524
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/history/history.tsx",
+      "match": "function `RevisionPanel`",
+      "size": 154
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/oauth/consent-view.tsx",
+      "match": "function `OAuthConsentView`",
+      "size": 152
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/publishing/publish-dialog.tsx",
+      "match": "function `PublishDialog`",
+      "size": 213
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/publishing/published-links.tsx",
+      "match": "function `PublishedLinksList`",
+      "size": 190
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/tasks/deadline.tsx",
+      "match": "function `DeadlineForm`",
+      "size": 49
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/tasks/deadline.tsx",
+      "match": "function `DeadlineForm`",
+      "size": 192
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/tasks/details.tsx",
+      "match": "function `TaskDetails`",
+      "size": 31
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/tasks/details.tsx",
+      "match": "function `TaskDetails`",
+      "size": 258
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/tasks/editor.tsx",
+      "match": "function `TaskEditor`",
+      "size": 144
+    },
+    {
+      "rule": "exhaustive-deps",
+      "file": "apps/web/src/features/tasks/editor.tsx",
+      "match": "React Hook useEffect contains a call to setState. Without a list of dependencies, this can lead to an infinite chain of updates."
+    },
+    {
+      "rule": "max-lines",
+      "file": "apps/web/src/features/tasks/editor.tsx",
+      "match": "File",
+      "size": 869
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/tasks/editor.tsx",
+      "match": "function `TaskEditor`",
+      "size": 639
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/tasks/pending-commands.ts",
+      "match": "function `applyPendingTasks`",
+      "size": 31
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/tasks/reminders.tsx",
+      "match": "function `AddReminder`",
+      "size": 29
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/tasks/reminders.tsx",
+      "match": "function `AddReminder`",
+      "size": 187
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/tasks/repeat-fields.tsx",
+      "match": "function `RepeatFields`",
+      "size": 245
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/tasks/source.tsx",
+      "match": "function `TaskSource`",
+      "size": 192
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/tasks/task-list-row.tsx",
+      "match": "function `TaskListRow`",
+      "size": 166
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/features/trash/trash-page.tsx",
+      "match": "function `TrashList`",
+      "size": 30
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/features/trash/trash-page.tsx",
+      "match": "function `TrashList`",
+      "size": 446
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/lib/cached-account.ts",
+      "match": "function `readCachedAccount`",
+      "size": 26
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/lib/tree-keys.ts",
+      "match": "function `treeKeyIntent`",
+      "size": 41
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/lib/tree-navigation.ts",
+      "match": "function `treeKeyAction`",
+      "size": 35
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/pwa/notices.ts",
+      "match": "function `startTabNotices`",
+      "size": 226
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/pwa/push-message.ts",
+      "match": "async function `showPushMessage`",
+      "size": 30
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/pwa/push.ts",
+      "match": "async function `updatePushChannel`",
+      "size": 30
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/pwa/task-notifications.tsx",
+      "match": "function `TaskNotifications`",
+      "size": 152
+    },
+    {
+      "rule": "complexity",
+      "file": "apps/web/src/shell/command-palette.tsx",
+      "match": "function `PaletteDialog`",
+      "size": 48
+    },
+    {
+      "rule": "max-lines",
+      "file": "apps/web/src/shell/command-palette.tsx",
+      "match": "File",
+      "size": 825
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/shell/command-palette.tsx",
+      "match": "function `PaletteDialog`",
+      "size": 396
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/shell/content-row-window.ts",
+      "match": "function `useContentRowWindow`",
+      "size": 173
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/shell/files.tsx",
+      "match": "function `FilesProvider`",
+      "size": 184
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/shell/workspace-dialogs.tsx",
+      "match": "function `EditWorkspaceDialog`",
+      "size": 202
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "apps/web/src/shell/workspaces.tsx",
+      "match": "function `WorkspaceSwitcher`",
+      "size": 197
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/api-client/src/ingest.ts",
+      "match": "function `createIngestTransport`",
+      "size": 167
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/core/src/dates/format.ts",
+      "match": "function `parseDate`",
+      "size": 27
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/core/src/files/documents.ts",
+      "match": "async function `acceptDocumentWork`",
+      "size": 27
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/core/src/identity/administration.ts",
+      "match": "async function",
+      "size": 44
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/core/src/identity/controls.ts",
+      "match": "function `applyControlsChange`",
+      "size": 34
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/core/src/identity/uuid.ts",
+      "match": "function `generateUUID`",
+      "size": 41
+    },
+    {
+      "rule": "max-lines",
+      "file": "packages/core/src/index.ts",
+      "match": "File",
+      "size": 931
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/core/src/tasks/commands.ts",
+      "match": "function `applyEdit`",
+      "size": 50
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/core/src/tasks/parse/parse.ts",
+      "match": "function `parseTaskInput`",
+      "size": 43
+    },
+    {
+      "rule": "max-lines",
+      "file": "packages/editor/src/editor-theme.ts",
+      "match": "File",
+      "size": 862
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/editor/src/editor-theme.ts",
+      "match": "function `noteSurfaceStyle`",
+      "size": 606
+    },
+    {
+      "rule": "max-lines",
+      "file": "packages/editor/src/keymaps.ts",
+      "match": "File",
+      "size": 1106
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/editor/src/search-panel.ts",
+      "match": "constructor `constructor`",
+      "size": 193
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/editor/src/table-controls.ts",
+      "match": "function `read`",
+      "size": 37
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/editor/src/table-controls.ts",
+      "match": "private method `pressedPlaces`",
+      "size": 28
+    },
+    {
+      "rule": "max-lines",
+      "file": "packages/editor/src/table-controls.ts",
+      "match": "File",
+      "size": 816
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/editor/src/table-grid.ts",
+      "match": "function `caretPlace`",
+      "size": 31
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/editor/src/table-grid.ts",
+      "match": "function `tableEditFilter`",
+      "size": 42
+    },
+    {
+      "rule": "max-lines",
+      "file": "packages/editor/src/table-grid.ts",
+      "match": "File",
+      "size": 2079
+    },
+    {
+      "rule": "max-lines",
+      "file": "packages/editor/src/widgets.ts",
+      "match": "File",
+      "size": 888
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/file-actions.ts",
+      "match": "function",
+      "size": 172
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/file-actions.ts",
+      "match": "function",
+      "size": 163
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/file-actions.ts",
+      "match": "function `createFileActionsSlice`",
+      "size": 381
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/files.ts",
+      "match": "function `createFilesSlice`",
+      "size": 366
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/index.ts",
+      "match": "async function `openLocalStore`",
+      "size": 196
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/preferences.ts",
+      "match": "function `createPreferencesSlice`",
+      "size": 175
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/storage-browser/src/local-store/queue.ts",
+      "match": "async function",
+      "size": 37
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/queue.ts",
+      "match": "async function",
+      "size": 169
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/queue.ts",
+      "match": "function `createQueueSlice`",
+      "size": 483
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
+      "match": "async function",
+      "size": 56
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
+      "match": "async function",
+      "size": 287
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
+      "match": "async function `activateSnapshot`",
+      "size": 341
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
+      "match": "function",
+      "size": 311
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
+      "match": "function `createSnapshotDownload`",
+      "size": 365
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/snapshot.ts",
+      "match": "async function `applyRemoteChanges`",
+      "size": 206
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/snapshot.ts",
+      "match": "function",
+      "size": 158
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/snapshot.ts",
+      "match": "function `createSnapshotSlice`",
+      "size": 370
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/tasks.ts",
+      "match": "function `createTaskQueue`",
+      "size": 351
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/storage-browser/src/local-store/versions.ts",
+      "match": "async function",
+      "size": 47
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/versions.ts",
+      "match": "async function",
+      "size": 266
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/versions.ts",
+      "match": "async function",
+      "size": 218
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/versions.ts",
+      "match": "function",
+      "size": 232
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/versions.ts",
+      "match": "function `createVersionsSlice`",
+      "size": 454
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-server/src/collaboration-store.ts",
+      "match": "function `collaborationTransaction`",
+      "size": 209
+    },
+    {
+      "rule": "max-lines",
+      "file": "packages/storage-server/src/schema.ts",
+      "match": "File",
+      "size": 1951
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-server/src/task-archive.ts",
+      "match": "async function `openTaskArchive`",
+      "size": 192
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-server/src/workspace-store/archive-imports.ts",
+      "match": "function `archiveImportRepository`",
+      "size": 185
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-server/src/workspace-store/history-repository.ts",
+      "match": "function `historyRepository`",
+      "size": 349
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-server/src/workspace-store/index.ts",
+      "match": "function `openWorkspaceStore`",
+      "size": 210
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-server/src/workspace-store/notes-repository.ts",
+      "match": "function `notesRepository`",
+      "size": 183
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/storage-server/src/workspace-store/portable-links.ts",
+      "match": "async function `expandMovedReferences`",
+      "size": 26
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-server/src/workspace-store/portable-links.ts",
+      "match": "async function `expandMovedReferences`",
+      "size": 158
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-server/src/workspace-store/publications-owner.ts",
+      "match": "function `publicationsOwnerRepository`",
+      "size": 161
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
+      "match": "async function `writeChangeset`",
+      "size": 44
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
+      "match": "async function `writeChangeset`",
+      "size": 403
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
+      "match": "function `syncRepository`",
+      "size": 175
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/storage-server/src/workspace-store/task-writes.ts",
+      "match": "async function `nextChange`",
+      "size": 48
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-server/src/workspace-store/task-writes.ts",
+      "match": "async function `nextChange`",
+      "size": 184
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-server/src/workspace-store/trash-repository.ts",
+      "match": "function `trashRepository`",
+      "size": 216
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/sync/src/engine.ts",
+      "match": "async function `loop`",
+      "size": 56
+    },
+    {
+      "rule": "max-lines",
+      "file": "packages/sync/src/engine.ts",
+      "match": "File",
+      "size": 845
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/sync/src/engine.ts",
+      "match": "async function `loop`",
+      "size": 214
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/sync/src/engine.ts",
+      "match": "function `createOperations`",
+      "size": 238
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/sync/src/engine.ts",
+      "match": "function `createSyncEngine`",
+      "size": 395
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/sync/src/notice-coordinator.ts",
+      "match": "function `createNoticeCoordinator`",
+      "size": 196
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/sync/src/snapshot.ts",
+      "match": "async function `fullSnapshot`",
+      "size": 162
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/ui/src/control-classes.ts",
+      "match": "function `buttonClassName`",
+      "size": 31
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/ui/src/control-classes.ts",
+      "match": "function `rowClassName`",
+      "size": 26
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/ui/src/controls.tsx",
+      "match": "function `Button`",
+      "size": 33
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/ui/src/controls.tsx",
+      "match": "function `TextField`",
+      "size": 29
+    },
+    {
+      "rule": "max-lines",
+      "file": "packages/ui/src/controls.tsx",
+      "match": "File",
+      "size": 835
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/ui/src/controls.tsx",
+      "match": "function `Button`",
+      "size": 154
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/ui/src/dialog.tsx",
+      "match": "function",
+      "size": 39
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/ui/src/dialog.tsx",
+      "match": "function `Dialog`",
+      "size": 48
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/ui/src/dialog.tsx",
+      "match": "function `Dialog`",
+      "size": 324
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/ui/src/field-popover.tsx",
+      "match": "function `FieldPopover`",
+      "size": 174
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/ui/src/layout.tsx",
+      "match": "function `ListRow`",
+      "size": 78
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/ui/src/layout.tsx",
+      "match": "function `ListRow`",
+      "size": 225
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/ui/src/menu-sheet.tsx",
+      "match": "function `MenuSheet`",
+      "size": 193
+    },
+    {
+      "rule": "complexity",
+      "file": "packages/ui/src/menu.tsx",
+      "match": "function `Menu`",
+      "size": 43
+    },
+    {
+      "rule": "exhaustive-deps",
+      "file": "packages/ui/src/menu.tsx",
+      "match": "React hook useEffect depends on `back`, which changes every render"
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/ui/src/menu.tsx",
+      "match": "function `MenuList`",
+      "size": 346
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/ui/src/menu.tsx",
+      "match": "function `Menu`",
+      "size": 209
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/ui/src/phone-sheet-drag.ts",
+      "match": "function `followPhoneSheetDrag`",
+      "size": 192
+    },
+    {
+      "rule": "complexity",
+      "file": "tools/checks/check-boundaries.mjs",
+      "match": "function",
+      "size": 84
+    },
+    {
+      "rule": "complexity",
+      "file": "tools/checks/check-boundaries.mjs",
+      "match": "function `checkImport`",
+      "size": 82
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "tools/checks/check-boundaries.mjs",
+      "match": "function",
+      "size": 173
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "tools/checks/check-boundaries.mjs",
+      "match": "function `checkImport`",
+      "size": 169
+    },
+    {
+      "rule": "complexity",
+      "file": "tools/checks/check-design-rules.mjs",
+      "match": "function",
+      "size": 62
+    },
+    {
+      "rule": "complexity",
+      "file": "tools/checks/check-design-rules.mjs",
+      "match": "function `spacingNode`",
+      "size": 30
+    },
+    {
+      "rule": "max-lines",
+      "file": "tools/checks/check-design-rules.mjs",
+      "match": "File",
+      "size": 1057
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "tools/checks/check-design-rules.mjs",
+      "match": "function `scanFile`",
+      "size": 188
+    },
+    {
+      "rule": "complexity",
+      "file": "tools/checks/check-mcp-contract.mjs",
+      "match": "function `checkSchema`",
+      "size": 35
+    },
+    {
+      "rule": "complexity",
+      "file": "tools/checks/check-versions.mjs",
+      "match": "function `parseCatalogs`",
+      "size": 27
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "tools/performance/catch-up.ts",
+      "match": "async function `run`",
+      "size": 265
+    },
+    {
+      "rule": "complexity",
+      "file": "tools/local/proof.mjs",
+      "match": "function `missingEvidence`",
+      "size": 31
+    },
+    {
+      "rule": "complexity",
+      "file": "tools/local/proof.mjs",
+      "match": "function `readProof`",
+      "size": 32
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "tools/sdk-codegen/src/auth-contract.ts",
+      "match": "function `authContractSchemas`",
+      "size": 280
+    }
+  ]
+}

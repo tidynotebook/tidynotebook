@@ -2,7 +2,7 @@
  * The parts of the glyphs that plain DOM draws, as data.
  *
  * `./glyph.ts` draws them. They are the parts of the icon of the same name in
- * `./icons.tsx`, and `tools/source-text.test.mjs` reads that file as text and
+ * `./icons.tsx`, and `tools/checks/source-text.test.mjs` reads that file as text and
  * holds each glyph to its icon, so a glyph of a plain DOM control is the glyph
  * of the same action everywhere else.
  */

@@ -6,7 +6,7 @@
  * account. A move to Trash is not one of them, and it is named Move to Trash
  * from `note-menu.ts` (issue 245). Both words draw the glyph of a bin, so the
  * glyph reaches a screen only through these two modules, and the
- * `trash-label` rule of `tools/check-design-rules.mjs` refuses a Delete word
+ * `trash-label` rule of `tools/checks/check-design-rules.mjs` refuses a Delete word
  * and the glyph anywhere else.
  */
 import type { ActionIconName } from './palette-items.ts';

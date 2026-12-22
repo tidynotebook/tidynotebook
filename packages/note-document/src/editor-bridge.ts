@@ -3,7 +3,7 @@
  *
  * The CodeMirror binding needs the live Yjs text and an undo manager, so this
  * entry returns Yjs types, and only `packages/editor` may import it
- * (`tools/check-boundaries.mjs`). The entry loads no CodeMirror code.
+ * (`tools/checks/check-boundaries.mjs`). The entry loads no CodeMirror code.
  *
  * The undo manager tracks no origin of its own. The binding adds the origin
  * of its local input, so remote work and repair never enter local undo.

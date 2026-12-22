@@ -40,4 +40,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
-        run: node tools/release-compose.mjs upload "$TAG"
+        run: node tools/release/release-compose.mjs upload "$TAG"

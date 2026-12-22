@@ -1,7 +1,7 @@
 /**
  * The motion scale is one module.
  *
- * `tools/check-design-rules.mjs` refuses a transition, a duration, and an
+ * `tools/checks/check-design-rules.mjs` refuses a transition, a duration, and an
  * easing utility outside `motion.ts`, so these names are the whole motion
  * vocabulary of the product. This test holds the two rules a reader cannot
  * see from one name alone: every name answers the reduced motion preference,
