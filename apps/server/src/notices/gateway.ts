@@ -1,4 +1,4 @@
-import type { LiveConnection, LiveRooms } from './live-rooms.ts';
+import type { LiveConnection, LiveRooms } from './live-rooms/state.ts';
 import { liveBounds } from './live-bounds.ts';
 /**
  * The sync notice gateway of one server process (records 0124, 0125, 0129).

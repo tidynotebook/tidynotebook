@@ -1,0 +1,115 @@
+import type { AwarenessEntry } from '@tidynotebook/storage-server';
+import type { CollaborationStore, Role } from '@tidynotebook/core';
+
+type Out = Record<string, unknown>;
+export type LiveConnection = {
+  readonly accountId: string;
+  readonly sessionId: string;
+  readonly name: string;
+  readonly emit: (message: Out) => void;
+};
+export type LiveNote = {
+  readonly workspaceId: string;
+  readonly fileId: string;
+  readonly epoch: number;
+  readonly clientId: number;
+  readonly roomId: string;
+};
+export type Peer = LiveNote & {
+  readonly connection: LiveConnection;
+  readonly room: Room;
+  role: Role;
+  readonly colorSlot: number;
+  sequence: number;
+  awareness: AwarenessEntry | null;
+  consentKey: string;
+};
+export type Room = {
+  readonly key: string;
+  readonly members: Set<Peer>;
+  document: Uint8Array;
+  head: string | null;
+  refreshing: boolean;
+  retryHeadAfter: number;
+  work: Promise<void>;
+};
+
+type Watch = { generation: number; workspaceIds: Set<string> };
+export type OpenNotePresence = {
+  workspaceId: string;
+  fileId: string;
+  accountId: string;
+  colorSlot?: number;
+};
+export type LiveRooms = {
+  readonly handle: (
+    connection: LiveConnection,
+    kind: string,
+    message: Readonly<Record<string, unknown>>,
+  ) => Promise<void>;
+  readonly remove: (connection: LiveConnection) => void;
+  readonly recheck: (connection: LiveConnection) => Promise<void>;
+  readonly reset: () => void;
+  readonly hasRoom?: (key: string) => boolean;
+  readonly refreshWorkspace?: (workspaceId: string) => void;
+  readonly refreshPresence?: (workspaceId: string) => Promise<void>;
+};
+
+export type LiveRoomsInput = {
+  readonly store: CollaborationStore;
+  readonly onRoomEmpty?: (key: string) => void;
+  readonly remotePresence?: () => readonly OpenNotePresence[];
+  /** The legal documents that are current now. A peer that was admitted
+   * under other documents stops at its next message. */
+  readonly consentKey?: () => string;
+  readonly noticeAccess: (
+    sessionId: string,
+    accountId: string,
+  ) => Promise<readonly string[] | null>;
+};
+
+/** The rooms, peers and presence watches of one server process. */
+export type LiveState = {
+  readonly input: LiveRoomsInput;
+  readonly rooms: Map<string, Room>;
+  readonly peers: Map<LiveConnection, Map<string, Peer>>;
+  readonly watches: Map<LiveConnection, Watch>;
+  /** The bytes of the documents of all rooms. */
+  memory: number;
+};
+
+export function noteOf(
+  value: Readonly<Record<string, unknown>>,
+): LiveNote | null {
+  const { workspaceId, fileId, epoch, clientId, roomId } = value;
+  return typeof workspaceId === 'string' &&
+    typeof fileId === 'string' &&
+    typeof epoch === 'number' &&
+    typeof clientId === 'number' &&
+    typeof roomId === 'string'
+    ? { workspaceId, fileId, epoch, clientId, roomId }
+    : null;
+}
+
+export function roomKey(note: LiveNote): string {
+  return `${note.workspaceId}:${note.fileId}:${note.epoch}`;
+}
+
+export function canWrite(peer: Peer): boolean {
+  return peer.role !== 'viewer';
+}
+
+export function stop(
+  connection: LiveConnection,
+  roomId: string,
+  reason: string,
+): void {
+  connection.emit({ kind: 'noteStopped', roomId, reason });
+}
+
+/** Runs one step after the earlier steps of the room. */
+export function serial(room: Room, run: () => Promise<void>): Promise<void> {
+  const next = room.work.then(run);
+  room.work = next.catch(() => {});
+  return next;
+}

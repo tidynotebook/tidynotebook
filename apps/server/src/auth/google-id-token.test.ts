@@ -25,11 +25,11 @@ import {
   lockedAccountOperations,
 } from '@tidynotebook/core';
 import {
-  authProblemCode,
   googleSocialProviders,
   identityDatabaseHooks,
   providerAccountOptions,
 } from './better-auth.ts';
+import { authProblemCode } from './protocol/answers.ts';
 import type { GoogleConfig } from './google.ts';
 import { providerSignIn } from './provider-sign-in.ts';
 import { registrationKey } from './registration.ts';

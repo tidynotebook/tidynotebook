@@ -7,11 +7,13 @@ import {
   boundedOAuthFetch,
   oauthRoutes,
   oauthMetadataPath,
+} from './better-auth.ts';
+import {
+  oauthRequestCredential,
   oauthRevocationAuthenticationRequest,
   oauthRevocationAuthenticationSucceeded,
   publicOAuthRegistrationRequest,
-  oauthRequestCredential,
-} from './better-auth.ts';
+} from './protocol/oauth-requests.ts';
 
 await test('the upstream type adapter changes only authorize OpenAPI parameters', () => {
   const original = oauthProvider({
