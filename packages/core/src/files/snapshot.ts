@@ -158,7 +158,7 @@ export async function startSnapshot(
     actor,
     workspaceId,
     async (tx) => {
-      const role = await tx.role(actor.accountId);
+      const role = await tx.role();
       if (role === null) return fail('forbidden');
       const permitted = authorize(actor, workspaceId, role, 'read');
       if (!permitted.ok) return fail('forbidden');
@@ -199,7 +199,7 @@ export async function getSnapshotPage(
     actor,
     workspaceId,
     async (tx) => {
-      const role = await tx.role(actor.accountId);
+      const role = await tx.role();
       if (role === null) return fail('forbidden');
       const permitted = authorize(actor, workspaceId, role, 'read');
       if (!permitted.ok) return fail('forbidden');
@@ -267,7 +267,7 @@ export async function getChanges(
   const after = parseSyncCursor(options.cursor);
   if (after === null) return fail('invalid_content', []);
   return store.transact<Result<SyncPage>>(actor, workspaceId, async (tx) => {
-    const role = await tx.role(actor.accountId);
+    const role = await tx.role();
     if (role === null) return fail('forbidden');
     const permitted = authorize(actor, workspaceId, role, 'read');
     if (!permitted.ok) return fail('forbidden');

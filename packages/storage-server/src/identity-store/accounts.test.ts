@@ -248,7 +248,7 @@ void test('the memberships of an account hold its current roles', async () => {
   await identities.workspace(
     actorOf(member, owner.workspaceId, 'viewer'),
     owner.workspaceId,
-    async (tx) => assert.equal(await tx.role(member.accountId), 'viewer'),
+    async (tx) => assert.equal(await tx.role(), 'viewer'),
   );
   await assert.rejects(
     identities.workspace(
@@ -349,9 +349,6 @@ void test('a removed account closes its workspaces and leaves the shared ones', 
   const left = await identities.memberships(member.accountId);
   assert.ok(left.some(({ workspaceId }) => workspaceId === member.workspaceId));
   assert.ok(!left.some(({ workspaceId }) => workspaceId === owner.workspaceId));
-  await identities.workspace(own(member), member.workspaceId, async (tx) => {
-    assert.equal(await tx.role(owner.accountId), null);
-  });
   const events = await identities.operator((tx) => tx.events(0, 1_000));
   assert.ok(
     events.some(

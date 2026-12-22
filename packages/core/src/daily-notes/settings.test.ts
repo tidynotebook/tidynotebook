@@ -62,7 +62,7 @@ function fakeStore(files: readonly FileRecord[]): WorkspaceStore & {
     tasks: () => {
       throw new Error('Unexpected task access.');
     },
-    role: (accountId) => Promise.resolve(roles.get(accountId) ?? null),
+    role: () => Promise.resolve(roles.get(actor.accountId) ?? null),
     file: (fileId) =>
       Promise.resolve(files.find((file) => file.fileId === fileId) ?? null),
     dailyNoteSettings: () =>

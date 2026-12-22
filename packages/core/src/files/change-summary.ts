@@ -55,7 +55,7 @@ export function listWorkspaceChanges(
     actor,
     workspaceId,
     async (tx) => {
-      const role = await tx.role(actor.accountId);
+      const role = await tx.role();
       if (!role || !authorize(actor, workspaceId, role, 'read').ok)
         return fail('forbidden');
       return tx.changeSummaries(query);

@@ -103,7 +103,7 @@ async function openImport(
       actor,
       workspaceId,
       async (tx) => {
-        const role = await tx.role(actor.accountId);
+        const role = await tx.role();
         if (!role || !authorize(actor, workspaceId, role, 'write').ok)
           throw new ForbiddenError();
         return tx.archiveImports().confirmUpload(importId, lease.id, sessionId);

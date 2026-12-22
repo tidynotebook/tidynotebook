@@ -41,7 +41,9 @@ function connection(role: string | null | undefined) {
     messages.push(text);
     const rows = role === undefined ? [] : [{ role }];
     return Promise.resolve(
-      text.includes(';') ? [{ rows: [] }, { rows }] : { rows: [['viewer']] },
+      text.includes(';')
+        ? [{ rows: [] }, { rows }]
+        : { rows: [{ role: 'viewer' }] },
     );
   };
   const pooled: pg.PoolClient = Object.assign(client, {
@@ -64,14 +66,13 @@ function open(
     async (repository: Pick<WorkspaceTransaction, 'role'>) => {
       const roles = [];
       for (let index = 0; index < reads; index += 1)
-        roles.push(await repository.role(accountId));
+        roles.push(await repository.role());
       return roles;
     },
     options,
-    (_client, db, boundActor, boundWorkspace, openingRole) =>
+    (client, _db, _actor, boundWorkspace, openingRole) =>
       membershipRepository({
-        db,
-        actor: boundActor,
+        client,
         workspaceId: boundWorkspace,
         openingRole,
       }),
@@ -129,13 +130,12 @@ await test('a statement before the first role check discards the opening role', 
     workspaceId,
     async (repository: Pick<WorkspaceTransaction, 'role'>) => {
       await pooled.query('update memberships set role = $1', ['viewer']);
-      return repository.role(accountId);
+      return repository.role();
     },
     {},
-    (_client, db, boundActor, boundWorkspace, openingRole) =>
+    (client, _db, _actor, boundWorkspace, openingRole) =>
       membershipRepository({
-        db,
-        actor: boundActor,
+        client,
         workspaceId: boundWorkspace,
         openingRole,
       }),

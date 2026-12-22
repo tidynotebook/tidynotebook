@@ -371,7 +371,7 @@ export async function commitChangeset(
     actor,
     input.workspaceId,
     async (tx) => {
-      const role = await tx.role(actor.accountId);
+      const role = await tx.role();
       if (role === null) return fail<AcceptedChangeset>('forbidden');
       // Every changeset writes, including a deletion, so one action decides.
       const permitted = authorize(actor, input.workspaceId, role, 'write');

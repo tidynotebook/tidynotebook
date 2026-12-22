@@ -1,4 +1,3 @@
-import { drizzle } from 'drizzle-orm/node-postgres';
 import { permitRead } from '@tidynotebook/core';
 import {
   archiveNotes,
@@ -24,7 +23,7 @@ export function archiveReads(
         workspaceId,
         (client) =>
           permitRead(
-            membershipRepository({ db: drizzle({ client }), workspaceId }),
+            membershipRepository({ client, workspaceId }),
             actor,
             workspaceId,
           ),

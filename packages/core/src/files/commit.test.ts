@@ -72,7 +72,7 @@ class FakeWorkspace {
 
 /** Builds the store port over one fake workspace. */
 function fakeStore(state: FakeWorkspace): WorkspaceStore {
-  const transaction: WorkspaceTransaction = {
+  const transaction = (actor: Actor): WorkspaceTransaction => ({
     tasks: () => {
       throw new Error('Unexpected task access.');
     },
@@ -83,7 +83,7 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
     saveTemplateSettings: () => Promise.resolve(),
     backlinks: () => Promise.resolve([]),
     isAcceptedRevision: () => Promise.resolve(false),
-    role: (id: string) => Promise.resolve(state.roles.get(id) ?? null),
+    role: () => Promise.resolve(state.roles.get(actor.accountId) ?? null),
     archiveImports: () => {
       throw new Error('No archive import is expected.');
     },
@@ -327,14 +327,14 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
       Promise.resolve({ changes: [], highWater: '0', oldestRetained: null }),
     changeSummaries: () =>
       assert.fail('This test does not read change summaries.'),
-  };
+  });
   return {
     documents: documentService,
     transact: <T>(
-      _actor: Actor,
+      actor: Actor,
       _workspaceId: string,
       run: (tx: WorkspaceTransaction) => Promise<T>,
-    ): Promise<T> => run(transaction),
+    ): Promise<T> => run(transaction(actor)),
   };
 }
 
