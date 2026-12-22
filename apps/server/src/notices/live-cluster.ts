@@ -4,14 +4,14 @@ import type { Seal } from '../auth/seal.ts';
 import { readProperty } from '../values.ts';
 import { liveBounds } from './live-bounds.ts';
 import { openLiveRelay } from './live-relay.ts';
+import { createLiveRooms } from './live-rooms.ts';
 import {
-  createLiveRooms,
   noteOf,
   roomKey,
   type LiveConnection,
   type LiveRooms,
   type OpenNotePresence,
-} from './live-rooms.ts';
+} from './live-rooms/state.ts';
 
 const remoteLifetimeMs = 90_000;
 const remoteHeartbeatMs = 30_000;

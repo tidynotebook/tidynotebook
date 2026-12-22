@@ -8,7 +8,7 @@ import {
 } from '@tidynotebook/core';
 import { ExportTooLargeError } from '../plugins/problem.ts';
 import { exportRefusal } from './export.ts';
-import { archiveDiskReserveBytes, bodyRoomRefusal } from './import.ts';
+import { archiveDiskReserveBytes, bodyRoomRefusal } from './import/room.ts';
 import { archiveLength, zipArchive } from './zip.ts';
 
 const gib = 1024 * 1024 * 1024;

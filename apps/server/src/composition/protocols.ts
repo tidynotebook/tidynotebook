@@ -3,7 +3,7 @@ import { consentPendingKeeps, lockedAccountKeeps } from '@tidynotebook/core';
 import type { FastifyInstance } from 'fastify';
 import { toolCallListener } from '../analytics/observer.ts';
 import { refuseLocked, type createIdentityAdapter } from '../auth/actor.ts';
-import { createAuthProtocol } from '../auth/better-auth.ts';
+import { createAuthProtocol } from '../auth/protocol/adapter.ts';
 import { createMcpProtocol } from '../mcp/protocol.ts';
 import type { ProtocolAdapter } from '../plugins/register.ts';
 import { createSyncNoticesProtocol } from '../routes/sync-notices.ts';

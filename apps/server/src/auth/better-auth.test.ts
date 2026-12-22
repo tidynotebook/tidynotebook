@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  authProblemCode,
-  oauthAuthorizationRequest,
   oauthCreateRequested,
   oauthNormalizedPrompt,
   resetPasswordLink,
-  withoutSessionToken,
 } from './better-auth.ts';
+import { authProblemCode, withoutSessionToken } from './protocol/answers.ts';
+import { oauthAuthorizationRequest } from './protocol/oauth-requests.ts';
 
 await test('the resource default preserves a POST authorization form', async () => {
   const body = 'client_id=test-client&response_type=code&state=test-state';

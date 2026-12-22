@@ -60,7 +60,7 @@ export {
   coordinatedArchiveJobs,
   type ArchiveJobs,
 } from './routes/archive-jobs.ts';
-export { archiveDiskReserveBytes } from './routes/import.ts';
+export { archiveDiskReserveBytes } from './routes/import/room.ts';
 export type {
   DatabaseRead,
   ProbeRequest,
@@ -125,14 +125,14 @@ export {
   type AccountRemovalDependencies,
   type AccountRemovalResult,
 } from './jobs/account-removal.ts';
-export { authProblemCode } from './auth/better-auth.ts';
+export { authProblemCode } from './auth/protocol/answers.ts';
+export { createAuthProtocol } from './auth/protocol/adapter.ts';
 export {
   authBasePath,
   authRoutes,
   betterAuthProtocol,
   createAuth,
   createAuthPool,
-  createAuthProtocol,
 } from './auth/better-auth.ts';
 export type { Problem, ProblemCode } from './plugins/problem.ts';
 export {

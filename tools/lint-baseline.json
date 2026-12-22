@@ -20,52 +20,16 @@
       "size": 183
     },
     {
-      "rule": "complexity",
-      "file": "apps/server/src/auth/better-auth.ts",
-      "match": "async function",
-      "size": 39
-    },
-    {
-      "rule": "complexity",
-      "file": "apps/server/src/auth/better-auth.ts",
-      "match": "async function `handle`",
-      "size": 97
-    },
-    {
-      "rule": "complexity",
-      "file": "apps/server/src/auth/better-auth.ts",
-      "match": "function `oauthRequestRefusal`",
-      "size": 40
-    },
-    {
       "rule": "max-lines",
       "file": "apps/server/src/auth/better-auth.ts",
       "match": "File",
-      "size": 1933
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/server/src/auth/better-auth.ts",
-      "match": "async function",
-      "size": 159
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/server/src/auth/better-auth.ts",
-      "match": "async function `handle`",
-      "size": 537
+      "size": 1059
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/auth/better-auth.ts",
       "match": "function `buildAuth`",
       "size": 288
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/server/src/auth/better-auth.ts",
-      "match": "function `createAuthProtocol`",
-      "size": 551
     },
     {
       "rule": "max-lines-per-function",
@@ -174,18 +138,6 @@
       "file": "apps/server/src/notices/live-relay.ts",
       "match": "function `openLiveRelay`",
       "size": 216
-    },
-    {
-      "rule": "complexity",
-      "file": "apps/server/src/notices/live-rooms.ts",
-      "match": "async function",
-      "size": 29
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/server/src/notices/live-rooms.ts",
-      "match": "function `createLiveRooms`",
-      "size": 515
     },
     {
       "rule": "complexity",
@@ -300,30 +252,6 @@
       "file": "apps/server/src/routes/history.ts",
       "match": "function `createHistoryHandlers`",
       "size": 166
-    },
-    {
-      "rule": "complexity",
-      "file": "apps/server/src/routes/import.ts",
-      "match": "async function `completeWorkspaceImport`",
-      "size": 37
-    },
-    {
-      "rule": "max-lines",
-      "file": "apps/server/src/routes/import.ts",
-      "match": "File",
-      "size": 1698
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/server/src/routes/import.ts",
-      "match": "async function `completeWorkspaceImport`",
-      "size": 276
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/server/src/routes/import.ts",
-      "match": "function `createImportHandlers`",
-      "size": 601
     },
     {
       "rule": "max-lines-per-function",
