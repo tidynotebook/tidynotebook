@@ -202,6 +202,32 @@ export function holdsUnversionedWork(
   );
 }
 
+/** The notes of one partition whose document holds such work. */
+export async function notesWithUnversionedWork(
+  tables: Tables,
+  serverOrigin: string,
+  accountId: string,
+  workspaceId: string,
+): Promise<string[]> {
+  const range = partitionRange(serverOrigin, accountId, workspaceId);
+  const updates = (
+    await tables.documentUpdates
+      .where('[serverOrigin+accountId+workspaceId+fileId]')
+      .between(range.lower, range.upper, true, true)
+      .toArray()
+  ).map(validateDocumentUpdate);
+  const fileIds: string[] = [];
+  await tables.documents
+    .where('[serverOrigin+accountId+workspaceId+fileId]')
+    .between(range.lower, range.upper, true, true)
+    .each((stored) => {
+      const row = validateDocument(stored);
+      const own = updates.filter((update) => update.fileId === row.fileId);
+      if (holdsUnversionedWork(row, own)) fileIds.push(row.fileId);
+    });
+  return fileIds;
+}
+
 /**
  * Writes the document of one note and folds its pending updates into it.
  *

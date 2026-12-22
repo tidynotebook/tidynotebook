@@ -61,7 +61,7 @@ export function createNoteDocument({
   let released = false;
   // A write at the end of the page cannot check that this device holds the
   // document of the note, so the editor knows it from its own start.
-  let stored = false;
+  let stored = source().openedStored;
 
   const merge = async (bytes: Uint8Array): Promise<void> => {
     const { store, accountId, workspaceId, fileId } = source();
@@ -95,9 +95,9 @@ export function createNoteDocument({
       };
     },
     started: () => started,
-    append: (bytes) => {
+    append: async (bytes) => {
       const { store, accountId, workspaceId, fileId, workingCopyId } = source();
-      return store.appendNoteWork(
+      await store.appendNoteWork(
         accountId,
         workspaceId,
         fileId,
@@ -105,6 +105,7 @@ export function createNoteDocument({
         bytes,
         workingCopyId,
       );
+      stored = true;
     },
     keep: (works, ends) => {
       const { store, accountId, workspaceId, fileId, workingCopyId } = source();
@@ -140,8 +141,7 @@ export function createNoteDocument({
     open: (last) => {
       const { note: bound, release } = screen.holdNote();
       released = false;
-      if (bound.startWork === null) stored = true;
-      else
+      if (bound.startWork !== null)
         started = merge(bound.startWork).then(
           () => {
             stored = true;

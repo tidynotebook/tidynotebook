@@ -209,3 +209,29 @@ await test('a page that ends leaves no row for a note that is gone', async (t) =
   assert.equal(await next.readNoteDocument(...note), null);
   assert.deepEqual(readDocumentText(served), 'Text');
 });
+
+await test('a row of a note that is gone refuses no work of another note', async (t) => {
+  const { store, change, read } = await openNote(t);
+  const work = [change('Text a')];
+  const [gone, kept] = await Promise.allSettled([
+    store.keepNoteWork('me', 'area', 'gone', 1, work, 'copy', false),
+    store.keepNoteWork(...note, 1, work, 'copy', false),
+  ]);
+  assert.equal(gone.status, 'rejected');
+  assert.equal(kept.status, 'fulfilled');
+  assert.deepEqual(await read(), ['Text a', true]);
+});
+
+await test('work with no draft stays after a sign-out and an end of access', async (t) => {
+  const { store, change, read, served } = await openNote(t);
+  await store.keepNoteWork(...note, 1, [change('Text a')], 'copy', false);
+  // Live work folds the row, so only the document states the work.
+  await store.mergeNoteWork(...note, 1, changed(served, 'Live Text').work);
+  const [copy] = await store.workspaceAccessCopies('me', 'area');
+  assert.equal(copy?.text, 'Live Text a');
+  assert.deepEqual(await store.clearIdleAccounts(null), ['me']);
+  assert.deepEqual(await read(), ['Live Text a', true]);
+
+  const idle = await openNote(t);
+  assert.deepEqual(await idle.store.clearIdleAccounts(null), []);
+});

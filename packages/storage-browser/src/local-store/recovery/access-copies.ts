@@ -7,11 +7,10 @@ import {
   validateAcceptedFile,
   validateCheckpoint,
   validateContent,
-  validateDocumentUpdate,
   validateDraft,
   validateRecovery,
 } from '../../migrations.ts';
-import { readDocumentRow } from '../documents.ts';
+import { notesWithUnversionedWork, readDocumentRow } from '../documents.ts';
 import {
   draftHoldsWork,
   matchesPartition,
@@ -132,26 +131,29 @@ async function addDocuments(
   add: AddCopy,
 ): Promise<void> {
   const { serverOrigin, tables } = ctx;
-  for (const raw of await tables.documentUpdates.toArray()) {
-    const work = validateDocumentUpdate(raw);
-    if (!matchesPartition(ctx, work, accountId, workspaceId)) continue;
+  for (const fileId of await notesWithUnversionedWork(
+    tables,
+    serverOrigin,
+    accountId,
+    workspaceId,
+  )) {
     const row = await readDocumentRow(tables, {
       serverOrigin,
       accountId,
       workspaceId,
-      fileId: work.fileId,
+      fileId,
     });
     const file = await tables.acceptedFiles.get([
       serverOrigin,
       accountId,
       workspaceId,
-      work.fileId,
+      fileId,
     ]);
     if (row === null || file === undefined) continue;
     const accepted = validateAcceptedFile(file);
     const text = readDocumentText(row.bytes);
     if (!(await matchesAcceptedText(accepted, accepted.path, text)))
-      add({ identity: work.fileId, path: accepted.path, text });
+      add({ identity: fileId, path: accepted.path, text });
   }
 }
 

@@ -28,6 +28,8 @@ export type NoteSource = {
   readonly openedSequence: number;
   /** Whether the editor opened a working copy that this device held. */
   readonly openedDraft: boolean;
+  /** Whether this device stored the document that the editor opened. */
+  readonly openedStored: boolean;
   /** Whether the opened document held work that no version held. */
   readonly openedUnversioned: boolean;
 };

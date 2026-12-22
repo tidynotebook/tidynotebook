@@ -105,6 +105,8 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
       workingCopyId,
       openedSequence: props.initialSequence ?? 0,
       openedDraft: initialWorkingCopyId !== undefined,
+      openedStored:
+        document !== null && props.initiallyUnversioned !== undefined,
       openedUnversioned: props.initiallyUnversioned ?? false,
       readOnly,
       notesInUse: () => filesRef.current.namesInUse,

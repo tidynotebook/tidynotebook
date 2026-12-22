@@ -5,7 +5,7 @@
  * a row that it should not have written: a page that still runs checks its own
  * rows, and the next open of the store removes the rows of a page that ended.
  */
-import { LocalStorageError, type LocalStore } from '@tidynotebook/sync';
+import type { LocalStore } from '@tidynotebook/sync';
 import { guard, type DocumentUpdateRow } from '../database.ts';
 import type { LocalStoreContext } from './shared.ts';
 
@@ -15,8 +15,7 @@ type PageExitContext = Pick<
 >;
 
 /** Loads the check on demand, because the write at a page exit needs none. */
-const removeStrays = async (ctx: PageExitContext): Promise<boolean> =>
-  (await import('./stray-updates.ts')).removeStrayUpdates(ctx);
+const strays = () => import('./stray-updates.ts');
 
 /** Commits updates of one note in one step, which needs no later answer. */
 function commitUpdates(
@@ -41,9 +40,11 @@ export function createKeepNoteWork(
   abortAll: () => void,
 ): LocalStore['keepNoteWork'] {
   const { serverOrigin, newId, publish } = ctx;
-  removeStrays(ctx).catch(() => {
-    // The next open of the store tries again.
-  });
+  strays()
+    .then(({ removeStrayUpdates }) => removeStrayUpdates(ctx))
+    .catch(() => {
+      // The next open of the store tries again.
+    });
   return (accountId, workspaceId, fileId, epoch, updates, writer, pageEnds) =>
     guard('keeping the work of a note', async () => {
       const key = { serverOrigin, accountId, workspaceId, fileId };
@@ -54,10 +55,6 @@ export function createKeepNoteWork(
       );
       publish({ accountId, workspaceId, fileId, kind: 'document', writer });
       await kept;
-      if (await removeStrays(ctx))
-        throw new LocalStorageError(
-          'stale',
-          'the document of this note is gone or has a new generation',
-        );
+      await (await strays()).settleKeptWork(ctx, key, epoch);
     });
 }

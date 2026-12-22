@@ -153,6 +153,7 @@ function openNote({
     workingCopyId: 'copy',
     openedSequence: 0,
     openedDraft: false,
+    openedStored: true,
     openedUnversioned: false,
     readOnly: false,
     notesInUse: () => [
@@ -451,8 +452,11 @@ await test('a page that ends writes nothing for a note whose data is gone', asyn
     assert.equal(log.includes('keep'), false, kind);
     assert.equal(log.includes('append'), false, kind);
   }
-  const { session, type, log } = openNote();
-  type('Text a');
-  session.leavePage(true);
-  assert.equal(log[0], 'keep');
+  // No later read finds work beside a document that this device does not hold.
+  for (const openedStored of [true, false]) {
+    const { session, type, log } = openNote({ input: { openedStored } });
+    type('Text a');
+    session.leavePage(true);
+    assert.equal(log.includes('keep'), openedStored);
+  }
 });
