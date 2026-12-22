@@ -15,9 +15,9 @@
  * because the check reads the files that git tracks or would track.
  */
 import { readFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { parseSync } from 'oxc-parser';
-import { root, trackedFiles } from '../workspace.mjs';
+import { runCheck, trackedFiles } from '../workspace.mjs';
 
 /** The extensions of the files that the check reads. */
 export const checkedExtensions = ['.mjs', '.js', '.cjs'];
@@ -91,7 +91,7 @@ export async function main(directory) {
     }
     for (const cast of casts)
       failures.push(
-        `${file}:${String(cast.line)}: a JSDoc cast to ${cast.type}. Record 0019 allows no type assertion except as const. Reach the type through a type guard or a parser that fails loudly, such as record() of tools/workspace.mjs.`,
+        `${file}:${String(cast.line)}: a JSDoc cast to ${cast.type}. No type assertion is allowed except as const. Reach the type through a type guard or a parser that fails loudly, such as record() of tools/workspace.mjs.`,
       );
   }
   if (failures.length > 0) {
@@ -110,13 +110,4 @@ export async function main(directory) {
 
 // The helpers above are imported by the unit test, so the check itself runs
 // only when this file is the program.
-if (import.meta.main) {
-  const args = process.argv.slice(2);
-  if (args.length && (args.length !== 2 || args[0] !== '--root')) {
-    process.stderr.write(
-      'Usage: node tools/checks/check-casts.mjs [--root <directory>]\n',
-    );
-    process.exit(1);
-  }
-  process.exit(await main(resolve(args[1] ?? root)));
-}
+if (import.meta.main) await runCheck(main);

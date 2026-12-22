@@ -1390,30 +1390,6 @@
     },
     {
       "rule": "complexity",
-      "file": "tools/checks/check-boundaries.mjs",
-      "match": "function",
-      "size": 84
-    },
-    {
-      "rule": "complexity",
-      "file": "tools/checks/check-boundaries.mjs",
-      "match": "function `checkImport`",
-      "size": 82
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "tools/checks/check-boundaries.mjs",
-      "match": "function",
-      "size": 173
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "tools/checks/check-boundaries.mjs",
-      "match": "function `checkImport`",
-      "size": 169
-    },
-    {
-      "rule": "complexity",
       "file": "tools/checks/check-design-rules.mjs",
       "match": "function",
       "size": 60
