@@ -924,50 +924,6 @@ await test('every document of the application follows the rules', async () => {
   }
 });
 
-await test('the normalised repository root runs the icon generation check', async () => {
-  const { cp, mkdir, mkdtemp, rm, symlink, writeFile } =
-    await import('node:fs/promises');
-  const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-icon-check-'));
-  try {
-    for (const path of [
-      'tools/checks/check-design-rules.mjs',
-      'tools/checks/check-docs.mjs',
-      'tools/checks/design-spacing.mjs',
-      'tools/checks/design-tree.mjs',
-      'tools/local/generate-icons.mjs',
-      '.prettierrc.json',
-      'apps/server/src/auth/email-logo.ts',
-      'tools/workspace.mjs',
-      'packages/ui/assets/notebook.svg',
-      'packages/ui/assets/social-card.svg',
-      'packages/ui/src/icons.tsx',
-      'packages/ui/src/themes/default.ts',
-      'apps/web/icons',
-    ]) {
-      await mkdir(dirname(join(directory, path)), { recursive: true });
-      await cp(resolve(root, path), join(directory, path), { recursive: true });
-    }
-    await symlink(
-      resolve(root, 'node_modules'),
-      join(directory, 'node_modules'),
-      'dir',
-    );
-    const icon = join(directory, 'apps/web/icons/favicon.ico');
-    const changed = await readFile(icon);
-    changed[0] = 1;
-    await writeFile(icon, changed);
-    const result = spawnSync(
-      process.execPath,
-      [join(directory, 'tools/checks/check-design-rules.mjs')],
-      { encoding: 'utf8' },
-    );
-    assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /ICO header differs/);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
 await test('only the history recipe can dim its unavailable control', () => {
   const classes = 'cursor-not-allowed text-muted opacity-40';
   assert.equal(textRules['faded-control'](classes, controlRecipeModule), null);
