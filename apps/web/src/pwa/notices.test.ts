@@ -8,7 +8,7 @@ import type { LeaseStore, NoticeHandlers, Schedule } from '@tidynotebook/sync';
 import {
   createNoticeCoordinator,
   interestTtlMs,
-  offerRetryMs,
+  unansweredRetryMs,
 } from '@tidynotebook/sync';
 import {
   interestChannelName,
@@ -186,7 +186,7 @@ await test('a failed stream load leaves HTTP polling active and retries later', 
   assert.equal(tab.interval(), pollIntervalMs);
 
   world.failStreamLoad = false;
-  await world.advance(offerRetryMs);
+  await world.advance(unansweredRetryMs);
   assert.deepEqual(world.accept('tab-a'), {
     kind: 'subscribe',
     generation: 1,

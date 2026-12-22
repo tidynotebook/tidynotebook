@@ -114,7 +114,9 @@ export {
 export {
   engineInterval,
   maxSubscribedWorkspaces,
+  offerRetryDelay,
   offerRetryMs,
+  unansweredRetryMs,
 } from './notice-policy.ts';
 export {
   createNoticeCoordinator,
