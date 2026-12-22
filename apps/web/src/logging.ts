@@ -10,9 +10,8 @@ import type {
 const browserSink: LogSink = {
   write(record: LogRecord): void {
     if (import.meta.env.PROD !== true) return;
-    const level = record['level'];
-    if (level === 'error') console.error(record);
-    else if (level === 'warn') console.warn(record);
+    if (record.level === 'error') console.error(record);
+    else if (record.level === 'warn') console.warn(record);
   },
 };
 

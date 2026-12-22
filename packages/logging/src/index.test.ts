@@ -182,7 +182,8 @@ await test('a context value that does not fit its schema is dropped', () => {
     'web.problem',
     { problemCode: 'x' },
   );
-  const record = memory.records[0] ?? {};
+  const [record] = memory.records;
+  assert.ok(record);
   assert.equal('accountId' in record, false);
   assert.equal('routeGroup' in record, false);
   assert.equal(record['workspaceId'], 'workspace-1');

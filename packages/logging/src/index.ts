@@ -1,10 +1,18 @@
 /** Browser-safe structured logging with one typed event catalog. */
 import {
-  logContextFields,
-  parseLogContext,
+  logContextRules,
   type LogContext,
+  type logContextSchema,
 } from './context.ts';
-import { redactValue } from './redact.ts';
+import {
+  defineLogger,
+  memorySink,
+  type LogLevel,
+  type LoggerOf,
+  type OptionsOf,
+  type RecordOf,
+  type SinkOf,
+} from './define.ts';
 
 export {
   clientKinds,
@@ -12,6 +20,8 @@ export {
   logContextFields,
   logContextSchema,
   parseLogContext,
+  processFields,
+  requestFields,
   routeGroups,
   type ClientKind,
   type LogContext,
@@ -20,8 +30,21 @@ export {
 } from './context.ts';
 export { redactText, redactValue, redactedMarker } from './redact.ts';
 
-/** Levels that a sink can route to its transport. */
-export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+export {
+  defineContext,
+  defineLogger,
+  memorySink,
+  oneOf,
+  pattern,
+  type CatalogOf,
+  type ContextOf,
+  type ContextRules,
+  type LogLevel,
+  type LoggerOf,
+  type OptionsOf,
+  type RecordOf,
+  type SinkOf,
+} from './define.ts';
 
 /** The name of one maintenance job. It is a metric label, so the set is closed. */
 export type MaintenanceJob =
@@ -41,7 +64,6 @@ export type MaintenanceJob =
   | 'usage'
   | 'workspace-erasure';
 
-/** Fields accepted by each event. */
 /** A cleanup step of an import that can fail after the import answered. */
 export type ImportCleanupStep =
   | 'release_reservation'
@@ -52,6 +74,7 @@ export type ImportCleanupStep =
   | 'close_scratch_file'
   | 'remove_closed_import';
 
+/** Fields accepted by each event. */
 export type LogEventFields = {
   readonly 'http.request.completed': {
     readonly method: string;
@@ -364,90 +387,22 @@ export const logEventCatalog = {
 >;
 
 /** One complete record. Event fields sit beside the shared fields. */
-export type LogRecord = Readonly<Record<string, unknown>>;
+export type LogRecord = RecordOf<LogEventName>;
 
 /** A runtime adapter that writes one complete record. */
-export type LogSink = {
-  write(record: LogRecord): void;
-};
+export type LogSink = SinkOf<LogEventName>;
 
 /** The only API that application code uses to write a log record. */
-export type Logger = {
-  bind(context: LogContext): Logger;
-  emit<Event extends LogEventName>(
-    event: Event,
-    fields: LogEventFields[Event],
-  ): void;
-};
+export type Logger = LoggerOf<LogContext, LogEventFields>;
 
 /** Options of one logger. */
-export type LoggerOptions = {
-  /** The time of a record. Tests fix it. */
-  readonly now?: () => string;
-  /**
-   * The context of the work that runs now, read at each record. A server
-   * reads it from the request or the job, so no call site binds it.
-   */
-  readonly ambient?: () => LogContext;
-};
+export type LoggerOptions = OptionsOf<LogContext>;
 
-/**
- * Builds one logger over a sink.
- *
- * Each record holds the event, its level, its time, the context fields and
- * the catalogued fields of its event, in that order. A bound context wins
- * over the ambient one. Every context passes the schema and every string
- * field passes the redaction step, so no call site can skip either.
- */
-export function createLogger(
-  sink: LogSink,
-  options: LoggerOptions = {},
-  context: LogContext = {},
-): Logger {
-  const now = options.now ?? (() => new Date().toISOString());
-  return {
-    bind(bound): Logger {
-      return createLogger(sink, options, {
-        ...context,
-        ...parseLogContext(bound),
-      });
-    },
-    emit(event, fields): void {
-      const definition = logEventCatalog[event];
-      const supplied = Object.fromEntries(Object.entries(fields));
-      const record: Record<string, unknown> = {
-        event,
-        level: definition.level,
-        time: now(),
-      };
-      const merged = {
-        ...parseLogContext(options.ambient?.() ?? {}),
-        ...context,
-      };
-      for (const field of logContextFields) {
-        const value = merged[field];
-        if (value !== undefined) record[field] = value;
-      }
-      for (const name of definition.fields) {
-        if (name in supplied) record[name] = redactValue(supplied[name]);
-      }
-      sink.write(record);
-    },
-  };
-}
+/** Builds one logger over a sink. */
+export const createLogger = defineLogger<
+  LogEventFields,
+  typeof logContextSchema
+>(logEventCatalog, logContextRules);
 
 /** Builds an in-memory sink for tests and returns its live record list. */
-export function createMemorySink(): {
-  readonly sink: LogSink;
-  readonly records: readonly LogRecord[];
-} {
-  const records: LogRecord[] = [];
-  return {
-    records,
-    sink: {
-      write(record): void {
-        records.push(record);
-      },
-    },
-  };
-}
+export const createMemorySink = memorySink<LogEventName>;
