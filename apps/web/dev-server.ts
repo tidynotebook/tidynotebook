@@ -1,6 +1,7 @@
 /** The Vite server of `pnpm dev`, in front of the server of the application. */
 import { once } from 'node:events';
 import { createServer as createHttpServer } from 'node:http';
+import { resolve } from 'node:path';
 import { serverBoundaries } from '@tidynotebook/core';
 import { createServer } from 'vite';
 
@@ -20,6 +21,26 @@ export type WebServerOptions = {
 export type WebServer = {
   close(): Promise<void>;
 };
+
+const galleryEntry = resolve(
+  import.meta.dirname,
+  '../../packages/ui/gallery/main.tsx',
+);
+
+/** The document of `/gallery`. The build has one document, `index.html`. */
+const galleryDocument = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Components</title>
+  </head>
+  <body class="m-0 bg-app font-sans text-body text-strong antialiased">
+    <div id="root"></div>
+    <link rel="stylesheet" href="/src/tailwind.css" />
+    <script type="module" src="/@fs${galleryEntry}"></script>
+  </body>
+</html>`;
 
 export async function startWebServer(
   options: WebServerOptions,
@@ -60,6 +81,19 @@ export async function startWebServer(
           // folder does not.
           server.watcher.add([...options.folders]);
           server.watcher.on('all', (_event, file) => options.onChange(file));
+        },
+      },
+      {
+        name: 'tidynotebook-component-gallery',
+        configureServer(server) {
+          server.middlewares.use('/gallery', (request, response, next) => {
+            server
+              .transformIndexHtml('/gallery', galleryDocument)
+              .then((html) => {
+                response.setHeader('content-type', 'text/html');
+                response.end(html);
+              }, next);
+          });
         },
       },
     ],
