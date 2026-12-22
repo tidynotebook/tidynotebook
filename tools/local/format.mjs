@@ -21,18 +21,23 @@
  * Usage: `node tools/local/format.mjs --check` or `node tools/local/format.mjs --write`.
  */
 import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import process from 'node:process';
 import { root, trackedFiles } from '../workspace.mjs';
 
-const mode = process.argv[2];
-if (mode !== '--check' && mode !== '--write') {
+const [mode, flag, directory] = process.argv.slice(2);
+if (
+  (mode !== '--check' && mode !== '--write') ||
+  (flag !== undefined && (flag !== '--root' || !directory))
+) {
   process.stderr.write(
-    'Usage: node tools/local/format.mjs <--check|--write>\n',
+    'Usage: node tools/local/format.mjs <--check|--write> [--root <directory>]\n',
   );
   process.exit(1);
 }
 
-const files = trackedFiles(root);
+const tree = resolve(directory ?? root);
+const files = trackedFiles(tree);
 if (files.length === 0) {
   process.stderr.write('Tidy Notebook: this tree holds no file to format.\n');
   process.exit(1);
@@ -41,7 +46,7 @@ if (files.length === 0) {
 // `--ignore-unknown` passes over a file whose kind Prettier does not read, so
 // the list can hold every file of the tree without naming the kinds twice.
 const run = spawnSync('prettier', [mode, '--ignore-unknown', '--', ...files], {
-  cwd: root,
+  cwd: tree,
   stdio: 'inherit',
   shell: false,
 });

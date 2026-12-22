@@ -10,8 +10,7 @@
  * in the same shape as `tools/checks/check-docs.mjs`.
  */
 import { spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
-import { root } from '../workspace.mjs';
+import { runCheck } from '../workspace.mjs';
 
 /** The Markdown that may be in the repository. */
 export const allowedMarkdown = [
@@ -31,15 +30,6 @@ export const allowedMarkdown = [
  */
 export function isMarkdown(path) {
   return /\.mdx?$/i.test(path);
-}
-
-/**
- * Whether a Markdown file may be in the repository.
- *
- * @param {string} path A path relative to the repository root.
- */
-export function allowedMarkdownPath(path) {
-  return allowedMarkdown.some((pattern) => pattern.test(path));
 }
 
 /**
@@ -63,12 +53,13 @@ function listedFiles(directory) {
  * Runs the check over one repository tree.
  *
  * @param {string} directory
+ * @param {readonly RegExp[]} allowed The paths that may hold Markdown.
  * @returns {number} The process status.
  */
-export function main(directory) {
-  const files = listedFiles(directory);
+export function checkMarkdownFiles(directory, allowed) {
+  const files = listedFiles(directory).filter(isMarkdown);
   const refused = files.filter(
-    (file) => isMarkdown(file) && !allowedMarkdownPath(file),
+    (file) => !allowed.some((pattern) => pattern.test(file)),
   );
   if (refused.length > 0) {
     process.stderr.write(
@@ -81,20 +72,12 @@ export function main(directory) {
     return 1;
   }
   process.stdout.write(
-    `Markdown files: ${String(files.filter(isMarkdown).length)} on the allowlist.\n`,
+    `Markdown files: ${String(files.length)} on the allowlist.\n`,
   );
   return 0;
 }
 
 // The helpers above are imported by the unit test, so the check itself runs
 // only when this file is the program.
-if (import.meta.main) {
-  const args = process.argv.slice(2);
-  if (args.length && (args.length !== 2 || args[0] !== '--root')) {
-    process.stderr.write(
-      'Usage: node tools/checks/check-markdown-files.mjs [--root <directory>]\n',
-    );
-    process.exit(1);
-  }
-  process.exit(main(resolve(args[1] ?? root)));
-}
+if (import.meta.main)
+  await runCheck((directory) => checkMarkdownFiles(directory, allowedMarkdown));

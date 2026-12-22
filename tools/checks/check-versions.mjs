@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import {
   readJson,
   record,
-  root,
+  runCheck,
   trackedFiles,
   workspaces,
 } from '../workspace.mjs';
@@ -471,12 +471,23 @@ function typeCheckedFiles(directory, members, context, dockerfile) {
 }
 
 /**
+ * @typedef {object} VersionRules
+ * @property {string} scope The scope of every workspace package.
+ * @property {string} typescript The version of TypeScript.
+ * @property {{ name: string; typescript: string }} generator The package that
+ *   generates code with the compiler API of an older TypeScript.
+ * @property {{ scope: string; folder: string }} [linked] The packages that a
+ *   manifest links from a folder of the repository.
+ */
+
+/**
  * The version policy over one workspace tree, and the manifests it read.
  *
- * @param {string} [directory]
+ * @param {string} directory
+ * @param {VersionRules} rules
  * @returns {Promise<{ failures: string[]; count: number }>}
  */
-export async function versionPolicy(directory = root) {
+export async function versionPolicy(directory, rules) {
   const manifest = await readJson(join(directory, 'package.json'));
   const workspaceText = await readFile(
     join(directory, 'pnpm-workspace.yaml'),
@@ -488,7 +499,11 @@ export async function versionPolicy(directory = root) {
   ).trim();
   /** @type {string[]} */
   const failures = [];
-  if (!/^pnpm@\d+\.\d+\.\d+$/.test(String(manifest.packageManager)))
+  if (
+    !/^pnpm@\d+\.\d+\.\d+(?:\+sha512\.[a-f0-9]{128})?$/.test(
+      String(manifest.packageManager),
+    )
+  )
     failures.push('Pin a stable pnpm version.');
   // One pinned runtime and one pinned package manager, recorded in both places.
   const engines = record(manifest.engines);
@@ -556,11 +571,22 @@ export async function versionPolicy(directory = root) {
         record(item.manifest[group]),
       )) {
         const specifier = String(declared);
-        if (name.startsWith('@tidynotebook/')) {
+        if (name.startsWith(rules.scope)) {
           if (specifier !== 'workspace:*')
             failures.push(
               `${item.path}: ${name} needs an exact stable version (workspace:*).`,
             );
+          continue;
+        }
+        if (rules.linked && name.startsWith(rules.linked.scope)) {
+          const folder = resolve(
+            directory,
+            rules.linked.folder,
+            name.slice(rules.linked.scope.length),
+          );
+          const wanted = `link:${relative(item.path, folder).split(sep).join('/')}`;
+          if (specifier !== wanted)
+            failures.push(`${item.path}: ${name} must be ${wanted}.`);
           continue;
         }
         const resolved = resolveVersion(name, specifier, catalogs);
@@ -570,21 +596,25 @@ export async function versionPolicy(directory = root) {
         }
         if (!exact.test(resolved.version))
           failures.push(`${item.path}: ${name} needs an exact stable version.`);
-        // Both TypeScript versions stay named here, so a bump edits this check.
         if (name === 'typescript') {
           const expected =
-            item.manifest.name === '@tidynotebook/sdk-codegen'
-              ? '6.0.3'
-              : '7.0.2';
+            item.manifest.name === rules.generator.name
+              ? rules.generator.typescript
+              : rules.typescript;
           if (resolved.version !== expected)
             failures.push(`${item.path}: TypeScript must be ${expected}.`);
         }
       }
     }
-    if (item.manifest.name === '@tidynotebook/sdk-codegen') {
+    if (item.manifest.name === rules.generator.name) {
       const declared = String(record(item.manifest.devDependencies).typescript);
-      if (resolveVersion('typescript', declared, catalogs).version !== '6.0.3')
-        failures.push('SDK code generation must own TypeScript 6.0.3.');
+      if (
+        resolveVersion('typescript', declared, catalogs).version !==
+        rules.generator.typescript
+      )
+        failures.push(
+          `${rules.generator.name} must own TypeScript ${rules.generator.typescript}.`,
+        );
     }
   }
   return { failures, count: packages.length };
@@ -597,20 +627,23 @@ export async function versionPolicy(directory = root) {
  * over the repository only.
  *
  * @param {string} directory
+ * @param {boolean} isRepository
+ * @param {VersionRules} rules
  * @returns {Promise<number>}
  */
-export async function main(directory) {
-  const { failures, count } = await versionPolicy(directory);
-  if (directory === resolve(root)) {
+export async function checkVersions(directory, isRepository, rules) {
+  const { failures, count } = await versionPolicy(directory, rules);
+  if (isRepository) {
     const runtime = (
       await readFile(join(directory, '.node-version'), 'utf8')
     ).trim();
     if (process.versions.node !== runtime)
       failures.unshift(`Use Node ${runtime}; found ${process.versions.node}.`);
     const manager = process.env.npm_config_user_agent;
-    const pinned = String(
-      (await readJson(join(directory, 'package.json'))).packageManager,
-    );
+    const pinned =
+      String(
+        (await readJson(join(directory, 'package.json'))).packageManager,
+      ).split('+')[0] ?? '';
     if (manager && !manager.startsWith(pinned.replace('@', '/') + ' '))
       failures.push(
         'The running package manager does not match packageManager.',
@@ -624,15 +657,16 @@ export async function main(directory) {
   return 0;
 }
 
+/** @type {VersionRules} */
+export const versionRules = {
+  scope: '@tidynotebook/',
+  typescript: '7.0.2',
+  generator: { name: '@tidynotebook/sdk-codegen', typescript: '6.0.3' },
+};
+
 // The helpers above stay importable, so the check itself runs only when this
 // file is the program.
-if (import.meta.main) {
-  const args = process.argv.slice(2);
-  if (args.length && (args.length !== 2 || args[0] !== '--root')) {
-    process.stderr.write(
-      'Usage: node tools/checks/check-versions.mjs [--root <directory>]\n',
-    );
-    process.exit(1);
-  }
-  process.exit(await main(resolve(args[1] ?? root)));
-}
+if (import.meta.main)
+  await runCheck((directory, isRepository) =>
+    checkVersions(directory, isRepository, versionRules),
+  );

@@ -1,19 +1,7 @@
-import { builtinModules } from 'node:module';
-import { readFile } from 'node:fs/promises';
-import { isAbsolute, posix, relative, resolve, sep } from 'node:path';
-import { parseSync } from 'oxc-parser';
-import { filesIn, record, root, workspaces } from '../workspace.mjs';
+import { posix } from 'node:path';
+import { record, runCheck } from '../workspace.mjs';
+import { checkBoundaries, isNodeModule } from './boundaries.mjs';
 
-// A separate root permits disposable negative checks without application fixtures.
-const args = process.argv.slice(2);
-if (args.length && (args.length !== 2 || args[0] !== '--root')) {
-  process.stderr.write(
-    'Usage: node tools/checks/check-boundaries.mjs [--root <directory>]\n',
-  );
-  process.exit(1);
-}
-const directory = resolve(args[1] ?? root);
-const packages = await workspaces(directory);
 /** @type {Record<string, string[]>} */
 const allowed = {
   web: [
@@ -78,21 +66,7 @@ const browser = new Set([
   'logging',
   'note-document',
 ]);
-const serverOnly = new Set(['server', 'storage-server']);
-// Recognized test files may use these modules. Production files may not.
-const testModules = new Set([
-  'node:test',
-  'node:test/reporters',
-  'node:assert',
-  'node:assert/strict',
-]);
-const builtinNames = new Set(
-  builtinModules.flatMap((name) => {
-    const bare = name.replace(/^node:/, '');
-    return [bare, bare.split('/')[0] ?? bare];
-  }),
-);
-const nodeOnly = new Set([
+const nodeOnly = [
   'pg',
   'fastify',
   'fastify-plugin',
@@ -101,7 +75,9 @@ const nodeOnly = new Set([
   'better-auth',
   'sharp',
   'dotenv',
-]);
+  '@fastify/',
+  '@better-auth/',
+];
 const coreForbidden = new Set([
   'react',
   'react-dom',
@@ -111,15 +87,6 @@ const coreForbidden = new Set([
 ]);
 const syncForbidden = new Set(['dexie', 'react', 'react-dom']);
 const dependencyFree = new Set(['core', 'logging']);
-const httpLibraries = new Set([
-  'axios',
-  'ky',
-  'got',
-  'superagent',
-  'node-fetch',
-  'undici',
-  '@hey-api/client-fetch',
-]);
 // A WebSocket library opens a socket or serves one. The generated socket
 // entry states every address and message (record 0126), so a library enters
 // only through a file that this list names: the one mount of the server
@@ -203,206 +170,70 @@ const editorBridgeEntry = '@tidynotebook/note-document/editor-bridge';
 const bridgeReaders = new Set(['editor']);
 // Explicit entry points isolate the editor bridge, React-free UI recipes and
 // the theme.
-const secondEntries = new Map([
-  [yjsOwner, ['./editor-bridge']],
-  ['ui', ['./public-footer', './static', './theme.css']],
-]);
+const entries = {
+  [yjsOwner]: ['./editor-bridge'],
+  ui: ['./public-footer', './static', './theme.css'],
+};
 /** The test data that a test file of any package may import (record 0155). */
 const sharedTestDataPrefix = 'packages/markdown/test-data/';
 const generated = [
   'packages/api-client/src/generated/',
   'packages/api-contract/src/generated/',
 ];
-/** @type {string[]} */
-const failures = [];
-/** @type {Map<string, Set<string>>} */
-const graph = new Map();
-// First Node-only or server-only use found in each package, for reach reports.
-/** @type {Map<string, string>} */
-const nodeUse = new Map();
-/** @param {string} file @param {string} reason */
-const fail = (file, reason) =>
-  failures.push(`${relative(directory, file)}: ${reason}`);
-/** @param {string} name */
-const short = (name) => name.replace(/^@tidynotebook\//, '');
-/** @param {string} specifier */
-const packageName = (specifier) =>
-  specifier.startsWith('@')
-    ? specifier.split('/').slice(0, 2).join('/')
-    : (specifier.split('/')[0] ?? specifier);
-/** @param {string} file */
-const owner = (file) =>
-  packages.find(
-    (item) => file === item.path || file.startsWith(item.path + sep),
-  );
-/** @param {string} specifier */
-const isNodeModule = (specifier) =>
-  specifier.startsWith('node:') ||
-  builtinNames.has(specifier) ||
-  builtinNames.has(packageName(specifier));
-// Reports why a specifier keeps its importer out of the browser.
-/** @param {string} specifier @returns {string | null} */
-function browserBlocker(specifier) {
-  const dependency = packageName(specifier);
-  if (isNodeModule(specifier)) return `Node module ${specifier}`;
-  if (
-    nodeOnly.has(dependency) ||
-    dependency.startsWith('@fastify/') ||
-    dependency.startsWith('@better-auth/')
-  )
-    return `Node-only package ${dependency}`;
-  if (
-    dependency.startsWith('@tidynotebook/') &&
-    serverOnly.has(short(dependency))
-  )
-    return `server-only package ${dependency}`;
+const uiStaticEntries = [
+  '@tidynotebook/ui/public-footer',
+  '@tidynotebook/ui/static',
+];
+
+/** @param {string} path @param {string} key */
+function transport(path, key) {
+  // Application code owns the generated HTTP boundary. Only the generator
+  // workspace is outside this rule, because it produces the boundary rather
+  // than using it.
+  if (key === '' || key === 'sdk-codegen') return 'free';
+  if (protocolFiles.has(path) || assetFiles.has(path)) return 'free';
+  return clientConfigFiles.has(path) ? 'reference' : 'none';
+}
+
+/** @type {NonNullable<import('./boundaries.mjs').BoundaryRules['manifestRule']>} */
+function manifestRule({ key, dependency, group }) {
+  if (key === 'core' && coreForbidden.has(dependency))
+    return `Core cannot depend on ${dependency}.`;
+  if (key === 'sync' && syncForbidden.has(dependency))
+    return `Sync cannot depend on ${dependency}.`;
+  if (group !== 'devDependencies' && dependencyFree.has(key))
+    return `@tidynotebook/${key} cannot declare a runtime dependency.`;
   return null;
 }
-// A recognized test file: `*.test.ts`, `*.test.tsx`, or `*.test.mjs` anywhere.
-/** @param {string} path @returns {boolean} */
-const isTestPath = (path) => /\.test\.(?:tsx?|mjs)$/.test(path);
-// A test file must sit where a command runs it: a package `src` tree, or
-// directly in one folder of `tools`.
-/** @param {string} file @param {string} path @returns {boolean} */
-function isTestLocation(file, path) {
-  if (/^tools\/[^/]+\/[^/]+$/.test(path)) return true;
-  const item = owner(file);
-  return item !== undefined && file.startsWith(resolve(item.path, 'src') + sep);
-}
-/** @param {string} specifier @returns {boolean} */
-const isTestSpecifier = (specifier) =>
-  /(?:^|\/)[^/]*\.test\.(?:tsx?|mjs)$/.test(specifier) ||
-  /(?:^|\/)tests\//.test(specifier);
 
-for (const item of packages) {
-  const name = String(item.manifest.name);
-  const key = short(name);
-  if (!name.startsWith('@tidynotebook/') || !(key in allowed))
-    fail(item.path, 'Unknown workspace package.');
-  if (graph.has(name)) fail(item.path, `Duplicate package name ${name}.`);
-  const edges = new Set();
-  graph.set(name, edges);
-  const exports = record(item.manifest.exports);
-  const extraEntries = secondEntries.get(key) ?? [];
-  if (
-    !('.' in exports) ||
-    Object.keys(exports).some(
-      (entry) => entry !== '.' && !extraEntries.includes(entry),
-    )
-  )
-    fail(
-      item.path,
-      'Expose only the public package entry point through exports["."].',
-    );
-  for (const required of ['typecheck', 'build', 'test:unit']) {
-    if (typeof record(item.manifest.scripts)[required] !== 'string')
-      fail(item.path, `Missing ${required} script.`);
-  }
-  for (const group of [
-    'dependencies',
-    'devDependencies',
-    'optionalDependencies',
-    'peerDependencies',
-  ]) {
-    for (const dependency of Object.keys(record(item.manifest[group]))) {
-      if (dependency.startsWith('@tidynotebook/')) {
-        edges.add(dependency);
-        if (!allowed[key]?.includes(short(dependency)))
-          fail(item.path, `Forbidden dependency ${dependency}.`);
-      }
-      if (key === 'core' && coreForbidden.has(dependency))
-        fail(item.path, `Core cannot depend on ${dependency}.`);
-      if (key === 'sync' && syncForbidden.has(dependency))
-        fail(item.path, `Sync cannot depend on ${dependency}.`);
-      // Test helpers stay in devDependencies and never reach the browser build.
-      if (group === 'devDependencies') continue;
-      if (dependencyFree.has(key))
-        fail(item.path, `${name} cannot declare a runtime dependency.`);
-      const blocker = browserBlocker(dependency);
-      if (!blocker) continue;
-      if (browser.has(key))
-        fail(item.path, `Browser runtime cannot depend on ${dependency}.`);
-      if (!nodeUse.has(name)) nodeUse.set(name, `${blocker} in ${group}`);
-    }
-  }
-}
+/** @typedef {import('./boundaries.mjs').ImportSite} ImportSite */
 
-/**
- * @param {string} file
- * @param {string} specifier
- * @param {boolean} isTest
- * @param {boolean} isGenerated
- * @param {boolean} [isTypeOnly]
- */
-function checkImport(file, specifier, isTest, isGenerated, isTypeOnly = false) {
-  const importPath = relative(directory, file).split(sep).join('/');
-  if (
+/** The rules of a file by its place. @param {ImportSite} site */
+function placeRules({ path, key, specifier, dependency, target, isTest }) {
+  const inLib = path.startsWith(webLibPrefix);
+  return [
     specifier.startsWith('@modelcontextprotocol/') &&
-    !importPath.startsWith('apps/server/src/mcp/')
-  )
-    fail(
-      file,
-      'The MCP SDK belongs only in apps/server/src/mcp/ (record 0225).',
-    );
-  const item = owner(file);
-  if (!item) return;
-  const isBuild = buildFiles.has(
-    relative(directory, file).split(sep).join('/'),
-  );
-  const name = String(item.manifest.name);
-  const key = short(name);
-  const dependency = packageName(specifier);
-  if (
+    !path.startsWith('apps/server/src/mcp/')
+      ? 'The MCP SDK belongs only in apps/server/src/mcp/ (record 0225).'
+      : null,
     key === 'server' &&
     dependency === '@tidynotebook/ui' &&
-    !['@tidynotebook/ui/public-footer', '@tidynotebook/ui/static'].includes(
-      specifier,
-    )
-  )
-    fail(
-      file,
-      'The server imports only the React-free public footer and static entries of ui.',
-    );
-  const filePath = relative(directory, file).split(sep).join('/');
-  // Decision 0018 keeps apps/web/src/lib/ pure. React never enters it.
-  if (filePath.startsWith(webLibPrefix) && webReactPackages.has(dependency))
-    fail(
-      file,
-      'A file in apps/web/src/lib/ is pure. It cannot import React (decision 0018).',
-    );
-  if (filePath.startsWith(docsClientPrefix) && !isTest) {
-    const target = relative(directory, resolve(file, '..', specifier))
-      .split(sep)
-      .join('/');
-    if (!specifier.startsWith('.') || !target.startsWith(docsClientPrefix))
-      fail(
-        file,
-        `The client script of the docs site imports only modules of ${docsClientPrefix} (record 0153), not ${specifier}.`,
-      );
-  }
-  if (specifier.startsWith('.') || isAbsolute(specifier)) {
-    // Handwritten relative imports carry an explicit `.ts` extension, so the
-    // resolved path decides whether the target is a test file.
-    const target = resolve(file, '..', specifier);
-    const targetPath = relative(directory, target).split(sep).join('/');
-    if (!isTest && isTestPath(targetPath))
-      fail(file, `Production source cannot import test file ${specifier}.`);
-    // The shared Markdown corpus is test data that every reader of a note
-    // checks itself against (record 0155), so a test file may read it from
-    // the package that owns it. Production source never may.
-    const sharedTestData =
-      isTest && targetPath.startsWith(sharedTestDataPrefix);
-    if (owner(target) !== item && !sharedTestData)
-      fail(file, 'Relative or absolute imports cannot leave a package.');
+    !uiStaticEntries.includes(specifier)
+      ? 'The server imports only the React-free public footer and static entries of ui.'
+      : null,
+    // Decision 0018 keeps apps/web/src/lib/ pure. React never enters it.
+    inLib && webReactPackages.has(dependency)
+      ? 'A file in apps/web/src/lib/ is pure. It cannot import React (decision 0018).'
+      : null,
     // A lib helper is pure, so it never reaches back into a screen.
-    if (
-      filePath.startsWith(webLibPrefix) &&
-      webScreenPrefixes.some((prefix) => targetPath.startsWith(prefix))
-    )
-      fail(
-        file,
-        'A file in apps/web/src/lib/ is pure. It cannot import a shell/ or features/ module (decision 0018).',
-      );
+    inLib && webScreenPrefixes.some((prefix) => target?.startsWith(prefix))
+      ? 'A file in apps/web/src/lib/ is pure. It cannot import a shell/ or features/ module (decision 0018).'
+      : null,
+    path.startsWith(docsClientPrefix) &&
+    !isTest &&
+    !target?.startsWith(docsClientPrefix)
+      ? `The client script of the docs site imports only modules of ${docsClientPrefix} (record 0153), not ${specifier}.`
+      : null,
     // Decision 0018 removed apps/server/src/http/. A cross-cutting Fastify
     // concern lives in apps/server/src/plugins/ and a resource controller lives
     // in apps/server/src/routes/. An import that still points at the old
@@ -413,510 +244,194 @@ function checkImport(file, specifier, isTest, isGenerated, isTypeOnly = false) {
     // search, sync, attachments, and workspaces reuse helpers from files.ts and
     // accounts.ts. A blanket routes-to-routes ban would flag all of these true
     // edges, so this rule stays scoped to the removed http/ path.
-    if (/^apps\/server\/src\/http(?:\/|$)/.test(targetPath))
-      fail(
-        file,
-        'apps/server/src/http is removed. Import from plugins/ or routes/ (decision 0018).',
-      );
-    return;
-  }
-  if (!isTest && isTestSpecifier(specifier))
-    fail(file, `Production source cannot import test file ${specifier}.`);
-  if (specifier.startsWith('#')) {
-    fail(file, 'Package import aliases are not part of the public boundary.');
-    return;
-  }
-  if (specifier === editorBridgeEntry && !bridgeReaders.has(key))
-    fail(
-      file,
-      'Only packages/editor reads the private editor bridge (record 0082).',
-    );
-  if (yjsPackages.has(dependency) && key !== yjsOwner && !isTypeOnly)
-    fail(
-      file,
-      `Only packages/note-document imports ${dependency} at run time (record 0082).`,
-    );
-  if (dependency === editorBinding && !bridgeReaders.has(key))
-    fail(file, `Only packages/editor imports ${editorBinding} (record 0082).`);
-  if (dependency.startsWith('@tidynotebook/')) {
-    graph.get(name)?.add(dependency);
-    if (
-      specifier !== dependency &&
-      specifier !== editorBridgeEntry &&
-      !['@tidynotebook/ui/public-footer', '@tidynotebook/ui/static'].includes(
-        specifier,
-      )
-    )
-      fail(file, `Deep import ${specifier} is forbidden.`);
-    if (!allowed[key]?.includes(short(dependency)))
-      fail(file, `Forbidden import ${dependency}.`);
-  }
-  if (
+    /^apps\/server\/src\/http(?:\/|$)/.test(target ?? '')
+      ? 'apps/server/src/http is removed. Import from plugins/ or routes/ (decision 0018).'
+      : null,
+  ];
+}
+
+/** The rules of a library that one place holds. @param {ImportSite} site */
+function libraryRules({ path, key, specifier, dependency, isTypeOnly }) {
+  return [
+    specifier === editorBridgeEntry && !bridgeReaders.has(key)
+      ? 'Only packages/editor reads the private editor bridge (record 0082).'
+      : null,
+    yjsPackages.has(dependency) && key !== yjsOwner && !isTypeOnly
+      ? `Only packages/note-document imports ${dependency} at run time (record 0082).`
+      : null,
+    dependency === editorBinding && !bridgeReaders.has(key)
+      ? `Only packages/editor imports ${editorBinding} (record 0082).`
+      : null,
     dependency === 'pino' &&
-    filePath !== 'apps/server/src/logging.ts' &&
+    path !== 'apps/server/src/logging.ts' &&
     key !== 'logging'
-  )
-    fail(
-      file,
-      'Pino belongs in the shared logging package or the server sink adapter.',
-    );
-  const blocker = browserBlocker(specifier);
-  if (blocker && !isBuild && !(isTest && testModules.has(specifier))) {
-    if (browser.has(key))
-      fail(file, `Browser source cannot import ${specifier}.`);
-    if (!isTest && !nodeUse.has(name)) nodeUse.set(name, blocker);
-  }
-  if (
+      ? 'Pino belongs in the shared logging package or the server sink adapter.'
+      : null,
+    socketLibraries.has(dependency) && !socketFiles.has(path)
+      ? `Use the generated socket entry instead of ${dependency}, or name this adapter file in the socket list.`
+      : null,
+  ];
+}
+
+/** The rules of a package about its own imports. @param {ImportSite} site */
+function packageRules({
+  path,
+  key,
+  specifier,
+  dependency,
+  isTest,
+  isTypeOnly,
+}) {
+  return [
     key === 'core' &&
     (coreForbidden.has(dependency) || dependency === '@tidynotebook/api-client')
-  )
-    fail(file, `Core cannot import ${dependency}.`);
-  if (key === 'sync' && syncForbidden.has(dependency))
-    fail(file, `Sync cannot import ${dependency}.`);
-  if (
+      ? `Core cannot import ${dependency}.`
+      : null,
+    key === 'sync' && syncForbidden.has(dependency)
+      ? `Sync cannot import ${dependency}.`
+      : null,
     key === 'server' &&
     !isTest &&
     !isTypeOnly &&
     (dependency === 'pg' || dependency === 'drizzle-orm') &&
-    filePath !== 'apps/server/src/auth/better-auth.ts'
-  )
-    fail(file, 'Use the storage-server port for database access.');
-  if (
+    path !== 'apps/server/src/auth/better-auth.ts'
+      ? 'Use the storage-server port for database access.'
+      : null,
     key === 'storage-server' &&
     dependency === '@aws-sdk/client-s3' &&
-    !filePath.startsWith('packages/storage-server/src/object-store/s3-store/')
-  )
-    fail(file, 'Use the object store port for S3 access.');
-  if (
+    !path.startsWith('packages/storage-server/src/object-store/s3-store/')
+      ? 'Use the object store port for S3 access.'
+      : null,
     key === 'docs' &&
     !isTest &&
     ['fs', 'node:fs'].includes(dependency) &&
-    !['apps/docs/src/build.ts', 'apps/docs/src/serve.ts'].includes(filePath)
-  )
-    fail(file, 'Only the docs build and server read or write files.');
-  if (dependencyFree.has(key) && !isTest && !isNodeModule(specifier))
-    fail(file, `${name} cannot import an external module.`);
-  // Generated output owns the fetch transport and its client package.
-  if (!isGenerated && httpLibraries.has(dependency))
-    fail(file, `Use generated operations instead of ${dependency}.`);
-  if (socketLibraries.has(dependency) && !socketFiles.has(filePath))
-    fail(
-      file,
-      `Use the generated socket entry instead of ${dependency}, or name this adapter file in the socket list.`,
-    );
-  // A declaration package declares the module it describes, but only for a
-  // type-only import. TypeScript resolves `import type ... from 'mdast'`
-  // through `@types/mdast`, and nothing is loaded at run time. A value import
-  // of the same name needs the runtime package, so `import x from 'lodash'`
-  // still fails when only `@types/lodash` is declared. A mixed import such as
-  // `import { type A, B }` is a value import and is treated as one.
-  const groups = [
-    'dependencies',
-    'devDependencies',
-    'optionalDependencies',
-    'peerDependencies',
+    !['apps/docs/src/build.ts', 'apps/docs/src/serve.ts'].includes(path)
+      ? 'Only the docs build and server read or write files.'
+      : null,
+    dependencyFree.has(key) && !isTest && !isNodeModule(specifier)
+      ? `@tidynotebook/${key} cannot import an external module.`
+      : null,
   ];
-  /** @param {string} candidate @returns {boolean} */
-  const declared = (candidate) =>
-    groups.some((group) => candidate in record(item.manifest[group]));
-  if (
-    !specifier.startsWith('node:') &&
-    !builtinModules.includes(specifier) &&
-    dependency !== name &&
-    !declared(dependency) &&
-    !(isTypeOnly && declared(`@types/${dependency}`))
-  )
-    fail(file, `Undeclared dependency ${dependency}.`);
 }
 
-// A TypeScript node that carries only type syntax. Everything below it is a
-// type position. The listed nodes are value expressions that hold a type in one
-// of their children, so the walk continues into them normally.
-const typeValueNodes = new Set([
-  'TSAsExpression',
-  'TSSatisfiesExpression',
-  'TSNonNullExpression',
-  'TSInstantiationExpression',
-  'TSTypeAssertion',
-  'TSImportEqualsDeclaration',
-  'TSExternalModuleReference',
-  'TSExportAssignment',
-  'TSParameterProperty',
-]);
-/** @param {string} type @returns {boolean} */
-const isTypeNode = (type) => type.startsWith('TS') && !typeValueNodes.has(type);
-
-/**
- * @typedef {(
- *   node: Record<string, unknown>,
- *   parent: Record<string, unknown> | null,
- *   key: string,
- *   inType: boolean,
- * ) => void} Visitor
- */
-/**
- * @param {unknown} value
- * @param {Visitor} visit
- * @param {Record<string, unknown> | null} [parent]
- * @param {string} [key]
- * @param {boolean} [inType]
- */
-function walk(value, visit, parent = null, key = '', inType = false) {
-  if (Array.isArray(value)) {
-    for (const child of value) walk(child, visit, parent, key, inType);
-    return;
-  }
-  if (value === null || typeof value !== 'object') return;
-  const node = record(value);
-  const type = typeof node.type === 'string' ? node.type : '';
-  if (!type) {
-    for (const [name, child] of Object.entries(node))
-      walk(child, visit, parent, name, inType);
-    return;
-  }
-  visit(node, parent, key, inType);
-  const nested = inType || isTypeNode(type);
-  for (const [name, child] of Object.entries(node))
-    walk(child, visit, node, name, nested);
-}
-
-const transportNames = new Set([
-  'fetch',
-  'XMLHttpRequest',
-  'WebSocket',
-  'EventSource',
-]);
-// A transport name in value position is a usable reference, so an alias such as
-// `const send = fetch` is handwritten traffic too. A property key, a member
-// property, a type position, an import or export name, and a declared name are
-// not references to the global transport.
-/**
- * @param {Record<string, unknown> | null} parent
- * @param {string} key
- * @param {boolean} inType
- * @returns {boolean}
- */
-function isValueReference(parent, key, inType) {
-  if (inType || parent === null) return false;
-  const type = String(parent.type);
-  const computed = parent.computed === true;
-  if (type === 'MemberExpression' && key === 'property' && !computed)
-    return false;
-  if (
-    ['Property', 'PropertyDefinition', 'MethodDefinition'].includes(type) &&
-    key === 'key' &&
-    !computed
-  )
-    return false;
-  if (type.endsWith('Specifier')) return false;
-  if (['id', 'params', 'label'].includes(key)) return false;
-  // A call or new expression reports its own message below.
-  if (['CallExpression', 'NewExpression'].includes(type) && key === 'callee')
-    return false;
-  return true;
-}
-
-const sources = (
-  await Promise.all(
-    ['apps', 'packages', 'tools'].map((folder) =>
-      filesIn(resolve(directory, folder)),
-    ),
-  )
-)
-  .flat()
-  .filter((file) => /\.(?:[cm]?[jt]s|tsx|jsx)$/.test(file));
 // The modules that each module loads, for the check of React contexts.
 /** @type {Map<string, Set<string>>} */
 const loads = new Map();
 /** @type {Set<string>} */
 const contextModules = new Set();
-/** @param {string} path @param {string} specifier @returns {string | null} */
-function loadedModule(path, specifier) {
-  if (specifier.startsWith('.'))
-    return posix.join(posix.dirname(path), specifier);
+
+/** @param {ImportSite} site */
+function noteLoad({ path, specifier, isTypeOnly }) {
+  if (isTypeOnly) return;
   const [scope, name, entry = 'index'] = specifier.split('/');
-  return scope === '@tidynotebook' ? `packages/${name}/src/${entry}.ts` : null;
+  const loaded = specifier.startsWith('.')
+    ? posix.join(posix.dirname(path), specifier)
+    : scope === '@tidynotebook'
+      ? `packages/${name}/src/${entry}.ts`
+      : null;
+  if (loaded !== null)
+    loads.set(path, (loads.get(path) ?? new Set()).add(loaded));
 }
-for (const file of sources) {
-  const path = relative(directory, file).split(sep).join('/');
-  const isGenerated = generated.some((prefix) => path.startsWith(prefix));
-  const isTest = isTestPath(path);
-  const item = owner(file);
-  // Application code owns the generated HTTP boundary. Only the generator
-  // workspace is outside this rule, because it produces the boundary rather
-  // than using it.
-  const isApplication =
-    Boolean(item) && item?.manifest.name !== '@tidynotebook/sdk-codegen';
-  const protocol = protocolFiles.has(path);
-  const asset = assetFiles.has(path);
-  const clientConfig = clientConfigFiles.has(path);
-  if (isTest && !isTestLocation(file, path))
-    fail(
-      file,
-      'Test files must live under a package src tree or directly in a folder of tools.',
-    );
-  const contents = await readFile(file, 'utf8');
-  const parsed = parseSync(file, contents);
-  if (parsed.errors.length) {
-    fail(file, 'Source must parse before boundary validation.');
-    continue;
-  }
-  walk(parsed.program, (node, parent, key, inType) => {
-    const type = String(node.type);
-    if (
-      [
-        'ImportDeclaration',
-        'ExportNamedDeclaration',
-        'ExportAllDeclaration',
-        'ImportExpression',
-        'TSImportType',
-      ].includes(type)
-    ) {
-      const source = record(node.source ?? node.argument);
-      // `import type`, `export type`, and a type-position `import(...)` load
-      // nothing at run time. Every other form does.
-      const isTypeOnly =
-        type === 'TSImportType' ||
-        node.importKind === 'type' ||
-        node.exportKind === 'type';
-      if (typeof source.value === 'string') {
-        checkImport(file, source.value, isTest, isGenerated, isTypeOnly);
-        const loaded = loadedModule(path, source.value);
-        if (!isTypeOnly && loaded !== null)
-          loads.set(path, (loads.get(path) ?? new Set()).add(loaded));
-      } else if (type === 'ImportExpression' && !indexLoaderFiles.has(path))
-        fail(file, 'Dynamic imports must use a literal path.');
-    }
-    if (type === 'CallExpression' && !isTest) {
-      const target = record(node.callee);
-      if (
-        target.name === 'createContext' ||
-        record(target.property).name === 'createContext'
-      )
-        contextModules.add(path);
-    }
-    // TypeScript `import name = require('module')` is an import too.
-    if (type === 'TSImportEqualsDeclaration') {
-      const reference = record(node.moduleReference);
-      if (reference.type === 'TSExternalModuleReference') {
-        const expression = record(reference.expression);
-        if (typeof expression.value === 'string')
-          checkImport(
-            file,
-            expression.value,
-            isTest,
-            isGenerated,
-            node.importKind === 'type',
-          );
-        else
-          fail(file, 'import = require(...) must use a literal module path.');
-      }
-    }
-    if (type === 'CallExpression' && record(node.callee).name === 'require') {
-      const argumentsList = node.arguments;
-      const source = Array.isArray(argumentsList)
-        ? record(argumentsList[0])
-        : {};
-      if (typeof source.value === 'string')
-        checkImport(file, source.value, isTest, isGenerated);
-      else fail(file, 'require must use a literal module path.');
-    }
-    // A bare pool has no listener for the error of an idle client, which
-    // stops the process, and its end resolves before its sockets close.
-    // `openPool` of `packages/storage-server/src/pool.ts` answers both, so it
-    // is the one place that constructs a pool.
-    if (
-      type === 'NewExpression' &&
-      !isTest &&
-      relative(directory, file).split(sep).join('/') !==
-        'packages/storage-server/src/pool.ts'
-    ) {
-      const target = record(node.callee);
-      const named =
-        target.name === 'Pool' ||
-        (String(target.type) === 'MemberExpression' &&
-          record(target.property).name === 'Pool');
-      if (named)
-        fail(file, 'Open a connection pool with openPool of storage-server.');
-    }
-    if (!isApplication || isGenerated) return;
-    const callee = String(record(node.callee).name);
-    if (
-      ['CallExpression', 'NewExpression'].includes(type) &&
-      !protocol &&
-      !asset
-    ) {
-      // A bare call, and a member call such as `globalThis.fetch(...)` or
-      // `new self.WebSocket(...)`.
-      const target = record(node.callee);
-      const property = record(target.property);
-      const name = transportNames.has(callee)
-        ? callee
-        : String(target.type) === 'MemberExpression' &&
-            target.computed !== true &&
-            String(property.type) === 'Identifier' &&
-            transportNames.has(String(property.name))
-          ? String(property.name)
-          : '';
-      if (name)
-        fail(
-          file,
-          `Handwritten ${name} is outside the generated HTTP boundary.`,
-        );
-    }
-    // The client configuration may pass a transport implementation on, so a
-    // reference is accepted there. A call from it is not.
-    // Destructuring renames a transport: `const { fetch: send } = globalThis`.
-    // The pattern key is the reference, so the object literal rule above cannot
-    // see it. An object literal such as `{ fetch: value }` stays accepted.
-    if (type === 'ObjectPattern' && !protocol && !asset && !clientConfig) {
-      const properties = Array.isArray(node.properties) ? node.properties : [];
-      for (const entry of properties) {
-        const property = record(entry);
-        if (String(property.type) !== 'Property' || property.computed === true)
-          continue;
-        const propertyKey = record(property.key);
-        const name =
-          String(propertyKey.type) === 'Identifier'
-            ? String(propertyKey.name)
-            : typeof propertyKey.value === 'string'
-              ? propertyKey.value
-              : '';
-        if (transportNames.has(name))
-          fail(
-            file,
-            `Transport reference ${name} is outside the generated HTTP boundary.`,
-          );
-      }
-    }
-    // `Reflect.get(globalThis, 'fetch')` reaches the same transport.
-    if (type === 'CallExpression' && !protocol && !asset && !clientConfig) {
-      const target = record(node.callee);
-      const property = record(target.property);
-      const argumentsList = Array.isArray(node.arguments) ? node.arguments : [];
-      const second = record(argumentsList[1]);
-      if (
-        String(target.type) === 'MemberExpression' &&
-        target.computed !== true &&
-        String(record(target.object).name) === 'Reflect' &&
-        String(property.name) === 'get' &&
-        typeof second.value === 'string' &&
-        transportNames.has(second.value)
-      )
-        fail(file, 'Computed HTTP transport access is forbidden.');
-    }
-    if (
-      type === 'Identifier' &&
-      transportNames.has(String(node.name)) &&
-      isValueReference(parent, key, inType) &&
-      !protocol &&
-      !asset &&
-      !clientConfig
-    )
-      fail(
-        file,
-        `Transport reference ${String(node.name)} is outside the generated HTTP boundary.`,
-      );
-    if (
-      type === 'MemberExpression' &&
-      record(node.property).type === 'Literal' &&
-      ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'].includes(
-        String(record(node.property).value),
-      ) &&
-      !protocol &&
-      !asset &&
-      !clientConfig
-    )
-      fail(file, 'Computed HTTP transport access is forbidden.');
-    if (
-      type === 'NewExpression' &&
-      ['URL', 'URLSearchParams'].includes(callee) &&
-      [
-        '@tidynotebook/web',
-        '@tidynotebook/sync',
-        '@tidynotebook/api-client',
-      ].includes(String(item?.manifest.name)) &&
-      !protocol &&
-      !asset &&
-      !clientConfig
-    )
-      fail(file, 'Application URL construction belongs in generated output.');
-    if (
-      asset &&
-      type === 'Literal' &&
-      typeof node.value === 'string' &&
-      /(?:^|\/)api(?:\/|$)/.test(node.value)
-    )
-      fail(file, 'The asset worker cannot cache application API paths.');
-  });
+
+/** The plain name that a call or a construction uses. @param {Record<string, unknown>} node */
+function calleeName(node) {
+  const target = record(node.callee);
+  return String(target.name ?? record(target.property).name);
 }
+
+/** @type {NonNullable<import('./boundaries.mjs').BoundaryRules['nodeRule']>} */
+function nodeRule({ path, key, type, node, isTest }) {
+  if (
+    type === 'CallExpression' &&
+    !isTest &&
+    calleeName(node) === 'createContext'
+  )
+    contextModules.add(path);
+  // A bare pool has no listener for the error of an idle client, which
+  // stops the process, and its end resolves before its sockets close.
+  // `openPool` of `packages/storage-server/src/pool.ts` answers both, so it
+  // is the one place that constructs a pool.
+  if (
+    type === 'NewExpression' &&
+    !isTest &&
+    path !== 'packages/storage-server/src/pool.ts' &&
+    calleeName(node) === 'Pool'
+  )
+    return 'Open a connection pool with openPool of storage-server.';
+  if (generated.some((prefix) => path.startsWith(prefix))) return null;
+  if (
+    type === 'NewExpression' &&
+    ['URL', 'URLSearchParams'].includes(String(record(node.callee).name)) &&
+    ['web', 'sync', 'api-client'].includes(key) &&
+    transport(path, key) === 'none'
+  )
+    return 'Application URL construction belongs in generated output.';
+  if (
+    assetFiles.has(path) &&
+    type === 'Literal' &&
+    typeof node.value === 'string' &&
+    /(?:^|\/)api(?:\/|$)/.test(node.value)
+  )
+    return 'The asset worker cannot cache application API paths.';
+  return null;
+}
+
 // Vite gives a new address to each module above an edited file, also above the
 // component that accepts the edit. The next edit then loads a second copy of
 // that module. A copy of a component is harmless, but a copy of a context has
 // no provider, and the page loses its state.
-for (const start of contextModules) {
-  const seen = new Set([start]);
-  const queue = [[start]];
-  for (const chain of queue) {
-    const current = chain.at(-1) ?? start;
-    if (current.endsWith('.tsx')) {
-      failures.push(
-        `${start}: A module that creates a React context must not load a component file: ${chain.join(' -> ')}. An edit of that file gives the development server a second copy of the context with no provider. Use \`import type\`, or move the value to the hook that reads the context.`,
-      );
-      break;
-    }
-    for (const next of loads.get(current) ?? []) {
-      if (seen.has(next)) continue;
-      seen.add(next);
-      queue.push([...chain, next]);
-    }
-  }
-}
-// A browser package must stay browser-safe through every workspace package it
-// imports, not only in its own files.
-for (const item of packages) {
-  const name = String(item.manifest.name);
-  if (!browser.has(short(name))) continue;
-  const seen = new Set([name]);
-  /** @type {string[][]} */
-  const queue = [[name]];
-  while (queue.length) {
-    const chain = queue.shift();
-    const current = chain?.at(-1);
-    if (!chain || current === undefined) break;
-    const blocker = nodeUse.get(current);
-    if (blocker !== undefined && chain.length > 1)
-      failures.push(
-        `${name}: Browser package reaches ${blocker} through ${chain.join(' -> ')}.`,
-      );
-    for (const next of graph.get(current) ?? []) {
-      if (seen.has(next)) continue;
-      seen.add(next);
-      queue.push([...chain, next]);
+function contextFailures() {
+  /** @type {string[]} */
+  const failures = [];
+  for (const start of contextModules) {
+    const seen = new Set([start]);
+    const queue = [[start]];
+    for (const chain of queue) {
+      const current = chain.at(-1) ?? start;
+      if (current.endsWith('.tsx')) {
+        failures.push(
+          `${start}: A module that creates a React context must not load a component file: ${chain.join(' -> ')}. An edit of that file gives the development server a second copy of the context with no provider. Use \`import type\`, or move the value to the hook that reads the context.`,
+        );
+        break;
+      }
+      for (const next of loads.get(current) ?? []) {
+        if (seen.has(next)) continue;
+        seen.add(next);
+        queue.push([...chain, next]);
+      }
     }
   }
+  return failures;
 }
-/** @type {Set<string>} */
-const done = new Set();
-/** @param {string} name @param {string[]} chain */
-function visit(name, chain) {
-  if (chain.includes(name)) {
-    failures.push(`Package cycle: ${[...chain, name].join(' -> ')}`);
-    return;
-  }
-  if (done.has(name)) return;
-  for (const dependency of graph.get(name) ?? []) {
-    if (!graph.has(dependency))
-      failures.push(`${name}: Missing workspace ${dependency}.`);
-    else visit(dependency, [...chain, name]);
-  }
-  done.add(name);
-}
-for (const name of graph.keys()) visit(name, []);
-if (failures.length) {
-  process.stderr.write(`${[...new Set(failures)].join('\n')}\n`);
-  process.exitCode = 1;
-} else
-  process.stdout.write(
-    `Boundary checks passed for ${packages.length} packages and ${sources.length} source files.\n`,
-  );
+
+await runCheck((directory) =>
+  checkBoundaries(directory, {
+    scope: '@tidynotebook/',
+    folders: ['apps', 'packages', 'tools'],
+    allowed,
+    entries,
+    portable: browser,
+    nodeOnly,
+    serverOnly: new Set(['server', 'storage-server']),
+    buildFiles,
+    computedImports: indexLoaderFiles,
+    testData: sharedTestDataPrefix,
+    generated,
+    transport,
+    transportPlace: 'the generated HTTP boundary',
+    testLocation: (path, inSource) =>
+      inSource || /^tools\/[^/]+\/[^/]+$/.test(path),
+    manifestRule,
+    importRule(site) {
+      noteLoad(site);
+      if (site.key === '' || site.target !== null) return placeRules(site);
+      return [
+        ...placeRules(site),
+        ...libraryRules(site),
+        ...packageRules(site),
+      ];
+    },
+    nodeRule,
+    finish: contextFailures,
+  }),
+);
