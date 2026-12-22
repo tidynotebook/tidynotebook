@@ -346,3 +346,15 @@ await test('a text of many literal links or many lines parses and renders', asyn
   assert.doesNotThrow(() => parseMarkdown(' :www.a.b'.repeat(100_000)));
   await assert.doesNotReject(renderMarkdown('a b\n'.repeat(100_000)));
 });
+
+await test('a code span keeps its padding, its spaces and its lines', () => {
+  const valueOf = (source: string) => {
+    const block = parseMarkdown(source).children[0];
+    const span = block?.type === 'paragraph' ? block.children[0] : undefined;
+    return span?.type === 'inlineCode' ? span.value : undefined;
+  };
+  assert.equal(valueOf('` a  b\nc d `'), 'a  b\nc d');
+  assert.equal(valueOf('`\na\n\tb\n`'), 'a\n\tb');
+  assert.equal(valueOf('`  `'), '  ');
+  assert.equal(valueOf('`` ` ``'), '`');
+});
