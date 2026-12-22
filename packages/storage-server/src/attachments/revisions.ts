@@ -197,10 +197,7 @@ export function attachmentRevisions(
         // The reader writes nothing, and the database holds that here as it
         // holds it for the note of the same page. See decision 0031.
         await client.query('set transaction read only');
-        const link = await client.query<{
-          workspace_id: string;
-          owner_account_id: string;
-        }>(
+        const link = await client.query(
           'select workspace_id, owner_account_id from public.notesapp_publication_by_token($1)',
           [tokenDigest],
         );
@@ -233,7 +230,7 @@ export function attachmentRevisions(
       const bytes = await openRevisionBytes(objects, workspaceId, revision);
       if (bytes === null) return null;
       const linkOpen = async () => {
-        const link = await pool.query<{ workspace_id: string }>(
+        const link = await pool.query(
           `select workspace_id from public.notesapp_publication_by_token($1)
             where revoked_at is null and (expires_at is null or expires_at > now())`,
           [tokenDigest],

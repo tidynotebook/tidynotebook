@@ -122,7 +122,7 @@ async function withJobLock<T>(
   return withSignalClient(
     pool,
     async (client) => {
-      const taken = await client.query<{ taken: boolean }>(
+      const taken = await client.query(
         'select pg_try_advisory_lock(hashtext($1)::bigint) as taken',
         [key],
       );
@@ -168,7 +168,7 @@ export function coordinationLocks(
 ): CoordinationLocks {
   return {
     async claimDailyRun(job, day) {
-      const result = await query<{ claimed: boolean }>(
+      const result = await query(
         'select notesapp_claim_daily_run($1, $2::date) as claimed',
         [job, day],
       );

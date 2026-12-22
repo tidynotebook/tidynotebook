@@ -32,7 +32,7 @@ export function usageAnalyticsConsent(
     async usageAnalyticsAllowed(accountId: string): Promise<boolean> {
       assertUuid(accountId, 'the account');
       return inTransaction(null, null, async (client) => {
-        const rows = await client.query<{ allowed: boolean | null }>(
+        const rows = await client.query(
           'select notesapp_usage_analytics_allowed($1) as allowed',
           [accountId],
         );
@@ -65,12 +65,8 @@ export function usageAnalyticsConsent(
               'begin isolation level read committed read only',
             );
             await setQueryDeadline(client, expiresAt);
-            const rows = await client.query<{
-              id: string;
-              since: Date | null;
-              period: string;
-            }>(
-              'select id, since, period from notesapp_usage_analytics_allowed_accounts($1::uuid[])',
+            const rows = await client.query(
+              'select id, since, period from notesapp_usage_analytics_allowed_accounts($1::uuid[]) /* not null: id, period */',
               [[...accountIds]],
             );
             await client.query('commit');

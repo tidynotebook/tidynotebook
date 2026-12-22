@@ -78,7 +78,7 @@ export function actorAccess(
 ): ActorAccess {
   return {
     async sessionAccount(authUserId: string): Promise<string | null> {
-      const [row] = await oneStatement<{ account: string | null }>(
+      const [row] = await oneStatement(
         'select notesapp_session_account($1) as account',
         [authUserId],
       );
@@ -86,12 +86,10 @@ export function actorAccess(
     },
 
     async sessionStanding(authUserId: string): Promise<SessionStanding | null> {
-      const [row] = await oneStatement<{
-        account_id: string;
-        standing: string;
-      }>('select account_id, standing from notesapp_session_standing($1)', [
-        authUserId,
-      ]);
+      const [row] = await oneStatement(
+        'select account_id, standing from notesapp_session_standing($1) /* not null: account_id, standing */',
+        [authUserId],
+      );
       return row === undefined
         ? null
         : {
@@ -101,13 +99,10 @@ export function actorAccess(
     },
 
     async apiKeyIdentity(tokenDigest: string): Promise<ApiKeyIdentity | null> {
-      const [row] = await oneStatement<{
-        account_id: string;
-        auth_user_id: string;
-        standing: string;
-        email: string;
-        name: string;
-      }>('select * from notesapp_api_key_identity($1)', [tokenDigest]);
+      const [row] = await oneStatement(
+        'select * from notesapp_api_key_identity($1) /* not null: account_id, auth_user_id, standing, email, name */',
+        [tokenDigest],
+      );
       return row === undefined
         ? null
         : {
@@ -127,7 +122,7 @@ export function actorAccess(
       accountId: string,
     ): Promise<readonly string[] | null> {
       assertUuid(accountId, 'the account');
-      const [row] = await oneStatement<{ workspaces: string[] | null }>(
+      const [row] = await oneStatement(
         'select notesapp_notice_access($1, $2) as workspaces',
         [sessionId, accountId],
       );

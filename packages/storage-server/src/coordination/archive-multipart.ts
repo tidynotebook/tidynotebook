@@ -54,9 +54,9 @@ export function archiveMultipartQueue(
 ): ArchiveMultipartQueue {
   return {
     async read(key, deadline) {
-      const { rows } = await query<MultipartSession & { ready: boolean }>(
+      const { rows } = await query(
         `select object_key as key, session_id as "sessionId", not_before <= clock_timestamp() as ready
-           from archive_multipart_retries where object_key = $1 order by not_before limit 32`,
+           from archive_multipart_retries where object_key = $1 order by not_before limit 32 /* not null: ready */`,
         [key],
         deadline,
       );
@@ -72,7 +72,7 @@ export function archiveMultipartQueue(
       );
     },
     async due(workspaceId, deadline) {
-      const { rows } = await query<MultipartSession>(
+      const { rows } = await query(
         `select object_key as key, session_id as "sessionId" from archive_multipart_retries
            where not_before <= clock_timestamp() and ($1::uuid is null or workspace_id = $1)
            order by last_attempt_at nulls first, not_before, object_key, session_id limit 32`,
@@ -98,10 +98,10 @@ export function archiveMultipartQueue(
       );
     },
     async nextScan(workspaceId, deadline) {
-      const { rows } = await query<MultipartScan>(
+      const { rows } = await query(
         `select scope, version::text, key_marker as "keyMarker", upload_id_marker as "uploadIdMarker", client_order as "clientOrder"
            from archive_multipart_scans where ready_at <= clock_timestamp() and ($1::text is null or scope = $1)
-           order by ready_at, scope limit 1`,
+           order by ready_at, scope limit 1 /* not null: version */`,
         [workspaceId ?? null],
         deadline,
       );

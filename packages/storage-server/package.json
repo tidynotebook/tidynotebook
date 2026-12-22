@@ -36,6 +36,7 @@
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
     "drizzle-kit": "0.31.11",
+    "oxc-parser": "catalog:",
     "typescript": "catalog:toolchain"
   }
 }

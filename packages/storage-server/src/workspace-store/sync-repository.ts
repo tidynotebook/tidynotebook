@@ -565,15 +565,9 @@ async function writeChangeset(
   // pays for every workspace it owns (record 0112). The read takes the lock of
   // that account after the workspace lock this transaction holds, so two writes
   // to two workspaces of one owner check the sum one after the other.
-  const usageRows = await client.query<{
-    used_bytes: string;
-    limit_bytes: string;
-    text_bytes: string;
-    text_limit_bytes: string | null;
-    standing: string;
-  }>(
+  const usageRows = await client.query(
     `select used_bytes, limit_bytes, text_bytes, text_limit_bytes, standing
-       from notesapp_account_usage($1)`,
+       from notesapp_account_usage($1) /* not null: used_bytes, limit_bytes, text_bytes, standing */`,
     [workspaceId],
   );
   const usageRow = usageRows.rows[0];
@@ -613,7 +607,7 @@ async function writeChangeset(
       usage.textBytes + textBytes > usage.textLimitBytes - reserve);
   let reclaiming = false;
   if (aboveQuota) {
-    const check = await client.query<{ enabled: boolean }>(
+    const check = await client.query(
       'select notesapp_allows_quota_cleanup($1) as enabled',
       [workspaceId],
     );
@@ -637,8 +631,8 @@ async function writeChangeset(
       : 'select notesapp_add_usage($1, $2::bigint, $3::bigint)',
     [workspaceId, textBytes.toString(), attachmentBytes.toString()],
   );
-  const allocated = await client.query<{ cursor: string }>(
-    'select notesapp_next_cursor($1) as cursor',
+  const allocated = await client.query(
+    'select notesapp_next_cursor($1) as cursor /* not null: cursor */',
     [workspaceId],
   );
   const allocatedCursor = allocated.rows[0]?.cursor;

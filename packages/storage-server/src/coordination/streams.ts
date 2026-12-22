@@ -26,7 +26,7 @@ export function streamReservations(
 ): StreamReservations {
   return {
     async reserveStream(id, accountId, tabId, ttlMs, limit) {
-      const result = await query<{ reserved: boolean }>(
+      const result = await query(
         'select notesapp_reserve_stream($1, $2, $3, $4, $5) as reserved',
         [id, accountId, tabId, Math.max(1, Math.round(ttlMs)), limit],
       );
@@ -34,7 +34,7 @@ export function streamReservations(
     },
 
     async renewStream(id, ttlMs) {
-      const result = await query<{ renewed: boolean }>(
+      const result = await query(
         'select notesapp_renew_stream($1, $2) as renewed',
         [id, Math.max(1, Math.round(ttlMs))],
       );
@@ -46,8 +46,9 @@ export function streamReservations(
     },
 
     async pruneStreams() {
-      const result = await query<{ removed: number }>(
+      const result = await query(
         'select notesapp_prune_streams() as removed',
+        [],
       );
       return result.rows[0]?.removed ?? 0;
     },

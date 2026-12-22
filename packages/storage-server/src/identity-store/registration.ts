@@ -41,7 +41,7 @@ export function accountRegistration({
       assertUuid(request.accountId, 'the account');
       assertUuid(request.workspaceId, 'the workspace');
       return inTransaction(null, null, async (client) => {
-        const rows = await client.query<{ account: string | null }>(
+        const rows = await client.query(
           `select notesapp_register_account($1, $2, $3, $4, $5, $6, $7::bigint,
              $8::account_standing, $9::bigint, $10::bigint, $11::bigint, $12::bigint, $13::bigint, $14, $15, $16::jsonb) as account`,
           [
@@ -75,7 +75,7 @@ export function accountRegistration({
 
     async invitationAddress(tokenDigest: string): Promise<string | null> {
       return inTransaction(null, null, async (client) => {
-        const rows = await client.query<{ email: string | null }>(
+        const rows = await client.query(
           `select coalesce(notesapp_invitation_address($1),
             (select email from notesapp_workspace_invite_details($1))) as email`,
           [tokenDigest],
@@ -97,7 +97,7 @@ export function accountRegistration({
 
     async accountOf(authUserId: string): Promise<string | null> {
       return inTransaction(null, null, async (client) => {
-        const rows = await client.query<{ account: string | null }>(
+        const rows = await client.query(
           'select notesapp_account_of($1) as account',
           [authUserId],
         );
@@ -106,15 +106,16 @@ export function accountRegistration({
     },
 
     async hasAccount(): Promise<boolean> {
-      const [row] = await oneStatement<{ present: boolean }>(
-        'select notesapp_has_account() as present',
+      const [row] = await oneStatement(
+        'select notesapp_has_account() as present /* not null: present */',
+        [],
       );
       return row?.present ?? false;
     },
 
     async removePendingIdentities(cutoff: Date): Promise<number> {
       return inTransaction(null, null, async (client) => {
-        const rows = await client.query<{ removed: number }>(
+        const rows = await client.query(
           'select notesapp_remove_pending_identities($1) as removed',
           [cutoff],
         );
@@ -129,7 +130,7 @@ export function accountRegistration({
           'Tidy Notebook: a used challenge is stored as a digest.',
         );
       return inTransaction(null, null, async (client) => {
-        const rows = await client.query<{ first: boolean }>(
+        const rows = await client.query(
           'select notesapp_use_challenge($1, $2) as first',
           [digest, expiresAt],
         );
@@ -139,7 +140,7 @@ export function accountRegistration({
 
     async pruneChallenges(cutoff: Date): Promise<number> {
       return inTransaction(null, null, async (client) => {
-        const rows = await client.query<{ removed: number }>(
+        const rows = await client.query(
           'select notesapp_prune_challenges($1) as removed',
           [cutoff],
         );

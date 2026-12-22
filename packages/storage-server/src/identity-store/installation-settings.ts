@@ -17,10 +17,7 @@ import {
   type StoredMailSettings,
 } from '@tidynotebook/core';
 import type pg from 'pg';
-import {
-  installationSettingsOf,
-  type InstallationSettingsRow,
-} from '../installation-settings-row.ts';
+import { installationSettingsOf } from '../installation-settings-row.ts';
 import type { IdentityTransactions } from './transactions.ts';
 
 export type InstallationSettingsReads = FeatureSwitchStore &
@@ -31,7 +28,7 @@ export type InstallationSettingsReads = FeatureSwitchStore &
 export async function readInstallationSettings(
   client: pg.PoolClient,
 ): Promise<StoredInstallationSettings> {
-  const rows = await client.query<InstallationSettingsRow>(
+  const rows = await client.query(
     'select * from notesapp_installation_settings()',
   );
   const row = rows.rows[0];
@@ -63,7 +60,7 @@ export function installationSettingsReads({
 
     registrationPolicy: () =>
       withClient(async (client) => {
-        const { rows } = await client.query<{ policy: string }>(
+        const { rows } = await client.query(
           'select notesapp_registration_policy()::text as policy',
         );
         return asRegistrationPolicy(rows[0]?.policy ?? '');
@@ -71,12 +68,8 @@ export function installationSettingsReads({
 
     disabledFeatures: () =>
       withClient(async (client): Promise<DisabledFeatures> => {
-        const { rows } = await client.query<{
-          feature: string;
-          reason: string;
-          at: Date;
-        }>(
-          'select feature, reason, disabled_at as at from notesapp_disabled_features()',
+        const { rows } = await client.query(
+          'select feature, reason, disabled_at as at from notesapp_disabled_features() /* not null: feature, reason, at */',
         );
         return new Map(
           featureSwitches.flatMap((feature) =>
@@ -110,7 +103,7 @@ export function installationSettings(
 > {
   return {
     async registrationPolicy(): Promise<RegistrationPolicy> {
-      const rows = await client.query<{ policy: string }>(
+      const rows = await client.query(
         'select notesapp_registration_policy()::text as policy',
       );
       return asRegistrationPolicy(rows.rows[0]?.policy ?? 'invitation');

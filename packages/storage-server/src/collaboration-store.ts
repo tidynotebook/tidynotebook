@@ -35,6 +35,13 @@ type MemberRow = {
   task_zone: string;
 };
 
+/** Whether the outer join gave a member. It gives all columns or none. */
+function hasMember<
+  Row extends { [Name in keyof MemberRow]: MemberRow[Name] | null },
+>(row: Row): row is Row & MemberRow {
+  return row.account_id !== null;
+}
+
 function storedRole(text: string): Role {
   const role = workspaceRoles.find((value) => value === text);
   if (role === undefined)
@@ -111,7 +118,7 @@ export function collaborationTransaction(
       const opened = openingRole?.take();
       if (opened !== undefined)
         return opened === null ? null : storedRole(opened);
-      const { rows } = await client.query<{ role: string | null }>(
+      const { rows } = await client.query(
         'select notesapp_member_role($1) as role',
         [workspaceId],
       );
@@ -119,27 +126,24 @@ export function collaborationTransaction(
       return role == null ? null : storedRole(role);
     },
     async invitationEnabled() {
-      const { rows } = await client.query<{ enabled: boolean }>(
+      const { rows } = await client.query(
         'select notesapp_workspace_invitation_enabled($1) as enabled',
         [workspaceId],
       );
       return rows[0]?.enabled === true;
     },
     async liveEnabled() {
-      const { rows } = await client.query<{ enabled: boolean }>(
-        'select notesapp_workspace_live_collaboration($1) as enabled',
+      const { rows } = await client.query(
+        'select notesapp_workspace_live_collaboration($1) as enabled /* not null: enabled */',
         [workspaceId],
       );
       return rows[0]?.enabled === true;
     },
     async seatPreview(emails, lock) {
-      const { rows } = await client.query<
-        SeatRow & { additional_places: number }
-      >('select * from notesapp_workspace_seat_preview($1, $2, $3)', [
-        workspaceId,
-        emails,
-        lock,
-      ]);
+      const { rows } = await client.query(
+        'select * from notesapp_workspace_seat_preview($1, $2, $3) /* not null: members_used, pending_invites, additional_places */',
+        [workspaceId, emails, lock],
+      );
       const row = rows[0];
       if (row === undefined)
         throw new Error('The seat preview returned no row.');
@@ -149,18 +153,12 @@ export function collaborationTransaction(
       };
     },
     async liveNoteAccess(fileId) {
-      const { rows } = await client.query<{
-        head: string | null;
-        epoch: number;
-        role: string;
-        writable: boolean;
-        color_slot: number;
-      }>(
+      const { rows } = await client.query(
         `select f.head_revision_id as head, d.epoch, notesapp_member_role($1) as role,
           notesapp_workspace_writable($1) as writable,
           notesapp_current_member_color($1) as color_slot
          from note_documents d join files f on f.workspace_id = d.workspace_id and f.id = d.file_id
-         where d.workspace_id = $1 and d.file_id = $2 and not f.deleted`,
+         where d.workspace_id = $1 and d.file_id = $2 and not f.deleted /* not null: role, writable, color_slot */`,
         [workspaceId, fileId],
       );
       const row = rows[0];
@@ -175,19 +173,12 @@ export function collaborationTransaction(
           };
     },
     async liveNote(fileId) {
-      const { rows } = await client.query<{
-        document: Buffer;
-        head: string | null;
-        epoch: number;
-        role: string;
-        writable: boolean;
-        color_slot: number;
-      }>(
+      const { rows } = await client.query(
         `select d.bytes as document, f.head_revision_id as head, d.epoch, notesapp_member_role($1) as role,
           notesapp_workspace_writable($1) as writable,
           notesapp_current_member_color($1) as color_slot
          from note_documents d join files f on f.workspace_id = d.workspace_id and f.id = d.file_id
-         where d.workspace_id = $1 and d.file_id = $2 and not f.deleted`,
+         where d.workspace_id = $1 and d.file_id = $2 and not f.deleted /* not null: role, writable, color_slot */`,
         [workspaceId, fileId],
       );
       const row = rows[0];
@@ -203,17 +194,17 @@ export function collaborationTransaction(
           };
     },
     async bindNoteClient(fileId, epoch, clientId) {
-      const { rows } = await client.query<{ bound: boolean }>(
-        'select notesapp_bind_note_client($1, $2, $3, $4) as bound',
+      const { rows } = await client.query(
+        'select notesapp_bind_note_client($1, $2, $3, $4) as bound /* not null: bound */',
         [workspaceId, fileId, epoch, clientId],
       );
       return rows[0]?.bound === true;
     },
     async members(after) {
-      const { rows } = await client.query<MemberRow>(
+      const { rows } = await client.query(
         `select m.*, clock.zone as task_zone from notesapp_workspace_member_page($1, $2) with ordinality m
          cross join lateral notesapp_task_clock($1, m.account_id, m.account_id) clock
-         order by m.ordinality`,
+         order by m.ordinality /* not null: account_id, email, role, member_count, color_slot, owner_workspace_memberships, task_zone */`,
         [workspaceId, after],
       );
       return memberPageOf(rows);
@@ -221,10 +212,7 @@ export function collaborationTransaction(
     async memberOverview(after) {
       // The limits give the planner the true size of the function scans. The
       // default estimate of 1000 rows for each scan starts the JIT compiler.
-      const { rows } = await client.query<
-        { enabled: boolean } & SeatRow &
-          (MemberRow | { [Column in keyof MemberRow]: null })
-      >(
+      const { rows } = await client.query(
         `select notesapp_workspace_invitation_enabled($1) as enabled,
                 seats.member_limit, seats.members_used, seats.pending_invites,
                 page.*
@@ -237,33 +225,29 @@ export function collaborationTransaction(
                  notesapp_task_clock($1, m.account_id, m.account_id) clock
               limit $3
            ) page on true
-          order by page.ordinality`,
+          order by page.ordinality /* not null: enabled, members_used, pending_invites */`,
         [workspaceId, after, workspaceMemberPageSize + 1],
       );
       const row = rows[0];
       if (row === undefined)
         throw new Error('The seat preview returned no row.');
       return {
-        ...memberPageOf(
-          rows.flatMap((member) =>
-            member.account_id === null ? [] : [member],
-          ),
-        ),
+        ...memberPageOf(rows.filter(hasMember)),
         collaborationEnabled: row.enabled === true,
         seats: seatsOf(row),
       };
     },
     async member(accountId) {
-      const { rows } = await client.query<MemberRow>(
+      const { rows } = await client.query(
         `select m.*, clock.zone as task_zone from notesapp_workspace_member_page($1, null, $2) m
-         cross join lateral notesapp_task_clock($1, m.account_id, m.account_id) clock`,
+         cross join lateral notesapp_task_clock($1, m.account_id, m.account_id) clock /* not null: account_id, email, role, member_count, color_slot, owner_workspace_memberships, task_zone */`,
         [workspaceId, accountId],
       );
       return rows[0] === undefined ? null : memberOf(rows[0]);
     },
     async changeMember(accountId, role, leave) {
-      const { rows } = await client.query<{ outcome: string }>(
-        'select notesapp_change_workspace_member($1, $2, $3, $4) as outcome',
+      const { rows } = await client.query(
+        'select notesapp_change_workspace_member($1, $2, $3, $4) as outcome /* not null: outcome */',
         [workspaceId, accountId, role, leave],
       );
       const outcome = rows[0]?.outcome;
@@ -277,25 +261,22 @@ export function collaborationTransaction(
       throw new Error('The member change returned no outcome.');
     },
     async invites(after) {
-      const { rows } = await client.query<InviteRow>(
-        'select * from notesapp_workspace_invite_list($1, $2)',
+      const { rows } = await client.query(
+        'select * from notesapp_workspace_invite_list($1, $2) /* not null: id, workspace_id, workspace_name, email, role, expires_at, collaboration_enabled */',
         [workspaceId, after],
       );
       return rows.map(inviteOf);
     },
     async inspectInvite(digest) {
-      const { rows } = await client.query<InviteRow>(
-        'select * from notesapp_workspace_invite_details($1)',
+      const { rows } = await client.query(
+        'select * from notesapp_workspace_invite_details($1) /* not null: id, workspace_id, workspace_name, email, role, expires_at, collaboration_enabled */',
         [digest],
       );
       return rows[0] === undefined ? null : inviteOf(rows[0]);
     },
     async createInvite(invite) {
-      const { rows } = await client.query<{
-        outcome: string;
-        invitation_id: string | null;
-      }>(
-        'select * from notesapp_create_workspace_invite($1, $2, $3, $4, $5, $6)',
+      const { rows } = await client.query(
+        'select * from notesapp_create_workspace_invite($1, $2, $3, $4, $5, $6) /* not null: outcome */',
         [
           workspaceId,
           invite.invitationId,
@@ -316,22 +297,17 @@ export function collaborationTransaction(
       throw new Error('The workspace invitation returned no outcome.');
     },
     async adminInvite(invitationId, revoke) {
-      const { rows } = await client.query<{ result: string | null }>(
+      const { rows } = await client.query(
         'select notesapp_admin_workspace_invite($1, $2, $3) as result',
         [workspaceId, invitationId, revoke],
       );
       return rows[0]?.result ?? null;
     },
     async answerInvite(invitationId, accept) {
-      const { rows } = await client.query<{
-        workspace_id: string;
-        name: string;
-        personal: boolean;
-        role: string;
-      }>('select * from notesapp_answer_workspace_invite($1, $2)', [
-        invitationId,
-        accept,
-      ]);
+      const { rows } = await client.query(
+        'select * from notesapp_answer_workspace_invite($1, $2) /* not null: workspace_id, name, personal, role */',
+        [invitationId, accept],
+      );
       const row = rows[0];
       if (row === undefined) return null;
       return {

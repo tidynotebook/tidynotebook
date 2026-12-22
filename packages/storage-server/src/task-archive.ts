@@ -1,5 +1,6 @@
 import { addAbortListener } from 'node:events';
 import type pg from 'pg';
+import type { QueryRow, QueryValues, StaticQuery } from './query-types.ts';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
   OperationalError,
@@ -266,7 +267,7 @@ export async function holdArchiveRead(
   fence: ArchiveJobFence,
   accountId: string,
 ): Promise<void> {
-  const { rows } = await client.query<{ held: boolean }>(
+  const { rows } = await client.query(
     'select public.notesapp_hold_task_archive_job($1, $2) as held',
     [fence.id, accountId],
   );
@@ -277,12 +278,40 @@ export async function unlockArchiveRead(
   client: pg.PoolClient,
   fence: ArchiveJobFence,
 ): Promise<void> {
-  const { rows } = await client.query<{ released: boolean }>(
+  const { rows } = await client.query(
     'select public.notesapp_unlock_task_archive_job($1) as released',
     [fence.id],
   );
   if (rows[0]?.released !== true)
     throw new Error('The export did not release its reservation lock.');
+}
+
+/** Queries that stop with the signal, and tell when each one is settled. */
+function observedQuery(
+  client: pg.PoolClient,
+  signal: AbortSignal | undefined,
+  observe: (settled: Promise<void>) => void,
+) {
+  function query<Text extends StaticQuery>(
+    sql: Text,
+    values: QueryValues<Text>,
+  ): Promise<pg.QueryResult<QueryRow<Text>>>;
+  function query<Row extends pg.QueryResultRow = never>(
+    sql: string,
+    values?: unknown[],
+  ): Promise<pg.QueryResult<Row>>;
+  function query(sql: string, values?: unknown[]): Promise<pg.QueryResult> {
+    signal?.throwIfAborted();
+    const result = client.query(sql, values);
+    observe(
+      result.then(
+        () => undefined,
+        () => undefined,
+      ),
+    );
+    return result;
+  }
+  return query;
 }
 
 /** Commit freezes the cursor rows and releases their database snapshot before a download waits on its reader. */
@@ -305,18 +334,9 @@ export async function openTaskArchive(
   let backend: ArchiveBackend | undefined;
   let stopping: Promise<void> | undefined;
   let pending: Promise<void> | undefined;
-  function query<Row extends pg.QueryResultRow = pg.QueryResultRow>(
-    sql: string,
-    values?: unknown[],
-  ) {
-    signal?.throwIfAborted();
-    const result = client.query<Row>(sql, values);
-    pending = result.then(
-      () => undefined,
-      () => undefined,
-    );
-    return result;
-  }
+  const query = observedQuery(client, signal, (settled) => {
+    pending = settled;
+  });
   const stop = (disconnect: () => Promise<void>) =>
     (stopping ??=
       backend === undefined
@@ -339,7 +359,7 @@ export async function openTaskArchive(
     // COMMIT materializes the cursor before it releases the transaction lock.
     const {
       rows: [lock],
-    } = await client.query<{ acquired: boolean }>(
+    } = await client.query(
       "select pg_try_advisory_xact_lock(hashtextextended('notesapp:export:' || $1::uuid::text, 0)) as acquired",
       [workspaceId],
     );
@@ -357,13 +377,13 @@ export async function openTaskArchive(
     ]);
     // DECLARE can wait for relation locks, so register the backend first.
     // PostgreSQL disables statement_timeout before persisting the cursor at COMMIT.
-    const activity = await query<ArchiveBackend>(
+    const activity = await query(
       `select pid, backend_start::text as started,
               case when current_setting('transaction_timeout', true) is not null
                    then set_config('transaction_timeout', $1, true)
                    when current_setting('client_connection_check_interval', true) is not null
                    then set_config('client_connection_check_interval', '100ms', true) end
-       from pg_stat_activity where pid = pg_backend_pid()`,
+       from pg_stat_activity where pid = pg_backend_pid() /* not null: pid, started */`,
       [`${String(databaseWorkloads.exportCursor.statementTimeoutMs)}ms`],
     );
     backend = activity.rows[0];

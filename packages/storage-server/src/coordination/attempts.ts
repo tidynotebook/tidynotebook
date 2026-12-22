@@ -51,8 +51,8 @@ export function attemptCounters(query: CoordinationQuery): AttemptCounters {
   return {
     async countAttempt(key, windowMs) {
       checkKey(key);
-      const result = await query<{ current: number; ttl_ms: number }>(
-        'select current, ttl_ms from notesapp_count_attempt($1, $2)',
+      const result = await query(
+        'select current, ttl_ms from notesapp_count_attempt($1, $2) /* not null: current, ttl_ms */',
         [key, Math.max(1, Math.round(windowMs))],
       );
       return countOf(result.rows);
@@ -60,8 +60,8 @@ export function attemptCounters(query: CoordinationQuery): AttemptCounters {
 
     async readAttempt(key, windowMs) {
       checkKey(key);
-      const result = await query<{ current: number; ttl_ms: number }>(
-        'select current, ttl_ms from notesapp_read_attempt($1, $2)',
+      const result = await query(
+        'select current, ttl_ms from notesapp_read_attempt($1, $2) /* not null: current, ttl_ms */',
         [key, Math.max(1, Math.round(windowMs))],
       );
       return countOf(result.rows);
@@ -69,8 +69,8 @@ export function attemptCounters(query: CoordinationQuery): AttemptCounters {
 
     async admitAttempts(limits, windowMs) {
       for (const { key } of limits) checkKey(key);
-      const result = await query<{ admitted: boolean; ttl_ms: number }>(
-        'select admitted, ttl_ms from notesapp_admit_attempts($1, $2, $3)',
+      const result = await query(
+        'select admitted, ttl_ms from notesapp_admit_attempts($1, $2, $3) /* not null: admitted, ttl_ms */',
         [
           limits.map(({ key }) => key),
           limits.map(({ max }) => max),
@@ -84,7 +84,7 @@ export function attemptCounters(query: CoordinationQuery): AttemptCounters {
     },
 
     async pruneAttempts(before) {
-      const result = await query<{ removed: number }>(
+      const result = await query(
         'select notesapp_prune_attempts($1) as removed',
         [before.toISOString()],
       );

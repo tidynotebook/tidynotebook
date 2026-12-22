@@ -5,3 +5,4 @@ coverage/
 pnpm-lock.yaml
 packages/api-client/src/generated/
 packages/api-contract/src/generated/
+packages/storage-server/src/generated/

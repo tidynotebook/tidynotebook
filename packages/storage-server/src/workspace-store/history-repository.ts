@@ -291,7 +291,7 @@ export function historyRepository(
     ): Promise<boolean> {
       assertUuid(fileId, 'the shared file');
       assertUuid(revisionId, 'the shared revision');
-      const result = await client.query<{ accepted: boolean }>(
+      const result = await client.query(
         `with recursive accepted(id) as (
            select head_revision_id
              from public.files
@@ -354,16 +354,10 @@ export function historyRepository(
         revIds.length === 0
           ? []
           : (
-              await client.query<{
-                revision_id: string;
-                account_id: string | null;
-                display_name: string | null;
-                former_member: boolean;
-                color_slot: number | null;
-              }>('select * from notesapp_revision_contributors($1, $2)', [
-                workspaceId,
-                revIds,
-              ])
+              await client.query(
+                'select * from notesapp_revision_contributors($1, $2) /* not null: revision_id, former_member */',
+                [workspaceId, revIds],
+              )
             ).rows;
       const contributorsByRevision = Map.groupBy(
         contributorRows,

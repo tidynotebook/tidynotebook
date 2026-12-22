@@ -21,15 +21,7 @@ export function accountWorkspaces(
 > {
   return {
     async workspaces(after, limit): Promise<readonly WorkspaceSummary[]> {
-      const rows = await client.query<{
-        id: string;
-        name: string;
-        personal: boolean;
-        icon_text: string | null;
-        icon_color: string | null;
-        role: string;
-        member_count: number;
-      }>(
+      const rows = await client.query(
         `select page.*,
             (select count(*)::int from memberships tally where tally.workspace_id = page.id) as member_count
            from (
@@ -43,7 +35,7 @@ export function accountWorkspaces(
               order by w.personal desc, w.name asc, w.id asc
               limit $5
            ) page
-           order by page.personal desc, page.name asc, page.id asc`,
+           order by page.personal desc, page.name asc, page.id asc /* not null: role, member_count */`,
         [
           accountId,
           after?.personal ?? null,
@@ -63,9 +55,9 @@ export function accountWorkspaces(
     },
 
     async memberships() {
-      const rows = await client.query<{ workspace_id: string; role: string }>(
+      const rows = await client.query(
         `select workspace_id, notesapp_member_role(workspace_id) as role
-             from memberships where account_id = $1 order by workspace_id`,
+             from memberships where account_id = $1 order by workspace_id /* not null: role */`,
         [accountId],
       );
       return rows.rows.map((row) => ({

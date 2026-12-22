@@ -13,12 +13,7 @@ export function workspaceTransaction(
 ): WorkspaceAdminTransaction {
   return {
     async describe() {
-      const rows = await client.query<{
-        name: string;
-        personal: boolean;
-        icon_text: string | null;
-        icon_color: string | null;
-      }>(
+      const rows = await client.query(
         'select name, personal, icon_text, icon_color from workspaces where id = $1',
         [workspaceId],
       );
@@ -30,9 +25,9 @@ export function workspaceTransaction(
 
     async role(account: string): Promise<Role | null> {
       assertUuid(account, 'the account');
-      const rows = await client.query<{ role: string }>(
+      const rows = await client.query(
         `select notesapp_member_role(workspace_id) as role from memberships
-            where workspace_id = $1 and account_id = $2`,
+            where workspace_id = $1 and account_id = $2 /* not null: role */`,
         [workspaceId, account],
       );
       const value = rows.rows[0]?.role;
@@ -42,8 +37,8 @@ export function workspaceTransaction(
     async accountWorkspaceCount(): Promise<number> {
       // The account comes from the transaction and never from a request, so
       // one account cannot ask how many workspaces another one holds.
-      const rows = await client.query<{ held: string }>(
-        'select count(*)::text as held from memberships where account_id = $1',
+      const rows = await client.query(
+        'select count(*)::text as held from memberships where account_id = $1 /* not null: held */',
         [accountId],
       );
       return Number(rows.rows[0]?.held ?? '0');

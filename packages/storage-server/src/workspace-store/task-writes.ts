@@ -82,7 +82,7 @@ async function deadlineEditedAfterCompletion(
 ) {
   // A reopen removes the latest completion. In reverse revision order, each
   // reopen cancels a complete before the query reaches the remaining ones.
-  const result = await ctx.client.query<{ edited: boolean }>(
+  const result = await ctx.client.query(
     `with history as (
        select revision, command,
          sum(case command when 'complete' then 1 when 'reopen' then -1 else 0 end)
@@ -136,20 +136,16 @@ async function nextChange(
         ? task.assigneeId
         : actor.accountId
       : candidate.assigneeId;
-  const members = await client.query<{ account_id: string }>(
+  const members = await client.query(
     'select account_id from memberships where workspace_id=$1',
     [workspaceId],
   );
   const memberIds = new Set(members.rows.map((r) => r.account_id));
   const member = (id: string) => memberIds.has(id);
-  const clock = await client.query<{
-    zone: string;
-    automatic_minutes: number | null;
-  }>('select * from notesapp_task_clock($1,$2,$3)', [
-    workspaceId,
-    assignee,
-    task?.createdBy ?? actor.accountId,
-  ]);
+  const clock = await client.query(
+    'select * from notesapp_task_clock($1,$2,$3)',
+    [workspaceId, assignee, task?.createdBy ?? actor.accountId],
+  );
   const preferences = clock.rows[0];
   const automaticId =
     preferences && preferences.automatic_minutes !== null ? randomUUID() : null;
@@ -504,7 +500,7 @@ export async function writeTask(
     (command.kind === 'create' ||
       (command.kind === 'edit' && command.fields.source !== undefined))
   ) {
-    const source = await client.query<{ id: string | null }>(
+    const source = await client.query(
       'select notesapp_task_source_client($1) as id',
       [request.grantId],
     );

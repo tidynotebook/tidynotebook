@@ -39,7 +39,6 @@ import {
   isSecretDigest,
   likeEscape,
   parsePublicationRow,
-  type PublicationLookupRow,
   type StoredPublication,
 } from './publication-row.ts';
 import type { PublicationSession } from './publication-transaction.ts';
@@ -212,7 +211,7 @@ export function publicationsRepository(
       // A value of another shape is at rest nowhere, because both digest
       // columns carry the same rule as a check constraint.
       if (!isSecretDigest(tokenDigest)) return null;
-      const answer = await session.client.query<PublicationLookupRow>(
+      const answer = await session.client.query(
         'select * from public.notesapp_publication_by_token($1)',
         [tokenDigest],
       );

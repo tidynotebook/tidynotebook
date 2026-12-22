@@ -33,7 +33,8 @@ await test('application queries change database timeouts through the workload mo
       if (
         !path.endsWith('.ts') ||
         path.endsWith('.test.ts') ||
-        path === 'database-workloads.ts'
+        path === 'database-workloads.ts' ||
+        path === 'generated/queries.ts'
       )
         continue;
       const source = await readFile(join(root, path), 'utf8');

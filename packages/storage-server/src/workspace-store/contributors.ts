@@ -28,11 +28,7 @@ export async function writeContributors(
         clientIds.length === 0
           ? []
           : (
-              await client.query<{
-                client_id: string;
-                account_id: string;
-                can_write: boolean;
-              }>(
+              await client.query(
                 `select client_id, account_id, can_write from note_client_bindings
         where workspace_id = $1 and file_id = $2 and epoch = $3 and client_id = any($4::bigint[])`,
                 [workspaceId, revision.fileId, document.epoch, clientIds],

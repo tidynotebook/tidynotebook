@@ -59,14 +59,10 @@ export async function readChangeSummaries(
   { client, workspaceId }: RepositoryContext,
   { after, since, areas, limit }: ChangeSummaryQuery,
 ): Promise<Result<ChangeSummaryPage>> {
-  const state = await client.query<{
-    high: string;
-    oldest: string | null;
-    now: Date;
-  }>(
+  const state = await client.query(
     `select last_cursor as high, transaction_timestamp() as now,
       (select min(cursor) from sync_changes where workspace_id=$1) as oldest
-      from workspace_cursors where workspace_id=$1`,
+      from workspace_cursors where workspace_id=$1 /* not null: now */`,
     [workspaceId],
   );
   const bounds = state.rows[0];

@@ -92,7 +92,7 @@ export function workspaceClients(
           ),
         );
       signal?.throwIfAborted();
-      const seen = await client.query<{ id: string }>(
+      const seen = await client.query(
         'select id from workspaces where id = $1',
         [workspaceId],
       );
@@ -113,8 +113,8 @@ export function workspaceClients(
       if (signal || readFence) {
         const {
           rows: [registered],
-        } = await client.query<ArchiveBackend>(
-          'select pid, backend_start::text as started from pg_stat_activity where pid = pg_backend_pid()',
+        } = await client.query(
+          'select pid, backend_start::text as started from pg_stat_activity where pid = pg_backend_pid() /* not null: pid, started */',
         );
         signal?.throwIfAborted();
         if (registered === undefined)

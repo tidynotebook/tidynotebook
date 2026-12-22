@@ -230,12 +230,10 @@ export function attachmentUploads(
 
     async workspaceRoom(actor, workspaceId) {
       return withClient(actor, workspaceId, async (client) => {
-        const rows = await client.query<{
-          used_bytes: string;
-          limit_bytes: string;
-        }>('select used_bytes, limit_bytes from notesapp_account_usage($1)', [
-          workspaceId,
-        ]);
+        const rows = await client.query(
+          'select used_bytes, limit_bytes from notesapp_account_usage($1) /* not null: used_bytes, limit_bytes */',
+          [workspaceId],
+        );
         const row = rows.rows[0];
         if (row === undefined)
           throw new OperationalError(

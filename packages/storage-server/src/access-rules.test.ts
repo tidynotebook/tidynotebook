@@ -7,11 +7,13 @@
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
 import { addMember, signUp } from '../testing/accounts.ts';
 import { openTestDatabase, type TestDatabase } from '../testing/database.ts';
 import { functionChanges, readFunctionSources } from '../testing/functions.ts';
+import { generatedFile, queryTypes } from '../testing/queries.ts';
 import { requiredSchemaVersion } from './migrate.ts';
 
 type Access = Readonly<Record<string, string>>;
@@ -571,4 +573,12 @@ void test('no function gives a role more than its own rights', async () => {
     'record_notification_receipt',
     'start_receipt_resend',
   ]);
+});
+
+void test('the types of the SQL statements are current', async () => {
+  assert.ok(
+    (await queryTypes(database.admin)) ===
+      (await readFile(generatedFile, 'utf8')),
+    'Run `pnpm db:types`.',
+  );
 });

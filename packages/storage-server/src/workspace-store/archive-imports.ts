@@ -33,7 +33,7 @@ export function archiveImportRepository({
     importId: string,
     unstartedOnly: boolean,
   ): Promise<boolean> {
-    const { rows } = await client.query<{ closed: boolean }>(
+    const { rows } = await client.query(
       `with closed as (
          update public.archive_import_uploads set closed = true, parts = null, previous_parts = '[]', generation = null
            where workspace_id = $1 and account_id = $2 and import_id = $3
@@ -117,7 +117,7 @@ export function archiveImportRepository({
       );
     },
     async confirmUpload(importId, generation, sessionId) {
-      const { rows } = await client.query<{ confirmed: boolean }>(
+      const { rows } = await client.query(
         'select public.notesapp_confirm_archive_upload($1, $2, $3, $4) as confirmed',
         [workspaceId, importId, generation, sessionId],
       );
@@ -134,7 +134,7 @@ export function archiveImportRepository({
       await close(importId, false);
     },
     async publish(importId, generation) {
-      const { rows } = await client.query<{ generation: string }>(
+      const { rows } = await client.query(
         'update public.archive_import_uploads set generation = $4 where workspace_id = $1 and account_id = $2 and import_id = $3 and not closed returning generation',
         [workspaceId, actor.accountId, importId, generation],
       );
@@ -144,12 +144,7 @@ export function archiveImportRepository({
     async result(importId) {
       const {
         rows: [row],
-      } = await client.query<{
-        notes: number;
-        attachments: number;
-        skipped_files: number;
-        skipped_kinds: string[];
-      }>(
+      } = await client.query(
         'select notes, attachments, skipped_files, skipped_kinds from public.archive_import_results where workspace_id = $1 and account_id = $2 and import_id = $3',
         [workspaceId, actor.accountId, importId],
       );

@@ -22,7 +22,7 @@ export async function writeMembershipChange(
   workspaceId: string,
   input: { readonly accountId: string; readonly removed: boolean },
 ): Promise<void> {
-  const allocated = await client.query<{ cursor: string }>(
+  const allocated = await client.query(
     'select notesapp_next_cursor($1) as cursor',
     [workspaceId],
   );

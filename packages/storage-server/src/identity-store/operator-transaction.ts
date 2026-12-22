@@ -40,7 +40,7 @@ export function operatorTransaction(
   return {
     ...hostedPlanWrites(client),
     async findAccount(email: string): Promise<string | null> {
-      const rows = await client.query<{ account: string | null }>(
+      const rows = await client.query(
         'select notesapp_operator_find_account($1) as account',
         [email],
       );
@@ -80,12 +80,7 @@ export function operatorTransaction(
     },
 
     async totals(month: string): Promise<OperatorTotals> {
-      const rows = await client.query<{
-        published_transfer_bytes: string;
-        download_bytes: string;
-        object_writes: string;
-        object_reads: string;
-      }>(
+      const rows = await client.query(
         `select published_transfer_bytes::text as published_transfer_bytes,
                   download_bytes::text as download_bytes,
                   object_writes::text as object_writes,
@@ -107,19 +102,10 @@ export function operatorTransaction(
       after: number,
       limit: number,
     ): Promise<readonly AccountEvent[]> {
-      const rows = await client.query<{
-        cursor: string;
-        account_id: string;
-        kind: string;
-        occurred_at: Date;
-        owner_account_id: string | null;
-        member_account_id: string | null;
-        workspace_id: string | null;
-        owner_workspace_memberships: number | null;
-      }>(
+      const rows = await client.query(
         `select cursor::text as cursor, account_id, kind, occurred_at,
               owner_account_id, member_account_id, workspace_id, owner_workspace_memberships
-             from notesapp_operator_account_events($1::bigint, $2)`,
+             from notesapp_operator_account_events($1::bigint, $2) /* not null: cursor, account_id, kind, occurred_at */`,
         [String(after), limit],
       );
       return rows.rows.map((row) => ({
@@ -142,12 +128,10 @@ export function operatorTransaction(
     },
 
     async redeemHandoff(tokenDigest: string) {
-      const rows = await client.query<{
-        account_id: string;
-        email: string | null;
-      }>('select account_id, email from notesapp_redeem_handoff($1)', [
-        tokenDigest,
-      ]);
+      const rows = await client.query(
+        'select account_id, email from notesapp_redeem_handoff($1) /* not null: account_id */',
+        [tokenDigest],
+      );
       const row = rows.rows[0];
       return row === undefined
         ? null

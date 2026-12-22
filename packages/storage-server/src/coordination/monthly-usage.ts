@@ -37,7 +37,7 @@ export function monthlyUsage(
     },
 
     async usageSubject(key) {
-      const result = await query<Record<string, unknown>>(
+      const result = await query(
         `select account_id, published_transfer_limit_bytes::text
             as published_transfer_limit_bytes,
           download_limit_bytes::text as download_limit_bytes
@@ -48,7 +48,7 @@ export function monthlyUsage(
     },
 
     async storedUsage(month, accountId) {
-      const result = await query<Record<string, unknown>>(
+      const result = await query(
         `select account_published_transfer_bytes::text
             as account_published_transfer_bytes,
           account_download_bytes::text as account_download_bytes,

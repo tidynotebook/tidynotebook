@@ -183,12 +183,7 @@ export async function readSnapshotPage(
   },
 ): Promise<SnapshotPage | null> {
   if (!isSnapshotToken(input.token)) return null;
-  const stored = await client.query<{
-    cursor: string;
-    item_count: number;
-    page_size: number;
-    expires_at: Date;
-  }>(
+  const stored = await client.query(
     `select cursor, item_count, page_size, expires_at from snapshots
       where token_hash = $1 and workspace_id = $2
         and (not includes_notes or $3) and (not includes_tasks or $4)`,
@@ -202,7 +197,7 @@ export async function readSnapshotPage(
   const snapshot = stored.rows[0];
   if (snapshot === undefined) return null;
   if (snapshot.expires_at.getTime() <= input.now.getTime()) return null;
-  const counted = await client.query<{ total: string }>(
+  const counted = await client.query(
     'select count(*) as total from snapshot_items where token_hash = $1',
     [snapshotTokenHash(input.token)],
   );
@@ -461,8 +456,8 @@ export async function emitSyncRows(
     const cursor = await highWater(client, input.workspaceId);
     return cursor.toString();
   }
-  const allocated = await client.query<{ cursor: string }>(
-    'select notesapp_next_cursor($1) as cursor',
+  const allocated = await client.query(
+    'select notesapp_next_cursor($1) as cursor /* not null: cursor */',
     [input.workspaceId],
   );
   const cursor = allocated.rows[0]?.cursor;
@@ -507,10 +502,10 @@ export async function runSyncCleanup(
   const changesCutoff = new Date(
     now.getTime() - syncRetentionDays * 24 * 60 * 60 * 1000,
   );
-  const result = await client.query<{
-    expired_snapshots: string;
-    old_changes: string;
-  }>('select * from notesapp_cleanup_sync($1, $2)', [now, changesCutoff]);
+  const result = await client.query(
+    'select * from notesapp_cleanup_sync($1, $2)',
+    [now, changesCutoff],
+  );
   const row = result.rows[0];
   return {
     expiredSnapshots: Number(row?.expired_snapshots ?? '0'),

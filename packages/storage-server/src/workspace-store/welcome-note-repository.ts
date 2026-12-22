@@ -11,7 +11,7 @@ import type { RepositoryContext } from './context.ts';
 export async function pendingWelcomeNote(
   context: RepositoryContext,
 ): Promise<boolean> {
-  const result = await context.client.query<{ pending: boolean }>(
+  const result = await context.client.query(
     `select exists (
        select 1 from workspace_welcome_notes n
        join workspaces w on w.id = n.workspace_id and w.personal
@@ -19,7 +19,7 @@ export async function pendingWelcomeNote(
        where n.workspace_id = $1 and n.completed_at is null
          and m.account_id = $2
          and (n.attempted_at is null or n.attempted_at <= now() - interval '5 minutes')
-     ) as pending`,
+     ) as pending /* not null: pending */`,
     [context.workspaceId, context.actor.accountId],
   );
   return result.rows[0]?.pending === true;
@@ -33,12 +33,7 @@ export function welcomeNoteRepository(
   return {
     content,
     async state(path) {
-      const result = await client.query<{
-        completed_at: Date | null;
-        standing: string;
-        existing: boolean;
-        retry_ready: boolean;
-      }>(
+      const result = await client.query(
         `select n.completed_at, a.standing,
            (exists (select 1 from files where workspace_id = n.workspace_id and path = any($3::text[]))
             or exists (select 1 from revisions where workspace_id = n.workspace_id and path = any($3::text[]))) as existing,
@@ -47,15 +42,15 @@ export function welcomeNoteRepository(
          join workspaces w on w.id = n.workspace_id and w.personal
          join memberships m on m.workspace_id = w.id and m.role = 'owner'
          join accounts a on a.id = m.account_id
-         where n.workspace_id = $1 and a.id = $2`,
+         where n.workspace_id = $1 and a.id = $2 /* not null: existing, retry_ready */`,
         [workspaceId, actor.accountId, [path, legacyWelcomeNotePath]],
       );
       const row = result.rows[0];
       // The workspace lock is held first. Keep the owner's standing stable
       // until the note and completion record commit together.
       if (row !== undefined && row.completed_at === null) {
-        const usage = await client.query<{ standing: string }>(
-          'select standing from notesapp_account_usage($1)',
+        const usage = await client.query(
+          'select standing from notesapp_account_usage($1) /* not null: standing */',
           [workspaceId],
         );
         const owner = usage.rows[0];
@@ -63,7 +58,7 @@ export function welcomeNoteRepository(
           throw new Error(
             'Tidy Notebook: the welcome note has no workspace owner.',
           );
-        row.standing = owner.standing;
+        row.standing = storedStanding(owner.standing);
       }
       return row === undefined
         ? null
@@ -71,7 +66,7 @@ export function welcomeNoteRepository(
             completed: row.completed_at !== null,
             existing: row.existing,
             retryReady: row.retry_ready,
-            standing: storedStanding(row.standing),
+            standing: row.standing,
           };
     },
     async record(code) {

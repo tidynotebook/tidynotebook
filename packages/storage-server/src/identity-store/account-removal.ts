@@ -30,7 +30,7 @@ export function accountRemoval({
 
     async expireTrialAccounts(): Promise<readonly string[]> {
       return asOperator(async (client) => {
-        const result = await client.query<{ ended: string[] | null }>(
+        const result = await client.query(
           'select notesapp_expire_account_trials_listed() as ended',
         );
         return result.rows[0]?.ended ?? [];
@@ -41,14 +41,9 @@ export function accountRemoval({
       horizon: Date,
     ): Promise<readonly RemovalCandidate[]> {
       return asOperator(async (client) => {
-        const rows = await client.query<{
-          account_id: string;
-          email: string | null;
-          removal_at: Date;
-          removal_notices: number;
-        }>(
+        const rows = await client.query(
           `select account_id, email, removal_at, removal_notices
-             from notesapp_removal_candidates($1)`,
+             from notesapp_removal_candidates($1) /* not null: account_id, removal_at, removal_notices */`,
           [horizon],
         );
         return rows.rows.map((row) => ({
@@ -63,7 +58,7 @@ export function accountRemoval({
     async removeDueAccount(accountId: string): Promise<boolean> {
       assertUuid(accountId, 'the account');
       return asOperator(async (client) => {
-        const rows = await client.query<{ removed: boolean }>(
+        const rows = await client.query(
           'select notesapp_remove_due_account($1) as removed',
           [accountId],
         );
@@ -78,7 +73,7 @@ export function accountRemoval({
     ): Promise<boolean> {
       assertUuid(accountId, 'the account');
       return asOperator(async (client) => {
-        const rows = await client.query<{ marked: boolean }>(
+        const rows = await client.query(
           'select notesapp_mark_removal_notice($1, $2, $3) as marked',
           [accountId, notices, removalAt],
         );
@@ -93,7 +88,7 @@ export function accountRemoval({
     ): Promise<boolean> {
       assertUuid(accountId, 'the account');
       return asOperator(async (client) => {
-        const rows = await client.query<{ released: boolean }>(
+        const rows = await client.query(
           'select notesapp_release_removal_notice($1, $2, $3) as released',
           [accountId, notices, removalAt],
         );

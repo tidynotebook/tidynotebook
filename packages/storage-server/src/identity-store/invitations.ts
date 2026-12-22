@@ -12,7 +12,7 @@ export async function writeInvitation(
   invitation: NewInvitation,
 ): Promise<InvitationRecord | null> {
   assertUuid(invitation.invitationId, 'the invitation');
-  const rows = await client.query<{ created_at: Date | null }>(
+  const rows = await client.query(
     'select notesapp_invite($1, $2, $3, $4::timestamptz, $5) as created_at',
     [
       invitation.invitationId,
@@ -42,13 +42,9 @@ export function installationInvitations(
 > {
   return {
     async invitations(): Promise<readonly InvitationRecord[]> {
-      const rows = await client.query<{
-        invitation_id: string;
-        email: string;
-        created_at: Date;
-        expires_at: Date;
-        mailed: boolean;
-      }>('select * from notesapp_list_invitations()');
+      const rows = await client.query(
+        'select * from notesapp_list_invitations() /* not null: invitation_id, email, created_at, expires_at, mailed */',
+      );
       return rows.rows.map((row) => ({
         invitationId: row.invitation_id,
         email: row.email,
@@ -64,7 +60,7 @@ export function installationInvitations(
 
     async revokeInvitation(invitationId: string): Promise<boolean> {
       assertUuid(invitationId, 'the invitation');
-      const rows = await client.query<{ revoked: boolean }>(
+      const rows = await client.query(
         'select notesapp_revoke_invitation($1) as revoked',
         [invitationId],
       );

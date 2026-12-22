@@ -238,6 +238,9 @@ catalogs:
     katex:
       specifier: 0.19.1
       version: 0.19.1
+    oxc-parser:
+      specifier: 0.163.0
+      version: 0.163.0
     pg:
       specifier: 8.23.1
       version: 8.23.1
@@ -356,7 +359,7 @@ importers:
         specifier: 21.0.4
         version: 21.0.4
       oxc-parser:
-        specifier: 0.163.0
+        specifier: 'catalog:'
         version: 0.163.0
       oxlint:
         specifier: 1.98.0
@@ -908,6 +911,9 @@ importers:
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
+      oxc-parser:
+        specifier: 'catalog:'
+        version: 0.163.0
       typescript:
         specifier: catalog:toolchain
         version: 7.0.2

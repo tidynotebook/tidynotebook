@@ -23,19 +23,19 @@ export function openNotificationWork(
   });
   return {
     async computeSchedules() {
-      const answer = await pool.query<{ count: number }>(
+      const answer = await pool.query(
         'select public.compute_schedules() as count',
       );
       return answer.rows[0]?.count ?? 0;
     },
     async planDueSchedules() {
-      const answer = await pool.query<{ count: number }>(
+      const answer = await pool.query(
         'select public.plan_due_schedules() as count',
       );
       return answer.rows[0]?.count ?? 0;
     },
     async claimDelivery(allowReceiptResends = true) {
-      const answer = await pool.query<{ token: string | null }>(
+      const answer = await pool.query(
         'select public.claim_deliveries($1::text[],$2) as token',
         [kinds, allowReceiptResends],
       );
@@ -49,7 +49,7 @@ export function openNotificationWork(
       return answer.rows[0]?.dispatch ?? null;
     },
     async startReceiptResend(token) {
-      const answer = await pool.query<{ started: boolean }>(
+      const answer = await pool.query(
         'select public.start_receipt_resend($1) as started',
         [token],
       );
