@@ -1,0 +1,79 @@
+diff --git a/dist/authorize-J-KKLn2h.mjs b/dist/authorize-J-KKLn2h.mjs
+--- a/dist/authorize-J-KKLn2h.mjs
++++ b/dist/authorize-J-KKLn2h.mjs
+@@ -1210,10 +1210,14 @@
+ 			onSeeded?.(rawInput);
+ 			continue;
+ 		} catch (err) {
++			if (isAPIError(err) && err.statusCode === 503) throw err;
+ 			if (!await ctx.adapter.findOne({
+ 				model: modelName,
+ 				where
+-			}).catch(() => null)) throw err;
++			}).catch((error) => {
++				if (isAPIError(error) && error.statusCode === 503) throw error;
++				return null;
++			})) throw err;
+ 		}
+ 		if (mode === "insertOnly") {
+ 			onSeeded?.(rawInput);
+@@ -1742,6 +1746,7 @@
+ 			}
+ 		})).id;
+ 	} catch (error) {
++		if (isAPIError(error) && error.statusCode === 503) throw error;
+ 		if (refreshId && !await refreshTokenExists(ctx, refreshId)) {
+ 			ctx.context.logger.warn("access token not stored: its refresh token was revoked during issuance", error);
+ 			throw grantRevokedDuringIssuance();
+@@ -1835,6 +1840,7 @@
+ 				}]
+ 			});
+ 		} catch (error) {
++			if (isAPIError(error) && error.statusCode === 503) throw error;
+ 			ctx.context.logger.error("authorization code replay cleanup failed", error);
+ 		}
+ 	};
+@@ -7255,6 +7261,7 @@
+ 	try {
+ 		return await revokeOpaqueAccessToken(ctx, opts, token, clientId);
+ 	} catch (err) {
++		if (isAPIError(err) && err.statusCode === 503) throw err;
+ 		if (isAPIError(err)) {} else if (err instanceof Error) throw err;
+ 		else throw new Error("Unknown error validating access token");
+ 	}
+@@ -7282,6 +7289,7 @@
+ 		if (token_type_hint === void 0 || token_type_hint === "access_token") try {
+ 			return await revokeAccessToken(ctx, opts, client.clientId, token);
+ 		} catch (error) {
++			if (isAPIError(error) && error.statusCode === 503) throw error;
+ 			if (isAPIError(error)) {
+ 				if (token_type_hint === "access_token" || error.body?.error === "unsupported_token_type") throw error;
+ 			} else if (error instanceof Error) throw error;
+@@ -7290,6 +7298,7 @@
+ 		if (token_type_hint === void 0 || token_type_hint === "refresh_token") try {
+ 			return await revokeRefreshToken(ctx, opts, (await decodeRefreshTokenForLookup(opts, token)).token, client.clientId);
+ 		} catch (error) {
++			if (isAPIError(error) && error.statusCode === 503) throw error;
+ 			if (isAPIError(error)) {
+ 				if (token_type_hint === "refresh_token") throw error;
+ 			} else if (error instanceof Error) throw error;
+@@ -7585,7 +7594,10 @@
+ 				const gap = ctx.adapter.id === "memory" ? "the memory adapter" : ctx.options.advanced?.database?.generateId === "serial" ? "`advanced.database.generateId: \"serial\"`" : void 0;
+ 				if (gap) throw new BetterAuthError(`\`allowClientKeyRotation\` requires single-use client assertions, which ${gap} does not enforce`);
+ 			}
+-			await seedResourcesOnce(ctx, opts).catch((error) => logStartupSeedFailure(ctx, error));
++			await seedResourcesOnce(ctx, opts).catch((error) => {
++				if (isAPIError(error) && error.statusCode === 503) throw error;
++				logStartupSeedFailure(ctx, error);
++			});
+ 			logEnforcePerClientResourcesResolution(opts);
+ 			if (!opts.disableJwtPlugin) {
+ 				const jwtPluginOptions = getJwtPlugin(ctx)?.options;
+@@ -8824,6 +8836,7 @@
+ 			requestedScopes
+ 		});
+ 	} catch (err) {
++		if (isAPIError(err) && err.statusCode === 503) throw err;
+ 		if (isAPIError(err)) {
+ 			const error = err.body?.error ?? "invalid_target";
+ 			const description = err.body?.error_description ?? "requested resource invalid";

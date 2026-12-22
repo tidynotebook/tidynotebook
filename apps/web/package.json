@@ -25,7 +25,7 @@
     "@tidynotebook/storage-browser": "workspace:*",
     "@tidynotebook/sync": "workspace:*",
     "@tidynotebook/ui": "workspace:*",
-    "@sentry/browser": "11.27.0",
+    "@sentry/browser": "11.28.0",
     "katex": "catalog:",
     "mermaid": "12.4.1",
     "react": "catalog:",
