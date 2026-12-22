@@ -6,7 +6,7 @@
  * marks the selection inside the source: `‸` is a cursor, `«text»` a range.
  */
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import {
   EditorSelection,
   StateEffect,
@@ -53,6 +53,11 @@ import {
   tableGridEditing,
   writeTable,
 } from './table-grid.ts';
+
+// A table is read from the tree within a time budget, and a busy machine can
+// end that budget. The clock stands still, so only a test that moves it
+// meets the end of a budget.
+mock.method(Date, 'now', () => 0);
 
 /** Builds a state from text that marks its selection. */
 function stateOf(source: string, editing = false): EditorState {

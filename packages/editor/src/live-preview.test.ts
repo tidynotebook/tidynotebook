@@ -1101,7 +1101,9 @@ await test('a reference to a label that the note does not define stays text', ()
   assert.ok(has(describe(upper), 'mark', 'cm-np-footnote', 6, 9));
 });
 
-await test('a reference of a long note is a footnote before the parse reaches its definition', () => {
+await test('a reference of a long note is a footnote before the parse reaches its definition', (t) => {
+  // The clock stands still, so the first parse always reads the first screen.
+  t.mock.method(Date, 'now', () => 0);
   // The defect this covers: a view parses a long note in slices, and the
   // definitions at its end were unknown, so every reference stayed raw text.
   const filler = Array.from(
