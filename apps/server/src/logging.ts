@@ -8,13 +8,6 @@ import {
 } from '@tidynotebook/logging';
 import { currentLogContext } from './log-context.ts';
 
-/** Reads the fixed level from one complete shared record. */
-function recordLevel(record: LogRecord): 'debug' | 'info' | 'warn' | 'error' {
-  const level = record['level'];
-  if (level === 'debug' || level === 'info' || level === 'warn') return level;
-  return 'error';
-}
-
 const recordObservers = new Set<(record: LogRecord) => void>();
 
 /**
@@ -45,14 +38,8 @@ export function createServerLogger(transport: FastifyBaseLogger): Logger {
           // A fault of the export must never stop the log or the request.
         }
       }
-      const payload = Object.fromEntries(
-        Object.entries(record).filter(([name]) => name !== 'level'),
-      );
-      const level = recordLevel(record);
-      if (level === 'error') transport.error(payload);
-      else if (level === 'warn') transport.warn(payload);
-      else if (level === 'info') transport.info(payload);
-      else transport.debug(payload);
+      const { level, ...payload } = record;
+      transport[level](payload);
     },
   };
   return createLogger(sink, { ambient: currentLogContext });
