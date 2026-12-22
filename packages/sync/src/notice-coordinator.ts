@@ -34,7 +34,9 @@ import type { LeaseKeeper, Schedule } from './lease-keeper.ts';
 import {
   maxSubscribedWorkspaces,
   noticeRecoveryMs,
+  offerRetryDelay,
   offerRetryMs,
+  unansweredRetryMs,
   type NoticeState,
 } from './notice-policy.ts';
 export {
@@ -42,6 +44,7 @@ export {
   maxSubscribedWorkspaces,
   noticeRecoveryMs,
   offerRetryMs,
+  unansweredRetryMs,
   type NoticeState,
 } from './notice-policy.ts';
 
@@ -67,7 +70,10 @@ export type NoticeHandlers = {
 /** What the coordinator needs from the tab. */
 export type CoordinatorPorts = {
   readonly keeper?: LeaseKeeper;
-  /** Whether the server offers the subprotocol of the stream now. */
+  /**
+   * Whether the server offers the subprotocol of the stream now. It rejects
+   * when no server answers.
+   */
   readonly offered: () => Promise<boolean>;
   /** Opens the transport. */
   readonly open: (handlers: NoticeHandlers) => NoticeSocket;
@@ -133,6 +139,23 @@ function singleTimer(schedule: Schedule) {
   };
 }
 
+/** The wait before each new question whether the server offers the stream. */
+export function createOfferRetry(schedule: Schedule, random: () => number) {
+  const timer = singleTimer(schedule);
+  let asked = 0;
+  return {
+    asked: () => asked,
+    start: (longestMs: number, ask: () => void) => {
+      timer.start(offerRetryDelay(asked, longestMs, random), ask);
+      asked += 1;
+    },
+    answered: () => {
+      asked = 0;
+    },
+    stop: timer.stop,
+  };
+}
+
 /** The accepted set of a stream, and what the stream is to the engines. */
 function createAcceptedSet(schedule: Schedule) {
   const listeners = new Set<(healthy: boolean) => void>();
@@ -187,10 +210,10 @@ export function createNoticeCoordinator(
   let generation = 0;
   const accepted = createAcceptedSet(ports.schedule);
   let end: StreamEnd | null = null;
-  const retry = singleTimer(ports.schedule);
   // The wake that a closed stream asked for.
   const closeWake = singleTimer(ports.schedule);
   const random = ports.random ?? Math.random;
+  const retry = createOfferRetry(ports.schedule, random);
   let checking = false;
   let stopLease: (() => void) | null = null;
   const canConnect = (): boolean => ports.keeper?.held() ?? true;
@@ -241,6 +264,7 @@ export function createNoticeCoordinator(
     }
     if (message.kind === 'subscribed') {
       if (message.generation !== generation) return;
+      retry.answered();
       accepted.accept(generation);
       ports.wakeAll();
       return;
@@ -280,17 +304,15 @@ export function createNoticeCoordinator(
     } else if (message.reason === 'unavailable') {
       close();
       ports.wakeAll();
-      later();
+      later(offerRetryMs);
     } else {
       ports.wakeAll();
     }
   };
 
   /** Asks again after a while whether the stream is offered. */
-  const later = (): void => {
-    retry.start(offerRetryMs, () => {
-      void connect();
-    });
+  const later = (longestMs: number): void => {
+    retry.start(longestMs, () => void connect());
   };
 
   const connect = async (): Promise<void> => {
@@ -298,16 +320,17 @@ export function createNoticeCoordinator(
     if (!canConnect()) return;
     checking = true;
     let offered = false;
+    let longestMs = offerRetryMs;
     try {
       offered = await ports.offered();
     } catch {
-      offered = false;
+      longestMs = unansweredRetryMs;
     } finally {
       checking = false;
     }
     if (!running || socket !== null || end !== null) return;
     if (!offered || !canConnect()) {
-      later();
+      later(longestMs);
       return;
     }
     socket = ports.open({

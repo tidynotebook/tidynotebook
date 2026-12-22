@@ -12,6 +12,7 @@ import {
   engineInterval,
   noticeRecoveryMs,
   offerRetryMs,
+  unansweredRetryMs,
   type NoticeHandlers,
 } from './notice-coordinator.ts';
 
@@ -27,7 +28,8 @@ async function settle(): Promise<void> {
 class Harness {
   now = 0;
   held = false;
-  offered = true;
+  offered: boolean | 'no answer' = true;
+  questions = 0;
   randomValue = 0.5;
   opens = 0;
   closes = 0;
@@ -65,7 +67,12 @@ class Harness {
 
   readonly coordinator = createNoticeCoordinator(account, {
     keeper: this.keeper,
-    offered: () => Promise.resolve(this.offered),
+    offered: () => {
+      this.questions += 1;
+      return this.offered === 'no answer'
+        ? Promise.reject(new Error('No server answered.'))
+        : Promise.resolve(this.offered);
+    },
     open: (handlers) => {
       this.opens += 1;
       this.handlers = handlers;
@@ -152,17 +159,29 @@ await test('the stream opens only while the tab holds the lease', async () => {
   harness.coordinator.stop();
 });
 
-await test('an unoffered stream stays closed and is asked for again later', async () => {
+await test('a tab with no answer from a server asks again soon, and never often', async () => {
+  const harness = new Harness();
+  harness.offered = 'no answer';
+  harness.coordinator.start();
+  await harness.lease(true);
+  await harness.advance(10 * 60_000);
+  assert.ok(harness.questions < 75, String(harness.questions));
+  assert.equal(harness.opens, 0);
+  harness.offered = true;
+  await harness.advance(unansweredRetryMs);
+  assert.equal(harness.opens, 1);
+  harness.coordinator.stop();
+});
+
+await test('a server that offers no stream is asked less and less often', async () => {
   const harness = new Harness();
   harness.offered = false;
   harness.coordinator.start();
   await harness.lease(true);
-  assert.equal(harness.opens, 0);
-  await harness.advance(offerRetryMs - 1);
-  assert.equal(harness.opens, 0);
-  harness.offered = true;
-  await harness.advance(1);
-  assert.equal(harness.opens, 1);
+  await harness.advance(5_000);
+  assert.ok(harness.questions > 1);
+  await harness.advance(60 * 60_000);
+  assert.ok(harness.questions < 25, String(harness.questions));
   harness.coordinator.stop();
 });
 
