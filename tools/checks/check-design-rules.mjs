@@ -19,7 +19,7 @@
  * - `colour-literal`: a hex colour or an `rgb(` value in a string, outside
  *   `packages/ui/src/themes/`, which is the one registry that holds colour.
  * - `colour-token`: a colour class that begins with a palette word and names
- *   no `--color-*` token of `apps/web/src/tailwind.css`. A class such as
+ *   no `--color-*` token of `packages/ui/src/theme.css`. A class such as
  *   `bg-surface-hover` renders nothing at all, and nothing else sees it.
  * - `arbitrary-value`: a Tailwind arbitrary value such as `w-[32rem]`.
  * - `banned-class`: a class outside the named scales: a text size, a radius,
@@ -36,7 +36,7 @@
  * - `pointer-focus`: a `focus:` variant on anything but the edge and the ring
  *   of a field. `focus-visible:` is the one focus treatment of decision 0065.
  * - `font-family`: a family name or a `font-family` declaration outside
- *   `apps/web/src/tailwind.css`, which is the one file that declares the face
+ *   `packages/ui/src/theme.css`, which is the one file that declares the face
  *   of the product (decision 0061).
  * - `raw-elevation`: a built in shadow utility. Depth comes from the three
  *   named steps of decision 0052.
@@ -114,7 +114,7 @@ export const scannedFiles = [
 export const themeDirectory = 'packages/ui/src/themes/';
 
 /** The one file that declares the face and the palette names. */
-export const stylesheet = 'apps/web/src/tailwind.css';
+export const stylesheet = 'packages/ui/src/theme.css';
 
 const hexColour = /#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3}(?:[0-9a-fA-F]{2})?)?\b/;
 const rgbColour = /\brgba?\(/;
@@ -126,7 +126,7 @@ const arbitraryValue = /(?:^|\s|:)-?[a-z][a-zA-Z0-9-]*-\[/;
  * Every class outside the named scales, with what to use instead.
  *
  * The type steps, the radius scale and the two chrome weights live in
- * `apps/web/src/tailwind.css` and in the design guide. A class here is one a
+ * `packages/ui/src/theme.css` and in the design guide. A class here is one a
  * screen reached for instead of a named step, and each one is the mark of a
  * generated page rather than a decision somebody made (decision 0065).
  */
@@ -184,7 +184,7 @@ const fieldFocusUtilities = /^(?:border|ring)-/;
 /**
  * A family name, or a declaration of one.
  *
- * `apps/web/src/tailwind.css` declares the face and names the two families,
+ * `packages/ui/src/theme.css` declares the face and names the two families,
  * and every module reads `var(--font-sans)` or `var(--font-mono)` instead
  * (decision 0061). A module that names a family has a second answer to what
  * the product is set in.

@@ -62,7 +62,7 @@ await test('raw type sizes are refused in whole source and CSS', () => {
         true,
         `${path}: ${value}`,
       );
-    assert.equal(rawTypeRole('apps/web/src/tailwind.css', value), false);
+    assert.equal(rawTypeRole('packages/ui/src/theme.css', value), false);
   }
 });
 await test('named roles and the original excluded paths pass', () => {

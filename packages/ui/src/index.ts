@@ -57,6 +57,7 @@ export {
   toneSurfaceBlend,
   uiContrastMinimum,
 } from './themes/index.ts';
+export { devicePaletteCss } from './device-palette.ts';
 export type { ThemeProblem } from './theme-rules.ts';
 export { themeColourLabels, themeProblems } from './theme-rules.ts';
 export type {
@@ -192,6 +193,13 @@ export {
 export { commandLayoutClasses } from './command-layout-classes.ts';
 export { useCommandSheet } from './use-command-sheet.ts';
 export type { DialogWidth } from './dialog.tsx';
+export {
+  dialogFooterClassName,
+  dialogPanelClassName,
+  dialogRootClassName,
+  dialogTitleClassName,
+  type DialogAlign,
+} from './dialog-classes.ts';
 export {
   Dialog,
   DialogBody,

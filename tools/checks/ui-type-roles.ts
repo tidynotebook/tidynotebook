@@ -45,7 +45,7 @@ export function readUiTypeRoles(css: string) {
 
 export const uiTypeRoles = readUiTypeRoles(
   readFileSync(
-    new URL('../../apps/web/src/tailwind.css', import.meta.url),
+    new URL('../../packages/ui/src/theme.css', import.meta.url),
     'utf8',
   ),
 );

@@ -21,7 +21,7 @@ import { SettingsRowActions } from './settings-layout.tsx';
  * is not a `Page`, such as the application header and the note column, reads
  * the same constant. `gap-2` and `gap-4` separate controls inside
  * a row. The four values live in the central theme of
- * `apps/web/src/tailwind.css`.
+ * `packages/ui/src/theme.css`.
  *
  * Depth is decided once too. A page sits on the page plane and a `Card` sits
  * on the raised plane above it with the first elevation step, the subtle edge

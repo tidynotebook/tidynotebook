@@ -19,7 +19,7 @@ import { transitionRaise, transitionSurface } from './motion.ts';
  * The focus treatment of a control with room around it.
  *
  * One treatment for the whole product: the `focus-outline` utility of
- * `apps/web/src/tailwind.css`, a thin ring of the focus colour, which
+ * `packages/ui/src/theme.css`, a thin ring of the focus colour, which
  * `theme.test.ts` holds to the 3 to 1 non text minimum on every surface. The
  * ring sits outside the control, so it never covers the label.
  *

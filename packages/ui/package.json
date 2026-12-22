@@ -23,7 +23,8 @@
       "source": "./src/static.ts",
       "types": "./dist/static.d.ts",
       "default": "./dist/static.js"
-    }
+    },
+    "./theme.css": "./src/theme.css"
   },
   "scripts": {
     "typecheck": "tsc -b tsconfig.build.json && tsc -p tsconfig.json",

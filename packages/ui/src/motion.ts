@@ -6,7 +6,7 @@
  * the answer, and it takes the form that `pageGutter` in `./layout.tsx`
  * already uses: one name, stated once, read by everything that moves. The
  * easing values live with the other central scales in
- * `apps/web/src/tailwind.css`.
+ * `packages/ui/src/theme.css`.
  *
  * Every name carries `motion-safe`, so the preference of the person is held
  * by the scale and never by the caller. `tools/checks/check-design-rules.mjs`

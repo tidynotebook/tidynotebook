@@ -22,7 +22,7 @@ so they carry no upstream author and their values are original.
   `geist-latin-ext-italic.woff2`, `geist-mono-latin.woff2` and
   `geist-mono-latin-ext.woff2`. Each file carries the variable weight axis
   from 100 to 900.
-- Derived: nothing. `apps/web/src/tailwind.css` declares each face with the
+- Derived: nothing. `packages/ui/src/theme.css` declares each face with the
   `unicode-range` of its subset, as the upstream publishes it, and names the
   two families in `--font-sans` and `--font-mono`. Decision 0061 states why
   the product serves them itself.
