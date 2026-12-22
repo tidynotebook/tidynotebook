@@ -813,6 +813,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // `live-preview/links.ts` adds this class from the same reveal rule that shows
     // the source, so the cursor and the click cannot disagree.
     '.cm-np-link-open': { cursor: 'text' },
+    '.cm-np-link .cm-np-bold': { color: 'inherit' },
     // A footnote label is a raised mark beside the word it notes, in the
     // label step. It takes the quiet text colour and not the accent, because
     // the accent marks a link that opens, and a label in the editor opens
