@@ -1,0 +1,8 @@
+{
+  "extends": "./dev/tsconfig.json",
+  "include": ["guide-reference.ts", "guide-reference.test.ts"],
+  "references": [
+    { "path": "../../apps/server/tsconfig.build.json" },
+    { "path": "../../apps/web/tsconfig.build.json" }
+  ]
+}
