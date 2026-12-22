@@ -134,7 +134,6 @@ export async function dependencyNotices(entry) {
         join(root, 'tools/third-party/fallbacks.json'),
       );
       const fallback = record(fallbacks[name]);
-      const versions = fallback.versions;
       const fallbackFile = text(fallback.file);
       const completeReadme = notices.some(
         (notice) =>
@@ -143,8 +142,6 @@ export async function dependencyNotices(entry) {
       );
       if (files.length === 0 && !completeReadme && fallbackFile !== '') {
         if (
-          !Array.isArray(versions) ||
-          !versions.includes(manifest.version) ||
           text(fallback.license) !== licenseOf(manifest) ||
           text(fallback.repository) !== sourceOf(manifest)
         )

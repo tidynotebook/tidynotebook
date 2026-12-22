@@ -73,6 +73,19 @@ await test('an installed graph retains notices and refuses a missing required pa
       /reviewed notice does not match/,
     );
     await writeFile(
+      join(directory, 'node_modules/fixture/package.json'),
+      JSON.stringify({
+        name: '@npmcli/agent',
+        version: '4.0.3',
+        license: 'ISC',
+        repository: 'https://github.com/other/agent',
+      }),
+    );
+    await assert.rejects(
+      dependencyNotices(directory),
+      /reviewed notice does not match/,
+    );
+    await writeFile(
       join(directory, 'package.json'),
       JSON.stringify({
         name: '@tidynotebook/fixture',
@@ -86,6 +99,14 @@ await test('an installed graph retains notices and refuses a missing required pa
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+await test('each production dependency of the server has a notice', async () => {
+  // The image build makes the same notices, but it runs only after a merge.
+  assert.notEqual(
+    (await dependencyNotices(join(root, 'apps/server'))).length,
+    0,
+  );
 });
 
 await test('the Sharp binary inventory matches the installed Sharp and libvips', async () => {
