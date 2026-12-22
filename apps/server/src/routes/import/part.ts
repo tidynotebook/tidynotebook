@@ -228,7 +228,7 @@ export async function sendImportPart(
       const imports = tx.archiveImports();
       const { upload, result } = await imports.status(importId);
       if (upload?.closed || result) throw noImport();
-      const role = await tx.role(actor.accountId);
+      const role = await tx.role();
       if (!role || !authorize(actor, workspaceId, role, 'write').ok)
         throw new ForbiddenError();
       if (recordActivity) await imports.recordPartActivity(importId);

@@ -122,7 +122,7 @@ async function planRestore(
     actor,
     workspaceId,
     async (tx) => {
-      const role = await tx.role(actor.accountId);
+      const role = await tx.role();
       if (role === null) return fail('forbidden');
       const permitted = authorize(actor, workspaceId, role, 'write');
       if (!permitted.ok) return fail('forbidden');

@@ -459,7 +459,7 @@ export async function writeTask(
   request: TaskWriteRequest,
 ): Promise<Result<TaskWriteResult>> {
   const { actor, workspaceId, client, db } = ctx;
-  const role = await membershipRepository(ctx).role(actor.accountId);
+  const role = await membershipRepository(ctx).role();
   if (
     !role ||
     !authorize(

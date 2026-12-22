@@ -152,7 +152,7 @@ export function updateWorkspace(
   name: string,
 ): Promise<Result<WorkspaceSummary>> {
   return store.workspace(actor, workspaceId, async (tx) => {
-    const role = await tx.role(actor.accountId);
+    const role = await tx.role();
     const allowed = permit(actor, workspaceId, role, 'write');
     if (!allowed.ok) return fail<WorkspaceSummary>(allowed.error.code);
     if (role !== 'owner' && role !== 'admin')
@@ -182,7 +182,7 @@ export function updateWorkspaceIcon(
   icon: WorkspaceIcon,
 ): Promise<Result<WorkspaceSummary>> {
   return store.workspace(actor, workspaceId, async (tx) => {
-    const role = await tx.role(actor.accountId);
+    const role = await tx.role();
     const allowed = permit(actor, workspaceId, role, 'write');
     if (!allowed.ok) return fail<WorkspaceSummary>(allowed.error.code);
     if (role !== 'owner' && role !== 'admin')
@@ -220,7 +220,7 @@ export function deleteWorkspace(
   workspaceId: string,
 ): Promise<Result<void>> {
   return store.workspace(actor, workspaceId, async (tx) => {
-    const role = await tx.role(actor.accountId);
+    const role = await tx.role();
     const allowed = permit(actor, workspaceId, role, 'purge');
     if (!allowed.ok) return fail<void>(allowed.error.code);
     if (role !== 'owner') return fail<void>('forbidden');

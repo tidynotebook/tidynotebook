@@ -287,8 +287,8 @@ export type WorkspaceAdminTransaction = {
     personal: boolean;
     icon: WorkspaceIcon;
   } | null>;
-  /** The current role of one account, or `null` for a stranger. */
-  role(accountId: string): Promise<Role | null>;
+  /** The actor's current role, or `null` for a stranger. */
+  role(): Promise<Role | null>;
   /**
    * How many workspaces the account of this transaction belongs to.
    *

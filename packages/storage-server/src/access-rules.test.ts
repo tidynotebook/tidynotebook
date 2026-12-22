@@ -93,7 +93,7 @@ const rules: Readonly<Record<string, Access>> = {
   auth_session: signIn,
   auth_user: signIn,
   auth_verification: signIn,
-  changesets: content('read insert', 'read insert forge'),
+  changesets: content('read insert'),
   contents: content('read insert'),
   daily_note_settings: {
     owner: 'read insert update',
@@ -134,7 +134,7 @@ const rules: Readonly<Record<string, Access>> = {
     viewer: 'read',
   },
   revision_parents: content('read insert'),
-  revisions: content('read insert', 'read insert forge'),
+  revisions: content('read insert'),
   schedule_requests: closed,
   search_index: content('read insert update delete'),
   snapshot_items: {
@@ -145,20 +145,20 @@ const rules: Readonly<Record<string, Access>> = {
   },
   snapshots: {
     owner: 'read insert delete',
-    admin: 'read insert forge delete',
-    editor: 'read insert forge delete',
-    viewer: 'read insert forge delete',
+    admin: 'read insert delete',
+    editor: 'read insert delete',
+    viewer: 'read insert delete',
   },
   stream_reservations: closed,
   sync_changes: content('read insert'),
-  task_completions: content('read insert delete', 'read insert forge delete'),
-  task_events: content('read insert', 'read insert forge'),
+  task_completions: content('read insert delete'),
+  task_events: content('read insert'),
   task_reminders: content('read insert update delete'),
   // Only a task in the trash can be deleted, and the seed puts it there.
   tasks: {
     owner: 'read insert update delete',
-    admin: 'read insert forge update delete',
-    editor: 'read insert forge update',
+    admin: 'read insert update delete',
+    editor: 'read insert update',
     viewer: 'read',
   },
   template_settings: {
@@ -454,6 +454,19 @@ void test('each identity reaches only the rows that the rules state', async () =
   assert.deepEqual(measured, rules);
 });
 
+void test('an editor changes a task and not the account that made it', async () => {
+  const editor = identities.find(({ name }) => name === 'editor');
+  assert.ok(editor);
+  const change = (column: string) =>
+    passes(
+      editor,
+      `update tasks set ${column} = ${column} where workspace_id = ${value(workspaceId)}`,
+    );
+  assert.equal(await change('title'), true);
+  assert.equal(await change('created_by'), false);
+  assert.equal(await change('created_by_grant'), false);
+});
+
 void test('no runtime role reads a view, which would pass the row policies', async () => {
   const { rows } = await database.admin.query(
     `select c.relname, g.grantee::regrole::text as role
@@ -497,7 +510,7 @@ void test('a changed source file gives the statements of its migration', async (
   sources.set('notesapp_schema_version', {
     text: define('notesapp_schema_version() returns text', "select '1'"),
   });
-  sources.delete('notesapp_discard_account');
+  sources.delete('notesapp_revoke_api_key');
   const { statements } = await functionChanges(database.admin, sources);
   const roles = 'PUBLIC, notesapp_app, notesapp_auth, notesapp_worker';
   assert.deepEqual(
@@ -513,7 +526,7 @@ void test('a changed source file gives the statements of its migration', async (
       'GRANT EXECUTE ON FUNCTION public.b_new(integer) TO notesapp_auth;',
       'CREATE OR REPLACE FUNCTION public.a_caller(',
       `REVOKE ALL ON FUNCTION public.a_caller() FROM ${roles};`,
-      'DROP FUNCTION public.notesapp_discard_account(text);',
+      'DROP FUNCTION public.notesapp_revoke_api_key(uuid);',
     ],
   );
 });

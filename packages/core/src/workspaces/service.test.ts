@@ -281,8 +281,7 @@ function createFakeStore(): FakeStore {
           personal: value.personal,
           icon: value.icon,
         }),
-      role: (accountId: string) =>
-        Promise.resolve(value.members.get(accountId) ?? null),
+      role: () => Promise.resolve(value.members.get(actor.accountId) ?? null),
       accountWorkspaceCount: () =>
         Promise.resolve(memberships(actor.accountId).length),
       rename: (name: string) => {

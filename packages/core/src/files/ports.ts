@@ -295,8 +295,8 @@ export type StoredSave = Omit<AcceptedRevision, 'acceptedState' | 'merged'> & {
 export type WorkspaceTransaction = {
   tasks(): TaskRepository;
   archiveImports(): ArchiveImportRepository;
-  /** The account's current role in this workspace, or `null` for a stranger. */
-  role(accountId: string): Promise<Role | null>;
+  /** The actor's current role in this workspace, or `null` for a stranger. */
+  role(): Promise<Role | null>;
   /**
    * The receipt of an earlier mutation of the same actor, or `null`. The
    * lookup is bound to the actor, so a replay cannot use another account's

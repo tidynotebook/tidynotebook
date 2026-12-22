@@ -17,7 +17,7 @@ export async function purgeObservedTasks(
   entries: readonly ObservedTaskTrash[],
 ): Promise<Result<{ taskIds: readonly string[] }>> {
   const { actor, workspaceId, client, db } = ctx;
-  const role = await membershipRepository(ctx).role(actor.accountId);
+  const role = await membershipRepository(ctx).role();
   if (!role || !authorize(actor, workspaceId, role, 'purge').ok)
     return fail('forbidden');
   const receipts = await client.query<{

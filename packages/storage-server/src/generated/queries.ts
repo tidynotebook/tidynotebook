@@ -656,10 +656,6 @@ export type Queries = {
     values: readonly [string | null];
     row: { role: string | null; };
   };
-  "select notesapp_member_role(workspace_id) as role from memberships\n            where workspace_id = $1 and account_id = $2 /* not null: role */": {
-    values: readonly [string | null, string | null];
-    row: { role: string; };
-  };
   "select notesapp_next_cursor($1) as cursor": {
     values: readonly [string | null];
     row: { cursor: string | null; };
@@ -860,11 +856,11 @@ export type Queries = {
     values: readonly [Date | string | null, string | null, boolean | null];
     row: { key: string; action: string; sessionId: string | null; observedAt: Date | null; deleteStarted: boolean; };
   };
-  "select object_key as key, session_id as \"sessionId\" from archive_multipart_retries\n           where not_before <= clock_timestamp() and ($1::uuid is null or workspace_id = $1)\n           order by last_attempt_at nulls first, not_before, object_key, session_id limit 32": {
+  "select object_key as key, session_id as \"sessionId\"\n           from notesapp_due_archive_multiparts($1) /* not null: key, sessionId */": {
     values: readonly [string | null];
     row: { key: string; sessionId: string; };
   };
-  "select object_key as key, session_id as \"sessionId\", not_before <= clock_timestamp() as ready\n           from archive_multipart_retries where object_key = $1 order by not_before limit 32 /* not null: ready */": {
+  "select object_key as key, session_id as \"sessionId\", ready\n           from notesapp_archive_multipart_sessions($1) /* not null: key, sessionId, ready */": {
     values: readonly [string | null];
     row: { key: string; sessionId: string; ready: boolean; };
   };
@@ -1076,7 +1072,7 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: { matches: boolean | null; };
   };
-  "select scope, version::text, key_marker as \"keyMarker\", upload_id_marker as \"uploadIdMarker\", client_order as \"clientOrder\"\n           from archive_multipart_scans where ready_at <= clock_timestamp() and ($1::text is null or scope = $1)\n           order by ready_at, scope limit 1 /* not null: version */": {
+  "select scope, version::text, key_marker as \"keyMarker\", upload_id_marker as \"uploadIdMarker\", client_order as \"clientOrder\"\n           from notesapp_next_archive_multipart_scan($1) /* not null: scope, version, clientOrder */": {
     values: readonly [string | null];
     row: { scope: string; version: string; keyMarker: string | null; uploadIdMarker: string | null; clientOrder: boolean; };
   };

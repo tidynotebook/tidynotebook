@@ -69,7 +69,7 @@ function fakeStore(
   feed: SyncChangeFeed,
   seen: { token?: string },
 ): WorkspaceStore {
-  const tx: WorkspaceTransaction = {
+  const tx = (actor: Actor): WorkspaceTransaction => ({
     tasks: () => {
       throw new Error('Unexpected task access.');
     },
@@ -81,7 +81,7 @@ function fakeStore(
     backlinks: () => Promise.resolve([]),
     isAcceptedRevision: () => Promise.resolve(false),
     documents: () => Promise.resolve(new Map()),
-    role: (id: string) => Promise.resolve(roles.get(id) ?? null),
+    role: () => Promise.resolve(roles.get(actor.accountId) ?? null),
     archiveImports: () => {
       throw new Error('No archive import is expected.');
     },
@@ -118,14 +118,14 @@ function fakeStore(
     syncChanges: () => Promise.resolve(feed),
     changeSummaries: () =>
       assert.fail('This test does not read change summaries.'),
-  };
+  });
   return {
     documents: documentService,
     transact: <T>(
-      _actor: Actor,
+      actor: Actor,
       _workspace: string,
       run: (active: WorkspaceTransaction) => Promise<T>,
-    ): Promise<T> => run(tx),
+    ): Promise<T> => run(tx(actor)),
   };
 }
 

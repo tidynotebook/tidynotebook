@@ -3,7 +3,7 @@ import type pg from 'pg';
 import { setQueryWorkload } from '../pool.ts';
 import { writeAccountAudit } from './account-audit.ts';
 import { writeMembershipChange } from './membership-changes.ts';
-import { asRole, assertUuid, storedIcon } from './stored-values.ts';
+import { asRole, storedIcon } from './stored-values.ts';
 
 /** The administration of one workspace. */
 export function workspaceTransaction(
@@ -23,15 +23,13 @@ export function workspaceTransaction(
         : { name: row.name, personal: row.personal, icon: storedIcon(row) };
     },
 
-    async role(account: string): Promise<Role | null> {
-      assertUuid(account, 'the account');
-      const rows = await client.query(
-        `select notesapp_member_role(workspace_id) as role from memberships
-            where workspace_id = $1 and account_id = $2 /* not null: role */`,
-        [workspaceId, account],
+    async role(): Promise<Role | null> {
+      const { rows } = await client.query(
+        'select notesapp_member_role($1) as role',
+        [workspaceId],
       );
-      const value = rows.rows[0]?.role;
-      return value === undefined ? null : asRole(value);
+      const role = rows[0]?.role ?? null;
+      return role === null ? null : asRole(role);
     },
 
     async accountWorkspaceCount(): Promise<number> {

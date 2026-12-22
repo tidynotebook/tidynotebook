@@ -111,7 +111,7 @@ export function taskReads(
 ): Pick<TaskRepository, 'get' | 'list' | 'count' | 'completions'> {
   const { client, actor, workspaceId } = ctx;
   async function permitted(all: boolean) {
-    const role = await membershipRepository(ctx).role(actor.accountId);
+    const role = await membershipRepository(ctx).role();
     if (!role || !authorize(actor, workspaceId, role, 'read').ok) return null;
     return all
       ? actor.grants

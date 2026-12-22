@@ -16,7 +16,7 @@ export async function permitRead(
   actor: Actor,
   workspaceId: string,
 ): Promise<Result<void>> {
-  const role = await tx.role(actor.accountId);
+  const role = await tx.role();
   if (role === null) return fail('forbidden');
   return authorize(actor, workspaceId, role, 'read');
 }

@@ -48,7 +48,7 @@ export async function listHistory(
   options?: { readonly cursor?: string | null; readonly limit?: number },
 ): Promise<Result<HistoryPage>> {
   return store.transact<Result<HistoryPage>>(actor, workspaceId, async (tx) => {
-    const role = await tx.role(actor.accountId);
+    const role = await tx.role();
     if (role === null) return fail('forbidden');
     const permitted = authorize(actor, workspaceId, role, 'history');
     if (!permitted.ok) return fail('forbidden');
@@ -101,7 +101,7 @@ export async function restoreRevision(
     actor,
     input.workspaceId,
     async (tx) => {
-      const role = await tx.role(actor.accountId);
+      const role = await tx.role();
       if (role === null) return fail('forbidden');
       const permitted = authorize(actor, input.workspaceId, role, 'write');
       if (!permitted.ok) return fail('forbidden');
