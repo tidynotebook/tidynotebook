@@ -11,7 +11,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { allowedMarkdownPath, isMarkdown } from './check-markdown-files.mjs';
+import { allowedMarkdown, isMarkdown } from './check-markdown-files.mjs';
+
+/** @param {string} path */
+const allowedMarkdownPath = (path) =>
+  allowedMarkdown.some((pattern) => pattern.test(path));
 
 const checker = fileURLToPath(
   new URL('./check-markdown-files.mjs', import.meta.url),

@@ -189,7 +189,7 @@ await test('rejects other Node modules in test files', () => {
           "import { readFile } from 'node:fs/promises';\nexport const read = readFile;\n",
       }),
     ),
-    'Browser source cannot import node:fs/promises.',
+    'runs without Node and cannot import node:fs/promises.',
   );
 });
 
@@ -201,7 +201,7 @@ await test('rejects a Node built-in module in core', () => {
           "import { readFileSync } from 'node:fs';\nexport const read = readFileSync;\n",
       }),
     ),
-    'Browser source cannot import node:fs.',
+    'runs without Node and cannot import node:fs.',
   );
 });
 
@@ -214,7 +214,7 @@ await test('rejects a bare Node built-in name in a browser package', () => {
           "import { join } from 'path';\nexport const path = join;\n",
       }),
     ),
-    'Browser source cannot import path.',
+    'runs without Node and cannot import path.',
   );
 });
 
@@ -237,11 +237,11 @@ await test('rejects Node reach through a workspace package', () => {
   );
   rejected(
     result,
-    '@tidynotebook/web: Browser package reaches Node module node:fs through @tidynotebook/web -> @tidynotebook/sync -> @tidynotebook/core.',
+    '@tidynotebook/web: A package that runs without Node reaches Node module node:fs through @tidynotebook/web -> @tidynotebook/sync -> @tidynotebook/core.',
   );
   assert.ok(
     result.output.includes(
-      '@tidynotebook/sync: Browser package reaches Node module node:fs through @tidynotebook/sync -> @tidynotebook/core.',
+      '@tidynotebook/sync: A package that runs without Node reaches Node module node:fs through @tidynotebook/sync -> @tidynotebook/core.',
     ),
     result.output,
   );
@@ -254,7 +254,7 @@ await test('rejects a server-only dependency reached by a browser package', () =
         'packages/core/package.json': manifest('core', { pg: '8.23.0' }),
       }),
     ),
-    'Browser runtime cannot depend on pg.',
+    'runs without Node and cannot depend on pg.',
   );
 });
 
@@ -290,7 +290,7 @@ await test('rejects import equals require of a Node module', () => {
           "import fs = require('node:fs');\nexport const read = fs.readFileSync;\n",
       }),
     ),
-    'Browser source cannot import node:fs.',
+    'runs without Node and cannot import node:fs.',
   );
 });
 
@@ -346,7 +346,7 @@ await test('rejects a browser import of a Node module', () => {
           "import { createHash } from 'node:crypto';\nexport const digest = createHash;\n",
       }),
     ),
-    'Browser source cannot import node:crypto.',
+    'runs without Node and cannot import node:crypto.',
   );
 });
 
@@ -372,7 +372,7 @@ await test('rejects a Node module in a browser file beside a build file', () => 
           "import { createHash } from 'node:crypto';\nexport const digest = createHash;\n",
       }),
     ),
-    'Browser source cannot import node:crypto.',
+    'runs without Node and cannot import node:crypto.',
   );
 });
 
@@ -602,7 +602,7 @@ await test('rejects a Fastify plugin in a browser package', () => {
         }),
       }),
     ),
-    'Browser runtime cannot depend on @fastify/cors.',
+    'runs without Node and cannot depend on @fastify/cors.',
   );
 });
 
@@ -616,7 +616,7 @@ await test('rejects Node test modules outside a recognized test file', () => {
           "import test from 'node:test';\nexport const runner = test;\n",
       }),
     ),
-    'Browser source cannot import node:test.',
+    'runs without Node and cannot import node:test.',
   );
 });
 
@@ -630,7 +630,7 @@ await test('rejects a test file outside a runnable tree', () => {
           "import test from 'node:test';\nawait test('queue', () => undefined);\n",
       }),
     ),
-    'Test files must live under a package src tree or directly in a folder of tools.',
+    'No command runs a test file at this path.',
   );
 });
 
@@ -669,6 +669,13 @@ await test('rejects a transport alias', () => {
     webSource(
       "const send = fetch;\nexport const load = () => send('/files');\n",
     ),
+    'Transport reference fetch is outside the generated HTTP boundary.',
+  );
+});
+
+await test('rejects a transport alias of a global object', () => {
+  rejected(
+    webSource('export const send = globalThis.fetch;\n'),
     'Transport reference fetch is outside the generated HTTP boundary.',
   );
 });

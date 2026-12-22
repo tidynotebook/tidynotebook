@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { root } from '../workspace.mjs';
 import {
   baseImages,
   contextImportFailures,
@@ -16,15 +17,15 @@ import {
   patchFiles,
   resolveVersion,
   versionPolicy,
+  versionRules,
 } from './check-versions.mjs';
 
 // The fixtures below are disposable trees under the system temporary
 // directory. They are never committed as application code.
 const checker = fileURLToPath(new URL('./check-versions.mjs', import.meta.url));
 
-/** The two TypeScript versions that the check names itself. */
-const toolchainTypeScript = '7.0.2';
-const codegenTypeScript = '6.0.3';
+const toolchainTypeScript = versionRules.typescript;
+const codegenTypeScript = versionRules.generator.typescript;
 
 /**
  * A workspace manifest with the given declared versions.
@@ -239,7 +240,7 @@ await test('the code generator keeps its own compiler through the catalog', () =
   });
   assert.equal(result.status, 1, result.output);
   assert.match(result.output, /TypeScript must be 6\.0\.3/);
-  assert.match(result.output, /SDK code generation must own TypeScript/);
+  assert.match(result.output, /sdk-codegen must own TypeScript/);
 });
 
 await test('a workspace link still needs the workspace protocol', () => {
@@ -681,7 +682,7 @@ await test('a manifest that the build context keeps needs a copy', () => {
 });
 
 await test('the Dockerfile of this repository copies each manifest before the install', async () => {
-  const { failures } = await versionPolicy();
+  const { failures } = await versionPolicy(root, versionRules);
   assert.deepEqual(
     failures.filter((failure) => failure.includes('installs before')),
     [],
@@ -696,4 +697,17 @@ await test('a dependency folder of a workspace member stays out of the image bui
     '.dockerignore keeps packages/ui/node_modules in the image build; ignore **/node_modules.',
   ]);
   assert.equal(dependencyFolderFailures('', []).length, 1);
+});
+
+await test('a package manager can pin its SHA-512 integrity', () => {
+  /** @param {string} integrity */
+  const pinned = (integrity) =>
+    check({
+      'package.json': rootManifest().replace(
+        'pnpm@1.2.3',
+        `pnpm@1.2.3+sha512.${integrity}`,
+      ),
+    });
+  assert.equal(pinned('a'.repeat(128)).status, 0);
+  assert.match(pinned('a').output, /Pin a stable pnpm version/);
 });

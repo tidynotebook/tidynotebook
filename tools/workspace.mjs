@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { lstatSync } from 'node:fs';
+import { globSync, lstatSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
-import { resolve, join } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
@@ -98,29 +98,45 @@ export function checkDataAt(revision, path) {
   return null;
 }
 
-/** @param {string} [directory] */
+/**
+ * Every workspace package of a tree: each folder of `apps` and `packages`,
+ * and each folder of `tools` and of the root that has a manifest.
+ *
+ * @param {string} [directory]
+ */
 export async function workspaces(directory = root) {
-  const manifests = [];
-  for (const folder of ['apps', 'packages', 'tools']) {
-    const parent = resolve(directory, folder);
-    const entries = await readdir(parent, { withFileTypes: true }).catch(
-      (error) => {
-        if (record(error).code === 'ENOENT') return [];
-        throw error;
-      },
+  const paths = [
+    ...globSync(['apps/*/', 'packages/*/'], { cwd: directory }),
+    ...globSync(['tools/*/package.json', '*/package.json'], {
+      cwd: directory,
+    }).map(dirname),
+  ].map((path) => resolve(directory, path));
+  return Promise.all(
+    paths.map(async (path) => ({
+      path,
+      manifest: await readJson(join(path, 'package.json')),
+    })),
+  );
+}
+
+/**
+ * Runs a check as a program over this repository, or over the tree that
+ * `--root <directory>` names.
+ *
+ * @param {(directory: string, isRepository: boolean) => number | Promise<number>} check
+ * @param {string} [repository]
+ */
+export async function runCheck(check, repository = root) {
+  const [flag, directory, ...rest] = process.argv.slice(2);
+  if (flag !== undefined && (flag !== '--root' || !directory || rest.length)) {
+    process.stderr.write(
+      `Usage: node ${relative(process.cwd(), process.argv[1] ?? '')} [--root <directory>]\n`,
     );
-    for (const entry of entries) {
-      if (
-        !entry.isDirectory() ||
-        (folder === 'tools' && entry.name !== 'sdk-codegen')
-      )
-        continue;
-      const path = join(parent, entry.name);
-      manifests.push({
-        path,
-        manifest: await readJson(join(path, 'package.json')),
-      });
-    }
+    process.exitCode = 1;
+    return;
   }
-  return manifests;
+  process.exitCode = await check(
+    resolve(directory ?? repository),
+    directory === undefined,
+  );
 }

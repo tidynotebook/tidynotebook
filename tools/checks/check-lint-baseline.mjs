@@ -17,13 +17,13 @@
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 import process from 'node:process';
 import { record, root } from '../workspace.mjs';
 
 export const baselineFile = 'tools/checks/lint-baseline.json';
 const configFile = 'tools/checks/lint-baseline.oxlintrc.json';
-const pruneCommand = 'node tools/checks/check-lint-baseline.mjs --prune';
 const sizeRules = new Set([
   'complexity',
   'max-lines',
@@ -178,27 +178,27 @@ export function compare(found, recorded) {
   return { failures, stale, kept: kept.toSorted(byPlace) };
 }
 
-/** @param {readonly string[]} args */
-export function main(args) {
+/** @param {string} directory @param {boolean} prune */
+export function checkLintBaseline(directory, prune) {
   const lint = spawnSync('oxlint', ['-c', configFile, '-f', 'json'], {
-    cwd: root,
+    cwd: directory,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
   });
   if (lint.error) throw lint.error;
-  const file = resolve(root, baselineFile);
+  const file = join(directory, baselineFile);
   const data = record(JSON.parse(readFileSync(file, 'utf8')));
   const { failures, stale, kept } = compare(
     violations(JSON.parse(lint.stdout)),
     recordedEntries(data),
   );
-  if (args.includes('--prune')) {
+  if (prune) {
     data.entries = kept;
     writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
   } else
     failures.push(
       ...stale.map(
-        (line) => `${line} (corrected or smaller: run ${pruneCommand})`,
+        (line) => `${line} (corrected or smaller: run the check with --prune)`,
       ),
     );
   if (failures.length > 0) {
@@ -218,4 +218,12 @@ export function main(args) {
   return 0;
 }
 
-if (import.meta.main) process.exitCode = main(process.argv.slice(2));
+if (import.meta.main) {
+  const { values } = parseArgs({
+    options: { prune: { type: 'boolean' }, root: { type: 'string' } },
+  });
+  process.exitCode = checkLintBaseline(
+    resolve(values.root ?? root),
+    values.prune === true,
+  );
+}
