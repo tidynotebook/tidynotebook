@@ -45,7 +45,7 @@ export type NoteWorkPorts = {
   readonly started: () => Promise<void>;
   readonly append: (work: Uint8Array) => Promise<void>;
   /** Writes work with no answer of the store, for a page that ends. */
-  readonly keep: (works: readonly Uint8Array[]) => Promise<void>;
+  readonly keep: (works: readonly Uint8Array[], ends: boolean) => Promise<void>;
   /** Whether the store holds the document, which `keep` cannot check. */
   readonly stored: () => boolean;
   readonly merge: (work: Uint8Array) => Promise<void>;
@@ -74,9 +74,10 @@ export type NoteWork = {
   readonly flush: () => Promise<void>;
   /**
    * Writes the work that waits, and again each work whose append did not
-   * settle, in a way that completes after the page ended.
+   * settle, in a way that completes after the page ended. `ends` is false for a
+   * page that is only hidden.
    */
-  readonly leavePage: () => void;
+  readonly leavePage: (ends: boolean) => void;
   /** Writes the draft after the work that it names. Throws a store failure. */
   readonly writeDraft: (deleted: boolean) => Promise<Draft>;
   /** Writes the work and freezes a version of the document. */
@@ -174,7 +175,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
     return follow(work, () => ports.started().then(() => ports.append(work)));
   };
 
-  const leavePage = (): void => {
+  const leavePage = (ends: boolean): void => {
     if (frozen || isLost() || !ports.stored()) {
       void flush();
       return;
@@ -182,9 +183,10 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
     stop();
     const again = [...unsettled];
     const work = ports.takeWork();
-    if (work !== null) void follow(work, () => ports.keep([...again, work]));
+    if (work !== null)
+      void follow(work, () => ports.keep([...again, work], ends));
     else if (again.length > 0)
-      ports.keep(again).catch(() => {
+      ports.keep(again, ends).catch(() => {
         // The append of each work states its own result.
       });
   };

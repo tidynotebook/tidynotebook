@@ -137,7 +137,7 @@ export async function openLocalStore(
   if (options.indexedDB !== undefined) backend.indexedDB = options.indexedDB;
   if (options.IDBKeyRange !== undefined)
     backend.IDBKeyRange = options.IDBKeyRange;
-  const { db, tables } = createDatabase(
+  const { db, tables, abortAll } = createDatabase(
     options.databaseName ?? defaultDatabaseName,
     backend,
   );
@@ -260,7 +260,7 @@ export async function openLocalStore(
     async appendNoteWork(...args) {
       return (await versions()).appendNoteWork(...args);
     },
-    keepNoteWork: createKeepNoteWork(ctx),
+    keepNoteWork: createKeepNoteWork(ctx, abortAll),
     async moveFiles(...args) {
       return (await fileActions()).moveFiles(...args);
     },

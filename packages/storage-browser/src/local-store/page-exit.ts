@@ -38,14 +38,16 @@ function commitUpdates(
 /** Builds the write, after it removes what an earlier page left behind. */
 export function createKeepNoteWork(
   ctx: PageExitContext,
+  abortAll: () => void,
 ): LocalStore['keepNoteWork'] {
   const { serverOrigin, newId, publish } = ctx;
   removeStrays(ctx).catch(() => {
     // The next open of the store tries again.
   });
-  return (accountId, workspaceId, fileId, epoch, updates, writer) =>
+  return (accountId, workspaceId, fileId, epoch, updates, writer, pageEnds) =>
     guard('keeping the work of a note', async () => {
       const key = { serverOrigin, accountId, workspaceId, fileId };
+      if (pageEnds) abortAll();
       const kept = commitUpdates(
         ctx,
         updates.map((bytes) => ({ ...key, updateId: newId(), epoch, bytes })),

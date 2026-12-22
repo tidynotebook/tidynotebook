@@ -84,7 +84,9 @@ export function useNoteSession(
       },
     }),
   );
-  leavePage.current = session.leavePage;
+  leavePage.current = () => {
+    session.leavePage(true);
+  };
   useLayoutEffect(() => session.facts.mount(), [session]);
   return { session, screen, accepted, rootRef };
 }
@@ -133,13 +135,16 @@ export function useNoteSaving(
   // A hidden tab runs no frame, so everything is written before the leave.
   useEffect(() => {
     const onVisibility = (): void => {
-      if (document.visibilityState === 'hidden') session.leavePage();
+      if (document.visibilityState === 'hidden') session.leavePage(false);
+    };
+    const onPageHide = (): void => {
+      session.leavePage(true);
     };
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', session.leavePage);
+    window.addEventListener('pagehide', onPageHide);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', session.leavePage);
+      window.removeEventListener('pagehide', onPageHide);
     };
   }, [session]);
 

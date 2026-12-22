@@ -227,9 +227,9 @@ export function createNoteSession<Token>({
       return outcome !== 'refused';
     },
     flush,
-    /** Writes everything that waits, for a page that ends or is hidden. */
-    leavePage: (): void => {
-      work.leavePage();
+    /** Writes everything that waits, for a page that is hidden or `ends`. */
+    leavePage: (ends: boolean): void => {
+      work.leavePage(ends);
       flush();
     },
     stopPanels: documentWork.cancel,

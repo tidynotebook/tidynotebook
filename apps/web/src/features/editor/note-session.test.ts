@@ -447,12 +447,12 @@ await test('a page that ends writes nothing for a note whose data is gone', asyn
     await settle();
     type('Text a');
     await tell(kind);
-    session.leavePage();
+    session.leavePage(true);
     assert.equal(log.includes('keep'), false, kind);
     assert.equal(log.includes('append'), false, kind);
   }
   const { session, type, log } = openNote();
   type('Text a');
-  session.leavePage();
+  session.leavePage(true);
   assert.equal(log[0], 'keep');
 });

@@ -409,7 +409,7 @@ await test('a page that ends keeps its last keys and each append in flight', asy
   editor.runFrames();
   await settle();
   editor.type('b');
-  editor.work.leavePage();
+  editor.work.leavePage(true);
   assert.deepEqual(editor.kept, ['a', 'b']);
   assert.deepEqual(editor.frames, []);
 });
@@ -418,7 +418,7 @@ await test('a page that ends asks the store first when it can lack the document'
   const editor = new Editor();
   editor.storeHasDocument = false;
   editor.type('a');
-  editor.work.leavePage();
+  editor.work.leavePage(true);
   await settle();
   assert.deepEqual(editor.kept, []);
   assert.deepEqual(editor.appended, [['a']]);

@@ -106,7 +106,7 @@ export function createNoteDocument({
         workingCopyId,
       );
     },
-    keep: (works) => {
+    keep: (works, ends) => {
       const { store, accountId, workspaceId, fileId, workingCopyId } = source();
       return store.keepNoteWork(
         accountId,
@@ -115,6 +115,7 @@ export function createNoteDocument({
         note.epoch,
         works,
         workingCopyId,
+        ends,
       );
     },
     stored: () => stored,

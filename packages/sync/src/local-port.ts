@@ -1270,6 +1270,11 @@ export type LocalStore = {
    * longer so, the store removes the work after the write: at once and with a
    * `stale` refusal while the page runs, else at the next open. The work may
    * repeat work of an append that did not settle.
+   *
+   * The browser drops the write when a transaction of this page still blocks
+   * it. With `pageEnds` the store therefore aborts its transactions first. They
+   * could not commit without the page. When the person stays, each of them fails
+   * as `aborted`, and its owner tries again.
    */
   keepNoteWork(
     accountId: string,
@@ -1278,6 +1283,7 @@ export type LocalStore = {
     epoch: number,
     updates: readonly Uint8Array[],
     writer: string,
+    pageEnds: boolean,
   ): Promise<void>;
 
   /**

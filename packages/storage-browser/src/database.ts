@@ -39,6 +39,7 @@ import type {
   TaskCompletion,
   FrozenTaskItem,
 } from '@tidynotebook/core';
+import { followTransactions } from './live-transactions.ts';
 
 /**
  * The stored form of one working copy.
@@ -623,6 +624,8 @@ export const defaultDatabaseName = 'notesapp';
 export type LocalDatabase = {
   readonly db: Dexie;
   readonly tables: Tables;
+  /** Aborts every transaction of this connection that runs. */
+  readonly abortAll: () => void;
 };
 
 /**
@@ -646,6 +649,7 @@ export function createDatabase(
   if (backend?.IDBKeyRange !== undefined)
     options.IDBKeyRange = backend.IDBKeyRange;
   const db = new Dexie(name, options);
+  const abortAll = followTransactions(db);
   for (const entry of schemaVersions)
     db.version(entry.version).stores(entry.stores);
   const tables: Tables = {
@@ -704,7 +708,7 @@ export function createDatabase(
     ),
     reviews: db.table<ReviewRow, [string, string, string, string]>('reviews'),
   };
-  return { db, tables };
+  return { db, tables, abortAll };
 }
 
 /** The lowest and the highest key of one partition, for a range query. */

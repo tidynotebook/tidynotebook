@@ -108,7 +108,7 @@ async function openNote(t: TestContext, text = 'Text', head = text) {
 await test('work with no draft opens as work that no version holds', async (t) => {
   const { store, change, draft, read } = await openNote(t);
   assert.deepEqual(await read(), ['Text', false]);
-  await store.keepNoteWork(...note, 1, [change('Text a')], 'copy');
+  await store.keepNoteWork(...note, 1, [change('Text a')], 'copy', false);
   assert.deepEqual(await read(), ['Text a', true]);
   await store.checkpoint(draft('Text a', 1), null, version);
   assert.deepEqual(await read(), ['Text a', false]);
@@ -131,7 +131,7 @@ await test('a head that is newer than the document is no work of this device', a
   assert.deepEqual(await read(), ['Text', false]);
   // A key of this device goes up as that key alone, so the text of the other
   // device stays when the server joins it.
-  await store.keepNoteWork(...note, 1, [change('Text a')], 'copy');
+  await store.keepNoteWork(...note, 1, [change('Text a')], 'copy', false);
   assert.deepEqual(await read(), ['Text a', true]);
   const entry = await store.checkpoint(draft('Text a', 1), null, version);
   const content = entry?.input.revisions[0]?.content;
@@ -167,21 +167,40 @@ await test('work of another device never counts, and keeps the work of this one'
   assert.deepEqual(await read(), ['Live Tex!', true]);
 });
 
+await test('a page that ends aborts the version that would block its last keys', async (t) => {
+  const { store, change, draft, read } = await openNote(t);
+  await store.appendNoteWork(...note, 1, change('Text a'), 'copy');
+  const running = store.checkpoint(draft('Text a', 1), null, version);
+  await new Promise((resolve) => setImmediate(resolve));
+  const kept = store.keepNoteWork(
+    ...note,
+    1,
+    [change('Text ab')],
+    'copy',
+    true,
+  );
+  await assert.rejects(running, { kind: 'aborted' });
+  await kept;
+  assert.deepEqual(await read(), ['Text ab', true]);
+  await store.checkpoint(draft('Text ab', 2), null, version);
+  assert.deepEqual(await read(), ['Text ab', false]);
+});
+
 await test('a page that ends leaves no row for a note that is gone', async (t) => {
   const { open, store, change, read, served } = await openNote(t);
   const work = [change('Text a')];
-  await assert.rejects(store.keepNoteWork(...note, 2, work, 'copy'), {
+  await assert.rejects(store.keepNoteWork(...note, 2, work, 'copy', false), {
     kind: 'stale',
   });
   assert.deepEqual(await read(), ['Text', false]);
   await store.clearPrivateData('me');
-  await assert.rejects(store.keepNoteWork(...note, 1, work, 'copy'), {
+  await assert.rejects(store.keepNoteWork(...note, 1, work, 'copy', false), {
     kind: 'stale',
   });
   assert.equal(await store.readNoteDocument(...note), null);
 
   // The page ended before its own check, so the next open removes the row.
-  const ended = store.keepNoteWork(...note, 1, work, 'copy');
+  const ended = store.keepNoteWork(...note, 1, work, 'copy', false);
   void ended.catch(() => {});
   await store.close();
   const next = await open();
