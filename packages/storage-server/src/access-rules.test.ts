@@ -44,15 +44,6 @@ const readByMembers = content('read');
 const signIn: Access = { auth: 'read insert update delete' };
 /** Only the functions of the schema owner reach these rows. */
 const closed: Access = {};
-/** Object keys of the archive cleanup, which runs for no account. */
-const cleanup: Access = {
-  owner: 'read',
-  admin: 'read',
-  editor: 'read',
-  viewer: 'read',
-  stranger: 'read',
-  nobody: 'read',
-};
 
 /**
  * The statements that pass for each identity. "insert" adds a row in the name
@@ -74,8 +65,8 @@ const rules: Readonly<Record<string, Access>> = {
   archive_import_results: memberOwned('read insert'),
   archive_import_uploads: memberOwned('read insert update'),
   archive_jobs: closed,
-  archive_multipart_retries: cleanup,
-  archive_multipart_scans: cleanup,
+  archive_multipart_retries: closed,
+  archive_multipart_scans: closed,
   attachment_objects: content('read insert update'),
   attachment_reclaim_queue: closed,
   attempt_counters: closed,
