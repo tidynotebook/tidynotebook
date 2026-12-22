@@ -15,6 +15,8 @@
     "tools/checks/design-tree.mjs",
     "tools/local/format.mjs",
     "tools/local/proof.mjs",
+    "tools/release/core-image.mjs",
+    "tools/release/upload-source-maps.mjs",
     "packages/api-client/package.json",
     "packages/api-client/tsconfig.build.json",
     "packages/api-client/src",
