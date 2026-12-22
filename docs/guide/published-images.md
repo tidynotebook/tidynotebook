@@ -1,53 +1,73 @@
 # Releases and images
 
-Each release of Tidy Notebook is one Git tag, one image and one Compose file.
-Run the newest release, and upgrade as [Upgrade](self-hosting.md#upgrade)
-states.
+See how releases are named, on which computers they run, and how to fix your
+server to one exact image. To install the newest release, see
+[Update](update.md).
 
-## Release names
+## Names
 
-| Item                       | Form                     | Example                                                                                |
-| -------------------------- | ------------------------ | -------------------------------------------------------------------------------------- |
-| Git tag                    | `v` and the version      | `v0.38.23`                                                                             |
-| Image                      | The version, with no `v` | `ghcr.io/tidynotebook/tidynotebook:0.38.23`                                            |
-| Compose file of a release  | A release asset          | `https://github.com/tidynotebook/tidynotebook/releases/download/v0.38.23/compose.yaml` |
-| Compose file of the newest | A release asset          | `https://github.com/tidynotebook/tidynotebook/releases/latest/download/compose.yaml`   |
+Each release has one version number, for example `0.38.40`:
 
-There is no `latest` image tag and no tag for a minor version. Older `latest`
-tags stay on their old images. Only the newest release gets fixes, also for a
-security problem. See [SECURITY.md](../../SECURITY.md#supported-versions).
+| What                         | Name                                                                                   |
+| ---------------------------- | -------------------------------------------------------------------------------------- |
+| Release on GitHub            | `v0.38.40`                                                                             |
+| Docker image                 | `ghcr.io/tidynotebook/tidynotebook:0.38.40`                                            |
+| Compose file of this release | `https://github.com/tidynotebook/tidynotebook/releases/download/v0.38.40/compose.yaml` |
+| Newest Compose file          | `https://github.com/tidynotebook/tidynotebook/releases/latest/download/compose.yaml`   |
 
-A new minor version, such as `0.39.0`, can change the database or a setting. Its
-release notes have an **Operator changes** section.
+Do not use the image tag `latest`. It exists, but it stays on an old release.
 
-## Supported platforms
+When the second number changes, for example from `0.38` to `0.39`, the database or
+a setting can change. The notes of that release then have a part with the name
+**Operator changes**.
 
-Each image has native `linux/amd64` and `linux/arm64` builds. Docker selects
-the one for your host. On amd64, the CPU must have SSE4.2. On macOS, use Docker
-Desktop. On Windows, use Docker Desktop with WSL2 and Linux containers. Remove
-an old `DOCKER_DEFAULT_PLATFORM=linux/amd64` line from `.env`.
+Only the newest release gets fixes, also for security problems. See
+[SECURITY.md](../../SECURITY.md#supported-versions).
+
+## Computers that work
+
+- **Linux:** a 64-bit computer, `amd64` or `arm64`. An `amd64` processor needs
+  SSE4.2, which almost every one has.
+- **Mac:** Docker Desktop.
+- **Windows:** Docker Desktop with WSL2 and Linux containers.
+
+Docker selects the correct image for your computer. If an old `.env` has the line
+`DOCKER_DEFAULT_PLATFORM=linux/amd64`, remove it.
 
 ## Pin the image by its digest
 
-A tag names a release. A digest also fixes the bytes of the image. To pin the
-digest, read it, check that the release workflow of the repository built it,
-and name it in `.env`:
+A digest is a fingerprint of the image. If you name it, your server can run only
+that exact image. Most people do not need this.
 
-```bash
-docker buildx imagetools inspect ghcr.io/tidynotebook/tidynotebook:0.38.23
-digest=sha256:<hex>
-gh attestation verify "oci://ghcr.io/tidynotebook/tidynotebook@$digest" \
-  --repo tidynotebook/tidynotebook &&
-  echo "TIDYNOTEBOOK_IMAGE=ghcr.io/tidynotebook/tidynotebook:0.38.23@$digest" >> .env &&
-  docker compose up -d
-```
+You need [`gh`](https://cli.github.com/), the command line tool of GitHub.
 
-Set `digest` to the `Digest` value of the first command, which starts with
-`sha256:`. When the check fails, `.env` does not change. Remove the
-`TIDYNOTEBOOK_IMAGE` line before an upgrade, or name the digest of the new release.
+1. **Read the digest**
 
-The package `tidynotebook-main` holds builds of `main` for hosted use. Its images
-are not releases, have no upgrade notes, and are deleted later. Do not install
-them.
+   ```bash
+   docker buildx imagetools inspect ghcr.io/tidynotebook/tidynotebook:0.38.40
+   ```
 
-The image lists its sources and licenses in `/app/licenses`.
+   Copy the value after `Digest`. It starts with `sha256:`.
+
+2. **Check the image and pin it**
+
+   Put your value in the first line. The commands make sure that the project itself
+   built the image. If this check fails, nothing changes.
+
+   ```bash
+   digest=sha256:<hex>
+   gh attestation verify "oci://ghcr.io/tidynotebook/tidynotebook@$digest" \
+     --repo tidynotebook/tidynotebook &&
+     echo "TIDYNOTEBOOK_IMAGE=ghcr.io/tidynotebook/tidynotebook:0.38.40@$digest" >> .env &&
+     docker compose up -d
+   ```
+
+Before the next [update](update.md), remove the line with `TIDYNOTEBOOK_IMAGE` from
+`.env`, or pin the new release in the same way.
+
+## Other images
+
+The package `tidynotebook-main` holds test versions for the hosted service. They
+are not releases, and they are deleted later. Do not install them.
+
+The licenses of all parts are in the image, in the folder `/app/licenses`.

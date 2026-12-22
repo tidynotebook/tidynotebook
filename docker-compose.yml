@@ -118,13 +118,13 @@ services:
       # The proxies whose forwarded headers this installation believes. An
       # empty value believes none of them, which is the default. Name the
       # address or the range of your proxy when one sits in front, and read
-      # docs/guide/operations.md before you name a whole range.
+      # docs/guide/domain.md before you name a whole range.
       TIDYNOTEBOOK_TRUSTED_PROXIES: ${TIDYNOTEBOOK_TRUSTED_PROXIES:-${NOTESAPP_TRUSTED_PROXIES:-}}
       # The edge gate of a deployment behind a content delivery network. The
       # edge adds the x-edge-proof header with the secret of the file, and a
       # request without it is refused. The operator port is a second listener
       # that alone serves the operator API. Do not publish it. Empty values
-      # turn the gate off. See docs/guide/operations.md.
+      # turn the gate off. See docs/guide/other-setups.md.
       TIDYNOTEBOOK_EDGE_PROOF_SECRETS_FILE: ${TIDYNOTEBOOK_EDGE_PROOF_SECRETS_FILE:-${NOTESAPP_EDGE_PROOF_SECRETS_FILE:-}}
       TIDYNOTEBOOK_OPERATOR_PORT: ${TIDYNOTEBOOK_OPERATOR_PORT:-${NOTESAPP_OPERATOR_PORT:-}}
       # The stop of the server. An empty value keeps the default that
@@ -202,7 +202,7 @@ services:
       - '${TIDYNOTEBOOK_BIND_HOST:-${NOTESAPP_BIND_HOST:-127.0.0.1}}:${TIDYNOTEBOOK_PORT:-${NOTESAPP_PORT:-3000}}:3000'
     volumes:
       # The storage root must belong to uid 10001, which is the tidynotebook user
-      # of the image. See docs/guide/self-hosting.md.
+      # of the image. See docs/guide/other-setups.md.
       - ${TIDYNOTEBOOK_STORAGE_DIR:?Set TIDYNOTEBOOK_STORAGE_DIR in .env. It names the host directory that holds the stored files, and it belongs outside this checkout. Rename an old NOTESAPP_STORAGE_DIR line of .env to this name.}:/var/lib/notesapp
     networks:
       - database
@@ -231,7 +231,7 @@ services:
   # every request to the application container. It keeps the original Host
   # header, which the application requires, and it adds the forwarded headers.
   # The application believes those headers only when TIDYNOTEBOOK_TRUSTED_PROXIES
-  # names this proxy. See docs/guide/operations.md.
+  # names this proxy. See docs/guide/domain.md.
   caddy:
     image: caddy@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     profiles:

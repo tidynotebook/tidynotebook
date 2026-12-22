@@ -1,10 +1,10 @@
 /**
  * The one client script of the documentation site.
  *
- * A page reads in full with no script. This script adds the five things that
- * need one: the search dialog over the static index, the contents on a phone,
- * the control that copies a page as Markdown, the control that copies a code
- * block, and the scroll to a heading that a bare fragment names. Every rule it
+ * A page reads in full with no script. This script adds the things that need
+ * one: the search dialog over the static index, the contents on a phone, the
+ * controls that copy a page as Markdown or a code block, and the way to a
+ * heading that a bare fragment or an old address names. Every rule it
  * follows lives in `./search-text.ts`, and every class it draws comes from a
  * template that the build wrote from the recipes of `packages/ui`, so the
  * script names no class of its own beyond the attribute that opens the
@@ -20,7 +20,7 @@ import {
   resultSentence,
   resultTitle,
 } from './search-text.ts';
-import { namespacedHeading } from './fragment.ts';
+import { plainFragment } from './fragment.ts';
 import { loadIndex } from './search-index.ts';
 
 /** How long a copy control states that it copied, in milliseconds. */
@@ -265,10 +265,13 @@ function search(): void {
  * The page holds its own Markdown copy in a template, so the copy needs no
  * request and the text is exactly the file that `View as Markdown` opens.
  */
-function copyPage(): void {
-  const control = element('data-docs-copy-page');
+function copyPage(control: Element): void {
   const source = document.querySelector('[data-docs-markdown]');
-  if (control === null || !(source instanceof HTMLTemplateElement)) return;
+  if (
+    !(control instanceof HTMLElement) ||
+    !(source instanceof HTMLTemplateElement)
+  )
+    return;
   control.addEventListener('click', () => {
     void navigator.clipboard
       .writeText(source.content.textContent)
@@ -289,12 +292,10 @@ function copyCode(): void {
   const template = document.querySelector('[data-docs-code-copy]');
   if (!(template instanceof HTMLTemplateElement)) return;
   for (const block of document.querySelectorAll('article pre')) {
-    const layer = template.content.firstElementChild?.cloneNode(true);
-    if (!(layer instanceof HTMLElement)) continue;
-    block.replaceWith(layer);
-    layer.prepend(block);
-    const control = layer.querySelector('[data-docs-copy-code]');
-    if (!(control instanceof HTMLElement)) continue;
+    const control = template.content.firstElementChild?.cloneNode(true);
+    const label = block.parentElement?.querySelector('figcaption');
+    if (!(control instanceof HTMLElement) || !label) continue;
+    label.append(control);
     control.addEventListener('click', () => {
       void navigator.clipboard
         .writeText((block.textContent ?? '').replace(/\n$/, ''))
@@ -310,17 +311,35 @@ function copyCode(): void {
   }
 }
 
-/** Scrolls to the heading that a bare fragment of the address names. */
+/** The new address of a heading that moved to another page, or `null`. */
+function movedAddress(fragment: string): string | null {
+  const template = document.querySelector('[data-docs-moved]');
+  if (!(template instanceof HTMLTemplateElement)) return null;
+  for (const link of template.content.querySelectorAll('a'))
+    if (link.dataset['docsFrom'] === fragment) return link.href;
+  return null;
+}
+
+/**
+ * Scrolls to the heading that the fragment of the address names. A heading
+ * that moved to another page opens there, so an old link still arrives.
+ */
 function followFragment(): void {
-  const id = namespacedHeading(window.location.hash);
-  if (id === null || document.getElementById(id.slice('user-content-'.length)))
+  const name = plainFragment(window.location.hash);
+  if (name === null || document.getElementById(name)) return;
+  const heading = document.getElementById(`user-content-${name}`);
+  if (heading !== null) {
+    heading.scrollIntoView();
     return;
-  document.getElementById(id)?.scrollIntoView();
+  }
+  const moved = movedAddress(name);
+  if (moved !== null) window.location.replace(moved);
 }
 
 contents();
 followFragment();
 window.addEventListener('hashchange', followFragment);
 search();
-copyPage();
+for (const control of document.querySelectorAll('[data-docs-copy-page]'))
+  copyPage(control);
 copyCode();

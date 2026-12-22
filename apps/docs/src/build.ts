@@ -26,13 +26,19 @@ import {
   sitemap,
 } from './agents.ts';
 import { rebaseFonts, shellAssets } from './assets.ts';
+import { designArticle } from './article.ts';
 import {
+  apiContractSource,
+  apiReferenceFile,
+  entriesInOrder,
   guideFolder,
   indexFile,
   indexProblems,
+  readGuideDoors,
   readGuideIndex,
   readGuidePage,
   readingOrder,
+  withChildren,
   type GuidePage,
 } from './guide.ts';
 import { htmlDestination, pageHref, repositoryHref } from './links.ts';
@@ -44,12 +50,8 @@ import {
   type SiteAssets,
 } from './page.ts';
 import { readSiteSettings, socialPreview, type SiteSettings } from './site.ts';
-import {
-  apiDocumentFile,
-  apiDownload,
-  apiReference,
-  apiContractSource,
-} from './api-reference.ts';
+import { apiDocumentFile, apiDownload, apiReference } from './api-reference.ts';
+import { movedHeadings, movedProblems } from './moved.ts';
 
 /** The folder of this package. */
 const packageDirectory = resolve(fileURLToPath(import.meta.url), '../..');
@@ -104,6 +106,11 @@ async function copyAssets(
     await write(join(input.output, href), rebaseFonts(css));
     stylesheets.push(`${base}${href.slice(1)}`);
   }
+  await cp(
+    join(packageDirectory, 'src/docs.css'),
+    join(input.output, 'assets/docs.css'),
+  );
+  stylesheets.push(`${base}assets/docs.css`);
   await cp(join(input.web, 'fonts'), join(input.output, 'fonts'), {
     recursive: true,
     filter: (source) => !/\.(?:br|gz)$/.test(source),
@@ -152,12 +159,11 @@ export async function buildSite(input: BuildInput): Promise<BuildResult> {
     name.endsWith('.md'),
   );
   const index = await readFile(join(input.guide, indexFile), 'utf8');
-  const guideGroups = readGuideIndex(index);
-  const problems = indexProblems(names, guideGroups);
+  const listed = readGuideIndex(index);
+  const problems = indexProblems([...names, apiReferenceFile], listed);
   if (problems.length > 0) throw new Error(problems.join('\n'));
-  const order = readingOrder(guideGroups);
   const guidePages = await Promise.all(
-    order.map(async (file) =>
+    names.map(async (file) =>
       readGuidePage(file, await readFile(join(input.guide, file), 'utf8')),
     ),
   );
@@ -167,15 +173,20 @@ export async function buildSite(input: BuildInput): Promise<BuildResult> {
   );
   const apiValue: unknown = JSON.parse(apiSource);
   const api = apiReference(apiValue);
-  const groups = [...guideGroups, api.group];
+  const groups = withChildren(listed, apiReferenceFile, api.entries);
   const generated = new Set(api.pages.map((page) => page.file));
-  if (order.some((file) => generated.has(file)))
+  if (names.some((file) => generated.has(file)))
     throw new Error('A guide page uses the name of a generated API page.');
-  const pages = [...guidePages, ...api.pages];
+  const byFile = new Map(
+    [...guidePages, ...api.pages].map((page) => [page.file, page]),
+  );
+  const pages = readingOrder(groups).flatMap((file) => byFile.get(file) ?? []);
   const files = new Set(pages.map((page) => page.file));
+  const moves = movedProblems(movedHeadings, byFile);
+  if (moves.length > 0) throw new Error(moves.join('\n'));
   const groupOf = new Map(
     groups.flatMap((group) =>
-      group.pages.map((entry) => [entry.file, group.title]),
+      entriesInOrder(group).map((entry) => [entry.file, group.title]),
     ),
   );
   const linkOf = (page: GuidePage | undefined): PageLink | null =>
@@ -198,13 +209,15 @@ export async function buildSite(input: BuildInput): Promise<BuildResult> {
       throw new Error(`Pagefind did not start: ${created.errors.join(' ')}`);
     const search = created.index;
     for (const [at, page] of pages.entries()) {
-      const html = await renderMarkdown(joinSoftBreaks(page.source), {
-        sourcePath: `${guideFolder}/${page.file}`,
-        noteHref: (target) =>
-          htmlDestination(settings, files, target, (path) =>
-            existsSync(join(input.repository, path)),
-          ),
-      });
+      const html = designArticle(
+        await renderMarkdown(joinSoftBreaks(page.source), {
+          sourcePath: `${guideFolder}/${page.file}`,
+          noteHref: (target) =>
+            htmlDestination(settings, files, target, (path) =>
+              existsSync(join(input.repository, path)),
+            ),
+        }),
+      );
       const markdown = markdownCopy(settings, files, page);
       const document = pageDocument({
         settings,
@@ -216,13 +229,10 @@ export async function buildSite(input: BuildInput): Promise<BuildResult> {
         markdown,
         previous: linkOf(pages[at - 1]),
         next: linkOf(pages[at + 1]),
+        moved: movedHeadings.filter((heading) => heading.page === page.file),
+        ...(page.file === indexFile ? { doors: readGuideDoors(index) } : {}),
         ...(generated.has(page.file)
-          ? {
-              sourceHref: repositoryHref(apiContractSource),
-              ...(page.file === 'api-reference.md'
-                ? {}
-                : { outlineDepth: 2 as const }),
-            }
+          ? { sourceHref: repositoryHref(apiContractSource) }
           : {}),
       });
       const folder =
@@ -234,7 +244,7 @@ export async function buildSite(input: BuildInput): Promise<BuildResult> {
       );
       const added = await search.addHTMLFile({
         url: pageHref(settings, page.slug),
-        content: document,
+        content: document.replaceAll('<wbr>', ''),
       });
       if (added.errors.length > 0)
         throw new Error(

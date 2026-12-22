@@ -162,9 +162,14 @@ await test('parameters override the path entry and bodies, response media, and s
   assert.match(accounts.source, /This operation is deprecated/);
   assert.match(accounts.source, /### Request body/);
   assert.match(accounts.source, /application\/json/);
-  assert.match(accounts.source, /#### 204/);
+  assert.match(accounts.source, /\| 204 \| No body\. \| {2}\|/);
+  assert.match(
+    accounts.source,
+    /\| `name` \| {2}\| text, at most 5 characters, in the query \(optional\) \|/,
+  );
   assert.match(accounts.source, /\[Result\]\(api-schemas\.md#result\)/);
   const schemas = reference.pages.at(-1)?.source ?? '';
+  assert.match(schemas, /\| `name` \| {2}\| text, at most 12 characters \|/);
   assert.match(schemas, /"additionalProperties": false/);
   assert.match(schemas, /"maxLength": 12/);
 });

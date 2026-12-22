@@ -48,7 +48,7 @@ write. You can revoke an app in Settings at any time.
   address. The [guide](docs/guide/mcp.md) gives the steps for each one.
 - The cloud MCP address is `https://mcp.tidynotebook.com/mcp`. A self-hosted
   server serves its own address when the operator
-  [turns on MCP](docs/guide/self-hosting.md#turn-on-mcp).
+  [turns on MCP](docs/guide/turn-on-mcp.md).
 
 ![A local MCP client asks for access. The person allows read access to notes and read and write access to tasks. The client adds a task, and it appears in the Upcoming list.](docs/assets/demo-mcp.gif)
 
@@ -63,7 +63,9 @@ docker compose up -d
 ```
 
 Then open `http://localhost:3000` and create the first account.
-[Self-hosting](docs/guide/self-hosting.md) gives HTTPS, backups and upgrades.
+[Install on your own server](docs/guide/self-hosting.md) gives each step. The next
+pages are [your own domain](docs/guide/domain.md),
+[backups](docs/guide/backup-and-restore.md) and [updates](docs/guide/update.md).
 
 ## Self-hosted or cloud
 
@@ -85,18 +87,17 @@ Both editions run the same code.
   operator can see.
 - The project is young and releases often. Read
   [Releases and images](docs/guide/published-images.md) before you install.
-- Settings use the prefix `TIDYNOTEBOOK_`. It is the earlier name of the project.
 
 ## Documentation
 
 The user guide in [docs/guide/](docs/guide/README.md) covers writing notes
 and running a server. It is also at [docs.tidynotebook.com](https://docs.tidynotebook.com).
 
-- [Getting started](docs/guide/getting-started.md) to write your first note.
-- [Tasks](docs/guide/tasks.md) and
+- [Your first note](docs/guide/getting-started.md) to write your first note.
+- [To-dos and reminders](docs/guide/tasks.md) and
   [Daily notes and templates](docs/guide/daily-notes.md).
 - [Markdown](docs/guide/markdown.md) for editor features and supported syntax.
-- [Sync, history and offline](docs/guide/saving-and-history.md) to understand
+- [Offline and history](docs/guide/saving-and-history.md) to understand
   how your work is saved.
 - [Import and export](docs/guide/export.md) to move notes in and out.
 - [Privacy and security](docs/guide/privacy.md) to understand what the

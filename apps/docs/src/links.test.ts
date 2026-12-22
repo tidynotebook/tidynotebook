@@ -8,9 +8,9 @@ import {
   markdownDestination,
   markdownHref,
   pageHref,
-  apiContractSource,
   apiDocumentFile,
 } from './links.ts';
+import { apiContractSource } from './guide.ts';
 
 const root = { base: '/', origin: null };
 const hosted = { base: '/tidynotebook/', origin: 'https://docs.example.test' };

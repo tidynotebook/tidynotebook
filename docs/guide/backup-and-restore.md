@@ -1,141 +1,157 @@
-# Backup and restore
+# Back up and restore
 
-Make encrypted, verified backups with the backup scripts, and restore one into
-a new installation. For a plain archive of the whole folder, see
-[Back up and restore](self-hosting.md#back-up-and-restore).
+Keep a safe copy of all your notes, images, accounts and settings, and bring it
+back on the same server or on a new one.
 
-A backup is proof of recovery only after a restore test passes. Test a restore
-on a separate, empty installation.
-
-## Before you start
-
-The scripts run on the host. Install Node.js, GnuPG, `tar` and `flock`, and
-get the scripts of your release:
-
-```bash
-git clone --depth 1 --branch v0.38.23 https://github.com/tidynotebook/tidynotebook.git ~/tidynotebook-tools
-```
-
-Use the tag of the release that you run. The commands below use the folder
-layout of [Self-hosting](self-hosting.md) in `~/tidynotebook`, and a separate
-encrypted backup folder, `/mnt/backups/tidynotebook`. Run them in
-`~/tidynotebook`.
-
-The scripts read three files that the `init` service made:
-
-- `data/secrets/migration_database_url`: the database address.
-- `data/secrets/backup_key`: the passphrase that encrypts the backups.
-- `data/secrets/installation_id`: the ID of this installation. A backup of
-  another installation is refused.
-
-Keep a copy of `backup_key` and `installation_id` away from the server. A
-restore needs both. Copy the files, do not retype them.
+A backup is one file that holds the whole `tidynotebook` folder. If your images
+are [in S3](object-storage.md), this file does not hold them. Use
+[encrypted backups](encrypted-backups.md) then.
 
 ## Make a backup
 
-Stop the app, so that the database and the files match. Then run the backup and
-start the app again:
+Run these commands in the `tidynotebook` folder. If you
+[use your own domain](domain.md) with Caddy, write `docker compose --profile
+https` in place of `docker compose`.
 
-```bash
-docker compose stop app
-sudo ~/tidynotebook-tools/tools/ops/backup.sh \
-  --storage-root "$PWD"/data/storage \
-  --backup-root /mnt/backups/tidynotebook \
-  --database-url-file "$PWD"/data/secrets/migration_database_url \
-  --key-file "$PWD"/data/secrets/backup_key \
-  --installation-id-file "$PWD"/data/secrets/installation_id \
-  --postgres-container tidynotebook-postgres-1
-docker compose start app
-```
+1. **Stop the app**
 
-The command dumps the database, copies each attachment that the database
-names, encrypts the archive with GnuPG AES-256, and checks the result. It keeps
-one backup for each of the newest seven days and each of the newest four weeks.
-
-Make a backup each day with the scheduler of your host. Copy the archives to
-storage away from the server, without the backup key. Raise an alert when the
-newest archive is older than one day.
-
-For an installation with S3 storage, first install the dependencies of the
-scripts with `pnpm install --frozen-lockfile` in `~/tidynotebook-tools`. Then
-add `--object-store-config-file FILE` to the backup and restore commands. The
-file is JSON with `bucket`, `region`, `endpoint`, `accessKeyIdFile` and
-`secretAccessKeyFile`, and has mode `0600`. The archive then holds the images
-of the bucket too.
-
-## Verify a backup
-
-This command decrypts one archive and checks it. It restores nothing.
-
-```bash
-sudo ~/tidynotebook-tools/tools/ops/verify-backup.sh \
-  --backup-file /mnt/backups/tidynotebook/backup-20260906-120000Z.tar.gpg \
-  --key-file "$PWD"/data/secrets/backup_key \
-  --installation-id-file "$PWD"/data/secrets/installation_id
-```
-
-## Restore
-
-A restore fills a new, empty installation. It never replaces data.
-
-1. Start a new installation, as in [Self-hosting](self-hosting.md#start-the-server).
-   Do not create an account.
-2. Stop the app:
+   Then nothing changes while you copy the files.
 
    ```bash
-   docker compose stop app
+   docker compose down
    ```
 
-3. Put your saved copies of `backup_key` and `installation_id` in
-   `data/secrets`, in place of the new files:
+2. **Copy the folder into one file**
+
+   The file gets the date and time in its name, so it never replaces an older
+   backup.
 
    ```bash
-   sudo cp /media/usb/backup_key /media/usb/installation_id data/secrets/
-   sudo chown 10001:10001 data/secrets/backup_key data/secrets/installation_id
-   sudo chmod 600 data/secrets/backup_key data/secrets/installation_id
+   sudo sh -c 'umask 077; tar -czf "../tidynotebook-$(date +%Y%m%d-%H%M%S).tar.gz" .'
    ```
 
-4. Restore the archive:
-
-   ```bash
-   sudo ~/tidynotebook-tools/tools/ops/restore.sh \
-     --backup-file /mnt/backups/tidynotebook/backup-20260906-120000Z.tar.gpg \
-     --storage-root "$PWD"/data/storage \
-     --database-url-file "$PWD"/data/secrets/migration_database_url \
-     --key-file "$PWD"/data/secrets/backup_key \
-     --installation-id-file "$PWD"/data/secrets/installation_id \
-     --postgres-container tidynotebook-postgres-1
-   sudo chown -R 10001:10001 data/storage
-   ```
-
-   To restore into S3, use a new, empty bucket. Add
-   `--object-store-config-file FILE` for that bucket, and set the S3 settings
-   of the new installation to the same bucket before you start it.
-
-5. Start the app and check it:
+3. **Start the app again**
 
    ```bash
    docker compose up -d
-   curl http://localhost:3000/ready
    ```
 
-   Sign in as the restored administrator, and open some notes and images.
+4. **Copy the file to another place**
 
-6. The new installation has a new session key, so everyone signs in again. If
-   the app sends mail, open **Settings**, select **Manage accounts**, enter the
-   mail password again under **Mail**, and select **Send a test message**.
+   The file is next to the `tidynotebook` folder. Copy it to another computer or
+   to cloud storage. It holds your passwords, so keep it in an encrypted place.
 
-The script refuses a database that has data, a storage folder that is not
-empty, and an S3 bucket that has objects. When a restore fails, start again
-with a new, empty installation.
+   Only the administrator of the server can read the file, because of the
+   `umask 077` in step 2. Use `sudo` to copy it.
 
-## Account recovery
+> [!TIP]
+> **You have a backup.** Do this regularly, and always before an update.
 
-A person who forgets the password selects **Forgot password** on the sign-in
-page, when the app can send mail. Otherwise, set a new password from the
-server. The command asks for the password and signs the account out
-everywhere:
+The app is off for a short time during this backup. To make backups that a
+script can check, see [Encrypted backups](encrypted-backups.md).
+
+## Restore a backup
+
+If you use your own domain with Caddy, write `docker compose --profile https` in
+place of `docker compose` here too.
+
+1. **Stop the old app**
+
+   If the old app still runs on this server, stop it. In its folder, run:
+
+   ```bash
+   docker compose down
+   ```
+
+2. **Extract the backup into a new, empty folder**
+
+   Use the name of your own file.
+
+   ```bash
+   mkdir tidynotebook-restored
+   cd tidynotebook-restored
+   sudo tar -xzpf ../tidynotebook-20260131-020000.tar.gz
+   ```
+
+3. **Start the app**
+
+   ```bash
+   docker compose up -d
+   ```
+
+4. **Look at your notes**
+
+   Open the app at its usual address and sign in. Open some notes and images. If
+   the new server has another address, first change `TIDYNOTEBOOK_ORIGIN` in
+   `.env`.
+
+## Test a backup
+
+A backup is safe only when you know that you can restore it. You can do a test on
+the same server while the real app runs. The test copy needs its own name and its
+own port.
+
+1. **Extract the backup into a test folder**
+
+   ```bash
+   mkdir tidynotebook-test
+   cd tidynotebook-test
+   sudo tar -xzpf ../tidynotebook-20260131-020000.tar.gz
+   ```
+
+2. **Give the copy another port**
+
+   Open `.env` in the test folder, or make it with `sudo`. Remove the lines with
+   `TIDYNOTEBOOK_ORIGIN` and `TIDYNOTEBOOK_PORT`, and add these:
+
+   ```dotenv
+   TIDYNOTEBOOK_ORIGIN=http://localhost:3001
+   TIDYNOTEBOOK_PORT=3001
+   ```
+
+3. **Start the copy with another name**
+
+   ```bash
+   docker compose -p tidynotebook-test up -d
+   ```
+
+   Without `-p`, Docker thinks that the copy is the real app, and replaces it.
+
+4. **Look at the copy**
+
+   Open `http://localhost:3001` on the server, sign in, and open some notes. The
+   copy can send real reminders and emails, so do not let it run for long.
+
+5. **Remove the copy**
+
+   Look at the name of the folder before you delete it.
+
+   ```bash
+   docker compose -p tidynotebook-test down
+   cd ..
+   sudo rm -r tidynotebook-test
+   ```
+
+## If something goes wrong
+
+<details>
+<summary>The app does not start after a restore</summary>
+
+Read the log:
 
 ```bash
-docker compose exec app node server/dist/cli/recover-account.js --email person@example.com
+docker compose logs app
 ```
+
+Make sure that you extracted the file with `sudo` and with the letter `p` in
+`-xzpf`. Together, they keep the owners of the files, and the app needs them.
+
+</details>
+
+<details>
+<summary>Can I restore a backup into an older release?</summary>
+
+No. The backup holds the `compose.yaml` of its own release. Start with that file,
+then [update](update.md) if you want to.
+
+</details>

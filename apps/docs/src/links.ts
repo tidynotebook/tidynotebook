@@ -8,7 +8,7 @@
  * site does not serve, so it opens that file on GitHub.
  */
 import type { NoteTarget } from '@tidynotebook/markdown';
-import { guideFolder, slugOf } from './guide.ts';
+import { apiContractSource, guideFolder, slugOf } from './guide.ts';
 import {
   absoluteAddress,
   repositoryBranch,
@@ -18,9 +18,6 @@ import {
 
 /** The namespace that the renderer gives each heading identifier. */
 const headingNamespace = '#user-content-';
-
-/** The contract source also opens its generated reference on the site. */
-export const apiContractSource = 'packages/api-contract/openapi.yaml';
 
 /** The client generator's bundled contract and its downloadable address. */
 export const apiDocumentFile =
