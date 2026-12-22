@@ -32,6 +32,23 @@ updates:
       # a better-auth bump. Another version installs a second copy.
       - dependency-name: '@better-auth/utils'
       - dependency-name: better-call
+      # A patch in `patches/` holds for one exact version, so a bump of one of
+      # these fails the whole update. A person moves the patch and the version.
+      - dependency-name: mermaid
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      - dependency-name: micromark
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      - dependency-name: y-codemirror.next
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
     groups:
       runtime-dependencies:
         dependency-type: production

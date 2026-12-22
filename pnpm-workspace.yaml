@@ -49,7 +49,6 @@ catalogs:
     typescript: 6.0.3
 patchedDependencies:
   mermaid@12.4.1: patches/mermaid@12.4.1.patch
-  '@lezer/markdown@1.8.3': patches/@lezer__markdown@1.8.3.patch
   y-codemirror.next@0.3.6: patches/y-codemirror.next@0.3.6.patch
   micromark@4.0.3: patches/micromark@4.0.3.patch
 # These parent packages pin affected releases. Keep the fixes within the

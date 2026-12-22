@@ -11,6 +11,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GFM, parser, type InlineContext } from '@lezer/markdown';
+import { autolinkMarkdownExtension } from './autolink-syntax.ts';
 
 /** The parts of the inline parses of `text` that the parser reads. */
 function partReads(text: string): number {
@@ -18,6 +19,7 @@ function partReads(text: string): number {
   const counted = new WeakSet<InlineContext>();
   const counting = parser.configure([
     GFM,
+    autolinkMarkdownExtension,
     {
       parseInline: [
         {
