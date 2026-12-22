@@ -4,10 +4,10 @@ import type { ServerConfig } from '../../config.ts';
 import { attemptAddress } from '../../plugins/attempt-store.ts';
 import type { ProtocolResult } from '../../plugins/register.ts';
 import {
-  authStorageFailure,
   oauthCookieWritePaths,
   type TidyNotebookAuth,
 } from '../better-auth.ts';
+import { authStorageFailure } from '../storage-failure.ts';
 import { authAnswer, readLibraryAnswer } from './answers.ts';
 import {
   oauthAnswer,

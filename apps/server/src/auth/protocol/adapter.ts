@@ -3,11 +3,11 @@ import type { ServerConfig } from '../../config.ts';
 import type { ProtocolAdapter } from '../../plugins/register.ts';
 import {
   authRoutes,
-  authStorageFailure,
   betterAuthProtocol,
   oauthRoutes,
   type TidyNotebookAuth,
 } from '../better-auth.ts';
+import { authStorageFailure } from '../storage-failure.ts';
 import { authAnswer, readLibraryAnswer } from './answers.ts';
 import { handleOAuth } from './oauth.ts';
 import type { OAuthAccess } from './transaction-auth.ts';

@@ -46,17 +46,14 @@ import {
   APIError,
   createAuthEndpoint,
   createAuthMiddleware,
-  isAPIError,
 } from 'better-auth/api';
 import { deleteSessionCookie } from 'better-auth/cookies';
-import type { DBTransactionAdapter } from '@better-auth/core/db/adapter';
 import {
   oauthAccessLifetimeSeconds,
   oauthRefreshLifetimeSeconds,
   oauthScopes,
   oauthGrantTypes,
   type AssistantProvider,
-  OperationalError,
   normalizeEmail,
   passwordBounds,
   productName,
@@ -83,8 +80,6 @@ import {
   oauthConsent,
   oauthClientAssertion,
   oauthClientRoom,
-  isDatabaseTimeout,
-  isDatabaseUnavailable,
   seedOAuthResource,
   authAccount,
   authRateLimit,
@@ -105,6 +100,13 @@ import {
   type AttemptCounter,
 } from '../plugins/attempt-store.ts';
 import { secretDigest } from './publication-secrets.ts';
+import {
+  answerDatabaseFailures,
+  authStorageFailure,
+  guardAuthDatabase,
+  recordDatabaseFailure,
+  requireDatabase,
+} from './storage-failure.ts';
 import { applicationOrigins } from '../served-origins.ts';
 
 /** Base path of every Better Auth route. */
@@ -356,71 +358,6 @@ const newPasswordPaths = new Set([
 
 /** The code of the refusal of a session for a disabled or removed account. */
 export const accountUnavailableCode = 'ACCOUNT_UNAVAILABLE';
-export const storageUnavailableCode = 'AUTH_STORAGE_UNAVAILABLE';
-export const storageUnavailableMessage =
-  'Authentication storage is temporarily unavailable.';
-
-export function authStorageFailure(
-  error: unknown,
-): OperationalError | undefined {
-  if (
-    isDatabaseUnavailable(error) ||
-    isDatabaseTimeout(error) ||
-    (error instanceof Response && error.status === 503) ||
-    (isAPIError(error) &&
-      error.statusCode === 503 &&
-      error.body?.code === storageUnavailableCode)
-  )
-    return new OperationalError('unavailable', storageUnavailableMessage);
-}
-
-export function rethrowAuthError(error: unknown): never {
-  throw authStorageFailure(error) ?? error;
-}
-
-function rethrowAuthDatabaseFailure(error: unknown): never {
-  if (isDatabaseUnavailable(error) || isDatabaseTimeout(error))
-    throw APIError.from('SERVICE_UNAVAILABLE', {
-      code: storageUnavailableCode,
-      message: storageUnavailableMessage,
-    });
-  throw error;
-}
-
-function preserveAuthDatabaseFailure(
-  adapter: DBTransactionAdapter,
-): DBTransactionAdapter {
-  const guard = <Operation extends (...args: never[]) => Promise<unknown>>(
-    operation: Operation,
-  ): Operation =>
-    new Proxy(operation, {
-      async apply(
-        target,
-        receiver: unknown,
-        args: unknown[],
-      ): Promise<unknown> {
-        try {
-          const result: unknown = Reflect.apply(target, receiver, args);
-          return await Promise.resolve(result);
-        } catch (error) {
-          rethrowAuthDatabaseFailure(error);
-        }
-      },
-    });
-  return {
-    ...adapter,
-    create: guard(adapter.create),
-    findOne: guard(adapter.findOne),
-    findMany: guard(adapter.findMany),
-    count: guard(adapter.count),
-    update: guard(adapter.update),
-    updateMany: guard(adapter.updateMany),
-    delete: guard(adapter.delete),
-    deleteMany: guard(adapter.deleteMany),
-    consumeOne: guard(adapter.consumeOne),
-    incrementOne: guard(adapter.incrementOne),
-  };
-}
 
 const sessionSignOut = {
   id: 'notesapp-session-sign-out',
@@ -823,17 +760,7 @@ export function buildAuth(
       oauthClientAssertion,
     },
   });
-  const openGuardedAuthDatabase: typeof openAuthDatabase = (options) => {
-    const adapter = openAuthDatabase(options);
-    return {
-      ...preserveAuthDatabaseFailure(adapter),
-      transaction: (run) =>
-        adapter
-          .transaction((tx) => run(preserveAuthDatabaseFailure(tx)))
-          .catch(rethrowAuthDatabaseFailure),
-    };
-  };
-  return betterAuth({
+  const auth = betterAuth({
     appName: productName,
     // The protocol library writes to the application log, so its records carry
     // the configured level and nothing reaches the console. The library's own
@@ -866,6 +793,9 @@ export function buildAuth(
                 scopes: [...oauthScopes],
                 resources: [configuredOAuthResource(config.mcpOrigin)],
                 resourceSeedMode: 'insertOnly',
+                // The start writes the resource, so a token request, which
+                // makes its own instance, writes nothing in its transaction.
+                resourceSeedScope: 'process',
                 clientRegistrationDefaultResources: [`${config.mcpOrigin}/mcp`],
                 enforcePerClientResources: true,
                 allowDynamicClientRegistration: true,
@@ -972,7 +902,7 @@ export function buildAuth(
         },
       },
     },
-    database: openGuardedAuthDatabase,
+    database: guardAuthDatabase(openAuthDatabase),
     // The served origins are the trusted origins, and nothing else is. Better
     // Auth checks the Origin header and the Fetch Metadata headers of every
     // cookie authenticated write against this list, and it rejects a redirect
@@ -1048,19 +978,13 @@ export function buildAuth(
             code: breachedPasswordCode,
           });
       }),
-      // Better Auth serializes wrapped database errors before the adapter sees them.
-      after: createAuthMiddleware(
-        async (ctx): Promise<Response | undefined> => {
-          if (!ctx.request) return;
-          const failure = authStorageFailure(ctx.context.returned);
-          if (failure === undefined) return;
-          if (ctx.path.startsWith('/oauth2/')) throw failure;
-          return Response.json(
-            { code: storageUnavailableCode },
-            { status: 503 },
-          );
-        },
-      ),
+      // Better Auth serializes the errors of the hooks of this server before
+      // the protocol adapter sees them.
+      after: createAuthMiddleware((ctx) => {
+        if (authStorageFailure(ctx.context.returned) !== undefined)
+          recordDatabaseFailure();
+        return Promise.resolve();
+      }),
     },
     databaseHooks: identityDatabaseHooks(options),
     session: {
@@ -1095,6 +1019,7 @@ export function buildAuth(
       },
     },
   });
+  return answerDatabaseFailures(auth, `${authBasePath}/oauth2/`);
 }
 
 /** The configured Better Auth instance of this deployment. */
@@ -1184,8 +1109,12 @@ export async function createAuth(
         await coordination.close();
       }
     }
-    auth = buildAuth(config, options, authQueries(pool), pending);
-    await auth.$context;
+    // The library only logs a failed write of the resource.
+    auth = await requireDatabase(async () => {
+      const built = buildAuth(config, options, authQueries(pool), pending);
+      await built.$context;
+      return built;
+    });
   } catch (error) {
     if (shared === undefined) {
       try {

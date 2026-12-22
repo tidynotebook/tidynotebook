@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import test from 'node:test';
+import { isOperationalError } from '@tidynotebook/core';
+import pg from 'pg';
+import { loadServerConfig } from '../config.ts';
 import {
+  authQueries,
+  buildAuth,
   oauthCreateRequested,
   oauthNormalizedPrompt,
   resetPasswordLink,
@@ -161,4 +167,52 @@ await test('a reset link opens the application with the token in the fragment', 
     resetPasswordLink('https://notes.example.com', 'abc'),
     'https://notes.example.com/reset-password#abc',
   );
+});
+
+await test('a session that the database cannot read is an outage and not a refusal', async () => {
+  const url = 'postgres://test:test@127.0.0.1:1/test';
+  const origin = 'http://127.0.0.1';
+  const secret = 'test-secret-value-for-unit-checks';
+  const config = loadServerConfig({
+    TIDYNOTEBOOK_ORIGIN: origin,
+    TIDYNOTEBOOK_MCP_ORIGIN: origin,
+    TIDYNOTEBOOK_DATABASE_URL: url,
+    TIDYNOTEBOOK_AUTH_DATABASE_URL: 'postgres://auth:auth@127.0.0.1:1/test',
+    TIDYNOTEBOOK_STORAGE_ROOT: '/var/lib/notesapp',
+    TIDYNOTEBOOK_AUTH_SECRET: secret,
+    TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+  });
+  const pool = new pg.Pool({ connectionString: url });
+  let outage = true;
+  Object.defineProperty(pool, 'query', {
+    value: ({ text }: { text: string }) =>
+      outage && text.includes('auth_session')
+        ? Promise.reject(Object.assign(new Error('timeout'), { code: '57014' }))
+        : Promise.resolve({ rows: [], rowCount: 1 }),
+  });
+  const auth = buildAuth(
+    config,
+    { mail: null, sessionAllowed: () => Promise.resolve(true) },
+    authQueries(pool),
+    new Set(),
+  );
+  const signature = createHmac('sha256', secret)
+    .update('token')
+    .digest('base64');
+  const ask = () =>
+    auth.handler(
+      new Request(`${origin}/api/auth/oauth2/public-client?client_id=a`, {
+        headers: {
+          cookie: `notesapp_session=${encodeURIComponent(`token.${signature}`)}`,
+        },
+      }),
+    );
+  await assert.rejects(
+    ask(),
+    (error) => isOperationalError(error) && error.kind === 'unavailable',
+  );
+  outage = false;
+  assert.equal((await ask()).status, 401);
 });

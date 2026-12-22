@@ -26,12 +26,8 @@ import {
   personalWorkspaceName,
   registerAccount,
 } from '@tidynotebook/core';
-import {
-  authStorageFailure,
-  breachedPasswordCode,
-  rethrowAuthError,
-  type TidyNotebookAuth,
-} from './better-auth.ts';
+import { breachedPasswordCode, type TidyNotebookAuth } from './better-auth.ts';
+import { authStorageFailure, rethrowAuthError } from './storage-failure.ts';
 import { readProperty } from '../values.ts';
 
 /** What the identity side must answer besides the registration store. */

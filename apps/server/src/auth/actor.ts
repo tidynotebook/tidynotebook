@@ -49,7 +49,8 @@ import {
   attemptAddress,
   type AttemptCounter,
 } from '../plugins/attempt-store.ts';
-import { rethrowAuthError, type TidyNotebookAuth } from './better-auth.ts';
+import { type TidyNotebookAuth } from './better-auth.ts';
+import { rethrowAuthError } from './storage-failure.ts';
 import { toRequestHeaders } from './protocol/web-request.ts';
 import { isApiKeySecret } from './api-key-secrets.ts';
 import { secretDigest } from './publication-secrets.ts';

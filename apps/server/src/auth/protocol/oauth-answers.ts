@@ -9,7 +9,8 @@ import { createServerLogger } from '../../logging.ts';
 import { storageRetryAfterSeconds } from '../../plugins/problem.ts';
 import type { ProtocolResult } from '../../plugins/register.ts';
 import { readProperty } from '../../values.ts';
-import { authStorageFailure, oauthMetadataPath } from '../better-auth.ts';
+import { oauthMetadataPath } from '../better-auth.ts';
+import { authStorageFailure } from '../storage-failure.ts';
 import type { LibraryAnswer } from './answers.ts';
 import { parseJson } from './json.ts';
 

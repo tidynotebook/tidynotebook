@@ -82,7 +82,8 @@ import {
   personalWorkspaceName,
   registerAccount,
 } from '@tidynotebook/core';
-import { rethrowAuthError, type TidyNotebookAuth } from './better-auth.ts';
+import { type TidyNotebookAuth } from './better-auth.ts';
+import { rethrowAuthError } from './storage-failure.ts';
 import type { Mailer, MailMessage } from './mail.ts';
 import { signUpAttemptMessage, verificationMessage } from './messages.ts';
 import {
