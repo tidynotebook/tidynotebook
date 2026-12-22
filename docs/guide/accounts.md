@@ -50,8 +50,8 @@ If you [set up email](email.md), the person selects **Forgot password** on the
 sign-in page.
 
 If not, set a new password from the server. The command asks for the new
-password, and signs the person out on all devices. Then tell the person to
-change it in **Settings**.
+password, and signs the person out on all devices. Then give the new password to
+the person. Without email, people cannot change their password themselves.
 
 ```bash
 docker compose exec app node server/dist/cli/recover-account.js --email person@example.com

@@ -52,6 +52,9 @@ script can check, see [Encrypted backups](encrypted-backups.md).
 
 ## Restore a backup
 
+If you use your own domain with Caddy, write `docker compose --profile https` in
+place of `docker compose` here too.
+
 1. **Stop the old app**
 
    If the old app still runs on this server, stop it. In its folder, run:
