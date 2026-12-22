@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { moveToTrashLabel } from './note-menu.ts';
 import { actionIconNames } from './palette-items.ts';
-import { selectionLabel, treeMenu, treeRowControls } from './tree-actions.ts';
+import {
+  selectionLabel,
+  treeActionAllowed,
+  treeMenu,
+  treeRowControls,
+} from './tree-actions.ts';
 
 const noteTarget = {
   kind: 'note',
@@ -106,5 +111,25 @@ await test('a touch screen reader reaches the menu and the chevron of a row', ()
   assert.equal(
     folder.actions,
     treeMenu([{ kind: 'folder', path: 'Work' }]).label,
+  );
+});
+
+await test('the role decides which rows of the menu a person gets', () => {
+  const allowed = (access: Parameters<typeof treeActionAllowed>[1]) => {
+    const { rows, pinned } = treeMenu([noteTarget]);
+    return [...rows, ...pinned]
+      .map((row) => row.id)
+      .filter((id) => treeActionAllowed(id, access));
+  };
+  assert.deepEqual(allowed({ readOnly: true, canPublish: false }), [
+    'open',
+    'history',
+  ]);
+  const editor = allowed({ readOnly: false, canPublish: false });
+  assert.equal(editor.includes('publish'), false);
+  assert.equal(editor.includes('move-to-trash'), true);
+  assert.equal(
+    allowed({ readOnly: false, canPublish: true }).includes('publish'),
+    true,
   );
 });

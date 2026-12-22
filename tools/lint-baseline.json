@@ -942,40 +942,6 @@
       "size": 184
     },
     {
-      "rule": "complexity",
-      "file": "apps/web/src/shell/tree.tsx",
-      "match": "function",
-      "size": 27
-    },
-    {
-      "rule": "exhaustive-deps",
-      "file": "apps/web/src/shell/tree.tsx",
-      "match": "React Hook useCallback has a missing dependency: 'rowsInView'"
-    },
-    {
-      "rule": "exhaustive-deps",
-      "file": "apps/web/src/shell/tree.tsx",
-      "match": "React Hook useLayoutEffect contains a call to setState. Without a list of dependencies, this can lead to an infinite chain of updates."
-    },
-    {
-      "rule": "max-lines",
-      "file": "apps/web/src/shell/tree.tsx",
-      "match": "File",
-      "size": 1260
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/shell/tree.tsx",
-      "match": "function `NoteTree`",
-      "size": 783
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/shell/tree.tsx",
-      "match": "function `TreeRow`",
-      "size": 287
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/workspace-dialogs.tsx",
       "match": "function `EditWorkspaceDialog`",

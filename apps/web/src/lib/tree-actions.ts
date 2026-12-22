@@ -15,6 +15,7 @@
  * (record 0104), and Copy link writes to the clipboard. The module is pure,
  * so `tree-actions.test.ts` holds every row.
  */
+import type { DragItem } from './folder-moves.ts';
 import { displayNoteName } from './note-name.ts';
 import {
   noteMenuRows,
@@ -22,6 +23,7 @@ import {
   type NoteMenuAction,
   type NoteMenuRow,
 } from './note-menu.ts';
+import type { ActionableRow } from './tree-rows.ts';
 
 /** One row of the tree that an action can start from. */
 export type TreeTarget =
@@ -31,6 +33,20 @@ export type TreeTarget =
       readonly path: string;
     }
   | { readonly kind: 'folder'; readonly path: string };
+
+/** The target of an action that one row starts. */
+export function treeTargetOf(row: ActionableRow): TreeTarget {
+  return row.kind === 'note'
+    ? { kind: 'note', fileId: row.note.fileId, path: row.note.path }
+    : { kind: 'folder', path: row.path };
+}
+
+/** What a drag or a move of one target carries. */
+export function dragItemOf(target: TreeTarget): DragItem {
+  return target.kind === 'note'
+    ? { kind: 'note', fileId: target.fileId, path: target.path }
+    : { kind: 'folder', folder: target.path };
+}
 
 /** What one row of a tree menu runs. */
 export type TreeAction =
@@ -72,6 +88,21 @@ function folderName(path: string): string {
 /** `1 item` or `3 items`. */
 function itemCount(count: number): string {
   return count === 1 ? '1 item' : `${String(count)} items`;
+}
+
+/** What the role of the person allows in the tree. */
+export type TreeAccess = {
+  readonly readOnly: boolean;
+  readonly canPublish: boolean;
+};
+
+/** Whether a person can run an action of the tree. */
+export function treeActionAllowed(
+  action: TreeAction,
+  { readOnly, canPublish }: TreeAccess,
+): boolean {
+  if (readOnly) return action === 'open' || action === 'history';
+  return action !== 'publish' || canPublish;
 }
 
 /** The menu that an action started from one or more rows opens. */
