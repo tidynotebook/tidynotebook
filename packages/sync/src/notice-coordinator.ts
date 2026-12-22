@@ -19,10 +19,11 @@
  * engines read on their own interval, which is the fallback for an old
  * server, a closed stream, and notices that are off.
  *
- * A stream that closes wakes every engine, so each reads soon and then rests
- * on its poll interval until a set is accepted again. The wake waits a random
- * part of `closeWakeSpreadMs`, because a server restart closes the stream of
- * every device at one time.
+ * A stream that closes wakes every engine, so each reads soon. It then rests
+ * on a short interval for `noticeRecoveryMs`, and on its poll interval after
+ * that, until a set is accepted again. The wake waits a random part of
+ * `closeWakeSpreadMs`, because a server restart closes the stream of every
+ * device at one time.
  *
  * The transport reconnects on its own. `session_ended`, `malformed`, a frame
  * that the client cannot read, and a stream of another account stop the
@@ -30,11 +31,18 @@
  */
 import type { SyncNoticesServerMessage } from '@tidynotebook/api-client';
 import type { LeaseKeeper, Schedule } from './lease-keeper.ts';
-import { maxSubscribedWorkspaces, offerRetryMs } from './notice-policy.ts';
+import {
+  maxSubscribedWorkspaces,
+  noticeRecoveryMs,
+  offerRetryMs,
+  type NoticeState,
+} from './notice-policy.ts';
 export {
   engineInterval,
   maxSubscribedWorkspaces,
+  noticeRecoveryMs,
   offerRetryMs,
+  type NoticeState,
 } from './notice-policy.ts';
 
 /** The longest wait of the wake that a closed stream gives the engines. */
@@ -97,40 +105,95 @@ export type NoticeCoordinator = {
   readonly want: (workspaceIds: readonly string[]) => void;
   /** Whether a set is accepted now, so the engines read less often. */
   readonly healthy: () => boolean;
+  /** What the stream is to the engines now, which sets their interval. */
+  readonly state: () => NoticeState;
   /** Hears each change of `healthy`. */
   readonly onHealth: (listener: (healthy: boolean) => void) => () => void;
   /** Why the stream ended for good, or `null` while it may still open. */
   readonly ended: () => StreamEnd | null;
 };
 
+/** A timer that runs one wait at a time. */
+function singleTimer(schedule: Schedule) {
+  let cancel: (() => void) | null = null;
+  const stop = (): void => {
+    cancel?.();
+    cancel = null;
+  };
+  return {
+    waits: () => cancel !== null,
+    start: (ms: number, run: () => void) => {
+      stop();
+      cancel = schedule(ms, () => {
+        cancel = null;
+        run();
+      });
+    },
+    stop,
+  };
+}
+
+/** The accepted set of a stream, and what the stream is to the engines. */
+function createAcceptedSet(schedule: Schedule) {
+  const listeners = new Set<(healthy: boolean) => void>();
+  const recovery = singleTimer(schedule);
+  let generation: number | null = null;
+  const change = (next: number | null): void => {
+    const before = generation !== null;
+    generation = next;
+    if (before !== (next !== null))
+      for (const listener of [...listeners]) listener(next !== null);
+  };
+  const state = (): NoticeState => {
+    if (generation !== null) return 'healthy';
+    return recovery.waits() ? 'recovering' : 'absent';
+  };
+  return {
+    generation: () => generation,
+    state,
+    healthy: () => generation !== null,
+    onHealth: (listener: (healthy: boolean) => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    accept: (next: number) => {
+      recovery.stop();
+      change(next);
+    },
+    clear: () => {
+      recovery.stop();
+      change(null);
+    },
+    /** Clears the set of a stream that the transport opens again. */
+    lose: () => {
+      if (generation !== null) recovery.start(noticeRecoveryMs, () => {});
+      change(null);
+    },
+  };
+}
+
 /** Builds the coordinator of one account. */
 export function createNoticeCoordinator(
   accountId: string,
   ports: CoordinatorPorts,
 ): NoticeCoordinator {
-  const listeners = new Set<(healthy: boolean) => void>();
   let running = false;
   let socket: NoticeSocket | null = null;
   let ready = false;
   let liveReady = false;
   let wanted: readonly string[] = [];
   let generation = 0;
-  let accepted: number | null = null;
+  const accepted = createAcceptedSet(ports.schedule);
   let end: StreamEnd | null = null;
-  let retry: (() => void) | null = null;
-  // The wake that a closed stream asked for and that waits, or `null`.
-  let closeWake: (() => void) | null = null;
+  const retry = singleTimer(ports.schedule);
+  // The wake that a closed stream asked for.
+  const closeWake = singleTimer(ports.schedule);
   const random = ports.random ?? Math.random;
   let checking = false;
   let stopLease: (() => void) | null = null;
   const canConnect = (): boolean => ports.keeper?.held() ?? true;
-
-  const setAccepted = (next: number | null): void => {
-    const before = accepted !== null;
-    accepted = next;
-    if (before !== (accepted !== null))
-      for (const listener of [...listeners]) listener(accepted !== null);
-  };
 
   const close = (): void => {
     const current = socket;
@@ -139,7 +202,7 @@ export function createNoticeCoordinator(
     const wasLive = liveReady;
     liveReady = false;
     try {
-      setAccepted(null);
+      accepted.clear();
       if (wasLive) ports.liveMessage?.(null);
     } finally {
       current?.close();
@@ -178,12 +241,13 @@ export function createNoticeCoordinator(
     }
     if (message.kind === 'subscribed') {
       if (message.generation !== generation) return;
-      setAccepted(generation);
+      accepted.accept(generation);
       ports.wakeAll();
       return;
     }
     if (message.kind === 'changed') {
-      if (message.generation === accepted) ports.wake(message.workspaceId);
+      if (message.generation === accepted.generation())
+        ports.wake(message.workspaceId);
       return;
     }
     if (message.kind === 'reconcile') {
@@ -197,7 +261,7 @@ export function createNoticeCoordinator(
     if (message.kind === 'refused') {
       if (message.generation !== generation) return;
       // The HTTP reads of the engines tell which access the account holds.
-      setAccepted(null);
+      accepted.clear();
       ports.wakeAll();
       return;
     }
@@ -207,7 +271,7 @@ export function createNoticeCoordinator(
     }
     // A stop comes last. The ones that a reconnect would repeat end the
     // stream here, and the transport reconnects after the others.
-    setAccepted(null);
+    accepted.lose();
     if (message.reason === 'session_ended') {
       finish('session_ended');
       ports.sessionEnded();
@@ -224,9 +288,7 @@ export function createNoticeCoordinator(
 
   /** Asks again after a while whether the stream is offered. */
   const later = (): void => {
-    retry?.();
-    retry = ports.schedule(offerRetryMs, () => {
-      retry = null;
+    retry.start(offerRetryMs, () => {
       void connect();
     });
   };
@@ -259,20 +321,16 @@ export function createNoticeCoordinator(
         ready = false;
         if (liveReady) ports.liveMessage?.(null);
         liveReady = false;
-        const wasHealthy = accepted !== null;
-        setAccepted(null);
+        const wasHealthy = accepted.healthy();
+        accepted.lose();
         // The engines rest on the long safety interval while a set is
-        // accepted. Without the stream they read soon, and then on the poll
-        // interval until a set is accepted again (record 0176). Every device
-        // loses its stream when the server restarts, so the wake waits a
-        // random time and the devices do not read at one moment.
-        if (wasHealthy && closeWake === null) {
-          const spread = Math.round(closeWakeSpreadMs * random());
-          closeWake = ports.schedule(spread, () => {
-            closeWake = null;
+        // accepted. Without the stream they read soon (record 0176). Every
+        // device loses its stream when the server restarts, so the wake waits
+        // a random time and the devices do not read at one moment.
+        if (wasHealthy && !closeWake.waits())
+          closeWake.start(Math.round(closeWakeSpreadMs * random()), () => {
             if (running) ports.wakeAll();
           });
-        }
       },
     });
   };
@@ -295,12 +353,10 @@ export function createNoticeCoordinator(
     },
     stop: () => {
       running = false;
-      closeWake?.();
-      closeWake = null;
+      closeWake.stop();
       stopLease?.();
       stopLease = null;
-      retry?.();
-      retry = null;
+      retry.stop();
       close();
     },
     want: (workspaceIds) => {
@@ -311,13 +367,9 @@ export function createNoticeCoordinator(
       wanted = next;
       sendSet();
     },
-    healthy: () => accepted !== null,
-    onHealth: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    healthy: accepted.healthy,
+    state: accepted.state,
+    onHealth: accepted.onHealth,
     ended: () => end,
   };
 }
