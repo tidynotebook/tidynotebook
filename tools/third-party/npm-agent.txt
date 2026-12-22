@@ -1,4 +1,4 @@
-Package: @npmcli/agent 4.0.2
+Package: @npmcli/agent
 Declared license: ISC
 Author: GitHub Inc.
 Source: https://github.com/npm/agent/blob/db7852869c74ceb8985d7c36b291a2e7a866741c/package.json
