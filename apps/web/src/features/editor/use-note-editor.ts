@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -23,6 +24,7 @@ import { useImageUpload } from './image-upload.ts';
 import { useAttachmentUrls } from './note-editor-attachments.ts';
 import { useNoteLinkSource } from './note-link-source.ts';
 import { useReportLiveConnection } from './note-save-context.ts';
+import { blocksInput } from './open-note.ts';
 import { useEditorView, useFocusNewNote } from './use-editor-view.ts';
 import { useEditorLiveBinding, useNoteAccess } from './use-live-note.ts';
 import { useNoteCommands } from './use-note-commands.ts';
@@ -90,9 +92,9 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
   const document = props.initialDocument ?? null;
   const source = { store, accountId, workspaceId, fileId };
   const viewRef = useRef<EditorView | null>(null);
-  const updating = useFreshness().kind === 'checking';
-  const access = useNoteAccess(viewRef, props.readOnly ?? false, updating);
-  const { readOnly, inputBlocked } = access;
+  const checking = useFreshness().kind === 'checking';
+  const access = useNoteAccess(props.readOnly ?? false);
+  const { readOnly } = access;
   const workingCopyId = useMemo(
     () => initialWorkingCopyId ?? generateUUID(),
     [initialWorkingCopyId],
@@ -122,6 +124,14 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
       accepted: props.initiallyAccepted ?? false,
     },
   );
+  const { work } = session;
+  const frozen = useSyncExternalStore(work.onFreeze, work.frozen);
+  const updating = checking || frozen;
+  const inputBlocked = blocksInput({ readOnly, updating: checking, frozen });
+  useLayoutEffect(() => {
+    if (viewRef.current !== null)
+      setEditorReadOnly(viewRef.current, inputBlocked);
+  }, [inputBlocked]);
   const name = useSyncExternalStore(
     session.name.view.subscribe,
     session.name.view.get,
@@ -184,12 +194,9 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     epoch: document?.epoch ?? null,
     accepted,
     hold: screen.holdNote,
-    work: session.work,
+    work,
     readOnly: access.readOnlyRef,
-    freeze: () => {
-      if (viewRef.current !== null) setEditorReadOnly(viewRef.current, true);
-      return session.versions.saveForAccess();
-    },
+    freeze: session.versions.saveForAccess,
     onAccess: access.setLiveRole,
   });
   useReportLiveConnection(live.status);

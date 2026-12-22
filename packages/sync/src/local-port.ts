@@ -1244,12 +1244,13 @@ export type LocalStore = {
    * Every read of the document returns it with its updates, and the store
    * folds them in when their count passes a bound, at a checkpoint and on a
    * write of the document. The write announces a `document` change marked
-   * with `writer`, the working copy that wrote it. Work for a note that the
-   * server holds and whose document this device lacks is refused as `stale`
-   * (record 0084). `epoch` is the generation of the document that the work
-   * builds on, and work for a stored document of another generation is
-   * refused as `stale` too, so it never names items that the stored document
-   * lacks (record 0181). A note that this device starts is generation 1.
+   * with `writer`, the working copy that wrote it. Work for a note whose
+   * document this device lacks is refused as `stale`, so a key in one tab
+   * brings back no note after a sign-out in another (record 0084). `epoch`
+   * is the generation of the document that the work builds on, and work for a
+   * stored document of another generation is refused as `stale` too, so it
+   * never names items that the stored document lacks (record 0181). A note
+   * that this device starts is generation 1.
    */
   appendNoteWork(
     accountId: string,

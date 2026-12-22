@@ -8,8 +8,6 @@ import {
   decodeNoteAwareness,
   decodeNoteSync,
   updateActors,
-  type EditorView,
-  setEditorReadOnly,
 } from '@tidynotebook/editor';
 import { useTabNoticeStream } from '../../app/sync.ts';
 import { useSession } from '../../app/session.ts';
@@ -362,33 +360,14 @@ export function useLiveNote(input: {
   return canOpenRoom && epoch !== null ? state : noLiveState;
 }
 
-/**
- * Who may write the open note, and whether it takes input now.
- *
- * `updating` states that the copy on the screen can be behind the server
- * (record 0265). It stops input only: work that this device already holds
- * still saves, because it is not an edit of the copy that arrives.
- */
-export function useNoteAccess(
-  view: { current: EditorView | null },
-  viewerRole: boolean,
-  updating = false,
-) {
+/** Who may write the open note. */
+export function useNoteAccess(viewerRole: boolean) {
   const [liveRole, setLiveRole] = useState<Role | 'removed'>();
   const readOnly =
     viewerRole || liveRole === 'viewer' || liveRole === 'removed';
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
-  const inputBlocked = readOnly || updating;
-  useLayoutEffect(() => {
-    if (view.current !== null) setEditorReadOnly(view.current, inputBlocked);
-  }, [view, inputBlocked]);
-  return {
-    readOnly,
-    readOnlyRef,
-    inputBlocked,
-    setLiveRole,
-  };
+  return { readOnly, readOnlyRef, setLiveRole };
 }
 
 export function useEditorLiveBinding(input: {

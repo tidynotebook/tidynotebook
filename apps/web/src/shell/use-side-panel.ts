@@ -45,12 +45,15 @@ export function useSidePanel({
   pathname,
   list,
   taskId,
+  closeTask,
 }: {
   geometry: ReturnType<typeof useFrameSize>;
   page: FramePage | null;
   pathname: string;
   list: string | undefined;
   taskId: string | undefined;
+  /** Takes the selected task out of the address. */
+  closeTask: () => void;
 }) {
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
   const available = useFilled(target);
@@ -93,10 +96,14 @@ export function useSidePanel({
     forget();
     setOpenedOn(null);
   }, [forget]);
-  /** Closes the panel and gives the focus back. */
+  /**
+   * Closes the panel and gives the focus back. The sheet of a phone is the
+   * whole view of a task, so its close also ends the selection.
+   */
   const close = () => {
     setOpenedOn(null);
     leave(button);
+    if (sheetOpen && taskId) closeTask();
   };
   const open = useCallback(
     (from: HTMLElement, field?: string) => {

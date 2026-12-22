@@ -56,6 +56,22 @@ export type OpenNote = {
 };
 
 /**
+ * Whether the open note takes no input now.
+ *
+ * `updating` states that the copy on the screen can be behind the server
+ * (record 0265). It stops input only: work that this device already holds
+ * still saves, because it is not an edit of the copy that arrives. A `frozen`
+ * editor writes nothing more, so it must take no word that it cannot keep.
+ */
+export function blocksInput(note: {
+  readonly readOnly: boolean;
+  readonly updating: boolean;
+  readonly frozen: boolean;
+}): boolean {
+  return note.readOnly || note.updating || note.frozen;
+}
+
+/**
  * Whether this editor gives way to a new editor of a new generation.
  *
  * Until the new editor mounts, this one writes no version: its document is of

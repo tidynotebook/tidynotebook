@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 import type { Task } from '@tidynotebook/core';
 import type { TaskListId } from './lists.ts';
 import { taskPath } from './task-path.ts';
+import { useCloseTask } from './use-close-task.ts';
 
 /**
  * The selected task, which the address holds. The history entry states whether
@@ -19,6 +20,7 @@ export function useTaskSelection(
   const location = useLocation();
   const navigation = location.key;
   const openedHere = location.state?.taskDetailsOpenedHere === true;
+  const closeTask = useCloseTask(workspaceId, list);
   /** The control that gets the focus when the details close. */
   const opener = useRef<HTMLElement | null>(null);
 
@@ -60,11 +62,7 @@ export function useTaskSelection(
         show(task.workspaceId, task.id);
     },
     close: () => {
-      if (openedHere) void navigate(-1);
-      else
-        void navigate('/w/' + workspaceId + '/tasks/' + list, {
-          replace: true,
-        });
+      closeTask();
       opener.current?.focus();
     },
   };

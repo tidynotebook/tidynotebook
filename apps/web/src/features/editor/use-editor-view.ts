@@ -14,6 +14,7 @@ import {
   setEditorSpellCheck,
   setEditorTheme,
   takeMarginTaps,
+  taskBoxClassName,
   type EditorView,
   type FormatContext,
   type LinkTarget,
@@ -28,6 +29,7 @@ import type { NoteSession } from './note-session.ts';
 import type { ScreenNote } from './screen-note.ts';
 import { recordTiming } from './timing.ts';
 import { toolSlashCommands } from './tool-slash-commands.ts';
+import { waitForInput } from './waiting-caret.ts';
 
 export type EditorViewInput = {
   readonly viewRef: RefObject<EditorView | null>;
@@ -131,6 +133,21 @@ export function useEditorView({
     const container = containerRef.current;
     return container === null ? undefined : openView(container);
   }, [workingCopyId]);
+
+  // The view opens its input in a layout effect, so it takes the focus here.
+  useEffect(() => {
+    const view = viewRef.current;
+    if (view === null || !inputBlocked) return undefined;
+    // A touch gives the focus to a part of the page that holds the text.
+    const end = waitForInput(
+      view,
+      () => document.activeElement?.contains(view.contentDOM) ?? true,
+      (pressed) =>
+        pressed instanceof Element &&
+        pressed.closest(`.${taskBoxClassName}`) !== null,
+    );
+    return () => end(viewRef.current === view);
+  }, [viewRef, workingCopyId, inputBlocked]);
 
   useEffect(() => {
     const view = viewRef.current;

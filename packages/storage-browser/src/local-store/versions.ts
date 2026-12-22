@@ -120,15 +120,13 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
   /**
    * Merges one piece of work of generation `epoch` into the stored document
    * of a note, inside the transaction of the caller. The pending updates of
-   * the note join the written row. `unversioned` is true for keys of an editor
-   * of this device, and not for live work of another one.
+   * the note join the written row.
    */
   const mergeWork = async (
     key: DocumentKey,
     epoch: number,
     update: Uint8Array,
     row: DocumentRow | null,
-    unversioned = row?.unversioned,
   ): Promise<NoteDocument> => {
     refuseOtherGeneration(row, epoch);
     if (row === null) {
@@ -166,7 +164,6 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
       // The work of this device is not accepted work, so the state the
       // server holds does not move (record 0085).
       appliedVector: row?.appliedVector ?? documentStateVector(before),
-      unversioned,
     });
     return { bytes: written.bytes, epoch: written.epoch };
   };
@@ -567,13 +564,13 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           [tables.documents, tables.documentUpdates, tables.acceptedFiles],
           async (): Promise<void> => {
             const row = await readStoredDocumentRow(tables, key);
-            // The first work of a note that this device starts writes the
-            // whole document, which also checks that the server does not
-            // hold the note (record 0084).
-            if (row === null) {
-              await mergeWork(key, epoch, update, row, true);
-              return;
-            }
+            // The document left this device, for example at a sign-out in
+            // another tab, and a key must not bring it back.
+            if (row === null)
+              throw new LocalStorageError(
+                'stale',
+                'this device does not hold the document of this note',
+              );
             // Work that builds on another generation would name items that
             // the stored document lacks, and every read of the note would
             // meet it (record 0181).

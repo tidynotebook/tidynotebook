@@ -708,7 +708,7 @@ export function Checkbox({
   /** The choice cannot change now, for example while the last one is saved. */
   readonly disabled?: boolean | undefined;
 }): ReactNode {
-  const classes = checkboxClassNames({ disabled });
+  const classes = checkboxClassNames({ disabled, invalid });
   return (
     <label className={classes.label} htmlFor={id}>
       <span className={classes.frame}>

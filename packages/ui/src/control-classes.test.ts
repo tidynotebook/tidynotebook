@@ -68,6 +68,17 @@ await test('forced colors retain the selected row, field focus and checkbox stat
   assert.match(checkboxClassNames().mark, /forced-colors:peer-checked:hidden/);
 });
 
+await test('a checkbox shows its error on the edge that each field uses', () => {
+  const invalid = checkboxClassNames({ invalid: true }).box.split(' ');
+  assert.ok(invalid.includes('border-danger'));
+  // The mark of a checked box must not hide the error.
+  assert.deepEqual(
+    invalid.filter((name) => /border-(?!danger)/.test(name)),
+    [],
+  );
+  assert.ok(checkboxClassNames().box.split(' ').includes('border-edge'));
+});
+
 await test('task properties use the facts type and a full touch target', () => {
   const classes = buttonClassName({ variant: 'ghost', size: 'property' }).split(
     ' ',

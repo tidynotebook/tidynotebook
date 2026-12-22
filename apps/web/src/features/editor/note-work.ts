@@ -26,6 +26,7 @@
  * The ports are injected, so a unit test drives the store and the frames.
  */
 import type { Draft, LocalChange, QueueEntry } from '@tidynotebook/sync';
+import { createFactStore } from '../../lib/fact-store.ts';
 
 /** What the writes of one editor need. */
 export type NoteWorkPorts = {
@@ -64,7 +65,9 @@ export type VersionOutcome =
       readonly entry: QueueEntry | null;
       readonly draft: Draft;
     }
-  | { readonly kind: 'failed'; readonly failure: unknown };
+  | { readonly kind: 'failed'; readonly failure: unknown }
+  /** The note left this device first, so the store got nothing. */
+  | { readonly kind: 'skipped' };
 
 /** The writes of one open editor. */
 export type NoteWork = {
@@ -78,8 +81,11 @@ export type NoteWork = {
    * page that is only hidden.
    */
   readonly leavePage: (ends: boolean) => void;
-  /** Writes the draft after the work that it names. Throws a store failure. */
-  readonly writeDraft: (deleted: boolean) => Promise<Draft>;
+  /**
+   * Writes the draft after the work that it names. Throws a store failure, and
+   * answers `null` when the work is frozen and the store got nothing.
+   */
+  readonly writeDraft: (deleted: boolean) => Promise<Draft | null>;
   /** Writes the work and freezes a version of the document. */
   readonly version: () => Promise<VersionOutcome>;
   /** The sequence of the last version, or `null` before the first. */
@@ -101,13 +107,40 @@ export type NoteWork = {
   readonly storeLacksWork: () => void;
   /** Cancels the frame that waits. The work stays for a later flush. */
   readonly stop: () => void;
+  /** Whether this editor writes nothing more, so it must take no input. */
   readonly frozen: () => boolean;
+  /** Hears the freeze. Answers the function that stops it. */
+  readonly onFreeze: (listener: () => void) => () => void;
+  /** Stops every write, also one that waits, because the note is gone. */
   readonly freeze: () => void;
+  /**
+   * Freezes the editor and lets the writes that started end. Answers the draft
+   * that it wrote after them, or `null` when it wrote none.
+   */
   readonly saveForAccess: (
     deleted: boolean,
     checkpoint: Promise<unknown> | null,
-  ) => Promise<void>;
+  ) => Promise<Draft | null>;
 };
+
+/**
+ * The end of the writes of one editor. A closed gate takes no new write, and
+ * `gone` also stops each write that waits, because the note left this device.
+ */
+function createWriteGate(stop: () => void) {
+  const frozen = createFactStore<boolean>(false, Object.is);
+  let gone = false;
+  return {
+    frozen: frozen.get,
+    onFreeze: frozen.subscribe,
+    gone: () => gone,
+    close: (noteGone: boolean): void => {
+      gone ||= noteGone;
+      stop();
+      frozen.set(true);
+    },
+  };
+}
 
 /** Builds the writes of one open editor. */
 export function createNoteWork(ports: NoteWorkPorts): NoteWork {
@@ -121,13 +154,18 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
   let taken: Uint8Array | null = null;
   let cancelFrame: (() => void) | null = null;
   let versioned: number | null = null;
-  let frozen = false;
   const drafts = new Set<Promise<unknown>>();
   const unsettled = new Set<Uint8Array>();
   const stop = (): void => {
     cancelFrame?.();
     cancelFrame = null;
   };
+  const { frozen, onFreeze, gone, close } = createWriteGate(stop);
+  const wholeNow = () => ({
+    whole: ports.wholeWork(),
+    losses,
+    sequence: ports.sequence(),
+  });
 
   /** Follows one write of taken work and records what the store took. */
   const follow = (
@@ -166,7 +204,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
     // the work that the store lacks. The whole document of the next version
     // holds it, and the next take after that writes it again, which changes
     // nothing that the store already holds.
-    if (frozen || isLost()) return appends;
+    if (frozen() || isLost()) return appends;
     const work = ports.takeWork();
     if (work === null) return appends;
     // The append starts at once, so the key is on the disk one frame after
@@ -176,7 +214,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
   };
 
   const leavePage = (ends: boolean): void => {
-    if (frozen || isLost() || !ports.stored()) {
+    if (frozen() || isLost() || !ports.stored()) {
       void flush();
       return;
     }
@@ -191,24 +229,23 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
       });
   };
 
-  const freeze = (): void => {
-    stop();
-    frozen = true;
-  };
   return {
-    frozen: () => frozen,
-    freeze,
+    frozen,
+    onFreeze,
+    freeze: () => close(true),
     async saveForAccess(deleted, checkpoint) {
       const flushed = flush();
-      freeze();
+      close(false);
       const draft = ports.draft(deleted);
       const vector = ports.stateVector();
       await Promise.allSettled([flushed, checkpoint, ...drafts]);
-      if (draft.sequence === initialSequence) return;
-      await ports.saveDraft(stated(draft, vector));
+      if (gone() || draft.sequence === initialSequence) return null;
+      const written = stated(draft, vector);
+      await ports.saveDraft(written);
+      return written;
     },
     changed: () => {
-      if (frozen || cancelFrame !== null) return;
+      if (frozen() || cancelFrame !== null) return;
       cancelFrame = ports.frame(() => {
         cancelFrame = null;
         void flush();
@@ -222,16 +259,15 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
       const settled = flush();
       const draft = ports.draft(deleted);
       const vector = ports.stateVector();
-      if (frozen) return Promise.resolve(draft);
+      if (frozen()) return Promise.resolve(null);
       const writing = settled.then(async () => {
+        if (gone()) return null;
         const written = stated(draft, vector);
         await ports.saveDraft(written);
         return written;
       });
       drafts.add(writing);
-      const forget = (): void => {
-        drafts.delete(writing);
-      };
+      const forget = (): void => void drafts.delete(writing);
       void writing.then(forget, forget);
       return writing;
     },
@@ -241,18 +277,13 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
       const vector = ports.stateVector();
       // The whole document of a known loss is read now, while the document
       // is open: the end of the screen releases it before the write runs.
-      const known = isLost()
-        ? { whole: ports.wholeWork(), losses, sequence: ports.sequence() }
-        : null;
+      const known = isLost() ? wholeNow() : null;
       await settled;
       await ports.started();
+      if (gone()) return { kind: 'skipped' };
       if (isLost()) {
         try {
-          const repair = known ?? {
-            whole: ports.wholeWork(),
-            losses,
-            sequence: ports.sequence(),
-          };
+          const repair = known ?? wholeNow();
           await ports.merge(repair.whole);
           repaired = Math.max(repaired, repair.losses);
           // The whole document holds every change up to its read, so this
@@ -263,6 +294,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
           return { kind: 'failed', failure };
         }
       }
+      if (gone()) return { kind: 'skipped' };
       // A key that arrived while the work was written is in the buffer and
       // not in the stored document, so the draft states no vector for it.
       const draft = stated(

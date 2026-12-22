@@ -9,7 +9,7 @@ import {
 } from '@tidynotebook/sync';
 import type { SessionDocument } from './note-document.ts';
 import { createNoteSession, type NoteSessionInput } from './note-session.ts';
-import type { EditorStore } from './open-note.ts';
+import { blocksInput, type EditorStore } from './open-note.ts';
 import { createScreenNote, type ScreenBoundNote } from './screen-note.ts';
 
 const saved: FileSaveSnapshot = {
@@ -441,16 +441,19 @@ await test('a reader waits for no version of the work on this device', async () 
   assert.equal(page.state, 'saved-server');
 });
 
-await test('a page that ends writes nothing for a note whose data is gone', async () => {
+await test('an open note writes nothing after its data left the device', async () => {
   for (const kind of ['purge', 'reset'] as const) {
-    const { session, type, tell, log } = openNote();
+    const { session, type, tell, log, clock } = openNote();
     session.reads.mount();
     await settle();
     type('Text a');
     await tell(kind);
+    log.length = 0;
+    type('Text ab');
+    await clock.pass(5000);
     session.leavePage(true);
-    assert.equal(log.includes('keep'), false, kind);
-    assert.equal(log.includes('append'), false, kind);
+    await settle();
+    assert.deepEqual(log, [], kind);
   }
   // No later read finds work beside a document that this device does not hold.
   for (const openedStored of [true, false]) {
@@ -459,4 +462,45 @@ await test('a page that ends writes nothing for a note whose data is gone', asyn
     session.leavePage(true);
     assert.equal(log.includes('keep'), openedStored);
   }
+});
+
+await test('a write that a reset skipped is never stated as a write', async () => {
+  const { session, type, tell, log, page, clock } = openNote();
+  session.reads.mount();
+  await settle();
+  type('Text a');
+  await tell('reset');
+  await clock.pass(5000);
+  assert.equal(await session.versions.saveDraft(), false);
+  await assert.rejects(session.keepDraftForHandoff());
+  assert.equal(log.filter((entry) => entry.startsWith('draft')).length, 0);
+  assert.equal(page.state, 'unsaved');
+  assert.equal(page.reloadBlocked, true);
+});
+
+await test('a frozen editor with nothing to write refuses no handoff', async () => {
+  const { session, type, page } = openNote();
+  type('Text a');
+  await session.versions.saveForAccess();
+  assert.equal(page.reloadBlocked, false);
+  await session.keepDraftForHandoff();
+});
+
+await test('a frozen editor takes no input, and the next one takes it again', async () => {
+  const input = ({ session }: ReturnType<typeof openNote>, readOnly = false) =>
+    blocksInput({ readOnly, updating: false, frozen: session.work.frozen() });
+  const old = openNote();
+  old.session.reads.mount();
+  await settle();
+  assert.equal(input(old), false);
+  let heard = 0;
+  old.session.work.onFreeze(() => {
+    heard += 1;
+  });
+  await old.tell('reset');
+  assert.equal(heard, 1);
+  assert.equal(input(old), true);
+  const next = openNote();
+  assert.equal(input(next), false);
+  assert.equal(input(next, true), true);
 });
