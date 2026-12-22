@@ -835,6 +835,27 @@ await test('rejects the bridge outside the editor', () => {
   );
 });
 
+await test('rejects the operator client in the web application', () => {
+  rejected(
+    check(
+      workspace({
+        'packages/api-client/package.json': JSON.stringify({
+          ...JSON.parse(manifest('api-client')),
+          exports: { '.': './src/index.ts', './operator': './src/operator.ts' },
+        }),
+        'packages/api-client/src/index.ts': 'export const client = 1;\n',
+        'packages/api-client/src/operator.ts': 'export const operator = 1;\n',
+        'apps/web/package.json': manifest('web', {
+          '@tidynotebook/api-client': 'workspace:*',
+        }),
+        'apps/web/src/index.ts':
+          "export { operator } from '@tidynotebook/api-client/operator';\n",
+      }),
+    ),
+    'Its schemas must not reach the web application.',
+  );
+});
+
 await test('rejects a run time Yjs import outside the document package', () => {
   rejected(
     check(

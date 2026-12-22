@@ -168,9 +168,11 @@ const yjsPackages = new Set(['yjs', 'lib0']);
 const editorBinding = 'y-codemirror.next';
 const editorBridgeEntry = '@tidynotebook/note-document/editor-bridge';
 const bridgeReaders = new Set(['editor']);
-// Explicit entry points isolate the editor bridge, React-free UI recipes and
-// the theme.
+const operatorEntry = '@tidynotebook/api-client/operator';
+// Explicit entry points isolate the editor bridge, React-free UI recipes, the
+// theme and the response schemas of the operator client.
 const entries = {
+  'api-client': ['./operator'],
   [yjsOwner]: ['./editor-bridge'],
   ui: ['./public-footer', './static', './theme.css'],
 };
@@ -255,6 +257,9 @@ function libraryRules({ path, key, specifier, dependency, isTypeOnly }) {
   return [
     specifier === editorBridgeEntry && !bridgeReaders.has(key)
       ? 'Only packages/editor reads the private editor bridge (record 0082).'
+      : null,
+    specifier === operatorEntry
+      ? 'Only a service outside this repository uses the operator client. Its schemas must not reach the web application.'
       : null,
     yjsPackages.has(dependency) && key !== yjsOwner && !isTypeOnly
       ? `Only packages/note-document imports ${dependency} at run time (record 0082).`
