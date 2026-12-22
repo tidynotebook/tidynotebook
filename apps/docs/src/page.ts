@@ -1,28 +1,22 @@
 /**
  * The HTML document of one page of the documentation site.
  *
- * The site reads like the product by construction. This module writes every
- * element that the site draws around the text of a page: the header, the
- * contents, the column of the note measure, the list of the headings, the
- * previous and the next page, the search dialog, and the page that answers an
- * address with no page. It reads no file and writes no file, so a unit test
+ * This module writes every element that the site draws around the text of a
+ * page: the header, the contents, the list of the headings, the previous and
+ * the next page, the search dialog, the home page, and the page that answers
+ * an address with no page. It reads no file and writes no file, so a unit test
  * drives every part of it.
  *
- * **Presentation comes from the product.** Every control reads its classes
- * from `packages/ui/src/control-classes.ts`, every page column from
- * `packages/ui/src/layout-classes.ts`, and every icon from the one set of
- * `packages/ui/src/icons.tsx`, drawn here to static markup. The page loads the
- * one built stylesheet of the application, which `apps/web/src/tailwind.css`
- * writes with the classes of this folder registered as a source. The root
- * states no appearance, so the page takes the Default palette of the device.
+ * **The look of the site is `docs.css`.** The `docs-` classes name its parts.
+ * The search dialog, the public footer, the keyboard hint and the icons come
+ * from `packages/ui`, and `docs.css` gives them the palette of the site. The
+ * page loads the built stylesheet of the application for them, which
+ * `apps/web/src/tailwind.css` writes with the classes of this file registered
+ * as a source.
  *
  * **The text of a page is already safe.** It arrives as the output of
- * `renderMarkdown`, the one sanitized renderer. Every other value passes
- * `escapeText` or `escapeAttribute`.
- *
- * **The article is generated markup**, which a class attribute cannot reach,
- * so `articleClasses` styles it through descendant variants with values from
- * the named scales, like the published page.
+ * `renderMarkdown`, the one sanitized renderer, with the design of
+ * `article.ts`. Every other value passes `escapeText` or `escapeAttribute`.
  */
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -30,33 +24,26 @@ import {
   renderPublicFooter,
   hostedFooterColumns,
   AppMarkIcon,
-  ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
   CopyIcon,
-  ExternalLinkIcon,
-  FileTextIcon,
   MenuIcon,
   SearchIcon,
   buttonClassName,
-  codeFigureClassName,
   kbdClassName,
-  pageColumnClassName,
-  pageGroupLabelClassName,
   pageGutter,
-  pageListClassName,
-  pageRowClassName,
-  pageSideClassName,
   rowClassName,
   type IconProps,
 } from '@tidynotebook/ui';
 import {
   searchDescription,
   slugOf,
+  type GuideEntry,
   type GuideGroup,
   type GuidePage,
 } from './guide.ts';
 import { editHref, markdownHref, pageHref } from './links.ts';
+import type { MovedHeading } from './moved.ts';
 import {
   absoluteAddress,
   productName,
@@ -79,14 +66,13 @@ export function escapeAttribute(value: string): string {
   return escapeText(value).replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 
-/** One icon of the set at 16 pixels, as static markup. */
+/** One icon of the set, as static markup. */
 function icon(
   component: (props: IconProps) => ReactNode,
+  size: 16 | 20 = 16,
   className = 'shrink-0',
 ): string {
-  return renderToStaticMarkup(
-    createElement(component, { size: 16, className }),
-  );
+  return renderToStaticMarkup(createElement(component, { size, className }));
 }
 
 /** The assets of the built site that a page names. */
@@ -121,127 +107,11 @@ export type PageView = {
   readonly next: PageLink | null;
   /** Generated pages name their contract, instead of a guide edit address. */
   readonly sourceHref?: string;
-  /** Long API pages list operations or schemas, without their repeated parts. */
-  readonly outlineDepth?: 2 | 3;
+  /** The first page of each kind of reader, on the home page alone. */
+  readonly doors?: readonly GuideEntry[];
+  /** The headings that left this page, with their new addresses. */
+  readonly moved?: readonly MovedHeading[];
 };
-
-/** The frame of the document. It matches the shell of the application. */
-export const bodyClasses =
-  'm-0 flex h-dvh flex-col overflow-hidden bg-app font-sans text-body text-ink antialiased';
-
-/** The header: the chrome plane, the height of the frame header. */
-export const headerClasses =
-  'flex h-header shrink-0 items-center gap-2 border-b border-edge-subtle bg-surface px-2 md:px-3';
-
-/** The product mark and the name of the site, the link to the home page. */
-export const homeLinkClasses =
-  'flex shrink-0 items-center gap-2 rounded-md px-1 text-title-header text-strong no-underline focus-visible:focus-outline';
-
-/** The row under the header that holds the contents and the page. */
-export const frameClasses = 'relative flex min-h-0 flex-1';
-
-/**
- * The contents of the site: the chrome plane beside the page.
- *
- * From the medium width up it stands beside the page. Below that it is hidden
- * until the menu button opens it over the page, which the client script states
- * with `data-open`.
- */
-export const contentsClasses =
-  'flex w-68 shrink-0 flex-col gap-6 overflow-y-auto border-r border-edge-subtle bg-surface px-3 py-4 max-md:absolute max-md:inset-0 max-md:z-20 max-md:hidden max-md:w-full max-md:border-r-0 max-md:data-open:flex';
-
-/** The scroller of the page, which holds the column and the side region. */
-export const mainClasses = 'min-w-0 flex-1 overflow-y-auto';
-
-/** The line above the title: the group of the page and its two actions. */
-export const toolbarClasses =
-  'flex min-h-8 flex-wrap items-center justify-between gap-2';
-
-/** The column of a page: the toolbar over the text and what follows it. */
-export const columnStackClasses = 'flex flex-col gap-2';
-
-/** The text of a page over its pager and its foot. */
-export const bodyStackClasses = 'flex flex-col gap-12';
-
-/** The pager over the foot. */
-export const endStackClasses = 'flex flex-col gap-8';
-
-/** The group of the page above its title. */
-export const groupClasses = 'm-0 text-group text-muted';
-
-/**
- * The typography of the text of a page.
- *
- * It is the typography of a note on the published page: the note steps, the
- * heading ramp and its tightening, the quote bar and the alert tones. A guide
- * holds more code and more tables than a note, so code takes the fill of the
- * chrome plane, which differs from the page in light and in dark, and a table
- * scrolls on its own and takes the body text step.
- */
-export const articleClasses = [
-  'text-note',
-  // The page gap sets the space under the text, so the last block keeps none.
-  // A code figure sets its margin with a more specific selector, so this
-  // one is important.
-  '[&>:last-child]:mb-0!',
-  '[&_h1]:mb-4 [&_h1]:mt-0 [&_h1]:text-note-h1 [&_h1]:font-note-heading [&_h1]:tracking-display [&_h1]:text-strong',
-  '[&_h2]:mb-3 [&_h2]:mt-10 [&_h2]:text-note-h2 [&_h2]:font-note-heading [&_h2]:tracking-heading [&_h2]:text-strong',
-  '[&_h3]:mb-2 [&_h3]:mt-8 [&_h3]:text-note-h3 [&_h3]:font-note-heading [&_h3]:tracking-heading [&_h3]:text-strong',
-  '[&_h4]:mb-2 [&_h4]:mt-6 [&_h4]:text-note-h4 [&_h4]:font-note-heading [&_h4]:text-strong',
-  '[&_p]:my-4',
-  '[&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-6',
-  '[&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-6',
-  '[&_li]:my-1',
-  '[&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2',
-  '[&_strong]:font-semibold',
-  '[&_blockquote]:my-4 [&_blockquote]:border-l-2 [&_blockquote]:border-edge-line [&_blockquote]:pl-4 [&_blockquote]:text-muted',
-  '[&_blockquote.notes-alert]:text-ink',
-  '[&_blockquote[data-alert=note]]:border-accent [&_blockquote[data-alert=important]]:border-accent',
-  '[&_blockquote[data-alert=tip]]:border-success',
-  '[&_blockquote[data-alert=warning]]:border-danger [&_blockquote[data-alert=caution]]:border-danger',
-  '[&_.notes-alert-title]:mb-1 [&_.notes-alert-title]:font-note-heading',
-  // The client wraps each block in a layer for its copy button, so the pre
-  // of a figure is not its child. The figure padding is more specific than
-  // the bare block padding, so the label never covers the first line.
-  '[&_pre]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-surface [&_pre]:p-4 [&_pre]:pr-20 [&_figure.notes-code_pre]:pt-12 [&_pre]:font-mono [&_pre]:text-note-mono [&_pre]:leading-relaxed',
-  '[&_code]:font-mono [&_code]:text-note-mono',
-  // A code block is a figure with its language at the top of the card, as the
-  // renderer writes it and the published page shows it, and the copy button of
-  // the site stands at the other end of that top.
-  codeFigureClassName,
-  // The code colours, as the published page draws them.
-  '[&_.notes-code-keyword]:text-syntax-keyword [&_.notes-code-string]:text-syntax-string [&_.notes-code-comment]:text-syntax-comment [&_.notes-code-comment]:italic',
-  '[&_.notes-code-number]:text-syntax-number [&_.notes-code-tag]:text-syntax-tag [&_.notes-code-attribute]:text-syntax-attribute',
-  '[&_.notes-code-punctuation]:text-syntax-punctuation [&_.notes-code-invalid]:text-danger',
-  '[&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:bg-surface [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:text-strong',
-  '[&_hr]:my-8 [&_hr]:border-edge-line',
-  'content-table-scroll:my-4 content-table-scroll:w-fit content-table-scroll:max-w-full content-table-scroll:overflow-x-auto content-table-scroll:focus-visible:focus-outline-inset [&_table]:w-full content-table-cell:max-w-table-cell content-table-cell:min-w-table-cell-min content-table-cell:wrap-break-word [&_table]:border-collapse [&_table]:text-body',
-  '[&_th]:border [&_th]:border-edge-line [&_th]:bg-surface [&_th]:p-2 [&_th]:text-left [&_th]:align-top [&_th]:font-medium [&_th]:text-strong',
-  '[&_td]:border [&_td]:border-edge-line [&_td]:p-2 [&_td]:align-top',
-].join(' ');
-
-/** The links to the previous and the next page under the text. */
-export const pagerClasses =
-  'grid grid-cols-1 gap-2 border-t border-edge-line pt-6 sm:grid-cols-2';
-
-/** One link of the pager, a row of the recipe that holds two lines. */
-const pagerLinkClasses = rowClassName({
-  className: 'flex-col items-start gap-0 py-2',
-});
-
-/** The second line of a pager link, which names the direction. */
-export const pagerHintClasses = 'text-body text-muted';
-
-/** The foot of a page, which names the source and the licence. */
-export const footClasses =
-  'flex flex-wrap gap-x-3 gap-y-1 pb-10 text-body text-muted';
-
-/** A link of the foot. */
-export const footLinkClasses =
-  'rounded-sm text-muted underline underline-offset-2 hover:text-strong focus-visible:focus-outline';
-
-/** The side region that lists the headings of the page. */
-const sideClasses = `${pageSideClassName()} sticky top-0 max-h-96 self-start overflow-y-auto pb-6 pt-6`;
 
 /** The full screen layer of the search dialog, with the scrim behind it. */
 export const searchDialogClasses =
@@ -275,24 +145,7 @@ export const searchExcerptClasses =
 /** The sentence that states the number of results, or that none match. */
 export const searchStatusClasses = 'm-0 px-4 pb-3 pt-1 text-body text-muted';
 
-/** The layer that holds one code block and its copy button. */
-export const codeBlockClasses = 'relative';
-
-/** The copy button of a code block, at the top right of the block. */
-const codeCopyClasses = buttonClassName({
-  variant: 'secondary',
-  size: 'compact',
-  className: 'absolute right-2 top-2',
-});
-
-/** The shell of the page that answers an address with no page. */
-export const emptyStateClasses =
-  'mx-auto flex max-w-sm flex-col items-center gap-4 px-4 py-20 text-center';
-
-/** The icon, the title and the sentence of the empty state. */
-export const emptyStateTextClasses = 'flex flex-col items-center gap-2';
-
-/** The keyboard hint of the search button. */
+/** The keyboard hint of the search buttons. */
 const searchHint = `<kbd class="${kbdClassName()}">/</kbd>`;
 
 /** The words of the controls of the site, in one place. */
@@ -301,25 +154,26 @@ export const words = {
   openContents: 'Open the contents',
   closeContents: 'Close the contents',
   contents: 'Contents',
-  home: 'Overview',
+  openApp: 'Open the app',
   search: 'Search',
   searchLabel: 'Search the docs',
   searchPlaceholder: 'Search the docs',
   closeSearch: 'Close the search',
   onThisPage: 'On this page',
-  copyPage: 'Copy page',
+  copyPage: 'Copy as Markdown',
   copied: 'Copied',
   viewMarkdown: 'View as Markdown',
   previous: 'Previous',
   next: 'Next',
   morePages: 'More pages',
+  start: 'Where to start',
   editPage: 'Edit this page on GitHub',
   source: 'Source on GitHub',
   forAgents: 'For agents: llms.txt',
   copyCode: 'Copy',
   missingTitle: 'This page does not exist',
-  missingText: 'The address names no page of the guide.',
-  missingAction: 'Open the overview',
+  missingText: 'Check the address, or look for the page in the docs.',
+  missingAction: 'Open the docs',
 } as const;
 
 /** The `<head>` of every page. */
@@ -377,92 +231,88 @@ function head(
   return lines.map((line) => `    ${line}`).join('\n');
 }
 
-/** The header of every page. */
+/** The address of the hosted application. */
+const appUrl = 'https://app.tidynotebook.com';
+
+/** The start of the body of every page: the skip link and the header. */
 function header(settings: SiteSettings): string {
-  const menu = buttonClassName({
-    variant: 'ghost',
-    iconOnly: true,
-    size: 'compact',
-    className: 'md:hidden',
-  });
-  const search = buttonClassName({
-    variant: 'secondary',
-    size: 'compact',
-    className: 'ml-auto justify-between gap-6 max-sm:hidden',
-  });
-  const searchIconOnly = buttonClassName({
-    variant: 'ghost',
-    iconOnly: true,
-    size: 'compact',
-    className: 'ml-auto sm:hidden',
-  });
-  const source = buttonClassName({
-    variant: 'ghost',
-    size: 'compact',
-    className:
-      'max-sm:size-compact-control max-sm:p-0 max-sm:coarse:size-touch-target',
-  });
-  return `<header class="${headerClasses}">
-      <button type="button" class="${menu}" data-docs-menu data-docs-close-label="${words.closeContents}" aria-controls="docs-contents" aria-expanded="false" aria-label="${words.openContents}" title="${words.openContents}">${icon(MenuIcon)}</button>
-      <a class="${homeLinkClasses}" href="${escapeAttribute(settings.base)}" aria-label="${productName} Docs">${icon(AppMarkIcon)}<span class="whitespace-nowrap">${productName}</span><span class="font-medium text-muted max-sm:sr-only">Docs</span></a>
-      <button type="button" class="${search}" data-docs-search aria-keyshortcuts="/ Control+K Meta+K" aria-label="${words.searchLabel}"><span class="flex items-center gap-2">${icon(SearchIcon)}<span>${words.search}</span></span>${searchHint}</button>
-      <button type="button" class="${searchIconOnly}" data-docs-search aria-label="${words.searchLabel}" title="${words.searchLabel}">${icon(SearchIcon)}</button>
-      <a class="${source}" href="${repositoryUrl}" rel="noopener noreferrer" title="GitHub"><span class="max-sm:sr-only">GitHub</span>${icon(ExternalLinkIcon)}</a>
+  return `<a class="docs-skip" href="#docs-text">${words.skip}</a>
+    <header class="docs-bar">
+      <button type="button" class="docs-burger" data-docs-menu data-docs-close-label="${words.closeContents}" aria-controls="docs-contents" aria-expanded="false" aria-label="${words.openContents}" title="${words.openContents}">${icon(MenuIcon, 20)}</button>
+      <a class="docs-brand" href="${escapeAttribute(settings.base)}" aria-label="${productName} Docs">${icon(AppMarkIcon, 20)}${productName} <span>Docs</span></a>
+      <button type="button" class="docs-find" data-docs-search aria-keyshortcuts="/ Control+K Meta+K" aria-label="${words.searchLabel}">${icon(SearchIcon, 20)}<span>${words.search}</span>${searchHint}</button>
+      <a class="docs-bar-link" href="${repositoryUrl}" rel="noopener noreferrer">GitHub</a>
+      <a class="docs-open" href="${appUrl}">${words.openApp}</a>
     </header>`;
 }
 
-/** The contents of the site, with the current page marked. */
+/** The contents of the site, with the group of the current page open. */
 function contents(
   settings: SiteSettings,
   groups: readonly GuideGroup[],
   current: string | null,
+  className = 'docs-side',
 ): string {
-  const row = (href: string, title: string, here: boolean): string =>
-    `<li><a class="${rowClassName({ current: here, className: 'w-full' })}" href="${escapeAttribute(href)}"${here ? ' aria-current="page"' : ''}><span class="min-w-0 flex-1 truncate">${escapeText(title)}</span></a></li>`;
-  const sections = groups.map(
-    (group) => `<section>
-          <h2 class="${pageGroupLabelClassName()} px-2">${escapeText(group.title)}</h2>
-          <ul class="${pageListClassName()} mx-0">
-            ${group.pages.map((entry) => row(pageHref(settings, slugOf(entry.file)), entry.title, current === entry.file)).join('\n            ')}
-          </ul>
-        </section>`,
+  const under = (entry: GuideEntry): boolean =>
+    entry.file === current ||
+    (entry.children ?? []).some((child) => child.file === current);
+  const row = (entry: GuideEntry): string => {
+    const { children } = entry;
+    const nested =
+      children === undefined || !under(entry)
+        ? ''
+        : `<ul>${children.map(row).join('')}</ul>`;
+    return `<li><a href="${escapeAttribute(pageHref(settings, slugOf(entry.file)))}"${entry.file === current ? ' aria-current="page"' : ''}>${escapeText(entry.title)}</a>${nested}</li>`;
+  };
+  const open = Math.max(
+    0,
+    groups.findIndex((group) => group.pages.some(under)),
   );
-  return `<nav id="docs-contents" class="${contentsClasses}" aria-label="${words.contents}" data-docs-contents>
-        <ul class="${pageListClassName()} mx-0">
-          ${row(settings.base, words.home, current === 'README.md')}
-        </ul>
+  const sections = groups.map(
+    (group, at) =>
+      `<details${at === open ? ' open' : ''}><summary>${escapeText(group.title)}${icon(ChevronRightIcon, 16, 'docs-chevron')}</summary><ul>${group.pages.map(row).join('\n          ')}</ul></details>`,
+  );
+  return `<nav id="docs-contents" class="${className}" aria-label="${words.contents}" data-docs-contents>
         ${sections.join('\n        ')}
+        <div class="docs-side-links"><a href="${appUrl}">${words.openApp}</a><a href="${repositoryUrl}" rel="noopener noreferrer">GitHub</a></div>
       </nav>`;
 }
 
-/** The list of the headings of a page, in the side region. */
-function outline(page: GuidePage, depth: 2 | 3 = 3): string {
-  const headings = page.headings.filter((heading) => heading.depth <= depth);
-  if (headings.length < 2) return `<div class="${pageSideClassName()}"></div>`;
+/** The control that copies the page as Markdown. */
+const copyPageControl = `<button type="button" class="docs-copy" data-docs-copy-page data-docs-copied="${words.copied}">${icon(CopyIcon)}<span data-docs-copy-label>${words.copyPage}</span></button>`;
+
+/** The list of the main headings of a page, beside its text. */
+function outline(page: GuidePage): string {
+  const headings = page.headings.filter((heading) => heading.depth === 2);
+  if (headings.length < 2) return '<div class="docs-toc"></div>';
   const rows = headings.map(
     (heading) =>
-      `<li><a class="${rowClassName({ className: `w-full ${heading.depth === 3 ? 'pl-6' : ''}` })}" href="#${escapeAttribute(heading.id)}"><span class="min-w-0 flex-1 truncate">${escapeText(heading.text)}</span></a></li>`,
+      `<li><a href="#${escapeAttribute(heading.id)}">${escapeText(heading.text)}</a></li>`,
   );
-  return `<aside class="${sideClasses}" aria-label="${words.onThisPage}">
-          <h2 class="${pageGroupLabelClassName()} px-2">${words.onThisPage}</h2>
-          <ol class="${pageListClassName()} mx-0">
-            ${rows.join('\n            ')}
-          </ol>
-        </aside>`;
+  return `<aside class="docs-toc" aria-label="${words.onThisPage}">
+        <h2>${words.onThisPage}</h2>
+        <ol>${rows.join('\n          ')}</ol>
+        ${copyPageControl}
+      </aside>`;
 }
 
 /** The previous and the next page. */
 function pager(view: PageView): string {
-  const link = (target: PageLink, hint: string, end: boolean): string =>
-    `<a class="${pagerLinkClasses}${end ? ' sm:col-start-2 sm:items-end sm:text-right' : ''}" href="${escapeAttribute(target.href)}"><span class="${pagerHintClasses} flex items-center gap-1">${end ? '' : icon(ChevronLeftIcon)}${hint}${end ? icon(ChevronRightIcon) : ''}</span><span class="text-label text-strong">${escapeText(target.title)}</span></a>`;
-  const parts = [
-    ...(view.previous === null
-      ? []
-      : [link(view.previous, words.previous, false)]),
-    ...(view.next === null ? [] : [link(view.next, words.next, true)]),
-  ];
-  if (parts.length === 0) return '';
-  return `<nav class="${pagerClasses}" aria-label="${words.morePages}">${parts.join('')}</nav>`;
+  const link = (target: PageLink | null, hint: string, rel: string): string =>
+    target === null
+      ? ''
+      : `<a rel="${rel}" href="${escapeAttribute(target.href)}"><span>${hint}</span><strong>${escapeText(target.title)}</strong></a>`;
+  const links =
+    link(view.previous, words.previous, 'prev') +
+    link(view.next, words.next, 'next');
+  return links === ''
+    ? ''
+    : `<nav class="docs-pager" aria-label="${words.morePages}">${links}</nav>`;
+}
+
+/** The public footer of the project, under every page. */
+function footer(settings: SiteSettings, assets: SiteAssets): string {
+  return `<div class="docs-foot">${renderPublicFooter({ home: 'https://tidynotebook.com', columns: hostedFooterColumns, icon: assets.icon ?? `${settings.base}favicon.svg` })}</div>`;
 }
 
 /** The search dialog and the two templates that the client script fills. */
@@ -490,8 +340,51 @@ function searchDialog(): string {
       <li><a class="${searchResultClasses}" href=""><span class="text-label text-strong" data-docs-result-title></span><span class="${searchExcerptClasses}" data-docs-result-excerpt></span></a></li>
     </template>
     <template data-docs-code-copy>
-      <div class="${codeBlockClasses}"><button type="button" class="${codeCopyClasses}" data-docs-copy-code data-docs-copied="${words.copied}">${icon(CopyIcon)}<span data-docs-copy-label>${words.copyCode}</span></button></div>
+      <button type="button" class="docs-copy" data-docs-copy-code data-docs-copied="${words.copied}">${icon(CopyIcon)}<span data-docs-copy-label>${words.copyCode}</span></button>
     </template>`;
+}
+
+/** The text of a page between its contents and its headings. */
+function articlePage(view: PageView): string {
+  const { settings, page } = view;
+  return `<div class="docs-page">
+      ${contents(settings, view.groups, page.file)}
+      <main id="docs-text" class="docs-text" tabindex="-1">
+        <p class="docs-where">${escapeText(view.group ?? productName)}</p>
+        <article class="docs-article" data-pagefind-body>
+${view.html}
+        </article>
+        ${pager(view)}
+        <nav aria-label="Page resources" class="docs-resources">
+          ${copyPageControl}
+          <a href="${escapeAttribute(markdownHref(settings, page.slug))}">${words.viewMarkdown}</a>
+          <a href="${escapeAttribute(view.sourceHref ?? editHref(page.file))}" rel="noopener noreferrer">${view.sourceHref === undefined ? words.editPage : words.source}</a>
+          <a href="${escapeAttribute(`${settings.base}llms.txt`)}">${words.forAgents}</a>
+        </nav>
+      </main>
+      ${outline(page)}
+    </div>`;
+}
+
+/** The home page: the search, the first page of each reader, and every page. */
+function homePage(view: PageView, doors: readonly GuideEntry[]): string {
+  const { settings, page } = view;
+  const href = (entry: GuideEntry): string =>
+    escapeAttribute(pageHref(settings, slugOf(entry.file)));
+  return `${contents(settings, view.groups, null, 'docs-side docs-side-phone')}
+    <main id="docs-text" class="docs-home" tabindex="-1">
+      <div class="docs-hero">
+        <div data-pagefind-body><h1>${escapeText(page.title)}</h1><p class="docs-lead">${escapeText(page.description)}</p></div>
+        <button type="button" class="docs-big-find" data-docs-search>${icon(SearchIcon, 20)}${words.searchLabel}${searchHint}</button>
+      </div>
+      <nav class="docs-doors" aria-label="${words.start}">${doors.map((door) => `<a href="${href(door)}"><strong>${escapeText(door.title)}</strong><span>${escapeText(door.summary)}</span></a>`).join('')}</nav>
+      <div class="docs-all">${view.groups
+        .map(
+          (group) =>
+            `<section><h2>${escapeText(group.title)}</h2><ul>${group.pages.map((entry) => `<li><a href="${href(entry)}">${escapeText(entry.title)}</a></li>`).join('')}</ul></section>`,
+        )
+        .join('')}</div>
+    </main>`;
 }
 
 /** The whole document of one page. */
@@ -499,17 +392,14 @@ function searchDialog(): string {
 // including builds for another origin or base path through site.ts. Installation
 // pages use the installation-safe footer defaults instead.
 export function pageDocument(view: PageView): string {
-  const { settings, page } = view;
+  const { settings, page, doors, moved = [] } = view;
   const title = page.slug === '' ? siteName : `${page.title} | ${siteName}`;
-  const markdown = markdownHref(settings, page.slug);
   const canonical =
     settings.origin === null
       ? []
       : [
           `<link rel="canonical" href="${escapeAttribute(absoluteAddress(settings, pageHref(settings, page.slug)))}">`,
         ];
-  const secondary = buttonClassName({ variant: 'secondary', size: 'compact' });
-  const ghost = buttonClassName({ variant: 'ghost', size: 'compact' });
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -521,44 +411,20 @@ ${head(
   pageHref(settings, page.slug),
   [
     ...canonical,
-    `<link rel="alternate" type="text/markdown" title="${words.viewMarkdown}" href="${escapeAttribute(markdown)}">`,
+    `<link rel="alternate" type="text/markdown" title="${words.viewMarkdown}" href="${escapeAttribute(markdownHref(settings, page.slug))}">`,
   ],
 )}
   </head>
-  <body class="${bodyClasses}" data-docs-base="${escapeAttribute(settings.base)}">
-    <a class="sr-only rounded-md bg-card px-3 py-2 text-body text-strong focus-visible:not-sr-only focus-visible:absolute focus-visible:left-2 focus-visible:top-2 focus-visible:z-40 focus-visible:focus-outline" href="#docs-text">${words.skip}</a>
+  <body class="docs" data-docs-base="${escapeAttribute(settings.base)}">
     ${header(settings)}
-    <div class="${frameClasses}">
-      ${contents(settings, view.groups, page.file)}
-      <main id="docs-text" class="${mainClasses}" tabindex="-1">
-        <div class="${pageRowClassName()} ${pageGutter}">
-          <div class="${pageColumnClassName()} ${columnStackClasses} py-6">
-            <div class="${toolbarClasses}">
-              <p class="${groupClasses}">${escapeText(view.group ?? productName)}</p>
-              <div class="flex items-center gap-2">
-                <button type="button" class="${secondary}" data-docs-copy-page data-docs-copied="${words.copied}">${icon(CopyIcon)}<span data-docs-copy-label>${words.copyPage}</span></button>
-                <a class="${ghost}" href="${escapeAttribute(markdown)}">${icon(FileTextIcon)}${words.viewMarkdown}</a>
-              </div>
-            </div>
-            <div class="${bodyStackClasses}">
-            <article class="${articleClasses}" data-pagefind-body>
-${view.html}
-            </article>
-            <div class="${endStackClasses}">
-            ${pager(view)}
-            <nav aria-label="Page resources" class="${footClasses}">
-              <a class="${footLinkClasses}" href="${escapeAttribute(view.sourceHref ?? editHref(page.file))}" rel="noopener noreferrer">${view.sourceHref === undefined ? words.editPage : words.source}</a>
-              <a class="${footLinkClasses}" href="${escapeAttribute(`${settings.base}llms.txt`)}">${words.forAgents}</a>
-            </nav>
-            </div>
-            </div>
-          </div>
-          ${outline(page, view.outlineDepth)}
-        </div>
-        <div class="${pageRowClassName()} ${pageGutter}"><div class="mx-auto min-w-0 max-w-5xl flex-1">${renderPublicFooter({ home: 'https://tidynotebook.com', columns: hostedFooterColumns, icon: view.assets.icon ?? `${settings.base}favicon.svg` })}</div></div>
-      </main>
-    </div>
-    <template data-docs-markdown>${escapeText(view.markdown)}</template>
+    ${doors === undefined ? articlePage(view) : homePage(view, doors)}
+    ${footer(settings, view.assets)}
+    <template data-docs-markdown>${escapeText(view.markdown)}</template>${
+      moved.length === 0
+        ? ''
+        : `
+    <template data-docs-moved>${moved.map((heading) => `<a data-docs-from="${escapeAttribute(heading.from)}" href="${escapeAttribute(pageHref(settings, slugOf(heading.file), heading.to === '' ? '' : `#user-content-${heading.to}`))}"></a>`).join('')}</template>`
+    }
     ${searchDialog()}
   </body>
 </html>
@@ -571,27 +437,20 @@ export function missingDocument(
   assets: SiteAssets,
   groups: readonly GuideGroup[],
 ): string {
-  const action = buttonClassName({ variant: 'primary' });
   return `<!doctype html>
 <html lang="en">
   <head>
 ${head(settings, assets, `${words.missingTitle} | ${siteName}`, words.missingText, null, ['<meta name="robots" content="noindex">'])}
   </head>
-  <body class="${bodyClasses}" data-docs-base="${escapeAttribute(settings.base)}">
+  <body class="docs" data-docs-base="${escapeAttribute(settings.base)}">
     ${header(settings)}
-    <div class="${frameClasses}">
-      ${contents(settings, groups, null)}
-      <main id="docs-text" class="${mainClasses}" tabindex="-1">
-        <div class="${emptyStateClasses}">
-          <div class="${emptyStateTextClasses}">
-          <span class="flex text-muted" aria-hidden="true">${renderToStaticMarkup(createElement(SearchIcon, { size: 20 }))}</span>
-          <h1 class="m-0 text-title-header text-strong">${words.missingTitle}</h1>
-          <p class="m-0 text-body text-muted">${words.missingText}</p>
-          </div>
-          <a class="${action}" href="${escapeAttribute(settings.base)}">${words.missingAction}</a>
-        </div>
-      </main>
-    </div>
+    ${contents(settings, groups, null, 'docs-side docs-side-phone')}
+    <main id="docs-text" class="docs-missing" tabindex="-1">
+      <h1>${words.missingTitle}</h1>
+      <p>${words.missingText}</p>
+      <a class="docs-open" href="${escapeAttribute(settings.base)}">${words.missingAction}</a>
+    </main>
+    ${footer(settings, assets)}
     ${searchDialog()}
   </body>
 </html>

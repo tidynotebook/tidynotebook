@@ -10,6 +10,7 @@
  */
 import { mapRelativeReferences } from '@tidynotebook/markdown';
 import {
+  entriesInOrder,
   guideFolder,
   slugOf,
   type GuideGroup,
@@ -62,7 +63,7 @@ export function llmsIndex(
   ];
   for (const group of groups) {
     lines.push('', `## ${group.title}`, '');
-    for (const entry of group.pages)
+    for (const entry of entriesInOrder(group))
       lines.push(
         `- [${entry.title}](${address(markdownHref(settings, slugOf(entry.file)))}): ${sentence(entry.summary)}`,
       );

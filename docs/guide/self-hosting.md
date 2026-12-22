@@ -1,224 +1,215 @@
-# Self-hosting
+# Install on your own server
 
-Run Tidy Notebook on your own server with one Compose file. You do not need a
-clone of the repository, a build, or a registry login.
+Run your own copy of Tidy Notebook with Docker. All your notes stay on your
+computer or server.
 
-## Start the server
+## Before you start
 
-You need Docker Engine with Docker Compose 2.24 or later, on Linux `amd64` or
-`arm64`. On macOS and Windows, use Docker Desktop.
+You need a computer or server that stays on, with
+[Docker](https://docs.docker.com/get-started/get-docker/) installed. On a Mac or
+Windows, install Docker Desktop. On Linux, install Docker Engine.
 
-Make a folder, download the Compose file into it, and start the server:
-
-```bash
-mkdir tidynotebook && cd tidynotebook
-curl -fsSLO https://github.com/tidynotebook/tidynotebook/releases/latest/download/compose.yaml
-docker compose up -d
-```
-
-Open `http://localhost:3000`. The setup screen shows.
-
-On the first start, Compose downloads the images, makes the passwords, and
-prepares the database. All data stays in the `data` folder next to
-`compose.yaml`. Run every later command in this folder.
-
-To open the app from another device, make a file named `.env` next to
-`compose.yaml` with this line. Replace the address with the address of your
-server. Then run `docker compose up -d` again.
+To check that Docker is ready, run this command. The version must be 2.24 or
+later.
 
 ```bash
-TIDYNOTEBOOK_ORIGIN=http://192.168.1.20:3000
+docker compose version
 ```
 
-The app answers only the address in `TIDYNOTEBOOK_ORIGIN`. The port is open on
-every network interface of the host. To keep it on this host only, add
-`TIDYNOTEBOOK_BIND_HOST=127.0.0.1`. Use HTTPS before you
-open the server to the internet. See [Set up HTTPS](#set-up-https).
+## Install
 
-If the app does not start, read its log:
+1. **Download and start the app**
 
-```bash
-docker compose logs app
-```
+   These commands make a folder, download one file into it, and start the app.
 
-## Create the first account
+   ```bash
+   mkdir tidynotebook
+   cd tidynotebook
+   curl -fsSLO https://github.com/tidynotebook/tidynotebook/releases/latest/download/compose.yaml
+   docker compose up -d
+   ```
 
-The first account is the administrator. The setup screen asks for a setup
-code, so only a person who can read the server log can create this account.
+   The first start downloads the app, so it can take a few minutes. After the
+   last command ends, the app needs a few more seconds before it answers. Stay in
+   this folder for all the next commands.
 
-1. Find the setup code in the log:
+2. **Choose where you open the app**
+
+   - **On this computer**
+
+     Open `http://localhost:3000`. Go to step 3.
+
+   - **From another computer or a phone**
+
+     Tell the app its address first. Replace `192.168.1.20` with the IP address of
+     your server.
+
+     ```bash
+     echo "TIDYNOTEBOOK_ORIGIN=http://192.168.1.20:3000" >> .env
+     docker compose up -d
+     ```
+
+     Then open that address in your browser. The app now answers only at this
+     address.
+
+3. **Create your account**
+
+   The app asks for a setup code. The code makes sure that only you can create
+   the first account. This command shows it:
 
    ```bash
    docker compose logs app | grep 'setup code'
    ```
 
-2. Open the address of your server. The page says **Create your account**.
-3. Enter your email address, a password of at least 15 characters, and the
-   setup code.
-4. Select **Create account**.
+   Enter your email address, a password of at least 15 characters, and the code.
+   Then select **Create account**.
 
-The server prints the code at each start until the first account exists.
-After that, the code has no use.
+> [!TIP]
+> **Your server is ready.** You are the administrator, and you can write your
+> first note.
 
-To make the account from the terminal instead, run
-`docker compose exec app node server/dist/cli/bootstrap.js --email you@example.com`.
+## What to do next
 
-To invite other people, see [Accounts and invitations](accounts.md).
+- [Use your own domain](domain.md) - Open the app from anywhere, with HTTPS.
+  Offline use and notifications need this.
+- [Back up your notes](backup-and-restore.md) - Do this before you put real notes
+  on the server.
+- [Invite people](accounts.md) - Give your family or team an account.
 
-## Configuration
+## Everyday commands
 
-Put settings in the `.env` file next to `compose.yaml`, one per line. Then run
-`docker compose up -d` to apply them.
+Run these in the `tidynotebook` folder.
 
-| Setting                        | Default                 | What it does                                                                 |
-| ------------------------------ | ----------------------- | ---------------------------------------------------------------------------- |
-| `TIDYNOTEBOOK_ORIGIN`          | `http://localhost:3000` | The address that people open. The app refuses other addresses.               |
-| `TIDYNOTEBOOK_BIND_HOST`       | `0.0.0.0`               | The host address of the port. Use `127.0.0.1` to refuse other devices.       |
-| `TIDYNOTEBOOK_PORT`            | `3000`                  | The port on the host.                                                        |
-| `TIDYNOTEBOOK_DOMAIN`          | `localhost`             | The domain of the HTTPS proxy.                                               |
-| `TIDYNOTEBOOK_TRUSTED_PROXIES` | empty                   | The proxy that the app believes. Set `uniquelocal` with the HTTPS proxy.     |
-| `TIDYNOTEBOOK_SMTP_URL`        | empty                   | The mail server, for example `smtps://user:password@smtp.example.com:465`.   |
-| `TIDYNOTEBOOK_MAIL_FROM`       | empty                   | The sender of each message, for example `Tidy Notebook <notes@example.com>`. |
+| Task             | Command                   |
+| ---------------- | ------------------------- |
+| Stop the app     | `docker compose down`     |
+| Start it again   | `docker compose up -d`    |
+| See its state    | `docker compose ps`       |
+| See what it does | `docker compose logs app` |
 
-An administrator can also set the mail server in the app, with no setting
-here. For mail, sign-up, S3 storage and your own proxy, see
-[Server operations](operations.md). [Configuration](configuration.md) lists
-every setting.
+## Where your data is
 
-`.env` can hold passwords, so make it readable only by you:
-`chmod 600 .env`.
+Your notes, images and passwords are in the `data` folder. They stay there when
+you stop the app. Do not delete this folder.
 
-## The data folder
-
-| Folder          | What it holds                                         |
-| --------------- | ----------------------------------------------------- |
-| `data/postgres` | The database.                                         |
-| `data/storage`  | The images and files of the notes.                    |
-| `data/secrets`  | The passwords, the keys and the setup code.           |
-| `data/caddy`    | The HTTPS certificates, when you use the HTTPS proxy. |
-
-The `init` service makes the missing files in `data/secrets` at each start. It
-never replaces a file that exists. Copy `data/secrets/backup_key` and
-`data/secrets/installation_id` to a safe place away from the server. An
-encrypted backup cannot be restored without them.
-
-Put the `data` folder on an encrypted disk.
-
-## Set up HTTPS
-
-The Compose file has an optional Caddy proxy. It gets a certificate for your
-domain.
-
-1. Point your domain at the server. Make sure that ports 80 and 443 reach it.
-2. Add these lines to `.env`:
-
-   ```bash
-   TIDYNOTEBOOK_DOMAIN=notes.example.com
-   TIDYNOTEBOOK_ORIGIN=https://notes.example.com
-   TIDYNOTEBOOK_TRUSTED_PROXIES=uniquelocal
-   ```
-
-3. Start the proxy with the app:
-
-   ```bash
-   docker compose --profile https up -d
-   ```
-
-Use the same `--profile https` option in every later `up` command. To use your
-own proxy, see [Server operations](operations.md#use-your-own-reverse-proxy).
-
-## Back up and restore
-
-Stop the server, archive the folder, and start the server again:
+Your settings are in the file `.env`, next to `compose.yaml`. You make this file
+when you change your first setting. It can hold passwords, so permit only
+yourself to read it:
 
 ```bash
-docker compose down
-sudo tar -czf ../tidynotebook-$(date +%Y%m%d-%H%M%S).tar.gz .
+chmod 600 .env
+```
+
+<details>
+<summary>What is in the data folder?</summary>
+
+- `data/postgres` holds the database, with the text of your notes.
+- `data/storage` holds images and files.
+- `data/secrets` holds the passwords and keys that the app made at the first
+  start. The app never replaces a file here.
+- `data/caddy` holds the HTTPS certificates, if you
+  [use your own domain](domain.md).
+
+If other people can get to the disk of the server, use an encrypted disk.
+
+</details>
+
+## If something goes wrong
+
+<details>
+<summary>The page does not open</summary>
+
+Wait a few seconds and try again. Then look at the state of the app. It must say
+**healthy**.
+
+```bash
+docker compose ps
+```
+
+If it does not, the log tells you the reason:
+
+```bash
+docker compose logs app
+```
+
+</details>
+
+<details>
+<summary>I see “This deployment does not serve the requested Host”</summary>
+
+The address in your browser is not the address that the app knows. Do step 2
+again, and use the exact address from your browser. For the app,
+`http://localhost:3000` and `http://127.0.0.1:3000` are two different addresses.
+
+If `.env` has more than one line with `TIDYNOTEBOOK_ORIGIN`, keep only the
+correct one.
+
+</details>
+
+<details>
+<summary>Port 3000 is already in use</summary>
+
+Docker says **port is already allocated**. Choose another port, for example 3001:
+
+```bash
+echo "TIDYNOTEBOOK_PORT=3001" >> .env
 docker compose up -d
 ```
 
-Each archive has a new name, so a failed run never replaces an earlier archive.
-The archive holds the passwords. Keep it on encrypted storage, away from the
-server. With S3 storage, the archive does not hold the images in the bucket.
-Use the encrypted backup of [Backup and restore](backup-and-restore.md)
-instead.
+Then open `http://localhost:3001`. If `.env` has a line with
+`TIDYNOTEBOOK_ORIGIN`, change the port in that line too.
 
-To restore, extract the archive into an empty folder on any host, then start
-the server from that folder:
+</details>
+
+<details>
+<summary>The command shows no setup code</summary>
+
+The code shows only until the first account exists. If you have an account, sign
+in. If not, wait a few seconds and run the command again.
+
+</details>
+
+<details>
+<summary>The app does not accept my password</summary>
+
+The password needs at least 15 characters. The app also refuses a password that
+is on a public list of stolen passwords. Choose a new one that you use nowhere
+else.
+
+</details>
+
+<details>
+<summary>I forgot my password</summary>
+
+Set a new one from the server. The command asks for the new password, and signs
+the account out on all devices.
 
 ```bash
-mkdir tidynotebook && cd tidynotebook
-sudo tar -xzpf ../tidynotebook-20260131-020000.tar.gz
+docker compose exec app node server/dist/cli/recover-account.js --email you@example.com
+```
+
+</details>
+
+<details>
+<summary>Can I create the first account from the terminal?</summary>
+
+Yes. You do not need the setup code for this. The command asks for a password.
+
+```bash
+docker compose exec app node server/dist/cli/bootstrap.js --email you@example.com
+```
+
+</details>
+
+<details>
+<summary>Can I make sure that no other device reaches the app?</summary>
+
+Yes. By default, the port is open to your network. This setting permits only the
+server itself:
+
+```bash
+echo "TIDYNOTEBOOK_BIND_HOST=127.0.0.1" >> .env
 docker compose up -d
 ```
 
-For encrypted backups that you can make while the server runs, see
-[Backup and restore](backup-and-restore.md).
-
-## Upgrade
-
-Each release is on the
-[Releases](https://github.com/tidynotebook/tidynotebook/releases) page. Only the
-newest release gets fixes, also for security problems. Upgrade at least once a
-month. To get a message for each release, select **Watch**, then **Custom**,
-then **Releases** on the GitHub page of the repository.
-
-1. Read the release notes. Do the steps in each **Operator changes** section.
-2. Make a backup.
-3. Download the new Compose file and start it:
-
-   ```bash
-   curl -fsSLO https://github.com/tidynotebook/tidynotebook/releases/latest/download/compose.yaml
-   docker compose pull
-   docker compose up -d
-   ```
-
-The app updates the database when it starts. You can skip releases. To go
-back, put the old `compose.yaml` in place and restore the backup that you made
-before the upgrade. An older release cannot open a database that a newer
-release updated.
-
-To pin the image by its digest, see [Releases and images](published-images.md).
-
-## Move a repository checkout to this layout
-
-An installation that runs `docker-compose.yml` from a clone of the repository
-can move to the one-file layout. The data and the passwords stay the same.
-
-1. Make a backup. In the clone, stop the server with `docker compose down`.
-2. Make the new folder and move the three data folders of `.env` into it:
-
-   ```bash
-   mkdir -p ~/tidynotebook/data && cd ~/tidynotebook
-   sudo mv /srv/tidynotebook/postgres data/postgres
-   sudo mv /srv/tidynotebook/storage data/storage
-   sudo cp -a /etc/tidynotebook/secrets data/secrets
-   ```
-
-   Use the values of `TIDYNOTEBOOK_DATABASE_DIR`, `TIDYNOTEBOOK_STORAGE_DIR` and
-   `TIDYNOTEBOOK_SECRETS_DIR` from the old `.env`.
-
-3. Copy the settings that you changed, such as `TIDYNOTEBOOK_ORIGIN`, from the old
-   `.env` to a new `.env` in this folder. Do not copy the folder settings,
-   `TIDYNOTEBOOK_IMAGE` or `COMPOSE_FILE`. For a secret file that an old Compose
-   file mounted, such as `smtp_password`, set its `_FILE` setting to
-   `/secrets/<name>`, for example `TIDYNOTEBOOK_SMTP_PASSWORD_FILE=/secrets/smtp_password`.
-   An installation with `docker/compose.s3.yaml` also needs
-   `TIDYNOTEBOOK_OBJECT_STORE=s3`,
-   `TIDYNOTEBOOK_S3_ACCESS_KEY_ID_FILE=/secrets/s3_access_key_id` and
-   `TIDYNOTEBOOK_S3_SECRET_ACCESS_KEY_FILE=/secrets/s3_secret_access_key`, because
-   that file set them.
-4. Download `compose.yaml` and start the server, as in
-   [Start the server](#start-the-server).
-
-## Turn on MCP
-
-MCP lets a person connect an AI assistant to their account. To turn it on, add
-the public HTTPS address of the app to `.env`, then run `docker compose up -d`:
-
-```bash
-TIDYNOTEBOOK_MCP_ORIGIN=https://notes.example.com
-```
-
-Give people that address followed by `/mcp`. See
-[Connect an AI assistant](mcp.md).
+</details>

@@ -2,22 +2,28 @@
  * API reference pages from the merged OpenAPI document of the client.
  *
  * This module reads data and returns Markdown. It has no endpoint list, no
- * credential matrix, no transport, and no renderer. Reference objects stay in
- * schema code, while links lead to their complete definitions.
+ * credential matrix, no transport, and no renderer. Tables name the fields, the
+ * parameters and the answers in words, and links lead to the definitions. The
+ * complete definition follows each of them as JSON in a closed question.
  */
 import { headingSlug } from '@tidynotebook/markdown';
-import { readGuidePage, type GuideGroup, type GuidePage } from './guide.ts';
+import {
+  apiReferenceFile,
+  readGuidePage,
+  type GuideEntry,
+  type GuidePage,
+} from './guide.ts';
 import { apiDocumentFile } from './links.ts';
 
 type Json = Record<string, unknown>;
 
-/** The generated pages and their navigation group. */
+/** The generated pages, the overview first, and the entries of the others. */
 export type ApiReference = {
   readonly pages: readonly GuidePage[];
-  readonly group: GuideGroup;
+  readonly entries: readonly GuideEntry[];
 };
 
-export { apiContractSource, apiDocumentFile, apiDownload } from './links.ts';
+export { apiDocumentFile, apiDownload } from './links.ts';
 
 const methods = new Set([
   'get',
@@ -98,8 +104,144 @@ function code(value: unknown): string {
   return `${fence}json\n${body}\n${fence}`;
 }
 
+/** The complete definition, closed until a reader opens it. */
+function definition(value: unknown): string {
+  return `<details>\n<summary>Full definition in JSON</summary>\n\n${code(value)}\n\n</details>`;
+}
+
+/** Contract text inside one table cell. */
+function cell(value: unknown): string {
+  return typeof value === 'string'
+    ? value.replace(/\s+/g, ' ').trim().replace(/\\?\|/g, '\\|')
+    : '';
+}
+
+function table(head: readonly string[], rows: readonly string[][]): string {
+  return [head, head.map(() => '---'), ...rows]
+    .map((row) => `| ${row.join(' | ')} |`)
+    .join('\n');
+}
+
+/** A word that starts a sentence or a name of the contents. */
+function capital(value: string): string {
+  return value === 'mcp'
+    ? 'MCP'
+    : `${value[0]?.toUpperCase() ?? ''}${value.slice(1)}`;
+}
+
 const schemasIntroduction =
   'The shapes of the request and response bodies of the API.';
+
+/** The words of a JSON type. */
+const typeNames: Readonly<Record<string, string>> = {
+  string: 'text',
+  integer: 'whole number',
+  number: 'number',
+  boolean: 'true or false',
+  null: 'null',
+  object: 'object',
+  array: 'list',
+};
+
+/** The limits that a caller needs to write a value. */
+function limits(schema: Json): readonly string[] {
+  const words: readonly (readonly [string, (value: string) => string])[] = [
+    ['minLength', (value) => `at least ${value} characters`],
+    ['maxLength', (value) => `at most ${value} characters`],
+    ['minimum', (value) => `${value} or more`],
+    ['maximum', (value) => `${value} or less`],
+    ['minItems', (value) => `at least ${value} items`],
+    ['maxItems', (value) => `at most ${value} items`],
+    ['default', (value) => `default \`${value}\``],
+  ];
+  return words.flatMap(([name, say]) => {
+    const value = schema[name];
+    return typeof value === 'number' ||
+      typeof value === 'boolean' ||
+      (typeof value === 'string' && !value.includes('`'))
+      ? [say(String(value))]
+      : [];
+  });
+}
+
+/** One schema in words, with a link for each named schema. */
+function shapeOf(document: Json, value: unknown, schemas: GuidePage): string {
+  if (!isRecord(value)) return 'any value';
+  const each = (parts: unknown, joint: string): string =>
+    [
+      ...new Set(
+        list(parts, 'schema parts').map((part) =>
+          shapeOf(document, part, schemas),
+        ),
+      ),
+    ].join(joint);
+  if (value.$ref !== undefined)
+    return schemaLinks(document, { $ref: value.$ref }, schemas);
+  if (value.allOf !== undefined) return each(value.allOf, ' and ');
+  const options = value.oneOf ?? value.anyOf;
+  if (options !== undefined) return each(options, ' or ');
+  const choices = value.const === undefined ? value.enum : [value.const];
+  if (choices !== undefined)
+    return list(choices, 'enum')
+      .map((choice) => `\`${String(choice)}\``)
+      .join(' or ');
+  const types = Array.isArray(value.type) ? value.type : [value.type];
+  const name = types
+    .map((type) =>
+      type === 'array' && value.items !== undefined
+        ? `list of ${shapeOf(document, value.items, schemas)}`
+        : value.format === 'date-time' && type === 'string'
+          ? 'date and time'
+          : (typeNames[String(type)] ?? 'any value'),
+    )
+    .join(' or ');
+  return [name, ...limits(value)].join(', ');
+}
+
+/** The fields of one object, or its shape in words. */
+function schemaSections(
+  document: Json,
+  shape: unknown,
+  schemas: GuidePage,
+): readonly string[] {
+  const schema = record(shape, 'schema');
+  const parts =
+    schema.description === undefined ? [] : [cell(schema.description)];
+  const fields = Object.entries(
+    record(schema.properties ?? {}, 'schema properties'),
+  );
+  if (fields.length === 0) {
+    parts.push(`Type: ${shapeOf(document, schema, schemas)}.`);
+    return parts;
+  }
+  const required = new Set(list(schema.required ?? [], 'required fields'));
+  parts.push(
+    table(
+      ['Field', 'Meaning', 'Type'],
+      fields.map(([name, field]) => [
+        `\`${name}\``,
+        isRecord(field) ? cell(field.description) : '',
+        `${shapeOf(document, field, schemas)}${required.has(name) ? '' : ' (optional)'}`,
+      ]),
+    ),
+  );
+  return parts;
+}
+
+/** The bodies of a request or an answer, by their media type. */
+function bodyOf(document: Json, body: Json, schemas: GuidePage): string {
+  const media = Object.entries(record(body.content ?? {}, 'content'));
+  return media
+    .map(([name, raw]) => {
+      const { schema } = record(raw, 'media type');
+      const shape =
+        schema === undefined ? '' : shapeOf(document, schema, schemas);
+      return name === 'application/json'
+        ? shape
+        : `\`${name}\`${shape === '' ? '' : ` ${shape}`}`;
+    })
+    .join(' or ');
+}
 
 function page(
   file: string,
@@ -224,36 +366,47 @@ function operationSections(
     security(operation.security ?? document.security ?? [], overview),
   );
   const params = parameters(document, item, operation);
-  if (params.length > 0) {
-    parts.push('### Parameters');
-    for (const parameter of params) {
-      parts.push(
-        `#### ${label(text(parameter.name, 'parameter name'))}`,
-        code(parameter),
-      );
-      const links = schemaLinks(document, parameter, schemas);
-      if (links !== '') parts.push(`Schemas: ${links}.`);
-    }
-  }
-  if (operation.requestBody !== undefined) {
-    const body = target(document, operation.requestBody);
-    parts.push('### Request body', code(body));
-    const links = schemaLinks(document, body, schemas);
-    if (links !== '') parts.push(`Schemas: ${links}.`);
-  }
-  parts.push('### Responses');
-  for (const [status, raw] of Object.entries(
-    record(operation.responses, `${id} responses`),
-  )) {
-    const response = target(document, raw);
+  if (params.length > 0)
     parts.push(
-      `#### ${label(status)}`,
-      text(response.description, `${id} ${status} description`),
-      code(response),
+      '### Parameters',
+      table(
+        ['Name', 'Meaning', 'Type'],
+        params.map((parameter) => [
+          `\`${text(parameter.name, 'parameter name')}\``,
+          cell(parameter.description),
+          `${shapeOf(document, parameter.schema, schemas)}, in the ${text(parameter.in, 'parameter location')}${parameter.required === true ? '' : ' (optional)'}`,
+        ]),
+      ),
     );
-    const links = schemaLinks(document, response, schemas);
-    if (links !== '') parts.push(`Schemas: ${links}.`);
-  }
+  const body =
+    operation.requestBody === undefined
+      ? undefined
+      : target(document, operation.requestBody);
+  if (body !== undefined)
+    parts.push(
+      '### Request body',
+      ...(body.description === undefined ? [] : [cell(body.description)]),
+      `Send ${bodyOf(document, body, schemas)}.`,
+    );
+  const responses = Object.entries(
+    record(operation.responses, `${id} responses`),
+  ).map(([status, raw]) => [status, target(document, raw)] as const);
+  parts.push(
+    '### Responses',
+    table(
+      ['Status', 'Meaning', 'Body'],
+      responses.map(([status, response]) => [
+        label(status),
+        cell(text(response.description, `${id} ${status} description`)),
+        bodyOf(document, response, schemas),
+      ]),
+    ),
+    definition({
+      ...(params.length === 0 ? {} : { parameters: params }),
+      ...(body === undefined ? {} : { requestBody: body }),
+      responses: Object.fromEntries(responses),
+    }),
+  );
   return parts;
 }
 
@@ -277,20 +430,17 @@ export function apiReference(value: unknown): ApiReference {
   // Links follow the heading ids that the shared parser actually assigned.
   const schemasWithLinks = page('api-schemas.md', 'API schemas', [
     schemasIntroduction,
-    ...schemaEntries.flatMap(([name, shape]) => {
-      const links = schemaLinks(document, shape, schemas);
-      return [
-        `## ${label(name)}`,
-        code(shape),
-        ...(links === '' ? [] : [`Schemas: ${links}.`]),
-      ];
-    }),
+    ...schemaEntries.flatMap(([name, shape]) => [
+      `## ${label(name)}`,
+      ...schemaSections(document, shape, schemas),
+      definition(shape),
+    ]),
   ]);
   const schemeEntries = Object.entries(
     record(components.securitySchemes ?? {}, 'security schemes'),
   );
   const servers = list(document.servers ?? [], 'servers');
-  const overview = page('api-reference.md', 'API reference', [
+  const overview = page(apiReferenceFile, 'API reference', [
     text(record(document.info, 'info').description, 'API description'),
     `[Download OpenAPI JSON](../../${apiDocumentFile}).`,
     ...(servers.length === 0
@@ -300,10 +450,11 @@ export function apiReference(value: unknown): ApiReference {
           ...servers.flatMap((raw) => {
             const server = record(raw, 'server');
             return [
+              `\`${text(server.url, 'server url')}\``,
               ...(server.description === undefined
                 ? []
                 : [text(server.description, 'server description')]),
-              code(server),
+              definition(server),
             ];
           }),
         ]),
@@ -313,10 +464,10 @@ export function apiReference(value: unknown): ApiReference {
       return [
         `### ${label(name)}`,
         text(scheme.description, `${name} description`),
-        code(scheme),
         ...(scheme.type === 'http' && scheme.scheme === 'bearer'
           ? ['```http\nAuthorization: Bearer <key>\n```']
           : []),
+        definition(scheme),
       ];
     }),
   ]);
@@ -354,30 +505,32 @@ export function apiReference(value: unknown): ApiReference {
     overview,
     ...tags.map((tag) => {
       const name = text(tag.name, 'tag name');
-      return page(`api-reference-${headingSlug(name)}.md`, `API ${name}`, [
-        text(tag.description, `${name} description`),
-        ...(byTag.get(name) ?? []),
-      ]);
+      return page(
+        `api-reference-${headingSlug(name)}.md`,
+        `${capital(name)} API`,
+        [
+          text(tag.description, `${name} description`),
+          ...(byTag.get(name) ?? []),
+        ],
+      );
     }),
     schemasWithLinks,
   ];
   if (new Set(pages.map((entry) => entry.file)).size !== pages.length)
     throw new Error('API reference: page names collide.');
-  const group: GuideGroup = {
-    title: 'API reference',
-    pages: pages.map((entry) => ({
-      file: entry.file,
-      title: entry.title,
-      summary: entry.description,
-    })),
-  };
-  const operationsIndex = pages
-    .slice(1, -1)
-    .map((entry) => `- [${label(entry.title)}](${entry.file})`)
-    .join('\n');
+  const entries = pages.slice(1).map((entry) => ({
+    file: entry.file,
+    title: capital(entry.title.replace(/^API | API$/, '')),
+    summary: entry.description,
+  }));
   const completeOverview = readGuidePage(
     overview.file,
-    `${overview.source}\n## Operations\n\n${operationsIndex}\n\n[API schemas](${schemas.file}).\n`,
+    `${overview.source}\n## Operations\n\n${entries
+      .map(
+        (entry) =>
+          `- [${label(entry.title)}](${entry.file}) - ${cell(entry.summary)}`,
+      )
+      .join('\n')}\n`,
   );
-  return { pages: [completeOverview, ...pages.slice(1)], group };
+  return { pages: [completeOverview, ...pages.slice(1)], entries };
 }

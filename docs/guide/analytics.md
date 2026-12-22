@@ -1,101 +1,105 @@
 # Product analytics
 
-The usage events that the server can send to an analytics service, and how to
-turn them on.
-
-Product analytics is off by default. A self-hosted installation sends no usage
-data to anyone. Nothing leaves the server until its operator turns it on.
+See which usage events your server can record, and turn them on. A server that you
+run yourself records and sends nothing by default.
 
 ## What an event holds
 
-An event names an action, such as `task.created`, and a few fixed values.
-An event never holds the text of a note or a task, a title, a file name, an
-email address or a network address. Each property is a fixed choice, true or
-false, or a bounded number. A count of notes or results and a file size are
-sent as a range. The seats of a subscription are sent as an exact number,
-because the bill holds that number.
+An event names one action, such as `task.created`, and a few simple values, such
+as "the task has a date". It never holds the text of a note or a task, a title, a
+file name, an email address or an IP address. A number of notes or the size of a
+file is only a range, such as `2-10`. Only the number of seats of a subscription
+is exact.
 
-Each event has a priority and an owner. The owner is the code that sends the
-event and answers for its meaning: `core`, `web` or `billing`.
+Each event has a priority:
 
-- **P0**: business facts, such as a sign-up or a subscription change.
-- **P1**: core actions and the daily active event.
-- **P2**: secondary features.
-- **P3**: interface detail with a high volume.
+- **P0:** business facts, such as a sign-up.
+- **P1:** the main actions, and one event for each account that is active on a
+  day.
+- **P2:** other features.
+- **P3:** small details that happen often.
 
 ## Turn it on
 
-1. Make a pseudonym key of at least 32 random characters, in the folder of
-   `compose.yaml`:
+The app writes the events to its own log. Run these commands in the
+`tidynotebook` folder.
 
-   ```sh
+1. **Make a key**
+
+   The app uses this key to replace the ID of each account with a code. The events
+   then do not show who did something.
+
+   ```bash
    openssl rand -base64 48 | sudo tee data/secrets/analytics_id_key > /dev/null
    sudo chown 10001:10001 data/secrets/analytics_id_key
    sudo chmod 600 data/secrets/analytics_id_key
    ```
 
-2. Add these lines to `.env`. The `log` sink writes each event to the server
-   log.
+2. **Add these lines to `.env`**
 
-   ```sh
+   ```dotenv
    TIDYNOTEBOOK_ANALYTICS=log
    TIDYNOTEBOOK_ANALYTICS_ID_KEY_FILE=/secrets/analytics_id_key
    ```
 
-3. Optional: set `TIDYNOTEBOOK_ANALYTICS_MIN_PRIORITY` or
-   `TIDYNOTEBOOK_ANALYTICS_DISABLED_EVENTS` to send fewer events.
-4. Run `docker compose up -d`.
+3. **Start the app again**
 
-The `posthog` sink belongs to the hosted service and sends only to PostHog
-Cloud EU. It runs only with `TIDYNOTEBOOK_ANALYTICS_HOSTED=true` and a served
-`TIDYNOTEBOOK_ANALYTICS_HOSTED_ORIGIN`. A self-hosted server that names it does
-not start. `TIDYNOTEBOOK_ANALYTICS_ENVIRONMENT` adds an `environment` property to
-each PostHog event.
+   ```bash
+   docker compose up -d
+   ```
 
-The [configuration reference](configuration.md#product-analytics) describes
-each setting. If you turn analytics on for other people, tell them in your
-privacy notice.
+If other people use your server, tell them in your privacy notice. To record fewer
+events, see [Analytics settings](configuration.md#analytics).
 
-## How the events travel
+The setting `posthog` is only for the hosted service, and sends only to PostHog
+Cloud EU. A server that you run yourself does not start with it.
 
-The browser sends its events only to your server, at `/api/ingest`, never
-to the analytics service. It sends a batch about each ten seconds, and the
-last batch when the page hides. The server checks each event again, turns
-the account id into its pseudonym, and sends the events on.
-`TIDYNOTEBOOK_INGEST_RATE_LIMIT_MAX` limits how many batches one client address
-sends.
+## How a person can stop it
 
-## What a person can stop
+Each person can turn off their own events in **Settings**. The app also sends no
+event when the browser sends Do Not Track or Global Privacy Control.
 
-Each account has a setting that stops all of its events. A browser that
-sends Do Not Track or Global Privacy Control sends no event either. The
-server checks both before it sends an event. For `checkout.opened`, the
-checkout request goes to the billing service, so billing checks both
-headers on that request and does not send the event when either is set.
+<details>
+<summary>How do the events travel?</summary>
+
+The browser sends its events only to your server, at `/api/ingest`. It does this
+about every ten seconds, and when the page closes. The server checks each event
+and each choice of the person again, and replaces the ID of the account.
+`TIDYNOTEBOOK_INGEST_RATE_LIMIT_MAX` limits how often one browser can send.
+
+For `checkout.opened`, the billing service checks Do Not Track and Global Privacy
+Control itself.
+
+</details>
 
 ## Find the events of one account
 
-An event names its account by a pseudonym, never by the account id. The
-pseudonym is the HMAC-SHA256 of `account:` and the account id, with the
-pseudonym key, in base64url. The analytics service shows it as the distinct
-id. To find the events of one account, get its pseudonym inside the
-application container:
+An event shows a code in place of the account. This command shows the code of one
+account. Use the ID of the account.
 
 ```bash
 docker compose exec app node server/dist/cli/analytics-pseudonym.js --account 00000000-0000-4000-8000-000000000000
 ```
 
-The command reads the pseudonym key and does not open the database. It cannot
-turn a pseudonym back into an account. A new pseudonym key gives each account
-a new pseudonym, so events from before a key change have the old one.
+Nobody can turn a code back into an account. If you change the key, each account
+gets a new code, and old events keep the old one.
 
-The server log names the account id itself as `account.id`, and an error
-report names it as the user id. Search them with the account id.
+The usual log and the error reports show the ID of the account itself, as
+`account.id` or as the user ID.
+
+<details>
+<summary>How is the code made?</summary>
+
+It is the HMAC-SHA256 of `account:` and the account ID, with the key, written in
+base64url. PostHog shows it as the distinct ID.
+
+</details>
 
 ## Events
 
-The source `billing` is the hosted billing service. A self-hosted
-installation does not send these events.
+The source `billing` is the billing service of Tidy Notebook cloud. Your own
+server never sends those events. The owner is the part of the code that sends the
+event.
 
 <!-- analytics-events:start -->
 <!-- Made from the catalog. To update it, run

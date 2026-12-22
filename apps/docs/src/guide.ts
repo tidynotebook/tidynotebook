@@ -9,7 +9,7 @@
  *
  * Every function here reads text and answers data. The build reads the files.
  */
-import type { Nodes, Root } from 'mdast';
+import type { List, Nodes, Root } from 'mdast';
 import { headingSlug, parseMarkdown } from '@tidynotebook/markdown';
 
 /** The file name of the index page of the guide. */
@@ -17,6 +17,12 @@ export const indexFile = 'README.md';
 
 /** The folder of the guide, from the root of the repository. */
 export const guideFolder = 'docs/guide';
+
+/** The contract source, which also opens its generated reference. */
+export const apiContractSource = 'packages/api-contract/openapi.yaml';
+
+/** The first page of the generated API reference. */
+export const apiReferenceFile = 'api-reference.md';
 
 /** One page that the index lists. */
 export type GuideEntry = {
@@ -26,6 +32,8 @@ export type GuideEntry = {
   readonly title: string;
   /** The words after the link, which state what the page holds. */
   readonly summary: string;
+  /** The generated pages under this one, which the index does not name. */
+  readonly children?: readonly GuideEntry[];
 };
 
 /** One group of pages of the index, for example "Writing notes". */
@@ -82,12 +90,47 @@ export function slugOf(file: string): string {
   return file.replace(/\.md$/, '');
 }
 
+/** The contract source, which the index links as the API reference. */
+const contractLink = `../../${apiContractSource}`;
+
+/** The page that a link of the index names, or `null` for another address. */
+function linkedFile(url: string): string | null {
+  if (url === contractLink) return apiReferenceFile;
+  return /^[a-z0-9-]+\.md$/.test(url) ? url : null;
+}
+
+/** The pages of one list: a link, then a hyphen, then the summary. */
+function entriesOf(list: List): GuideEntry[] {
+  return list.children.flatMap((item) => {
+    const paragraph = item.children[0];
+    if (paragraph?.type !== 'paragraph') return [];
+    const [link, ...rest] = paragraph.children;
+    const file = link?.type === 'link' ? linkedFile(link.url) : null;
+    if (link === undefined || file === null) return [];
+    const summary = oneLine(rest.map((child) => textOf(child)).join(''))
+      .replace(/^-\s*/, '')
+      .trim();
+    return [{ file, title: oneLine(textOf(link)), summary }];
+  });
+}
+
+/**
+ * Reads the doors of the home page: the list before the first group, which
+ * sends each kind of reader to a first page.
+ */
+export function readGuideDoors(source: string): readonly GuideEntry[] {
+  for (const node of parseMarkdown(source).children) {
+    if (node.type === 'heading' && node.depth === 2) break;
+    if (node.type === 'list') return entriesOf(node);
+  }
+  return [];
+}
+
 /**
  * Reads the groups of the index.
  *
  * A group is a `##` heading, and its pages are the items of the first list
- * under it. An item is a link to a page of the guide, then a hyphen, then the
- * summary. A list item of another shape is not a page.
+ * under it. A list item of another shape is not a page.
  */
 export function readGuideIndex(source: string): readonly GuideGroup[] {
   const tree: Root = parseMarkdown(source);
@@ -100,22 +143,8 @@ export function readGuideIndex(source: string): readonly GuideGroup[] {
       if (current !== null) groups.push(current);
       continue;
     }
-    if (node.type !== 'list' || current === null || current.pages.length > 0)
-      continue;
-    for (const item of node.children) {
-      const paragraph = item.children[0];
-      if (paragraph?.type !== 'paragraph') continue;
-      const [link, ...rest] = paragraph.children;
-      if (link?.type !== 'link' || !/^[a-z0-9-]+\.md$/.test(link.url)) continue;
-      const summary = oneLine(rest.map((child) => textOf(child)).join(''))
-        .replace(/^-\s*/, '')
-        .trim();
-      current.pages.push({
-        file: link.url,
-        title: oneLine(textOf(link)),
-        summary,
-      });
-    }
+    if (node.type === 'list' && current?.pages.length === 0)
+      current.pages.push(...entriesOf(node));
   }
   return groups.filter((group) => group.pages.length > 0);
 }
@@ -136,7 +165,7 @@ export function searchDescription(
   groups: readonly GuideGroup[],
 ): string {
   const summary = groups
-    .flatMap((group) => group.pages)
+    .flatMap(entriesInOrder)
     .find((entry) => entry.file === page.file)?.summary;
   const sentences = [summary ?? '', page.introduction]
     .map((text) => text.trim())
@@ -155,12 +184,33 @@ export function searchDescription(
   return description === '' ? page.description : description;
 }
 
+/** Every page of a group, with the pages under a page after it. */
+export function entriesInOrder(group: GuideGroup): readonly GuideEntry[] {
+  return group.pages.flatMap((page) => [page, ...(page.children ?? [])]);
+}
+
 /** The files of the site in reading order: the index, then each group. */
 export function readingOrder(groups: readonly GuideGroup[]): readonly string[] {
   return [
     indexFile,
-    ...groups.flatMap((group) => group.pages.map((page) => page.file)),
+    ...groups.flatMap((group) =>
+      entriesInOrder(group).map((page) => page.file),
+    ),
   ];
+}
+
+/** The groups with the generated pages under the entry of one page. */
+export function withChildren(
+  groups: readonly GuideGroup[],
+  file: string,
+  children: readonly GuideEntry[],
+): readonly GuideGroup[] {
+  return groups.map((group) => ({
+    ...group,
+    pages: group.pages.map((page) =>
+      page.file === file ? { ...page, children } : page,
+    ),
+  }));
 }
 
 /**
