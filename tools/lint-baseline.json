@@ -611,7 +611,7 @@
       "rule": "complexity",
       "file": "apps/web/src/features/editor/note-loader.tsx",
       "match": "async function `load`",
-      "size": 61
+      "size": 55
     },
     {
       "rule": "complexity",
@@ -622,14 +622,8 @@
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/editor/note-loader.tsx",
-      "match": "function",
-      "size": 155
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/editor/note-loader.tsx",
       "match": "function `NoteEditorLoader`",
-      "size": 504
+      "size": 497
     },
     {
       "rule": "exhaustive-deps",
@@ -1123,7 +1117,7 @@
       "rule": "complexity",
       "file": "packages/storage-browser/src/local-store/versions.ts",
       "match": "async function",
-      "size": 49
+      "size": 47
     },
     {
       "rule": "max-lines-per-function",
@@ -1147,7 +1141,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/versions.ts",
       "match": "function `createVersionsSlice`",
-      "size": 457
+      "size": 455
     },
     {
       "rule": "max-lines-per-function",

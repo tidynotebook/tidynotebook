@@ -51,7 +51,8 @@ export function useNoteSession(
   const rootRef = useRef<HTMLDivElement | null>(null);
   const screen = useScreenNote(opened.document, opened.text);
   const publish = useNoteSavePublisher();
-  const guardReload = useUnsafeReloadGuard();
+  const leavePage = useRef((): void => {});
+  const guardReload = useUnsafeReloadGuard(leavePage);
   const [accepted] = useState(() =>
     createFactStore(opened.accepted, Object.is),
   );
@@ -83,6 +84,9 @@ export function useNoteSession(
       },
     }),
   );
+  leavePage.current = () => {
+    session.leavePage(true);
+  };
   useLayoutEffect(() => session.facts.mount(), [session]);
   return { session, screen, accepted, rootRef };
 }
@@ -131,13 +135,16 @@ export function useNoteSaving(
   // A hidden tab runs no frame, so everything is written before the leave.
   useEffect(() => {
     const onVisibility = (): void => {
-      if (document.visibilityState === 'hidden') session.flush();
+      if (document.visibilityState === 'hidden') session.leavePage(false);
+    };
+    const onPageHide = (): void => {
+      session.leavePage(true);
     };
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', session.flush);
+    window.addEventListener('pagehide', onPageHide);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', session.flush);
+      window.removeEventListener('pagehide', onPageHide);
     };
   }, [session]);
 

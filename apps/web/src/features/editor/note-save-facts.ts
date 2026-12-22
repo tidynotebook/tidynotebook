@@ -37,10 +37,14 @@ export type NoteSaveFacts = {
   readonly written: (sequence: number) => void;
   /** Records the sequence that this editor put in a checkpoint. */
   readonly checkpointTaken: (sequence: number) => void;
-  /** Starts one recovery checkpoint; failed attempts wait for the next poll. */
+  /**
+   * Starts one version of the work that the opened note held and no version
+   * holds. A failed attempt waits for the next poll.
+   */
   readonly recoverDraft: (
     snapshot: FileSaveSnapshot,
     checkpoint: () => Promise<boolean>,
+    stillUnversioned: () => Promise<boolean>,
   ) => void;
   /** Lets the next status poll retry a failed recovery checkpoint. */
   readonly retryRecoveredDraft: () => void;
@@ -55,7 +59,10 @@ export type NoteSaveFacts = {
 /** Where the facts of the open note go. */
 export type NoteSaveFactsPorts = {
   readonly note: Pick<OpenNote, 'sequence'>;
-  readonly source: () => Pick<NoteSource, 'openedSequence' | 'openedDraft'>;
+  readonly source: () => Pick<
+    NoteSource,
+    'openedSequence' | 'openedDraft' | 'openedUnversioned'
+  > & { readonly readOnly: boolean };
   readonly showState: (state: SaveState) => void;
   readonly publish: (report: NoteSaveReport) => void;
   readonly guardReload: (blocked: boolean) => void;
@@ -81,15 +88,22 @@ export function createNoteSaveFacts({
   let reads = 0;
   let recovery: { failed: boolean } | null = null;
   let mounted = false;
+  // Work of the opened document that no version holds. A version freezes the
+  // whole document, so the first one of this editor ends it.
+  let unversioned = source().openedUnversioned;
+  // A reader can create no version, so nothing of the note waits for one.
+  const versionOwed = (): boolean => unversioned && !source().readOnly;
 
   const unwritten = (): boolean => sequence.current !== writtenSequence;
 
   const show = (): void => {
     const error = storageError.get();
     const state = resolveSaveState({
+      unwritten: unwritten(),
       queueState: snapshot?.queueState ?? null,
       storageError: error,
-      hasUncheckpointedDraft: snapshot?.hasUncheckpointedDraft ?? true,
+      hasUncheckpointedDraft:
+        versionOwed() || (snapshot?.hasUncheckpointedDraft ?? true),
       acceptedHeadRevisionId: snapshot?.acceptedHeadRevisionId ?? null,
       localHeadRevisionId: snapshot?.localHeadRevisionId ?? null,
     });
@@ -153,15 +167,15 @@ export function createNoteSaveFacts({
     },
     checkpointTaken: (taken) => {
       checkpointedSequence = Math.max(checkpointedSequence, taken);
+      unversioned = false;
     },
-    recoverDraft: (found, checkpoint) => {
+    recoverDraft: (found, checkpoint, stillUnversioned) => {
       const { openedDraft, openedSequence } = source();
       if (
-        !openedDraft ||
         !mounted ||
         recovery !== null ||
         found.deleted ||
-        !found.hasUncheckpointedDraft ||
+        !(versionOwed() || (openedDraft && found.hasUncheckpointedDraft)) ||
         sequence.current !== openedSequence
       )
         return;
@@ -171,7 +185,20 @@ export function createNoteSaveFacts({
         if (recovery === claim) claim.failed = true;
       };
       void Promise.resolve()
-        .then(() => (recovery === claim ? checkpoint() : false))
+        .then(async () => {
+          // An editor that closed just before this one can write the version
+          // of its last keys after this one read the note.
+          if (
+            !found.hasUncheckpointedDraft &&
+            unversioned &&
+            !(await stillUnversioned())
+          ) {
+            unversioned = false;
+            show();
+            return true;
+          }
+          return recovery === claim ? checkpoint() : false;
+        })
         .then((succeeded) => {
           if (!succeeded) failed();
         }, failed);

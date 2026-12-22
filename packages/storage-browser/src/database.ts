@@ -39,6 +39,7 @@ import type {
   TaskCompletion,
   FrozenTaskItem,
 } from '@tidynotebook/core';
+import { followTransactions } from './live-transactions.ts';
 
 /**
  * The stored form of one working copy.
@@ -194,6 +195,13 @@ export type DocumentRow = {
    * knows nothing more.
    */
   readonly acknowledgedVector?: Uint8Array | null;
+  /**
+   * Whether `bytes` holds work of an editor of this device that was folded in
+   * with no version. The updates that still wait say the same of themselves.
+   * Accepted work and live work of another device never set it, so it does
+   * not say that the document differs from the head. A version clears it.
+   */
+  readonly unversioned?: boolean | undefined;
 };
 
 /**
@@ -616,6 +624,8 @@ export const defaultDatabaseName = 'notesapp';
 export type LocalDatabase = {
   readonly db: Dexie;
   readonly tables: Tables;
+  /** Aborts every transaction of this connection that runs. */
+  readonly abortAll: () => void;
 };
 
 /**
@@ -639,6 +649,7 @@ export function createDatabase(
   if (backend?.IDBKeyRange !== undefined)
     options.IDBKeyRange = backend.IDBKeyRange;
   const db = new Dexie(name, options);
+  const abortAll = followTransactions(db);
   for (const entry of schemaVersions)
     db.version(entry.version).stores(entry.stores);
   const tables: Tables = {
@@ -697,7 +708,7 @@ export function createDatabase(
     ),
     reviews: db.table<ReviewRow, [string, string, string, string]>('reviews'),
   };
-  return { db, tables };
+  return { db, tables, abortAll };
 }
 
 /** The lowest and the highest key of one partition, for a range query. */

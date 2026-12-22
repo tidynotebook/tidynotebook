@@ -30,11 +30,20 @@ export type ReloadGuard = {
   readonly close: () => void;
 };
 
-/** Builds the reload guard of one screen on `target`. */
-export function createReloadGuard(target: GuardTarget): ReloadGuard {
+/**
+ * Builds the reload guard of one screen on `target`.
+ *
+ * `leaving` runs first in a blocked reload. WebKit completes a write that
+ * starts there, and drops one that starts in `pagehide`.
+ */
+export function createReloadGuard(
+  target: GuardTarget,
+  leaving: () => void,
+): ReloadGuard {
   let open = false;
   let listening = false;
   const onBeforeUnload = (event: BeforeUnloadEvent): void => {
+    leaving();
     event.preventDefault();
   };
   const listen = (blocked: boolean): void => {

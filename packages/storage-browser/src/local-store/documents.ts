@@ -188,6 +188,47 @@ export function foldDocumentRow(
 }
 
 /**
+ * Whether a document holds work of an editor of this device that no version
+ * holds. `updates` are the updates of the note that wait.
+ */
+export function holdsUnversionedWork(
+  row: DocumentRow | null,
+  updates: readonly DocumentUpdateRow[],
+): boolean {
+  const epoch = generationOf(row);
+  return (
+    row?.unversioned === true ||
+    updates.some((update) => update.epoch === epoch)
+  );
+}
+
+/** The notes of one partition whose document holds such work. */
+export async function notesWithUnversionedWork(
+  tables: Tables,
+  serverOrigin: string,
+  accountId: string,
+  workspaceId: string,
+): Promise<string[]> {
+  const range = partitionRange(serverOrigin, accountId, workspaceId);
+  const updates = (
+    await tables.documentUpdates
+      .where('[serverOrigin+accountId+workspaceId+fileId]')
+      .between(range.lower, range.upper, true, true)
+      .toArray()
+  ).map(validateDocumentUpdate);
+  const fileIds: string[] = [];
+  await tables.documents
+    .where('[serverOrigin+accountId+workspaceId+fileId]')
+    .between(range.lower, range.upper, true, true)
+    .each((stored) => {
+      const row = validateDocument(stored);
+      const own = updates.filter((update) => update.fileId === row.fileId);
+      if (holdsUnversionedWork(row, own)) fileIds.push(row.fileId);
+    });
+  return fileIds;
+}
+
+/**
  * Writes the document of one note and folds its pending updates into it.
  *
  * An update of the generation of the row joins it, so no key of an open
@@ -195,19 +236,20 @@ export function foldDocumentRow(
  * checkpoint and a merge all keep the work that waits. An update of another
  * generation cannot join and goes (record 0084), and so does an update that
  * the document cannot take (record 0181). Every update of the note is
- * removed, so the next read decodes nothing twice.
+ * removed, so the next read decodes nothing twice. The row then remembers that
+ * it holds work of this device, unless the write belongs to a version.
  */
 export async function writeDocumentRow(
   tables: Tables,
   row: DocumentRow,
+  versioned = false,
 ): Promise<DocumentRow> {
   const pending = await pendingDocumentUpdates(tables, row);
+  const joining = pending.filter((update) => update.epoch === row.epoch);
   const written: DocumentRow = {
     ...row,
-    bytes: foldUpdates(
-      row.bytes,
-      pending.filter((update) => update.epoch === row.epoch),
-    ),
+    bytes: foldUpdates(row.bytes, joining),
+    unversioned: !versioned && holdsUnversionedWork(row, joining),
   };
   await tables.documents.put(written);
   if (pending.length > 0)
@@ -216,6 +258,14 @@ export async function writeDocumentRow(
       .equals([row.serverOrigin, row.accountId, row.workspaceId, row.fileId])
       .delete();
   return written;
+}
+
+/** Writes the document that a version froze, if the version has one. */
+export async function writeVersionedRow(
+  tables: Tables,
+  row: DocumentRow | null,
+): Promise<void> {
+  if (row !== null) await writeDocumentRow(tables, row, true);
 }
 
 export function snapshotDocumentVector(document: Uint8Array): Uint8Array {
@@ -288,6 +338,7 @@ export async function writeSnapshotDocuments(
         bytes = joined.value.document;
       }
       const pending = pendingByFile.get(row.fileId) ?? [];
+      const joining = pending.filter((update) => update.epoch === row.epoch);
       for (const { updateId } of pending)
         keysToDelete.push([
           serverOrigin,
@@ -299,10 +350,9 @@ export async function writeSnapshotDocuments(
       return keepAcknowledged(
         {
           ...row,
-          bytes: foldUpdates(
-            bytes,
-            pending.filter((update) => update.epoch === row.epoch),
-          ),
+          bytes: foldUpdates(bytes, joining),
+          unversioned:
+            joining.length > 0 || sameGeneration?.unversioned === true,
         },
         sameGeneration?.acknowledgedVector,
       );
@@ -653,6 +703,7 @@ export async function applyServerWork(
         joined?.appliedVector ?? documentStateVector(empty),
         work.update,
       ),
+      unversioned: joined?.unversioned,
     },
     joined?.acknowledgedVector,
   );

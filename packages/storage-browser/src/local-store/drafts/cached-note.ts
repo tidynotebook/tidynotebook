@@ -15,6 +15,7 @@ import {
 } from '../../migrations.ts';
 import {
   foldDocumentRow,
+  holdsUnversionedWork,
   pendingDocumentUpdates,
   readStoredDocumentRow,
 } from '../documents.ts';
@@ -26,7 +27,7 @@ import {
 } from '../shared.ts';
 
 /** One cached note before the document of its read joins it. */
-type CachedText = Omit<LocalCachedNote, 'document'>;
+type CachedText = Omit<LocalCachedNote, 'document' | 'unversioned'>;
 
 /**
  * One note as it reads with no draft applied.
@@ -320,7 +321,15 @@ export async function readCachedNote(
   const document: NoteDocument | null =
     row === null ? null : { bytes: row.bytes, epoch: row.epoch };
   const withDocument = (note: CachedText | null): LocalCachedNote | null =>
-    note === null ? null : { ...note, document };
+    note === null
+      ? null
+      : {
+          ...note,
+          document,
+          unversioned:
+            !note.deleted &&
+            holdsUnversionedWork(snapshot.row, snapshot.updates),
+        };
   // The editor appends each key to the document at once, and a draft
   // follows only after a pause. A note that no draft leads therefore
   // reads as the text of its document, which can hold keys that no draft

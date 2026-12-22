@@ -51,6 +51,8 @@ export type NoteEditorProps = {
    * work never enters a document of another one (record 0181).
    */
   readonly initialDocument?: NoteDocument | null | undefined;
+  /** The document holds work that no version of this device holds. */
+  readonly initiallyUnversioned?: boolean | undefined;
   readonly initialPath: string;
   readonly initialWorkingCopyId?: string | undefined;
   readonly initialSequence?: number | undefined;
@@ -103,6 +105,9 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
       workingCopyId,
       openedSequence: props.initialSequence ?? 0,
       openedDraft: initialWorkingCopyId !== undefined,
+      openedStored:
+        document !== null && props.initiallyUnversioned !== undefined,
+      openedUnversioned: props.initiallyUnversioned ?? false,
       readOnly,
       notesInUse: () => filesRef.current.namesInUse,
       onQueued: props.onQueued,

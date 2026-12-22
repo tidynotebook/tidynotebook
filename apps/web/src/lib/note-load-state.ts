@@ -60,6 +60,11 @@ export type NoteLoadStatus =
        * 0181).
        */
       readonly document?: NoteDocument | null | undefined;
+      /**
+       * Whether the document holds work that no version holds. Absent when
+       * the document did not come from this device.
+       */
+      readonly unversioned?: boolean | undefined;
     };
 
 /** A loader result and the note that owns it. */

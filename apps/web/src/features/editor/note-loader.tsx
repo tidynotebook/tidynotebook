@@ -37,8 +37,16 @@ import {
   type ReactNode,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { getFile, listDeletedFiles } from '@tidynotebook/api-client';
-import type { LocalFileSummary, LocalStore } from '@tidynotebook/sync';
+import {
+  getFile,
+  listDeletedFiles,
+  type FileRevision,
+} from '@tidynotebook/api-client';
+import type {
+  LocalCachedNote,
+  LocalFileSummary,
+  LocalStore,
+} from '@tidynotebook/sync';
 import type { LinkTarget } from '@tidynotebook/editor';
 import {
   classifyUrl,
@@ -107,6 +115,29 @@ function bytesOfBase64(value: string): Uint8Array {
   for (let index = 0; index < binary.length; index += 1)
     bytes[index] = binary.charCodeAt(index);
   return bytes;
+}
+
+/**
+ * The document that a server read opens. A document of this device wins, and
+ * its generation goes with it, so the editor names the one that it opened from
+ * in each write (record 0181).
+ */
+function openedDocument(
+  kept: LocalCachedNote | null,
+  head: Pick<FileRevision, 'document' | 'epoch'> | null,
+): Pick<
+  Extract<NoteLoadStatus, { kind: 'ready' }>,
+  'document' | 'unversioned'
+> {
+  if (kept !== null)
+    return { document: kept.document, unversioned: kept.unversioned };
+  const served = head?.document ?? null;
+  return {
+    document:
+      served === null
+        ? null
+        : { bytes: bytesOfBase64(served), epoch: head?.epoch ?? 1 },
+  };
 }
 
 /**
@@ -390,12 +421,9 @@ export function NoteEditorLoader({
               .readCachedNote(accountId, workspaceId, fileId)
               .catch(() => null);
       if (stale()) return;
-      const servedDocument = head?.document ?? null;
       const paired =
         kept !== null && !kept.deleted && kept.document !== null ? kept : null;
       const recovery = noteRecoveryFor(kept);
-      // The generation goes with the document, so the editor names the one
-      // that it opened from in each write (record 0181).
       setStatus({
         kind: 'ready',
         path: result.data.path,
@@ -406,14 +434,7 @@ export function NoteEditorLoader({
         acceptedRevisionId: result.data.headRevisionId,
         sequence: kept?.sequence ?? 0,
         ...(recovery === null ? {} : { recovery }),
-        document:
-          paired?.document ??
-          (servedDocument === null
-            ? null
-            : {
-                bytes: bytesOfBase64(servedDocument),
-                epoch: head?.epoch ?? 1,
-              }),
+        ...openedDocument(paired, head ?? null),
       });
     }
     void load().finally(release);
@@ -607,6 +628,7 @@ export function NoteEditorLoader({
       initialText={status.text}
       readOnly={role === 'viewer'}
       initialDocument={status.document ?? null}
+      initiallyUnversioned={status.unversioned}
       initialPath={status.path}
       initialWorkingCopyId={status.workingCopyId}
       initialSequence={status.sequence}

@@ -155,6 +155,7 @@ await test('recovery choices require a stale draft and its readable accepted rev
     acceptedPath: 'Note.md',
     acceptedRevisionId: 'new-head',
     document: null,
+    unversioned: false,
   };
   assert.deepEqual(noteRecoveryFor(draft), {
     workingCopyId: 'copy',

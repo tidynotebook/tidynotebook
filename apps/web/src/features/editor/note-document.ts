@@ -59,6 +59,9 @@ export function createNoteDocument({
   // own (see `startWork` in `@tidynotebook/editor`).
   let started: Promise<void> = Promise.resolve();
   let released = false;
+  // A write at the end of the page cannot check that this device holds the
+  // document of the note, so the editor knows it from its own start.
+  let stored = source().openedStored;
 
   const merge = async (bytes: Uint8Array): Promise<void> => {
     const { store, accountId, workspaceId, fileId } = source();
@@ -92,9 +95,9 @@ export function createNoteDocument({
       };
     },
     started: () => started,
-    append: (bytes) => {
+    append: async (bytes) => {
       const { store, accountId, workspaceId, fileId, workingCopyId } = source();
-      return store.appendNoteWork(
+      await store.appendNoteWork(
         accountId,
         workspaceId,
         fileId,
@@ -102,7 +105,21 @@ export function createNoteDocument({
         bytes,
         workingCopyId,
       );
+      stored = true;
     },
+    keep: (works, ends) => {
+      const { store, accountId, workspaceId, fileId, workingCopyId } = source();
+      return store.keepNoteWork(
+        accountId,
+        workspaceId,
+        fileId,
+        note.epoch,
+        works,
+        workingCopyId,
+        ends,
+      );
+    },
+    stored: () => stored,
     merge,
     saveDraft: (draft) => source().store.saveDraft(draft),
     checkpoint: (draft) =>
@@ -125,11 +142,16 @@ export function createNoteDocument({
       const { note: bound, release } = screen.holdNote();
       released = false;
       if (bound.startWork !== null)
-        started = merge(bound.startWork).catch(() => {
-          // A note that the server holds and whose document this device lacks
-          // refuses the work (record 0084). The working copy keeps the text,
-          // and the draft write reports a failed store.
-        });
+        started = merge(bound.startWork).then(
+          () => {
+            stored = true;
+          },
+          () => {
+            // A note that the server holds and whose document this device
+            // lacks refuses the work (record 0084). The working copy keeps the
+            // text, and the draft write reports a failed store.
+          },
+        );
       const stopListening = bound.onLocalWork(work.changed);
       return () => {
         stopListening();

@@ -35,6 +35,7 @@ const cachedNote: LocalCachedNote = {
   acceptedPath: 'Folder/Note one.md',
   acceptedRevisionId: 'revision-one',
   document: null,
+  unversioned: false,
 };
 
 const saveSnapshot: FileSaveSnapshot = {
@@ -85,6 +86,7 @@ await test('a note with its document opens from the device', async () => {
     workingCopyId: 'copy-one',
     sequence: 3,
     document: { bytes, epoch: 2 },
+    unversioned: false,
   });
 });
 
