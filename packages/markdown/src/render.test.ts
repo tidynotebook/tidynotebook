@@ -59,6 +59,21 @@ await test('the URL policy applies to an autolink and a GFM literal', async () =
   assert.ok(html.includes('<a href="mailto:a@example.com"'));
 });
 
+await test('an address in the label of a link opens the target of the link', async () => {
+  const link = (label: string): string =>
+    `<p><a href="https://b.example" rel="noopener noreferrer">${label}</a></p>`;
+  assert.equal(
+    await renderMarkdown('[<https://a.example>](https://b.example)'),
+    link('https://a.example'),
+  );
+  assert.equal(
+    await renderMarkdown(
+      '[a **<b@a.example>** <kbd>c</kbd>][d]\n\n[d]: https://b.example',
+    ),
+    link('a <strong>b@a.example</strong> <kbd>c</kbd>'),
+  );
+});
+
 await test('an image keeps its title and normalizes its identifier', async () => {
   const html = await renderMarkdown(
     `![alt](/attachments/${attachmentIdA.toUpperCase()} "a title")\n`,
