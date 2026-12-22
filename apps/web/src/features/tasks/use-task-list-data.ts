@@ -1,0 +1,80 @@
+import { useLayoutEffect } from 'react';
+import { useLocation, useParams, useSearchParams } from 'react-router';
+import { useNow } from '../../shell/now.ts';
+import type { CompletionHistory } from './completed.ts';
+import type { CompletionFeedback } from './completion-feedback.ts';
+import type { taskLists } from './lists.ts';
+import { useTaskScope } from './scope.ts';
+import { knownTaskRecords, taskListRows } from './task-list-rows.ts';
+import { useTaskDirectory } from './task-directory.ts';
+import { useTaskListSort } from './use-list-sort.ts';
+import { useOpenTask } from './use-open-task.ts';
+import type { useTasks } from './use-tasks.ts';
+
+export type TaskListInput = {
+  workspaceId: string;
+  list: (typeof taskLists)[number];
+  feedback: CompletionFeedback;
+  view: ReturnType<typeof useTasks>;
+  /** The older completions, for the completed list only. */
+  history?: CompletionHistory | undefined;
+};
+
+/** What the page of a list reads: its rows and the task that is open. */
+export function useTaskListData({
+  workspaceId,
+  list,
+  feedback,
+  view,
+  history,
+}: TaskListInput) {
+  const now = useNow();
+  const [query] = useSearchParams();
+  const { key: navigation } = useLocation();
+  const requestedTask = useParams().taskId ?? query.get('task');
+  const accountId = view.account?.accountId ?? '';
+  const sort = useTaskListSort(list.id);
+  const scope = useTaskScope(workspaceId, list.id, view);
+  const known = knownTaskRecords(
+    scope.tasks,
+    view.completions,
+    history?.items ?? [],
+  );
+  useLayoutEffect(() => {
+    feedback.observe(known.tasks, scope.unapplied);
+  });
+  const open = useOpenTask({
+    workspaceId,
+    requestedTask,
+    fromNotification: query.get('notification') === '1',
+    navigation,
+    accountId,
+    knownTasks: known.tasks,
+    attempts: feedback.attempts,
+    member: !!view.role,
+    reading: view.reading,
+  });
+  const shown = taskListRows({
+    list: list.id,
+    known,
+    attempts: feedback.attempts,
+    account: accountId,
+    now,
+    zone: view.zone,
+    zoneOf: view.zoneOf,
+    sort: sort.sort,
+  });
+
+  return {
+    now,
+    navigation,
+    requestedTask,
+    accountId,
+    sort,
+    scope,
+    directory: useTaskDirectory(),
+    known,
+    open,
+    ...shown,
+  };
+}

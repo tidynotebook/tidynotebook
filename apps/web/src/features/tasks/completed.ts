@@ -7,6 +7,7 @@ import {
 } from 'react';
 import type { Task, TaskCompletion } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
+import { OlderCompletions } from './older-completions.tsx';
 
 type Item = { task: Task; completion: TaskCompletion };
 
@@ -120,7 +121,11 @@ export function CompletedTaskHistory({
   loading: boolean;
   /** The first sync runs, so the device holds no completion yet. */
   unsynced: boolean;
-  children: (history: CompletionHistory) => ReactNode;
+  /** Gets the control for more with the history, so one chunk holds both. */
+  children: (
+    history: CompletionHistory,
+    Older: typeof OlderCompletions,
+  ) => ReactNode;
 }) {
   const history = useOlderCompletions(
     store,
@@ -136,5 +141,5 @@ export function CompletedTaskHistory({
   useEffect(() => {
     if (showFirst) more();
   }, [showFirst]);
-  return children(history);
+  return children(history, OlderCompletions);
 }
