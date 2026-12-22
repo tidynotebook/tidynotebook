@@ -43,7 +43,6 @@ export {
   engineInterval,
   maxSubscribedWorkspaces,
   noticeRecoveryMs,
-  offerRetryDelay,
   offerRetryMs,
   unansweredRetryMs,
   type NoticeState,
@@ -140,6 +139,23 @@ function singleTimer(schedule: Schedule) {
   };
 }
 
+/** The wait before each new question whether the server offers the stream. */
+export function createOfferRetry(schedule: Schedule, random: () => number) {
+  const timer = singleTimer(schedule);
+  let asked = 0;
+  return {
+    asked: () => asked,
+    start: (longestMs: number, ask: () => void) => {
+      timer.start(offerRetryDelay(asked, longestMs, random), ask);
+      asked += 1;
+    },
+    answered: () => {
+      asked = 0;
+    },
+    stop: timer.stop,
+  };
+}
+
 /** The accepted set of a stream, and what the stream is to the engines. */
 function createAcceptedSet(schedule: Schedule) {
   const listeners = new Set<(healthy: boolean) => void>();
@@ -194,12 +210,11 @@ export function createNoticeCoordinator(
   let generation = 0;
   const accepted = createAcceptedSet(ports.schedule);
   let end: StreamEnd | null = null;
-  const retry = singleTimer(ports.schedule);
   // The wake that a closed stream asked for.
   const closeWake = singleTimer(ports.schedule);
   const random = ports.random ?? Math.random;
+  const retry = createOfferRetry(ports.schedule, random);
   let checking = false;
-  let asked = 0;
   let stopLease: (() => void) | null = null;
   const canConnect = (): boolean => ports.keeper?.held() ?? true;
 
@@ -249,7 +264,7 @@ export function createNoticeCoordinator(
     }
     if (message.kind === 'subscribed') {
       if (message.generation !== generation) return;
-      asked = 0;
+      retry.answered();
       accepted.accept(generation);
       ports.wakeAll();
       return;
@@ -297,10 +312,7 @@ export function createNoticeCoordinator(
 
   /** Asks again after a while whether the stream is offered. */
   const later = (longestMs: number): void => {
-    retry.start(offerRetryDelay(asked, longestMs, random), () => {
-      void connect();
-    });
-    asked += 1;
+    retry.start(longestMs, () => void connect());
   };
 
   const connect = async (): Promise<void> => {

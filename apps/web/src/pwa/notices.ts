@@ -20,10 +20,10 @@ import {
 import {
   createInterestTable,
   createLeaseKeeper,
+  createOfferRetry,
   engineInterval,
   interestHeartbeatMs,
   maxSubscribedWorkspaces,
-  offerRetryDelay,
   subscriptionSet,
   unansweredRetryMs,
   type LeaseGate,
@@ -205,9 +205,8 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
 
   let coordinator: NoticeCoordinator | undefined;
   let loading = false;
-  let failedLoads = 0;
+  const loadRetry = createOfferRetry(deps.schedule, deps.random);
   let wantsStream = false;
-  let cancelStreamRetry: (() => void) | undefined;
   const startStream = (): void => {
     wantsStream = true;
     if (coordinator !== undefined) {
@@ -227,18 +226,14 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       () => {
         loading = false;
         if (!wantsStream) return;
-        if (failedLoads === 0) deps.streamLoadFailed();
-        cancelStreamRetry = deps.schedule(
-          offerRetryDelay(failedLoads, unansweredRetryMs, deps.random),
-          startStream,
-        );
-        failedLoads += 1;
+        if (loadRetry.asked() === 0) deps.streamLoadFailed();
+        loadRetry.start(unansweredRetryMs, startStream);
       },
     );
   };
   const stopStream = (): void => {
     wantsStream = false;
-    cancelStreamRetry?.();
+    loadRetry.stop();
     coordinator?.stop();
   };
 
