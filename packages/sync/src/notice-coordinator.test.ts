@@ -10,6 +10,7 @@ import {
   closeWakeSpreadMs,
   createNoticeCoordinator,
   engineInterval,
+  noticeRecoveryMs,
   offerRetryMs,
   type NoticeHandlers,
 } from './notice-coordinator.ts';
@@ -255,6 +256,33 @@ await test('a stream that closes wakes every engine for the poll', async () => {
   harness.coordinator.stop();
 });
 
+await test('the engines read more often only while a lost stream comes back', async () => {
+  const harness = new Harness();
+  const { coordinator } = harness;
+  const interval = (): number =>
+    engineInterval(coordinator.state(), 15_000, () => 1);
+  assert.equal(interval(), 15_000);
+  await harness.accepted([first]);
+  harness.handlers?.onClose();
+  assert.equal(interval(), 6_000);
+  // A failed try of the transport closes again and does not start over.
+  await harness.advance(noticeRecoveryMs - 1);
+  harness.handlers?.onClose();
+  assert.equal(interval(), 6_000);
+  await harness.advance(1);
+  assert.equal(interval(), 15_000);
+
+  harness.handlers?.onOpen();
+  harness.receive({ kind: 'ready', accountId: account });
+  harness.receive({ kind: 'subscribed', generation: 2 });
+  assert.equal(coordinator.state(), 'healthy');
+  harness.receive({ kind: 'stop', reason: 'draining' });
+  assert.equal(coordinator.state(), 'recovering');
+  harness.receive({ kind: 'stop', reason: 'session_ended' });
+  assert.equal(coordinator.state(), 'absent');
+  coordinator.stop();
+});
+
 await test('the wake of a closed stream waits a random part of its spread', async () => {
   // Record 0176. A server restart closes the stream of every device at one
   // time, and a wake at once made every device read at that moment.
@@ -340,15 +368,15 @@ await test('health changes are heard, and a stop closes everything', async () =>
 
 await test('an engine reads less often only while a set is accepted', () => {
   assert.equal(
-    engineInterval(false, 15_000, () => 0.5),
+    engineInterval('absent', 15_000, () => 0.5),
     15_000,
   );
   assert.equal(
-    engineInterval(true, 15_000, () => 0),
+    engineInterval('healthy', 15_000, () => 0),
     240_000,
   );
   assert.equal(
-    engineInterval(true, 15_000, () => 1),
+    engineInterval('healthy', 15_000, () => 1),
     360_000,
   );
 });

@@ -320,7 +320,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     },
     interval: () =>
       engineInterval(
-        coordinator?.healthy() === true,
+        coordinator?.state() ?? 'absent',
         pollIntervalMs,
         deps.random,
       ),

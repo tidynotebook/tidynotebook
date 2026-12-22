@@ -1267,7 +1267,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/notice-coordinator.ts",
       "match": "function `createNoticeCoordinator`",
-      "size": 196
+      "size": 179
     },
     {
       "rule": "max-lines-per-function",
