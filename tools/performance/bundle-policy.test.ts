@@ -7,12 +7,13 @@ import {
   firstScreenGzipBytes,
   withinFirstScreenBudget,
 } from './bundle-policy.ts';
-await test('the budget keeps 561 bytes of room over the normalized main build', () => {
-  // Main measured 304591 bytes once the hash names were one constant.
-  assert.equal(firstScreenBudgetBytes, 305_152);
-  assert.equal(firstScreenBudgetBytes - 304_591, 561);
-  assert.ok(firstScreenBudgetBytes < 321_024);
-  assert.equal(firstScreenCeilingBytes, Math.floor(0.62 * 1024 * 1024));
+
+await test('the budget has no room for the note document engine', () => {
+  const measuredBytes = 262_997;
+  const documentEngineBytes = 26_465;
+  assert.ok(withinFirstScreenBudget(measuredBytes));
+  assert.ok(!withinFirstScreenBudget(measuredBytes + documentEngineBytes));
+  assert.ok(firstScreenBudgetBytes < firstScreenCeilingBytes);
 });
 await test('the limit accepts its boundary and refuses larger or invalid samples', () => {
   assert.equal(withinFirstScreenBudget(firstScreenBudgetBytes), true);

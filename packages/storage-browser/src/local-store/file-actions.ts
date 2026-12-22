@@ -36,7 +36,7 @@ import {
   type LocalStoreContext,
 } from './shared.ts';
 
-type FileActionsSlice = Pick<LocalStore, 'moveFiles' | 'trashFiles'>;
+export type FileActionsSlice = Pick<LocalStore, 'moveFiles' | 'trashFiles'>;
 
 /** What one file reads as on this device right now. */
 type FileState = {

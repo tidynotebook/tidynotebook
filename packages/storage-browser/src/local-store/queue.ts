@@ -46,7 +46,7 @@ import {
   type LocalStoreContext,
 } from './shared.ts';
 
-type QueueSlice = Pick<
+export type QueueSlice = Pick<
   LocalStore,
   | 'pending'
   | 'queuedWorkspaces'

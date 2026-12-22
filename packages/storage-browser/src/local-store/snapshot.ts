@@ -24,7 +24,7 @@ import {
   type LocalStoreContext,
 } from './shared.ts';
 
-type SnapshotSlice = Pick<
+export type SnapshotSlice = Pick<
   LocalStore,
   | 'stageSnapshot'
   | 'storeSnapshotRevision'

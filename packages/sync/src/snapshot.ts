@@ -37,7 +37,7 @@ import {
 import {
   SnapshotRestartNeeded,
   SyncFailedError,
-  sendWithRetry,
+  readWithRetry,
   type ServiceOutcome,
   type SyncContext,
 } from './queue.ts';
@@ -342,7 +342,7 @@ async function fullSnapshot(
   keepHeld: boolean,
   baseCursor: string | null,
 ): Promise<FreshSnapshot> {
-  const started = await sendWithRetry(ctx, (signal) => net.start(signal));
+  const started = await readWithRetry(ctx, (signal) => net.start(signal));
   if (started === null) return { status: 'deferred' };
   if (!started.ok) {
     if (started.problem.status === 401) return { status: 'paused' };
@@ -355,7 +355,7 @@ async function fullSnapshot(
   const taskItems: FrozenTaskItem[] = [];
   let position = 0;
   for (;;) {
-    const page = await sendWithRetry(ctx, (signal) =>
+    const page = await readWithRetry(ctx, (signal) =>
       net.page(token, position, signal, snapshotMaxPageSize),
     );
     if (page === null) return { status: 'deferred' };
@@ -412,7 +412,7 @@ async function fullSnapshot(
       try {
         const readBatch = batch;
         const askedAt = performance.now();
-        const fetched = await sendWithRetry(ctx, async (signal) => {
+        const fetched = await readWithRetry(ctx, async (signal) => {
           if (readBatch !== undefined) return readBatch(remaining, signal);
           const single = await net.revision(revisionId, signal);
           return single.ok ? { ok: true, value: [single.value] } : single;
@@ -569,7 +569,7 @@ async function fetchAndApply(
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
   const readStartedAt = new Date().toISOString();
   const askedAt = performance.now();
-  const fed = await sendWithRetry(ctx, (signal) =>
+  const fed = await readWithRetry(ctx, (signal) =>
     net.changes(cursor, signal, feed.limit),
   );
   if (fed === null) return { outcome: 'deferred', more: false };

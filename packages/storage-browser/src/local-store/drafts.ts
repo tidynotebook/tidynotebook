@@ -15,7 +15,7 @@ import { readCachedNote } from './drafts/cached-note.ts';
 import { dropDraft } from './drafts/drop-draft.ts';
 import { draftRow, type LocalStoreContext } from './shared.ts';
 
-type DraftsSlice = Pick<
+export type DraftsSlice = Pick<
   LocalStore,
   'saveDraft' | 'readDraft' | 'readCachedNote' | 'rebaseDraft' | 'dropDraft'
 >;

@@ -1031,12 +1031,6 @@
     },
     {
       "rule": "max-lines-per-function",
-      "file": "packages/storage-browser/src/local-store/index.ts",
-      "match": "async function `openLocalStore`",
-      "size": 196
-    },
-    {
-      "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/preferences.ts",
       "match": "function `createPreferencesSlice`",
       "size": 175
