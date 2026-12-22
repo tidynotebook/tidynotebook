@@ -71,7 +71,11 @@ await test('forced colors retain the selected row, field focus and checkbox stat
 await test('a checkbox shows its error on the edge that each field uses', () => {
   const invalid = checkboxClassNames({ invalid: true }).box.split(' ');
   assert.ok(invalid.includes('border-danger'));
-  assert.ok(!invalid.includes('border-edge'));
+  // The mark of a checked box must not hide the error.
+  assert.deepEqual(
+    invalid.filter((name) => /border-(?!danger)/.test(name)),
+    [],
+  );
   assert.ok(checkboxClassNames().box.split(' ').includes('border-edge'));
 });
 
