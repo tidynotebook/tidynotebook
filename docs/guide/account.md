@@ -1,52 +1,78 @@
-# Account and billing
+# Account and plans
 
-Manage your account in **Settings**. Open it from the avatar menu, or press
-**Ctrl + ,** (**Cmd + ,** on a Mac).
+Change your details, see where you are signed in, and choose a plan.
 
-## Profile
+Open the account menu at the top right and select **Settings**.
 
-**Profile** shows your name, your email address and your storage use. You can
-change the name. You cannot change the email address.
+## Change your name or your password
 
-To change your password, sign out and use **Forgot password**. See
-[Reset your password](getting-started.md#reset-your-password).
+- **Name:** in **Settings**, open **Profile** and select **Edit** beside your
+  name.
+- **Password:** sign out, and select **Forgot password** on the sign-in page.
+  You get a link by email to [choose a new one](getting-started.md#if-you-forget-your-password).
+- **Email address:** you cannot change it.
 
-## Devices
+## Sign out a device
 
-**Devices** lists every signed-in browser. Select **Sign out** on a row, or
-**Sign out every other device** if someone else may know your password.
+Open **Settings**, then **Devices**. You see each browser where you are signed
+in. Select **Sign out** beside a device that you do not use or do not know.
+
+If you think that someone knows your password, select **Sign out every other
+device**, and then change your password.
+
+To sign out of the device that you use now, open the account menu and select
+**Sign out**.
 
 ## Plans
 
-On Tidy Notebook cloud, **Plan and billing** shows your plan, usage and
-invoices. Select **Open billing** to change the plan or payment method. See
-[pricing](https://tidynotebook.com/pricing).
+Tidy Notebook cloud has three plans. Notes, to-dos, sync, history, export, API
+keys and AI agents are in all of them.
 
-| Feature                            | Free | Standard | Pro |
-| ---------------------------------- | ---- | -------- | --- |
-| Notes, tasks, sync and history     | Yes  | Yes      | Yes |
-| API keys and AI assistants         | Yes  | Yes      | Yes |
-| Published links                    | No   | Yes      | Yes |
-| Workspace sharing and live editing | No   | No       | Yes |
+- **Free:** one person and one workspace. Reminders arrive in the browser.
+- **Standard:** more storage, more workspaces,
+  [published notes](published-links.md), and
+  [reminders in other services](tasks.md#send-reminders-to-a-notification-service).
+- **Pro:** everything in Standard, more storage, and
+  [workspaces that you share](workspaces.md) with other people.
 
-A Pro workspace owner pays for the seats of its members. A member with a
-**Pro seat** can edit in that workspace.
+You find the prices and the storage of each plan on the
+[pricing page](https://tidynotebook.com/pricing).
 
-A self-hosted server shows **Plan and billing** only if its operator sets up
-billing.
+If you run your own server, there are no plans unless the person who runs it adds
+them.
 
-## Locked account
+## Change your plan or your payment
 
-A locked account can only export its notes, open billing, and delete itself. It
-can list and revoke API keys and connected apps, but not add new ones.
+1. Open **Settings**, then **Plan and billing**. You see your plan and how much
+   you use.
+2. Select **Upgrade** or **Manage billing**. The billing page opens, where you
+   change the plan, the payment method, and find your invoices.
+
+If a paid plan ends, your account changes to Free. You keep your notes, and you
+can read and export them. Your published links stop. If you use more than Free
+includes, make some space before you add more.
+
+**Seats in Pro:** you use one seat, and each person that you invite to your
+workspaces uses one more. You pay for these seats, and the other people do not
+need a plan of their own.
 
 ## Delete your account
 
-1. [Export](export.md) your notes if you want to keep them.
-2. In **Settings** > **Profile**, select **Delete my account** in **Danger
-   zone**.
-3. Enter your password.
+This deletes your account and all the notes in your workspaces, on all devices.
+You cannot undo it.
 
-This deletes your account and every note in your workspaces, and signs out
-all devices. It cannot be undone. The last administrator of a self-hosted
-server must first make another account an administrator.
+1. If you want to keep your notes, [export them](export.md) first.
+2. Open **Settings**, then **Profile**. Below **Danger zone**, select **Delete
+   account**.
+3. Enter your password and select **Delete account**.
+
+If you sign in with Google and have no password, make one first with **Forgot
+password** on the sign-in page.
+
+If you are the only administrator of your own server, make another account an
+administrator first. See [Accounts and invitations](accounts.md).
+
+## If your account is locked
+
+You can still export your notes, open billing or delete the account. On your own
+server, ask the administrator to unlock it.

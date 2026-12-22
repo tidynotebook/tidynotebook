@@ -22,102 +22,130 @@ export type GuideBlock = {
   readonly render: () => string;
 };
 
-function cell(text: string): string {
-  return text.replace(/\s+/g, ' ').replaceAll('|', '\\|').trim();
-}
-
-function table(head: readonly string[], rows: readonly string[][]): string {
-  return [
-    `| ${head.join(' | ')} |`,
-    `| ${head.map(() => '---').join(' | ')} |`,
-    ...rows.map((row) => `| ${row.map(cell).join(' | ')} |`),
-  ].join('\n');
-}
-
 /**
  * What each page of Settings holds, by its address. A new page fails the
  * guide test until it has a line here, so the guide names every page.
  */
 export const settingsPageContents: Readonly<Record<string, string>> = {
   account:
-    'Your name, email address, storage use, usage analytics choice and account deletion.',
-  billing: 'Your plan, usage, payment method and invoices.',
-  devices: 'Every signed-in browser. Sign out one or all others.',
-  'api-keys-apps': 'API keys and connected AI apps.',
-  general: 'What opens first, and your time zone.',
-  appearance: 'Mode, theme, imported themes and spell check.',
-  tasks: 'Tasks from all workspaces, and the automatic reminder.',
-  notifications: 'Reminder channels, and task names on the lock screen.',
-  offline: 'Whether this device keeps images and older versions.',
-  members: 'Members, roles and invitations of the open workspace.',
-  'daily-notes': 'Daily note template, folder and name format.',
-  templates: 'The template folder of the open workspace.',
-  'export-import': 'Export or import the open workspace as a zip file.',
-  accounts: 'Who can sign up, invitations and accounts.',
-  mail: 'The mail server of the installation.',
-  legal: 'Terms and privacy notice of the installation.',
-  reports: 'Reports of published links.',
+    'change your name, see your storage, choose usage analytics, or delete your account.',
+  billing: 'see your plan, change it, or find your invoices.',
+  devices: 'see where you are signed in, and sign out a device.',
+  'api-keys-apps': 'make an API key, or disconnect an AI agent.',
+  general: 'choose what opens first, and set your time zone.',
+  appearance: 'choose light or dark, a theme, and the spelling check.',
+  tasks: 'show to-dos from all workspaces, and set the automatic reminder.',
+  notifications: 'choose where reminders arrive.',
+  offline: 'choose if this device keeps pictures and older versions.',
+  members: 'invite people to the open workspace, and change what they can do.',
+  'daily-notes': 'choose the folder, the name and the template of daily notes.',
+  templates: 'choose the folder for your templates.',
+  'export-import': 'download the open workspace, or bring in notes.',
+  accounts: 'choose who can sign up, invite people, and manage accounts.',
+  mail: 'connect the mail server.',
+  legal: 'write the terms and the privacy notice of the server.',
+  reports: 'read the reports about published links.',
 };
 
-/** Every page of Settings, in the order of its sidebar. */
-export function settingsTable(): string {
-  return table(
-    ['Page', 'Group', 'What it holds'],
-    settingsPages.map((page) => {
-      const contents = settingsPageContents[page.path];
-      if (contents === undefined)
-        throw new Error(
-          `Add the Settings page ${page.path} to settingsPageContents.`,
-        );
-      return [`**${page.title}**`, page.group, contents];
-    }),
-  );
+const settingsGroupTitles: Readonly<Record<string, string>> = {
+  Security: 'Account and security',
+  Administration: 'Administration (only for administrators)',
+};
+
+/** Every page of Settings below its group, in the order of its sidebar. */
+export function settingsList(): string {
+  const groups = Map.groupBy(settingsPages, (page) => page.group);
+  return [...groups]
+    .map(([group, pages]) =>
+      [
+        `## ${settingsGroupTitles[group] ?? group}`,
+        pages
+          .map((page) => {
+            const contents = settingsPageContents[page.path];
+            if (contents === undefined)
+              throw new Error(
+                `Add the Settings page ${page.path} to settingsPageContents.`,
+              );
+            return `- **${page.title}:** ${contents}`;
+          })
+          .join('\n'),
+      ].join('\n\n'),
+    )
+    .join('\n\n');
 }
 
-function inputNames(schema: unknown): string[] {
-  if (schema === null || typeof schema !== 'object') return [];
-  const names = new Set<string>();
-  const visit = (node: unknown): void => {
-    if (node === null || typeof node !== 'object') return;
-    const properties: unknown = Reflect.get(node, 'properties');
-    if (properties !== null && typeof properties === 'object')
-      for (const name of Object.keys(properties)) names.add(name);
-    for (const keyword of ['anyOf', 'oneOf', 'allOf']) {
-      const members: unknown = Reflect.get(node, keyword);
-      if (Array.isArray(members)) members.forEach(visit);
-    }
-  };
-  visit(schema);
-  return [...names];
-}
+/**
+ * What each MCP tool does, in words for a person. The agent reads the longer
+ * description and the inputs from the server. A new tool fails the guide test
+ * until it has a line here.
+ */
+export const mcpToolContents: Readonly<Record<string, string>> = {
+  list_workspaces: 'list your workspaces.',
+  list_notes: 'list notes, templates, pictures, or what is in Trash.',
+  read_note: 'read a note, one section of it, or an older version.',
+  search_notes: 'find notes by name or by text.',
+  list_backlinks: 'list the notes that link to a note.',
+  list_note_history: 'list the older versions of a note.',
+  create_note: 'make a note, a copy, a note from a template, or a daily note.',
+  edit_note: 'change a note, or restore an older version.',
+  move_note: 'move a note or change its name.',
+  move_note_to_trash: 'move a note to Trash.',
+  delete_note: 'move notes to Trash, or restore them.',
+  append_to_note: 'add text at the end of a note or a section.',
+  patch_note: 'make many small changes to a note at one time.',
+  list_tasks: 'list or find to-dos.',
+  create_task: 'add a to-do, with a date, a repeat and reminders.',
+  update_task: 'change a to-do or its reminders.',
+  complete_task: 'complete a to-do, or open it again.',
+  delete_task: 'move a to-do to Trash, or restore it.',
+  list_changes: 'list what changed in notes and to-dos.',
+  publish_note: 'publish a note and get its link.',
+  list_published_links: 'list your published links.',
+  revoke_published_link: 'stop a published link.',
+};
 
-/** Every MCP tool, with its access, plan feature and inputs. */
-export function mcpToolTable(): string {
-  const tools = createMcpTools('https://pages.example.invalid');
-  return table(
-    ['Tool', 'Access', 'Inputs', 'What it does'],
-    tools.map((tool) => {
-      const access = [tool.scope, tool.alternativeReadScope]
+const mcpAccessTitles = new Map([
+  ['notes:read', 'With read access to notes'],
+  ['notes:write', 'With read and write access to notes'],
+  ['tasks:read', 'With read access to to-dos'],
+  ['tasks:write', 'With read and write access to to-dos'],
+  ['notes:read tasks:read', 'With access to notes or to-dos'],
+]);
+
+/** Every MCP tool below the access that it needs. */
+export function mcpToolList(): string {
+  const groups = Map.groupBy(
+    createMcpTools('https://pages.example.invalid'),
+    (tool) =>
+      [tool.scope, tool.alternativeReadScope]
         .filter((scope) => scope !== undefined)
-        .map((scope) => `\`${scope}\``)
-        .join(' or ');
-      return [
-        `\`${tool.definition.name}\``,
-        tool.planFeature === undefined
-          ? access
-          : `${access}, plan feature \`${tool.planFeature}\``,
-        inputNames(tool.definition.inputSchema)
-          .map((name) => `\`${name}\``)
-          .join(', '),
-        tool.definition.description ?? '',
-      ];
-    }),
+        .join(' '),
   );
+  return [...groups]
+    .map(([access, tools]) => {
+      const title = mcpAccessTitles.get(access);
+      if (title === undefined)
+        throw new Error(`Add the access ${access} to mcpAccessTitles.`);
+      return [
+        `### ${title}`,
+        tools
+          .map(({ definition }) => {
+            const contents = mcpToolContents[definition.name];
+            if (contents === undefined)
+              throw new Error(
+                `Add the MCP tool ${definition.name} to mcpToolContents.`,
+              );
+            return `- \`${definition.name}\`: ${contents}`;
+          })
+          .join('\n'),
+      ].join('\n\n');
+    })
+    .join('\n\n');
 }
 
 export const guideBlocks: readonly GuideBlock[] = [
-  { file: 'settings.md', name: 'settings-pages', render: settingsTable },
-  { file: 'mcp-tools.md', name: 'mcp-tools', render: mcpToolTable },
+  { file: 'settings.md', name: 'settings-pages', render: settingsList },
+  { file: 'mcp-tools.md', name: 'mcp-tools', render: mcpToolList },
 ];
 
 export function guidePath(file: string): string {
@@ -149,18 +177,9 @@ export function writeBlock(text: string, name: string, block: string): string {
   );
 }
 
-/** The cells of each table row, so Prettier column padding does not count. */
-export function tableCells(text: string): string[][] {
-  return text
-    .trim()
-    .split('\n')
-    .filter((line) => line.startsWith('|'))
-    .map((line) =>
-      line
-        .split(/(?<!\\)\|/)
-        .slice(1, -1)
-        .map((value) => value.trim().replace(/^-+$/, '---')),
-    );
+/** The words of a block, so the line breaks of Prettier do not count. */
+export function blockWords(text: string): string {
+  return text.trim().replace(/\s+/g, ' ');
 }
 
 async function main(): Promise<void> {

@@ -1,50 +1,60 @@
 # Privacy and security
 
-What Tidy Notebook protects, who can read your notes, and what the app sends.
+See who can read your notes, what the app sends, and how to keep your account
+safe.
 
 ## Who can read your notes
 
-- **You**, and the members of workspaces that you share.
-- **The server operator.** Notes are not end-to-end encrypted, so the server
-  can index and search them. On cloud, the operator is Tidy Notebook. On a
-  self-hosted server, it is whoever runs the server.
-- **Readers of a published link**, for that note or folder only.
-- **Apps that you connect**, with the access that you grant.
+- **You.**
+- **People in a workspace that you share.** They see all the notes in that
+  workspace, and nothing in your other workspaces.
+- **People who have a published link.** They see only that note or folder.
+- **AI agents and programs that you connect.** An agent gets the access that you
+  give it. An API key gets all the access of your account.
+- **The people who run the server.** On Tidy Notebook cloud, that is us. On your
+  own server, that is you or your administrator.
 
-An administrator of a server sees account details and storage use, but cannot
-open your notes. Nobody can read your password. The server stores only a hash.
+Notes are not end-to-end encrypted. The server must read them so that it can
+search them and show them on all your devices. If you do not want us to hold
+your notes, you can [run your own server](self-hosting.md).
+
+The app gives administrators no way to open your notes. They see your account
+and how much storage you use. But a person who controls the server computer can
+get to the data on it.
 
 ## What the app sends
 
-- **Usage analytics:** only if the operator turns it on. Events hold no note
-  text, titles, file names, email address or network address. Turn off **Send
-  usage analytics** in **Settings** > **Profile**. Do Not Track and Global
-  Privacy Control also stop it. See [Product analytics](analytics.md).
-- **Error reports:** only if the operator turns them on. A report holds no note
-  text and no error message.
-- **External images:** an image from another site loads from that site, which
-  can see your network address.
-- **Link previews:** a published link shows only the product name in a chat
-  preview.
+- **Usage analytics:** some servers count how people use the app. The counts
+  have no note text, no titles, no email address and no network address. To stop
+  this, open **Settings**, then **Profile**, and turn off **Send usage
+  analytics**. If you do not see the switch, the server does not collect this.
+- **Error reports:** some servers send a report when the app fails. The report
+  has no text from your notes.
+- **Pictures from other sites:** if a note shows a picture from a different
+  website, that website can see your network address. Upload the picture to your
+  note to prevent this.
+- **Reminders:** if you use another service for reminders, that service gets the
+  name of the to-do. See [To-dos and reminders](tasks.md).
 
-## How the app protects you
+## Keep your account safe
 
-- Sessions use `HttpOnly`, `SameSite` cookies.
-- Note content is cleaned before it shows. Scripts in notes never run.
-- Database rules keep each row in its own workspace.
-- Logs hold no note text, search terms, cookies or credentials.
-- A reset link works once, for 1 hour, and signs out every session.
+- Use a long password that you use only here. The server cannot show your
+  password to anyone, because it does not store the password itself.
+- Open **Settings**, then **Devices**, and sign out each device that you do not
+  use.
+- Open **Settings**, then **API keys and apps**, and revoke each key or app that
+  you do not use.
+- Open **Published links** and revoke each link that nobody needs.
 
-## For operators
+If you think that someone was in your account, sign out and select **Forgot
+password** on the sign-in page. When you choose a new password, the app signs
+out all your devices, and revokes all API keys and connected agents.
 
-Encrypt the disks, serve HTTPS, name your proxy, and keep your backup keys.
-See [Self-hosting](self-hosting.md) and [Backup and restore](backup-and-restore.md).
+## Report a security problem
 
-MCP is off until you set `TIDYNOTEBOOK_MCP_ORIGIN`. It accepts only OAuth tokens,
-not sessions or API keys.
+If you find a weakness in Tidy Notebook, follow the steps in
+[SECURITY.md](../../SECURITY.md). Please do not write about it in a public issue
+first.
 
-## Report a vulnerability
-
-Read [SECURITY.md](../../SECURITY.md). An operator who reads notes on their own
-server, or an attack that needs host or database access, is not a
-vulnerability.
+If you run a server, see [Self-hosting](self-hosting.md) and
+[Backup and restore](backup-and-restore.md) to protect it.

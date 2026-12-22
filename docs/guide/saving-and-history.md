@@ -1,54 +1,83 @@
-# Sync, history and offline
+# Offline and history
 
-Your notes live on your device and on your server. The app saves as you type
-and syncs when it can.
+Write without a connection, and go back to an older version of a note.
 
-## How saving works
+## Do I have to save?
 
-There is no Save button. Your text goes to this device at once. The app saves
-a version when you pause, leave the note, or press **Ctrl + S** (**Cmd + S**).
-Versions sync to your server and to your other devices.
+No. The app saves your text on your device while you type. Then it sends the
+text to the server, and your other devices get it.
 
-The line at the bottom of the sidebar shows the state:
+If you see no message at the bottom of the sidebar, everything is saved. A
+message shows only when something waits:
 
-| Message                                       | Meaning                                                                                      |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| **Everything is saved to the server.**        | Your server has all your work.                                                               |
-| **Sending your save to the server.**          | A save is on its way.                                                                        |
-| **No connection. Notes stay on this device.** | You are offline. Saves wait.                                                                 |
-| **No connection. Saves wait on this device.** | The server does not answer. Saves wait.                                                      |
-| **1 save needs attention.**                   | The server refused a save. See [Troubleshooting](troubleshooting.md#a-save-needs-attention). |
+- **Waiting to upload**, or a number of **changes waiting**: your text is on this
+  device and is not on the server yet.
+- **Offline:** you have no connection. Your text is safe on this device.
+- **Save problem:** the server did not accept a change. Select the message to see
+  what to do. See [Fix a problem](troubleshooting.md#a-save-needs-attention).
 
-## Restore an older version
+## Go back to an older version
 
-1. In **Note actions**, select **Version history**.
-2. Select a version to see **Changes** or a **Preview**.
-3. Select **Restore**.
+1. **Open the history**
 
-The old text becomes a new version. Nothing is lost. History needs a
-connection.
+   Open the note, select **Note actions**, and then select **Version history**.
 
-## Edit on two devices
+2. **Look at a version**
 
-Edits from two devices merge into one note. You never choose between two
-copies. When your save merges with changes that you had not seen, the note
-shows **Review** so you can check the result.
+   Select a version in the list. **Changes** shows what is different from the
+   note now. **Preview** shows the complete older text.
 
-## Work offline
+3. **Restore it**
 
-Offline, you can open, write, organize, search and move notes to Trash. The
-changes sync when you connect.
+   Select **Restore**. The older text is now the text of your note.
 
-These need a connection: version history, deleting from Trash, deleting a
-workspace, export and image uploads.
+You lose nothing when you restore. The text that you had before is also in the
+history. You need a connection to restore a version.
 
-**Settings** > **Offline** sets whether this device also keeps images and older
-versions.
+To make a version at an exact moment, press <kbd>Ctrl + S</kbd>
+(<kbd>Cmd + S</kbd> on a Mac).
 
-If you sign out with unsynced saves, the app asks whether to keep them on this
-device or remove them.
+## Work without a connection
 
-## Update the app
+Open the app one time with a connection on each device. After that, you can do
+these things offline:
 
-When a new version is ready, a notice offers **Update now**. The app never
-reloads while you write.
+- read, write and search your notes
+- make, rename and move notes and folders
+- move notes to Trash
+- add, change and finish to-dos
+
+The app sends your changes when the connection comes back.
+
+You need a connection to add a picture, restore an older version, publish,
+import, export, or delete something permanently.
+
+## See pictures and older versions offline
+
+Your notes are always on your device. Pictures and older versions use more
+space, so you choose if you want them:
+
+1. Open **Settings**, then **Offline**.
+2. Turn on **Images**, **Older versions** or both.
+
+This setting is only for the device that you use.
+
+## Use two devices at the same time
+
+You can change the same note on two devices. The app puts the changes together
+in one note, so you do not have to choose a copy.
+
+Sometimes the app shows **This note has changes from another device**. Select
+**Review** to compare the texts and check the result, or **Dismiss** to close
+the message.
+
+## If you sign out before everything is saved
+
+The app asks what to do with changes that are not on the server yet:
+
+- **Sign out and keep them** keeps them on this device until you sign in again.
+- **Remove and sign out** deletes them. Use this on a computer that is not yours.
+
+## When there is a new version of the app
+
+The app shows a message. Select **Update now** when you are ready.

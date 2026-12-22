@@ -1,56 +1,78 @@
-# Getting started
+# Your first note
 
-Make an account, then write your first note.
+Make an account and write your first note. This takes about two minutes.
 
 ## Make an account
 
-On [Tidy Notebook cloud](https://app.tidynotebook.com), sign up with your email
-address. Open the link in the verification email, then choose a password of at
-least 15 characters to finish. The link works on any device, and it signs you
-in.
+These steps are for Tidy Notebook cloud. If you want to run your own server,
+read [Self-hosting](self-hosting.md).
 
-On a self-hosted server, use the invitation link from your administrator. If
-the server allows open sign-up, sign up as on cloud. To run your own server,
-see [Self-hosting](self-hosting.md).
+1. **Enter your email address**
 
-The app refuses a password that is in a list of leaked passwords.
+   Open [app.tidynotebook.com](https://app.tidynotebook.com), select **Create an
+   account**, and enter your email address. Then select **Continue**.
+
+2. **Open the link in the email**
+
+   You get an email with a link. You can open it on any device. If you do not
+   see the email, look in your spam folder.
+
+3. **Choose a password**
+
+   Use at least 15 characters. A short sentence that only you know is easy to
+   remember. Then select **Create account**. The app opens, and you are signed
+   in.
+
+If someone gave you an invitation link, open that link instead. It takes you
+directly to the password.
 
 ## Write your first note
 
-1. Select **Notes** in the sidebar, then **New note**.
-2. Type a heading, for example `# My first note`, and write below it.
+1. **Make a note**
 
-The note saves itself and takes its name from the heading. Press **Ctrl + S**
-(**Cmd + S** on a Mac) to save a version at once.
+   Select **Notes**, the folder icon at the left edge of the page. Then select
+   **New note**. On a phone, select the menu button at the top left first.
 
-The line at the bottom of the sidebar shows **Everything is saved to the
-server.** when your server has your work.
+2. **Give it a name**
+
+   Type `#`, a space and a name, for example `# Trip to Lisbon`. Press
+   <kbd>Enter</kbd>. The line becomes a heading, and the note takes its name.
+
+3. **Write**
+
+   Type your text below the heading. The app saves it while you type, so there
+   is no save button.
+
+Your note is now in the sidebar, under **All notes**. You can open it on every
+device where you sign in.
 
 ## Find your way around
 
-- **Sidebar:** **Tasks**, **Notes** and **Calendar**. **Trash** is at the
-  bottom.
-- **Header:** where you are, **Search**, and your avatar menu with
-  **Settings**, **Theme** and **Sign out**.
-- **Command palette:** press **Ctrl + P** (**Cmd + P**) to find notes, tasks
-  and actions.
+- The icons at the left edge open **Tasks**, **Notes** and **Calendar**. Point at
+  an icon to see its name.
+- The two icons below them, at the bottom, open **Published links** and
+  **Trash**.
+- **Search** is at the top of the page. It finds notes, to-dos and actions.
+- The circle at the top right opens your account menu, with **Settings** and
+  **Sign out**.
 
-The app opens on **Today** in **Tasks**. To change this, see
-[Settings](settings.md).
+The app opens on the to-dos for today. To open your notes first, go to
+**Settings**, then **General**, and change **Open first**.
 
-## Reset your password
+## If you forget your password
 
 1. On the sign-in page, select **Forgot password**.
-2. Enter your email address and open the link in the email within 1 hour.
-3. Enter a new password.
+2. Enter your email address and select **Send link**.
+3. Open the link in the email within 1 hour, and choose a new password.
 
-All your devices sign out, and your API keys and connected apps stop working.
+This signs you out on all your devices. It also stops your API keys and the AI
+agents that you connected, so you must connect them again.
 
-If the server sends no email, there is no **Forgot password**. Ask your
-administrator to reset the password.
+If you do not see **Forgot password**, your server cannot send email. Ask the
+person who runs the server for help.
 
-## Next steps
+## What to do next
 
-- [Notes and folders](notes-and-folders.md)
-- [Tasks](tasks.md)
-- [Connect an AI assistant](mcp.md)
+- [Put your notes in folders and link them](notes-and-folders.md)
+- [Add a to-do and get a reminder](tasks.md)
+- [Bring in notes that you already have](export.md)

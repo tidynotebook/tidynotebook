@@ -1,64 +1,110 @@
 # Markdown
 
-A note is plain Markdown. The editor hides the marks and shows them again
-where your cursor is.
+Format your notes with simple marks, or use the buttons above the note.
 
-## Format text
+## Format your text
 
-Use the toolbar above the note, or type `/` at the start of a line to add a
-block. Every tool is also in the command palette.
+You do not need to know Markdown. Select some text, and then select a button
+above the note, such as **Bold** or **Bullet list**.
 
-| Keys                           | Action                     |
-| ------------------------------ | -------------------------- |
-| **Ctrl + K** (**Cmd + K**)     | Insert a link              |
-| **Alt + Up** or **Alt + Down** | Move a list item or a line |
-| **Shift + Enter**              | New line in the same item  |
-| **Enter** on an empty item     | End the list               |
-| **Ctrl + /** in a code block   | Comment the line           |
+You can also type `/` at the start of a line. A menu opens with headings, lists,
+a quote and a table.
 
-## Supported syntax
+If you like to type the marks, these are the most common ones:
 
-The editor supports CommonMark and GitHub Flavored Markdown: tables, task
-lists, strikethrough, autolinks and footnotes. It also supports:
+- `# Title` makes a heading. `##` and `###` make smaller headings.
+- `**bold**` makes **bold** text, and `*italic*` makes _italic_ text.
+- `~~wrong~~` puts a line through the text.
+- `- milk` makes a list.
+- `1. first step` makes a numbered list.
+- `- [ ] buy milk` makes a check box.
+- `> a quote` makes a quote.
+- `[the site](https://example.com)` makes a link.
 
-| Syntax                                           | Result                                                   |
-| ------------------------------------------------ | -------------------------------------------------------- |
-| ` ```js ` fence                                  | Code with syntax colours                                 |
-| ` ```mermaid ` fence                             | A diagram                                                |
-| `$x^2$` or a `$$` block                          | Math                                                     |
-| `> [!NOTE]`                                      | An alert. Also `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`. |
-| `[^1]` and `[^1]: text`                          | A footnote                                               |
-| `<kbd>`, `<sub>`, `<sup>`, `<mark>`, `<details>` | Safe HTML, as on GitHub                                  |
+The app hides the marks when you move to another line. To see them again, put
+the cursor on that line.
 
-Write `\$` for a dollar sign. `$5 and $10` stays as text.
+## Work with lists
 
-A diagram that selects ELK uses the standard layout. Its nodes and links stay
-visible. Their placement can change.
+- Press <kbd>Enter</kbd> for a new item. Press it again on the empty item to end
+  the list.
+- Press <kbd>Tab</kbd> to move an item to the right, and <kbd>Shift + Tab</kbd>
+  to move it back.
+- Press <kbd>Alt + Up</kbd> or <kbd>Alt + Down</kbd> to move an item up or down.
+- Press <kbd>Shift + Enter</kbd> for a new line in the same item.
 
-Code colours work for JavaScript, TypeScript, JSON, CSS, HTML, Python, shell,
-SQL, Go, Rust, YAML, Java, C, C++, C#, PHP, XML, Dockerfile, Kotlin, Swift,
-Ruby, TOML and Diff.
+A check box in a note is only a mark in the text. It has no date and no
+reminder. For those, [add a to-do](tasks.md).
 
-Scripts, styles and event attributes in HTML have no effect. Write links and
-images in Markdown.
+## Add a picture
 
-## Tables
+Paste the picture, or drag it onto the note. You can also select **Attach an
+image** in **Note actions**. You need a connection for this.
 
-Select **Table** in the toolbar. **Tab** moves to the next cell, and **Enter**
-moves down. **Tab** in the last cell adds a row.
+You can use PNG, JPEG, GIF and WebP pictures of up to 20 MiB. Select a picture
+to see it larger.
 
-Select the handle on a row or a column to insert, move, align or delete it.
-Paste cells from a spreadsheet to fill the table.
+## Add a table
 
-## Images
+1. Put the cursor on an empty line and select **Table** above the note.
+2. Type in a cell. Press <kbd>Tab</kbd> to go to the next one.
+3. Press <kbd>Tab</kbd> in the last cell to add a row.
 
-Paste an image, drag it onto the note, or select **Attach an image** in **Note
-actions**. Uploads need a connection. Select an image to view it at full size.
+To add, move or delete a row or a column, select the small handle beside it.
+You can also copy cells from a spreadsheet and paste them into a table.
 
-An image from another site must use `https`.
+## Add code
+
+Put three backticks and the name of the language on the line before the code.
+Put three backticks on the line after it:
+
+````text
+```js
+const answer = 42;
+```
+````
+
+The app shows colours for JavaScript, TypeScript, JSON, CSS, HTML, XML, Python,
+shell, SQL, Go, Rust, YAML, TOML, Java, Kotlin, Swift, Ruby, PHP, C, C++, C#,
+Dockerfile and Diff.
+
+## Add a diagram, a formula or a note box
+
+**Diagram:** write [Mermaid](https://mermaid.js.org) text in a code block with
+the name `mermaid`.
+
+````text
+```mermaid
+graph LR
+  Idea --> Draft --> Done
+```
+````
+
+**Formula:** put it between dollar signs, for example `$x^2$`. For a formula on
+its own line, put `$$` on the line before it and on the line after it. Prices
+such as `$5 and $10` stay as text.
+
+**Note box:** start a quote with `[!NOTE]`. You can also use `TIP`, `IMPORTANT`,
+`WARNING` and `CAUTION`.
+
+```text
+> [!TIP]
+> Book the train early.
+```
+
+**Footnote:** write `[^1]` in the text, and `[^1]: The source` on a line of its
+own.
+
+## Use HTML
+
+A few HTML tags work, for example `<kbd>`, `<sub>`, `<sup>`, `<mark>` and
+`<details>`. The app removes scripts and styles. Use Markdown for links and
+pictures, because their HTML tags do not work.
 
 ## Limits
 
-A note can hold up to 1 MiB of text, and an attachment up to 20 MiB. A note
-that is too large or too complex to format shows as plain text, with the
-reason. No text is lost.
+- A note can have up to 1 MiB of text. That is about 1 million letters.
+- A picture from another website must have an address that starts with
+  `https://`.
+- If a note is too long or too complex to format, the app shows it as plain text.
+  You lose no text.
