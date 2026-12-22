@@ -11,7 +11,7 @@ import {
 } from '@tidynotebook/storage-server';
 import type { ServerConfig } from '../../config.ts';
 import { readProperty } from '../../values.ts';
-import { authStorageFailure } from '../better-auth.ts';
+import { authStorageFailure } from '../storage-failure.ts';
 import { secretDigest } from '../publication-secrets.ts';
 import { parseJson } from './json.ts';
 import { oauthErrorResponse } from './oauth-answers.ts';

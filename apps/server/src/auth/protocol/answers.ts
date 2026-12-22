@@ -11,9 +11,11 @@ import {
   accountUnavailableCode,
   breachedPasswordCode,
   oauthMetadataPath,
+} from '../better-auth.ts';
+import {
   storageUnavailableCode,
   storageUnavailableMessage,
-} from '../better-auth.ts';
+} from '../storage-failure.ts';
 import {
   isProviderRefusal,
   providerLinkRefusalCode,

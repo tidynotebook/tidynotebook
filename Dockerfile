@@ -6,7 +6,7 @@ WORKDIR /app
 
 # Copy every workspace manifest that the context keeps, so the frozen install
 # compares each one with the lockfile. tools/check-versions.mjs holds the list.
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json .node-version .npmrc .pnpmfile.cjs ./
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json .node-version .npmrc ./
 COPY patches ./patches
 COPY packages/api-client/package.json ./packages/api-client/
 COPY packages/api-contract/package.json ./packages/api-contract/

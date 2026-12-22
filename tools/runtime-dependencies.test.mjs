@@ -9,46 +9,8 @@ import {
 } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import pnpmfile from '../.pnpmfile.cjs';
 import { checkRuntimeDependencies } from './runtime-dependencies.mjs';
 import { root } from './workspace.mjs';
-
-/** @typedef {{name: string, version: string, peerDependencies?: Record<string, string>, peerDependenciesMeta?: Record<string, {optional?: boolean}>}} PackageManifest */
-
-/** @param {unknown} value @returns {value is Record<string, unknown>} */
-function object(value) {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** @param {unknown} value @returns {value is PackageManifest} */
-function packageManifest(value) {
-  return (
-    object(value) &&
-    typeof value.name === 'string' &&
-    typeof value.version === 'string' &&
-    (value.peerDependencies === undefined ||
-      (object(value.peerDependencies) &&
-        Object.values(value.peerDependencies).every(
-          (item) => typeof item === 'string',
-        ))) &&
-    (value.peerDependenciesMeta === undefined ||
-      (object(value.peerDependenciesMeta) &&
-        Object.values(value.peerDependenciesMeta).every(
-          (item) =>
-            object(item) &&
-            (item.optional === undefined || typeof item.optional === 'boolean'),
-        )))
-  );
-}
-
-/** @param {string} file @returns {Promise<PackageManifest>} */
-async function readManifest(file) {
-  /** @type {unknown} */
-  const value = JSON.parse(await readFile(file, 'utf8'));
-  if (!packageManifest(value))
-    throw new Error('The test package manifest is invalid.');
-  return value;
-}
 
 /** @param {(directory: string) => Promise<void>} action */
 async function fixture(action) {
@@ -299,64 +261,10 @@ await test('a scope or virtual-store link cannot leave the deployed server', asy
   }
 });
 
-const { hooks } = pnpmfile;
-
-await test('the hook removes both exact optional schema-peer fields and leaves the other fields', async () => {
-  const installed = await readManifest(
-    join(root, 'apps/server/node_modules/better-auth/package.json'),
-  );
-  const original = structuredClone(installed);
-  const changed = hooks.readPackage(installed);
-  const expected = structuredClone(original);
-  assert.ok(expected.peerDependencies);
-  assert.ok(expected.peerDependenciesMeta);
-  delete expected.peerDependencies['drizzle-kit'];
-  delete expected.peerDependenciesMeta['drizzle-kit'];
-  assert.deepEqual(changed, expected);
-  const storage = await readManifest(
-    join(root, 'packages/storage-server/package.json'),
-  );
-  assert.deepEqual(hooks.readPackage(structuredClone(storage)), storage);
-  const sharp = await readManifest(
-    join(root, 'apps/server/node_modules/sharp/package.json'),
-  );
-  assert.deepEqual(hooks.readPackage(structuredClone(sharp)), sharp);
-});
-
-await test('the hook refuses an unreviewed Better Auth version or changed schema-peer fields', () => {
-  const original = {
-    name: 'better-auth',
-    version: '1.7.7',
-    peerDependencies: {
-      'drizzle-kit': '>=0.31.4 || >=1.0.0-beta.1',
-      pg: '^8.0.0',
-    },
-    peerDependenciesMeta: {
-      'drizzle-kit': { optional: true },
-      pg: { optional: true },
-    },
-  };
-  for (const changed of [
-    { ...original, version: '1.7.6' },
-    { ...original, version: '1.7.8' },
-    { ...original, peerDependencies: { 'drizzle-kit': 'new-range' } },
-    {
-      ...original,
-      peerDependenciesMeta: { 'drizzle-kit': { optional: false } },
-    },
-    { ...original, peerDependencies: {} },
-  ])
-    assert.throws(
-      () => hooks.readPackage(changed),
-      /Review the Better Auth schema peer/,
-    );
-});
-
-await test('the image recipe copies the hook before installation', async () => {
+await test('the image recipe checks the deployed server before it writes the notices', async () => {
   const dockerfile = await readFile(join(root, 'Dockerfile'), 'utf8');
-  const copy = dockerfile.indexOf('.pnpmfile.cjs ./');
   const install = dockerfile.search(/^RUN pnpm install --frozen-lockfile/m);
-  assert.ok(copy > 0 && copy < install);
+  assert.ok(install > 0);
   const deploy = dockerfile.indexOf(' deploy --prod ');
   const check = dockerfile.indexOf('node tools/runtime-dependencies.mjs');
   const notices = dockerfile.indexOf('node tools/distribution-notices.mjs');
