@@ -1,0 +1,74 @@
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useParams } from 'react-router';
+import type { Workspace } from '@tidynotebook/api-client';
+import { usePhonePicker } from '@tidynotebook/ui';
+import { useSession } from '../app/session.ts';
+import { useTheme } from '../app/theme.ts';
+import { useNoteActions } from '../features/editor/note-actions-context.ts';
+import { useTemplates } from '../features/templates/templates-context.ts';
+import { themeChoices } from '../lib/theme-choice.ts';
+import { useFiles } from './files-context.ts';
+import type { PaletteCommands, PaletteFrame } from './palette-actions.ts';
+
+/**
+ * What the palette reads from the frame. The value changes only with the data
+ * of a row, because the open palette ranks its rows again for a new one.
+ */
+export function usePaletteFrame(
+  {
+    workspaceId,
+    readOnly,
+    folder,
+    sidePanel,
+  }: Pick<PaletteFrame, 'workspaceId' | 'readOnly' | 'folder' | 'sidePanel'>,
+  workspaces: readonly Workspace[],
+  newest: PaletteCommands,
+): PaletteFrame {
+  const { list: taskList } = useParams();
+  const { account } = useSession();
+  const { notes, loading, limitNotice } = useFiles();
+  const { settings: templates } = useTemplates();
+  const { choice } = useTheme();
+  const note = useNoteActions();
+  const phone = usePhonePicker();
+  const administrator = account?.installationRole === 'administrator';
+  const commands = useRef(newest);
+  useLayoutEffect(() => {
+    commands.current = newest;
+  });
+  return useMemo(
+    () => ({
+      workspaceId,
+      taskList,
+      readOnly,
+      administrator,
+      folder,
+      phone,
+      sidePanel,
+      themeIcon: themeChoices[choice].icon,
+      note,
+      otherWorkspaces: workspaces.filter(
+        (entry) => entry.workspaceId !== workspaceId,
+      ),
+      templates,
+      notes: { notes, loading, complete: limitNotice === null },
+      commands,
+    }),
+    [
+      workspaceId,
+      taskList,
+      readOnly,
+      administrator,
+      folder,
+      phone,
+      sidePanel,
+      choice,
+      note,
+      workspaces,
+      templates,
+      notes,
+      loading,
+      limitNotice,
+    ],
+  );
+}

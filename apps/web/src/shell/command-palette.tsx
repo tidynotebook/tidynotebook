@@ -72,13 +72,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate } from 'react-router';
 import { searchFiles as searchRemote } from '@tidynotebook/api-client';
 import { countBucket } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
 
 import { actionIcon, emptyStateIcon } from './action-icons.tsx';
 import { KeyHint } from './key-hint.tsx';
+import { paletteActions, type PaletteFrame } from './palette-actions.ts';
 import {
   activeRowIndex,
   searchContent,
@@ -325,15 +326,10 @@ function useContentHits(
 
 /** What the palette passes to the body of its open dialog. */
 type PaletteProps = {
-  readonly workspaceId: string;
   readonly notes: readonly PaletteNote[];
   readonly store: LocalStore | null;
   readonly accountId: string | null;
-  /**
-   * Reads the actions. The open palette reads them once, so the rows of a
-   * note follow its state at the moment the palette opens.
-   */
-  readonly actions: () => readonly PaletteAction[];
+  readonly frame: PaletteFrame;
 };
 
 /**
@@ -547,11 +543,10 @@ function groupLabel(
 
 /** The open palette: its field, its one list and its keys. */
 function PaletteDialog({
-  workspaceId,
   notes,
   store,
   accountId,
-  actions: readActions,
+  frame,
   closeThen,
   onClose,
 }: PaletteProps & {
@@ -561,10 +556,10 @@ function PaletteDialog({
 }): ReactNode {
   const sheet = useCommandSheet();
   const navigate = useNavigate();
-  const { list } = useParams();
+  const { workspaceId, taskList: list } = frame;
   const taskView = useTasks(workspaceId);
   const taskZoneOf = taskView.zoneOf;
-  const actions = useMemo(() => readActions(), [readActions]);
+  const actions = useMemo(() => paletteActions(frame), [frame]);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
   const [query, setQuery] = useState('');
