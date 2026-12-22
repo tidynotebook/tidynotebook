@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router';
 import type { Workspace } from '@tidynotebook/api-client';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
@@ -9,6 +14,7 @@ import { useOpenPortal } from '../features/accounts/open-portal.ts';
 import { today } from '../features/daily-notes/account-day.ts';
 import { useDailyNotes } from '../features/daily-notes/daily-notes-context.ts';
 import { useCreateNote } from '../features/notes/new-note.tsx';
+import { taskOfAddress } from '../features/tasks/task-path.ts';
 import { useCloseTask } from '../features/tasks/use-close-task.ts';
 import { knownFolderPaths } from '../lib/folder-selection.ts';
 import { createModuleLoad } from '../lib/module-load.ts';
@@ -85,6 +91,7 @@ function useFolderTree(workspaceId: string, openNotePath: string | null) {
 export function useShellFrame(workspaceId: string) {
   const { pathname, key: navigation } = useLocation();
   const params = useParams();
+  const [query] = useSearchParams();
   const navigate = useNavigate();
   const page = useRoutePage();
   useViewReport();
@@ -116,7 +123,10 @@ export function useShellFrame(workspaceId: string) {
     page,
     pathname,
     list: params.list,
-    taskId: params.taskId,
+    taskId:
+      page === 'tasks'
+        ? taskOfAddress(params.taskId, query.get('task'))
+        : undefined,
     closeTask: useCloseTask(workspaceId, params.list ?? ''),
   });
   const sidebar = useSidebar(geometry, side);

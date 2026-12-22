@@ -7,6 +7,7 @@ import type { taskLists } from './lists.ts';
 import { useTaskScope } from './scope.ts';
 import { knownTaskRecords, taskListRows } from './task-list-rows.ts';
 import { useTaskDirectory } from './task-directory.ts';
+import { taskOfAddress } from './task-path.ts';
 import { useTaskListSort } from './use-list-sort.ts';
 import { useOpenTask } from './use-open-task.ts';
 import type { useTasks } from './use-tasks.ts';
@@ -31,7 +32,7 @@ export function useTaskListData({
   const now = useNow();
   const [query] = useSearchParams();
   const { key: navigation } = useLocation();
-  const requestedTask = useParams().taskId ?? query.get('task');
+  const requestedTask = taskOfAddress(useParams().taskId, query.get('task'));
   const accountId = view.account?.accountId ?? '';
   const sort = useTaskListSort(list.id);
   const scope = useTaskScope(workspaceId, list.id, view);
