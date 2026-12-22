@@ -441,16 +441,19 @@ await test('a reader waits for no version of the work on this device', async () 
   assert.equal(page.state, 'saved-server');
 });
 
-await test('a page that ends writes nothing for a note whose data is gone', async () => {
+await test('an open note writes nothing after its data left the device', async () => {
   for (const kind of ['purge', 'reset'] as const) {
-    const { session, type, tell, log } = openNote();
+    const { session, type, tell, log, clock } = openNote();
     session.reads.mount();
     await settle();
     type('Text a');
     await tell(kind);
+    log.length = 0;
+    type('Text ab');
+    await clock.pass(5000);
     session.leavePage(true);
-    assert.equal(log.includes('keep'), false, kind);
-    assert.equal(log.includes('append'), false, kind);
+    await settle();
+    assert.deepEqual(log, [], kind);
   }
   // No later read finds work beside a document that this device does not hold.
   for (const openedStored of [true, false]) {

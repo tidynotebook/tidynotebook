@@ -188,13 +188,17 @@ await test('a page that ends aborts the version that would block its last keys',
 
 await test('a page that ends leaves no row for a note that is gone', async (t) => {
   const { open, store, change, read, served } = await openNote(t);
-  const work = [change('Text a')];
+  const key = change('Text a');
+  const work = [key];
   await assert.rejects(store.keepNoteWork(...note, 2, work, 'copy', false), {
     kind: 'stale',
   });
   assert.deepEqual(await read(), ['Text', false]);
   await store.clearPrivateData('me');
   await assert.rejects(store.keepNoteWork(...note, 1, work, 'copy', false), {
+    kind: 'stale',
+  });
+  await assert.rejects(store.appendNoteWork(...note, 1, key, 'copy'), {
     kind: 'stale',
   });
   assert.equal(await store.readNoteDocument(...note), null);

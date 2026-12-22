@@ -469,12 +469,9 @@ export function NoteEditorLoader({
     if (store === null) return;
     const stopReset = store.subscribe((change) => {
       deviceOpens.invalidatePreview(store, change);
-      if (
-        change.accountId !== accountId ||
-        change.workspaceId !== workspaceId ||
-        change.accessReset !== 'viewer'
-      )
-        return;
+      const left = change.kind === 'reset' && change.accessReset !== 'removed';
+      const here = change.workspaceId === workspaceId;
+      if (!left || !here || change.accountId !== accountId) return;
       accessReload.current = true;
       deviceOpens.forget(store);
       readAgain();

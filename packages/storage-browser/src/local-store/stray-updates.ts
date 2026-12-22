@@ -5,8 +5,9 @@ import { readStoredDocumentRow, type DocumentKey } from './documents.ts';
 import type { LocalStoreContext } from './shared.ts';
 
 /**
- * Removes the updates whose document is gone or has another generation. No read ever folds such a row, because every
- * other writer of an update writes its document first.
+ * Removes the updates whose document is gone or has another generation. No
+ * read ever folds such a row, because every other writer of an update writes
+ * its document first.
  */
 export function removeStrayUpdates({
   db,
