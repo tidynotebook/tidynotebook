@@ -254,12 +254,12 @@ async function run(
   const other = corpus.note(corpusPath(8));
   const browser = await launchChromium(installation);
   try {
+    // An open device syncs in the background, so the second one opens after the
+    // first one is done. Its time is then a whole first sync too.
     const first = await openDevice(browser, installation);
+    const firstSyncMs = [await awaitNoteCount(first, corpus.noteCount)];
     const second = await openDevice(browser, installation);
-    const firstSyncMs = [
-      await awaitNoteCount(first, corpus.noteCount),
-      await awaitNoteCount(second, corpus.noteCount),
-    ];
+    firstSyncMs.push(await awaitNoteCount(second, corpus.noteCount));
     await openEditor(first, target.fileId);
     await openEditor(second, target.fileId);
     await first.page.evaluate(installSaveProbe, undefined);
