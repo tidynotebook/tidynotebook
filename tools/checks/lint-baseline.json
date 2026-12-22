@@ -1392,25 +1392,13 @@
       "rule": "complexity",
       "file": "tools/checks/check-design-rules.mjs",
       "match": "function",
-      "size": 62
-    },
-    {
-      "rule": "complexity",
-      "file": "tools/checks/check-design-rules.mjs",
-      "match": "function `spacingNode`",
-      "size": 30
-    },
-    {
-      "rule": "max-lines",
-      "file": "tools/checks/check-design-rules.mjs",
-      "match": "File",
-      "size": 1057
+      "size": 60
     },
     {
       "rule": "max-lines-per-function",
       "file": "tools/checks/check-design-rules.mjs",
       "match": "function `scanFile`",
-      "size": 188
+      "size": 180
     },
     {
       "rule": "complexity",

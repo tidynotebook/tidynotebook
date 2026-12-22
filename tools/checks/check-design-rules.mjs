@@ -80,41 +80,19 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import { parseSync } from 'oxc-parser';
 import { hasLongDash } from './check-docs.mjs';
-import { filesIn, root } from '../workspace.mjs';
-
-/**
- * The trees this check reads.
- *
- * The editor adapter writes presentation in TypeScript, so it is design code
- * and it is held to the design rules (decision 0065).
- */
-export const scannedDirectories = [
-  'apps/web/src',
-  'apps/docs/src',
-  'packages/ui/src',
-  'packages/editor/src',
-];
-
-/**
- * The files this check reads outside those trees.
- *
- * The published page of decision 0031 and the legal page of decision 0140
- * are documents that two files of the server write, and they read the class
- * strings of the application, so they are design code as well. Nothing else
- * of the server is. The shell document of the application is the entry of
- * every screen, and its body carries classes too.
- */
-export const scannedFiles = [
-  'apps/server/src/routes/published-document.ts',
-  'apps/server/src/routes/legal-document.ts',
-  'apps/web/index.html',
-];
+import { readSpacingCss, spacingReader } from './design-spacing.mjs';
+import {
+  attributeName,
+  problemKey,
+  repositoryTree,
+  spacingScope,
+  stylesheet,
+  within,
+} from './design-tree.mjs';
+import { filesIn, record, root } from '../workspace.mjs';
 
 /** The one directory that may hold a colour value. */
 export const themeDirectory = 'packages/ui/src/themes/';
-
-/** The one file that declares the face and the palette names. */
-export const stylesheet = 'packages/ui/src/theme.css';
 
 const hexColour = /#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3}(?:[0-9a-fA-F]{2})?)?\b/;
 const rgbColour = /\brgba?\(/;
@@ -277,7 +255,7 @@ const uuid =
  * more than the text reads it from the third argument, which the scan fills
  * once per run.
  *
- * @typedef {{ colourTokens?: Set<string> | undefined, spacingNames?: Set<string> | undefined }} RuleContext
+ * @typedef {{ colourTokens?: Set<string> | undefined, spacingNames?: Set<string> | undefined, tree?: import('./design-tree.mjs').DesignTree }} RuleContext
  */
 export const textRules = {
   /** @param {string} text @returns {string | null} */
@@ -540,13 +518,6 @@ export const fileRules = {
   },
 };
 
-/** @param {unknown} value @returns {Record<string, unknown>} */
-function record(value) {
-  if (value === null || typeof value !== 'object' || Array.isArray(value))
-    return {};
-  return Object.fromEntries(Object.entries(value));
-}
-
 /**
  * @param {unknown} value
  * @param {(node: Record<string, unknown>, parent: Record<string, unknown> | null, inDialog: boolean) => void} visit
@@ -565,12 +536,6 @@ function walk(value, visit, parent = null, inDialog = false) {
   const next = type ? node : parent;
   const inside = inDialog || (type === 'JSXElement' && isDialogElement(node));
   for (const child of Object.values(node)) walk(child, visit, next, inside);
-}
-
-/** @param {Record<string, unknown>} node @returns {string} */
-function attributeName(node) {
-  const name = record(node.name);
-  return typeof name.name === 'string' ? name.name : '';
 }
 
 /** @param {Record<string, unknown>} node */
@@ -595,63 +560,21 @@ function isDialogElement(node) {
   );
 }
 
-/**
- * The steps of the one spacing scale, as Tailwind multiples of 4 px.
- *
- * `0.5` is the 2 px hairline step. `10`, `16` and `20` (40, 64 and 80 px) are
- * the page steps of a document, such as the space above a heading of the
- * guide.
- */
-export const spacingSteps = new Set([
-  '0',
-  '0.5',
-  '1',
-  '2',
-  '3',
-  '4',
-  '6',
-  '8',
-  '10',
-  '12',
-  '16',
-  '20',
-]);
-const steps = spacingSteps;
-/** @param {string} token */
-function baseCandidate(token) {
-  let depth = 0,
-    start = 0;
-  for (let index = 0; index < token.length; index++) {
-    const c = token[index];
-    if (c === '[') depth++;
-    if (c === ']') depth--;
-    if (c === ':' && depth === 0) start = index + 1;
-  }
-  return token.slice(start);
-}
-/** @typedef {{file:string,rule:string,match:string}} DesignProblem */
-/** @param {DesignProblem} item */
-function problemKey(item) {
-  return `${item.file}:${item.rule}:${item.match}`;
-}
-/** @param {string} path */
-export function spacingScope(path) {
-  return (
-    /^(?:apps\/web|packages\/ui)\/src\//.test(path) &&
-    /\.(?:tsx?|css)$/.test(path) &&
-    !path.endsWith('.test.ts')
-  );
-}
 const rawType =
   /\b(?:text-(?:xs|sm|base|lg|xl|[2-9]xl|\d+(?:\.\d+)?)(?![\w-])|text-[[(]|leading-(?=[\w[(])|font-(?!(?:sans|mono|src|size-adjust)(?![\w-]))(?=[\w[(]))|\b(?:fontSize|fontWeight|lineHeight)\s*[:=]|\b(?:font-size|font-weight|line-height)\s*:/;
 const rawTypeSpacing =
   /(?<![\w-])(?:(?:word|letter)-spacing\s*:|(?:word-spacing|letter-spacing|tracking)-[[(]|(?:wordSpacing|letterSpacing)\s*[:=])/;
-/** @param {string} path @param {string} source @param {Set<string>} [typeNames] */
-export function rawTypeRole(path, source, typeNames = new Set()) {
-  if (!(
-    spacingScope(path) || /^(?:apps\/web|packages\/ui)\/.*\.html$/.test(path)
-  ))
-    return false;
+/** @param {string} path @param {string} source @param {Set<string>} [typeNames] @param {import('./design-tree.mjs').DesignTree} [tree] */
+export function rawTypeRole(
+  path,
+  source,
+  typeNames = new Set(),
+  tree = repositoryTree,
+) {
+  const document =
+    path.endsWith('.html') &&
+    within([...tree.features, ...tree.components, ...tree.files], path);
+  if (!document && !spacingScope(path, tree)) return false;
   if (rawTypeSpacing.test(source)) return true;
   if (path === stylesheet) return false;
   if (rawType.test(source)) return true;
@@ -659,388 +582,6 @@ export function rawTypeRole(path, source, typeNames = new Set()) {
     ([, name]) => name !== undefined && typeNames.has(name),
   );
 }
-/** @param {string} source
- * @param {(rule:string, match:string)=>void} add */
-function spacingCss(source, add) {
-  const tones = ['muted', 'accent', 'success', 'danger'];
-  const context = (/** @type {string} */ surface) => {
-    const hover = `--notes-${surface}-hover`;
-    const active = `--notes-${surface}-selected`;
-    return [
-      `--notes-surface-hover: var(${hover})`,
-      `--notes-surface-active: var(${active})`,
-      ...tones.map(
-        (tone) => `--notes-row-hover-${tone}: var(${hover}-text-${tone})`,
-      ),
-      ...tones.map(
-        (tone) => `--notes-row-active-${tone}: var(${active}-text-${tone})`,
-      ),
-    ];
-  };
-  const rowText = (/** @type {string} */ state) =>
-    tones.map(
-      (tone) => `--notes-row-text-${tone}: var(--notes-row-${state}-${tone})`,
-    );
-  const utilities = {
-    'state-overlay': context('overlay'),
-    'state-raised': context('card-raised'),
-    'row-hover-text': rowText('hover'),
-    'row-active-text': rowText('active'),
-    'focus-outline': [
-      'outline: 1.5px solid var(--color-focus)',
-      'outline-offset: 1px',
-    ],
-    'focus-outline-inset': [
-      'outline: 1.5px solid var(--color-focus)',
-      'outline-offset: -1.5px',
-    ],
-  };
-  for (const match of source.matchAll(/@utility\s+([\w-]+)\s*\{([^}]*)\}/g)) {
-    const name = match[1] ?? '';
-    const values = Object.entries(utilities).find(([key]) => key === name)?.[1];
-    const expected = values ? `${values.join('; ')};` : '';
-    if (!expected || (match[2] ?? '').replace(/\s+/g, ' ').trim() !== expected)
-      add('component-css', name);
-  }
-  for (const match of source.matchAll(/--(ui-[\w-]+)\s*:/g))
-    add('role-alias', match[1] ?? '');
-  for (const match of source.matchAll(/([^{};]+)\{/g)) {
-    const selector = (match[1] ?? '').trim();
-    if (/^\.[\w-]+.*\s[.\w[]/.test(selector)) add('screen-selector', selector);
-    if (/(\.[\w-]+)\1/.test(selector)) add('specificity', selector);
-    if (/^[.#]/.test(selector)) add('component-selector', selector);
-  }
-}
-/** @param {string} path @param {string} source
- * @param {Record<string,unknown>} node
- * @param {(rule:string, match:string)=>void} add */
-function spacingNode(path, source, node, add) {
-  const app = path.startsWith('apps/web/src/');
-  if (node.type === 'JSXAttribute' && record(node.name).name === 'style') {
-    const raw = source.slice(Number(node.start), Number(node.end));
-    if (/\b(?:padding\w*|margin\w*|gap|rowGap|columnGap)\s*:/.test(raw))
-      add('inline-spacing', raw);
-  }
-  const text =
-    node.type === 'Literal' && typeof node.value === 'string'
-      ? node.value
-      : node.type === 'TemplateElement'
-        ? record(node.value).raw
-        : undefined;
-  if (typeof text === 'string')
-    for (let token of text.split(/\s+/).filter(Boolean)) {
-      if (/\[[^\]]+\]:(?!not\()/.test(token) || /(?:^|:)\[--/.test(token))
-        add('arbitrary-value', token);
-      if (
-        /(?:^|:)content-[\w-]+:/.test(token) &&
-        ![
-          'packages/ui/src/static.ts',
-          'packages/ui/src/preview-surface.tsx',
-          'packages/ui/src/code-figure.ts',
-          'packages/ui/src/dialog-classes.ts',
-          'apps/docs/src/page.ts',
-        ].includes(path)
-      )
-        add('content-boundary', token);
-      const candidate = baseCandidate(token);
-      token = candidate;
-      if (path === 'packages/ui/src/static.ts' && token === 'ps-note-indent')
-        continue;
-      if (/^-?(?:p[xytrblse]?|gap(?:-[xy])?)-/.test(token)) {
-        if (app) add('feature-spacing', token);
-        else {
-          const step = token.replace(/^-?(?:p[xytrblse]?|gap(?:-[xy])?)-/, '');
-          if (
-            !steps.has(step) &&
-            ![
-              'py-menu-row',
-              'py-list-row',
-              'py-touch-row',
-              'py-field-block',
-              'pe-select-edge',
-              'px-hairline',
-            ].includes(token)
-          )
-            add('spacing-scale', token);
-        }
-      }
-      if (/^-?m[xytrblse]?-/.test(token) && token !== 'm-0') {
-        if (app) add('feature-margin', token);
-        else {
-          const step = token.replace(/^-?m[xytrblse]?-/, '');
-          if (
-            step !== 'auto' &&
-            ![
-              'ms-note-toolbar-edge',
-              'ms-note-toolbar-touch-edge',
-              '-me-icon-button-edge',
-              '-me-touch-icon-button-edge',
-              '-mx-hairline',
-              '-my-touch-row',
-            ].includes(token) &&
-            !steps.has(step)
-          )
-            add('spacing-scale', token);
-        }
-      }
-      if (/^space-[xy]-/.test(token)) add('child-spacing', token);
-      if (
-        /^min-h-/.test(token) &&
-        (app ||
-          ![
-            'min-h-0',
-            'min-h-full',
-            'min-h-dvh',
-            'min-h-64',
-            'min-h-touch-target',
-          ].includes(token))
-      )
-        add('minimum-height', token);
-      if (/^[\w-]+-\[[^\]]+\]$/.test(token)) add('arbitrary-value', token);
-    }
-}
-
-/*
- * The spacing standard.
- *
- * The rules below read every scanned tree, the guide and the server pages
- * too, and they have no allow list: a value that cannot sit on the scale is a
- * named `--spacing-*` token with the reason in a comment above it.
- */
-
-const spacingUtility =
-  /^(-?)(p[xytrblse]?|m[xytrblse]?|gap(?:-[xy])?|space-[xy])-(.+)$/;
-const marginUtility = /^-?m[xytrblse]?$/;
-/** Elements that hold one group of actions, so their actions may touch. */
-export const actionContainers = new Set([
-  'ActionGroup',
-  'DialogFooter',
-  'Inline',
-  'Toolbar',
-  'Notice',
-  'SettingsRowActions',
-]);
-const actionElements = new Set(['Button', 'LinkButton']);
-
-/**
- * Whether a class applies to the descendants of Markdown output.
- *
- * Rendered Markdown is flow content with no wrapper of its own per block, so
- * a block takes its space from a margin on its type, as in the published page
- * and the guide. A `[&_x]:` or `content-*:` variant marks that use.
- *
- * @param {string} token
- */
-function proseVariant(token) {
-  const candidate = baseCandidate(token);
-  const variants = token.slice(0, token.length - candidate.length);
-  return /\[&|(?:^|:)content-/.test(variants);
-}
-
-/**
- * One spacing class against the scale.
- *
- * @param {string} token
- * @param {Set<string> | undefined} names The `--spacing-*` token names.
- * @returns {{ rule: string } | null}
- */
-export function spacingClassProblem(token, names) {
-  const base = baseCandidate(token).replace(/^!|!$/g, '');
-  if (/\[/.test(base)) return null;
-  const match = spacingUtility.exec(base);
-  if (match === null) return null;
-  const [, negative = '', utility = '', step = ''] = match;
-  const margin = marginUtility.test(utility);
-  if (step === 'auto' && margin) return null;
-  if (/^\d/.test(step) || step === 'px') {
-    if (step === 'px' || !spacingSteps.has(step))
-      return { rule: 'spacing-scale' };
-  } else if (names !== undefined && !names.has(step))
-    return { rule: 'spacing-token' };
-  if (
-    margin &&
-    negative === '' &&
-    step !== '0' &&
-    step !== 'auto' &&
-    !proseVariant(token)
-  )
-    return { rule: 'outer-margin' };
-  return null;
-}
-
-/**
- * The spacing lengths of one CSS value that sit off the scale.
- *
- * A length in `em` or `lh` follows the type and is not a layout distance, and
- * a percentage follows the box. A raw `px` or `rem` length, or a multiple of
- * the base step that is not a step, is off the scale.
- *
- * @param {string} value
- * @returns {string[]}
- */
-export function offScaleLengths(value) {
-  const found = [];
-  for (const [length] of value.matchAll(/(?<![\w.-])-?\d*\.?\d+(?:px|rem)\b/g))
-    if (!/^-?0*\.?0+(?:px|rem)$/.test(length)) found.push(length);
-  for (const [whole, step] of value.matchAll(/--spacing\(\s*(-?[\d.]+)\s*\)/g))
-    if (!spacingSteps.has(String(Math.abs(Number(step))))) found.push(whole);
-  for (const [whole, a, b] of value.matchAll(
-    /calc\(\s*(?:(-?[\d.]+)\s*\*\s*var\(--spacing\)|var\(--spacing\)\s*\*\s*(-?[\d.]+))\s*\)/g,
-  ))
-    if (!spacingSteps.has(String(Math.abs(Number(a ?? b))))) found.push(whole);
-  return found;
-}
-
-const cssSpacingProperty =
-  /(?:^|[;{\s])((?:padding|margin|gap|row-gap|column-gap|inset|scroll-padding|scroll-margin)(?:-[a-z-]+)?)\s*:\s*([^;{}]+)/g;
-
-/**
- * The spacing declarations of one stylesheet, and its spacing tokens.
- *
- * @param {string} path
- * @param {string} source
- * @param {(rule:string, match:string)=>void} add
- */
-export function spacingStandardCss(path, source, add) {
-  const text = source.replace(/\/\*[\s\S]*?\*\//g, (c) =>
-    c.replace(/[^\n]/g, ' '),
-  );
-  for (const match of text.matchAll(cssSpacingProperty))
-    for (const length of offScaleLengths(match[2] ?? ''))
-      add('spacing-scale', `${match[1]}: ${length}`);
-  if (path !== stylesheet) return;
-  const lines = source.split('\n');
-  for (let index = 0; index < lines.length; index++) {
-    const token = /^\s*--(spacing-[\w-]+)\s*:\s*(.*)$/.exec(lines[index] ?? '');
-    if (token === null) continue;
-    let value = token[2] ?? '';
-    for (let next = index + 1; !value.includes(';'); next++)
-      value += ` ${lines[next] ?? ';'}`;
-    if (offScaleLengths(value).length === 0) continue;
-    if (/\*\/\s*$/.test(lines[index - 1] ?? '')) continue;
-    // A raw length on the 4 px grid, such as the 44 px touch target, is a
-    // named size and needs no reason.
-    const onGrid =
-      !/calc|clamp|px\b/.test(value) &&
-      [...value.matchAll(/(\d*\.?\d+)rem\b/g)].every(([, rem]) =>
-        Number.isInteger(Number(rem) * 4),
-      );
-    if (!onGrid) add('spacing-token-reason', token[1] ?? '');
-  }
-}
-
-/**
- * Reads one JSX element for the composition rules of the standard.
- *
- * @param {string} source
- * @param {Record<string, unknown>} node
- * @param {(rule:string, match:string)=>void} add
- */
-function spacingStandardElement(source, node, add) {
-  const opening = record(node.openingElement);
-  const tag = attributeName(opening);
-  const attributes = Array.isArray(opening.attributes)
-    ? opening.attributes.map(record)
-    : [];
-  const classOf = (/** @type {Record<string, unknown>} */ element) => {
-    const list = record(element.openingElement).attributes;
-    const attr = (Array.isArray(list) ? list : [])
-      .map(record)
-      .find((a) => attributeName(a) === 'className');
-    return attr === undefined
-      ? ''
-      : source.slice(Number(attr.start), Number(attr.end));
-  };
-  const children = (Array.isArray(node.children) ? node.children : [])
-    .map(record)
-    .filter(
-      (child) =>
-        !(child.type === 'JSXText' && String(child.value).trim() === ''),
-    );
-  const ownClass = classOf(node);
-  const hasGap =
-    /(?:^|[\s'"`:])gap(?:-[xy])?-(?!0\b)/.test(ownClass) ||
-    attributes.some((a) => /^gap[XY]?$/.test(attributeName(a)));
-  if (hasGap)
-    for (const child of children) {
-      if (child.type !== 'JSXElement') continue;
-      for (const token of classOf(child).split(/[\s'"`{}]+/))
-        if (
-          /^-?m[xytrblse]?-(?!0$|auto$)/.test(baseCandidate(token)) &&
-          !proseVariant(token)
-        )
-          add('gap-and-margin', `<${tag}> > ${token}`);
-    }
-  if (actionContainers.has(tag)) return;
-  let run = 0;
-  let previous = '';
-  for (const child of children) {
-    const childTag =
-      child.type === 'JSXElement'
-        ? attributeName(record(child.openingElement))
-        : '';
-    const action =
-      actionElements.has(childTag) ||
-      ((childTag === 'Link' || childTag === 'a') &&
-        /buttonClassName\(/.test(classOf(child)));
-    run = action ? run + 1 : 0;
-    if (run === 2) add('action-group', `<${tag}>`);
-    // The actions of a form belong to the last group inside the form.
-    if (action && previous === 'Form') add('action-group', `<${tag}> > Form`);
-    previous = childTag;
-  }
-}
-
-/**
- * The spacing standard for one node of a source outside the scoped trees,
- * and the composition rules for every source.
- *
- * @param {string} path
- * @param {string} source
- * @param {Record<string, unknown>} node
- * @param {boolean} scoped Whether the scoped rules above already read classes.
- * @param {Set<string> | undefined} names
- * @param {(rule:string, match:string)=>void} add
- */
-function spacingStandardNode(path, source, node, scoped, names, add) {
-  if (node.type === 'JSXElement') {
-    spacingStandardElement(source, node, add);
-    return;
-  }
-  if (node.type === 'Property') {
-    const key = record(node.key);
-    const name =
-      typeof key.name === 'string'
-        ? key.name
-        : typeof key.value === 'string'
-          ? key.value
-          : '';
-    const value = record(node.value);
-    if (
-      /^(?:padding|margin|gap|rowGap|columnGap|inset)\w*$/.test(name) &&
-      typeof value.value === 'string'
-    )
-      for (const length of offScaleLengths(value.value))
-        add('spacing-scale', `${name}: ${length}`);
-    return;
-  }
-  const text =
-    node.type === 'Literal' && typeof node.value === 'string'
-      ? node.value
-      : node.type === 'TemplateElement'
-        ? String(record(node.value).raw)
-        : undefined;
-  if (text === undefined) return;
-  const app = path.startsWith('apps/web/src/');
-  for (const token of text.split(/[\s"'`]+/).filter(Boolean)) {
-    const problem = spacingClassProblem(token, names);
-    if (problem === null) continue;
-    if (scoped && problem.rule !== 'outer-margin') continue;
-    if (app && problem.rule === 'outer-margin') continue;
-    add(problem.rule, token);
-  }
-}
-
 /**
  * Reports every rule that one source file breaks.
  *
@@ -1053,30 +594,16 @@ export function scanSource(path, text, context) {
   return scanFile(path, text, context).rules;
 }
 
-const tooltipSource = /^(?:apps\/web\/|packages\/(?:editor|ui)\/)/;
 const tooltipMessage =
   'Use an explicit shared tooltip only for information the control does not show.';
 
-/** @param {string} path @param {string} text @param {RuleContext} [context] */
-export function scanFile(path, text, context) {
-  /** @type {DesignProblem[]} */
-  const spacing = [];
-  const scoped = spacingScope(path);
-  const appTooltip = tooltipSource.test(path);
-  /** @param {string} rule @param {string} match */
-  const add = (rule, match) => spacing.push({ file: path, rule, match });
-  if (path.endsWith('.css')) {
-    spacingStandardCss(path, text, add);
-    if (scoped) spacingCss(text, add);
-    return { rules: [], spacing };
-  }
-  /** @type {{ path: string; line: number; rule: string; message: string }[]} */
-  const found = [];
+/** @param {string} text */
+function lineReader(text) {
   const lineStarts = [0];
   for (let index = 0; index < text.length; index += 1)
     if (text[index] === '\n') lineStarts.push(index + 1);
   /** @param {unknown} offset @returns {number} */
-  const lineOf = (offset) => {
+  return (offset) => {
     const position = typeof offset === 'number' ? offset : 0;
     let low = 0;
     let high = lineStarts.length - 1;
@@ -1087,6 +614,23 @@ export function scanFile(path, text, context) {
     }
     return low + 1;
   };
+}
+
+/** @param {string} path @param {string} text @param {RuleContext} [context] */
+export function scanFile(path, text, context) {
+  /** @type {import('./design-tree.mjs').DesignProblem[]} */
+  const spacing = [];
+  const tree = context?.tree ?? repositoryTree;
+  const appTooltip = within(tree.tooltips, path);
+  /** @param {string} rule @param {string} match */
+  const add = (rule, match) => spacing.push({ file: path, rule, match });
+  if (path.endsWith('.css')) {
+    readSpacingCss(path, text, tree, add);
+    return { rules: [], spacing };
+  }
+  /** @type {{ path: string; line: number; rule: string; message: string }[]} */
+  const found = [];
+  const lineOf = lineReader(text);
   /** @param {string} rule @param {string} message @param {unknown} offset */
   const report = (rule, message, offset) =>
     found.push({ path, line: lineOf(offset), rule, message });
@@ -1099,9 +643,15 @@ export function scanFile(path, text, context) {
   for (const error of parsed.errors)
     report('parse', String(error.message ?? error), 0);
 
+  const readSpacing = spacingReader(
+    path,
+    text,
+    tree,
+    context?.spacingNames,
+    add,
+  );
   walk(parsed.program, (node, parent, inDialog) => {
-    if (scoped) spacingNode(path, text, node, add);
-    spacingStandardNode(path, text, node, scoped, context?.spacingNames, add);
+    readSpacing(node);
     const type = String(node.type);
     if (type === 'CallExpression') {
       const callee = record(node.callee);
@@ -1301,12 +851,31 @@ export function scanDocument(path, text, context) {
     for (const [rule, check] of rules)
       if (!documentRules.has(rule))
         report(rule, check(match[2] ?? '', path, context), match.index);
-  if (tooltipSource.test(path))
+  if (within((context?.tree ?? repositoryTree).tooltips, path))
     for (const match of source.matchAll(
       /<[a-z][\w-]*(?:\s+[\w:-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*\s+title(?=\s|=|>)/gi,
     ))
       report('tooltip', tooltipMessage, match.index);
   return found;
+}
+
+/**
+ * Reports each colour value of a stylesheet that may hold none.
+ *
+ * @param {string} directory
+ * @param {string} path
+ */
+async function scanColourless(directory, path) {
+  const text = await readFile(resolve(directory, path), 'utf8');
+  return text
+    .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '))
+    .split('\n')
+    .flatMap((line, index) => {
+      const message = textRules['colour-literal'](line, path);
+      return message === null
+        ? []
+        : [{ path, line: index + 1, rule: 'colour-literal', message }];
+    });
 }
 
 /**
@@ -1333,30 +902,49 @@ export async function readAllowlist(directory) {
 }
 
 /**
+ * Reads the stylesheets that name the palette, so the colour rule reads the
+ * same list that the build compiles. A missing stylesheet is a broken tree
+ * and not a reason to stop checking colour.
+ *
+ * @param {string} directory
+ * @param {import('./design-tree.mjs').DesignTree} tree
+ */
+function readStylesheets(directory, tree) {
+  return Promise.all(
+    [stylesheet, ...tree.themes].map(async (file) => ({
+      file,
+      text: await readFile(resolve(directory, file), 'utf8').catch(() => null),
+    })),
+  );
+}
+
+/**
  * Runs the check over one repository tree.
  *
  * @param {string} directory
+ * @param {boolean} [prune] Remove the spacing exceptions that nothing uses.
+ * @param {import('./design-tree.mjs').DesignTree} [tree]
  * @returns {Promise<number>} The process status.
  */
-export async function main(directory, prune = false) {
+export async function main(directory, prune = false, tree = repositoryTree) {
   if (resolve(directory) === resolve(root)) {
     const { generateIcons } = await import('../local/generate-icons.mjs');
     await generateIcons(true);
   }
   const allowed = await readAllowlist(directory);
-  // The palette names come from the one stylesheet, so the colour rule reads
-  // the same list that the build compiles. A missing stylesheet is a broken
-  // tree and not a reason to stop checking colour.
-  const css = await readFile(resolve(directory, stylesheet), 'utf8').catch(
-    () => null,
-  );
-  if (css === null) {
+  const sheets = await readStylesheets(directory, tree);
+  const absent = sheets.find(({ text }) => text === null);
+  if (absent) {
     process.stderr.write(
-      `Design rule check failed: ${stylesheet} is missing, so no colour token can be read.\n`,
+      `Design rule check failed: ${absent.file} is missing, so no colour token can be read.\n`,
     );
     return 1;
   }
+  const css = sheets.map(({ text }) => text).join('\n');
+  /** @param {string} rule */
+  const applies = (rule) => tree.rules?.includes(rule) ?? true;
   const context = {
+    tree,
     colourTokens: colourTokens(css),
     spacingNames: new Set(
       [...css.matchAll(/--spacing-([\w-]+)\s*:/g)].map(
@@ -1370,7 +958,7 @@ export async function main(directory, prune = false) {
     ),
   );
   const named = await Promise.all(
-    scannedFiles.map(async (file) => {
+    tree.files.map(async (file) => {
       const full = resolve(directory, file);
       return (await readFile(full, 'utf8').catch(() => null)) === null
         ? []
@@ -1379,7 +967,7 @@ export async function main(directory, prune = false) {
   );
   const files = (
     await Promise.all(
-      scannedDirectories.map((folder) => filesIn(resolve(directory, folder))),
+      tree.directories.map((folder) => filesIn(resolve(directory, folder))),
     )
   )
     .concat(named)
@@ -1387,37 +975,39 @@ export async function main(directory, prune = false) {
     .filter(
       (file) =>
         (/\.(?:tsx?|html)$/.test(file) && !/\.test\.tsx?$/.test(file)) ||
-        spacingScope(relative(directory, file).split(sep).join('/')),
+        spacingScope(relative(directory, file).split(sep).join('/'), tree),
     );
   /** @type {{ path: string; line: number; rule: string; message: string }[]} */
-  const failures = [];
-  /** @type {DesignProblem[]} */
+  const issues = (
+    await Promise.all(
+      tree.colourless.map((path) => scanColourless(directory, path)),
+    )
+  ).flat();
+  /** @type {import('./design-tree.mjs').DesignProblem[]} */
   const spacing = [];
   for (const file of files) {
     const path = relative(directory, file).split(sep).join('/');
-    const text = path === stylesheet ? css : await readFile(file, 'utf8');
+    const text = await readFile(file, 'utf8');
     const result = path.endsWith('.html')
       ? { rules: scanDocument(path, text, context), spacing: [] }
       : scanFile(path, text, context);
-    spacing.push(...result.spacing);
-    if (rawTypeRole(path, text, typeNames))
-      failures.push({
+    spacing.push(...result.spacing.filter(({ rule }) => applies(rule)));
+    if (rawTypeRole(path, text, typeNames, tree))
+      issues.push({
         path,
         line: 1,
         rule: 'raw-type-role',
         message:
           'Use shared type tokens for size, line height, weight and text spacing.',
       });
-    for (const issue of /\.test\.tsx$/.test(path) ? [] : result.rules) {
-      if (
-        allowed.some(
-          (entry) => entry.file === issue.path && entry.rule === issue.rule,
-        )
-      )
-        continue;
-      failures.push(issue);
-    }
+    if (!/\.test\.tsx$/.test(path)) issues.push(...result.rules);
   }
+  const failures = issues.filter(
+    ({ path, rule }) =>
+      applies(rule) &&
+      (rule === 'raw-type-role' ||
+        !allowed.some((entry) => entry.file === path && entry.rule === rule)),
+  );
   const allowPath = resolve(directory, 'tools/checks/design-system-allow.json');
   const allowText = await readFile(allowPath, 'utf8').catch((error) => {
     if (record(error).code === 'ENOENT') return '{"allow":[]}';

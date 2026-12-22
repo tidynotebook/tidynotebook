@@ -217,7 +217,7 @@ await test('two actions in a row form one action group', () => {
   );
 });
 await test('a spacing token off the grid states its reason', async () => {
-  const { spacingStandardCss } = await import('./check-design-rules.mjs');
+  const { spacingStandardCss } = await import('./design-spacing.mjs');
   /** @type {string[]} */
   const found = [];
   spacingStandardCss(
@@ -241,4 +241,13 @@ await test('a spacing token off the grid states its reason', async () => {
     'spacing-token-reason spacing-b',
     'spacing-token-reason spacing-e',
   ]);
+});
+await test('an element factory cannot hide inline spacing', () => {
+  assert.deepEqual(
+    inspectDesignSource(
+      'apps/web/src/example.ts',
+      "createElement('p', { style: { color: tone, padding: 12 } });",
+    ).map(({ rule }) => rule),
+    ['inline-spacing'],
+  );
 });
