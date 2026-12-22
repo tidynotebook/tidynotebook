@@ -623,7 +623,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/editor/note-loader.tsx",
       "match": "function `NoteEditorLoader`",
-      "size": 497
+      "size": 494
     },
     {
       "rule": "exhaustive-deps",
@@ -1141,7 +1141,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/versions.ts",
       "match": "function `createVersionsSlice`",
-      "size": 455
+      "size": 454
     },
     {
       "rule": "max-lines-per-function",
@@ -1345,7 +1345,7 @@
       "rule": "complexity",
       "file": "packages/ui/src/layout.tsx",
       "match": "function `ListRow`",
-      "size": 80
+      "size": 78
     },
     {
       "rule": "max-lines-per-function",

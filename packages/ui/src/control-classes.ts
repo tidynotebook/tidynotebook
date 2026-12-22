@@ -697,7 +697,10 @@ export type CheckboxClassNames = {
  * its own DOM, both read this.
  */
 export function checkboxClassNames(
-  options: { readonly disabled?: boolean | undefined } = {},
+  options: {
+    readonly disabled?: boolean | undefined;
+    readonly invalid?: boolean | undefined;
+  } = {},
 ): CheckboxClassNames {
   return {
     // The padding makes the pointer target larger, and the equal negative margin
@@ -706,7 +709,7 @@ export function checkboxClassNames(
     // descender space of that line out of the gap under the row.
     label: `align-top inline-flex items-center gap-2 py-1 -my-1 text-body coarse:py-touch-row coarse:-my-touch-row ${options.disabled === true ? 'cursor-not-allowed text-muted' : 'cursor-pointer text-strong'}`,
     frame: 'relative inline-flex size-4 shrink-0 items-center justify-center',
-    box: `peer size-4 cursor-pointer appearance-none forced-colors:appearance-auto rounded-sm border border-edge bg-app ${transitionSurface} checked:border-accent-fill checked:bg-accent-fill disabled:cursor-not-allowed disabled:checked:border-edge disabled:checked:bg-hover ${focusOutline}`,
+    box: `peer size-4 cursor-pointer appearance-none forced-colors:appearance-auto rounded-sm border ${options.invalid === true ? 'border-danger' : 'border-edge'} bg-app ${transitionSurface} checked:border-accent-fill checked:bg-accent-fill disabled:cursor-not-allowed disabled:checked:border-edge disabled:checked:bg-hover ${focusOutline}`,
     mark: 'pointer-events-none absolute inset-0 hidden text-on-accent peer-checked:block peer-disabled:text-muted forced-colors:peer-checked:hidden',
   };
 }

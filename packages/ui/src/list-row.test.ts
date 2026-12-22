@@ -21,3 +21,14 @@ await test('button and link rows explicitly align their row and text column left
       assert.ok(html.includes('Images') && html.includes('Uses more space'));
     }
 });
+
+await test('a row that is not available mutes its label in each tone', () => {
+  const tones = [{}, { labelTone: 'accent' }, { labelTone: 'danger' }] as const;
+  for (const tone of tones) {
+    const row = { as: 'button', label: 'Sign out', disabled: true } as const;
+    const html = renderToStaticMarkup(
+      createElement(ListRow, { ...row, ...tone }),
+    );
+    assert.match(html, /<span class="[^"]*\btext-muted\b[^"]*">Sign out/);
+  }
+});

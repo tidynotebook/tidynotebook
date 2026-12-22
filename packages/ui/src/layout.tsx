@@ -52,7 +52,11 @@ import {
   type PageHeaderActionLayout,
 } from './layout-classes.ts';
 import { PageBackContext } from './page-back-context.ts';
-import { type RowDensity, listRowClasses } from './list-row-classes.ts';
+import {
+  type RowDensity,
+  listRowClasses,
+  rowLabelTone,
+} from './list-row-classes.ts';
 
 /**
  * The frame of one state inside a route that already owns `main`.
@@ -363,7 +367,7 @@ export function ListRow({
       >
         <span
           data-setting-label={setting ? '' : undefined}
-          className={`${selected || current ? 'text-label' : 'text-body'} ${labelTone === 'danger' ? 'text-danger' : labelTone === 'accent' ? 'text-accent' : 'text-strong'} ${rowDensity === 'tree' ? 'truncate' : ''}`}
+          className={`${selected || current ? 'text-label' : 'text-body'} ${rowLabelTone(labelTone, nativeProps.disabled)} ${rowDensity === 'tree' ? 'truncate' : ''}`}
         >
           {label}
         </span>
