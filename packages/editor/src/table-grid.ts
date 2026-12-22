@@ -2235,7 +2235,7 @@ const gridView = ViewPlugin.fromClass(
     private readonly measure: TableMeasure;
     /** The selection whose open sources the columns make room for. */
     private opened: SelectionRange;
-    private openedInTable = false;
+    private openedInTable = true;
     private readonly fonts: FontFaceSet | undefined;
     private alive = true;
     private readonly fontsChanged = (): void => {
