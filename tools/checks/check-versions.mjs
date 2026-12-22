@@ -658,7 +658,7 @@ export async function checkVersions(directory, isRepository, rules) {
   return 0;
 }
 
-/** @type {VersionRules} */
+/** @satisfies {VersionRules} */
 export const versionRules = {
   scope: '@tidynotebook/',
   typescript: '7.0.2',
