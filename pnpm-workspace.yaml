@@ -48,8 +48,6 @@ catalogs:
   codegen:
     typescript: 6.0.3
 patchedDependencies:
-  '@better-auth/oauth-provider@1.7.31': patches/@better-auth__oauth-provider@1.7.31.patch
-  better-auth@1.7.31: patches/better-auth@1.7.31.patch
   mermaid@12.4.1: patches/mermaid@12.4.1.patch
   y-codemirror.next@0.3.6: patches/y-codemirror.next@0.3.6.patch
   micromark@4.0.3: patches/micromark@4.0.3.patch
@@ -78,3 +76,6 @@ overrides:
   # storage server use it. The peer would give that package a second copy of
   # drizzle-orm, and would put PGlite in the production installation.
   'drizzle-orm>@electric-sql/pglite': '-'
+  # Better Auth names drizzle-kit as an optional peer, and only its schema
+  # commands use it. The peer would put the kit in the production installation.
+  'better-auth>drizzle-kit': '-'
