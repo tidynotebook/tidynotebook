@@ -2,6 +2,7 @@ import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import { readWikiLink } from '@tidynotebook/markdown';
+import { isLinkTarget, linkTarget } from './link-target.ts';
 import { wikiLinkNode } from './wiki-link-syntax.ts';
 
 /** The heading level of an ATX or setext heading node name, or 0. */
@@ -45,7 +46,7 @@ export function hidesItsMarkers(owner: SyntaxNode | null): boolean {
   if (owner.name === 'Autolink') return true;
   return (
     (owner.name === 'Link' || owner.name === 'Image') &&
-    owner.getChild('URL') !== null
+    linkTarget(owner) !== null
   );
 }
 
@@ -75,6 +76,7 @@ export function contentText(
       if (!syntaxOnlyNodes.has(node.name)) return true;
       if (node.name === 'LinkMark' && !hidesItsMarkers(node.node.parent))
         return false;
+      if (node.name === 'URL' && !isLinkTarget(node.node)) return false;
       if (node.from >= at) {
         text += state.doc.sliceString(at, node.from);
         at = node.to;

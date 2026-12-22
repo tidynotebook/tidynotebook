@@ -119,6 +119,28 @@ await test('a wrapped destination loses the brackets that hold it', () => {
   );
 });
 
+await test('the target of a link wins over an address in its label', () => {
+  const target = 'https://b.example/x';
+  for (const link of [
+    `[www.a.example](${target})`,
+    `[www.a.example](${target} "T")`,
+    `[www.a.example](<${target}>)`,
+    `[**https://a.example**](${target})`,
+    `[<https://a.example>](${target})`,
+  ])
+    assert.deepEqual(
+      spanAt(`x ${link} y\n`, link.indexOf('a.example') + 4),
+      { from: 2, to: 2 + link.length, target },
+      link,
+    );
+  const reference = 'x [**www.a.example**][b] y\n\n[b]: https://b.example\n';
+  assert.equal(spanAt(reference, 12), null);
+  assert.equal(
+    spanAt('x [see www.a.example] y\n', 12)?.target,
+    'http://www.a.example',
+  );
+});
+
 await test('a toggle of a task box states that it is one', () => {
   // Record 0134: the screen saves a toggle at once, so another device reads
   // it before the person reaches that device. Typing keeps the pause.

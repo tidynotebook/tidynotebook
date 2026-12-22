@@ -255,6 +255,30 @@ await test('a link hides its target and shows it when the cursor is inside', () 
   assert.equal(visibleText(doc, { from: 8, to: 8 }), doc);
 });
 
+await test('an address in the label of a link stays visible', () => {
+  for (const [source, shown] of [
+    ['[https://a.example](https://b.example)', 'https://a.example'],
+    ['[www.a.example](https://b.example "T")', 'www.a.example'],
+    ['[www.a.example](<https://b.example>)', 'www.a.example'],
+    ['[**www.a.example**](https://b.example)', 'www.a.example'],
+    ['[<https://a.example>](https://b.example)', 'https://a.example'],
+    ['[www.a.example](\n> https://b.example)', 'www.a.example\n'],
+    ['[www.a.example][ref]', '[www.a.example][ref]'],
+    ['[see www.a.example]', '[see www.a.example]'],
+  ] as const)
+    assert.equal(visibleText(`> ${source} y\n`), `${shown} y\n`, source);
+});
+
+await test('one mark covers a link with an address in its label', () => {
+  const links = describe('[**www.a.example**](https://b.example)\n').filter(
+    (item) => item.value.includes('cm-np-link'),
+  );
+  assert.deepEqual(
+    links.map((item) => [item.from, item.to]),
+    [[0, 38]],
+  );
+});
+
 await test('an autolink and a bare URL are styled as links', () => {
   const found = describe('<https://example.com/x> and https://bare.example\n');
   const links = found.filter(

@@ -2,6 +2,7 @@ import { Decoration } from '@codemirror/view';
 import type { SyntaxNodeRef } from '@lezer/common';
 import { readWikiLink } from '@tidynotebook/markdown';
 import { hidesItsMarkers } from '../heading-text.ts';
+import { isLinkTarget, linkAround, namesTarget } from '../link-target.ts';
 import { wikiLinkNode } from '../wiki-link-syntax.ts';
 import type { DrawNode, NodeDrawers, PreviewCanvas } from './canvas.ts';
 
@@ -19,6 +20,11 @@ function linkMark(draw: PreviewCanvas, from: number, to: number): void {
     to,
     draw.touches(from, to) ? 'cm-np-link cm-np-link-open' : 'cm-np-link',
   );
+}
+
+/** Marks a bare address. The link around a label already marks its address. */
+function addressMark(draw: PreviewCanvas, node: SyntaxNodeRef): void {
+  if (linkAround(node.node) === null) linkMark(draw, node.from, node.to);
 }
 
 function drawWikiLink(draw: PreviewCanvas, node: SyntaxNodeRef): boolean {
@@ -45,14 +51,22 @@ function drawWikiLink(draw: PreviewCanvas, node: SyntaxNodeRef): boolean {
 /** The target, the title or the label of a link, or a bare address. */
 function drawLinkTarget(draw: PreviewCanvas, node: SyntaxNodeRef): boolean {
   const owner = node.node.parent;
-  // Inside a link or an image the target is chrome and hides. Anywhere
-  // else, including inside an autolink, the URL is the visible text.
   // Inside an autolink the URL is the visible text, and the mark on the
   // autolink node already styles it.
   if (owner !== null && owner.name === 'Autolink') return false;
+  if (node.name === 'URL' && !isLinkTarget(node.node)) {
+    if (owner?.name !== 'LinkReference') addressMark(draw, node);
+    return false;
+  }
+  // Inside a link or an image the target is chrome and hides.
   if (hidesItsMarkers(owner)) {
+    // The space before a title goes with it. A replaced range cannot cross a
+    // line break, so a title on its own line starts at itself.
+    const before = node.node.prevSibling?.to ?? node.from;
+    const joined =
+      node.name === 'LinkTitle' && draw.doc.lineAt(before).to >= node.from;
     draw.marker(
-      node.from,
+      joined ? before : node.from,
       node.to,
       owner !== null && draw.touches(owner.from, owner.to),
     );
@@ -60,10 +74,7 @@ function drawLinkTarget(draw: PreviewCanvas, node: SyntaxNodeRef): boolean {
   }
   if (owner !== null && (owner.name === 'Link' || owner.name === 'Image')) {
     draw.dim(node.from, node.to);
-    return false;
   }
-  if (owner === null || owner.name !== 'LinkReference')
-    linkMark(draw, node.from, node.to);
   return false;
 }
 
@@ -76,12 +87,9 @@ export const linkNodes = (draw: PreviewCanvas): NodeDrawers => {
     },
     [wikiLinkNode]: (node) => drawWikiLink(draw, node),
     Link: (node) => {
-      const link = node.node;
-      // A bare `[word]` with no definition is plain text, so it is left
-      // exactly as written.
-      if (link.getChild('URL') === null && link.getChild('LinkLabel') === null)
-        return false;
-      linkMark(draw, node.from, node.to);
+      // A bare `[word]` with no definition is plain text, so its brackets
+      // stay exactly as written.
+      if (namesTarget(node.node)) linkMark(draw, node.from, node.to);
       return true;
     },
     LinkReference: (node) => {
@@ -89,12 +97,13 @@ export const linkNodes = (draw: PreviewCanvas): NodeDrawers => {
       return true;
     },
     Autolink: (node) => {
-      linkMark(draw, node.from, node.to);
+      addressMark(draw, node);
       return true;
     },
     LinkMark: (node) => {
       const owner = node.node.parent;
       if (owner === null || owner.name === 'LinkReference') return false;
+      if (owner.name === 'Link' && !namesTarget(owner)) return false;
       draw.marker(
         node.from,
         node.to,

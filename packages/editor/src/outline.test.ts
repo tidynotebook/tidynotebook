@@ -31,6 +31,15 @@ await test('every heading shape reaches the outline with its level', () => {
   );
 });
 
+await test('a heading keeps each address that a reader sees', () => {
+  const doc =
+    '# Read https://a.example\n\n# [www.a.example](https://b.example "T")\n\n# <https://a.example>\n';
+  assert.deepEqual(
+    outlineOf(stateOf(doc)).map((row) => row.text),
+    ['Read https://a.example', 'www.a.example', 'https://a.example'],
+  );
+});
+
 await test('a hash inside a fence is code and not a heading', () => {
   const doc = '# Real\n\n```\n# Fake\n```\n\n    # Indented\n';
   assert.deepEqual(

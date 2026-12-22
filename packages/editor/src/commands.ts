@@ -16,6 +16,7 @@ import { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import type { EditorView } from '@codemirror/view';
 import { parseMarkdown, readWikiLink } from '@tidynotebook/markdown';
+import { linkAround, linkTarget, targetText } from './link-target.ts';
 import { wikiLinkNode } from './wiki-link-syntax.ts';
 
 /**
@@ -216,24 +217,20 @@ function linkDestination(state: EditorState, node: SyntaxNode): string | null {
       readWikiLink(state.doc.sliceString(node.from, node.to), 0)?.target ?? null
     );
   if (node.name === 'Autolink')
-    return autolinkDestination(state.doc.sliceString(node.from, node.to));
+    return linkAround(node) === null
+      ? autolinkDestination(state.doc.sliceString(node.from, node.to))
+      : null;
   if (node.name === 'Link') {
-    const url = node.getChild('URL');
-    if (url === null) return null;
-    const text = state.doc.sliceString(url.from, url.to);
-    // `[label](<a b>)` wraps its destination, and the brackets are notation.
-    const inner =
-      text.startsWith('<') && text.endsWith('>') ? text.slice(1, -1) : text;
-    return inner === '' ? null : inner;
+    const target = linkTarget(node);
+    return target === null ? null : targetText(state.doc, target) || null;
   }
   // A bare address is a `URL` node of its own paragraph. Inside a link, an
-  // image, or a reference definition the same node is the target of that
-  // construct and never a link of its own.
+  // image, or a reference definition the same node is the label or the target
+  // of that construct and never a link of its own.
   if (node.name !== 'URL') return null;
   const owner = node.parent?.name ?? '';
-  if (owner === 'Link' || owner === 'Image' || owner === 'Autolink')
-    return null;
-  if (owner === 'LinkReference') return null;
+  if (owner === 'Autolink' || owner === 'LinkReference') return null;
+  if (linkAround(node) !== null) return null;
   const text = state.doc.sliceString(node.from, node.to);
   return text === '' ? null : autolinkDestination(text);
 }
