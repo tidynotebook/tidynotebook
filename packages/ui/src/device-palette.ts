@@ -17,11 +17,11 @@ function paletteDeclarations(theme: Theme): string {
 /**
  * The palette of a document that holds no script, as stylesheet rules.
  *
- * The page cannot read the preference of the device in a script (record
- * 0031), so the stylesheet states the Default dark palette and, under the
- * light preference, the Default light palette. Both come from the registry,
- * so the page holds no colour value of its own. A build appends this text to
- * its stylesheet. `root` is the selector of a root that no script paints.
+ * The page cannot read the preference of the device in a script, so the
+ * stylesheet states the Default dark palette and, under the light preference,
+ * the Default light palette. Both come from the registry, so the page holds no
+ * colour value of its own. A build appends this text to its stylesheet. `root`
+ * is the selector of a root that no script paints.
  */
 export function devicePaletteCss(root: string): string {
   return `${root} {

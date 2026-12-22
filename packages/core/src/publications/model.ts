@@ -2,8 +2,7 @@
  * The model of a published read-only link.
  *
  * A published link opens one note, or one folder and every note below it, for
- * a person who has no account. Decision 0030 states the record, and decision
- * 0031 states that the whole reader path is read only.
+ * a person who has no account. The whole reader path is read only.
  *
  * Nothing here holds a secret. A record of this context carries no token, no
  * ticket, no password and no digest of one, so a value that reaches an answer
@@ -21,8 +20,7 @@
  * What one link opens.
  *
  * A note link names the identifier of the note, so a rename keeps the link. A
- * folder link names a path prefix, because a folder is a part of a note path
- * under decision 0005.
+ * folder link names a path prefix, because a folder is a part of a note path.
  */
 export type PublicationScope =
   | { readonly kind: 'note'; readonly fileId: string }
@@ -77,10 +75,10 @@ export type PublishedNote = ScopedNote & {
 /**
  * One attachment reference of a note, and the revision it names now.
  *
- * The stored Markdown writes a reference in one of two forms: a portable path
- * under decision 0021, or a revision identifier of the first release. The
- * `reference` member repeats that written form, and `revisionId` states the
- * attachment revision that the form names at this instant.
+ * The stored Markdown writes a reference in one of two forms: a portable path,
+ * or a revision identifier of the first release. The `reference` member repeats
+ * that written form, and `revisionId` states the attachment revision that the
+ * form names at this instant.
  *
  * A reader surface needs both. It proves a request against `revisionId`, and
  * it builds the address of a picture from `reference`, because that is the
@@ -101,9 +99,9 @@ export type PublishedNoteContent = PublishedNote & {
 /**
  * The largest number of links that one workspace holds.
  *
- * Decision 0030 states this bound. It is one named constant, as
- * `maxFilesPerChangeset` in `../files/commit.ts` is, so the server, the
- * screen and the contract read one value.
+ * The bound is one named constant, as `maxFilesPerChangeset` in
+ * `../files/commit.ts` is, so the server, the screen and the contract read one
+ * value.
  */
 export const maxPublishedLinksPerWorkspace = 200;
 

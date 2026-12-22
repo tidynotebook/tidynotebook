@@ -74,11 +74,11 @@ await test('the reading measure is padding and never a width', () => {
 });
 
 await test('the note column is centred by the padding of the content', () => {
-  // Decision 0055. The padding centres the column, and it is the only place
-  // that can: a centring margin on the line moves every block except a table,
-  // because a table row is an internal table box and CSS gives it no margin.
-  // The padding never falls under the smallest step, so a narrow screen keeps
-  // a strip to click on.
+  // The padding centres the column, and it is the only place that can: a
+  // centring margin on the line moves every block except a table, because a
+  // table row is an internal table box and CSS gives it no margin. The padding
+  // never falls under the smallest step, so a narrow screen keeps a strip to
+  // click on.
   assert.equal(
     rule('.cm-content').paddingInline,
     'var(--spacing-note-text-edge)',
@@ -201,9 +201,8 @@ await test('a subscript, a superscript and small text read the named note steps'
 });
 
 await test('an HTML tag reads as a quiet mark and never in the code colours', () => {
-  // Record 0157. The grammar parses a tag as HTML, and the code highlighter
-  // paints the parts of a tag, so the mark gives every part its own quiet
-  // colour back.
+  // The grammar parses a tag as HTML, and the code highlighter paints the parts
+  // of a tag, so the mark gives every part its own quiet colour back.
   const tag = rule('.cm-np-html');
   assert.equal(tag.color, 'var(--notes-text-muted)');
   assert.equal(tag.fontFamily, undefined);
@@ -212,9 +211,9 @@ await test('an HTML tag reads as a quiet mark and never in the code colours', ()
 });
 
 await test('the task box normally uses the note theme', () => {
-  // Record 0033. The native box paints the accent of the operating system,
-  // which no palette reaches, so the appearance is removed and the box, its
-  // fill and its mark all read theme names.
+  // The native box paints the accent of the operating system, which no palette
+  // reaches, so the appearance is removed and the box, its fill and its mark
+  // all read theme names.
   const box = rule('.cm-np-task');
   assert.equal(box.appearance, 'none');
   assert.equal(box.border, '1px solid var(--notes-border)');
@@ -267,8 +266,8 @@ await test('an empty task anchors its touch target to the checkbox', () => {
 });
 
 await test('a footnote label is raised and quiet, and a definition reads as a footnote', () => {
-  // Record 0156. A label in the editor opens nothing, so it never takes the
-  // accent of a link (record 0062).
+  // A label in the editor opens nothing, so it never takes the accent of a
+  // link.
   assert.equal(rule('.cm-np-footnote').color, 'var(--notes-text-muted)');
   assert.equal(rule('.cm-np-footnote').verticalAlign, 'super');
   assert.equal(rule('.cm-np-footnote').fontSize, 'var(--text-note-reference)');
@@ -283,8 +282,8 @@ await test('a footnote label is raised and quiet, and a definition reads as a fo
 });
 
 await test('a list marker is quiet and never the accent', () => {
-  // Record 0062. The accent marks a link, the caret and the selection, and
-  // a bullet states none of those.
+  // The accent marks a link, the caret and the selection, and a bullet states
+  // none of those.
   assert.equal(rule('.cm-np-bullet').color, 'var(--notes-text-muted)');
   assert.equal(rule('.cm-np-bullet').fontWeight, undefined);
   assert.equal(rule('.cm-np-list-number').color, 'var(--notes-text-muted)');
@@ -384,8 +383,8 @@ await test('a link states itself with the accent and a quiet underline', () => {
 });
 
 await test('a table is a grid of outlined cells that scrolls on its own', () => {
-  // Record 0095. One element wraps the lines of a table, so the table moves
-  // inside its outline and the rest of the note stays where it is.
+  // One element wraps the lines of a table, so the table moves inside its
+  // outline and the rest of the note stays where it is.
   const wrapper = rule('.cm-np-table');
   assert.equal(wrapper.overflowX, 'auto');
   assert.equal(wrapper.borderCollapse, 'collapse');
@@ -398,7 +397,7 @@ await test('a table is a grid of outlined cells that scrolls on its own', () => 
   assert.equal(wrapper.paddingBlock, 'var(--spacing-note-block)');
   // Regression: the table kept a margin at its start and room above it for
   // the handles, so it stood to the right of every other line of the note.
-  // The grips straddle its edge now (record 0147).
+  // The grips straddle its edge now.
   assert.equal(wrapper.marginInlineStart, undefined);
   assert.equal(wrapper.paddingBlockStart, undefined);
   const coarse = noteSurfaceStyle()['@media (pointer: coarse)'];
@@ -413,7 +412,7 @@ await test('a table is a grid of outlined cells that scrolls on its own', () => 
   const head = rule('.cm-np-table-head');
   const cell = rule('.cm-np-table-cell');
   for (const box of [head, cell]) {
-    // The outline is the one divider of the palette (record 0063).
+    // The outline is the one divider of the palette.
     assert.equal(box.border, '1px solid var(--notes-border-line)');
     // Source widths are stable estimates. A wide glyph must wrap inside
     // its track instead of painting over the next cell.
@@ -508,8 +507,8 @@ await test('each quote level adds one bar from the theme palette', () => {
     const quote = rule(`.cm-np-quote-${String(level)}`);
     const layers = text(quote, 'backgroundImage');
     assert.equal(layers.split('linear-gradient').length - 1, level);
-    // The bar is the one divider of record 0063 and not the component edge,
-    // which the product keeps for a control whose state a person reads.
+    // The bar is the one divider and not the component edge, which the product
+    // keeps for a control whose state a person reads.
     assert.ok(layers.includes('var(--notes-border-line)'));
     // Every color of the adapter is a palette variable, so a literal here
     // would put a color outside the theme registry.
@@ -528,8 +527,8 @@ await test('each quote level adds one bar from the theme palette', () => {
 });
 
 await test('the column keeps room for the grip of a list item where it shows', () => {
-  // Record 0106. The grip shows under one media query, and the same query
-  // gives the column its room, so a grip is never cut at the edge.
+  // The grip shows under one media query, and the same query gives the column
+  // its room, so a grip is never cut at the edge.
   const media = rule(`@media ${gripPointerQuery}`);
   const content = media['.cm-content'];
   assert.ok(typeof content === 'object' && content !== null);
@@ -620,9 +619,9 @@ await test('a match of the find panel takes the tint of a selection', () => {
 });
 
 await test('a code card keeps even room and no empty band', () => {
-  // Record 0174. The bar of a fence stands on the opening fence line, so the
-  // card keeps the same room above its first line and below its last. Only
-  // an indented block, which has no fence, keeps the room of the bar.
+  // The bar of a fence stands on the opening fence line, so the card keeps the
+  // same room above its first line and below its last. Only an indented block,
+  // which has no fence, keeps the room of the bar.
   assert.equal(
     rule('.cm-np-code-block-open').paddingBlockStart,
     rule('.cm-np-code-block-close').paddingBlockEnd,

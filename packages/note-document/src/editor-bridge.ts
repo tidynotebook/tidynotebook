@@ -1,5 +1,5 @@
 /**
- * The private editor bridge (record 0082).
+ * The private editor bridge.
  *
  * The CodeMirror binding needs the live Yjs text and an undo manager, so this
  * entry returns Yjs types, and only `packages/editor` may import it

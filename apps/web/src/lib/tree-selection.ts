@@ -1,12 +1,12 @@
 /**
- * The selection of many rows of the tree (record 0164).
+ * The selection of many rows of the tree.
  *
- * The tree marks the open note and the folder that a create action uses
- * (records 0029 and 0034). A selection of many rows is a third thing: a set
- * that a person builds on purpose with Ctrl or Cmd and a click, Shift and a
- * click, Shift and an arrow, Space, or Ctrl or Cmd and A. A plain click or
- * Enter clears it, and does what it did before. While the set is empty, an
- * action acts on the row it starts from.
+ * The tree marks the open note and the folder that a create action uses. A
+ * selection of many rows is a third thing: a set that a person builds on
+ * purpose with Ctrl or Cmd and a click, Shift and a click, Shift and an arrow,
+ * Space, or Ctrl or Cmd and A. A plain click or Enter clears it, and does what
+ * it did before. While the set is empty, an action acts on the row it starts
+ * from.
  *
  * The rules are pure, so `tree-selection.test.ts` states each one. A key is
  * the key of a row in `tree-rows.ts`, and `order` is the list of the keys of

@@ -22,11 +22,10 @@
 /*
  * The one vendored face of the product, and its monospace sibling.
  *
- * Decision 0061 sets the whole product in Geist and its code in Geist Mono.
- * This stylesheet is the one file that may declare a face, and no module names
- * a family: the editor adapter reads `--font-sans` and `--font-mono` like
- * every other value, and `tools/checks/check-design-rules.mjs` refuses a family name
- * anywhere else.
+ * The whole product is in Geist and its code is in Geist Mono. This stylesheet is
+ * the one file that may declare a face, and no module names a family: the editor
+ * adapter reads `--font-sans` and `--font-mono` like every other value, and
+ * `tools/checks/check-design-rules.mjs` refuses a family name anywhere else.
  *
  * Each file is the variable weight axis from 100 to 900, so one file carries
  * every weight the interface uses and the browser downloads no second file for
@@ -36,9 +35,8 @@
  * loads, and the system stack behind each name renders the first paint.
  *
  * The files live in `apps/web/public/fonts`, which the build copies into the
- * output and the installed worker precaches with the other static assets
- * (decision 0045). `packages/ui/THIRD_PARTY_LICENSES.md` records the upstream
- * and the licence.
+ * output and the installed worker precaches with the other static assets.
+ * `packages/ui/THIRD_PARTY_LICENSES.md` records the upstream and the licence.
  */
 @font-face {
   font-family: 'Geist';
@@ -121,9 +119,9 @@
  * 1.65 line height at a measure of 40 rem, one heading ramp from 1.75 times
  * the body size down to body size, and monospaced text at 0.9 em. Every heading
  * of a note takes one weight, because the name of the note is the only larger
- * text on the screen and the ramp states the level by its size alone
- * (decisions 0015 and 0065). Each step stands clear of the next one, so a first
- * level heading never reads as a second level one (issue 238).
+ * text on the screen and the ramp states the level by its size alone. Each step
+ * stands clear of the next one, so a first level heading never reads as a
+ * second level one (issue 238).
  *
  * The block holds no space for one line of a note. A person separates two
  * blocks of Markdown with a blank line, and the live preview renders that
@@ -217,7 +215,7 @@
   --radius-xl: 0.75rem;
 
   /*
-   * The elevation scale of decision 0052.
+   * The elevation scale.
    *
    * The interface has three planes: the chrome plane of the frame header and
    * the sidebar, the page plane of a route, and the raised plane of a card, a
@@ -241,7 +239,7 @@
     0 24px 56px color-mix(in srgb, var(--notes-scrim, #000000) 28%, transparent);
 
   /*
-   * The motion scale of decision 0054.
+   * The motion scale.
    *
    * Tailwind gives easing a theme namespace and a duration none, so the two
    * halves of one scale cannot live in one place. The easing sits here and
@@ -257,7 +255,7 @@
   --transition-property-panel: translate, visibility;
 
   /*
-   * The heading tightening of decision 0015.
+   * The heading tightening.
    *
    * Large type at the default letter spacing reads loose, so each step of the
    * heading ramp above the body size pulls its letters in. The two named
@@ -267,7 +265,7 @@
   --tracking-display: -0.021em;
 
   /*
-   * The ordered marker cycle of record 0089.
+   * The ordered marker cycle.
    *
    * A nested ordered list of the published page takes the next style of the
    * cycle that `packages/markdown/src/ordered-markers.ts` names, which is also
@@ -296,9 +294,9 @@
   --spacing-note-block: calc(var(--spacing) * 2);
   --text-note-mono: 0.9em;
   /*
-   * A subscript and a superscript of a note, and its small text (record
-   * 0157). A script step keeps no line height of its own, so a raised or a
-   * lowered word never opens its line.
+   * A subscript and a superscript of a note, and its small text. A script step
+   * keeps no line height of its own, so a raised or a lowered word never opens
+   * its line.
    */
   --text-note-script: 0.75em;
   --text-note-script--line-height: 0;
@@ -362,17 +360,17 @@
  * that script runs. No other colour value belongs in this file; the registry
  * in `packages/ui/src/themes` owns every palette.
  *
- * `edge-line` is the divider of decision 0053. It is not palette data: the
- * registry computes it from the component edge and the page background and
- * writes it with the tokens, so a divider is visible on every palette and a
- * new theme cannot place it wrong. `edge` identifies a control, `edge-line`
- * separates two rows a person must tell apart, and `edge-subtle` is a
- * hairline inside a group that already differs in fill.
+ * `edge-line` is the divider. It is not palette data: the registry computes it
+ * from the component edge and the page background and writes it with the
+ * tokens, so a divider is visible on every palette and a new theme cannot place
+ * it wrong. `edge` identifies a control, `edge-line` separates two rows a
+ * person must tell apart, and `edge-subtle` is a hairline inside a group that
+ * already differs in fill.
  *
- * `accent-fill-hover` and `danger-fill-hover` are derived in the same way, by
- * decision 0057. The registry moves each fill away from the page background,
- * so a hovered control comes forward on every palette and the label of the
- * fill keeps its minimum. A screen reads the name and never a filter.
+ * `accent-fill-hover` and `danger-fill-hover` are derived in the same way. The
+ * registry moves each fill away from the page background, so a hovered control
+ * comes forward on every palette and the label of the fill keeps its minimum. A
+ * screen reads the name and never a filter.
  *
  * `accent-surface`, `success-surface` and `danger-surface` are derived too.
  * Each one blends a small share of its tone into the page background, so a
@@ -380,9 +378,8 @@
  * does not separate the hues still reads it. The strong text and the muted
  * text both keep their minimum on each one.
  *
- * Every fallback above copies the Default dark palette of the registry
- * (decision 0062). No test holds the copy to the registry, so change them
- * together.
+ * Every fallback above copies the Default dark palette of the registry. No test
+ * holds the copy to the registry, so change them together.
  */
 @theme inline {
   --color-app: var(--notes-bg, #191919);
@@ -437,9 +434,9 @@
   --color-focus: var(--notes-focus, #4a90f0);
   --color-scrim: var(--notes-scrim, #000000);
   /*
-   * The code colours of record 0159. The renderer writes one class for each
-   * code token, and the published page colours it with these names, which
-   * read the same syntax variables that the editor reads.
+   * The code colours. The renderer writes one class for each code token, and
+   * the published page colours it with these names, which read the same syntax
+   * variables that the editor reads.
    */
   --color-syntax-keyword: var(--notes-syntax-keyword, #c9a2ff);
   --color-syntax-string: var(--notes-syntax-string, #7ec98f);

@@ -24,7 +24,7 @@ export type InstallationSettingsReads = FeatureSwitchStore &
   InstallationSettingsReader &
   Pick<RegistrationStore, 'registrationPolicy'>;
 
-/** The one read of the settings row (record 0148). */
+/** The one read of the settings row. */
 export async function readInstallationSettings(
   client: pg.PoolClient,
 ): Promise<StoredInstallationSettings> {

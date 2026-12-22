@@ -1,7 +1,6 @@
 type: object
 description: >-
-  The totals of the whole installation for one calendar month in UTC (record
-  0193).
+  The totals of the whole installation for one calendar month in UTC.
 additionalProperties: false
 required:
   - month

@@ -30,7 +30,7 @@ await test('a later version in a list without the client version asks for an upd
 });
 
 await test('an absent operation serves version 1 and grants nothing later', () => {
-  // Record 0086: a legacy server does not permit the new format.
+  // A legacy server does not permit the new format.
   assert.equal(protocolFit(1, { kind: 'absent' }), 'compatible');
   assert.equal(protocolFit(2, { kind: 'absent' }), 'server-behind');
 });

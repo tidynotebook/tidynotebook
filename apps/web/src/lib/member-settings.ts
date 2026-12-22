@@ -1,6 +1,6 @@
 /**
  * The settings that one member keeps in one workspace, as this device holds
- * them (records 0099 and 0149).
+ * them.
  *
  * The daily note settings and the template settings are two settings of one
  * kind: the server is the source, and this device keeps the last answer in

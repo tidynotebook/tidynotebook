@@ -1,10 +1,10 @@
 /**
- * HTTP adapter for the daily note settings of a member (record 0099).
+ * HTTP adapter for the daily note settings of a member.
  *
  * The settings belong to the account of the session, so no operation here
  * reads an account from the request. The use cases of `packages/core` hold
  * every rule: a template that names no live note answers `not_found`, and a
- * layout that cannot name every date answers `invalid_path` (record 0101).
+ * layout that cannot name every date answers `invalid_path`.
  */
 import {
   readDailyNoteSettings,

@@ -31,7 +31,7 @@ import type {
  *
  * The client sends it and the server serves it, so one build agrees with
  * itself by construction. Two deployments agree only when the client reads
- * the served list first; record 0086 states that check.
+ * the served list first.
  */
 export const syncProtocolVersion = 2;
 
@@ -75,7 +75,7 @@ export const maxOpenSnapshots = 20;
 export const syncRetentionDays = 90;
 
 /**
- * The longest backlog that a reader replays record by record (record 0265).
+ * The longest backlog that a reader replays record by record.
  *
  * A replay costs each record of the backlog, and a snapshot costs each file
  * of the workspace and only the changed files at full size. A backlog longer
@@ -251,10 +251,10 @@ export type SyncChangesOptions = {
  * A cursor that predates the retained window answers `snapshot_required`,
  * because the records between the cursor and the retained window are gone and
  * the client cannot prove that nothing was missed. A backlog that is cheaper
- * to read as a snapshot answers the same (record 0265). An empty answer carries the
- * current high-water cursor, so the client polls with it. The port answers
- * whole commits only, so the cursor of the last change passes no record of a
- * commit that the page did not hold (record 0127).
+ * to read as a snapshot answers the same. An empty answer carries the current
+ * high-water cursor, so the client polls with it. The port answers whole commits
+ * only, so the cursor of the last change passes no record of a commit that the page
+ * did not hold.
  */
 export async function getChanges(
   store: WorkspaceStore,

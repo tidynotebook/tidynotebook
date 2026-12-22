@@ -1,7 +1,7 @@
 /**
  * Times the parse, the render and the index of each shape of note of
  * `packages/markdown/test-data/shapes.ts` at sizes that double, and prints
- * how much each step of size multiplies the time (records 0182 and 0185).
+ * how much each step of size multiplies the time.
  *
  * Usage: `pnpm build`, then `node tools/performance/parse-shapes.ts`. Pass
  * `--sizes 100000,200000,400000` for other sizes in characters, `--stages

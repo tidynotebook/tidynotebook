@@ -148,8 +148,8 @@ export function createNoteDocument({
           },
           () => {
             // A note that the server holds and whose document this device
-            // lacks refuses the work (record 0084). The working copy keeps the
-            // text, and the draft write reports a failed store.
+            // lacks refuses the work. The working copy keeps the text, and the
+            // draft write reports a failed store.
           },
         );
       const stopListening = bound.onLocalWork(work.changed);

@@ -1,4 +1,4 @@
-/** The one tool registry and its contract-only execution port (0227). */
+/** The one tool registry and its contract-only execution port. */
 import {
   findOperation,
   isInvitationOrMembershipPath,

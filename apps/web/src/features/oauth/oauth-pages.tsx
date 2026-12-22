@@ -1,4 +1,4 @@
-/** The OAuth pages keep the provider's signed query through sign-in (0226). */
+/** The OAuth pages keep the provider's signed query through sign-in. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import {

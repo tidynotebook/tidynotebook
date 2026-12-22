@@ -89,7 +89,7 @@ export function useWorkspaceSync(
     const activeWorkspace = workspaceId;
     const controller = new AbortController();
     // A cold open and a new workspace show the local copy at once, and they
-    // check it against the server before it counts as current (record 0265).
+    // check it against the server before it counts as current.
     setCheckingSince(Date.now());
     setCurrentAt(null);
     const readCurrentAt = (): void => {
@@ -117,9 +117,8 @@ export function useWorkspaceSync(
       // tab that can, so a tab of another account is not kept waiting.
       if (notice.kind === 'paused') void notices.suspend();
       // A recovered connection clears the account banner of an offline
-      // start. A locked refusal also reads the account (record 0201). The
-      // first proof of an engine is no recovery when the server already
-      // confirmed the account.
+      // start. A locked refusal also reads the account. The first proof of an
+      // engine is no recovery when the server already confirmed the account.
       if (
         noticeRechecksAccount(
           notice,

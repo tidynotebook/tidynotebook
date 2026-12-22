@@ -4,7 +4,7 @@ import {
   type PublicFooterOptions,
 } from '@tidynotebook/ui/public-footer';
 /**
- * The page of one legal document of the installation (record 0140).
+ * The page of one legal document of the installation.
  *
  * The operator writes the terms and the privacy notice in Markdown, and the
  * server renders each one with `renderMarkdown`, the one sanitized renderer.
@@ -48,7 +48,7 @@ export type LegalDocumentInput = {
   readonly otherHref: string;
   /**
    * The version that a person accepts, or `null` when the document has none
-   * yet. The page states it, so the text never has to (record 0148).
+   * yet. The page states it, so the text never has to.
    */
   readonly version: string | null;
 };

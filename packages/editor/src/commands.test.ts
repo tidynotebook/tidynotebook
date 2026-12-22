@@ -142,8 +142,8 @@ await test('the target of a link wins over an address in its label', () => {
 });
 
 await test('a toggle of a task box states that it is one', () => {
-  // Record 0134: the screen saves a toggle at once, so another device reads
-  // it before the person reaches that device. Typing keeps the pause.
+  // The screen saves a toggle at once, so another device reads it before the
+  // person reaches that device. Typing keeps the pause.
   const state = EditorState.create({
     doc: '- [ ] one\n- [x] two\n',
     selection: { anchor: 3 },

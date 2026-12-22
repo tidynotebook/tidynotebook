@@ -248,8 +248,8 @@ await test('the work of a note brings a store that missed a write up to the view
 });
 
 await test('an open note states the vector of the document that it holds', () => {
-  // Record 0175. A draft states this vector, so the open of the note can tell
-  // that the stored document holds every change of the draft.
+  // A draft states this vector, so the open of the note can tell that the
+  // stored document holds every change of the draft.
   const stored = startDocument('# Note\n');
   const note = openBoundNote(stored, '# Note\n');
   const written = replaceDocumentText(stored, '# Note\nmore\n');
@@ -263,8 +263,8 @@ await test('an open note states the vector of the document that it holds', () =>
 });
 
 await test('the work of the person waits until it is taken, as one update', () => {
-  // Record 0175. Each key wrote its own update to the store, which decoded
-  // the stored document once for each key.
+  // Each key wrote its own update to the store, which decoded the stored
+  // document once for each key.
   const stored = startDocument('# Note\n');
   const session = openDocumentSession(stored);
   const held = holdLocalWork(session);
@@ -297,9 +297,9 @@ await test('remote work is never held as work of the person', () => {
 });
 
 await test('an open note joins a save of another device and a restore exactly', () => {
-  // Record 0179. The note screen mounted a new editor when another device
-  // moved the head, and the person lost the caret and the scroll. Both moves
-  // are work of the same generation, so the one editor joins them.
+  // The note screen mounted a new editor when another device moved the head,
+  // and the person lost the caret and the scroll. Both moves are work of the
+  // same generation, so the one editor joins them.
   const first = startDocument('# Note\nfirst\n');
   const note = openBoundNote(first, '# Note\nfirst\n');
   const saved = replaceDocumentText(first, '# Note\nfirst\nsecond\n');
@@ -318,9 +318,9 @@ await test('an open note joins a save of another device and a restore exactly', 
 });
 
 await test('a document of a new generation cannot join, which is why it reopens', () => {
-  // Record 0179. The identities of a new generation say nothing about the
-  // old ones, so a join would hold the text twice. The screen reads the
-  // note again for it instead.
+  // The identities of a new generation say nothing about the old ones, so a
+  // join would hold the text twice. The screen reads the note again for it
+  // instead.
   const note = openBoundNote(startDocument('# Note\n'), '# Note\n');
   note.join(startDocument('# Note\n'));
   assert.notEqual(note.text(), '# Note\n');
@@ -328,9 +328,8 @@ await test('a document of a new generation cannot join, which is why it reopens'
 });
 
 await test('a stored document holds the work of a vector only with every insertion', () => {
-  // Record 0181. A snapshot can replace the stored row with a document that
-  // lacks keys the editor appended, and the editor then writes its whole
-  // document again.
+  // A snapshot can replace the stored row with a document that lacks keys the
+  // editor appended, and the editor then writes its whole document again.
   const note = openBoundNote(startDocument('one\n'), 'one\n');
   const before = note.work();
   const typed = replaceDocumentText(before, 'one\ntwo\n');

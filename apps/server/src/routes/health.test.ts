@@ -82,9 +82,9 @@ await test('one function answers both addresses of each question', () => {
 });
 
 await test('the probe list names exactly the operations of the service handlers', () => {
-  // The Host allowlist skips the operations of this list (record 0199), so a
-  // probe that the list forgot would fail on the host of a platform, and an
-  // extra entry would answer any host for an operation that is no probe.
+  // The Host allowlist skips the operations of this list, so a probe that the
+  // list forgot would fail on the host of a platform, and an extra entry would
+  // answer any host for an operation that is no probe.
   const handlers = createServiceHandlers([], runningLifecycle);
   assert.deepEqual([...probeOperations].sort(), Object.keys(handlers).sort());
 });
@@ -346,8 +346,8 @@ await test(
   'a store that never answers reports degraded at its deadline',
   { timeout: 10_000 },
   async (t) => {
-    // Review of record 0192. The probe of the object store had no deadline,
-    // so a store that dropped every packet held the readiness answer.
+    // The probe of the object store had no deadline, so a store that dropped
+    // every packet held the readiness answer.
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const probe = storageProbe(
       tmpdir(),

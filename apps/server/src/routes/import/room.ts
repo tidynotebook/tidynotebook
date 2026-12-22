@@ -15,7 +15,7 @@ import { archiveTooLarge, noRoom, withImportStorage } from './failures.ts';
 export const archiveDiskReserveBytes = 512 * mebibyte;
 
 /**
- * Why a body is refused before it is read, or `null` (record 0170).
+ * Why a body is refused before it is read, or `null`.
  *
  * A body longer than the bound is too large. A body that the storage volume,
  * less `archiveDiskReserveBytes` and less `otherJobBytes`, cannot hold has no

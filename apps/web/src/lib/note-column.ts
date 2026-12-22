@@ -2,14 +2,11 @@
  * The column that holds the note text.
  *
  * The name of the note is not here: it is the last part of the breadcrumb in
- * the frame header (decision 0069), so the note surface starts with the text.
- * The editor centres its lines on the note measure in
- * `packages/editor/src/editor-theme.ts`. See
- * [decision 0055](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0055-the-note-is-one-centred-column.md).
+ * the frame header, so the note surface starts with the text. The editor centres its lines on the note measure in `packages/editor/src/editor-theme.ts`.
  *
  * The row, the width of the side region and the measure are the ones of every
- * page (decision 0137), so this module reads them from `@tidynotebook/ui` and
- * adds only what the note needs: a side region that scrolls inside the note.
+ * page, so this module reads them from `@tidynotebook/ui` and adds only what
+ * the note needs: a side region that scrolls inside the note.
  *
  * The rules live here, outside JSX, so a unit test can read them.
  */

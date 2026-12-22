@@ -1,6 +1,5 @@
 /**
- * The preload of the entry modules, only on a load that no worker controls
- * (record 0180).
+ * The preload of the entry modules, only on a load that no worker controls.
  *
  * Vite writes one `modulepreload` link for each module of the entry. On a
  * load that the service worker controls, a preload and the module script both

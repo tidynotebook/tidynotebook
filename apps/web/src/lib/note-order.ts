@@ -3,9 +3,9 @@
  *
  * A person chooses one of six orders from the Sort notes menu of the
  * sidebar: the name, the creation date or the update date, each in both
- * directions. The device keeps it until the person chooses another
- * (decision 0093). Folders have no date, so a folder always takes the name
- * order, and the tree puts folders before notes whatever the order is.
+ * directions. The device keeps it until the person chooses another. Folders
+ * have no date, so a folder always takes the name order, and the tree puts
+ * folders before notes whatever the order is.
  *
  * Everything here is a pure function, so the orders and the parse of the
  * stored value are tested without a browser. `shell/files.tsx` keeps the

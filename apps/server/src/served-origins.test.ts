@@ -253,8 +253,8 @@ await test('the published origin comes last with its own role', () => {
 });
 
 await test('the published origin is never trusted for a write', () => {
-  // Record 0118. A page on the published origin is a page of a stranger, so
-  // a write that names it is refused like a write from any other site.
+  // A page on the published origin is a page of a stranger, so a write that
+  // names it is refused like a write from any other site.
   const list = served(
     'https://notes.example.com',
     undefined,

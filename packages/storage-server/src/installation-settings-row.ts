@@ -1,6 +1,5 @@
 /**
- * The row of `notesapp_installation_settings()` as the core reads it
- * (record 0148).
+ * The row of `notesapp_installation_settings()` as the core reads it.
  *
  * The checks of the table hold each group whole or absent, so a row that
  * breaks one is a defect of the database, and the parser stops loudly

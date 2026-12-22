@@ -1,4 +1,3 @@
-/** Checks the rule that compresses a large JSON read (record 0169). */
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import test from 'node:test';

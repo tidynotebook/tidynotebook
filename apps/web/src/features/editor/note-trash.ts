@@ -11,8 +11,8 @@ export type TrashOutcome = 'trashed' | 'absent' | 'failed';
  * Moves the open note to Trash.
  *
  * The write is the store operation that the sidebar runs, so one deletion path
- * serves every surface (record 0032). It marks every working copy of the note
- * deleted, so this editor cannot bring the note back.
+ * serves every surface. It marks every working copy of the note deleted, so
+ * this editor cannot bring the note back.
  */
 export function createNoteTrash({
   note,

@@ -1,6 +1,6 @@
 /**
- * The monthly counts of record 0193 between the domain and the functions of
- * migration 0031.
+ * The monthly usage counts between the domain and the functions of migration
+ * 0031.
  *
  * PostgreSQL answers a `bigint` as a decimal text, so each reader here turns
  * one into a safe integer, and a value that is not one is a defect of a

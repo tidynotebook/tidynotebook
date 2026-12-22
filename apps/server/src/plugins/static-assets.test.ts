@@ -67,7 +67,7 @@ await test('every emitted name of the bundler carries its hash', () => {
     'KaTeX_Math-Italic-t53AETM-.woff2',
     'KaTeX_Script-Regular-C5JkGWo-.ttf',
     'KaTeX_Size4-Regular-BF-4gkZK.woff',
-    // The build names an icon the same way (0074).
+    // The build names an icon the same way.
     'apple-touch-icon-7402c1eb.png',
     'icon-192-85536966.png',
     'maskable-512-2f9c70da.png',
@@ -164,7 +164,7 @@ await test('an address that the server owns never receives the shell', () => {
   // The reader boundary of a published link is one of them. A mangled reader
   // address holds no dot in its last segment, so the shell rule alone would
   // hand a reader the application and ask a person with no account to sign in.
-  // Decision 0047 gives that address one document or one refusal instead.
+  // That address gets one document or one refusal instead.
   assert.equal(servesBrowserAssets('/published'), false);
   assert.equal(servesBrowserAssets('/published/'), false);
   assert.equal(servesBrowserAssets('/published/a'.repeat(30)), false);
@@ -227,9 +227,9 @@ await test('a document that names one stylesheet twice answers it once', () => {
 });
 
 await test('the diagram script of a published page is the one file of its name', async () => {
-  // Record 0158. A published page names the diagram script only when the
-  // build holds it and the frame that it loads, and a second file of one name
-  // would leave the choice to chance.
+  // A published page names the diagram script only when the build holds it and
+  // the frame that it loads, and a second file of one name would leave the
+  // choice to chance.
   const directory = await mkdtemp(
     join(tmpdir(), 'tidynotebook-diagram-script-'),
   );

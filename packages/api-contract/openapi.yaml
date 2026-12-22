@@ -61,10 +61,9 @@ tags:
     description: The opt-in remote Model Context Protocol endpoint.
   - name: operator
     description: >-
-      Operations of a service of the operator, such as a billing service
-      (record 0190). They take the operator token and no session, set no
-      cookie, and never read or write a note, a workspace or a published
-      link.
+      Operations of a service of the operator, such as a billing service. They
+      take the operator token and no session, set no cookie, and never read or
+      write a note, a workspace or a published link.
 security:
   - sessionCookie: []
   - personalApiKey: []

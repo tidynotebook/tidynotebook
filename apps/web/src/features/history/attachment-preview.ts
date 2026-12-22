@@ -5,8 +5,7 @@
  * things, and the pane said the same words for both: "This version has no
  * picture on this device." A version that does hold a picture therefore read
  * as a version without one, so the screen stated something false about the
- * saved work. Decision 0038 refuses that shape, and this module is the rule
- * that keeps the two apart.
+ * saved work. This module is the rule that keeps the two apart.
  *
  * `history.tsx` holds the state and renders the answer. Nothing here touches
  * the network or the document, so `./attachment-preview.test.ts` holds every

@@ -31,7 +31,7 @@ function browserChannel(name: string): TabChannel {
 }
 
 /**
- * Runs the notices of this tab for one account (record 0130).
+ * Runs the notices of this tab for one account.
  *
  * The notices hold the sender lease of the tab, so the engines of the tab
  * start only once they exist, and the lease is given back when the account

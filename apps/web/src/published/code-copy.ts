@@ -1,5 +1,5 @@
 /**
- * The copy action of each code block of a published page (record 0174).
+ * The copy action of each code block of a published page.
  *
  * The page shows each block with its language in a bar at the top of the
  * card, which a reader with no script reads too. This module puts a copy

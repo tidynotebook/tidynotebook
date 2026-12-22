@@ -2,10 +2,9 @@ description: >-
   Too many requests. Too many attempts were made in a short time, the
   account runs its limit of archive jobs, or the account or the
   installation downloaded the most bytes or read the most objects that one
-  calendar month in UTC allows (record 0193), or a hosted installation sent
-  its daily budget of sign-up messages. The code names the cause:
-  rate_limited, archive_job_running, download_limit or sign_ups_paused.
-  Nothing changed.
+  calendar month in UTC allows, or a hosted installation sent its daily budget
+  of sign-up messages. The code names the cause: rate_limited,
+  archive_job_running, download_limit or sign_ups_paused. Nothing changed.
 headers:
   retry-after:
     description: The seconds after which the caller may try again.
@@ -16,7 +15,7 @@ headers:
     description: >-
       The limit of the month that refused the request, on the codes
       download_limit and storage_busy only, so the answer of a HEAD request
-      names it too (record 0193).
+      names it too.
     schema:
       $ref: '../schemas/UsageLimit.yaml'
 content:

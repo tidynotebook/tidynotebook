@@ -11,9 +11,6 @@
  * Every name carries `motion-safe`, so the preference of the person is held
  * by the scale and never by the caller. `tools/checks/check-design-rules.mjs`
  * refuses a transition, a duration, and an easing utility everywhere else.
- *
- * See
- * [decision 0054](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0054-motion-is-a-named-scale-in-one-module.md).
  */
 
 /**

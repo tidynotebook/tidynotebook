@@ -742,8 +742,8 @@ await test('strict preconditions refuse a moved head before document work or any
 });
 
 await test('text work brings a note back from Trash', async () => {
-  // Record 0083. The edit is the later write, and the tombstone kept the
-  // document behind it, so the work applies and the note returns.
+  // The edit is the later write, and the tombstone kept the document behind it,
+  // so the work applies and the note returns.
   const state = workspaceWith('owner');
   const store = fakeStore(state);
   const actor = actorWith(['read', 'write']);
@@ -789,8 +789,8 @@ await test('text work brings a note back from Trash', async () => {
 });
 
 await test('a save with no text work leaves a note in Trash', async () => {
-  // A rename carries no text work, so it is not the edit that record 0083
-  // brings back. The note stays where the person put it.
+  // A rename carries no text work, so it does not bring the note back. The note
+  // stays where the person put it.
   const state = workspaceWith('owner');
   const store = fakeStore(state);
   const actor = actorWith(['read', 'write']);
@@ -832,7 +832,7 @@ await test('a save with no text work leaves a note in Trash', async () => {
 
 await test('a duplicate of accepted work never leaves Trash', async () => {
   // The update repeats work that the document already holds, so it adds
-  // nothing and the note stays in Trash (record 0083).
+  // nothing and the note stays in Trash.
   const state = workspaceWith('owner');
   const store = fakeStore(state);
   const actor = actorWith(['read', 'write']);
@@ -1212,7 +1212,7 @@ await test('a narrow grant cannot widen the role', async () => {
 
 await test('the accepted text and its digest come from the document', async () => {
   // A save carries work, not text, so a client can no longer state a digest
-  // that names other bytes. The workspace derives both (record 0081).
+  // that names other bytes. The workspace derives both.
   const state = workspaceWith('owner');
   const store = fakeStore(state);
   const actor = actorWith(['read', 'write']);
@@ -1486,8 +1486,8 @@ await test('a second root for an existing file is refused', async () => {
 });
 
 await test('a save of another generation is refused', async () => {
-  // Record 0084. Identities of one generation say nothing about another, so
-  // the workspace refuses the save instead of guessing where the work goes.
+  // Identities of one generation say nothing about another, so the workspace
+  // refuses the save instead of guessing where the work goes.
   const state = workspaceWith('owner');
   const store = fakeStore(state);
   const actor = actorWith(['read', 'write']);
@@ -1514,8 +1514,8 @@ await test('a save of another generation is refused', async () => {
 });
 
 await test('a save that joins unseen work is marked merged', async () => {
-  // Record 0081. The mark comes from complete observed state: this device had
-  // not seen the text that the workspace holds, so its save joined it.
+  // The mark comes from complete observed state: this device had not seen the
+  // text that the workspace holds, so its save joined it.
   const state = workspaceWith('owner');
   const store = fakeStore(state);
   const actor = actorWith(['read', 'write']);

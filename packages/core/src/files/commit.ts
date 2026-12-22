@@ -226,7 +226,7 @@ async function rebaseHeads(
   // stale save over one, are refused. A note crosses the boundary, because
   // its document decides the outcome: text work brings a note back from
   // Trash, and a deletion is refused only when it would hide work that the
-  // device has not seen (records 0081, 0083).
+  // device has not seen.
   const boundary = moved.filter((fileId) => {
     const head = heads.get(fileId);
     const tip = tips.get(fileId);
@@ -433,7 +433,7 @@ export async function commitChangeset(
 
       // The text work of every note in this changeset applies here, against
       // the documents that the workspace holds, and the accepted text of each
-      // revision comes from the result (record 0081).
+      // revision comes from the result.
       const documents = await acceptDocumentWork(
         store.documents,
         await tx.documents(

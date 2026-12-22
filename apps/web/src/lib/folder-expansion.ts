@@ -1,11 +1,11 @@
 /**
  * The one action that opens or closes every folder of the tree.
  *
- * The sidebar shows one toggle and not two buttons (decision 0093). It
- * collapses every folder while any folder of the tree is open, and it opens
- * every folder when none is. The rule reads the folders that the tree shows,
- * so an open folder that this device still remembers but that left the tree
- * cannot turn the toggle into a collapse that changes nothing on the screen.
+ * The sidebar shows one toggle and not two buttons. It collapses every folder
+ * while any folder of the tree is open, and it opens every folder when none is.
+ * The rule reads the folders that the tree shows, so an open folder that this
+ * device still remembers but that left the tree cannot turn the toggle into a
+ * collapse that changes nothing on the screen.
  */
 
 /** What the toggle does when a person selects it. */

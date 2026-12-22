@@ -1,9 +1,9 @@
 /**
  * The resolve use case: does this address open a link now.
  *
- * The reader carries its credentials in the address, as decision 0046 states,
- * and the caller hands over their digests. This use case answers the link, or
- * the one refusal of the reader path.
+ * The reader carries its credentials in the address, and the caller hands over
+ * their digests. This use case answers the link, or the one refusal of the
+ * reader path.
  *
  * It reads the link record on every call, so a revocation takes effect at
  * once. It checks four facts in one order, and every failure takes the same
@@ -68,9 +68,9 @@ export function linkRefusalCause(
  *
  * Every use case of this context reads it, and one surface needs more than the
  * one refusal: a page that shows a password form has to know that a password
- * is what the link waits for, which is the functional exception that decision
- * 0047 states and bounds. `locked` is therefore a value of this type and never
- * a value of a `Result`, so no other caller can read a cause by mistake.
+ * is what the link waits for, which is the one exception. `locked` is therefore
+ * a value of this type and never a value of a `Result`, so no other caller can
+ * read a cause by mistake.
  */
 export type PublishedAccess =
   | { readonly kind: 'open'; readonly link: PublishedLink }

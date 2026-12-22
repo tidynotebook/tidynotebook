@@ -1,5 +1,5 @@
 /**
- * The addresses that a browser reads itself (record 0178).
+ * The addresses that a browser reads itself.
  *
  * A browser saves a download to its disk as it arrives only when it reads the
  * address itself, for example through an anchor with `download`. The feature
@@ -153,8 +153,8 @@ export function emitAddressModule(
     );
     return `
 /**
- * The address of \`${address.id}\`, which a browser reads itself (record
- * 0178), from the base URL of the client.
+ * The address of \`${address.id}\`, which a browser reads itself, from the base
+ * URL of the client.
  */
 export function ${address.id}Address(${parameters}): string {
   ${search}return \`\${client.getConfig().baseUrl ?? ''}${template}${search === '' ? '' : '${search}'}\`;

@@ -127,12 +127,12 @@ export function AppProviders({
     earlyList,
   );
 
-  // Record 0050. The drain sits here and not in the shell, so a workspace that
-  // still holds queued work keeps sending while the person reads another
-  // workspace, and while they are on a screen that has no shell at all. A
-  // locked account runs no engine, and its queue waits until it is active
-  // again (record 0201). Its notices still run, so the stream says when the
-  // account changes and the screen follows with no reload.
+  // The drain sits here and not in the shell, so a workspace that still holds
+  // queued work keeps sending while the person reads another workspace, and
+  // while they are on a screen that has no shell at all. A locked account runs
+  // no engine, and its queue waits until it is active again. Its notices still
+  // run, so the stream says when the account changes and the screen follows
+  // with no reload.
   const syncAccountId =
     session.account === null || isLocked(session.account)
       ? null

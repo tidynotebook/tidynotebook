@@ -4,7 +4,7 @@
  * Every screen that sets a new password reads the rule here: first-run
  * setup, an accepted invitation, and the publish dialog, which guards a
  * published link. The bounds come from `passwordBounds` of `@tidynotebook/core`,
- * which the server and the contract state too (record 0116).
+ * which the server and the contract state too.
  *
  * The rule is stated under a field from the start, and the refusal names the
  * same rule in the same words, so nobody learns a requirement from a failure.

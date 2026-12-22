@@ -1,5 +1,5 @@
 /**
- * The layout of an imported archive (record 0172).
+ * The layout of an imported archive.
  *
  * An export imports as it was written, its hidden notes included, and an
  * Obsidian vault imports with the settings of the tool left out, its pictures
@@ -18,8 +18,8 @@ import {
 } from './import-layout.ts';
 
 await test('the settings of a tool stay out and every other hidden name comes in', () => {
-  // Review of record 0172: every name that started with a dot was dropped,
-  // so a backup with `.ideas/plan.md` did not come back whole.
+  // Every name that started with a dot was dropped, so a backup with
+  // `.ideas/plan.md` did not come back whole.
   for (const path of [
     '.obsidian/app.json',
     'Vault/.obsidian/workspace.json',
@@ -75,8 +75,8 @@ await test('a picture outside the attachments folder moves into it, under a free
     placed.get('Vault/Pasted image.png'),
     'attachments/Vault/Pasted image.png',
   );
-  // Review of record 0172: `x.png` and `attachments/x.png` were one path, so
-  // the whole import was refused. Both come in now.
+  // `x.png` and `attachments/x.png` were one path, so the whole import was
+  // refused. Both come in now.
   assert.equal(placed.get('attachments/x.png'), 'attachments/x.png');
   assert.equal(placed.get('x.png'), 'attachments/x 2.png');
 });
@@ -123,8 +123,8 @@ await test('a vault note links its notes and its pictures', () => {
 });
 
 await test('a picture resolves in the folders of the vault and then takes its new path', () => {
-  // Review of record 0172: the resolver read the paths in `attachments/`, so
-  // the picture beside the note never won and two siblings were a tie.
+  // The resolver read the paths in `attachments/`, so the picture beside the
+  // note never won and two siblings were a tie.
   const links = archiveLinks(
     ['Vault/A/Home.md', 'Vault/B/Other.md', 'Vault/Deep/One/Two/Note.md'],
     placedPictures(

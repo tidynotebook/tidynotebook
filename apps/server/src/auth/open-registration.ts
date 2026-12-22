@@ -1,5 +1,5 @@
 /**
- * Open registration: a sign-up and the proof of its address (record 0114).
+ * Open registration: a sign-up and the proof of its address.
  *
  * A sign-up takes an address only. It makes a pending identity user with an
  * unverified address and no password, and sends a verification link. No
@@ -35,24 +35,23 @@
  * address, so two spellings that sign up at the same moment can both pass.
  *
  * **One proof of work for each sign-up.** A sign-up carries the solution of
- * one challenge of this server (record 0115). The proof is checked before the
- * address is read, and a challenge counts once.
+ * one challenge of this server. The proof is checked before the address is
+ * read, and a challenge counts once.
  *
  * **An optional Turnstile check.** When the installation turns it on, a
  * sign-up carries a token of the Cloudflare Turnstile widget, and the server
- * checks it before the proof of work and before the address is read (record
- * 0261). The refusal is the same for every address.
+ * checks it before the proof of work and before the address is read. The
+ * refusal is the same for every address.
  *
  * **Consent to the legal documents.** When the installation names its terms
  * and its privacy notice, the person accepts them where they choose the
- * password (record 0120). The account then stores the consent of the owner
- * of the address, and never the consent of a stranger who signed up with it.
+ * password. The account then stores the consent of the owner of the address,
+ * and never the consent of a stranger who signed up with it.
  *
  * **One message budget for each address.** The transport of this module is
  * the budgeted transport of `mail.ts`, so a message counts against a limit of
  * the target address and a sign-up cannot flood the mailbox of another
- * person. Over the limit the sign-up still answers the same and sends nothing
- * (record 0141).
+ * person. Over the limit the sign-up still answers the same and sends nothing.
  *
  * **A daily budget of sign-up messages.** A hosted installation can send
  * only so many messages in a day. Each accepted sign-up takes one message of
@@ -220,14 +219,14 @@ export type OpenRegistrationDependencies = {
     consent: ConsentVersions,
   ) => Promise<void>;
   /**
-   * The legal documents that apply now, or `null` (records 0120, 0148). The
-   * decider of `installation-settings.ts` answers at each sign-up.
+   * The legal documents that apply now, or `null`. The decider of
+   * `installation-settings.ts` answers at each sign-up.
    */
   readonly documents: () => Promise<LegalDocuments | null>;
   /**
-   * The mailer. The open policy needs a transport (record 0114). The
-   * composition gives the budgeted mailer of `mail.ts`, so a sign-up cannot
-   * flood the mailbox of another person (record 0141).
+   * The mailer. The open policy needs a transport. The composition gives the
+   * budgeted mailer of `mail.ts`, so a sign-up cannot flood the mailbox of
+   * another person.
    */
   readonly mail: Mailer;
   /** The application origin, which every link of a message names. */
@@ -235,19 +234,17 @@ export type OpenRegistrationDependencies = {
   /** How long a pending sign-up waits for its verification. */
   readonly pendingHours: number;
   readonly tokens: VerificationTokens;
-  /** Whether the breach service lists a new password (record 0116). */
+  /** Whether the breach service lists a new password. */
   readonly breached: (password: string) => Promise<boolean>;
   /**
    * The address of an account whose canonical form is the one of `email`,
    * other than `email` itself, or `null` for none.
    */
   readonly canonicalOwner: (email: string) => Promise<string | null>;
-  /** The challenges of the proof of work (record 0115). */
   readonly challenges: SignUpChallenges;
   /**
    * Whether a Turnstile token passes, for the client address of the
-   * sign-up, or `null` when the installation has no Turnstile check (record
-   * 0261).
+   * sign-up, or `null` when the installation has no Turnstile check.
    */
   readonly humanCheck:
     ((token: string | null, clientAddress: string) => Promise<boolean>) | null;
@@ -258,7 +255,6 @@ export type OpenRegistrationDependencies = {
   readonly signUpBudget: (() => Promise<boolean>) | null;
   /** Marks one challenge used, and answers whether this was the first use. */
   readonly useChallenge: (digest: string, expiresAt: Date) => Promise<boolean>;
-  /** The controls that a new account starts with (record 0189). */
   readonly newAccount: NewAccountSettings;
   /** The lock of one address. See `registrationKey`. */
   readonly serialize: Serialize;
@@ -539,8 +535,7 @@ export async function verifyOpen(
  * Whether the installation takes a sign-up now: the policy is open and a
  * message can go. A sign-up proves its address by a link in a message, so
  * with no transport, for example a stored one that a changed server secret
- * cannot open, a sign-up would make a pending account that nobody can finish
- * (record 0148).
+ * cannot open, a sign-up would make a pending account that nobody can finish.
  */
 export async function openRegistration(
   identity: { registrationPolicy(): Promise<RegistrationPolicy> },

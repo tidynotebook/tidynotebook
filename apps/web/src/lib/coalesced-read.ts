@@ -1,5 +1,5 @@
 /**
- * One read that a burst of store changes asks for (record 0176).
+ * One read that a burst of store changes asks for.
  *
  * A change of the local store asks a screen to read again. A snapshot or a
  * feed page can announce many changes in one task, and a read that started

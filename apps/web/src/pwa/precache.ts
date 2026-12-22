@@ -18,8 +18,7 @@
  * different bytes fills a cache with a different name and the `activate`
  * handler of the worker deletes the older one. A fixed name kept an entry
  * whose address never changes, such as `/index.html`, until the browser
- * evicted it. See
- * [decision 0045](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0045-the-build-names-the-precache.md).
+ * evicted it.
  */
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
@@ -40,8 +39,8 @@ export const appCachePrefix = 'notesapp-app-';
 /**
  * The address prefix of the diagram frame.
  *
- * The worker precaches the application shell only (decision 0013). The frame
- * carries its whole renderer in one document, so it loads on demand.
+ * The worker precaches the application shell only. The frame carries its whole
+ * renderer in one document, so it loads on demand.
  */
 const excludedPrefix = '/src/diagram/';
 
@@ -95,7 +94,7 @@ export type Precache = {
 function isPrecached(file: BuiltFile): boolean {
   if (file.url === `/${workerFileName}` || isRootIcon(file.url)) return false;
   if (file.url.startsWith(excludedPrefix)) return false;
-  // Only a crawler reads the card of a link preview (design 028).
+  // Only a crawler reads the card of a link preview.
   if (file.url.startsWith(socialCardPrefix)) return false;
   return isAssetPath(file.url);
 }

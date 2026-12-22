@@ -69,7 +69,7 @@ properties:
     allOf:
       - $ref: './AccountControls.yaml'
     readOnly: true
-    description: The controls of the account and their revision (record 0189).
+    description: The controls of the account and their revision.
   self:
     type: boolean
     readOnly: true

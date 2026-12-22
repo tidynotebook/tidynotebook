@@ -12,8 +12,8 @@ import { currentSchemaVersion, migrationSteps } from './migrations.ts';
 
 await test('every released schema version has a step to the next one', () => {
   // Release 0.5.0 added version 5 and no step from version 4, so every
-  // browser that ran 0.4 refused its store (record 0088). A new version
-  // without its step fails here, before a release can ship it.
+  // browser that ran 0.4 refused its store. A new version without its step
+  // fails here, before a release can ship it.
   const versions = schemaVersions.map((entry) => entry.version);
   assert.deepEqual(
     versions,

@@ -1,5 +1,5 @@
 /**
- * The spell check of a note, by the browser (record 0103).
+ * The spell check of a note, by the browser.
  *
  * CodeMirror turns the spell checker of the browser off on its content
  * element. This module turns it on for the note editor and keeps it off for
@@ -12,8 +12,8 @@
  * menu reaches CodeMirror as input, so it is one transaction like typing.
  *
  * Cost. The ranges come from the Lezer tree of `./language.ts`, never from a
- * scan of the text (record 0001), and only the visible ranges are walked, as
- * the live preview does.
+ * scan of the text, and only the visible ranges are walked, as the live preview
+ * does.
  */
 import { syntaxTree } from '@codemirror/language';
 import {

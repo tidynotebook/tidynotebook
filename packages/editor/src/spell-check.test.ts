@@ -1,5 +1,5 @@
 /**
- * The spell check of a note (record 0103).
+ * The spell check of a note.
  *
  * The ranges come from the real note language, so these tests build an
  * `EditorState` with it and read the ranges that stay out of the check. The

@@ -70,7 +70,7 @@ await test('a locked account keeps its removal time, and active clears it', () =
   const limit = applyControlsChange(locked, { revision: 4, limitBytes: 9n });
   assert.ok(limit.ok);
   assert.equal(limit.value.removalAt, locked.removalAt);
-  // Setting the standing to active clears the removal time (record 0201).
+  // Setting the standing to active clears the removal time.
   const unlock = applyControlsChange(locked, {
     revision: 4,
     standing: 'active',

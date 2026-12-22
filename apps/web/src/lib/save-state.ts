@@ -18,8 +18,7 @@ export type SaveState =
 
 /**
  * The durable facts of one file, and whether the editor holds a change that no
- * local write took. Only the first key of a burst changes that one (record
- * 0175).
+ * local write took. Only the first key of a burst changes that one.
  */
 export type SaveStateInput = {
   readonly unwritten: boolean;
@@ -51,7 +50,7 @@ export function resolveSaveState(input: SaveStateInput): SaveState {
  * What the note screen publishes to the frame about the open note.
  *
  * Only the facts the frame shows. The first edit marks a pending save;
- * further keys leave that fact unchanged (record 0175).
+ * further keys leave that fact unchanged.
  */
 export type NoteSaveReport = {
   /** The current editor work has not reached the server. */

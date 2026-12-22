@@ -21,13 +21,12 @@ export const stylesheet = 'packages/ui/src/theme.css';
 
 /**
  * The editor adapter writes presentation in TypeScript, so it is design code
- * and it is held to the design rules (decision 0065).
+ * and it is held to the design rules.
  *
- * The published page of decision 0031 and the legal page of decision 0140
- * are documents that two files of the server write, and they read the class
- * strings of the application, so they are design code as well. Nothing else
- * of the server is. The shell document of the application is the entry of
- * every screen, and its body carries classes too.
+ * The published page and the legal page are documents that two files of the
+ * server write, and they read the class strings of the application, so they are
+ * design code as well. Nothing else of the server is. The shell document of the
+ * application is the entry of every screen, and its body carries classes too.
  *
  * @type {DesignTree}
  */

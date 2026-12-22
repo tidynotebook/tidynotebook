@@ -1,5 +1,5 @@
 /**
- * The controls of an account (record 0189).
+ * The controls of an account.
  *
  * An account carries a storage limit, a text limit, a published transfer
  * limit and a download limit, a standing that is `active` or `locked`, a
@@ -25,7 +25,7 @@ import type { InstallationRole } from './installation.ts';
  */
 export const maxAccountLimitBytes = BigInt(Number.MAX_SAFE_INTEGER);
 
-/** Whether an account uses every operation or a fixed list (record 0201). */
+/** Whether an account uses every operation or a fixed list. */
 export type ControlStanding = 'active' | 'locked';
 
 /** Every standing, for a transport that narrows a stored text. */
@@ -242,10 +242,10 @@ export function applyControlsChange(
 /**
  * Whether the controls fit the installation role of their account.
  *
- * An administrator is never locked. A locked account keeps only the list of
- * record 0201, so a locked administrator could administer nothing, and the
- * last one would leave the installation with nobody to unlock it (record
- * 0110). An administrator is made a member first.
+ * An administrator is never locked. A locked account keeps only a short list of
+ * operations, so a locked administrator could administer nothing, and the last
+ * one would leave the installation with nobody to unlock it. An administrator
+ * is made a member first.
  */
 export function controlsFitRole(
   role: InstallationRole,
@@ -254,7 +254,6 @@ export function controlsFitRole(
   return !(role === 'administrator' && controls.standing === 'locked');
 }
 
-/** The controls that a new account starts with (record 0189). */
 export type NewAccountSettings = {
   readonly limitBytes: bigint;
   readonly standing: ControlStanding;

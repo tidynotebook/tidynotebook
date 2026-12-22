@@ -16,11 +16,10 @@
  * themselves. The rules in `@tidynotebook/core` are the first control; those
  * functions and the row policies are the second.
  *
- * Every lock follows the one order of record 0112: the installation lock,
- * then the workspace locks, then the account locks. An installation
- * transaction takes the installation lock first. A workspace transaction takes
- * its workspace lock first, and a database function takes the account lock
- * after it.
+ * Every lock follows one order: the installation lock, then the workspace
+ * locks, then the account locks. An installation transaction takes the
+ * installation lock first. A workspace transaction takes its workspace lock
+ * first, and a database function takes the account lock after it.
  */
 import type {
   AccountTransaction,

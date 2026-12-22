@@ -200,7 +200,7 @@ export function historyRepository(
           ),
         )
         // The document of a note belongs to its head. An older revision joins
-        // no row, so it carries none (record 0081).
+        // no row, so it carries none.
         .leftJoin(
           noteDocuments,
           and(

@@ -1,5 +1,5 @@
 /**
- * The gates of record 0193 against the contract.
+ * The gates of the monthly limits against the contract.
  *
  * `packages/core` holds the one list of the operations that a closure of the
  * month refuses, and it imports no contract. This server reads both, so it

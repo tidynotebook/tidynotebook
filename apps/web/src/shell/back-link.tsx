@@ -1,6 +1,6 @@
 import { IconButton, ChevronLeftIcon } from '@tidynotebook/ui';
 /**
- * The one back control of a page (record 0138).
+ * The one back control of a page.
  *
  * It stands before the title in `PageHeader`: a ghost caret with a name and a
  * title, pulled onto the edge of the column so its mark lines up with the

@@ -4,10 +4,10 @@
  * One mounted `NoteEditor` owns exactly one CodeMirror view and one working
  * copy. A key changes only the editor: it sets no React state and writes
  * nothing to the store. One local write takes the work of a burst after a
- * pause, and a version follows a longer pause, a blur, or Ctrl + S (records
- * 0022, 0175). The React tree may rerender and the theme may change as often
- * as it wants. Neither action replaces the editor document, so undo history,
- * IME composition, selection, and clipboard content survive them.
+ * pause, and a version follows a longer pause, a blur, or Ctrl + S. The React
+ * tree may rerender and the theme may change as often as it wants. Neither
+ * action replaces the editor document, so undo history, IME composition,
+ * selection, and clipboard content survive them.
  *
  * File identity follows the local-first rule. Edits and renames are drafts.
  * Save and Delete create versions that the foreground sync engine submits.
@@ -48,13 +48,13 @@ import {
 export function NoteEditor(props: NoteEditorProps): ReactNode {
   // The note list changes with every write of the area. The editor reads it
   // only at a boundary, such as a version or a rename, so it reads it through
-  // a reference and a new list renders no part of the note (record 0175).
+  // a reference and a new list renders no part of the note.
   const files = useFiles();
   const filesRef = useRef(files);
   filesRef.current = files;
   // The screen above passes new callbacks on each of its renders. The body
   // reads them through stable ones, so a render above renders no part of the
-  // note (record 0175).
+  // note.
   const propsRef = useRef(props);
   propsRef.current = props;
   const stable = useMemo(

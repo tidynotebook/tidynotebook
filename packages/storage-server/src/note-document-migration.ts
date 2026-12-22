@@ -1,13 +1,13 @@
 /**
- * Data migration that starts the document of every existing note (record 0084).
+ * Data migration that starts the document of every existing note.
  *
  * Release 0.5 keeps a document for each note, and a save carries work on it.
  * A note that an earlier release wrote has no document, and a workspace that
  * held none started an empty one at the first save. Two devices that each
  * started a document for such a note from its text then sent two sets of
- * character identities, and the note held its text twice. Record 0084 states
- * the rule instead: the server starts each existing note once, from its text,
- * and no device starts an existing note from Markdown.
+ * character identities, and the note held its text twice. The rule is
+ * therefore: the server starts each existing note once, from its text, and no
+ * device starts an existing note from Markdown.
  *
  * A live note starts from the text of its head. A note in Trash starts from
  * the last live text, which is the text that Restore brings back, because an

@@ -3,8 +3,7 @@ get:
   summary: Read the controls and the usage of one account.
   description: >-
     A service of the operator reads the controls of one account with their
-    revision, and its usage (record 0190). A later write of the controls
-    names that revision.
+    revision, and its usage. A later write of the controls names that revision.
   tags:
     - operator
   security:
@@ -30,9 +29,9 @@ delete:
   summary: Remove one account and every note it owns.
   description: >-
     A service of the operator removes one account through the one removal of
-    record 0111. The account, its workspaces, its sessions and its settings
-    go, and a tombstone stays. The removal of the last enabled administrator
-    is refused.
+    an account. The account, its workspaces, its sessions and its settings go,
+    and a tombstone stays. The removal of the last enabled administrator is
+    refused.
   tags:
     - operator
   security:

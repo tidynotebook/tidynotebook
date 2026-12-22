@@ -90,7 +90,7 @@ export function readArgument(
 
 /**
  * Refuses a new password outside the one policy of `@tidynotebook/core`, with a
- * message that names the rule (record 0116).
+ * message that names the rule.
  */
 export function assertNewPassword(password: string): void {
   const problem = passwordProblem(password);

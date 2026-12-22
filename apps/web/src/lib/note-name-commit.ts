@@ -76,8 +76,8 @@ export function noteNameKey(key: string, composing: boolean): NoteNameKey {
  *
  * A draft write states the path the note had when the write started. The
  * name can move while the write runs, for example to the name of a heading
- * at a version (record 0163). The store then holds the older path, and the
- * editor must not adopt it from the next queue read.
+ * at a version. The store then holds the older path, and the editor must not
+ * adopt it from the next queue read.
  */
 export function nameStillPending(
   savedPath: string,

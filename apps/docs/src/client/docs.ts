@@ -2,13 +2,13 @@
  * The one client script of the documentation site.
  *
  * A page reads in full with no script. This script adds the five things that
- * need one: the search dialog over the static index of record 0153, the
- * contents on a phone, the control that copies a page as Markdown, the
- * control that copies a code block, and the scroll to a heading that a bare
- * fragment names. Every rule it follows lives in
- * `./search-text.ts`, and every class it draws comes from a template that the
- * build wrote from the recipes of `packages/ui`, so the script names no class
- * of its own beyond the attribute that opens the contents.
+ * need one: the search dialog over the static index, the contents on a phone,
+ * the control that copies a page as Markdown, the control that copies a code
+ * block, and the scroll to a heading that a bare fragment names. Every rule it
+ * follows lives in `./search-text.ts`, and every class it draws comes from a
+ * template that the build wrote from the recipes of `packages/ui`, so the
+ * script names no class of its own beyond the attribute that opens the
+ * contents.
  *
  * The script writes text as text. A result of the search reaches the page
  * through text nodes and `mark` elements only, never through markup.

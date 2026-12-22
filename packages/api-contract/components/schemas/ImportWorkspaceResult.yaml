@@ -2,7 +2,7 @@ type: object
 description: >-
   Counts of the files that one import wrote, and of the files of the archive
   that it left out: the settings of a tool, such as the .obsidian folder, and
-  every file that is neither a note nor an image (record 0172).
+  every file that is neither a note nor an image.
 additionalProperties: false
 required:
   - notes

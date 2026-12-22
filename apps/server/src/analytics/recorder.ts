@@ -92,9 +92,9 @@ export type Analytics = {
   ): IngestOutcome;
   /**
    * Checks and queues one event that the billing service of the operator
-   * sent (record 0263). The key names the billing fact once, so a retry of
-   * the same fact on any replica gets the same outgoing id. `at` is the time
-   * of the fact, and the consent of the account must cover that time.
+   * sent. The key names the billing fact once, so a retry of the same fact on
+   * any replica gets the same outgoing id. `at` is the time of the fact, and
+   * the consent of the account must cover that time.
    */
   recordBilling(
     accountId: string,

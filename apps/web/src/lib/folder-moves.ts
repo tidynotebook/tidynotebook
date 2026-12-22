@@ -23,9 +23,9 @@ import {
  * The notes of the area, and every name that a moved note must avoid.
  *
  * `notes` says which notes a folder holds. `namesInUse` adds the paths that
- * the server holds or may hold besides (record 0184), so a move never takes
- * a name that an unsent or a parked save left on the server. The files frame
- * is one (`FilesValue`).
+ * the server holds or may hold besides, so a move never takes a name that an
+ * unsent or a parked save left on the server. The files frame is one
+ * (`FilesValue`).
  */
 export type MoveArea = {
   readonly notes: readonly NoteSummary[];
@@ -213,7 +213,7 @@ function insideMovedFolder(
 
 /**
  * States what a move of several rows to one folder does, or why it is
- * refused (record 0164).
+ * refused.
  *
  * A row inside a folder of the same move travels with that folder, so it is
  * not moved twice. Each row follows the rule of a drop on one folder, and the

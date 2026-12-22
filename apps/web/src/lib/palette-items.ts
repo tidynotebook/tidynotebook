@@ -15,7 +15,7 @@
  *
  * An action either runs at once or opens a second step: a list of choices
  * in the same palette, with the same search field and the same keys, such as
- * the templates of Insert from template (record 0149).
+ * the templates of Insert from template.
  */
 import type { ExcerptPart, Task } from '@tidynotebook/core';
 import type { FormatActionId } from '@tidynotebook/editor';
@@ -262,10 +262,10 @@ function noteIndex(notes: readonly PaletteNote[]): NoteIndex {
  * The name of the glyph that one action carries.
  *
  * An action shows the same glyph wherever it appears: in the sidebar, in a
- * menu and in the command palette (decision 0065). The name is the one fact
- * that decides it, so this list is the name of every action glyph of the
- * application and `shell/action-icons.tsx` draws each one. A name and not a
- * component, because this module is pure and holds no JSX.
+ * menu and in the command palette. The name is the one fact that decides it, so
+ * this list is the name of every action glyph of the application and
+ * `shell/action-icons.tsx` draws each one. A name and not a component, because
+ * this module is pure and holds no JSX.
  */
 export const actionIconNames = [
   'align-center',
@@ -362,7 +362,7 @@ export type PalettePick = {
    * closed palette builds no list.
    */
   readonly choices: () => PaletteChoices;
-  /** The empty state when there is no choice at all (decision 0038). */
+  /** The empty state when there is no choice at all. */
   readonly empty: {
     readonly title: string;
     readonly description: string;
@@ -397,7 +397,7 @@ export type PaletteAction = PaletteActionBase &
   );
 
 /**
- * The palette rows of the formatting tools of the caret (record 0094).
+ * The palette rows of the formatting tools of the caret.
  *
  * The caller reads `rows` when the palette opens, because the tools change
  * with the caret and a list that a render built kept the tools of an

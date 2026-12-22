@@ -63,7 +63,7 @@ export async function openAuthentication(
       appVersion: config.hostedPlanWriterIdentity.buildCommit,
     });
   opened.push(() => analytics.close());
-  // The consent of an account to the current legal documents (record 0120).
+  // The consent of an account to the current legal documents.
   const consent: ConsentAccess = {
     documents: async () => (await settings.legal()).documents,
     accepted: async (actor) => unwrapDomain(await readConsent(identity, actor)),
@@ -78,7 +78,7 @@ export async function openAuthentication(
   // Sign-up is enabled inside the protocol library, but its public route is
   // not mounted. The one registration path of `auth/registration.ts` calls
   // it. The session hook asks the account store before every new session, so
-  // only an enabled account gets one (record 0111).
+  // only an enabled account gets one.
   const authOptions: AuthOptions = {
     mail: strangerMail,
     allowSignUp: true,
@@ -134,9 +134,8 @@ export function identityAdapterOf(
     auth: auth.auth,
     identity,
     servedOrigins: config.servedOrigins,
-    // The operator API of record 0190. With no secret every operator
-    // operation answers operator_off, and a wrong token counts in the shared
-    // attempt counter.
+    // The operator API. With no secret every operator operation answers
+    // operator_off, and a wrong token counts in the shared attempt counter.
     operator: {
       token: config.operatorToken,
       attempts,

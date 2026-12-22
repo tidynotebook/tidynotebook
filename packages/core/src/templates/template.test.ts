@@ -1,6 +1,6 @@
 /**
  * The placeholders of a template, for a daily note and for a template that a
- * person inserts (records 0102 and 0149).
+ * person inserts.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -110,7 +110,7 @@ await test('the time fills its placeholder in a format of its own', () => {
 });
 
 await test('a bare placeholder never reads a time token', () => {
-  // A short word made of time letters stays a word (record 0149).
+  // A short word made of time letters stays a word.
   for (const text of ['{{had}}', '{{HH:mm}}', '{{mass}}', '{{a}}'])
     assert.equal(fillTemplate(text, context), text, text);
 });

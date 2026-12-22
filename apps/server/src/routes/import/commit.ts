@@ -244,7 +244,7 @@ async function importNoteBatch(
       fileId,
       revisionId: randomUUID(),
       path: note.path,
-      // An import starts the document of the note on the server (record 0084).
+      // An import starts the document of the note on the server.
       content: workspaceText(text, 1),
       message: 'Import note.',
       ids: {

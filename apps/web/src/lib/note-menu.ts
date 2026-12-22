@@ -2,15 +2,15 @@
  * The rows of the note menu, in the order a person reads them.
  *
  * The note route puts one control in the frame header, and that control is
- * this menu (decision 0069). History and Publish are rows of it, so the
- * header never spends a button of its own on either one and a phone keeps
- * that width for the name of the note.
+ * this menu. History and Publish are rows of it, so the header never spends a
+ * button of its own on either one and a phone keeps that width for the name of
+ * the note.
  *
  * The groups open the note or its history, change the note, or share its
  * content. Move to Trash stays in the pinned region under the separator.
  *
  * Each row names a glyph of `lib/palette-items.ts`, so the menu, the palette
- * and the sidebar cannot show three marks for one action (decision 0065).
+ * and the sidebar cannot show three marks for one action.
  *
  * The move to Trash has one name on every surface: the note menu, a row of
  * the tree, a folder row, a selection and the command palette (issue 245).
@@ -55,11 +55,10 @@ export type NoteMenuRow = {
 /**
  * Where a note menu stands.
  *
- * `header` is the menu of the open note in the frame header (record 0069).
- * `tree` is the menu of a note row of the tree, which the action button, a
- * right click and the keys open (record 0164). The tree menu acts on a note
- * that may not be open, so it offers Open. Copy as Markdown and Attach an
- * image need the editor of the open note.
+ * `header` is the menu of the open note in the frame header. `tree` is the menu
+ * of a note row of the tree, which the action button, a right click and the
+ * keys open. The tree menu acts on a note that may not be open, so it offers
+ * Open. Copy as Markdown and Attach an image need the editor of the open note.
  */
 export type NoteMenuSurface = 'header' | 'tree';
 

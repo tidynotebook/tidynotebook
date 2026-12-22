@@ -1,6 +1,5 @@
 /**
- * The writes of one open editor to this device (records 0022, 0133, 0175,
- * 0181).
+ * The writes of one open editor to this device.
  *
  * A key reaches the disk one frame after it reaches the editor: each frame
  * appends the work of its keys to the document of the note, with no decode
@@ -208,8 +207,8 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
     const work = ports.takeWork();
     if (work === null) return appends;
     // The append starts at once, so the key is on the disk one frame after
-    // it reached the editor (record 0175). The store runs the appends in
-    // the order they start.
+    // it reached the editor. The store runs the appends in the order they
+    // start.
     return follow(work, () => ports.started().then(() => ports.append(work)));
   };
 
@@ -329,8 +328,8 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
  * The work that this editor wrote is in its document already, so its own
  * document change asks for nothing. The work of every other writer joins
  * the document, also of another editor of the same note in this tab, which
- * a mark of the tab alone skipped (record 0175). A draft never touches the
- * document, so it asks only for the save state.
+ * a mark of the tab alone skipped. A draft never touches the document, so it
+ * asks only for the save state.
  */
 export function readAfterChange(
   change: LocalChange,

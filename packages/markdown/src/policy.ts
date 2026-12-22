@@ -187,11 +187,10 @@ export function classifyUrl(raw: string, sourcePath = ''): ContentUrl {
 /**
  * The one scheme an external picture may use.
  *
- * Decision 0067 loads an external picture, and the content policy of the
+ * A note can show an external picture, and the content policy of the
  * application shell and of the published page names `https:` alone. A picture
- * over plain HTTP is refused here rather than blocked by the browser later,
- * so one rule decides it and the reader sees the alt text instead of an empty
- * box.
+ * over plain HTTP is refused here rather than blocked by the browser later, so
+ * one rule decides it and the reader sees the alt text instead of an empty box.
  */
 const secureImageScheme = /^https:/i;
 
@@ -225,10 +224,10 @@ function schemaAttribute(
 /**
  * Adds the elements and the attributes of the author list to the schema.
  *
- * `./html-elements.ts` is the one list of the HTML that an author may write
- * (record 0157). The renderer applies it first, and this schema names the
- * same elements and attributes again, so the sanitizer stays the last gate
- * behind it and the two cannot drift.
+ * `./html-elements.ts` is the one list of the HTML that an author may write.
+ * The renderer applies it first, and this schema names the same elements and
+ * attributes again, so the sanitizer stays the last gate behind it and the two
+ * cannot drift.
  */
 function withAuthorAttributes(
   renderer: Readonly<SchemaAttributes>,
@@ -253,19 +252,18 @@ function withAuthorElements(renderer: readonly string[]): string[] {
  * It is written out rather than derived from the rehype-sanitize GitHub
  * schema. The renderer lists the elements that it emits itself below, and
  * `./html-elements.ts` lists the elements that an author may write, which the
- * renderer has already applied (record 0157). An explicit list is easier to
- * review than a derived one.
+ * renderer has already applied. An explicit list is easier to review than a
+ * derived one.
  *
  * Additions over the plain CommonMark set are the GFM table elements, the
  * disabled task-list checkbox and its check mark, the footnote section with
  * its back references, the alert attributes of a block quote, the token
- * classes of highlighted code (record 0159), and the placeholder elements
- * for math and diagrams.
+ * classes of highlighted code, and the placeholder elements for math and
+ * diagrams.
  *
  * An image source accepts `https` as well as an internal path, because
- * decision 0067 loads an external picture. An image element runs no script,
- * and every other scheme, `javascript:` and `data:` among them, is still
- * refused.
+ * a note can show an external picture. An image element runs no script, and
+ * every other scheme, `javascript:` and `data:` among them, is still refused.
  *
  * Math renders through `./math.ts`, which sanitizes KaTeX HTML on its own
  * and inserts it after this schema ran. The main pipeline therefore keeps
@@ -302,8 +300,8 @@ export const sanitizeSchema: SanitizeSchema = {
     // applyUrlPolicy checks each href before this schema runs. A scheme list
     // here would remove custom protocol handlers that the shared policy allows.
     // An image source is an internal attachment path, which carries no
-    // scheme, or the secure external address that decision 0067 keeps. Every
-    // other scheme, `javascript:` and `data:` first, is refused here.
+    // scheme, or a secure external address. Every other scheme, `javascript:`
+    // and `data:` first, is refused here.
     src: ['https'],
   },
   ancestors: {
@@ -355,8 +353,8 @@ export const sanitizeSchema: SanitizeSchema = {
     'ul',
   ]),
   attributes: withAuthorAttributes({
-    // A code block and its label (record 0174). An author writes no class, so
-    // only the renderer gives a figure these names.
+    // A code block and its label. An author writes no class, so only the
+    // renderer gives a figure these names.
     figure: [['className', codeBlockClass]],
     figcaption: [['className', codeLabelClass]],
     blockquote: [

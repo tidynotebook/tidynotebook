@@ -1,5 +1,5 @@
 /**
- * The rules of a report of a published link (records 0119 and 0123).
+ * The rules of a report of a published link.
  *
  * A reader who has no account reports a link from its report page. The
  * report names a reason from a fixed list and an optional note, so an

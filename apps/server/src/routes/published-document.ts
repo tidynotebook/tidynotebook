@@ -13,13 +13,12 @@ import {
 /**
  * The document that a reader of a published link receives.
  *
- * Decision 0031 makes the published page one HTML document that the server
- * builds, and decision 0047 makes it the answer for every state of a link: the
- * note, the list of a folder, the password form, or the sentence that says the
- * link is not available. Record 0146 adds the one sentence under it that says
- * what to do next. This module writes that document and nothing
- * else. It reads no store, it resolves no address, and it holds no rule about
- * what a link opens, so a unit test drives every state of it.
+ * The published page is one HTML document that the server builds, and it is the
+ * answer for every state of a link: the note, the list of a folder, the
+ * password form, or the sentence that says the link is not available. One more
+ * sentence under it says what to do next. This module writes that document and
+ * nothing else. It reads no store, it resolves no address, and it holds no rule
+ * about what a link opens, so a unit test drives every state of it.
  *
  * **The body is already safe.** The note arrives as the output of
  * `renderMarkdown`, which is the one sanitized renderer of the product. Every
@@ -33,9 +32,8 @@ import {
  * server answers this document again. A note that holds a diagram or a code
  * block is the one exception: the page names the one script of a published
  * page, which draws each diagram in the frame of the editor and puts a copy
- * action on each code block, and its policy names that one file (records
- * 0158 and 0174). With no script the page shows the source of each diagram
- * and each block with its label.
+ * action on each code block, and its policy names that one file. With no script
+ * the page shows the source of each diagram and each block with its label.
  *
  * **Presentation comes from the built application stylesheet.** The document
  * loads the stylesheet of the shell, so the page cannot drift from the theme.
@@ -47,7 +45,7 @@ import {
  * `apps/web/src/tailwind.css` registers this file as a source, so
  * the build emits exactly these utilities. The root
  * states no appearance, so the stylesheet paints the Default palette of the
- * preference of the device of the reader (record 0151).
+ * preference of the device of the reader.
  */
 
 import { publicLayout } from './public-layout.ts';
@@ -103,7 +101,7 @@ export type PublishedPageView =
       readonly kind: 'list';
       readonly notes: readonly PublishedListEntry[];
     }
-  /** The report form of a link (record 0119). */
+  /** The report form of a link. */
   | {
       readonly kind: 'report';
       readonly reasons: readonly ReportReason[];
@@ -134,7 +132,7 @@ export type PublishedDocumentInput = {
    */
   readonly pageScript?: string | null;
   /**
-   * The link preview of the installation, or `null` (design 028). It is the
+   * The link preview of the installation, or `null`. It is the
    * same block for every view, so the document reads nothing of the view
    * for it.
    */
@@ -145,8 +143,8 @@ export type PublishedDocumentInput = {
  * The sentence of a link that opens nothing.
  *
  * It is the sentence of the refusal shape of the contract, so the page and the
- * two subresources of the reader path say one thing. Decision 0030 needs the
- * four causes to read alike, and one sentence is how that reads on a screen.
+ * two subresources of the reader path say one thing. The four causes must read
+ * alike, so the screen has one sentence for them.
  */
 export const unavailableSentence = 'This link is not available.';
 
@@ -156,9 +154,8 @@ export const lockedSentence = 'This link needs a password.';
 /**
  * The words under the heading of a link that opens nothing.
  *
- * Record 0146 allows this one more sentence. It is the same for each of the
- * four causes of decision 0030, so it tells a reader what to do next and
- * nothing about why the link failed.
+ * The sentence is the same for each of the four causes of a refusal, so it
+ * tells a reader what to do next and nothing about why the link failed.
  */
 export const unavailableHint =
   'Ask the person who sent you the link for a new one.';
@@ -244,10 +241,10 @@ export const publishedCodeFigureClasses = codeFigureClassName;
  * theme registry.
  *
  * This page is the second renderer of one note, so it draws what the live
- * preview of `packages/editor` draws (design 021). Each group below names the
- * rule of `packages/editor/src/editor-theme.ts` that it follows: the heading
- * ramp, the quote bar, the code card, the task box, the grid of a table, the
- * inline HTML elements of record 0157, and the code colours of record 0159.
+ * preview of `packages/editor` draws. Each group below names the rule of
+ * `packages/editor/src/editor-theme.ts` that it follows: the heading ramp, the
+ * quote bar, the code card, the task box, the grid of a table, the inline HTML
+ * elements, and the code colours.
  */
 export const noteBodyClasses = [
   // The note is the product, so its body reads in the strong text colour, as
@@ -272,16 +269,16 @@ export const noteBodyClasses = [
   '[&_ul]:list-disc',
   '[&_ol]:list-decimal',
   // A nested ordered list takes the next style of the one cycle of
-  // `packages/markdown/src/ordered-markers.ts`, as the live preview draws it
-  // (record 0089). A deeper selector wins, so each level states its own style,
-  // through two turns of the cycle. `published-styles.test.ts` holds the copy.
+  // `packages/markdown/src/ordered-markers.ts`, as the live preview draws it. A
+  // deeper selector wins, so each level states its own style, through two turns
+  // of the cycle. `published-styles.test.ts` holds the copy.
   '[&_ol_ol]:list-lower-alpha [&_ol_ol_ol]:list-lower-roman',
   '[&_ol_ol_ol_ol]:list-decimal [&_ol_ol_ol_ol_ol]:list-lower-alpha [&_ol_ol_ol_ol_ol_ol]:list-lower-roman',
-  // A task item draws the task box of record 0033 where the bullet of an item
-  // stands, and no bullet. The box is the native disabled checkbox with its
-  // appearance removed: the component edge and the page fill at rest, the ink
-  // fill when the task is done. The check mark is the element after the box,
-  // and it lies over the box while the box is checked.
+  // A task item draws the task box where the bullet of an item stands, and no
+  // bullet. The box is the native disabled checkbox with its appearance
+  // removed: the component edge and the page fill at rest, the ink fill when
+  // the task is done. The check mark is the element after the box, and it lies
+  // over the box while the box is checked.
   '[&_li.task-list-item]:list-none [&_li.task-list-item]:relative [&_li.task-list-item]:min-h-lh',
   '[&_li.task-list-item>p:first-child]:mt-0 [&_li.task-list-item>p:last-child]:mb-0 [&_li.task-list-item>p:has(+:is(ul,ol))]:mb-0',
   'content-published-task-marker:absolute content-published-task-marker:-start-note-list-indent content-published-task-marker:top-note-list-marker-offset',
@@ -314,20 +311,20 @@ export const noteBodyClasses = [
   '[&_pre]:my-4 [&_pre]:rounded-lg [&_pre]:border [&_pre]:border-edge-subtle [&_pre]:bg-surface [&_pre]:px-4 [&_pre]:py-3 [&_figure.notes-code_pre]:pt-12 [&_pre]:font-mono [&_pre]:text-note-mono',
   // A code block is a figure with its language in a bar at the top of the
   // card, and the script of the page puts the copy action at the other end
-  // of the bar (record 0174), as `code-controls.ts` of the editor draws it.
+  // of the bar, as `code-controls.ts` of the editor draws it.
   publishedCodeFigureClasses,
   // A code span is a word inside a sentence: the quietest tint and the small
   // radius of a hint, as `.cm-np-code` draws it.
   '[&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:bg-hover [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-hairline [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-note-mono',
-  // The code colours of record 0159: one class for each token of
+  // The code colours: one class for each token of
   // `packages/markdown/src/code-tokens.ts`, one colour of the syntax group of
   // the theme for each, and a comment that leans.
   '[&_.notes-code-keyword]:text-syntax-keyword [&_.notes-code-string]:text-syntax-string [&_.notes-code-comment]:text-syntax-comment [&_.notes-code-comment]:italic',
   '[&_.notes-code-number]:text-syntax-number [&_.notes-code-tag]:text-syntax-tag [&_.notes-code-attribute]:text-syntax-attribute',
   '[&_.notes-code-punctuation]:text-syntax-punctuation [&_.notes-code-invalid]:text-danger',
-  // The inline HTML of record 0157, as `inlineHtmlRules` of the editor draws
-  // it. A key is a hint with the divider edge, and a mark is the tone surface
-  // of the accent with the strong text on it.
+  // The inline HTML, as `inlineHtmlRules` of the editor draws it. A key is a
+  // hint with the divider edge, and a mark is the tone surface of the accent
+  // with the strong text on it.
   '[&_kbd]:rounded-sm [&_kbd]:border [&_kbd]:border-edge-line [&_kbd]:bg-surface [&_kbd]:px-1 [&_kbd]:font-mono [&_kbd]:text-note-mono',
   '[&_mark]:rounded-sm [&_mark]:bg-accent-surface [&_mark]:px-0.5 [&_mark]:text-strong',
   // A subscript and a superscript take the script step and the keyword
@@ -335,14 +332,13 @@ export const noteBodyClasses = [
   // small step.
   '[&_sub]:static [&_sub]:align-sub [&_sub]:text-note-script [&_sup]:static [&_sup]:align-super [&_sup]:text-note-script [&_small]:text-note-small',
   '[&_details]:my-4 [&_summary]:cursor-pointer [&_summary]:rounded-sm content-summary:focus-visible:focus-outline',
-  // A diagram that the script of record 0158 draws stands where its source
-  // stood.
+  // A diagram that the script of the page draws stands where its source stood.
   '[&_.notes-diagram]:my-4',
   '[&_img]:my-4 [&_img]:max-w-full [&_img]:rounded-lg',
   '[&_hr]:my-8 [&_hr]:border-edge-line',
   // A table is a grid that sizes to its text and scrolls on its own when it
-  // cannot fit, as `.cm-np-table` draws it (record 0147). The collapsed edges
-  // pass to the rows, and a header cell takes the alignment of its column.
+  // cannot fit, as `.cm-np-table` draws it. The collapsed edges pass to the
+  // rows, and a header cell takes the alignment of its column.
   'content-table-scroll:my-4 content-table-cell:max-w-table-cell content-table-cell:min-w-table-cell-min [&_table]:border-collapse [&_table]:text-note-mono',
   '[&_th]:border [&_th]:border-edge-line [&_th]:bg-hover [&_th]:px-3 [&_th]:py-2 [&_th]:text-start [&_th]:align-top [&_th]:font-note-heading [&_th]:text-strong',
   '[&_td]:border [&_td]:border-edge-line [&_td]:px-3 [&_td]:py-2 [&_td]:align-top',
@@ -354,7 +350,7 @@ export const noteBodyClasses = [
  *
  * It is the largest text of a published page, which is what the name of a
  * note is in the application, so it takes the step and the tracking of that
- * name (decision 0015).
+ * name.
  */
 const pageHeadingClasses =
   'm-0 text-3xl font-semibold tracking-display text-strong';
@@ -435,7 +431,7 @@ export const publishedDocumentClasses: readonly string[] = [
 /**
  * The `<title>` of every state of the page.
  *
- * It is the product name, also for an open note (design 028). A link preview
+ * It is the product name, also for an open note. A link preview
  * service can read the title when it finds no tag, and a message keeps what
  * it showed after a revocation, so the title names no note, no folder and no
  * page. The note body is the only place that shows the words of a note.
@@ -529,7 +525,7 @@ function accessFailure(): string {
 }
 
 /**
- * The report form (record 0119).
+ * The report form.
  *
  * It holds no script, so it sends the form encoding of HTML to its own
  * address. The first reason is chosen at the start, so the form always sends

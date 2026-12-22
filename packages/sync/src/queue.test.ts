@@ -92,7 +92,7 @@ await test('a save that was sent once is not combined', () => {
 await test('a recovered note avoids every held path in any case', () => {
   // The held paths name the accepted path of a note as well as its path on
   // this device, and the workspace reads two cases of one name as one name
-  // on every other surface (record 0184).
+  // on every other surface.
   assert.equal(
     recoveredNotePath('notes/plan.md', [
       'notes/Plan (recovered).md',

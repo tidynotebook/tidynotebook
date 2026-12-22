@@ -18,13 +18,13 @@ export type AccountRegistration = Omit<
     hasAccount(): Promise<boolean>;
     /**
      * Removes each identity user that nobody verified before `cutoff` and
-     * that no account links, and answers how many (record 0114). The hourly
-     * run calls it, so a pending sign-up that expired leaves nothing.
+     * that no account links, and answers how many. The hourly run calls it, so
+     * a pending sign-up that expired leaves nothing.
      */
     removePendingIdentities(cutoff: Date): Promise<number>;
     /**
      * Marks one challenge of the proof of work used, and answers whether this
-     * call was the first use (record 0115).
+     * call was the first use.
      */
     useChallenge(digest: string, expiresAt: Date): Promise<boolean>;
     /** Removes the used challenges that expired before `cutoff`. */
@@ -85,8 +85,7 @@ export function accountRegistration({
     },
 
     async applyRegistrationPolicy(policy: RegistrationPolicy): Promise<void> {
-      // The start has no session, so the transaction names no actor
-      // (record 0206).
+      // The start has no session, so the transaction names no actor.
       await inTransaction(null, null, async (client) => {
         await client.query(
           'select notesapp_apply_registration_policy($1::registration_policy)',

@@ -4,7 +4,7 @@
  * It is the search slice of the port. It runs the membership checked search
  * function and clears the index rows of files that a changeset deleted. The
  * index holds the readable text of each note, so an excerpt is plain text
- * when it leaves the database (records 0162, 0167).
+ * when it leaves the database.
  */
 import { and, eq, gt, inArray, or } from 'drizzle-orm';
 import type {

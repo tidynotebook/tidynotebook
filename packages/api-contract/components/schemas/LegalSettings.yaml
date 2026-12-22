@@ -1,7 +1,7 @@
 type: object
 description: >-
   The legal documents that the installation holds. They apply when both
-  exist (record 0148).
+  exist.
 additionalProperties: false
 required:
   - source

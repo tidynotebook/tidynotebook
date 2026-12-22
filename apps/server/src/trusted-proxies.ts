@@ -5,8 +5,7 @@
  * the client address arrives in a forwarded header. A header proves nothing on
  * its own: any caller that reaches the listening port can write one. The
  * operator therefore names the proxies, and this list grants the trust. An
- * empty list trusts nothing, which is the default of every deployment. See
- * [decision 0043](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0043-one-decider-of-the-client-address.md).
+ * empty list trusts nothing, which is the default of every deployment.
  *
  * The parsed list goes to Fastify as `trustProxy`. Fastify walks the forwarded
  * chain from the right and stops at the first hop that this list does not

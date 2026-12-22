@@ -209,7 +209,7 @@ export function parseHtml(html: string): HtmlNode[] {
 /**
  * Escapes the Markdown characters that would change the meaning of text.
  *
- * A dollar is one of them, because one dollar opens math (record 0171).
+ * A dollar is one of them, because one dollar opens math.
  */
 function escapeMarkdown(value: string): string {
   return value.replace(/([\\`*[\]$])/g, '\\$1');
@@ -535,8 +535,7 @@ export function normalizePastedUrl(text: string): string {
  * rich text becomes Markdown when that adds something over the plain text.
  * Its characters are the characters of the page that the person copied, so a
  * `[[` in it stays a `[[`, escaped. A wiki link of plain text, as a copy of
- * the source of a vault holds, becomes a standard link when its note is there
- * (record 0172).
+ * the source of a vault holds, becomes a standard link when its note is there.
  */
 export function pastedMarkdown(
   state: EditorState,

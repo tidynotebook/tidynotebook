@@ -1,7 +1,7 @@
 import type { LiveConnection, LiveRooms } from './live-rooms/state.ts';
 import { liveBounds } from './live-bounds.ts';
 /**
- * The sync notice gateway of one server process (records 0124, 0125, 0129).
+ * The sync notice gateway of one server process.
  *
  * The gateway admits a stream after the upgrade passed the identity and the
  * contract checks, binds it to its session and account, and replaces its
@@ -349,7 +349,7 @@ export function createNoticeGateway(options: {
       const readable = await access(stream);
       if (readable === null) return;
       // The account still reads the stream, so the client reads the account
-      // again and sees a lock or an unlock at once (records 0189 and 0201).
+      // again and sees a lock or an unlock at once.
       if (accountChanged) send(stream, { kind: 'account' });
       const batch = noticeBatch(stream.subscription, changed, readable);
       setSubscription(stream, batch.subscription);

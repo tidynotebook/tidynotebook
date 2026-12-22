@@ -38,10 +38,9 @@ await test('redactUrl keeps a path that has no secret segment', () => {
 /**
  * The reader path of a published link, which defect D42 named.
  *
- * Decision 0046 puts the token in a path segment and the reading ticket in the
- * query, and it states that `/published/` is the whole reader boundary. One
- * rule therefore matches one shape, and no part of a reader address reaches a
- * log line.
+ * The token is in a path segment, the reading ticket is in the query, and
+ * `/published/` is the whole reader boundary. One rule therefore matches one
+ * shape, and no part of a reader address reaches a log line.
  */
 await test('redactUrl removes the whole reader path of a published link', () => {
   const token = 'live-published-token';

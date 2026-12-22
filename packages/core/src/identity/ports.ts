@@ -1,6 +1,6 @@
 /**
  * Storage ports of the installation: accounts, invitations, and the
- * registration policy (records 0108 to 0112).
+ * registration policy.
  *
  * The core owns these interfaces and `packages/storage-server` implements
  * them. Every write of an installation transaction goes through a database
@@ -43,7 +43,7 @@ export type AccountRecord = {
   readonly lastActiveAt: string | null;
   readonly usedBytes: bigint;
   readonly limitBytes: bigint;
-  /** The controls of the account and their revision (record 0189). */
+  /** The controls of the account and their revision. */
   readonly controls: AccountControls;
 };
 
@@ -58,9 +58,9 @@ export type InvitationRecord = {
 };
 
 /**
- * One open report of a published link, as an administrator reads it (record
- * 0119). It holds no fact of a note and no fact of the workspace. The address
- * of the link is sealed with a key of the server (record 0123).
+ * One open report of a published link, as an administrator reads it. It holds
+ * no fact of a note and no fact of the workspace. The address of the link is
+ * sealed with a key of the server.
  */
 export type LinkReportRecord = {
   readonly reportId: string;
@@ -87,8 +87,8 @@ export type NewInvitation = {
  * Reads and writes of the installation, under the installation lock.
  *
  * The transaction is bound to the actor that opened it, and the lock is the
- * first lock of the one lock order of record 0112, so two administrators who
- * change each other at the same time are ordered.
+ * first lock of the one lock order, so two administrators who change each other
+ * at the same time are ordered.
  */
 export type InstallationTransaction = {
   /** The standing of one account, or `null` for no account or a removed one. */
@@ -108,8 +108,8 @@ export type InstallationTransaction = {
   setLimit(accountId: string, limitBytes: bigint): Promise<void>;
   /**
    * Writes every control of one account with the revision that the writer
-   * read (record 0189). The answer is `changed` with nothing written when the
-   * stored revision differs, and `missing` for no account.
+   * read. The answer is `changed` with nothing written when the stored revision
+   * differs, and `missing` for no account.
    */
   setControls(
     accountId: string,
@@ -118,7 +118,7 @@ export type InstallationTransaction = {
   ): Promise<ControlsWrite>;
   /**
    * Removes one account and every workspace it owns, and keeps its row as a
-   * tombstone (record 0111).
+   * tombstone.
    */
   remove(accountId: string): Promise<void>;
   /** Every invitation that nobody used or revoked, newest first. */
@@ -143,7 +143,7 @@ export type InstallationTransaction = {
   registrationPolicy(): Promise<RegistrationPolicy>;
   /** Changes the registration policy of the installation. */
   setRegistrationPolicy(policy: RegistrationPolicy): Promise<void>;
-  /** The mail transport and the legal documents (record 0148). */
+  /** The mail transport and the legal documents. */
   settings(): Promise<StoredInstallationSettings>;
   /** Sets the mail transport, or removes it with `null`. */
   setMailSettings(mail: StoredMailSettings | null): Promise<void>;
@@ -164,7 +164,7 @@ export type InstallationStore = {
 };
 
 /**
- * Why a registration may make an account (record 0108).
+ * Why a registration may make an account.
  *
  * `first-run` makes the first account, as an administrator, and only while
  * no account exists. `invitation` names the digest of the token of a valid
@@ -183,7 +183,6 @@ export type RegistrationRequest = {
   readonly accountId: string;
   readonly workspaceId: string;
   readonly workspaceName: string;
-  /** The controls that a new account starts with (record 0189). */
   readonly newAccount: NewAccountSettings;
 };
 
@@ -206,8 +205,8 @@ export type RegistrationStore = {
 };
 
 /**
- * The write of the registration policy that the server environment names
- * (record 0206). The server makes it once at its start, with no session.
+ * The write of the registration policy that the server environment names. The
+ * server makes it once at its start, with no session.
  */
 export type EnvironmentPolicyStore = {
   /** Stores the policy in the row of the installation, under its lock. */
@@ -215,9 +214,9 @@ export type EnvironmentPolicyStore = {
 };
 
 /**
- * The mail transport and the legal documents (record 0148), which the server
- * reads with no session: to send a message that a stranger causes and to
- * serve a legal page. The password stays sealed.
+ * The mail transport and the legal documents, which the server reads with no
+ * session: to send a message that a stranger causes and to serve a legal page.
+ * The password stays sealed.
  */
 export type InstallationSettingsReader = {
   installationSettings(): Promise<StoredInstallationSettings>;

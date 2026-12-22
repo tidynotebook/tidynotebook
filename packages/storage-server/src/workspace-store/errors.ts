@@ -115,7 +115,7 @@ export class DatabaseFailure extends Error {
 
 /**
  * Whether the database refused a write because the owner of the workspace,
- * or the account itself, is locked (NA004, records 0189 and 0201).
+ * or the account itself, is locked (NA004).
  *
  * The refusal comes from a driver failure, or from the `DatabaseFailure`
  * that this package keeps of one, so both are read.
@@ -227,7 +227,7 @@ export function domainFailure(
   if (refused !== null) return fail<never>(refused, fileIds);
   const failure = postgresFailure(value);
   if (failure === null) return null;
-  // A write to a workspace whose owner is locked (record 0201).
+  // A write to a workspace whose owner is locked.
   if (failure.code === 'NA004') return fail<never>('account_locked', fileIds);
   const constraint = failure.constraint ?? '';
   if (failure.code === '23505') {

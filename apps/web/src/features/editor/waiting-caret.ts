@@ -1,5 +1,5 @@
 /**
- * A press on the text of a note that takes no input yet (record 0265).
+ * A press on the text of a note that takes no input yet.
  *
  * The note checks its copy for a moment after it opens, and the browser gives
  * no focus to text that nobody can change. The press puts the caret at its

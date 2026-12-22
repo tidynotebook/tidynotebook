@@ -3,9 +3,9 @@
  *
  * A key changes only the editor: it renders nothing and writes nothing to the
  * store at once. The session keeps a reader of the text, counts the change and
- * moves the timers (record 0175). The modules that it joins each own one part:
- * the name (`note-name-state.ts`), the document and its work (`note-document.ts`),
- * the drafts and versions (`note-versions.ts`), what the store tells
+ * moves the timers. The modules that it joins each own one part: the name
+ * (`note-name-state.ts`), the document and its work (`note-document.ts`), the
+ * drafts and versions (`note-versions.ts`), what the store tells
  * (`note-store-reads.ts`) and the save facts (`note-save-facts.ts`).
  *
  * The screen builds one session for each mounted editor and `latest` gives the
@@ -85,7 +85,7 @@ export function createNoteSession<Token>({
     reopening: false,
   };
   // A key hands over a new reader and copies no text; the text is copied once
-  // a write or a panel asks for it (record 0175).
+  // a write or a panel asks for it.
   let readText = (): string => opened.text;
   const name = createNoteNameState(opened.path);
   const heading = createHeadingName(opened.text);
@@ -206,9 +206,9 @@ export function createNoteSession<Token>({
       changed();
     },
     /**
-     * Takes work of another device, which schedules no save of its own (record
-     * 0085). A draft is recovery data of local work, so remote work writes only
-     * a draft that this editor has already (record 0179).
+     * Takes work of another device, which schedules no save of its own. A draft
+     * is recovery data of local work, so remote work writes only a draft that
+     * this editor has already.
      */
     received: (read: () => string): void => {
       readText = read;
@@ -236,7 +236,7 @@ export function createNoteSession<Token>({
     /**
      * Opens the note for writes. The answer leaves the note: it writes the
      * work, the draft and a version while the document is still open, because
-     * each one reads it (record 0022).
+     * each one reads it.
      */
     open: () => document.open(flush),
     keepDraft,

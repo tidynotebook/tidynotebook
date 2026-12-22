@@ -77,7 +77,7 @@ await test('every body limit is one field of the limits', () => {
   // The import takes every archive that an export writes (issue 243).
   assert.equal(limits.archiveBytes, maxArchiveBytes);
   assert.ok(limits.uploadBodyBytes > limits.attachmentBytes);
-  // An import sends its archive in parts of the bytes alone (record 0192).
+  // An import sends its archive in parts of the bytes alone.
   assert.equal(limits.importPartBytes, importPartBytes);
   assert.ok(limits.importPartBytes < limits.archiveBytes);
 });
@@ -397,8 +397,8 @@ await test('the listening socket has a default and takes named values', () => {
 });
 
 await test('the public port of the origin is not the listening port', () => {
-  // Decision 0042. The proxy in front publishes 8443, and the server listens
-  // on the port that names it.
+  // The proxy in front publishes 8443, and the server listens on the port that
+  // names it.
   assert.deepEqual(
     loadServerConfig(
       environment({
@@ -587,7 +587,7 @@ await test('an absent additional list serves the canonical origin only', () => {
     environment({
       TIDYNOTEBOOK_ORIGIN: 'https://Notes.Example.com:8443',
       // The public port of the origin is not the listening port, so a public
-      // port asks for the listening value (decision 0042).
+      // port asks for the listening value.
       TIDYNOTEBOOK_PORT: '3000',
     }),
   );
@@ -757,7 +757,7 @@ await test('every optional setting reaches the container of the Compose file', a
     TIDYNOTEBOOK_MAIL_FROM: 'docker/compose.mail.yaml',
     TIDYNOTEBOOK_TERMS_FILE: 'docker/compose.legal.yaml',
     TIDYNOTEBOOK_PRIVACY_FILE: 'docker/compose.legal.yaml',
-    // An S3 compatible store has a key pair, which is a secret (record 0192).
+    // An S3 compatible store has a key pair, which is a secret.
     TIDYNOTEBOOK_OBJECT_STORE: 'docker/compose.s3.yaml',
     TIDYNOTEBOOK_S3_BUCKET: 'docker/compose.s3.yaml',
     TIDYNOTEBOOK_S3_REGION: 'docker/compose.s3.yaml',
@@ -776,7 +776,7 @@ await test('every optional setting reaches the container of the Compose file', a
     TIDYNOTEBOOK_ANALYTICS_ENVIRONMENT: 'docker/compose.analytics-posthog.yaml',
     TIDYNOTEBOOK_ANALYTICS_POSTHOG_KEY: 'docker/compose.analytics-posthog.yaml',
     // The Turnstile check of a sign-up is off unless an operator adds its
-    // file. The secret key is a secret (record 0261).
+    // file. The secret key is a secret.
     TIDYNOTEBOOK_SIGNUP_TURNSTILE: 'docker/compose.turnstile.yaml',
     TIDYNOTEBOOK_TURNSTILE_SITE_KEY: 'docker/compose.turnstile.yaml',
     TIDYNOTEBOOK_TURNSTILE_SECRET_KEY: 'docker/compose.turnstile.yaml',
@@ -790,8 +790,8 @@ await test('every optional setting reaches the container of the Compose file', a
     Object.entries(protectedFiles).find(([secret]) => secret === name)?.[1];
   for (const name of [...optionalVariables, ...sentryVariables]) {
     // A secret arrives as its protected file, because a file is the form
-    // that Compose mounts (record 0207). The Compose files never set the
-    // variable of a secret.
+    // that Compose mounts. The Compose files never set the variable of a
+    // secret.
     const file = protectedFile(name);
     const variable = file ?? name;
     const override = byOverride[name];
@@ -972,7 +972,7 @@ await test('the list of every variable names each one once', () => {
     ...optionalVariables,
   ])
     assert.ok(serverVariables.includes(name), name);
-  // A digit is allowed, as in TIDYNOTEBOOK_S3_BUCKET (record 0192).
+  // A digit is allowed, as in TIDYNOTEBOOK_S3_BUCKET.
   assert.ok(
     serverVariables.every((name) => /^TIDYNOTEBOOK_[A-Z0-9_]+$/.test(name)),
   );
@@ -1003,7 +1003,7 @@ const s3: Record<string, string> = {
 };
 
 await test('the object store is the directory of the server by default', () => {
-  // Record 0192. An installation that names no store keeps every byte in
+  // An installation that names no store keeps every byte in
   // TIDYNOTEBOOK_STORAGE_ROOT, as it did before the record.
   const config = loadServerConfig(valid);
   assert.deepEqual(config.objectStore, { kind: 'filesystem' });
@@ -1130,7 +1130,7 @@ await test('a setting of an S3 store beside the file store stops startup', async
   }
 });
 
-/** The secrets of the server that record 0207 gives a variable form. */
+/** The secrets of the server that also have a variable form. */
 const environmentSecrets = [
   ['TIDYNOTEBOOK_OPERATOR_TOKEN', 'Zx9'.repeat(12)],
   ['TIDYNOTEBOOK_SETUP_CODE', 'c0de'.repeat(8)],
@@ -1139,8 +1139,8 @@ const environmentSecrets = [
 ] as const;
 
 await test('each secret of the server comes from its variable or its file, never both', async () => {
-  // Record 0207: a platform that mounts no file sets the variable, and
-  // Compose sets the file. The rules of every protected file hold for each.
+  // A platform that mounts no file sets the variable, and Compose sets the
+  // file. The rules of every protected file hold for each.
   const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-secret-forms-'));
   try {
     for (const [name, secret] of environmentSecrets) {

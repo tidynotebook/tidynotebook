@@ -1,6 +1,6 @@
 /**
  * Handlers of the administration operations and of the removal of an own
- * account (records 0108 to 0112).
+ * account.
  *
  * Every handler maps validated input to one use case of `@tidynotebook/core` and
  * maps the result back. The use case reads the installation role in the
@@ -70,8 +70,8 @@ const jsonMediaType = 'application/json';
 export type AdministrationDependencies = {
   readonly store: InstallationStore;
   /**
-   * The decider of the mail transport and of the legal documents (record
-   * 0148). An invitation reads its mailer at the moment it is made.
+   * The decider of the mail transport and of the legal documents. An invitation
+   * reads its mailer at the moment it is made.
    */
   readonly settings: InstallationSettings;
   /** The seal of the mail password. */
@@ -83,7 +83,7 @@ export type AdministrationDependencies = {
   readonly defaultLimitBytes: bigint;
   /**
    * The address of a reported link from its sealed value, or `null` when
-   * this server cannot open it (record 0123).
+   * this server cannot open it.
    */
   readonly openAddress: (sealed: string) => string | null;
   /** Whether a password is the current one of an identity user. */
@@ -569,7 +569,7 @@ export function createAdministrationHandlers(
     removeOwnAccount: async (request): Promise<HandlerResult> => {
       const resolved = requireActor(request);
       // The person gives their password again, so a session that somebody
-      // else holds cannot remove the account (record 0111).
+      // else holds cannot remove the account.
       const password = readString(request.body, 'password');
       if (!(await dependencies.verifyPassword(resolved.authUserId, password)))
         throw new DomainProblemError({ code: 'forbidden', fileIds: [] });

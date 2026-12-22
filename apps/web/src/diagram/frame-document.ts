@@ -9,9 +9,9 @@
  *
  * The stylesheet of the frame is `apps/web/src/tailwind.css`, compiled by the
  * same Tailwind plugin as the application, so the frame has no style and no
- * face of its own (record 0061). Each face that the stylesheet declares
- * travels inside it as a `data:` address, which the content policy of the
- * frame permits in `font-src`.
+ * face of its own. Each face that the stylesheet declares travels inside it as
+ * a `data:` address, which the content policy of the frame permits in
+ * `font-src`.
  */
 
 /** A face file that the stylesheet names, by its served address. */

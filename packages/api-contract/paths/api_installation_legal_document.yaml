@@ -4,7 +4,7 @@ get:
   description: >-
     Only an administrator reads the stored text or address of a document and
     the template of the document, with the facts that the server knows
-    already filled in (record 0148).
+    already filled in.
   tags:
     - administration
   parameters:
@@ -30,7 +30,7 @@ put:
     Only an administrator sets a document: a Markdown text that this server
     serves, or an external address, and its version. The documents apply
     when both exist. A text that still holds a blank of the template is
-    refused. A new version asks every account to accept again (record 0120).
+    refused. A new version asks every account to accept again.
   tags:
     - administration
   parameters:
@@ -65,7 +65,7 @@ delete:
   description: >-
     Only an administrator removes a document. The server refuses while the
     server environment sets the documents, and while open registration needs
-    them (record 0114).
+    them.
   tags:
     - administration
   parameters:

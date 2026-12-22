@@ -3,7 +3,7 @@
  *
  * The region takes no width from the note text. It appears only from the extra
  * large width up, where the measure and the region both fit, so a note on a
- * laptop keeps its full measure (decision 0055).
+ * laptop keeps its full measure.
  */
 import { useState, type ReactNode } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';

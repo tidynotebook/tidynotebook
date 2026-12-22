@@ -1,11 +1,11 @@
 /**
- * The calls of the S3 adapter that record 0193 counts.
+ * The calls of the S3 adapter that the monthly usage counts.
  *
- * An S3 compatible store bills each call. Record 0193 counts a put, a copy,
+ * An S3 compatible store bills each call. The usage count takes a put, a copy,
  * a part and a list as a write, and a get and a head as a read, and a cap of
- * the installation bounds each of the two in a month. A delete and an abort
- * are counted as neither: Cloudflare R2 bills neither, and a cap that refused
- * them would keep bytes that a person removed.
+ * the installation bounds each of the two in a month. A delete and an abort are
+ * counted as neither: Cloudflare R2 bills neither, and a cap that refused them
+ * would keep bytes that a person removed.
  *
  * The file adapter makes no call to a service, so it counts nothing, and a
  * cap of object calls holds the S3 adapter only.

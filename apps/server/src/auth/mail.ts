@@ -2,11 +2,11 @@
  * The mail transport of the server.
  *
  * The transport comes from `TIDYNOTEBOOK_SMTP_URL`, or from the settings that an
- * administrator sets in the application (record 0148).
- * `installation-settings.ts` decides which one applies, and every sender
- * reads a `Mailer`, which asks that decider at each message. An installation
- * with neither has no transport: recovery by email is then disabled and the
- * documented path is the operator command `pnpm account:recover`.
+ * administrator sets in the application. `installation-settings.ts` decides
+ * which one applies, and every sender reads a `Mailer`, which asks that decider
+ * at each message. An installation with neither has no transport: recovery by
+ * email is then disabled and the documented path is the operator command `pnpm
+ * account:recover`.
  *
  * This module never writes an address, a subject, a password or a token to a
  * log. `messages.ts` writes the words of every message.
@@ -56,7 +56,7 @@ export const noMailer: Mailer = {
 
 /**
  * The mail settings of the application, with the password opened. The
- * fields of the environment have the same shape (record 0150).
+ * fields of the environment have the same shape.
  */
 export type ApplicationMail = MailFields;
 
@@ -133,7 +133,7 @@ export function quietSmtpUrl(smtpUrl: string): string {
 /**
  * Builds the transport that the environment names, or `null` when it names
  * none. The fields build the transport of the application settings, and the
- * URL keeps the meaning that the transport library gives it (record 0150).
+ * URL keeps the meaning that the transport library gives it.
  *
  * A test supplies its own transport instead, so no integration check needs a
  * mail server.
@@ -160,8 +160,7 @@ export function createMailTransport(
 }
 
 /**
- * A transport that sends a message only while its address has budget left
- * (record 0141).
+ * A transport that sends a message only while its address has budget left.
  *
  * A person with no session can cause a message to any address: a sign-up, a
  * repeated sign-up and a password reset. Each of those goes through this one

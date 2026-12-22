@@ -1,5 +1,5 @@
 /**
- * The settings of daily notes (records 0099 and 0101).
+ * The settings of daily notes.
  *
  * The settings belong to one member of one workspace. A template is a note of
  * that workspace, so it is named by its file identifier: a rename or a move of

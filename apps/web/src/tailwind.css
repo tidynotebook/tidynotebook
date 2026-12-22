@@ -4,18 +4,17 @@
 @source "../../../packages/ui/src";
 @source "../../../packages/editor/src";
 /*
- * The published page of decision 0031 is a document that the server writes, and
- * it loads this one built stylesheet so that it cannot drift from the theme.
- * Its class names therefore live in one file of the server, and that file is a
- * source of this stylesheet. Nothing else of the server is.
+ * The published page is a document that the server writes, and it loads this
+ * one built stylesheet so that it cannot drift from the theme. Its class names
+ * therefore live in one file of the server, and that file is a source of this
+ * stylesheet. Nothing else of the server is.
  */
 @source "../../../apps/server/src/routes/published-document.ts";
 /* The server adds this variant to the shared task box classes at runtime. */
 @source inline("content-task-list-item-input:{size-4,appearance-none,rounded-sm,border,align-(--alignment-note-task),border-edge,bg-app}");
 /*
- * The documentation site of decision 0152 loads this one built stylesheet as
- * well, so the module that writes its pages is a source too. Nothing else of
- * that package is.
+ * The documentation site loads this one built stylesheet as well, so the module
+ * that writes its pages is a source too. Nothing else of that package is.
  */
 @source "../../../apps/docs/src/page.ts";
 

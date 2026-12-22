@@ -1,5 +1,5 @@
 /**
- * The operations that a locked account keeps (record 0201).
+ * The operations that a locked account keeps.
  *
  * A locked account must still reach the portal that unlocks it, take its
  * notes out, and erase itself. This is the one list of what it keeps, by
@@ -26,7 +26,7 @@ export const lockedAccountOperations = [
   'revokeConnectedApp',
   // The check of an address, which a sign-up needs before any account.
   'verifyAddress',
-  // The consent to a new version of the legal documents (record 0120).
+  // The consent to a new version of the legal documents.
   'acceptLegalDocuments',
   // The read of its own account, controls and usage, and of its workspaces.
   'getAccount',
@@ -34,7 +34,7 @@ export const lockedAccountOperations = [
   // The export of a workspace, and the check that comes before it.
   'inspectWorkspaceExport',
   'exportWorkspace',
-  // The portal that unlocks the account (record 0190).
+  // The portal that unlocks the account.
   'openAccountPortal',
   // The notice stream, so the open application sees the unlock.
   'openSyncNotices',

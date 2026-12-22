@@ -5,7 +5,7 @@ import {
   removeAwarenessStates,
 } from '@tidynotebook/note-document/editor-bridge';
 /**
- * The binding of one live note document to one editor view (record 0082).
+ * The binding of one live note document to one editor view.
  *
  * The CodeMirror binding reads the live Yjs text and the local undo manager
  * through the private bridge of `packages/note-document`. It gives its own
@@ -212,9 +212,9 @@ export type HeldLocalWork = {
 };
 
 /**
- * Holds the updates of the person on one session until a screen takes them
- * (record 0175). Remote work and repair are never held: the store already
- * has them. The updates merge on take, so the keys of one frame are one write.
+ * Holds the updates of the person on one session until a screen takes them.
+ * Remote work and repair are never held: the store already has them. The
+ * updates merge on take, so the keys of one frame are one write.
  */
 export function holdLocalWork(session: DocumentSession): HeldLocalWork {
   let held: Uint8Array[] = [];
@@ -253,8 +253,8 @@ export function holdLocalWork(session: DocumentSession): HeldLocalWork {
  * The screen keeps the vector of the work that the store took. A stored
  * document that lacks part of it lost work of the open note, for example to
  * a snapshot that replaced the row, and the screen writes its whole document
- * again (record 0181). A state vector does not count a deletion, so the
- * answer speaks only of the insertions.
+ * again. A state vector does not count a deletion, so the answer speaks only of
+ * the insertions.
  */
 export function documentHolds(stored: Uint8Array, vector: Uint8Array): boolean {
   return stateVectorCovers(documentStateVector(stored), vector);
@@ -294,8 +294,7 @@ export type BoundNote = {
   work(): Uint8Array;
   /**
    * The state vector of the open document. A draft states it, so the open
-   * of the note can tell that its document holds the work of the draft
-   * (record 0175).
+   * of the note can tell that its document holds the work of the draft.
    */
   stateVector(): Uint8Array;
   /**
@@ -308,7 +307,7 @@ export type BoundNote = {
   join(stored: Uint8Array): void;
   /**
    * Runs on every change of the person. The work waits here until the screen
-   * takes it, which it does once for each frame (record 0175).
+   * takes it, which it does once for each frame.
    */
   onLocalWork(listener: () => void): () => void;
   /**

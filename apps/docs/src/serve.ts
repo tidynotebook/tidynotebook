@@ -1,11 +1,11 @@
 /**
  * Serves a built site on this machine, under its base path.
  *
- * The site needs no server (record 0152). This one exists so that a person
- * and a drive script read the build at the address it was built for, with
- * the answer of a static host: the file of an address, `index.html` for a
- * folder, a redirect that adds the slash of a folder, and `404.html` for
- * everything else. Run it with `pnpm docs:serve` after `pnpm docs:build`.
+ * The site needs no server. This one exists so that a person and a drive script
+ * read the build at the address it was built for, with the answer of a static
+ * host: the file of an address, `index.html` for a folder, a redirect that adds
+ * the slash of a folder, and `404.html` for everything else. Run it with `pnpm
+ * docs:serve` after `pnpm docs:build`.
  */
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';

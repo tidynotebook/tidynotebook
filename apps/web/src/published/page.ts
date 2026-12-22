@@ -1,5 +1,5 @@
 /**
- * The one script of a published page (records 0158 and 0174).
+ * The one script of a published page.
  *
  * The server writes a published page with no script, and it names this file
  * only when the note holds a diagram, a code block, or inline math. The content policy of

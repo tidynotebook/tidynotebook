@@ -12,24 +12,21 @@
  *
  *   * Email and password sign-in. The sign-up route is not mounted, and
  *     every account comes in through the one registration path of
- *     `registration.ts` (record 0108), which starts no session before the
- *     account exists.
+ *     `registration.ts`, which starts no session before the account exists.
  *   * A session only for an enabled account. A hook asks the identity store
- *     before each new session (record 0111).
+ *     before each new session.
  *   * Secure, HttpOnly, SameSite cookies, a session that expires, and a
  *     session that refreshes while it is used.
  *   * Origin and Fetch Metadata checks against the served origins of the
  *     deployment, which are the only trusted origins. That list is the one in
  *     `config.servedOrigins`, and the cookie write check of `actor.ts` reads
- *     the same list, so the two cannot accept a different set. See
- *     [decision 0039](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0039-one-list-of-served-origins.md).
+ *     the same list, so the two cannot accept a different set.
  *   * One client address, which this server resolves and the adapter passes
- *     on. The library reads no forwarded header of the caller. See
- *     [decision 0043](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0043-one-decider-of-the-client-address.md).
+ *     on. The library reads no forwarded header of the caller.
  *   * Password hashing and token lifetime owned by Better Auth. The bounds of
  *     a new password come from `passwordBounds` of `@tidynotebook/core`, and a
  *     new password is checked against the range service of Have I Been
- *     Pwned, which accepts it when the service does not answer (record 0116).
+ *     Pwned, which accepts it when the service does not answer.
  *   * SMTP password recovery when a transport is configured, and the operator
  *     recovery command when none is.
  */
@@ -217,8 +214,8 @@ export const authRoutes: readonly {
   { method: 'GET', path: `${authBasePath}/get-session` },
   { method: 'POST', path: `${authBasePath}/request-password-reset` },
   // The reset link of a message opens the reset page of the application with
-  // the token in the fragment, and that page sends it here (record 0141). The
-  // library route that answers a link with a redirect is not mounted.
+  // the token in the fragment, and that page sends it here. The library route
+  // that answers a link with a redirect is not mounted.
   { method: 'POST', path: `${authBasePath}/reset-password` },
   { method: 'GET', path: `${authBasePath}/error` },
   ...googleRoutes,
@@ -248,13 +245,13 @@ export type AuthOptions = {
   /**
    * Sends the reset message and the notice after a reset, or `null` for a
    * process that sends no mail. The composition gives the budgeted mailer of
-   * `mail.ts`, because a person with no session asks for a reset (record
-   * 0141). The mailer asks for the transport at each message, so a transport
-   * that an administrator sets later applies with no restart (record 0148).
+   * `mail.ts`, because a person with no session asks for a reset. The mailer
+   * asks for the transport at each message, so a transport that an
+   * administrator sets later applies with no restart.
    */
   readonly mail: Mailer | null;
   /**
-   * Whether an identity user may start a session (record 0111).
+   * Whether an identity user may start a session.
    *
    * The session create hook asks this before every new session, so a disabled
    * account, a removed account, and an identity user that no account links
@@ -270,10 +267,10 @@ export type AuthOptions = {
   readonly providerSignIn?: ProviderSignIn;
   /**
    * Whether the account of an identity user has not accepted the current
-   * legal documents (record 0120). The authorization of an OAuth client
-   * then sends the browser to the application, which asks for consent, and
-   * issues no code. It runs inside the provider on the session that the
-   * provider reads, also when a sign-in or a continue resumes the request.
+   * legal documents. The authorization of an OAuth client then sends the
+   * browser to the application, which asks for consent, and issues no code. It
+   * runs inside the provider on the session that the provider reads, also when
+   * a sign-in or a continue resumes the request.
    */
   readonly consentPending?: (authUserId: string) => Promise<boolean>;
   /**
@@ -378,7 +375,6 @@ const sessionSignOut = {
   },
 } satisfies BetterAuthPlugin;
 
-/** How long the link of a password reset works, in hours (record 0141). */
 export const resetLifetimeHours = 1;
 
 /**
@@ -399,7 +395,7 @@ export const breachedPasswordCode = 'PASSWORD_BREACHED';
 const breachTimeoutMs = 3000;
 
 /**
- * Reads one range of Have I Been Pwned (record 0116).
+ * Reads one range of Have I Been Pwned.
  *
  * The request carries the first five characters of the SHA-1 digest and
  * nothing else of the password. The padding header makes every answer about
@@ -426,10 +422,10 @@ export const pwnedRangeQuery: RangeQuery = async (prefix) => {
 const turnstileTimeoutMs = 5000;
 
 /**
- * Sends one token to the siteverify service of Cloudflare Turnstile (record
- * 0261). The form body carries the secret key, the token and the client
- * address that this server resolved, and nothing else of the sign-up. A slow
- * or failed answer is `null`, which the check reads as a token that fails.
+ * Sends one token to the siteverify service of Cloudflare Turnstile. The form
+ * body carries the secret key, the token and the client address that this
+ * server resolved, and nothing else of the sign-up. A slow or failed answer is
+ * `null`, which the check reads as a token that fails.
  */
 export const cloudflareTurnstileVerify: TurnstileVerify = async (query) => {
   try {
@@ -642,7 +638,7 @@ export function providerAccountOptions(google: GoogleConfig | null) {
       // local address is proved too: no provider is trusted by name, and
       // the library default `requireLocalEmailVerified` holds. A pending
       // sign-up therefore never takes a Google identity. Without a Google
-      // client, no identity of another provider exists (0135).
+      // client, no identity of another provider exists.
       enabled: google !== null,
       disableImplicitLinking: google === null,
       allowDifferentEmails: false,
@@ -873,8 +869,8 @@ export function buildAuth(
       window: config.rateLimit.windowSeconds,
       max: config.rateLimit.max,
       // Every server process of one installation reads one count, and a count
-      // survives a restart (record 0121). The table belongs to the identity
-      // role, as the other tables of this library do.
+      // survives a restart. The table belongs to the identity role, as the
+      // other tables of this library do.
       storage: 'database',
       // Each route that a stranger uses to guess a password or to cause a
       // message has a limit of its own. An installation that sets none
@@ -914,13 +910,13 @@ export function buildAuth(
       disableSignUp: options.allowSignUp !== true,
       // A sign-up makes the identity user only. The registration path links
       // the account first and starts the session after, so no session exists
-      // for an identity user that no account links (record 0108).
+      // for an identity user that no account links.
       autoSignIn: false,
       minPasswordLength: passwordBounds.minLength,
       maxPasswordLength: passwordBounds.maxLength,
-      // A sign-in needs a proved address on every installation (record
-      // 0114). The first run and an invitation prove it when they make the
-      // account, and an open sign-up proves it through its link.
+      // A sign-in needs a proved address on every installation. The first run
+      // and an invitation prove it when they make the account, and an open
+      // sign-up proves it through its link.
       requireEmailVerification: true,
       revokeSessionsOnPasswordReset: true,
       resetPasswordTokenExpiresIn: resetLifetimeHours * 60 * 60,
@@ -1004,7 +1000,7 @@ export function buildAuth(
       trustedProxyHeaders: false,
       // The adapter writes the one client address of this server into
       // `x-forwarded-for`, so the library reads that header and no other, and
-      // it needs no proxy list of its own. Decision 0043 holds the rule.
+      // it needs no proxy list of its own.
       ipAddress: { ipAddressHeaders: ['x-forwarded-for'] },
       useSecureCookies: secure,
       // The cookie names keep the old code name, so a rename would sign every
@@ -1026,12 +1022,12 @@ export function buildAuth(
 export type TidyNotebookAuth = ReturnType<typeof buildAuth>;
 
 /**
- * Whether the breach service lists a new password (record 0116).
+ * Whether the breach service lists a new password.
  *
  * The before hook of the library asks it for every new password, and an open
  * sign-up asks it before it looks at the address, so a known and a new address
- * get the same answer for a leaked password (record 0114). A service that does
- * not answer lets the password through and tells the operator.
+ * get the same answer for a leaked password. A service that does not answer
+ * lets the password through and tells the operator.
  */
 export function breachGuard(
   config: ServerConfig,

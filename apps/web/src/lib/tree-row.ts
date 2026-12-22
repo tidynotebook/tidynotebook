@@ -8,21 +8,20 @@
  * - The **selected folder**, which is the parent that New note and New folder
  *   use.
  *
- * Both marks are fills now, and neither is an edge (decision 0064). The open
- * note takes the mark of `rowClassName`, the one recipe of a row: the active
- * surface, the strong text and the medium weight. The selected folder takes
- * the hover surface, which is the quieter of the two fills, so a note sitting
- * directly under its own folder still reads as two rows. Nothing in the tree
- * takes a ring except a drop target, where the edge is the whole message and
- * there is no text to carry it (decision 0063).
+ * Both marks are fills now, and neither is an edge. The open note takes the
+ * mark of `rowClassName`, the one recipe of a row: the active surface, the
+ * strong text and the medium weight. The selected folder takes the hover
+ * surface, which is the quieter of the two fills, so a note sitting directly
+ * under its own folder still reads as two rows. Nothing in the tree takes a
+ * ring except a drop target, where the edge is the whole message and there is
+ * no text to carry it.
  *
  * A level of the tree indents by the shared sidebar step and draws no guide
  * line. Names can wrap on touch, and the row grows with its name.
  *
- * A person can also build a selection of many rows (record 0164). A row of
- * it takes the fill of a chosen row, and while it exists the open note keeps
- * its strong text and gives up its fill, so the fill names the rows that an
- * action acts on.
+ * A person can also build a selection of many rows. A row of it takes the fill
+ * of a chosen row, and while it exists the open note keeps its strong text and
+ * gives up its fill, so the fill names the rows that an action acts on.
  *
  * Every token here is proved on every surface by `theme.test.ts` in
  * `packages/ui`: `textStrong` meets 4.5 to 1 on the sidebar surface and on
@@ -39,7 +38,7 @@ export type TreeRowState = {
   readonly open?: boolean | undefined;
   /** The row is the folder that a create action uses as its parent. */
   readonly selected?: boolean | undefined;
-  /** The row is in a selection that a person built (record 0164). */
+  /** The row is in a selection that a person built. */
   readonly picked?: boolean | undefined;
   /** Some row of the tree is in such a selection. */
   readonly selecting?: boolean | undefined;
@@ -87,10 +86,10 @@ export function treeRowClassName(state: TreeRowState = {}): string {
 /**
  * The classes of a treeitem: the element of one row that takes the focus.
  *
- * The treeitem is the whole row with its indent (record 0164), so its own
- * box covers the indent as well. It draws no outline of its own, and the row
- * inside it draws the one focus treatment instead, inward, so the outline
- * sits on the fill a person sees.
+ * The treeitem is the whole row with its indent, so its own box covers the
+ * indent as well. It draws no outline of its own, and the row inside it draws
+ * the one focus treatment instead, inward, so the outline sits on the fill a
+ * person sees.
  */
 export const treeItemClassName = 'group/item outline-none';
 

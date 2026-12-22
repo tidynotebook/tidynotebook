@@ -3,12 +3,12 @@
  *
  * A guide page wraps its prose at 80 columns, and GitHub joins the lines of one
  * paragraph with a space, as CommonMark does. `renderMarkdown` renders a note,
- * and a note shows each new line as a line break (record 0107), so a wrapped
- * guide paragraph would break at every line of its source. The site therefore
- * joins each soft line break of the source before it renders. The parse is the
- * one parser of `packages/markdown`, so only a line ending inside the text of
- * a paragraph moves, with the quote markers of the next line: a hard break, a
- * code block, inline code and a table stay exactly as written.
+ * and a note shows each new line as a line break, so a wrapped guide paragraph
+ * would break at every line of its source. The site therefore joins each soft
+ * line break of the source before it renders. The parse is the one parser of
+ * `packages/markdown`, so only a line ending inside the text of a paragraph
+ * moves, with the quote markers of the next line: a hard break, a code block,
+ * inline code and a table stay exactly as written.
  */
 import { alertToneOf, parseMarkdown } from '@tidynotebook/markdown';
 import type { Nodes } from 'mdast';

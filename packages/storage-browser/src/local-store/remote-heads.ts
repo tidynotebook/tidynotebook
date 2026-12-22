@@ -92,7 +92,7 @@ export function createRemoteHeads(ctx: LocalStoreContext) {
    * nothing to recover, and a draft that stays goes on shadowing the newer
    * head: `readCachedNote` opens its text, the person edits a version that
    * somebody else replaced, and a restore has no visible effect on the device
-   * that asked for it (record 0073).
+   * that asked for it.
    *
    * The caller runs this only where the accepted head follows the server, so
    * every surviving draft is one the dirty test named as real work.

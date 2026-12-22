@@ -1,15 +1,15 @@
 import { installationFooterColumns } from '@tidynotebook/ui/public-footer';
 import type { LegalDocuments } from '@tidynotebook/core';
 /**
- * The pages of the legal documents of the installation (record 0140).
+ * The pages of the legal documents of the installation.
  *
  * The operator names the terms and the privacy notice by an external address
  * or by a Markdown file, or an administrator sets either one in the
- * application (record 0148). `installation-settings.ts` answers which text
- * applies, and this file serves it: the one sanitized renderer turns the text
- * into HTML the first time a person asks for it, and `legal-document.ts`
- * writes the page around it. A document at an external address, or no document,
- * answers not found here, because nothing of this server holds it.
+ * application. `installation-settings.ts` answers which text applies, and this
+ * file serves it: the one sanitized renderer turns the text into HTML the first
+ * time a person asks for it, and `legal-document.ts` writes the page around it.
+ * A document at an external address, or no document, answers not found here,
+ * because nothing of this server holds it.
  */
 import { renderMarkdown } from '@tidynotebook/markdown';
 import {
@@ -27,8 +27,8 @@ import { readText } from './files.ts';
 export type LegalDependencies = {
   /**
    * The Markdown text and the version of each served document, as they apply
-   * now (record 0148). One read answers both, so a page never shows the text
-   * of one save with the version of another.
+   * now. One read answers both, so a page never shows the text of one save with
+   * the version of another.
    */
   readonly read: () => Promise<{
     readonly texts: LegalTexts;

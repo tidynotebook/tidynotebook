@@ -2,7 +2,7 @@
  * The publications repository: what one published link opens.
  *
  * It implements `PublicationReader` of `packages/core`, which declares read
- * methods only. Three rules hold the boundary of decision 0030 here.
+ * methods only. Three rules hold the boundary here.
  *
  * **The scope lives in the SQL.** `scopedNotes` is the one query of this file
  * that answers a note, and every method of the port reaches a note through it.

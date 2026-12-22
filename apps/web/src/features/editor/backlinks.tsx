@@ -4,15 +4,15 @@ import { Stack, Inset, Button, rowClassName } from '@tidynotebook/ui';
  *
  * The accepted index on the server is the authority, and this device derives
  * its own answer from the note bodies it already holds, so the panel answers
- * with no connection (record 0037). The two answers merge, and the panel marks
- * the list when only this device answered.
+ * with no connection. The two answers merge, and the panel marks the list when
+ * only this device answered.
  *
- * The panel never reports an empty list for a read that did not happen
- * (record 0038). With no answer at all it says so and offers one action.
+ * The panel never reports an empty list for a read that did not happen. With no
+ * answer at all it says so and offers one action.
  *
  * Every row is the one clickable row of the product, from `rowClassName`, so
  * a link to a note here hovers, marks and focuses like a row of the folder
- * tree (record 0065).
+ * tree.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { listBacklinks } from '@tidynotebook/api-client';

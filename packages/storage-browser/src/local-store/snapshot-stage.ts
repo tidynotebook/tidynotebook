@@ -21,7 +21,7 @@ const abandonedStagingMs = 60 * 60 * 1000;
 
 /**
  * Whether a new staging of `owner` can take over an earlier plan: move its
- * revisions and remove it (record 0176).
+ * revisions and remove it.
  */
 export function stagingOwnedBy(
   plan: StagedSnapshot,
@@ -137,8 +137,8 @@ export async function stageSnapshot(
         const range = partitionRange(serverOrigin, accountId, workspaceId);
         // A revision is immutable, so a body that an earlier staging of
         // this workspace stored serves this one too. A reload during a
-        // first sync, and a save that went first (record 0176), then
-        // read only what is still missing.
+        // first sync, and a save that went first, then read only what is still
+        // missing.
         const earlier = (
           await tables.stagedSnapshots
             .where('[serverOrigin+accountId+workspaceId+token]')
@@ -184,7 +184,7 @@ export async function stageSnapshot(
           // handover of the lease during a pass. Its revisions serve this
           // plan as copies and the plan stays. A plan of this engine, of an
           // earlier release, or one that nobody finished for a long time
-          // goes (record 0176).
+          // goes.
           const owned = stagingOwnedBy(plan, owner, now);
           if (owned) await clearStagedRows(tables, plan);
           await tables.snapshotItems.bulkPut(

@@ -54,7 +54,7 @@ export type RevisionData = {
   readonly deleted: boolean;
   readonly digest: string;
   readonly text: string | null;
-  /** The whole document of the note, as base64, or `null` (record 0081). */
+  /** The whole document of the note, as base64, or `null`. */
   readonly document: string | null;
   /** The generation of that document, or `null`. */
   readonly epoch: number | null;
@@ -160,10 +160,10 @@ async function readTaskAnswers(
 }
 
 /**
- * How many revisions a snapshot reads at a time (record 0176).
+ * How many revisions a snapshot reads at a time.
  *
  * Half of the six connections that a browser opens to one host, as the
- * precache of record 0044 takes, so a screen keeps a share of them.
+ * precache takes, so a screen keeps a share of them.
  */
 export const snapshotFetchConcurrency = 3;
 
@@ -193,7 +193,7 @@ export function nextReadSize(
   return Math.min(most, Math.max(1, fits));
 }
 
-/** The pages that one turn reads at most before it yields (record 0130). */
+/** The pages that one turn reads at most before it yields. */
 export const pagesPerTurn = 10;
 
 /**
@@ -231,7 +231,7 @@ export async function pullPages(
     if (read.outcome !== 'done' || !read.more)
       return { outcome: read.outcome, more: false };
     // A save that waits goes first: the turn ends between two pages, and
-    // the next pass pushes before it reads on (record 0176).
+    // the next pass pushes before it reads on.
     if (await saveWaits()) return { outcome: 'done', more: true };
   }
   return { outcome: 'done', more: true };
@@ -275,7 +275,7 @@ async function pullPage(
           base,
         );
         // A save that waits goes first, and a later pass stages a new plan
-        // that keeps every revision this one read (record 0176).
+        // that keeps every revision this one read.
         if (fresh.status === 'yield') return { outcome: 'done', more: true };
         if (fresh.status !== 'ready')
           return { outcome: fresh.status, more: false };

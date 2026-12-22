@@ -399,7 +399,7 @@ await test('an edit to a remotely deleted note is kept as a recovered note', asy
   const revision = kept.input.revisions[0];
   assert.equal(revision?.deleted, false);
   // The recovered note carries the frozen text of the refused save, which
-  // the checkpoint of that save holds (record 0085).
+  // the checkpoint of that save holds.
   assert.equal(
     revision?.content.kind === 'markdown'
       ? (store.revisionTexts.get(revision.id) ?? null)
@@ -453,8 +453,8 @@ await test('a preserved save writes its text into the recovery area', async () =
 });
 
 await test('a note refused by a limit of the grammar is parked with its cause', async () => {
-  // Record 0182. The record kept the one code of every limit, so Needs
-  // attention could not name the cause.
+  // The record kept the one code of every limit, so Needs attention could not
+  // name the cause.
   const store = new FakeStore();
   store.enqueue(queuedEntry('file-a', 'rev-b', '# B\n', 'rev-a', 'mutation-2'));
   const ops = stubOperations({
@@ -924,8 +924,8 @@ await test('backoff delays grow exponentially within the cap', async () => {
 });
 
 await test('a snapshot past the download limit of the month fails at once with its code', async () => {
-  // Record 0193. The limit holds until the next month, so a try again in
-  // the same run only waits, and the interface names the cause.
+  // The limit holds until the next month, so a try again in the same run only
+  // waits, and the interface names the cause.
   const store = new FakeStore();
   const notices: SyncNotice[] = [];
   const delays: number[] = [];
@@ -992,7 +992,7 @@ await test('the first pull stages, fetches, and activates a snapshot', async () 
           digest: 'digest-a',
           text: '# A\n',
           // The snapshot carries the whole document of the note, which the
-          // device stores as it is (record 0081).
+          // device stores as it is.
           document: 'AAEC',
           epoch: 1,
           serverTime: '2026-09-06T10:00:00.000Z',
@@ -1348,7 +1348,7 @@ await test('an old page stops where another engine moved the cursor', async () =
 
 await test('a moved save that the server accepted settles without a send', async () => {
   // Release 0.4 froze the digest and sent the save, then lost the answer
-  // before the upgrade. Record 0084: accepted work is never sent again.
+  // before the upgrade. Accepted work is never sent again.
   const store = new FakeStore();
   store.cursors.set(`${accountId}/${workspaceId}`, '3');
   store.legacy = [
@@ -1399,7 +1399,7 @@ await test('a moved save that the server accepted settles without a send', async
 
 await test('nothing is sent while earlier work waits for placement', async () => {
   // A save made after the upgrade can build on a moved save, so the queue
-  // holds every send until the moved work is placed (record 0088).
+  // holds every send until the moved work is placed.
   const store = new FakeStore();
   store.cursors.set(`${accountId}/${workspaceId}`, '3');
   store.legacy = [
@@ -1447,7 +1447,7 @@ await test('moved work reads the server before it is placed', async () => {
 
 await test('moved work that needs no document is placed without the server', async () => {
   // A note that only this device holds needs nothing from the server, so it
-  // is placed even when the pull cannot run (record 0088).
+  // is placed even when the pull cannot run.
   const store = new FakeStore();
   store.legacy = [
     { mutationId: 'mutation-new-note', state: 'pending', digest: null },
@@ -1970,8 +1970,8 @@ await test('a refusal after another account signs in names that account', async 
 });
 
 await test('a server with a later protocol gets no push and no pull', async () => {
-  // Record 0086. A cached client must not send a format that the server no
-  // longer reads, and it must not read a feed it cannot apply.
+  // A cached client must not send a format that the server no longer reads, and
+  // it must not read a feed it cannot apply.
   const store = new FakeStore();
   store.enqueue(queuedEntry('file-a', 'rev-a', '# A\n', null, 'mutation-1'));
   const notices: SyncNotice[] = [];
@@ -2159,8 +2159,8 @@ for (const code of ['sync_protocol_unsupported', 'storage_unavailable'])
   });
 
 await test('a save refused for a locked account stays queued and goes once it is active', async () => {
-  // Record 0201. A locked account keeps a refused save in its queue, as a
-  // full account does, because the account can become active again.
+  // A locked account keeps a refused save in its queue, as a full account does,
+  // because the account can become active again.
   const store = new FakeStore();
   store.enqueue(queuedEntry('file-a', 'rev-b', '# B\n', 'rev-a', 'mutation-2'));
   let locked = true;
@@ -2682,8 +2682,8 @@ await test('an engine on a gate waits for a lost lease and goes on', async () =>
 });
 
 await test('a save that waits ends a pull turn between two pages', async () => {
-  // Record 0176. A turn reads up to ten pages, and a save made during a
-  // long backlog waited for the whole turn.
+  // A turn reads up to ten pages, and a save made during a long backlog waited
+  // for the whole turn.
   const store = new FakeStore();
   store.cursors.set(`${accountId}/${workspaceId}`, '0');
   const reads: string[] = [];
@@ -2762,8 +2762,7 @@ await test('a wake for a notice alone lets the pull read its whole turn', async 
 });
 
 await test('a pass reads the session and the protocol at the same time', async () => {
-  // Record 0176. The two reads one after the other cost one round trip
-  // before every save.
+  // The two reads one after the other cost one round trip before every save.
   const store = new FakeStore();
   store.cursors.set(`${accountId}/${workspaceId}`, '5');
   let protocolAsked = false;
@@ -2930,8 +2929,8 @@ await test('a snapshot keeps the unread IDs after a partial batch and a route re
 });
 
 await test('a snapshot reads a few revisions at a time and activates them all', async () => {
-  // Record 0176. One revision at a time, a first sync of a thousand notes
-  // took most of the time that a save of the device waited.
+  // One revision at a time, a first sync of a thousand notes took most of the
+  // time that a save of the device waited.
   const store = new FakeStore();
   const count = 7;
   const ids = Array.from(
@@ -3051,9 +3050,9 @@ await test('a snapshot that one revision refuses stops every reader', async () =
 });
 
 await test('a save during a snapshot goes first, and the snapshot reads on', async () => {
-  // Record 0176. A save of a device in its first sync waited for the whole
-  // snapshot, about 19 s for a thousand notes. Now the reads stop for it, and
-  // the next staging keeps every revision that they read.
+  // A save of a device in its first sync waited for the whole snapshot, about
+  // 19 s for a thousand notes. Now the reads stop for it, and the next staging
+  // keeps every revision that they read.
   const store = new FakeStore();
   const ids = Array.from({ length: 9 }, (_, index) => `rev-${String(index)}`);
   const asked: string[] = [];

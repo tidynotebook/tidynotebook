@@ -5,8 +5,7 @@
 # a manifest that already holds an exact version, so no range reaches a
 # manifest and the gate stays green.
 #
-# The cadence is monthly, to save the hosted CI minutes of the free plan
-# (record 0224).
+# The cadence is monthly, to save the hosted CI minutes of the free plan.
 #
 # Each ecosystem groups its updates so they can be reviewed together.
 version: 2

@@ -1,10 +1,9 @@
 /**
  * The one refusal of the reader path, and the channel that keeps its cause.
  *
- * Decision 0030 states that a link that never existed, a revoked link, an
- * expired link and a wrong password give one answer. Decision 0031 makes the
- * reader path a closed boundary. This file makes the rule structural rather
- * than a habit:
+ * A link that never existed, a revoked link, an expired link and a wrong
+ * password give one answer, and the reader path is a closed boundary. This file
+ * makes the rule structural rather than a habit:
  *
  * - There is one refusal value in the whole package. `publishedLinkUnavailable`
  *   is frozen, and `refuseRead` returns that one object every time, so two
@@ -28,12 +27,11 @@ import type { DomainError, Result } from '../files/model.ts';
 /**
  * Why the reader path refused, for the operator only.
  *
- * The first four are the four causes of decision 0030. `out_of_scope` and
- * `no_reference` name the two refusals of a link that opens, which decision
- * 0031 holds to the same answer. `monthly_limit` names a link that opens
- * past a limit of the month of record 0193, which answers the closed page
- * too. A cause reaches the log module of decision 0020 and reaches no
- * response body.
+ * The first four are the four causes of a closed link. `out_of_scope` and
+ * `no_reference` name the two refusals of a link that opens, which gives the
+ * same answer. `monthly_limit` names a link that opens past a limit of the
+ * month, which answers the closed page too. A cause reaches the log module and
+ * reaches no response body.
  */
 export const readerRefusalCauses = [
   'unknown',

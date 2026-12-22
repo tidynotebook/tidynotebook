@@ -346,8 +346,7 @@ function markerSpec(
  * Whether the selection touches a table.
  *
  * A heading, a list or a quote marker at the start of a table line would end
- * the table, so the block commands decline there and the grid keeps its rows
- * (record 0095).
+ * the table, so the block commands decline there and the grid keeps its rows.
  */
 function selectionTouchesTable(state: EditorState): boolean {
   return state.selection.ranges.some(
@@ -488,11 +487,11 @@ function indentOf(lineText: string): string {
  * CommonMark nests an item only when it starts at the content column of the
  * item above it, which is the width of that marker and its gap. For a `1. `
  * item that is three spaces, so the indent unit alone left an ordered item
- * where it was (record 0089). The walk goes up past blank lines and deeper
- * lines, which belong to the item above, and stops at the first line that
- * is not deeper. That line is the sibling when it is a list line at the same
- * indentation. Returns `null` when no sibling is there, as for the first
- * item of a list, which nothing can nest under.
+ * where it was. The walk goes up past blank lines and deeper lines, which
+ * belong to the item above, and stops at the first line that is not deeper.
+ * That line is the sibling when it is a list line at the same indentation.
+ * Returns `null` when no sibling is there, as for the first item of a list,
+ * which nothing can nest under.
  */
 function nestedIndent(state: EditorState, number: number): string | null {
   const indent = indentOf(state.doc.line(number).text);
@@ -789,11 +788,10 @@ function continuationOf(lineText: string): string {
 /**
  * Writes a new line that stays inside the item or the quote of the cursor.
  *
- * A new line is a line break on every surface (decision 0107), so the command
- * writes no marker. It repeats the indentation of a list item or the quote
- * marks, so the next line stays in the same item where Enter would start a
- * new one. Inside a fenced code block the command declines, so the default
- * new line applies.
+ * A new line is a line break on every surface, so the command writes no marker.
+ * It repeats the indentation of a list item or the quote marks, so the next
+ * line stays in the same item where Enter would start a new one. Inside a
+ * fenced code block the command declines, so the default new line applies.
  */
 export function lineBreakSpec(state: EditorState): TransactionSpec | null {
   // A cell holds one line, so a break inside it would end the row.
@@ -1082,7 +1080,7 @@ export const insertTable = dispatching(tableSpec);
 
 /**
  * The command that moves the list item of the caret by one place, or the
- * selected lines outside an item (record 0106).
+ * selected lines outside an item.
  *
  * Inside an item the move owns the key, so an item that cannot go further
  * stays where it is and never swaps one line with the text beside the list.
@@ -1161,8 +1159,8 @@ function gridEdit(edit: TableEdit): TableActionSpec {
  * The edit of each table action, and its name.
  *
  * The command palette runs one at the caret, and the menu of a row or a
- * column runs one at the cell of its handle (record 0097), so both run one
- * edit of `table-grid.ts`.
+ * column runs one at the cell of its handle, so both run one edit of
+ * `table-grid.ts`.
  */
 const tableActionRows: readonly {
   readonly id: TableActionId;
@@ -1242,8 +1240,8 @@ const tableActionRows: readonly {
  *
  * `inline` marks text and applies everywhere. `block` shapes whole lines, so
  * it does nothing inside a table, whose lines are rows. `table` changes a
- * table and applies only inside one (record 0095). `item` moves the list item
- * of the caret and applies only where the item can go (record 0106).
+ * table and applies only inside one. `item` moves the list item of the caret
+ * and applies only where the item can go.
  */
 export type FormatScope = 'inline' | 'block' | 'table' | 'item';
 
@@ -1265,7 +1263,7 @@ export type FormatAction = {
    */
   readonly spec: FormatSpec | null;
   readonly scope: FormatScope;
-  /** Keeps the key from the window, as the link key must (record 0028). */
+  /** Keeps the key from the window, as the link key must. */
   readonly stopPropagation?: true | undefined;
 };
 
@@ -1333,7 +1331,7 @@ function formatAction(
  *
  * The formatting keymap is built from it, and the tools and the command
  * palette of the web application read it, so a tool, a palette row and a key
- * run one command (record 0094). A new formatting action is one row here.
+ * run one command. A new formatting action is one row here.
  */
 export const formatActions: readonly FormatAction[] = [
   ...headingActionIds.map((id, index) =>
@@ -1492,9 +1490,8 @@ export function formatActionOf(id: FormatActionId): FormatAction {
  * Runs one format action on the view, the way a tool or the palette does.
  *
  * The action declines while the view composes, because a change inside an
- * IME composition loses the composed characters (record 0082). The focus
- * returns to the editor, so the person writes on where the action left the
- * caret.
+ * IME composition loses the composed characters. The focus returns to the
+ * editor, so the person writes on where the action left the caret.
  */
 export function runFormatAction(view: EditorView, id: FormatActionId): boolean {
   if (view.composing) return false;
@@ -1529,7 +1526,7 @@ export const formattingKeymap: readonly KeyBinding[] = [
   { key: 'Mod-]', run: indentListItem, preventDefault: true },
   { key: 'Mod-[', run: outdentListItem, preventDefault: true },
   // Inside a table these keys move between cells, the way a spreadsheet
-  // does, and a list or a paragraph gets them otherwise (record 0095).
+  // does, and a list or a paragraph gets them otherwise.
   {
     key: 'Tab',
     run: either(nextTableCell, indentListItem),

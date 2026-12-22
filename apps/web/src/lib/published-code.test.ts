@@ -1,4 +1,3 @@
-/** The rules of the copy action of a published code block (record 0174). */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -26,8 +25,7 @@ await test('a copy takes the code and not the line break the renderer adds', () 
 });
 
 await test('a copy control names its block by the label of the figure', async () => {
-  // Review of record 0174: every control of a page had the one name "Copy
-  // code".
+  // Every control of a page had the one name "Copy code".
   assert.equal(publishedCodeLabelSelector, `figcaption.${codeLabelClass}`);
   const html = await renderMarkdown('```py\nx = 1\n```\n');
   assert.ok(

@@ -85,7 +85,7 @@ export async function dependencyNotices(entry) {
     const manifest = await readJson(join(directory, 'package.json'));
     const name = text(manifest.name);
     if (!name.startsWith('@tidynotebook/')) {
-      // Record 0219: ELK is installed by Mermaid but is absent from output.
+      // ELK is installed by Mermaid but is absent from output.
       if (name === 'elkjs') return;
       const named = (await readdir(directory, { withFileTypes: true })).filter(
         (file) =>

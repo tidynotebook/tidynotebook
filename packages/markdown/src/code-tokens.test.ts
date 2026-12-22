@@ -1,5 +1,5 @@
 /**
- * The one map from a Lezer tag to a code token (record 0159).
+ * The one map from a Lezer tag to a code token.
  *
  * The editor builds its highlight style from this map and the renderer its
  * classes, so the boundary rules of the code colours are held here once.

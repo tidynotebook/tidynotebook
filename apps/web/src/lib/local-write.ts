@@ -1,12 +1,12 @@
 /**
  * What the open note says when a write to local storage fails.
  *
- * The note saves itself, so no Save button reports a failure (record 0022).
- * The editor keeps the typed text in the tab, but the person must know that
- * it is only there: a closed tab loses it. This module chooses the one
- * sentence for each kind of failure, with the step that helps, and it is the
- * only statement of it. The sidebar footer reads `localWriteFailed` from the
- * same kind, so it stops claiming that everything is saved.
+ * The note saves itself, so no Save button reports a failure. The editor keeps
+ * the typed text in the tab, but the person must know that it is only there: a
+ * closed tab loses it. This module chooses the one sentence for each kind of
+ * failure, with the step that helps, and it is the only statement of it. The
+ * sidebar footer reads `localWriteFailed` from the same kind, so it stops
+ * claiming that everything is saved.
  *
  * A `stale` refusal writes nothing and loses nothing: the store holds a newer
  * statement of the note, and the editor reads it. So it is not a failure that

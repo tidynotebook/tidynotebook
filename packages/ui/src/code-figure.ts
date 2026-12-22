@@ -1,5 +1,5 @@
 /**
- * The classes of a rendered code block inside a body of prose (record 0174).
+ * The classes of a rendered code block inside a body of prose.
  *
  * `renderMarkdown` writes each code block as a `figure` of the class
  * `notes-code`, with its language in a `figcaption` of the class

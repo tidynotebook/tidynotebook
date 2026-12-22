@@ -110,8 +110,8 @@ export type MailFields = Omit<StoredMailSettings, 'passwordSealed'> & {
  * The mail transport that the environment names, when it names one.
  *
  * An operator names it as one SMTP URL or as separate fields, and never as
- * both (record 0150). The fields need no percent encoding, so a user name or
- * a password with a reserved character reaches the mail server as written.
+ * both. The fields need no percent encoding, so a user name or a password with
+ * a reserved character reaches the mail server as written.
  */
 export type MailConfig =
   | {
@@ -133,13 +133,12 @@ export type ServerConfig = {
    *
    * It is the first entry of `servedOrigins`. It decides the base URL of the
    * identity routes and the secure cookie flag. It does not decide the
-   * listening socket, which `listen` below holds. See
-   * [decision 0042](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0042-the-listening-socket-is-not-the-public-origin.md).
+   * listening socket, which `listen` below holds.
    */
   readonly origin: string;
-  /** Optional support address shown in every email (record 0232). */
+  /** Optional support address shown in every email. */
   readonly mailSupportUrl: string | null;
-  /** MCP is off when this setting is absent (0225). */
+  /** MCP is off when this setting is absent. */
   readonly mcpOrigin: string | null;
   readonly openaiAppsChallenge: string | null;
   /** PostgreSQL connection URL of the runtime role. */
@@ -159,9 +158,8 @@ export type ServerConfig = {
    */
   readonly storageRoot: string;
   /**
-   * Where every byte that outlives one request lives (record 0192): the
-   * directory of `storageRoot`, or an S3 compatible store with its key pair
-   * (record 0207).
+   * Where every byte that outlives one request lives: the directory of
+   * `storageRoot`, or an S3 compatible store with its key pair.
    */
   readonly objectStore: ObjectStoreConfig;
   readonly archiveIntakeV2: boolean;
@@ -175,9 +173,7 @@ export type ServerConfig = {
    *
    * It is the one list. The cookie write check, the trusted list of the
    * identity routes, and the Host allowlist all read it, and only an
-   * `application` origin is trusted for a write. See
-   * [decision 0039](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0039-one-list-of-served-origins.md)
-   * and [record 0118](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0118-a-published-page-of-a-public-installation-has-its-own-origin.md).
+   * `application` origin is trusted for a write.
    */
   readonly servedOrigins: readonly ServedOrigin[];
   /**
@@ -204,8 +200,7 @@ export type ServerConfig = {
    *
    * An empty list trusts nothing, so the client address is the peer address
    * of the socket. `apps/server/src/trusted-proxies.ts` builds the list and
-   * `apps/server/src/plugins/instance.ts` gives it to Fastify. See
-   * [decision 0043](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0043-one-decider-of-the-client-address.md).
+   * `apps/server/src/plugins/instance.ts` gives it to Fastify.
    */
   readonly trustedProxies: readonly string[];
   /**
@@ -234,8 +229,8 @@ export type ServerConfig = {
     /** The largest workspace archive of one import. */
     readonly archiveBytes: number;
     /**
-     * The largest body of one part of an import (record 0192). A part is
-     * the bytes alone, with no form around them.
+     * The largest body of one part of an import. A part is the bytes alone,
+     * with no form around them.
      */
     readonly importPartBytes: number;
     readonly headerBytes: number;
@@ -284,18 +279,17 @@ export type ServerConfig = {
   /** Life of one browser session, in seconds. */
   readonly sessionMaxAgeSeconds: number;
   /**
-   * The accounts of the installation (records 0108, 0112).
+   * The accounts of the installation.
    *
    * `limitBytes` is the byte limit that a new account starts with. An
    * administrator changes the limit of one account afterwards.
    * `invitationLifetimeHours` is how long a new invitation stays valid.
    * `pendingHours` is how long a sign-up of open registration waits for its
-   * verification before the hourly run removes it (record 0114).
-   * `proofDifficulty` is how many leading zero bits the proof of work of a
-   * sign-up needs (record 0115). `standing` and `removeAfterSeconds` are the
-   * controls that a new account starts with (record 0189): with no setting
-   * it is active with no removal time, as before. These three members are
-   * the `NewAccountSettings` of a registration.
+   * verification before the hourly run removes it. `proofDifficulty` is how
+   * many leading zero bits the proof of work of a sign-up needs. `standing` and
+   * `removeAfterSeconds` are the controls that a new account starts with: with
+   * no setting it is active with no removal time, as before. These three
+   * members are the `NewAccountSettings` of a registration.
    */
   readonly accounts: NewAccountSettings & {
     readonly limitBytes: bigint;
@@ -305,13 +299,13 @@ export type ServerConfig = {
   };
   /**
    * Whether a new password is checked against the range service of Have I
-   * Been Pwned (record 0116). An installation with no outbound network sets
+   * Been Pwned. An installation with no outbound network sets
    * `TIDYNOTEBOOK_BREACH_CHECK` to `off`.
    */
   readonly breachCheck: boolean;
   /**
-   * The Cloudflare Turnstile check of a sign-up, or `null` when it is off
-   * (record 0261). It is off unless `TIDYNOTEBOOK_SIGNUP_TURNSTILE` is `on`.
+   * The Cloudflare Turnstile check of a sign-up, or `null` when it is off. It
+   * is off unless `TIDYNOTEBOOK_SIGNUP_TURNSTILE` is `on`.
    */
   readonly turnstile: TurnstileConfig | null;
   /**
@@ -329,22 +323,20 @@ export type ServerConfig = {
   readonly disableScheduledAccountRemoval: boolean;
   /**
    * The terms and the privacy notice of the installation, or `null` for
-   * none (record 0120). The operator names both, or neither. A document
-   * that a file holds has the address of its page on the canonical origin
-   * (record 0140).
+   * none. The operator names both, or neither. A document that a file holds has
+   * the address of its page on the canonical origin.
    */
   readonly legalDocuments: LegalDocuments | null;
   /**
    * The Markdown file of each legal document that this server serves, or
-   * `null` for a document at an external address (record 0140).
-   * `loadLegalTexts` reads them.
+   * `null` for a document at an external address. `loadLegalTexts` reads them.
    */
   readonly legalFiles: LegalFiles;
   /**
-   * The one secret of the operator API, or `null` for none (record 0190).
-   * With no secret every operator operation answers 404 with the code
-   * `operator_off`. It comes from `TIDYNOTEBOOK_OPERATOR_TOKEN` or from the file
-   * of `TIDYNOTEBOOK_OPERATOR_TOKEN_FILE` (record 0207).
+   * The one secret of the operator API, or `null` for none. With no secret every
+   * operator operation answers 404 with the code `operator_off`. It comes from
+   * `TIDYNOTEBOOK_OPERATOR_TOKEN` or from the file of
+   * `TIDYNOTEBOOK_OPERATOR_TOKEN_FILE`.
    */
   readonly operatorToken: string | null;
   /**
@@ -362,26 +354,26 @@ export type ServerConfig = {
   };
   /**
    * The account portal of the operator, as a full address with no query, or
-   * `null` (record 0190). `openAccountPortal` answers a path of it with a
-   * handoff token, and a locked account links it (record 0201). A portal
-   * needs `operatorToken`, because it redeems the handoff through the
-   * operator API, so startup stops when it has none.
+   * `null`. `openAccountPortal` answers a path of it with a handoff token, and
+   * a locked account links it. A portal needs `operatorToken`, because it
+   * redeems the handoff through the operator API, so startup stops when it has
+   * none.
    */
   readonly accountPortal: string | null;
   readonly hostedPlanDisplay: boolean;
   /**
-   * The registration policy that the environment names, or `null` for none
-   * (record 0206). A named policy wins over the setting of the application
-   * and locks it, and the server writes it into the stored row at its start.
-   * The open policy needs the mail transport and both legal documents of the
-   * environment, so startup stops without them.
+   * The registration policy that the environment names, or `null` for none. A
+   * named policy wins over the setting of the application and locks it, and the
+   * server writes it into the stored row at its start. The open policy needs
+   * the mail transport and both legal documents of the environment, so startup
+   * stops without them.
    */
   readonly registrationPolicy: RegistrationPolicy | null;
   /**
-   * The caps of the installation for one calendar month in UTC (record
-   * 0193), each `null` for none: the bytes of the published pages, the bytes
-   * of the downloads, and the write calls and the read calls to an S3 store.
-   * With no cap and no limit of an account, nothing is checked.
+   * The caps of the installation for one calendar month in UTC, each `null` for
+   * none: the bytes of the published pages, the bytes of the downloads, and the
+   * write calls and the read calls to an S3 store. With no cap and no limit of
+   * an account, nothing is checked.
    */
   readonly usageCaps: UsageCaps;
   /**
@@ -409,7 +401,7 @@ export type ServerConfig = {
   };
 };
 
-/** The object store that the environment names (record 0192). */
+/** The object store that the environment names. */
 export type ObjectStoreConfig =
   | { readonly kind: 'filesystem' }
   | {
@@ -572,11 +564,11 @@ export const optionalVariables = [
 /**
  * Every secret of the server and the variable of its file.
  *
- * An operator names each secret as the variable or as its file, never both
- * (record 0207). A file suits Compose, which mounts each secret, and the
- * variable suits a platform that gives a service variables only.
- * `loadProtectedEnvironment` reads each file before the configuration, so
- * every secret of the server follows one rule.
+ * An operator names each secret as the variable or as its file, never both. A
+ * file suits Compose, which mounts each secret, and the variable suits a
+ * platform that gives a service variables only. `loadProtectedEnvironment`
+ * reads each file before the configuration, so every secret of the server
+ * follows one rule.
  */
 export const protectedFiles = {
   TIDYNOTEBOOK_DATABASE_URL: 'TIDYNOTEBOOK_DATABASE_URL_FILE',
@@ -743,8 +735,7 @@ const multipartEnvelopeBytes = 5 * mebibyte;
  * Every interface is the default address, because the process usually runs in
  * a container and reaches the network through an address that it cannot know.
  * The image and the Compose file both publish port 3000 of that container on
- * the loopback address of the host. See
- * [decision 0042](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0042-the-listening-socket-is-not-the-public-origin.md).
+ * the loopback address of the host.
  */
 const defaultListenHost = '0.0.0.0';
 const defaultListenPort = 3000;
@@ -941,8 +932,8 @@ const configSchema: SchemaObject = {
       type: 'string',
       enum: [...registrationPolicies],
     },
-    // A cap of a month is a whole count that a JSON number carries (record
-    // 0193), so at most sixteen digits.
+    // A cap of a month is a whole count that a JSON number carries, so at most
+    // sixteen digits.
     TIDYNOTEBOOK_PUBLISHED_TRANSFER_CAP_BYTES: monthlyCap,
     TIDYNOTEBOOK_DOWNLOAD_CAP_BYTES: monthlyCap,
     TIDYNOTEBOOK_OBJECT_WRITE_CAP: monthlyCap,
@@ -1108,10 +1099,10 @@ export function loadServerConfig(
     partial.push(
       'TIDYNOTEBOOK_OPERATOR_PORT: name a port other than TIDYNOTEBOOK_PORT, so that the operator API has a listener of its own.',
     );
-  // The public port of the origin was the listening port before decision 0042.
-  // A deployment that named one and no listening port would move from that
-  // port to 3000 in silence, so it stops here instead and reads which value
-  // states the listening port now.
+  // The public port of the origin was the listening port in an earlier release.
+  // A deployment that named one and no listening port would move from that port
+  // to 3000 in silence, so it stops here instead and reads which value states
+  // the listening port now.
   if (raw.TIDYNOTEBOOK_PORT === undefined && new URL(canonical).port !== '')
     partial.push(
       'TIDYNOTEBOOK_PORT: name the port that this server listens on. TIDYNOTEBOOK_ORIGIN names the public address of this installation, and a proxy in front of the server can publish it on another port.',
@@ -1149,7 +1140,7 @@ export function loadServerConfig(
     secretSource(environment, 'TIDYNOTEBOOK_OPERATOR_TOKEN'),
   );
   // The portal gives each handoff token back to the operator API, so a
-  // portal with the API off could never unlock an account (record 0190).
+  // portal with the API off could never unlock an account.
   if (accountPortal !== null && operatorToken === null)
     throw new ConfigError([
       'TIDYNOTEBOOK_ACCOUNT_PORTAL_URL: the portal needs the operator API to unlock an account. Set TIDYNOTEBOOK_OPERATOR_TOKEN or TIDYNOTEBOOK_OPERATOR_TOKEN_FILE too, or remove TIDYNOTEBOOK_ACCOUNT_PORTAL_URL.',
@@ -1302,8 +1293,7 @@ export type RouteLimits = {
   readonly passwordReset: RouteLimit;
   /**
    * The messages that a person with no session causes to one address: a
-   * verification link, a repeated sign-up and a password reset (record
-   * 0141).
+   * verification link, a repeated sign-up and a password reset.
    */
   readonly addressMail: RouteLimit;
 };
@@ -1332,7 +1322,7 @@ export const routeLimitVariables = {
   ],
 } as const satisfies Record<keyof RouteLimits, readonly [string, string]>;
 
-/** How many messages one address takes in an hour by default (record 0141). */
+/** How many messages one address takes in an hour by default. */
 const defaultAddressMail: RouteLimit = { windowSeconds: 60 * 60, max: 3 };
 
 /** Reads the route limits. An unset value takes the value of `fallback`. */
@@ -1362,7 +1352,7 @@ function readRouteLimits(
   };
 }
 
-/** What a missing part of the open policy names (records 0114, 0191). */
+/** What a missing part of the open policy names. */
 const openPolicyIssues: Readonly<Record<OpenRegistrationPart, string>> = {
   mail: 'TIDYNOTEBOOK_REGISTRATION_POLICY: the open policy needs a mail server in the environment, so a sign-up can prove its address. Set TIDYNOTEBOOK_SMTP_URL or the TIDYNOTEBOOK_SMTP_HOST fields, or set TIDYNOTEBOOK_REGISTRATION_POLICY to invitation.',
   'legal-documents':
@@ -1370,12 +1360,12 @@ const openPolicyIssues: Readonly<Record<OpenRegistrationPart, string>> = {
 };
 
 /**
- * The registration policy of the environment, or `null` (record 0206).
+ * The registration policy of the environment, or `null`.
  *
- * The open policy needs every part that records 0114 and 0191 name, and the
- * environment must name each one, so the whole open set has one source and
- * no change in the application can remove a part of it. A missing part stops
- * startup. Each message names the variable and never its value.
+ * The open policy needs each part that is checked below, and the environment
+ * must name each one, so the whole open set has one source and no change in the
+ * application can remove a part of it. A missing part stops startup. Each
+ * message names the variable and never its value.
  */
 function readRegistrationPolicy(
   raw: RawConfig,
@@ -1397,8 +1387,8 @@ function readRegistrationPolicy(
 }
 
 /**
- * The caps of the installation for one month (record 0193). Each is a whole
- * number above zero that a JSON number carries, and an empty value is no cap.
+ * The caps of the installation for one month. Each is a whole number above zero
+ * that a JSON number carries, and an empty value is no cap.
  */
 function readUsageCaps(raw: RawConfig): UsageCaps {
   const issues: string[] = [];
@@ -1437,14 +1427,14 @@ const s3Settings = [
   'TIDYNOTEBOOK_S3_ENDPOINT',
 ] as const;
 
-/** The key pair of an S3 store, each a secret (record 0207). */
+/** The key pair of an S3 store, each a secret. */
 const s3Secrets = [
   'TIDYNOTEBOOK_S3_ACCESS_KEY_ID',
   'TIDYNOTEBOOK_S3_SECRET_ACCESS_KEY',
 ] as const;
 
 /**
- * The object store of the environment (record 0192).
+ * The object store of the environment.
  *
  * The file store is the default and needs nothing more. An S3 store needs
  * its bucket, its region and its key pair, and names its endpoint unless it
@@ -1550,9 +1540,9 @@ const mailFieldIssues: Readonly<Record<MailSettingsProblem, string>> = {
 /**
  * The mail transport of the environment, from one URL or from the fields.
  *
- * The fields pass the same rule as the mail settings of the application
- * (record 0148), so one transport reads the same in either place. Every
- * message names the variable and never repeats its value.
+ * The fields pass the same rule as the mail settings of the application, so one
+ * transport reads the same in either place. Every message names the variable
+ * and never repeats its value.
  */
 function readMail(
   raw: Partial<Record<(typeof optionalVariables)[number], string>>,
@@ -1625,7 +1615,7 @@ function readMail(
 }
 
 /**
- * The account portal of the operator, or `null` (record 0190).
+ * The account portal of the operator, or `null`.
  *
  * A path joins it as text, so it is a full http or https address with no
  * query, no fragment, no user and no final slash. Any other value stops
@@ -1658,14 +1648,14 @@ function readAccountPortal(value: string | undefined): string | null {
 export const minOperatorTokenLength = 32;
 
 /**
- * The one secret of the operator API (record 0190), or `null` when the
- * environment names none.
+ * The one secret of the operator API, or `null` when the environment names
+ * none.
  *
- * It comes from the variable or from its file (record 0207), and a file
- * loses the space around its value. A value shorter than 32 characters and a
- * value with a space or a control character inside it stop startup, so the
- * API never opens with a guessable or a broken secret. `source` is the
- * variable that the operator set, and the error never repeats the value.
+ * It comes from the variable or from its file, and a file loses the space
+ * around its value. A value shorter than 32 characters and a value with a space
+ * or a control character inside it stop startup, so the API never opens with a
+ * guessable or a broken secret. `source` is the variable that the operator set,
+ * and the error never repeats the value.
  */
 function readOperatorToken(
   value: string | undefined,
@@ -1719,7 +1709,6 @@ export { legalDocumentNames, type LegalDocumentName } from '@tidynotebook/core';
 /** The Markdown file of each served legal document, or `null`. */
 export type LegalFiles = Readonly<Record<LegalDocumentName, string | null>>;
 
-/** The path of the page of one served legal document (record 0140). */
 export function legalDocumentPath(name: LegalDocumentName): string {
   return `/legal/${name}`;
 }
@@ -1739,7 +1728,7 @@ const legalVariables = {
 } as const;
 
 /**
- * The legal documents of the installation (records 0120 and 0140).
+ * The legal documents of the installation.
  *
  * Each document comes with its version and exactly one source: an external
  * address, or a Markdown file that this server serves on the canonical
@@ -1804,7 +1793,7 @@ export const maxLegalDocumentBytes = maxLegalTextBytes;
 export { templateBlanks } from '@tidynotebook/core';
 
 /**
- * Reads the Markdown file of each served legal document (record 0140).
+ * Reads the Markdown file of each served legal document.
  *
  * A file that cannot be read, an empty file, a file past the bound and a file
  * that still holds a blank of the template all stop startup, so a person never
@@ -1891,10 +1880,9 @@ function readAccounts(raw: RawConfig): ServerConfig['accounts'] {
     issues.push(
       `TIDYNOTEBOOK_PENDING_ACCOUNT_HOURS: name at most ${String(maxPendingAccountHours)} hours.`,
     );
-  // The controls of a new account (record 0189). With no setting a new
-  // account is active and has no removal time, as before. Only a locked
-  // account has a removal time, so a time with no locked standing stops
-  // startup rather than doing nothing.
+  // The controls of a new account. With no setting a new account is active and
+  // has no removal time, as before. Only a locked account has a removal time,
+  // so a time with no locked standing stops startup rather than doing nothing.
   const standing =
     raw.TIDYNOTEBOOK_NEW_ACCOUNT_STANDING === 'locked' ? 'locked' : 'active';
   const removeAfterDays =

@@ -1,5 +1,5 @@
 /**
- * Writers of one screen that stop when the screen goes (record 0175).
+ * Writers of one screen that stop when the screen goes.
  *
  * The note screen states its save facts and its reload guard from answers of
  * the store, and an answer can arrive after the screen closed. Such an answer

@@ -1,5 +1,5 @@
 /**
- * The answer of an archive job reservation (record 0170, migration 0029).
+ * The answer of an archive job reservation (migration 0029).
  *
  * The SQL lives in the migration. This test holds the reading of its row,
  * which PostgreSQL sends with a bigint as a decimal string.

@@ -124,7 +124,7 @@ export async function openLocalStore(
     };
   // Every listener hears the same change, in this tab and in every other.
   // A `document` change names its writer, so only the editor that wrote it
-  // skips it (record 0175).
+  // skips it.
   const publish = (change: LocalChange): void => {
     notify(change);
     channel?.postMessage(change);

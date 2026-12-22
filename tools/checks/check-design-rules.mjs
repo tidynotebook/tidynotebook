@@ -25,24 +25,23 @@
  * - `banned-class`: a class outside the named scales: a text size, a radius,
  *   a weight, a tracking step, `uppercase`, `border-dashed` and a press
  *   scale, each named in {@link bannedClasses} with the step to use instead.
- * - `icon-size`: an icon rendered at a size other than 16 or 20 (decision
- *   0065).
+ * - `icon-size`: an icon rendered at a size other than 16 or 20.
  * - `icon-attribute`: a `viewBox`, a `strokeWidth` or a line end written on an
  *   element. `packages/ui/src/icon-grid.ts` states the grid of every icon and
- *   one frame spreads it (decision 0065).
+ *   one frame spreads it.
  * - `stateful-edge`: `border-edge` or `ring-edge` outside the controls whose
  *   state a person reads with no text. Every other control rests on
- *   `edge-line` (decision 0063).
+ *   `edge-line`.
  * - `pointer-focus`: a `focus:` variant on anything but the edge and the ring
- *   of a field. `focus-visible:` is the one focus treatment of decision 0065.
+ *   of a field. `focus-visible:` is the one focus treatment.
  * - `font-family`: a family name or a `font-family` declaration outside
  *   `packages/ui/src/theme.css`, which is the one file that declares the face
- *   of the product (decision 0061).
+ *   of the product.
  * - `raw-elevation`: a built in shadow utility. Depth comes from the three
- *   named steps of decision 0052.
+ *   named steps.
  * - `colour-filter`: a filter utility that changes a colour, such as
  *   `brightness-110`. A colour comes from the palette, so a hover fill reads a
- *   derived name of decision 0057 and never a filter.
+ *   derived name and never a filter.
  * - `faded-control`: an opacity utility between none and all, outside
  *   `packages/ui/src/motion.ts`. A faded control makes a colour that no
  *   contrast rule holds, so a disabled control takes the muted text instead.
@@ -51,8 +50,7 @@
  *   darker fill, and only the derived muted text of `row-hover-text` keeps
  *   4.5 to 1 on it.
  * - `raw-motion`: a transition, a duration, or an easing utility outside
- *   `packages/ui/src/motion.ts`, which is the one motion scale of decision
- *   0054.
+ *   `packages/ui/src/motion.ts`, which is the one motion scale.
  * - `jsx-text`: a `.md` path suffix or a UUID inside text that a person
  *   reads.
  * - `hidden-control`: `aria-hidden` on a button, a link or a
@@ -106,7 +104,7 @@ const arbitraryValue = /(?:^|\s|:)-?[a-z][a-zA-Z0-9-]*-\[/;
  * The type steps, the radius scale and the two chrome weights live in
  * `packages/ui/src/theme.css` and in the design guide. A class here is one a
  * screen reached for instead of a named step, and each one is the mark of a
- * generated page rather than a decision somebody made (decision 0065).
+ * generated page rather than a decision somebody made.
  */
 export const bannedClasses = {
   'text-xs': 'Use text-secondary for help and metadata.',
@@ -163,9 +161,8 @@ const fieldFocusUtilities = /^(?:border|ring)-/;
  * A family name, or a declaration of one.
  *
  * `packages/ui/src/theme.css` declares the face and names the two families,
- * and every module reads `var(--font-sans)` or `var(--font-mono)` instead
- * (decision 0061). A module that names a family has a second answer to what
- * the product is set in.
+ * and every module reads `var(--font-sans)` or `var(--font-mono)` instead. A
+ * module that names a family has a second answer to what the product is set in.
  */
 const familyName =
   /font-family|\b(?:Geist|Inter|Helvetica|Arial|Roboto|Menlo|Consolas|Segoe UI|BlinkMacSystemFont|SFMono-Regular|Cascadia Code|system-ui|ui-sans-serif|ui-monospace|sans-serif|monospace)\b/;
@@ -180,11 +177,11 @@ const iconSize = /<([A-Z]\w*Icon)\b[^>]*?\bsize=\{(\d+)\}/g;
  * ends of every icon, and one frame in `packages/ui/src/icons.tsx` spreads
  * them. An element that writes one of these has a second answer to what the
  * grid of an icon is, and the same glyph then draws as a hairline at one size
- * and as a heavy mark at the other, which is the fault decision 0065 answers.
+ * and as a heavy mark at the other.
  */
 const iconAttribute = /\b(viewBox|strokeWidth|strokeLinecap|strokeLinejoin)=/g;
 
-/** The two sizes an icon renders at (decision 0065). */
+/** The two sizes an icon renders at. */
 export const iconSizes = [16, 20];
 
 /**
@@ -216,9 +213,8 @@ export const elevationSteps = [
 const shadowUtility = /(?:^|[\s:])(shadow(?:-[a-z0-9]+)?)(?![\w-])/g;
 // A filter that changes a colour. The palette answers what a colour is, so a
 // screen that reaches for one of these is making a colour the gate cannot
-// read. Decision 0057.
-// A numeric suffix is required where Tailwind also names a variant, so the
-// `contrast-more:` preference variant is not a filter.
+// read. A numeric suffix is required where Tailwind also names a variant, so
+// the `contrast-more:` preference variant is not a filter.
 const colourFilter =
   /(?:^|[\s:])((?:brightness|saturate|contrast|hue-rotate)-\d+|(?:grayscale|invert|sepia)(?:-\d+)?)(?![\w-])/;
 // An opacity that keeps part of a colour. `opacity-0` hides and
@@ -407,7 +403,7 @@ export function jsxTextRule(text) {
 /**
  * The elements that a person acts on. One of them hidden from assistive
  * software is out of reach of a screen reader on a touch screen, which has no
- * keys to reach the same action another way (record 0164).
+ * keys to reach the same action another way.
  */
 const hiddenControlElements = new Set(['button', 'a', 'select']);
 
@@ -817,7 +813,7 @@ export function scanFile(path, text, context) {
  * - The rules of one piece of text read the whole document, so a `<style>`
  *   element, a `style` attribute, a family name and a colour value fail as
  *   they fail in a module. The diagram frame held a style block of its own
- *   with a family of its own, and nothing read it (record 0061).
+ *   with a family of its own, and nothing read it.
  * - The value of each `class` attribute is a class string, so every class
  *   rule reads it as it reads a class string of a module.
  *

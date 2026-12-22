@@ -19,18 +19,17 @@ import {
 /**
  * The workspaces of the account, and the control that moves between them.
  *
- * A workspace is an explicit container that a person chooses (record 0049). It
- * is the scope that every read of the product already has: the note list, the
- * command palette, the search answer, the backlink panel, the Trash and the
- * published links each answer for one workspace, so two workspaces keep two
- * sets of notes apart without a rule in any of those surfaces.
+ * A workspace is an explicit container that a person chooses. It is the scope
+ * that every read of the product already has: the note list, the command
+ * palette, the search answer, the backlink panel, the Trash and the published
+ * links each answer for one workspace, so two workspaces keep two sets of notes
+ * apart without a rule in any of those surfaces.
  *
  * The switcher is the first row of the sidebar, so it reads as the container
  * of everything below it: the mark of the workspace in a small square, the
  * name, and the mark of a control that moves between alternatives. It is a
- * row of the sidebar and not a box of its own (decision 0064). Create
- * workspace is a pinned row of its menu, so it stays in view as the list
- * grows.
+ * row of the sidebar and not a box of its own. Create workspace is a pinned row
+ * of its menu, so it stays in view as the list grows.
  *
  * The rules of which workspace opens live in `lib/workspace-choice.ts`. The
  * state and the browser storage live in `app.tsx`. This module is the screen.
@@ -76,9 +75,9 @@ function roleName(role: string): string {
  * Sends an address that names no workspace into the chosen workspace.
  *
  * The root address goes to the notes of the workspace this device last
- * opened, and any other path goes to the same path under it (record 0091), so
- * `/settings` opens the Settings modal inside the frame. This screen has no sidebar and
- * no rail: it is only the step before the frame, while no workspace is known.
+ * opened, and any other path goes to the same path under it, so `/settings` opens the
+ * Settings modal inside the frame. This screen has no sidebar and no rail: it is only
+ * the step before the frame, while no workspace is known.
  */
 export function WorkspaceHome(): ReactNode {
   const { state, reload } = useWorkspace();
@@ -345,7 +344,7 @@ export function WorkspaceSwitcher({
       icon: actionIcon('rename'),
       onSelect: onRename,
     });
-  // The last workspace must stay (record 0051).
+  // The last workspace must stay.
   if (hasAnother)
     pinned.push(
       owns

@@ -263,7 +263,7 @@ export function createSnapshotDownload(
                   acceptedHeadRevisionId: item.revisionId,
                   acceptedHeadDigest: item.digest,
                   // The server holds this path while the local work waits,
-                  // so a free name avoids it (record 0184).
+                  // so a free name avoids it.
                   acceptedPath: item.deleted ? null : item.path,
                   updatedAt: nowIso(),
                 });
@@ -315,7 +315,7 @@ export function createSnapshotDownload(
               for (const revision of validateQueueRow(row).input.revisions)
                 queuedFiles.add(revision.fileId);
             // A moved save of release 0.4 is queued work too. Placement
-            // decides its fate once this snapshot has run (record 0088).
+            // decides its fate once this snapshot has run.
             for (const row of await tables.legacySaves
               .where('[serverOrigin+accountId+workspaceId+sequence]')
               .between(range.lower, range.upper, true, true)
@@ -413,7 +413,7 @@ export function createSnapshotDownload(
       // One transaction wrote every file of the workspace, so it announces
       // one change of the workspace and not one for each file. A listener
       // reads again once, where a thousand changes made it read a thousand
-      // times (record 0176).
+      // times.
       publish({
         accountId: activated.accountId,
         workspaceId: activated.workspaceId,

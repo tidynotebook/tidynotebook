@@ -24,8 +24,8 @@ so they carry no upstream author and their values are original.
   from 100 to 900.
 - Derived: nothing. `packages/ui/src/theme.css` declares each face with the
   `unicode-range` of its subset, as the upstream publishes it, and names the
-  two families in `--font-sans` and `--font-mono`. Decision 0061 states why
-  the product serves them itself.
+  two families in `--font-sans` and `--font-mono`. The product serves them
+  itself.
 
 ## How a palette becomes a theme
 
@@ -56,10 +56,10 @@ theme that fails a rule cannot ship.
   surfaces and its text are neutral. The fill of the one action is ink, near
   black under a white label on the light page and near white under a near
   black label on the dark page, and one restrained blue carries the link, the
-  focus ring, the caret and the text selection (decision 0062). Neither ink
-  fill needed a move along its lightness: both meet every contrast rule in
-  `src/theme.ts` as published, and the hover that record 0057 derives from
-  each one keeps the label of the fill above 4.5 to 1.
+  focus ring, the caret and the text selection. Neither ink fill needed a move
+  along its lightness: both meet every contrast rule in `src/theme.ts` as
+  published, and the hover that is derived from each one keeps the label of the
+  fill above 4.5 to 1.
 
 ## Ink
 
@@ -154,8 +154,7 @@ theme that fails a rule cannot ship.
   success and danger text, the component edge, and every code colour move to
   reach AA on both variants. In Dark the danger fill and its label move again:
   no label reached AA on both the published red and the hover state that
-  record 0057 derives from it, so the fill lightens and the label takes the
-  dark value that the accent fill of the same variant already uses.
-  Strong text in Dark moves from `#93a1a1` to `#abb6b6` along its lightness,
-  so selected overlay labels reach 4.5 to 1 after the derived fills are
-  computed.
+  is derived from it, so the fill lightens and the label takes the dark value
+  that the accent fill of the same variant already uses. Strong text in Dark
+  moves from `#93a1a1` to `#abb6b6` along its lightness, so selected overlay
+  labels reach 4.5 to 1 after the derived fills are computed.

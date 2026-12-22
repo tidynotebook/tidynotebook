@@ -1,5 +1,5 @@
 /**
- * The challenges of the proof of work of a sign-up (record 0115).
+ * The challenges of the proof of work of a sign-up.
  *
  * This server issues each challenge and nobody else takes part. A challenge
  * is a random value, a difficulty and an expiry, signed with HMAC-SHA256 under

@@ -1,7 +1,6 @@
 import { SettingsDialog } from '../accounts/settings-dialog.tsx';
 /**
- * The template folder of the member, as a field of the Settings page (record
- * 0149).
+ * The template folder of the member, as a field of the Settings page.
  *
  * The tree selects a folder. Done applies it; Back cancels the draft.
  */

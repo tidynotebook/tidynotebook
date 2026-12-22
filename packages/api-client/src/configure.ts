@@ -161,7 +161,7 @@ function isMcpError(value: unknown): value is McpError {
   );
 }
 
-/** Only the contract's protocol paths preserve their closed errors (0225, 0226). */
+/** Only the contract's protocol paths preserve their closed errors. */
 export function normalizeProtocolError(
   error: unknown,
   response: Response | undefined,

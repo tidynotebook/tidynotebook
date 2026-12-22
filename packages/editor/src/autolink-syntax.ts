@@ -1,6 +1,6 @@
 /**
  * The bare web addresses of GFM for the Lezer parser, with work that grows
- * with the paragraph (record 0185).
+ * with the paragraph.
  *
  * For each address, the parser of the library asks whether a link is open,
  * and each answer reads every part of the paragraph before it. Only a square

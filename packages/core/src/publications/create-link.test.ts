@@ -1,8 +1,8 @@
 /**
  * The create rule.
  *
- * The rule admits a link only while the workspace stays under the bound of
- * decision 0030, and it answers the scope in its stored spelling.
+ * The rule admits a link only while the workspace stays under the bound, and it
+ * answers the scope in its stored spelling.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

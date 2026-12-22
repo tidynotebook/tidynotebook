@@ -3,10 +3,10 @@
  *
  * Each action drops the parked queue entry first. The entry, its checkpoints
  * and the local head they set go together, and every row of the device that
- * named one of those checkpoints moves to the revision below it (record
- * 0183), so the note returns to its accepted state before anything is
- * written on top of it. The kept copy goes last, after the action that
- * follows succeeded, so a failure never leaves the person with neither.
+ * named one of those checkpoints moves to the revision below it, so the note
+ * returns to its accepted state before anything is written on top of it. The
+ * kept copy goes last, after the action that follows succeeded, so a failure
+ * never leaves the person with neither.
  *
  * The screen calls no network operation. Everything runs through the local
  * store, and the sync engine sends the save that an action queues.
@@ -27,7 +27,7 @@ export type ParkedPlace = {
  * Writes one version on top of the accepted head that the device knows.
  *
  * `text` writes the text as the work of the version. A `document` source
- * saves the document of the note as it stands (record 0133).
+ * saves the document of the note as it stands.
  */
 async function queueVersion(
   place: ParkedPlace,
@@ -77,11 +77,11 @@ async function removeKept(place: ParkedPlace, save: ParkedSave): Promise<void> {
  *
  * The document of the note holds that work when it observed the save. The
  * retry then saves the document as it stands, which carries the work of the
- * parked save and of every later save of the note (record 0085). A kept text
- * written over it would remove the words of each later parked save of the
- * note, which an earlier release left as rows of their own, and the save
- * that removed them would end those rows (record 0183). A document that
- * lacks the work, such as one of a new generation, takes the kept text.
+ * parked save and of every later save of the note. A kept text written over it
+ * would remove the words of each later parked save of the note, which an
+ * earlier release left as rows of their own, and the save that removed them
+ * would end those rows. A document that lacks the work, such as one of a new
+ * generation, takes the kept text.
  */
 export async function retryParked(
   place: ParkedPlace,
@@ -110,8 +110,8 @@ export async function retryParked(
 /**
  * Save as new note: the kept text becomes a note of its own.
  *
- * The new name avoids every path that the server holds or may hold (record
- * 0184). The answer is that name.
+ * The new name avoids every path that the server holds or may hold. The answer
+ * is that name.
  */
 export async function keepParkedAsNote(
   place: ParkedPlace,

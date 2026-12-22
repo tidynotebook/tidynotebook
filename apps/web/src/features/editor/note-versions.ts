@@ -1,5 +1,5 @@
 /**
- * The drafts and the versions of one open note (records 0022, 0175).
+ * The drafts and the versions of one open note.
  *
  * A draft is recovery data of this device. It follows a pause in typing. A
  * version follows a longer pause, a blur, a hidden tab, or Ctrl + S, and it
@@ -8,7 +8,7 @@
  *
  * A note that reached Trash gets no version. The deletion is an action of the
  * store on the whole file (`note-trash.ts`), so this editor never writes a
- * tombstone of its own and never writes a live version over one (record 0032).
+ * tombstone of its own and never writes a live version over one.
  */
 import {
   isLocalStorageError,
@@ -31,9 +31,9 @@ import { createWriteSchedule } from './write-schedule.ts';
 const draftSaveDelayMs = 120;
 
 /**
- * The longest time a draft waits while the typing goes on (record 0175). The
- * keys are on the disk one frame after they reach the editor, so this bounds
- * only how old the recovery copy of the name and the text can be.
+ * The longest time a draft waits while the typing goes on. The keys are on the
+ * disk one frame after they reach the editor, so this bounds only how old the
+ * recovery copy of the name and the text can be.
  */
 const draftMaxWaitMs = 1000;
 
@@ -105,7 +105,7 @@ export function createNoteVersions<Token>({
   let running: Promise<boolean> | null = null;
   // A boundary that arrives while a checkpoint runs, such as a second toggle
   // of a task box, gets one more checkpoint when the running one ends. The
-  // running one froze the document before that change (record 0134).
+  // running one froze the document before that change.
   let again = false;
 
   const cancelPause = (): void => {
@@ -149,9 +149,8 @@ export function createNoteVersions<Token>({
 
   const writeVersion = async (): Promise<boolean> => {
     // The version freezes the document and never writes the buffer into it,
-    // because the buffer can lag remote work that the store took first
-    // (record 0133). It claims only the changes whose work it wrote (record
-    // 0175).
+    // because the buffer can lag remote work that the store took first. It
+    // claims only the changes whose work it wrote.
     const outcome = await work.version();
     if (outcome.kind === 'written') {
       const { entry, draft } = outcome;
@@ -213,7 +212,7 @@ export function createNoteVersions<Token>({
     // The checkpoint keeps the work in its own transaction, so the draft write
     // that waits is not needed first. A failed checkpoint asks for that write
     // again. The work that waits is appended now, and the checkpoint starts at
-    // once: an explicit save waits for no timer and for no read (record 0176).
+    // once: an explicit save waits for no timer and for no read.
     drafts.cancel();
     const run = writeVersion();
     running = run;

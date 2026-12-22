@@ -12,7 +12,7 @@ import {
 } from '@tidynotebook/ui';
 
 /**
- * The calendar view of the sidebar (records 0099, 0100 and 0105).
+ * The calendar view of the sidebar.
  *
  * The month title opens today's note. Previous month and Next month stay beside it. The
  * month is a date grid in the WAI-ARIA pattern: a table with the grid role,
@@ -22,7 +22,7 @@ import {
  * day, so the calendar states where the person is, as the tree does.
  *
  * `lib/calendar-month.ts` decides every move and every word. The title row
- * reads the row recipe and a day reads `calendarDayClassName` (record 0065).
+ * reads the row recipe and a day reads `calendarDayClassName`.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {

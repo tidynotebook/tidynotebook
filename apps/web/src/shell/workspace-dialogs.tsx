@@ -392,8 +392,7 @@ export function EditWorkspaceDialog({
  *
  * The step is not reversible and there is no Trash above a workspace, so the
  * dialog states what goes and asks the person to confirm the name. The server
- * refuses the last workspace of an account whatever this screen shows
- * (record 0051).
+ * refuses the last workspace of an account whatever this screen shows.
  */
 export function DeleteWorkspaceDialog({
   open,

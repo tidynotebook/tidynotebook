@@ -1,4 +1,3 @@
-/** The words of a copy action (record 0174). */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -11,9 +10,8 @@ import {
 const states: readonly CopyState[] = ['ready', 'copied', 'selected'];
 
 await test('the name of the copy action starts with its visible word in every state', () => {
-  // Review of record 0174: the name stayed "Copy code" while the control
-  // showed "Copied". A person who uses speech input says the word that the
-  // control shows.
+  // The name stayed "Copy code" while the control showed "Copied". A person who
+  // uses speech input says the word that the control shows.
   for (const state of states)
     for (const label of ['Python', null]) {
       const words = copyControlWords(state, label);
@@ -24,7 +22,7 @@ await test('the name of the copy action starts with its visible word in every st
 });
 
 await test('the name says which code the control copies', () => {
-  // Review of record 0174: every bar of a note had the one name "Copy code".
+  // Every bar of a note had the one name "Copy code".
   assert.equal(copyControlWords('ready', 'Python').name, 'Copy Python code');
   assert.equal(copyControlWords('copied', 'Shell').name, 'Copied Shell code');
   assert.equal(

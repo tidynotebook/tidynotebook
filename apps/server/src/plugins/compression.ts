@@ -1,10 +1,10 @@
 /**
- * Compression of a large JSON read (record 0169).
+ * Compression of a large JSON read.
  *
- * Record 0013 puts delivery in the application, because a deployment may
- * have no proxy. The built assets arrive compressed from the build, and this
- * module does the same for the JSON answer of a read, which only exists when
- * a request asks for it.
+ * The application compresses its answers itself, because a deployment may have
+ * no proxy. The built assets arrive compressed from the build, and this module
+ * does the same for the JSON answer of a read, which only exists when a request
+ * asks for it.
  *
  * `answerEncoding` is the one rule. An answer is compressed when all of these
  * hold:

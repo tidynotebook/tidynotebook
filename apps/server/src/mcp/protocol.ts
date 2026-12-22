@@ -1,4 +1,4 @@
-/** The maintained MCP transport, confined to this directory (0225, 0227). */
+/** The maintained MCP transport, confined to this directory. */
 import { Buffer } from 'node:buffer';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {

@@ -21,8 +21,7 @@ import {
  * in `defaultThemeFamilyId`, the `theme_family` column of `schema.ts` states
  * it as its default, and this constant answers a row that predates the column.
  * The three cannot read each other, because the server holds the family as an
- * opaque slug and never a colour (record 0016), so they move together
- * (record 0056).
+ * opaque slug and never a colour, so they move together.
  */
 const defaultThemeFamily = 'default';
 const appearances: readonly AppearanceChoice[] = ['system', 'light', 'dark'];
@@ -80,7 +79,7 @@ function themeRowOf(entry: unknown): {
   return { id, name, palettes: members.get('palettes') };
 }
 
-/** Narrows the stored palettes of one imported theme (record 0143). */
+/** Narrows the stored palettes of one imported theme. */
 export function importedThemeOf(row: {
   id: string;
   name: string;

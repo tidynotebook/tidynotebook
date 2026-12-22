@@ -1,12 +1,12 @@
 /**
- * How a person reaches the account portal of the operator (record 0190).
+ * How a person reaches the account portal of the operator.
  *
  * The installation can name an account portal. Settings opens it for any
  * standing, and the screen of a locked account opens it to unlock the
- * account (record 0201). A page of the portal, and a message that it sends,
- * can link a person back to `/portal?path=<path>` of this application. That
- * route opens the handoff to the path that the link names, after sign-in
- * when the person has no session.
+ * account. A page of the portal, and a message that it sends, can link a person
+ * back to `/portal?path=<path>` of this application. That route opens the
+ * handoff to the path that the link names, after sign-in when the person has no
+ * session.
  *
  * The path comes from the address bar, so the route takes only a path that
  * the contract takes and opens the root of the portal for any other value.
@@ -66,7 +66,7 @@ export type PortalStep =
  * A session that loads waits. No session goes to sign-in, which comes back
  * to the same route with the same path. An installation that names no
  * portal says so. Any account opens the portal, active or locked, because
- * a locked account opens it to unlock itself (record 0201).
+ * a locked account opens it to unlock itself.
  */
 export function portalStep(
   session: {

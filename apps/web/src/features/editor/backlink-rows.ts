@@ -1,9 +1,8 @@
 /**
  * The read state of the backlinks panel.
  *
- * A read surface holds three states and never folds one into another
- * (record 0038). This module holds that rule, so the panel renders a state
- * and decides nothing:
+ * A read surface holds three states and never folds one into another. This
+ * module holds that rule, so the panel renders a state and decides nothing:
  *
  * - **Empty.** Both answers arrived and no note links here.
  * - **Failed.** Neither answer arrived. The panel says so and offers one

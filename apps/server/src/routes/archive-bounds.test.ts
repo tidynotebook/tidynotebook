@@ -1,4 +1,4 @@
-/** Checks the bounds of one import and one export before any byte (record 0170). */
+/** Checks the bounds of one import and one export before any byte. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -50,8 +50,8 @@ await test('a body that the volume cannot hold with the reserve is refused', () 
 });
 
 await test('a body that the room of the other running imports leaves is refused', () => {
-  // Review of record 0170. Two imports that started together both saw the
-  // whole free space, so together they could fill the volume.
+  // Two imports that started together both saw the whole free space, so
+  // together they could fill the volume.
   const body = 2 * gib;
   const free = 2 * body + archiveDiskReserveBytes;
   // Alone, the body fits with room for one more of its size.

@@ -110,7 +110,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
             // of the server is only for a note that reached the screen before
             // the ordered feed reached the store. The one exception is the
             // document of a note that this device holds without one, which
-            // only the server can give (records 0084, 0088).
+            // only the server can give.
             if (known !== undefined) {
               const held: unknown = await tables.documents.get([
                 serverOrigin,
@@ -268,8 +268,8 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               }
               // The accepted work of a note applies to the document that this
               // device holds, and the text that a reader sees comes from the
-              // result (record 0085). A device that cannot apply the work
-              // keeps what it has; the next snapshot repairs it.
+              // result. A device that cannot apply the work keeps what it has;
+              // the next snapshot repairs it.
               let acceptedText = file.text;
               if (file.document !== null) {
                 const applied = await applyServerWork(
@@ -367,7 +367,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                   acceptedHeadRevisionId: file.revisionId,
                   acceptedHeadDigest: file.digest,
                   // The server holds this path while the local work waits,
-                  // so a free name avoids it (record 0184).
+                  // so a free name avoids it.
                   acceptedPath: file.deleted ? null : file.path,
                   updatedAt: nowIso(),
                 });
@@ -402,8 +402,8 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       if (taskAnswersRemoved === null) return false;
       // A purge is announced for its file, because a screen of that file
       // closes on it. The files that took work are one change, of the file
-      // when the page names one and of the workspace when it names more
-      // (record 0176). A record of neither kind only moved the cursor.
+      // when the page names one and of the workspace when it names more. A
+      // record of neither kind only moved the cursor.
       for (const change of changes)
         if (change.purgedFileId !== null)
           publish({

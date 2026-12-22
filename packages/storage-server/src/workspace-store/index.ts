@@ -169,7 +169,7 @@ export type WorkspaceStoreHandle = WorkspaceStore & {
    * The read-only store of the reader path.
    *
    * It is the `PublicationStore` port of `packages/core`. Its transaction is
-   * marked read only and holds no actor, which is refusal 4 of decision 0031.
+   * marked read only and holds no actor.
    */
   publications: PublicationStore;
   /** The owner side of published links, which needs a verified actor. */
@@ -188,8 +188,8 @@ export type WorkspaceStoreHandle = WorkspaceStore & {
   ): Promise<PublicationUnlockResult>;
   /**
    * Stores one report of a link that opens now, or nothing for any other
-   * token. It is the second write of the published boundary (record 0119),
-   * one statement that calls one function. See `publication-report.ts`.
+   * token. It is the second write of the published boundary, one statement that
+   * calls one function. See `publication-report.ts`.
    */
   reportPublication(report: PublicationReport): Promise<void>;
   /**
@@ -204,8 +204,8 @@ export type WorkspaceStoreHandle = WorkspaceStore & {
    * The SQLSTATE that PostgreSQL answers for a write inside the read-only
    * publication transaction.
    *
-   * A guarantee that no test can see is a comment, so this call makes refusal
-   * 4 of decision 0031 observable, as `readPooledIdentity` below makes the
+   * A guarantee that no test can see is a comment, so this call makes the read
+   * only transaction observable, as `readPooledIdentity` below makes the
    * absence of an identity leak observable. The attempted write can leave no
    * row behind: see `publication-transaction.ts`.
    */

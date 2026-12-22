@@ -1,8 +1,8 @@
 /**
  * The ticket rule.
  *
- * The rule holds the three facts of decision 0030: one link, 12 hours, and an
- * expiry that a read does not move.
+ * The rule holds the three facts of a ticket: one link, 12 hours, and an expiry
+ * that a read does not move.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

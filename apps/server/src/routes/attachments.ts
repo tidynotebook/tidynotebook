@@ -11,7 +11,7 @@
  * The upload keeps its body in a file of this server for its own request
  * only. It inspects the image there, then writes the checked bytes to a
  * staging key of the object store before it answers, so the finalize that
- * follows can reach any server instance (record 0192).
+ * follows can reach any server instance.
  *
  * The download names its file. `plugins/content-disposition.ts` decides what
  * the browser does with the bytes and encodes the name that the person gave

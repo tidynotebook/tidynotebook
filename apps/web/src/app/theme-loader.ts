@@ -70,7 +70,7 @@ export function useThemeLoader(stored: Preferences | null): ThemeValue {
   const resolved = resolveAppearance(choice, prefersDark);
   // Until the account answers, the imported theme that this device chose
   // stands in for the themes of the account, so the page keeps the palette of
-  // the first paint (record 0143).
+  // the first paint.
   const [kept] = useState<ThemeFamily | null>(() =>
     keptImportedFamily(
       readSetting(importedPaletteStorageKey),
@@ -93,7 +93,7 @@ export function useThemeLoader(stored: Preferences | null): ThemeValue {
   const theme = themeOfFamily(family, resolved);
 
   // The script of the first paint reads the chosen imported theme from this
-  // device, because the account arrives after it (record 0143).
+  // device, because the account arrives after it.
   useEffect(() => {
     try {
       if (isImportedFamilyId(family.id))

@@ -5,8 +5,8 @@
  * the path (`lib/note-name-commit.ts`), so a half-typed name is never written.
  * The path belongs to the store: a move, a tree drag and a rename in the tree
  * write it through `LocalStore.moveFiles`, and the editor adopts it from the
- * save snapshot (record 0032). While the store is the older statement of the
- * name, the editor does not adopt it and the typed words survive.
+ * save snapshot. While the store is the older statement of the name, the editor
+ * does not adopt it and the typed words survive.
  */
 import { createFactStore, sameMembers } from '../../lib/fact-store.ts';
 import type { FactStore } from '../../lib/fact-store.ts';

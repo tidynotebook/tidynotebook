@@ -2,10 +2,10 @@
  * The actions on the rows and the columns of a table, in one list.
  *
  * The handle of a row and the handle of a column open a menu of these
- * actions (record 0097), and the command palette offers the same list while
- * the caret is in a table, so a person meets one action with one name by two
- * roads. Each action is a format action of `@tidynotebook/editor`, so the menu and
- * the palette run the one edit of the table model.
+ * actions, and the command palette offers the same list while the caret is in a
+ * table, so a person meets one action with one name by two roads. Each action is a
+ * format action of `@tidynotebook/editor`, so the menu and the palette run the one
+ * edit of the table model.
  *
  * This module is pure, so a unit test holds the list, the menu of each handle
  * and what a cell allows.

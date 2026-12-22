@@ -1,6 +1,5 @@
 /**
- * The reading of the lines of an open note, kept up to date by its changes
- * (record 0182).
+ * The reading of the lines of an open note, kept up to date by its changes.
  *
  * The grammar gate (`./grammar-gate.ts`) asks on each change what the
  * reading of the lines of `@tidynotebook/markdown` says of the new note: within

@@ -1,5 +1,5 @@
 /**
- * Uploads the hidden source maps of the browser to Sentry (record 0264).
+ * Uploads the hidden source maps of the browser to Sentry.
  *
  * The operator runs it with the Sentry token of the releases, after the
  * image is published and before the image serves. The release workflow of
@@ -7,7 +7,7 @@
  * the built assets out of the amd64 image, so the maps belong to the exact
  * files that the image serves, and uploads them for the release
  * `core@<commit>`, the release that the server gives each browser report.
- * The server never serves a map (record 0013).
+ * The server never serves a map.
  *
  * Usage: `SENTRY_AUTH_TOKEN=... AMD64_DIGEST=sha256:... SOURCE_SHA=<commit>
  * node tools/release/upload-source-maps.mjs`. `CORE_IMAGE` names another package than
@@ -28,7 +28,7 @@ import { image as releaseImage } from './core-image.mjs';
  */
 const sentryCli = 'sentry@4.7.0';
 
-/** The organization and the browser project of record 0049 of the cloud. */
+/** The organization and the browser project. */
 const organization = process.env.SENTRY_ORG ?? 'tidynotebook';
 const project = process.env.SENTRY_PROJECT ?? 'core-web';
 const sentryUrl = process.env.SENTRY_URL ?? 'https://de.sentry.io/';

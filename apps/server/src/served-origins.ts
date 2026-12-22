@@ -4,17 +4,15 @@
  * A deployment holds one list of origins that it serves. The cookie write
  * check, the trusted list of the identity routes, and the Host allowlist all
  * read that one list, so no two of them can answer "is this origin ours" with
- * a different set. See
- * [decision 0039](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0039-one-list-of-served-origins.md).
+ * a different set.
  *
  * The operator names each origin in full. This module adds no scheme and no
  * port, and it refuses a value that is not exactly one origin.
  *
- * Each origin has a role (record 0118). An `application` origin serves the
- * application, and only such an origin is trusted for a cookie or a write. A
- * `published` origin serves the reader path of a published link and nothing
- * else, so a page that a stranger publishes never shares a host with the
- * application.
+ * Each origin has a role. An `application` origin serves the application, and
+ * only such an origin is trusted for a cookie or a write. A `published` origin
+ * serves the reader path of a published link and nothing else, so a page that a
+ * stranger publishes never shares a host with the application.
  */
 
 /** What one served origin serves. */

@@ -1,4 +1,4 @@
-/** Shared schemas, bounds and safe answers for read tools (0227). */
+/** Shared schemas, bounds and safe answers for read tools. */
 import { Buffer } from 'node:buffer';
 import { compileSchema, type OperationId } from '@tidynotebook/api-contract';
 import type { CallToolResult, Tool } from '@modelcontextprotocol/server';

@@ -21,7 +21,7 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 /**
  * Find one account by its sign-in address.
  *
- * A service of the operator finds an account by its address and reads its controls with their revision and its usage (record 0190). The answer holds no note, no workspace and no published link.
+ * A service of the operator finds an account by its address and reads its controls with their revision and its usage. The answer holds no note, no workspace and no published link.
  */
 export const findOperatorAccount = <ThrowOnError extends boolean = false>(options: Options<FindOperatorAccountData, ThrowOnError>): RequestResult<FindOperatorAccountResponses, FindOperatorAccountErrors, ThrowOnError> => options.client.get<FindOperatorAccountResponses, FindOperatorAccountErrors, ThrowOnError>({
     responseValidator: async (data) => await zFindOperatorAccountResponse.parseAsync(data),
@@ -37,7 +37,7 @@ export const findOperatorAccount = <ThrowOnError extends boolean = false>(option
 /**
  * Remove one account and every note it owns.
  *
- * A service of the operator removes one account through the one removal of record 0111. The account, its workspaces, its sessions and its settings go, and a tombstone stays. The removal of the last enabled administrator is refused.
+ * A service of the operator removes one account through the one removal of an account. The account, its workspaces, its sessions and its settings go, and a tombstone stays. The removal of the last enabled administrator is refused.
  */
 export const removeOperatorAccount = <ThrowOnError extends boolean = false>(options: Options<RemoveOperatorAccountData, ThrowOnError>): RequestResult<RemoveOperatorAccountResponses, RemoveOperatorAccountErrors, ThrowOnError> => options.client.delete<RemoveOperatorAccountResponses, RemoveOperatorAccountErrors, ThrowOnError>({
     responseValidator: async (data) => await zRemoveOperatorAccountResponse.parseAsync(data),
@@ -53,7 +53,7 @@ export const removeOperatorAccount = <ThrowOnError extends boolean = false>(opti
 /**
  * Read the controls and the usage of one account.
  *
- * A service of the operator reads the controls of one account with their revision, and its usage (record 0190). A later write of the controls names that revision.
+ * A service of the operator reads the controls of one account with their revision, and its usage. A later write of the controls names that revision.
  */
 export const readOperatorAccount = <ThrowOnError extends boolean = false>(options: Options<ReadOperatorAccountData, ThrowOnError>): RequestResult<ReadOperatorAccountResponses, ReadOperatorAccountErrors, ThrowOnError> => options.client.get<ReadOperatorAccountResponses, ReadOperatorAccountErrors, ThrowOnError>({
     responseValidator: async (data) => await zReadOperatorAccountResponse.parseAsync(data),
@@ -69,7 +69,7 @@ export const readOperatorAccount = <ThrowOnError extends boolean = false>(option
 /**
  * Record one billing analytics event of one account.
  *
- * The billing service of the operator sends one event of the analytics catalog whose source is billing (record 0263). The server checks the event against the catalog and the policy of the installation, and the analytics recorder reads the choice of the account before it sends the event. The `key` names the billing fact once, so a retry of the same fact gets the same event id, and the analytics service removes the copy later. The answer is 204 for each valid request, also when the server drops the event, so it does not tell the choice of the account.
+ * The billing service of the operator sends one event of the analytics catalog whose source is billing. The server checks the event against the catalog and the policy of the installation, and the analytics recorder reads the choice of the account before it sends the event. The `key` names the billing fact once, so a retry of the same fact gets the same event id, and the analytics service removes the copy later. The answer is 204 for each valid request, also when the server drops the event, so it does not tell the choice of the account.
  */
 export const recordOperatorAnalyticsEvent = <ThrowOnError extends boolean = false>(options: Options<RecordOperatorAnalyticsEventData, ThrowOnError>): RequestResult<RecordOperatorAnalyticsEventResponses, RecordOperatorAnalyticsEventErrors, ThrowOnError> => options.client.post<RecordOperatorAnalyticsEventResponses, RecordOperatorAnalyticsEventErrors, ThrowOnError>({
     responseValidator: async (data) => await zRecordOperatorAnalyticsEventResponse.parseAsync(data),
@@ -89,7 +89,7 @@ export const recordOperatorAnalyticsEvent = <ThrowOnError extends boolean = fals
 /**
  * Change the controls of one account.
  *
- * A service of the operator changes the controls of one account with the revision that it read (record 0189). A write that names an old revision answers 409 with the code controls_changed and changes nothing, so a write that was made from an old state cannot replace a newer one. If the installation has stopped scheduled account removal, a request to set a lock with a removal date answers 403 with the code scheduled_removal_disabled.
+ * A service of the operator changes the controls of one account with the revision that it read. A write that names an old revision answers 409 with the code controls_changed and changes nothing, so a write that was made from an old state cannot replace a newer one. If the installation has stopped scheduled account removal, a request to set a lock with a removal date answers 403 with the code scheduled_removal_disabled.
  */
 export const setOperatorAccountControls = <ThrowOnError extends boolean = false>(options: Options<SetOperatorAccountControlsData, ThrowOnError>): RequestResult<SetOperatorAccountControlsResponses, SetOperatorAccountControlsErrors, ThrowOnError> => options.client.patch<SetOperatorAccountControlsResponses, SetOperatorAccountControlsErrors, ThrowOnError>({
     responseValidator: async (data) => await zSetOperatorAccountControlsResponse.parseAsync(data),
@@ -129,7 +129,7 @@ export const setOperatorHostedPlan = <ThrowOnError extends boolean = false>(opti
 /**
  * Read the seat usage of one account.
  *
- * A service of the operator reads the members and open invites that use seats across the workspaces owned by one account (record 0190).
+ * A service of the operator reads the members and open invites that use seats across the workspaces owned by one account.
  */
 export const readOperatorAccountSeats = <ThrowOnError extends boolean = false>(options: Options<ReadOperatorAccountSeatsData, ThrowOnError>): RequestResult<ReadOperatorAccountSeatsResponses, ReadOperatorAccountSeatsErrors, ThrowOnError> => options.client.get<ReadOperatorAccountSeatsResponses, ReadOperatorAccountSeatsErrors, ThrowOnError>({
     responseValidator: async (data) => await zReadOperatorAccountSeatsResponse.parseAsync(data),
@@ -145,7 +145,7 @@ export const readOperatorAccountSeats = <ThrowOnError extends boolean = false>(o
 /**
  * List the account events after a cursor.
  *
- * A service of the operator reads the events of the accounts after its own cursor, oldest first: an account was made, its address was verified, or it was removed (record 0190). The core sends nothing out, so the service asks. The positions follow the order of the commits, so a reader that continues after the last position misses no event.
+ * A service of the operator reads the events of the accounts after its own cursor, oldest first: an account was made, its address was verified, or it was removed. The core sends nothing out, so the service asks. The positions follow the order of the commits, so a reader that continues after the last position misses no event.
  */
 export const listOperatorAccountEvents = <ThrowOnError extends boolean = false>(options: Options<ListOperatorAccountEventsData, ThrowOnError>): RequestResult<ListOperatorAccountEventsResponses, ListOperatorAccountEventsErrors, ThrowOnError> => options.client.get<ListOperatorAccountEventsResponses, ListOperatorAccountEventsErrors, ThrowOnError>({
     responseValidator: async (data) => await zListOperatorAccountEventsResponse.parseAsync(data),
@@ -161,7 +161,7 @@ export const listOperatorAccountEvents = <ThrowOnError extends boolean = false>(
 /**
  * Redeem the token of one portal handoff.
  *
- * The account portal of the operator redeems the token that it received and learns the account and its address (record 0190). A token works once and for 60 seconds. A used, an expired and an unknown token all answer 404 with the code not_found.
+ * The account portal of the operator redeems the token that it received and learns the account and its address. A token works once and for 60 seconds. A used, an expired and an unknown token all answer 404 with the code not_found.
  */
 export const redeemAccountHandoff = <ThrowOnError extends boolean = false>(options: Options<RedeemAccountHandoffData, ThrowOnError>): RequestResult<RedeemAccountHandoffResponses, RedeemAccountHandoffErrors, ThrowOnError> => options.client.post<RedeemAccountHandoffResponses, RedeemAccountHandoffErrors, ThrowOnError>({
     responseValidator: async (data) => await zRedeemAccountHandoffResponse.parseAsync(data),
@@ -233,7 +233,7 @@ export const releaseOperatorHostedPlanWriter = <ThrowOnError extends boolean = f
 /**
  * Read the totals of the installation for one month.
  *
- * A service of the operator reads the totals of the whole installation for one calendar month in UTC: the published transfer, the downloads, and the calls to the object store (record 0193). A month with no count answers zero for each total.
+ * A service of the operator reads the totals of the whole installation for one calendar month in UTC: the published transfer, the downloads, and the calls to the object store. A month with no count answers zero for each total.
  */
 export const readOperatorTotals = <ThrowOnError extends boolean = false>(options: Options<ReadOperatorTotalsData, ThrowOnError>): RequestResult<ReadOperatorTotalsResponses, ReadOperatorTotalsErrors, ThrowOnError> => options.client.get<ReadOperatorTotalsResponses, ReadOperatorTotalsErrors, ThrowOnError>({
     responseValidator: async (data) => await zReadOperatorTotalsResponse.parseAsync(data),

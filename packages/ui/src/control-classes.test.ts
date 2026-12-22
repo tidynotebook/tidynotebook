@@ -3,11 +3,11 @@
  *
  * The contrast test in `theme.test.ts` proves every palette colour on every
  * surface it renders on. It cannot see a colour that a screen makes at paint
- * time with a filter or with an opacity modifier, and that was the fault
- * decision 0057 answers. These tests refuse both forms coming back.
+ * time with a filter or with an opacity modifier. These tests refuse both
+ * forms.
  *
- * They also hold the recipes of decision 0065 to one focus treatment, one
- * radius, one size scale, and to the resting edge of decision 0063.
+ * They also hold the recipes to one focus treatment, one radius, one size
+ * scale, and to one resting edge.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -229,9 +229,9 @@ await test('a label never sits on a fill that is faded', () => {
 });
 
 await test('no recipe names the component edge', () => {
-  // Decision 0063 reserves `edge` for a control whose state a person must
-  // read with no text: a task box, a checkbox, a radio, a switch track and a
-  // drop target. A recipe of this module is none of those.
+  // `edge` is reserved for a control whose state a person must read with no
+  // text: a task box, a checkbox, a radio, a switch track and a drop target. A
+  // recipe of this module is none of those.
   for (const [name, classes] of recipes) {
     for (const part of classes.split(' ')) {
       assert.ok(
@@ -838,7 +838,7 @@ await test('the view that shows takes the mark of a current row', () => {
 });
 
 await test('the open tab takes the fill of a chosen row and the others rest', () => {
-  // Record 0166: a tab is a chip, so the open view is one fill and no line.
+  // A tab is a chip, so the open view is one fill and no line.
   const open = tabClassName({ selected: true });
   const rest = tabClassName({ selected: false });
   assert.ok(open.includes('bg-active'));
@@ -863,8 +863,8 @@ await test('a field inside a row keeps the shared field geometry', () => {
 });
 
 await test('a task box takes the component edge, a task radius and the page fill', () => {
-  // Record 0063: a task box is one of the five controls with the component
-  // edge, and the published page reads this recipe for its box.
+  // A task box is one of the five controls with the component edge, and the
+  // published page reads this recipe for its box.
   const box = taskBoxClassName().split(' ');
   assert.ok(box.includes('border-edge'));
   assert.ok(box.includes('rounded-sm'));

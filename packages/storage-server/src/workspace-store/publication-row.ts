@@ -6,8 +6,8 @@
  * kind needs, and a timestamp column answers a driver value rather than a
  * domain instant. This module turns one row into the record that
  * `packages/core` declares, and it throws `OperationalError` on anything else,
- * as `../attachment-row.ts` does. Decision 0019 asks for a parser that fails
- * loudly instead of a type assertion.
+ * as `../attachment-row.ts` does. A parser that fails loudly is safer here than
+ * a type assertion.
  *
  * Nothing here answers a secret. The lookup function of the migration returns
  * no token digest and no password digest, so the parsed record cannot carry

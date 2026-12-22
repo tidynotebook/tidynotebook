@@ -23,8 +23,8 @@ import { WrapText } from './inline-text.tsx';
  * Every control is a thin wrapper over a native element, so keyboard use,
  * focus, labels, and touch target size come from the platform. Every class it
  * renders comes from `./control-classes.ts`, which is the one recipe of a
- * control (decision 0065). No control here writes a class of its own except
- * the distances inside itself.
+ * control. No control here writes a class of its own except the distances
+ * inside itself.
  */
 import { isTouchInput } from './input-focus.ts';
 
@@ -684,9 +684,9 @@ export function SelectField({
  * the operating system and nothing in the palette can reach it.
  *
  * The box carries the component edge, `edge`, which is one of the five
- * controls that decision 0063 reserves it for: a person reads the state of a
- * checkbox from its shape alone, so the edge has to meet the 3 to 1 non text
- * minimum that `theme.test.ts` holds it to.
+ * controls that it is reserved for: a person reads the state of a checkbox from
+ * its shape alone, so the edge has to meet the 3 to 1 non text minimum that
+ * `theme.test.ts` holds it to.
  */
 export function Checkbox({
   id,

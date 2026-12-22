@@ -8,8 +8,8 @@ import { useNow } from './now.ts';
 
 /**
  * The header words that say the notes on the screen can be behind the
- * server (record 0265). The header shows on every screen and at every width,
- * so the words reach a person whose sidebar is closed.
+ * server. The header shows on every screen and at every width, so the words
+ * reach a person whose sidebar is closed.
  */
 export function FreshnessBadge(): ReactNode {
   const freshness = useFreshness();

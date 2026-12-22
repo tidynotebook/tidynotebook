@@ -14,10 +14,10 @@ import type { Metrics } from './metrics.ts';
  *
  * One list, because two rules read it. The reset token of the account path is
  * one segment. The whole reader boundary of a published link is the other:
- * decision 0046 puts the token of a link in a path segment and states that
- * `/published/` is that whole boundary, so one prefix matches one shape.
- * Everything after it goes, because the token opens the link and the note and
- * the revision of a picture are identifiers that no record needs.
+ * the token of a link is in a path segment and `/published/` is that whole
+ * boundary, so one prefix matches one shape. Everything after it goes, because
+ * the token opens the link and the note and the revision of a picture are
+ * identifiers that no record needs.
  */
 const secretPrefixes = ['/api/auth/reset-password/', '/published/'] as const;
 

@@ -5,7 +5,7 @@
  * note: the accepted row, each checkpoint, and each draft carry both. An action
  * that wrote only one of them would be undone by the next save of any other
  * working copy, so each action is one operation of the port rather than a draft
- * that a screen composes. See decision record 0032.
+ * that a screen composes.
  *
  * One transaction covers every named file. Each file gets one checkpoint that
  * states its new path or its tombstone, and every stored draft of that file is
@@ -57,7 +57,7 @@ type FileState = {
    * The write transaction reads it again and refuses the whole action when it
    * moved, so an action never lands on a file that changed while it was read.
    * It is not the precondition of the submission: that one comes from the
-   * parent chain (record 0073).
+   * parent chain.
    */
   readonly seenAcceptedHead: string | null;
   /** The working copy this state came from. */
@@ -122,7 +122,7 @@ export function createFileActionsSlice(
         path: leading.path,
         text: leading.deleted ? '' : leading.text,
         deleted: leading.deleted,
-        // Never a checkpoint that left the device (record 0183).
+        // Never a checkpoint that left the device.
         parentId: await anchorOfDraft(ctx, leading, file),
         seenAcceptedHead: file?.acceptedHeadRevisionId ?? null,
         workingCopyId: leading.workingCopyId,
@@ -279,8 +279,7 @@ export function createFileActionsSlice(
               size: byteLength(action.text),
             });
             // A parked save holds no revision on the server, so the action
-            // names the nearest revision of its chain that is not parked
-            // (record 0183).
+            // names the nearest revision of its chain that is not parked.
             const parentId = await parentOfNextSave(
               ctx,
               accountId,
@@ -373,8 +372,7 @@ export function createFileActionsSlice(
               deviceId,
               // The accepted revision this content descends from. A move and
               // a deletion state it from the parent chain, as a save does, so
-              // no write of this store takes its precondition from the mirror
-              // (record 0073).
+              // no write of this store takes its precondition from the mirror.
               expectedHeads: {
                 [state.fileId]: await expectedHeadOfParent(
                   ctx,
@@ -393,7 +391,7 @@ export function createFileActionsSlice(
                   // A move states what this device had seen and no text work:
                   // the path changes, the text does not. A deletion states
                   // the same, so the workspace can refuse one that would hide
-                  // unseen text (records 0081, 0083).
+                  // unseen text.
                   content: { kind: 'markdown', document: save },
                   clientTime,
                   message: null,

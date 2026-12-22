@@ -73,7 +73,7 @@ export async function loadBoundedFiles<Row>(
 }
 
 /**
- * Every file of a notes area, page after page (record 0165).
+ * Every file of a notes area, page after page.
  *
  * The tree and All notes render a window of their rows, so the list reads
  * every page up to `maxNoteListFiles` of `@tidynotebook/core`, which only stops a

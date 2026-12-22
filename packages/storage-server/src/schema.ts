@@ -77,7 +77,7 @@ export const membershipRole = pgEnum('membership_role', [
 ]);
 
 /**
- * The role of an account in the installation (record 0109).
+ * The role of an account in the installation.
  *
  * It is a second matrix beside the workspace role and grants no workspace
  * access: every row policy reads membership only.
@@ -87,13 +87,13 @@ export const installationRole = pgEnum('installation_role', [
   'member',
 ]);
 
-/** Whether an account can sign in (record 0111). */
+/** Whether an account can sign in. */
 export const accountState = pgEnum('account_state', ['enabled', 'disabled']);
 
-/** Whether an account uses every operation or a fixed list (record 0189). */
+/** Whether an account uses every operation or a fixed list. */
 export const accountStanding = pgEnum('account_standing', ['active', 'locked']);
 
-/** What happened to an account, for the operator API (record 0190). */
+/** What happened to an account, for the operator API. */
 export const accountEventKind = pgEnum('account_event_kind', [
   'made',
   'verified',
@@ -103,7 +103,7 @@ export const accountEventKind = pgEnum('account_event_kind', [
 ]);
 
 /**
- * What proved the address of an account (record 0108).
+ * What proved the address of an account.
  *
  * `setup` is the address that the operator typed at the first run, `mail` an
  * invitation link that went by mail, and `administrator` a link that an
@@ -131,7 +131,7 @@ export const attachmentState = pgEnum('attachment_state', [
 /** What one published link opens: one note, or one folder and its notes. */
 export const publicationScope = pgEnum('publication_scope', ['note', 'folder']);
 
-/** Why a reader reports a published link (record 0119). */
+/** Why a reader reports a published link. */
 export const reportReason = pgEnum('report_reason', [
   'phishing',
   'malware',
@@ -158,18 +158,17 @@ export const syncEntityKind = pgEnum('sync_entity_kind', [
  * and the name, and `account_identities` maps a verified user to one of these
  * identifiers.
  *
- * `limit_bytes` is the byte limit of every workspace that the account owns
- * (record 0112). A removed account keeps its row as a tombstone with
- * `removed_at` set and nothing else that names a person (record 0111), so a
- * revision that names it keeps a valid reference.
+ * `limit_bytes` is the byte limit of every workspace that the account owns. A
+ * removed account keeps its row as a tombstone with `removed_at` set and
+ * nothing else that names a person, so a revision that names it keeps a valid
+ * reference.
  *
- * The controls of record 0189 live here too: the text limit, the published
- * transfer and download limits of one month, the standing, the removal time
- * of a locked account, and one switch for each switchable feature. A null
- * limit is no limit. `controls_revision` rises on each change of a control,
- * and a write names the revision that it read. `removal_notices` counts the
- * mails that went before the removal time (record 0201), and a new removal
- * time sets it back to zero.
+ * The controls of the account live here too: the text limit, the published
+ * transfer and download limits of one month, the standing, the removal time of
+ * a locked account, and one switch for each switchable feature. A null limit is
+ * no limit. `controls_revision` rises on each change of a control, and a write
+ * names the revision that it read. `removal_notices` counts the mails that went
+ * before the removal time, and a new removal time sets it back to zero.
  */
 export const accounts = pgTable(
   'accounts',
@@ -235,8 +234,8 @@ export const accounts = pgTable(
       'accounts_controls_revision_check',
       sql`${table.controlsRevision} > 0`,
     ),
-    // An administrator is never locked (record 0201): a locked one could
-    // administer nothing, and the last one would leave nobody to unlock.
+    // An administrator is never locked: a locked one could administer nothing,
+    // and the last one would leave nobody to unlock.
     check(
       'accounts_administrator_active_check',
       sql`${table.installationRole} <> 'administrator' or ${table.standing} = 'active'`,
@@ -247,8 +246,7 @@ export const accounts = pgTable(
 );
 
 /**
- * One event of an account, which the operator API lists after a cursor
- * (record 0190).
+ * One event of an account, which the operator API lists after a cursor.
  *
  * The cursor is allocated under one lock that the writer holds until it
  * commits, so the cursors follow the order of the commits and a reader that
@@ -276,8 +274,8 @@ export const accountEvents = pgTable(
 
 /**
  * The last day in UTC on which one daily job ran, so every process of the
- * installation runs it once a day (record 0201). The runtime role reaches it
- * through one function.
+ * installation runs it once a day. The runtime role reaches it through one
+ * function.
  */
 export const dailyRuns = pgTable('daily_runs', {
   job: text('job').primaryKey(),
@@ -285,8 +283,8 @@ export const dailyRuns = pgTable('daily_runs', {
 });
 
 /**
- * One portal handoff of record 0190: the digest of a single-use token that
- * expires after 60 seconds. The token itself is never at rest.
+ * One portal handoff: the digest of a single-use token that expires after 60
+ * seconds. The token itself is never at rest.
  */
 export const accountHandoffs = pgTable(
   'account_handoffs',
@@ -309,7 +307,7 @@ export const accountHandoffs = pgTable(
 
 /**
  * The counts of one calendar month in UTC, for each account and for the
- * installation (record 0193). The row of the installation has no account.
+ * installation. The row of the installation has no account.
  *
  * Each process adds its counts in memory and writes them here, and a check
  * reads the stored total of the month. Plan 019 item 9 adds the counting and
@@ -370,13 +368,13 @@ export const hostedPlanWriterReleases = pgTable(
 );
 
 /**
- * One invitation to make an account (record 0108).
+ * One invitation to make an account.
  *
- * Only the SHA-256 digest of the token is at rest, as for a published link
- * (record 0030). The invitation binds one address in its written form, and
- * it carries a target: the installation now, and a workspace with a role in
- * the sharing design. `created_by` is null for an invitation of the operator
- * command. A used invitation names the account it made.
+ * Only the SHA-256 digest of the token is at rest, as for a published link. The
+ * invitation binds one address in its written form, and it carries a target:
+ * the installation now, and a workspace with a role in the sharing design.
+ * `created_by` is null for an invitation of the operator command. A used
+ * invitation names the account it made.
  */
 export const invitations = pgTable(
   'invitations',
@@ -475,10 +473,9 @@ export const workspaceWelcomeNotes = pgTable('workspace_welcome_notes', {
  * Stored bytes of one workspace.
  *
  * The limit belongs to the account that owns the workspace, and a write
- * checks the sum of every workspace of that account (record 0112).
- * `text_bytes` is the part of `bytes_used` that is text and history, which
- * PostgreSQL holds, so the text limit of record 0189 checks it apart from
- * the bytes of the attachments.
+ * checks the sum of every workspace of that account. `text_bytes` is the part
+ * of `bytes_used` that is text and history, which PostgreSQL holds, so the text
+ * limit checks it apart from the bytes of the attachments.
  */
 export const workspaceUsage = pgTable(
   'workspace_usage',
@@ -743,10 +740,10 @@ export const revisions = pgTable(
       .default(sql`clock_timestamp()`),
     message: text('message'),
     restoredFrom: uuid('restored_from'),
-    // The document work of this revision, which the feed sends as one record
-    // (record 0081). `documentUpdate` is null where no delta exists, for
-    // example at the generation boundary that the migration writes; the feed
-    // then sends the whole document instead.
+    // The document work of this revision, which the feed sends as one record.
+    // `documentUpdate` is null where no delta exists, for example at the
+    // generation boundary that the migration writes; the feed then sends the
+    // whole document instead.
     documentUpdate: bytes('document_update'),
     documentVector: bytes('document_vector'),
     documentEpoch: integer('document_epoch'),
@@ -784,7 +781,7 @@ export const revisions = pgTable(
 );
 
 /**
- * The document of one note (records 0081, 0084).
+ * The document of one note.
  *
  * The row holds the whole document, its generation, and its complete state.
  * Routine compaction rewrites `bytes` and keeps every character identity and
@@ -1050,7 +1047,7 @@ export const searchIndex = pgTable(
     title: text('title').notNull(),
     // The readable text of the note, from `readableText` of
     // `@tidynotebook/markdown`: the words a reader sees, with no mark and no link
-    // address (record 0167).
+    // address.
     body: text('body').notNull(),
     // The version of the rule that made `body`. A row of an earlier rule is
     // made again by `src/search-index-migration.ts`, so a change of the rule
@@ -1059,8 +1056,8 @@ export const searchIndex = pgTable(
     // The weighted vector of the title and the body, stored when the row is
     // written. A search matches, ranks and tests the title on it, so no
     // query parses the text of every match again (issue 207). The one text
-    // configuration of record 0167 has no language rule and no accent, and
-    // the search function names the same one.
+    // configuration has no language rule and no accent, and the search function
+    // names the same one.
     document: tsvector('document')
       .notNull()
       .generatedAlwaysAs(
@@ -1144,10 +1141,10 @@ export const portableMarkdownMigrationReport = pgTable(
 /**
  * One published read-only link over a note or a folder.
  *
- * Decision 0030 states the record. The row holds a digest of the opaque token
- * and never the token, so a read of this table opens nothing. The check
- * constraint holds that at the database: the column takes a SHA-256 in lower
- * case hexadecimal and refuses every other shape, including a token.
+ * The row holds a digest of the opaque token and never the token, so a read of
+ * this table opens nothing. The check constraint holds that at the database:
+ * the column takes a SHA-256 in lower case hexadecimal and refuses every other
+ * shape, including a token.
  *
  * The scope is one note, by its identifier, or one folder, by its stored path.
  * The check constraint keeps exactly one of the two, so no row states both and
@@ -1177,8 +1174,8 @@ export const publications = pgTable(
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     /**
-     * When an administrator took the link down after a report (record 0119).
-     * The owner sees it and cannot make the link live again.
+     * When an administrator took the link down after a report. The owner sees
+     * it and cannot make the link live again.
      */
     takenDownAt: timestamp('taken_down_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true })
@@ -1223,13 +1220,12 @@ export const publications = pgTable(
  * One reading ticket of one published link.
  *
  * The unlock answer gives a reader the ticket, and the reader carries it in
- * every published address, as decision 0046 states. The row holds a digest of
- * that ticket and never the ticket, under the same check constraint as the
- * token above.
+ * every published address. The row holds a digest of that ticket and never the
+ * ticket, under the same check constraint as the token above.
  *
  * The expiry is stored, so a read never computes a later one. The runtime role
  * holds no UPDATE right on this table, so a read cannot move the expiry even
- * if a caller asked it to, which is the rule of decision 0030.
+ * if a caller asked it to.
  */
 export const readingTickets = pgTable(
   'reading_tickets',
@@ -1263,7 +1259,7 @@ export const readingTickets = pgTable(
 );
 
 /**
- * One report of a published link (records 0119 and 0123).
+ * One report of a published link.
  *
  * A reader writes it through one function that takes the digest of the
  * token, and an administrator reads it through another. The runtime role
@@ -1359,8 +1355,7 @@ export const authSession = pgTable(
  * One credential or one external identity of a Better Auth user.
  *
  * An identity is keyed by `provider_id` and `account_id`, which is the key
- * that Better Auth writes (record 0135). A matching address alone never joins
- * two identities.
+ * that Better Auth writes. A matching address alone never joins two identities.
  */
 export const authAccount = pgTable(
   'auth_account',
@@ -1414,7 +1409,7 @@ export const authVerification = pgTable(
 );
 
 /**
- * The attempt counters of the rate limit of Better Auth (record 0121).
+ * The attempt counters of the rate limit of Better Auth.
  *
  * The library keeps its own counters here, so every server process of one
  * installation reads one count. The table belongs to the identity role, like
@@ -1428,7 +1423,7 @@ export const authRateLimit = pgTable('auth_rate_limit', {
 });
 
 /**
- * The attempt counters of the limited routes of this server (record 0121).
+ * The attempt counters of the limited routes of this server.
  *
  * One row counts the attempts of one key, which names the caller and the
  * group of the route, inside one window. Every server process of an
@@ -1452,9 +1447,9 @@ export const attemptCounters = pgTable(
 );
 
 /**
- * The digest of each challenge of the proof of work that a sign-up used
- * (record 0115). A row lives until the challenge expires, so one solution
- * makes one account. The runtime role reaches it through two functions only.
+ * The digest of each challenge of the proof of work that a sign-up used. A row
+ * lives until the challenge expires, so one solution makes one account. The
+ * runtime role reaches it through two functions only.
  */
 export const usedChallenges = pgTable(
   'used_challenges',
@@ -1472,7 +1467,7 @@ export const usedChallenges = pgTable(
 );
 
 /**
- * One open notice stream of one account, in any server process (record 0129).
+ * One open notice stream of one account, in any server process.
  *
  * A gateway renews its row while the stream is open and deletes it when the
  * stream closes. A process that stops without that leaves a row that expires,
@@ -1498,7 +1493,7 @@ export const streamReservations = pgTable(
 );
 
 /**
- * The import and export jobs that run now, across every process (record 0170).
+ * The import and export jobs that run now, across every process.
  *
  * An archive job holds one row while it runs and renews its expiry, so a
  * process that stops leaves a row that expires. The functions of migration
@@ -1583,21 +1578,19 @@ export const accountAuditEvents = pgTable(
  * It keeps its first name, so no stored row has to move. `theme_family`
  * names a palette family of the client theme registry and is an opaque slug
  * here; the server never holds a colour value. Its default is the family the
- * client also defaults to (record 0056), which this file cannot read, because
- * the registry is browser code. `spell_check` states whether the editor asks
- * the browser to check the spelling of a note (record 0103). Its default is
- * `defaultSpellCheck` of `@tidynotebook/core`, which SQL cannot read.
- * `usage_analytics` states whether the account allows product analytics. Its
- * default is `defaultUsageAnalytics` of `@tidynotebook/core`.
- * `usage_analytics_since` and `usage_analytics_period` name the current
- * consent period. Only a trigger of record 0077 sets them.
+ * client also defaults to, which this file cannot read, because the registry is
+ * browser code. `spell_check` states whether the editor asks the browser to
+ * check the spelling of a note. Its default is `defaultSpellCheck` of
+ * `@tidynotebook/core`, which SQL cannot read. `usage_analytics` states whether
+ * the account allows product analytics. Its default is `defaultUsageAnalytics`
+ * of `@tidynotebook/core`. `usage_analytics_since` and `usage_analytics_period`
+ * name the current consent period. Only a trigger of migration 0077 sets them.
  * `start_view` is null until the person chooses the page that opens first.
  */
 /**
- * The legal documents that one account accepted (record 0120): the version
- * of the terms and of the privacy notice, and when. One row for each
- * account, which a new consent replaces. A row belongs to its account and to
- * nobody else.
+ * The legal documents that one account accepted: the version of the terms and
+ * of the privacy notice, and when. One row for each account, which a new
+ * consent replaces. A row belongs to its account and to nobody else.
  */
 export const accountConsents = pgTable('account_consents', {
   accountId: uuid('account_id')
@@ -1653,7 +1646,7 @@ export const accountPreferences = pgTable(
 );
 
 /**
- * The themes that one account imported (record 0143).
+ * The themes that one account imported.
  *
  * `palettes` holds a `light` palette, a `dark` palette or both, each with
  * the `tokens` and the `syntax` colours of the client theme registry. The
@@ -1691,14 +1684,15 @@ export const accountThemes = pgTable(
 /**
  * The daily note settings that one member keeps in one workspace.
  *
- * Record 0099 states the settings. A row belongs to one membership, and the
- * membership reference cascades, so a member who leaves takes their settings
- * with them and a workspace deletion, which removes every membership, removes
- * every row. The row policy binds a row to the account of the transaction, so
- * one member never reads the settings of another.
+ * A row belongs to one membership, and the membership reference cascades, so a
+ * member who leaves takes their settings with them and a workspace deletion,
+ * which removes every membership, removes every row. The row policy binds a row
+ * to the account of the transaction, so one member never reads the settings of
+ * another.
  *
- * The folder and the format are the layout of record 0101. Their defaults are
- * the fixed path of record 0099, so a row written before them keeps its path.
+ * The folder and the format are the layout of a daily note. Their defaults are
+ * the fixed path of an earlier release, so a row written before them keeps its
+ * path.
  *
  * The template is a note of the same workspace. A permanent deletion of that
  * note removes its `files` row, and the reference then clears the template
@@ -1715,7 +1709,7 @@ export const dailyNoteSettings = pgTable(
     openOnStart: boolean('open_on_start').notNull().default(false),
     /** The folder of the daily notes, or an empty text for the top. */
     folder: text('folder').notNull().default('Daily notes'),
-    /** The name format of a daily note, as the tokens of record 0101. */
+    /** The name format of a daily note, as date tokens. */
     format: text('format').notNull().default('YYYY-MM-DD'),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
@@ -1753,8 +1747,8 @@ export const dailyNoteSettings = pgTable(
 /**
  * The template settings that one member keeps in one workspace.
  *
- * Record 0149 states the settings: the folder whose notes are the templates
- * that the palette inserts. A row belongs to one membership, as a row of
+ * The template settings: the folder whose notes are the templates that the
+ * palette inserts. A row belongs to one membership, as a row of
  * `daily_note_settings` does, and the membership reference cascades, so a
  * member who leaves takes their settings with them and a workspace deletion
  * removes every row. The row policy binds a row to the account of the
@@ -1791,7 +1785,7 @@ export const templateSettings = pgTable(
   ],
 );
 
-/** Personal credentials hold only a digest and public metadata (0208). */
+/** Personal credentials hold only a digest and public metadata. */
 export const apiKeys = pgTable(
   'api_keys',
   {
@@ -1824,7 +1818,7 @@ export const apiKeys = pgTable(
   ],
 );
 
-/** Identity tables of the OAuth provider (record 0226). */
+/** Identity tables of the OAuth provider. */
 export const oauthClient = pgTable(
   'auth_oauth_client',
   {

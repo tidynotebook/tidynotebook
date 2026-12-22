@@ -10,8 +10,7 @@
  * renders with them.
  *
  * Nothing outside this module writes the classes of a button, a clickable
- * row, a field or a keyboard hint. See
- * [decision 0065](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0065-one-recipe-for-a-control-and-one-grid-for-an-icon.md).
+ * row, a field or a keyboard hint.
  */
 import { transitionRaise, transitionSurface } from './motion.ts';
 
@@ -66,7 +65,7 @@ export type IconSize = 'row' | 'toolbar' | 'header' | 'rail' | 'stack';
  * action, such as Delete on a Trash row, before the filled
  * `danger` variant confirms it. The tone is part of the recipe and never a
  * class a caller adds, because two colour utilities on one element are decided
- * by the stylesheet and not by the caller (decision 0065).
+ * by the stylesheet and not by the caller.
  */
 export type ButtonTone = 'danger';
 
@@ -174,17 +173,16 @@ export const disabledButtonSurface: Readonly<
  * appearance to it and every action button of a screen looks the same.
  *
  * `primary` is the one action of a screen. `secondary` is every other button:
- * the card fill, the resting divider as its edge (decision 0063) and one
- * elevation step, so a light palette shows the shadow and a dark palette
- * shows the edge. `ghost` is an icon only action and a Cancel, and it draws
- * nothing until a pointer or the keyboard reaches it. `danger` confirms a
- * destructive action.
+ * the card fill, the resting divider as its edge and one elevation step, so a
+ * light palette shows the shadow and a dark palette shows the edge. `ghost` is
+ * an icon only action and a Cancel, and it draws nothing until a pointer or the
+ * keyboard reaches it. `danger` confirms a destructive action.
  *
- * A filled button reads its hover fill from the palette (decision 0057). The
- * registry moves that fill away from the page background, so the control comes
- * forward on a light palette and on a dark one, and the contrast test holds
- * the label of the fill on it. Nothing scales on press: a control that moves
- * under the pointer moves the target a person is aiming at.
+ * A filled button reads its hover fill from the palette. The registry moves
+ * that fill away from the page background, so the control comes forward on a
+ * light palette and on a dark one, and the contrast test holds the label of the
+ * fill on it. Nothing scales on press: a control that moves under the pointer
+ * moves the target a person is aiming at.
  */
 export function buttonClassName(
   options: {
@@ -303,10 +301,10 @@ export function compactButtonVisualClassName(options: {
  * The appearance of an account avatar, as classes.
  *
  * A monochrome circle of the initial of the account, and the one mark of the
- * product that is not an icon and not a word (record 0064). It is 24 px, one
- * step wider than the 16 px icon beside it, because a letter needs more room
- * than a glyph drawn on the icon grid. `edgeControlClassName` reads that
- * width, so the two facts stay one fact.
+ * product that is not an icon and not a word. It is 24 px, one step wider than
+ * the 16 px icon beside it, because a letter needs more room than a glyph drawn
+ * on the icon grid. `edgeControlClassName` reads that width, so the two facts
+ * stay one fact.
  */
 export function avatarClassName(
   size: 'account' | 'menu' | 'value' = 'account',
@@ -359,7 +357,7 @@ export function edgeControlClassName(options: {
  *
  * A row that can hold more controls than its width, such as the formatting
  * tools of a note, scrolls instead of hiding the rest in a menu, so every
- * control stays one press away and no list covers the text (record 0094).
+ * control stays one press away and no list covers the text.
  *
  * A box that scrolls clips what reaches past it. The first control of the row
  * pulls its box into the gutter so its mark lands on the line of the text
@@ -502,10 +500,10 @@ export function rowClassName(
 /**
  * The appearance of one button of the view bar of the sidebar, as classes.
  *
- * An icon-only button that selects what the sidebar shows (record 0105). It
- * is 44 px under touch and 32 px on a desktop. The view that shows takes the
- * mark of a current row, so the bar and the tree state "where am I" in one
- * way, and a view that does not show is muted until a pointer reaches it.
+ * An icon-only button that selects what the sidebar shows. It is 44 px under
+ * touch and 32 px on a desktop. The view that shows takes the mark of a current
+ * row, so the bar and the tree state "where am I" in one way, and a view that
+ * does not show is muted until a pointer reaches it.
  */
 export function sidebarViewClassName(options: {
   readonly current: boolean;
@@ -521,13 +519,13 @@ export function sidebarViewClassName(options: {
 /**
  * The appearance of a task box, as classes.
  *
- * A task box is a control whose state a person reads from its shape alone
- * (record 0033), so it is one of the five controls that take the component
- * edge (record 0063). The published page draws the native box of a task with
- * a copy of these classes. No test holds the copy to this recipe, so change
- * them together. The editor draws the same box with the same edge from
- * its theme. This is the one place of the web that names the task box edge,
- * so the `stateful-edge` rule reads it here and needs no exception.
+ * A task box is a control whose state a person reads from its shape alone, so
+ * it is one of the five controls that take the component edge. The published
+ * page draws the native box of a task with a copy of these classes. No test
+ * holds the copy to this recipe, so change them together. The editor draws the
+ * same box with the same edge from its theme. This is the one place of the web
+ * that names the task box edge, so the `stateful-edge` rule reads it here and
+ * needs no exception.
  */
 export function taskBoxClassName(completed = false): string {
   const state = completed
@@ -587,11 +585,11 @@ export function taskMarkClassName(): string {
  * The appearance of one tab of a set of views, as classes.
  *
  * A tab chooses which view of one thing a panel shows, such as the changes
- * of a version or its preview in History (record 0166). It reads as a chip:
- * the text of a control at the medium weight, `rounded-md`, the hover fill at
- * rest and the fill of a chosen row when its view shows, so the tab that is
- * open is the one mark of the set and no line is drawn under it. It is 28 px
- * on a desktop and 44 px under touch, like a row.
+ * of a version or its preview in History. It reads as a chip: the text of a
+ * control at the medium weight, `rounded-md`, the hover fill at rest and the
+ * fill of a chosen row when its view shows, so the tab that is open is the one
+ * mark of the set and no line is drawn under it. It is 28 px on a desktop and
+ * 44 px under touch, like a row.
  */
 export function tabClassName(options: { readonly selected: boolean }): string {
   return [
@@ -606,10 +604,9 @@ export function tabClassName(options: { readonly selected: boolean }): string {
  * The appearance of a field inside a row, as classes.
  *
  * A row of the tree turns its name into this field while a person renames
- * it (record 0164). The field takes the height of the text inside the row,
- * so the row keeps its own height and the rows below it do not move. It has
- * the fill of a field and the resting edge, and the focus edge of every
- * field.
+ * it. The field takes the height of the text inside the row, so the row keeps
+ * its own height and the rows below it do not move. It has the fill of a field
+ * and the resting edge, and the focus edge of every field.
  */
 export function inlineFieldClassName(): string {
   return `ui-field h-control px-3 coarse:h-touch-target min-w-0 flex-1 rounded-md border bg-app text-body placeholder:text-body text-strong border-edge-line ${focusOutlineInset}`;
@@ -689,9 +686,9 @@ export type CheckboxClassNames = {
  * reported state come from the platform. Its own appearance is removed and
  * drawn again from the theme, because a native box paints the accent of the
  * operating system. The box carries the component edge, `edge`, which is one
- * of the five controls that decision 0063 reserves it for: a person reads
- * the state of a checkbox from its shape alone. The check mark is the check
- * glyph of the icon set, which follows the box with `peer-checked`.
+ * of the five controls that it is reserved for: a person reads the state of a
+ * checkbox from its shape alone. The check mark is the check glyph of the icon
+ * set, which follows the box with `peer-checked`.
  *
  * `Checkbox` of `controls.tsx` and the find panel of the editor, which builds
  * its own DOM, both read this.
@@ -749,8 +746,7 @@ const menuSurfaceParts = [
  * The surface of a menu, as classes: a raised card of the overlay step.
  *
  * `rounded-lg`, the subtle edge of a raised surface and the card plane, with
- * a small inset for its rows (records 0052 and 0065). A menu of `menu.tsx`
- * reads it.
+ * a small inset for its rows. A menu of `menu.tsx` reads it.
  */
 export function menuSurfaceClassName(roomy = false): string {
   const parts = menuSurfaceParts.map((part) =>
@@ -781,11 +777,10 @@ export const menuSurfaceValues: readonly {
  * The appearance of a field, as classes.
  *
  * A text field, a select and a read only field all read this, so the three
- * copies of one field are one field. The resting edge is the derived divider
- * (decision 0063): a field is identified by its label above it, by its fill
- * and by the ring it takes when it is active, and the component edge on a
- * field read as a cage around every form of the product. Record 0063 states
- * the trade, so nobody reports it as a defect.
+ * copies of one field are one field. The resting edge is the derived divider: a
+ * field is identified by its label above it, by its fill and by the ring it
+ * takes when it is active, and the component edge on a field read as a cage
+ * around every form of the product. This is a choice and not a defect.
  *
  * Keyboard focus adds the focus colour on the edge and a ring at a quarter
  * of its strength.
@@ -878,9 +873,9 @@ export function kbdClassName(): string {
  * A badge states one fact about the row it sits on, for example that a note
  * exists on this device alone. It is not a tone: a fill that a screen mixes
  * from a tone moves with its own label, so the two close on each other and
- * the label loses its minimum (decision 0057). The badge therefore takes the
- * hover surface, which the contrast test holds the muted text to, and it
- * states its meaning in its word.
+ * the label loses its minimum. The badge therefore takes the hover surface,
+ * which the contrast test holds the muted text to, and it states its meaning in
+ * its word.
  */
 export function badgeClassName(): string {
   return 'inline-flex items-center rounded-sm bg-active px-2 text-secondary text-muted';
@@ -929,16 +924,15 @@ export function meterClassNames(
  * A day fills the width of its cell of the sidebar calendar and is 28 px
  * high on a desktop, the height of a row, and 32 px under touch. Seven cells
  * of 44 px do not fit the narrowest sidebar, and the target stays above the
- * 24 px minimum of WCAG 2.5.8 (record 0100). It takes `rounded-md` and the row
- * hover. Every state
- * is a fact a person reads without colour alone (decision 0062 keeps the
- * accent for a link, a focus ring, a caret and a selection):
+ * 24 px minimum of WCAG 2.5.8. It takes `rounded-md` and the row hover. Every
+ * state is a fact a person reads without colour alone (the accent is only for a
+ * link, a focus ring, a caret and a selection):
  *
  * - `selected` is the day the keyboard stands on and the calendar opens. It
  *   takes the fill of a chosen row.
- * - `today` takes the resting edge of a control (decision 0063) and the
- *   title weight, so it reads beside a selected day and on its own. Every
- *   other day keeps a transparent edge of the same width, so no day moves.
+ * - `today` takes the resting edge of a control and the title weight, so it
+ *   reads beside a selected day and on its own. Every other day keeps a
+ *   transparent edge of the same width, so no day moves.
  * - `inMonth` false is a day of the month before or after, in muted text.
  *
  * The mark of a day that holds a note is `calendarNoteMarkClassName`.

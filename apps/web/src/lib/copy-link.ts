@@ -1,12 +1,12 @@
 /**
- * Copy link, from the menu of a note row (record 0164).
+ * Copy link, from the menu of a note row.
  *
  * The address of a note is the address of its screen in this application, so
  * a person can paste it into a message to themself or open it on another
  * device that signs in to the same account. The workspace stays in the
- * address, so the note keeps a stable link (record 0049). It is not a
- * published link: it opens nothing for a person without an account, and
- * Publish is the action for that (record 0030).
+ * address, so the note keeps a stable link. It is not a published link: it
+ * opens nothing for a person without an account, and Publish is the action for
+ * that.
  *
  * This module is pure. The caller passes the origin of the page and the
  * clipboard writer, so a unit test holds both results.

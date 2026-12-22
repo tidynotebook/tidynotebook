@@ -20,9 +20,8 @@ properties:
       - $ref: './SettingSource.yaml'
     readOnly: true
     description: >-
-      Where the registration policy comes from (record 0206). With
-      environment, the server environment names it and the application
-      cannot change it.
+      Where the registration policy comes from. With environment, the server
+      environment names it and the application cannot change it.
   mailConfigured:
     type: boolean
     readOnly: true

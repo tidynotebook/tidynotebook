@@ -3,8 +3,8 @@ get:
   summary: Find one account by its sign-in address.
   description: >-
     A service of the operator finds an account by its address and reads its
-    controls with their revision and its usage (record 0190). The answer
-    holds no note, no workspace and no published link.
+    controls with their revision and its usage. The answer holds no note, no
+    workspace and no published link.
   tags:
     - operator
   security:

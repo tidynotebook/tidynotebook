@@ -1,4 +1,4 @@
-/** The live rooms and the notice stream of this process (record 0129). */
+/** The live rooms and the notice stream of this process. */
 import { openSyncListener } from '@tidynotebook/storage-server';
 import {
   accountNeedsConsent,

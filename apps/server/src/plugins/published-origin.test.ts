@@ -74,8 +74,8 @@ await test('the published origin serves a stylesheet and a font, and no shell or
 });
 
 await test('the published origin serves the diagram script and frame, and no other script', () => {
-  // Record 0158. A note that holds a diagram loads one script of the build
-  // and the frame document that it puts on the page.
+  // A note that holds a diagram loads one script of the build and the frame
+  // document that it puts on the page.
   const decide = (url: string, method = 'GET') =>
     publishedOriginDecision('published', published, {
       operationId: undefined,

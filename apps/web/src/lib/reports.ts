@@ -1,5 +1,5 @@
 /**
- * What the Reports section of the accounts page says (records 0119, 0123).
+ * What the Reports section of the accounts page says.
  *
  * A reader reports a published link with a reason of a fixed list and an
  * optional note. An administrator reads the reason, the time and the state of

@@ -4,7 +4,7 @@
  * An action carries the same icon wherever a person meets it: on a sidebar
  * row, on a menu row and on a row of the command palette. That is one fact,
  * so it is written once here and read everywhere, and a new surface for an
- * action cannot draw a second mark for it (decision 0065).
+ * action cannot draw a second mark for it.
  *
  * `lib/palette-items.ts` names the glyphs, because a palette action is data
  * and a name is not JSX. This module turns one name into the element, and the

@@ -1,5 +1,5 @@
 /**
- * Checks of the one plain text rule of Markdown (records 0162 and 0167).
+ * Checks of the one plain text rule of Markdown.
  *
  * Search indexes this text and quotes it on the server and on the device, so
  * each case proves what a reader sees: the words stay, the marks and the
@@ -131,7 +131,7 @@ await test('HTML tags, front matter and a footnote mark go, and text stays', () 
 });
 
 await test('an HTML block keeps the words that a reader sees in it', () => {
-  // Record 0157 shows `<details>` and `<summary>` to the reader, and the text
+  // The page shows `<details>` and `<summary>` to the reader, and the text
   // dropped every HTML block, so search never found its words.
   assert.equal(
     readableText(
@@ -146,10 +146,10 @@ await test('an HTML block keeps the words that a reader sees in it', () => {
 });
 
 await test('a neutral tag reads as the author typed it, as the renderer shows it', async () => {
-  // Record 0160. The renderer writes a tag of `neutralAuthorTags` as text,
-  // so the reader sees the tag and every word after it. The text path parsed
-  // the same tag as a tag: a script left with its words, and an unclosed
-  // `<textarea>` or `<script>` hid the rest of its block from search.
+  // The renderer writes a tag of `neutralAuthorTags` as text, so the reader
+  // sees the tag and every word after it. The text path parsed the same tag as
+  // a tag: a script left with its words, and an unclosed `<textarea>` or
+  // `<script>` hid the rest of its block from search.
   const cases: ReadonlyArray<[string, string]> = [
     [
       'Before\n\n<script>var shown = 1;</script>\n\nAfter',

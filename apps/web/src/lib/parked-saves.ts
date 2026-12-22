@@ -43,15 +43,15 @@ const codeSentences: Readonly<Record<string, string>> = {
   forbidden: 'The server does not allow a save of this note.',
   unrenderable_note:
     'The note has too much Markdown to show formatted. Divide a long paragraph or table, or make the note smaller.',
-  // Kept by the upgrade from an earlier version of the app (record 0088).
+  // Kept by the upgrade from an earlier version of the app.
   unplaced_work:
     'An earlier version of the app kept this text. The note changed after that, so the text does not fit it.',
 };
 
 /**
- * One sentence for each limit of the grammar that refuses a note (record
- * 0182), in the words of the answer to the commit of that note, so a cause
- * reads the same on every surface.
+ * One sentence for each limit of the grammar that refuses a note, in the words
+ * of the answer to the commit of that note, so a cause reads the same on every
+ * surface.
  */
 const noteRefusalSentences: Readonly<Record<NoteRefusal, string>> = {
   note_too_large:

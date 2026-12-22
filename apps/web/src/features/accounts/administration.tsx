@@ -29,16 +29,13 @@ import {
 } from '@tidynotebook/ui';
 
 /**
- * The accounts page of an administrator (records 0108 to 0112).
+ * The accounts page of an administrator.
  *
  * One page holds the facts an administrator manages: who can make an account,
- * the mail server and the legal documents (record 0148), the reports of
- * published links (record 0119), the invitations that wait, and the accounts. A report row opens its link as any reader does, and
- * never names a note or a workspace. The one primary
- * action is Invite a person. Each account row holds one menu of the changes
- * that apply to it, and the menu hides a change that would fail, such as the
- * demotion of the last administrator (record 0110). The server refuses the
- * same change, so the menu is a courtesy and not the guarantee.
+ * the mail server and the legal documents, the reports of published links, the invitations that wait, and the accounts. A report
+ * row opens its link as any reader does, and never names a note or a workspace. The one primary action is Invite a person. Each
+ * account row holds one menu of the changes that apply to it, and the menu hides a change that would fail, such as the demotion
+ * of the last administrator. The server refuses the same change, so the menu is a courtesy and not the guarantee.
  *
  * An invitation link appears once, in the dialog that made it, when the
  * installation has no mail transport. No list row holds a link, so a read of
@@ -282,8 +279,8 @@ function AccountsPage({
   };
 
   /**
-   * Changes who can make an account (record 0114). A refused open policy
-   * names each part that the installation lacks.
+   * Changes who can make an account. A refused open policy names each part that
+   * the installation lacks.
    */
   const changePolicy = (policy: 'invitation' | 'open'): void => {
     if (busy) return;
@@ -964,8 +961,7 @@ function InviteDialog({
 }
 
 /**
- * The dialog that changes the limits and the access of one account (record
- * 0189).
+ * The dialog that changes the limits and the access of one account.
  *
  * The form states each value as a person types it, and `lib/account-controls`
  * turns it into the change, with the revision that the page read. A change

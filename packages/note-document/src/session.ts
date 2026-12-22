@@ -1,5 +1,5 @@
 /**
- * The live document of one open note (record 0082).
+ * The live document of one open note.
  *
  * The editor needs a document that lives while the note is open, so a byte
  * API alone is not enough. A session is opaque: it hands out bytes and text,

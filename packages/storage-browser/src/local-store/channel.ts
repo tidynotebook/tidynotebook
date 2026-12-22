@@ -46,8 +46,8 @@ export function localChangeOf(value: unknown): LocalChange | null {
   const known = changeKinds.find((entry) => entry === kind);
   if (known === undefined) return null;
   // A `document` change names the working copy that wrote it, so the editor
-  // of that working copy skips its own work (record 0175). A mark of another
-  // shape is dropped and the change stays, because the work still joins.
+  // of that working copy skips its own work. A mark of another shape is dropped
+  // and the change stays, because the work still joins.
   const writer: unknown = record['writer'];
   return known === 'document' && typeof writer === 'string' && writer !== ''
     ? { accountId, workspaceId, fileId, kind: known, writer }

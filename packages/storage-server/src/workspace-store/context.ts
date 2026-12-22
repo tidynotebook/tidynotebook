@@ -20,7 +20,7 @@ export type RepositoryContext = {
   /**
    * The document service of this deployment. Storage authors text in two
    * places, the link rewrite after a move and the migration, and both edit the
-   * document of the note through this port (records 0081, 0084).
+   * document of the note through this port.
    */
   readonly documents: DocumentService;
   /** The role of the actor that the opening of the transaction read. */

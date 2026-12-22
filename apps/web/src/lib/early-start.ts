@@ -1,5 +1,5 @@
 /**
- * The modules of a route that the first address starts at once (record 0177).
+ * The modules of a route that the first address starts at once.
  *
  * A lazy screen starts its module only when it renders, and it renders after
  * the session check and after the screen above it. The first address starts

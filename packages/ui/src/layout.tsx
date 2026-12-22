@@ -27,11 +27,7 @@ import { SettingsRowActions } from './settings-layout.tsx';
  * on the raised plane above it with the first elevation step, the subtle edge
  * and the card fill, so a light palette shows the shadow and a dark palette
  * shows the edge. An `EmptyState` is not a surface at all: it is an icon, a
- * title, one sentence and one action on the page, with no box around it. See
- * [decision 0052](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0052-three-planes-and-one-elevation-scale.md),
- * [decision 0063](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0063-the-resting-edge-of-a-control-is-the-divider.md)
- * and
- * [decision 0065](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0065-one-recipe-for-a-control-and-one-grid-for-an-icon.md).
+ * title, one sentence and one action on the page, with no box around it.
  */
 import {
   createElement,
@@ -82,7 +78,7 @@ export function PageRegion({
 }
 
 /**
- * Gives every `PageHeader` below it one back control (record 0138).
+ * Gives every `PageHeader` below it one back control.
  *
  * The control decides for itself where it goes and whether it draws, so one
  * element serves every page of the frame.
@@ -97,11 +93,11 @@ export const PageBackProvider = PageBackContext.Provider;
  * the small width the title takes a full line and the action wraps under
  * it, because a title squeezed next to a button is unreadable.
  *
- * The one back control of the page stands before the title on the title line
- * (record 0138). The frame of the application provides it with
- * `PageBackProvider`, because the address it goes to is a fact of the router
- * and not of this package, and every header inside the frame takes it, so no
- * page can leave it out or draw one of its own.
+ * The one back control of the page stands before the title on the title line.
+ * The frame of the application provides it with `PageBackProvider`, because the
+ * address it goes to is a fact of the router and not of this package, and every
+ * header inside the frame takes it, so no page can leave it out or draw one of
+ * its own.
  */
 export function PageHeader({
   title,

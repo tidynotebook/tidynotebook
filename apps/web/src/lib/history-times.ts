@@ -5,8 +5,8 @@
  * minute all read "Saved just now" and a person could not tell two of them
  * apart (issue 254). The versions now group by the day of the device, and
  * each row names its time of day. A row shows the seconds when another row of
- * its day falls in the same minute (record 0166). An ordinal identifies each
- * version when multiple rows still have the same time.
+ * its day falls in the same minute. An ordinal identifies each version when
+ * multiple rows still have the same time.
  *
  * The time is the clock of the device in its own words, which is not a raw
  * timestamp. The functions are pure and take the instant of now, the locale

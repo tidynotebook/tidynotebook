@@ -1,10 +1,10 @@
 /**
  * The byte operations of one note document.
  *
- * A note holds one Yjs document with one text root (record 0081). Every value
- * that leaves this module is a byte array or plain text, so no caller holds a
- * Yjs type (record 0082). Each operation loads a fresh document from bytes,
- * so a refused update can never change the bytes that the caller holds.
+ * A note holds one Yjs document with one text root. Every value that leaves
+ * this module is a byte array or plain text, so no caller holds a Yjs type.
+ * Each operation loads a fresh document from bytes, so a refused update can
+ * never change the bytes that the caller holds.
  *
  * `applyDocumentUpdate` is the one door for foreign work. A successful Yjs
  * apply is not proof of a valid update: Yjs keeps work whose dependencies
@@ -61,9 +61,9 @@ function encodeDocument(doc: Y.Doc): Uint8Array {
 /**
  * Starts a document that holds one text.
  *
- * Record 0084: the server starts every existing note once, and a device
- * starts only a note that it creates. The document takes a fresh client
- * identity, and no caller names one.
+ * The server starts every existing note once, and a device starts only a note
+ * that it creates. The document takes a fresh client identity, and no caller
+ * names one.
  */
 export function startDocument(text: string): Uint8Array {
   const doc = new Y.Doc();
@@ -90,7 +90,7 @@ export function documentStateVector(document: Uint8Array): Uint8Array {
  * The work of a document that a peer with one state vector lacks.
  *
  * A state vector serves this delta and nothing else. It does not track
- * deletions, so it never decides whether work is unseen (record 0081).
+ * deletions, so it never decides whether work is unseen.
  */
 export function encodeDocumentDelta(
   document: Uint8Array,
@@ -103,9 +103,9 @@ export function encodeDocumentDelta(
  * The state vector that names the work of both, clock by clock.
  *
  * A device advances the state it believes the server has only by the work
- * that the server accepted (record 0085). Reading the whole vector of the
- * merged document would name the unsent work of this device as well, and the
- * next save would then send nothing.
+ * that the server accepted. Reading the whole vector of the merged document
+ * would name the unsent work of this device as well, and the next save would
+ * then send nothing.
  */
 export function mergeStateVectors(
   one: Uint8Array,
@@ -149,9 +149,9 @@ export function advanceCoverage(
  *
  * A draft records the vector of the document that it saw. The open of a note
  * takes the text of its document when that document covers the vector, so a
- * draft that lags its document never becomes work (records 0133, 0175). A
- * state vector does not track deletions, so the caller trusts the answer only
- * for a draft whose document took every local write.
+ * draft that lags its document never becomes work. A state vector does not
+ * track deletions, so the caller trusts the answer only for a draft whose
+ * document took every local write.
  */
 export function stateVectorCovers(
   holder: Uint8Array,
@@ -250,8 +250,7 @@ export function applyDocumentUpdate(
       return { ok: false, refusal: 'unsupported-structure' };
     // A lone surrogate becomes U+FFFD when the text is encoded as UTF-8, so
     // the stored bytes would differ from the text that the document holds.
-    // The document is the one door to the text (record 0081), so the door
-    // refuses it.
+    // The document is the one door to the text, so the door refuses it.
     const text = doc.getText(noteTextRoot).toJSON();
     if (!text.isWellFormed()) return { ok: false, refusal: 'not-well-formed' };
     const next = encodeDocument(doc);
@@ -266,11 +265,10 @@ export function applyDocumentUpdate(
 /**
  * Compacts a document or a run of stored updates into one document.
  *
- * Record 0084: compaction merges updates and lets Yjs collect the content of
- * deleted text, and it keeps every character identity and the epoch. An
- * offline update made against an older state therefore still applies. It is
- * never a new document started from the current text, so it cannot promise a
- * fixed size.
+ * Compaction merges updates and lets Yjs collect the content of deleted text,
+ * and it keeps every character identity and the epoch. An offline update made
+ * against an older state therefore still applies. It is never a new document
+ * started from the current text, so it cannot promise a fixed size.
  */
 export function compactDocument(updates: readonly Uint8Array[]): Uint8Array {
   const doc = new Y.Doc();
@@ -287,8 +285,7 @@ export function compactDocument(updates: readonly Uint8Array[]): Uint8Array {
  * The workspace authors text in three places: a restore from History or
  * Trash, an import, and the link rewrites that follow a move. Each of them
  * edits the document rather than starting a new one, so every character that
- * stays keeps its identity and a device that holds older work still merges
- * (record 0081).
+ * stays keeps its identity and a device that holds older work still merges.
  */
 export function replaceDocumentText(
   document: Uint8Array,

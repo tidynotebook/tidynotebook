@@ -1,5 +1,5 @@
 /**
- * Handlers of the operator API (record 0190).
+ * Handlers of the operator API.
  *
  * A service of the operator reaches these operations with the operator token
  * and no session. The identity hook has checked the token before a handler

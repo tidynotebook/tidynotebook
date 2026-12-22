@@ -26,7 +26,7 @@ const sentences: Readonly<Record<string, string>> = {
     'Your inbox already has an account with a different address, for example with other dots or a + tag. Sign in with that address and its password.',
   address_unverified:
     'Open the link in the message that went to this address to finish your account. To get a new link, sign up again.',
-  // Record 0193: each holds until the next month in UTC.
+  // Each holds until the next month in UTC.
   download_limit:
     'The download limit of this month is used. Downloads start again next month. You can still write and save notes.',
   storage_busy:
@@ -96,10 +96,10 @@ const sentences: Readonly<Record<string, string>> = {
 };
 
 /**
- * The sentence of each limit of the month that refused a request (record
- * 0193). An attachment answers `download_limit` past the download limit of
- * the person and past the read cap of the server, and the problem names
- * which, so one cause has one message.
+ * The sentence of each limit of the month that refused a request. An attachment
+ * answers `download_limit` past the download limit of the person and past the
+ * read cap of the server, and the problem names which, so one cause has one
+ * message.
  */
 const limitSentences: Readonly<Record<string, string>> = {
   downloads: sentences['download_limit'] ?? '',

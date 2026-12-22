@@ -9,8 +9,8 @@ import { client } from './client.gen.ts';
 const segment = (value: string): string => encodeURIComponent(value);
 
 /**
- * The address of `exportWorkspace`, which a browser reads itself (record
- * 0178), from the base URL of the client.
+ * The address of `exportWorkspace`, which a browser reads itself, from the base
+ * URL of the client.
  */
 export function exportWorkspaceAddress(path: { readonly workspaceId: string }, query?: { readonly "part"?: string }): string {
   const params = new URLSearchParams();

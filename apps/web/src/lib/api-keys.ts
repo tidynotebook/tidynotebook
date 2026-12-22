@@ -1,4 +1,4 @@
-/** The key facts a person needs, with no identifier or stored secret (0208). */
+/** The key facts a person needs, with no identifier or stored secret. */
 import type { ApiKey } from '@tidynotebook/api-client';
 import { relativeTime } from './relative-time.ts';
 

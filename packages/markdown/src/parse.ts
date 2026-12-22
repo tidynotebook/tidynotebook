@@ -21,11 +21,10 @@
  *   `./math-syntax.ts`, which the live preview parser reads as well, so both
  *   engines open math at the same place. remark-math gives `$$...$$` only, so
  *   `./math-parens.ts` adds the `\(...\)` pair and `./math-dollar.ts` the
- *   one dollar of the rule of Pandoc (record 0171).
+ *   one dollar of the rule of Pandoc.
  * - Every entry point is bounded. The size, nesting, mark and table checks in
  *   `./limits.ts` run before the parser sees the text, and the depth of the
- *   tree and of the HTML that the author wrote is checked after (record
- *   0182).
+ *   tree and of the HTML that the author wrote is checked after.
  *
  * Parsing does not change the source. A JavaScript string is immutable, and
  * this module keeps only offsets into it, so `source.slice(from, to)` of any
@@ -76,7 +75,7 @@ export function createMarkdownProcessor() {
       // it and one grammar answers both surfaces.
       .use(remarkGfm, { singleTilde: false })
       // The literal links of GFM, found one text at a time, so a paragraph of
-      // many texts costs its size and not its square (record 0185).
+      // many texts costs its size and not its square.
       .use(remarkLinearLiteralLinks)
       .use(remarkMath, { singleDollarTextMath })
       .use(remarkTextConstructs)
@@ -202,7 +201,7 @@ export function parseBlocks(source: string): Root {
 }
 
 /**
- * Checks every limit that holds before the parse of a note (record 0182).
+ * Checks every limit that holds before the parse of a note.
  *
  * The reading of the lines decides the size, the nesting of a line prefix,
  * the table cells, and, for most notes, the marks of each block. When a part

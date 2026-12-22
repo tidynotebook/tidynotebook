@@ -1,5 +1,5 @@
 /**
- * The screen of a start that failed before the first render (record 0161).
+ * The screen of a start that failed before the first render.
  *
  * A route boundary holds a failure once React runs. A start can fail before
  * that: a module of the entry that does not arrive, or an error while the

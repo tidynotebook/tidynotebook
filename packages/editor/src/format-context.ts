@@ -1,9 +1,9 @@
 /**
- * Where the caret of a state stands, for the formatting row (record 0094).
+ * Where the caret of a state stands, for the formatting row.
  *
  * The row, the palette and the menu of a table handle read one context to
- * decide which action applies: the table of the caret (record 0095) and the
- * places that the list item of the caret can move to (record 0106).
+ * decide which action applies: the table of the caret and the places that the
+ * list item of the caret can move to.
  */
 import type { EditorState } from '@codemirror/state';
 import {

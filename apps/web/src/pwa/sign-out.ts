@@ -76,8 +76,8 @@ export async function signOut(
  * The session is revoked first. No account is signed in after that, so the
  * private data of every account of this origin that holds no work leaves the
  * device, and a partition with a queued save, kept text or unsaved draft text
- * stays for the next sign-in (record 0113). A reset that fails leaves the data
- * for the next sign-in to delete, and the sign-out itself still counts.
+ * stays for the next sign-in. A reset that fails leaves the data for the next
+ * sign-in to delete, and the sign-out itself still counts.
  */
 export async function signOutKeepingWork(
   store: LocalStore | null,

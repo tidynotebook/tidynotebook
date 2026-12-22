@@ -18,8 +18,8 @@
  *   steps over a widget instead of walking into hidden text.
  * - A click inside a widget puts the cursor at the start of its source. A
  *   picture is the one exception: when the host can show it, the picture is
- *   a button that asks the host to open it (record 0145), and a click beside
- *   it still opens the source.
+ *   a button that asks the host to open it, and a click beside it still opens
+ *   the source.
  * - `updateDOM` re-renders when the source or a resolver changed, so a same
  *   length edit never leaves a stale preview on screen.
  *
@@ -181,8 +181,8 @@ export type RichWidgetResolvers = {
   readonly onOpenSource?: ((widget: RichWidget) => void) | undefined;
   /**
    * Opens one picture at its own size, for example in a viewer dialog of the
-   * application (record 0145). When it is absent, a picture is no control and
-   * a click on it opens its source like a click on any widget.
+   * application. When it is absent, a picture is no control and a click on it
+   * opens its source like a click on any widget.
    */
   readonly onOpenImage?: ((image: ImageOpenRequest) => void) | undefined;
 };
@@ -209,7 +209,7 @@ export const imageOpenClassName = 'cm-np-widget-image-open';
  *
  * The words take the place of the picture and nothing else. A picture that the
  * host can open keeps its button around the words, because Copy link and Open
- * original need the address alone (record 0145).
+ * original need the address alone.
  */
 export function failedImageView(view: {
   readonly alt: string;
@@ -450,8 +450,7 @@ function scanRegions(
       }
       if (name === 'HardBreak') {
         // The marker hides with the rest of the source of its paragraph, and
-        // never its line break, which is what the marker asks for (decision
-        // 0107).
+        // never its line break, which is what the marker asks for.
         const paragraph = paragraphs[paragraphs.length - 1];
         if (paragraph !== undefined)
           hide(
@@ -621,9 +620,8 @@ export function widgetView(
       resolvers.onOpenImage === undefined
         ? null
         : imageOpenLabel(widget.content);
-    // A picture on another host keeps its address and loads by itself
-    // (decision 0067). A picture of this workspace waits for the bytes that
-    // the resolver holds.
+    // A picture on another host keeps its address and loads by itself. A
+    // picture of this workspace waits for the bytes that the resolver holds.
     if (attachmentIdOf(widget.destination) === null)
       return {
         kind: 'image',

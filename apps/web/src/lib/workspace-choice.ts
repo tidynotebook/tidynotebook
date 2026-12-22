@@ -1,10 +1,9 @@
 /**
  * Which workspace the application opens, and what it remembers.
  *
- * A person chooses the workspace (record 0049), and that choice belongs to the
- * device, like the sidebar width of record 0035. The account is not asked,
- * because one device reading work notes and another reading personal notes is
- * a normal thing to want.
+ * A person chooses the workspace, and that choice belongs to the device, like
+ * the sidebar width. The account is not asked, because one device reading work
+ * notes and another reading personal notes is a normal thing to want.
  *
  * Everything here is a pure function of the answer of `listWorkspaces` and one
  * stored value, so the rules are tested without a browser.
@@ -33,8 +32,8 @@ export function workspaceListKey(accountId: string): string {
  * then the first one the server named. A stored identifier that the list no
  * longer holds falls through, because a workspace the person deleted on
  * another device must not leave this one with nowhere to go. An empty list
- * answers `null`, which is a state the product refuses to reach (record 0051)
- * and which the caller still has to report rather than assume away.
+ * answers `null`, which is a state the product refuses to reach and which the
+ * caller still has to report rather than assume away.
  */
 export function chooseWorkspace(
   workspaces: readonly Workspace[],
@@ -86,12 +85,12 @@ export function workspaceAfterRemoval(
 /**
  * The address that opens a path of no workspace inside the chosen one.
  *
- * Every page a signed in person opens is a page of the workspace frame
- * (record 0091). The root address, a link from before that record such as
- * `/settings`, and an address nobody knows each name no workspace, so each
- * opens the same path under the chosen workspace. The frame then shows the
- * page, or Page not found inside the frame, and the person still reads the
- * address they opened. The search and the hash stay with it.
+ * Every page a signed in person opens is a page of the workspace frame. The
+ * root address, a link from before that record such as `/settings`, and an
+ * address nobody knows each name no workspace, so each opens the same path
+ * under the chosen workspace. The frame then shows the page, or Page not found
+ * inside the frame, and the person still reads the address they opened. The
+ * search and the hash stay with it.
  */
 export function addressInWorkspace(
   workspaceId: string,
@@ -178,7 +177,7 @@ function parseWorkspace(value: unknown): Workspace | null {
  * A device that opens offline still shows the switcher and still reaches the
  * notes it holds, so the list is cached beside the choice. Anything that does
  * not parse answers an empty list, which the caller reports as a failed read
- * rather than as an account with no workspace (record 0038).
+ * rather than as an account with no workspace.
  */
 export function parseCachedWorkspaces(
   source: string | null,

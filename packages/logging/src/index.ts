@@ -179,9 +179,9 @@ export type LogEventFields = {
     readonly maxDispatchLagSeconds: number;
   };
   /**
-   * One sync notice stream opened or closed, or one upgrade was refused
-   * (record 0129). The record names the reason only: no account, no session,
-   * no workspace and no frame.
+   * One sync notice stream opened or closed, or one upgrade was refused. The
+   * record names the reason only: no account, no session, no workspace and no
+   * frame.
    */
   readonly 'notices.opened': Record<string, never>;
   readonly 'notices.closed': { readonly reason: string };
@@ -192,9 +192,9 @@ export type LogEventFields = {
   /**
    * One refusal of the reader path of a published link.
    *
-   * The cause reaches the operator and reaches no answer, which is the rule of
-   * decision 0030. The record names no link, no note and no account, so a log
-   * of it discloses nothing that the refusal itself hides.
+   * The cause reaches the operator and reaches no answer. The record names no
+   * link, no note and no account, so a log of it discloses nothing that the
+   * refusal itself hides.
    */
   readonly 'published.refused': {
     readonly cause: string;
@@ -204,7 +204,7 @@ export type LogEventFields = {
   readonly 'auth.warning': { readonly source: 'better-auth' };
   /**
    * The breach service did not answer, so a new password was accepted
-   * without the check (record 0116). The record names no password.
+   * without the check. The record names no password.
    */
   readonly 'auth.breach_check_unavailable': Record<string, never>;
   readonly 'auth.failed': { readonly source: 'better-auth' };
@@ -222,10 +222,10 @@ export type LogEventFields = {
   /** The switches cannot be read, so the last known ones stay. */
   readonly 'feature.read_failed': Record<string, never>;
   /**
-   * A mail budget was used up, so the server did not send one message
-   * (records 0121 and 0141). `address` is the hourly budget of one address
-   * and `signup_day` is the daily sign-up budget of a hosted installation.
-   * The record never names the address.
+   * A mail budget was used up, so the server did not send one message.
+   * `address` is the hourly budget of one address and `signup_day` is the daily
+   * sign-up budget of a hosted installation. The record never names the
+   * address.
    */
   readonly 'mail.budget_exhausted': {
     readonly scope: 'address' | 'signup_day';
@@ -264,9 +264,9 @@ export type LogEventFields = {
   readonly 'web.problem': { readonly problemCode: string };
   readonly 'web.notices_unavailable': Record<string, never>;
   /**
-   * A route boundary of the web application held a render failure
-   * (record 0161). The record names the boundary and the name of the error
-   * only: the message of an error can hold the text of a note.
+   * A route boundary of the web application held a render failure. The record
+   * names the boundary and the name of the error only: the message of an error
+   * can hold the text of a note.
    */
   readonly 'web.render_failed': {
     readonly scope: 'application' | 'page';

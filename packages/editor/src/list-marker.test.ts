@@ -1,5 +1,5 @@
 /**
- * The caret rule of the drawn list markers (record 0132).
+ * The caret rule of the drawn list markers.
  *
  * Each case builds a state with the note language and the caret filter, moves
  * the caret the way a key or a tap does, and reads where it rests.
@@ -84,7 +84,7 @@ await test('Shift and Home on a list line stop at the start of the text', () => 
   // pasted over the selection made a link that held the marker.
   const task = 'a\n- [ ] one\n';
   assert.equal(homeTarget(stateOf(task, 11), 11, true, 2), 8);
-  // A second press selects the marker as text (record 0132).
+  // A second press selects the marker as text.
   assert.equal(homeTarget(stateOf(task, 8), 8, true, 2), 2);
   const bullet = '- one\n';
   assert.equal(homeTarget(stateOf(bullet, 5), 5, true, 0), 2);
@@ -150,7 +150,7 @@ await test('a nested task, a quoted bullet and a line of two markers', () => {
   assert.equal(moved('- - x\n', 5, 2, 'select.pointer'), 4);
 });
 
-await test('an ordered item keeps its caret places (record 0092)', () => {
+await test('an ordered item keeps its caret places', () => {
   assert.equal(moved('1. one\n', 6, 0, 'select.pointer'), 0);
   assert.equal(moved('1. one\n', 6, 1), 1);
   // A task in an ordered list is still a box.

@@ -1,5 +1,5 @@
 /**
- * The cleanup of what nobody finished (record 0192).
+ * The cleanup of what nobody finished.
  *
  * An upload stages its bytes for a finalize that may never come, and an
  * import may never send its last part. Each one waits under `stagingPrefix`,

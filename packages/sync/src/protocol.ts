@@ -1,10 +1,10 @@
 /**
  * Whether this client and one server speak the same sync protocol.
  *
- * Record 0086 puts a capability read before every push and every pull. A
- * cached client cannot learn a new error handler from a new server, so the
- * client asks first and sends nothing that the server does not serve. This
- * module holds the rule over the answer and holds no effect.
+ * A capability read goes before every push and every pull. A cached client
+ * cannot learn a new error handler from a new server, so the client asks first
+ * and sends nothing that the server does not serve. This module holds the rule
+ * over the answer and holds no effect.
  *
  * A server from before the capability operation answers its unknown API path
  * with 404 and `route_not_found`. That answer, and only that answer, names a

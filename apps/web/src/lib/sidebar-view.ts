@@ -1,5 +1,5 @@
 /**
- * Which view the sidebar shows (record 0105).
+ * Which view the sidebar shows.
  *
  * The sidebar shows one view at a time, and the bar at its left edge holds
  * one button for each view. The view is a choice of this person on this

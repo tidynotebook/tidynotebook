@@ -16,9 +16,9 @@ import { productName } from '@tidynotebook/core';
 import { useLegalDocuments } from './use-legal-documents.ts';
 /**
  * The frame of a screen before a session: the wordmark over one raised panel
- * on the chrome plane (decisions 0062 and 0064). Sign in, first-run setup,
- * the acceptance of an invitation and the reset of a password use it. The
- * public footer sits outside the panel and uses the installation legal URLs.
+ * on the chrome plane. Sign in, first-run setup, the acceptance of an
+ * invitation and the reset of a password use it. The public footer sits outside
+ * the panel and uses the installation legal URLs.
  */
 export function AuthFrame({
   documents: suppliedDocuments,

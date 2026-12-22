@@ -11,7 +11,7 @@ import {
 } from '@tidynotebook/ui';
 
 /**
- * The pages of a password reset (record 0141).
+ * The pages of a password reset.
  *
  * The first page asks for the address and then says to open the link in the
  * message. It says the same for every address, because the server answers
@@ -228,7 +228,7 @@ export function ResetPasswordPage(): ReactNode {
             // so sign in shows its form and does not send the person to the
             // notes of a session that ended. A read here, before the person
             // leaves, would remount this page and lose its answer, because a
-            // change of account rebuilds the whole tree (record 0113).
+            // change of account rebuilds the whole tree.
             session.refresh();
           }}
         >

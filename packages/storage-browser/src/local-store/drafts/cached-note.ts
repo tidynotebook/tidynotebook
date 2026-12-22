@@ -334,7 +334,7 @@ export async function readCachedNote(
   // follows only after a pause. A note that no draft leads therefore
   // reads as the text of its document, which can hold keys that no draft
   // and no version holds yet. The text of the head would undo them as
-  // new work of the open (record 0175).
+  // new work of the open.
   const withHead = (note: CachedText | null): LocalCachedNote | null => {
     return note === null || note.deleted || document === null
       ? withDocument(note)

@@ -23,8 +23,8 @@ export type BuiltScript = {
  */
 export const deferredLibraries = [
   { name: 'KaTeX', marker: 'KaTeX parse error' },
-  // The editor engine loads with the note, never with the frame (record
-  // 0177). The class names a node of the view of CodeMirror.
+  // The editor engine loads with the note, never with the frame. The class
+  // names a node of the view of CodeMirror.
   { name: 'CodeMirror', marker: 'cm-scroller' },
   // The HTML reader under the Markdown renderer and the device search.
   { name: 'parse5', marker: 'abandoned-head-element-child' },
@@ -142,7 +142,7 @@ async function screenChunk(
 /**
  * The scripts of the first screen: the first route, the lazy chunks of the
  * frame and All notes, and every chunk that those import statically. A cold
- * start loads all of them before the list states its count (record 0177).
+ * start loads all of them before the list states its count.
  */
 export async function firstScreenScripts(
   dist: string,

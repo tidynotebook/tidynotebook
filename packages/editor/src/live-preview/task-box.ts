@@ -29,16 +29,16 @@ function taskCheckMark(): SVGElement {
  * The widget uses its current document position so it can keep its input
  * when edits move the task or change its state.
  *
- * The box is a drawn control (record 0033): the native box paints the accent
- * of the operating system and nothing in the palette reaches it, so the
- * appearance is removed and `editor-theme.ts` draws the box and its mark from
- * the theme. The input itself stays, so the role, the state, the tab order
- * and the read only state all come from the platform.
+ * The box is a drawn control: the native box paints the accent of the operating
+ * system and nothing in the palette reaches it, so the appearance is removed
+ * and `editor-theme.ts` draws the box and its mark from the theme. The input
+ * itself stays, so the role, the state, the tab order and the read only state
+ * all come from the platform.
  *
- * The box owns its events (record 0132). The editor ignores every event
- * inside it, so a press never starts a selection or moves the caret. The
- * toggle runs on the native input's change event, or on a click in the
- * larger hit area around it. A touch that becomes a scroll does neither.
+ * The box owns its events. The editor ignores every event inside it, so a press
+ * never starts a selection or moves the caret. The toggle runs on the native
+ * input's change event, or on a click in the larger hit area around it. A touch
+ * that becomes a scroll does neither.
  */
 export class TaskCheckboxWidget extends WidgetType {
   readonly checked: boolean;

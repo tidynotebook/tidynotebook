@@ -6,7 +6,7 @@ import {
   PageHeader,
 } from '@tidynotebook/ui';
 /**
- * The screen of a route boundary (record 0161).
+ * The screen of a route boundary.
  *
  * The router renders it in place of a page whose render failed. The page
  * boundary draws it in the outlet of the workspace frame, so the sidebar and

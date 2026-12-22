@@ -5,8 +5,8 @@
  * keeps the check of the old section: when saves of this workspace have not
  * reached the server, a confirmation offers to keep them on this device for
  * the next sign-in or to remove them. A count that this device cannot read is
- * not a count of zero (record 0038), so that case asks too and offers only
- * the action that keeps the work. The confirmation loads only when needed.
+ * not a count of zero, so that case asks too and offers only the action that
+ * keeps the work. The confirmation loads only when needed.
  */
 import { Suspense, useCallback, useState, type ReactNode } from 'react';
 import { useLocalStore } from '../app/store.ts';

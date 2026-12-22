@@ -14,7 +14,7 @@ import {
  * A save of this device that joined work of another device keeps its own
  * checkpoint, and an upgrade that could not place earlier work keeps that
  * text. The screen compares that kept text with the text of the note on this
- * device, line by line, through the comparison History uses (record 0087).
+ * device, line by line, through the comparison History uses.
  *
  * Opening the Review clears its event on this device, after the screen holds
  * what it shows, so the notice of the note goes and a later merge can offer

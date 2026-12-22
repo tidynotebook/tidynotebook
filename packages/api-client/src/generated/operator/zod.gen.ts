@@ -3,7 +3,7 @@
 import * as z from 'zod';
 
 /**
- * A change of the controls of one account (record 0189). The write names the revision that it read, and the server refuses it with 409 and the code controls_changed when the stored revision differs, so nothing changes. A member that is absent keeps its stored value. Setting the standing to active clears the removal time, and only a locked account can have one.
+ * A change of the controls of one account. The write names the revision that it read, and the server refuses it with 409 and the code controls_changed when the stored revision differs, so nothing changes. A member that is absent keeps its stored value. Setting the standing to active clears the removal time, and only a locked account can have one.
  */
 export const zAccountControlsInput = z.record(z.string(), z.never());
 
@@ -13,7 +13,7 @@ export const zAccountControlsInput = z.record(z.string(), z.never());
 export const zAccountEventCursor = z.int().gte(0).lte(9007199254740991);
 
 /**
- * What happened to an account (record 0190).
+ * What happened to an account.
  */
 export const zAccountEventKind = z.enum([
     'made',
@@ -24,7 +24,7 @@ export const zAccountEventKind = z.enum([
 ]);
 
 /**
- * The switch of each feature that a later design makes switchable (record 0189). Every switch is on by default, and a self-hosted installation never needs to turn one off.
+ * The switch of each feature that a later design makes switchable. Every switch is on by default, and a self-hosted installation never needs to turn one off.
  */
 export const zAccountFeatures = z.object({
     teams: z.boolean().readonly(),
@@ -49,7 +49,7 @@ export const zAccountPlanLimits = z.object({
 });
 
 /**
- * The standing of an account (record 0189). An active account uses every operation. A locked account keeps a fixed list of operations, and every other operation answers 423 with the code account_locked (record 0201).
+ * The standing of an account. An active account uses every operation. A locked account keeps a fixed list of operations, and every other operation answers 423 with the code account_locked.
  */
 export const zAccountStanding = z.enum(['active', 'locked']);
 
@@ -69,7 +69,7 @@ export const zByteCount = z.int().gte(0).lte(9007199254740991);
 export const zByteLimit = z.int().gte(1).lte(9007199254740991).nullable();
 
 /**
- * The revision of the controls of one account. The server raises it on each change of a control, and a write names the revision that it read (record 0189).
+ * The revision of the controls of one account. The server raises it on each change of a control, and a write names the revision that it read.
  */
 export const zControlRevision = z.int().gte(1).lte(9007199254740991);
 
@@ -79,7 +79,7 @@ export const zControlRevision = z.int().gte(1).lte(9007199254740991);
 export const zEmailAddress = z.email().min(3).max(320);
 
 /**
- * A single-use token of one portal handoff (record 0190). It works once and for 60 seconds.
+ * A single-use token of one portal handoff. It works once and for 60 seconds.
  */
 export const zHandoffToken = z.string().length(43).regex(/^[A-Za-z0-9_-]{43}$/);
 
@@ -161,7 +161,7 @@ export const zInstallationRole = z.enum(['administrator', 'member']);
 export const zMemberLimit = z.int().gte(0).lte(10000).nullable();
 
 /**
- * The controls of one account and their revision (record 0189). With no setting of the operator, an account is active, has every feature, and has no text, transfer or download limit.
+ * The controls of one account and their revision. With no setting of the operator, an account is active, has every feature, and has no text, transfer or download limit.
  */
 export const zAccountControls = z.object({
     revision: zControlRevision.readonly(),
@@ -191,7 +191,7 @@ export const zRemoved = z.object({
 });
 
 /**
- * The limit of the month that refused a request (record 0193), on the codes download_limit and storage_busy only. downloads is the download limit of the account or the download cap of the installation, object_reads the object read cap and object_writes the object write cap of the installation. A client names the cause from it, and never shows the value.
+ * The limit of the month that refused a request, on the codes download_limit and storage_busy only. downloads is the download limit of the account or the download cap of the installation, object_reads the object read cap and object_writes the object write cap of the installation. A client names the cause from it, and never shows the value.
  */
 export const zUsageLimit = z.enum([
     'downloads',
@@ -205,7 +205,7 @@ export const zUsageLimit = z.enum([
 export const zUsageMonth = z.string().length(7).regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/);
 
 /**
- * What one account uses: the stored bytes, the part of them that is text and history, and the transfer of the current month in UTC (record 0193).
+ * What one account uses: the stored bytes, the part of them that is text and history, and the transfer of the current month in UTC.
  */
 export const zAccountUsage = z.object({
     usedBytes: zByteCount.readonly(),
@@ -216,7 +216,7 @@ export const zAccountUsage = z.object({
 });
 
 /**
- * The totals of the whole installation for one calendar month in UTC (record 0193).
+ * The totals of the whole installation for one calendar month in UTC.
  */
 export const zOperatorTotals = z.object({
     month: zUsageMonth.readonly(),
@@ -262,7 +262,7 @@ export const zHandoffAccount = z.object({
 });
 
 /**
- * One account as a service of the operator reads it (record 0190). It holds no note, no workspace and no published link.
+ * One account as a service of the operator reads it. It holds no note, no workspace and no published link.
  */
 export const zOperatorAccount = z.object({
     accountId: zUuid.readonly(),
@@ -326,12 +326,12 @@ export const zProblemDetails = z.object({
 });
 
 /**
- * The controls of one account and their revision (record 0189). With no setting of the operator, an account is active, has every feature, and has no text, transfer or download limit.
+ * The controls of one account and their revision. With no setting of the operator, an account is active, has every feature, and has no text, transfer or download limit.
  */
 export const zAccountControlsWritable = z.record(z.string(), z.never());
 
 /**
- * A change of the controls of one account (record 0189). The write names the revision that it read, and the server refuses it with 409 and the code controls_changed when the stored revision differs, so nothing changes. A member that is absent keeps its stored value. Setting the standing to active clears the removal time, and only a locked account can have one.
+ * A change of the controls of one account. The write names the revision that it read, and the server refuses it with 409 and the code controls_changed when the stored revision differs, so nothing changes. A member that is absent keeps its stored value. Setting the standing to active clears the removal time, and only a locked account can have one.
  */
 export const zAccountControlsInputWritable = z.object({
     revision: zControlRevision,
@@ -362,7 +362,7 @@ export const zHostedPlanWriteWritable = z.object({
 });
 
 /**
- * One account as a service of the operator reads it (record 0190). It holds no note, no workspace and no published link.
+ * One account as a service of the operator reads it. It holds no note, no workspace and no published link.
  */
 export const zOperatorAccountWritable = z.record(z.string(), z.never());
 

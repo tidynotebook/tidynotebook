@@ -19,10 +19,10 @@
  * authentication fragment, because that fragment adds paths and schemas that
  * no source file holds.
  *
- * The message contract `asyncapi.yaml` is a second root (record 0126). Each of
- * its components needs its file too. A schema file can serve both roots,
- * because a message payload is a schema that the HTTP contract also lists.
- * Any other file serves one root only.
+ * The message contract `asyncapi.yaml` is a second root. Each of its components
+ * needs its file too. A schema file can serve both roots, because a message
+ * payload is a schema that the HTTP contract also lists. Any other file serves
+ * one root only.
  */
 import { resolve } from 'node:path';
 import { listFiles } from './files.ts';

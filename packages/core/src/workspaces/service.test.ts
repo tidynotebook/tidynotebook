@@ -824,7 +824,7 @@ await test('the family of an imported theme is a stored family', () => {
 
 await test('a setting names an imported theme only while the account holds it', async () => {
   // A device that did not see a delete must not name the removed theme
-  // again, so the check reads the themes under the settings lock (0143).
+  // again, so the check reads the themes under the settings lock.
   const store = createFakeStore();
   const themeId = themeIds[0] ?? '';
   const family = `${importedFamilyPrefix}${themeId}`;
@@ -872,7 +872,7 @@ await test('a setting names an imported theme only while the account holds it', 
 
 await test('the settings and the themes come from one read', async () => {
   // Two reads under READ COMMITTED can see a delete between them, so the
-  // answer would name a removed theme. One read is one snapshot (0143).
+  // answer would name a removed theme. One read is one snapshot.
   const store = createFakeStore();
   const read = await readPreferences(store, actorFor(alice));
   assert.equal(read.ok, true);

@@ -1,10 +1,10 @@
 /**
  * The ports of the publications context.
  *
- * Every method here reads. There is no write method, which is refusal 3 of
- * decision 0031: a reader path that wanted to write would have nothing to
- * call. The owner path writes a link through the storage package, outside
- * this port, so this interface stays the read boundary of a stranger.
+ * Every method here reads. There is no write method: a reader path that wanted
+ * to write would have nothing to call. The owner path writes a link through the
+ * storage package, outside this port, so this interface stays the read boundary
+ * of a stranger.
  *
  * No method takes an `Actor` and no method takes an account, because a reader
  * has none. The token that a reader carries is never a member of a record;
@@ -36,9 +36,8 @@ export type Clock = () => number;
  * The digest rule of a reader secret.
  *
  * A token and a ticket each hold full entropy, so the stored value is a fast
- * one way digest and not a password hash, as decision 0030 states. The lookup
- * of a link is an index read of that digest, which a slow salted hash could
- * not serve.
+ * one way digest and not a password hash. The lookup of a link is an index read
+ * of that digest, which a slow salted hash could not serve.
  *
  * `packages/core` computes no digest, because it imports no Node module and no
  * library. The adapter in `apps/server` implements this port over the hash of
@@ -54,10 +53,10 @@ export type SecretDigest = {
  * The password rule of a link.
  *
  * A password holds no entropy that a digest could trust, so it takes the slow
- * salted hasher of the account path. Decision 0030 keeps one hashing scheme in
- * the product: the adapter of `apps/server` implements this port over the
- * Better Auth context that `cli/recover-account.ts` already reaches.
- * `packages/core` imports no hashing library and holds no parameter of one.
+ * salted hasher of the account path. The product has one hashing scheme: the
+ * adapter of `apps/server` implements this port over the Better Auth context
+ * that `cli/recover-account.ts` already reaches. `packages/core` imports no
+ * hashing library and holds no parameter of one.
  */
 export type PasswordHasher = {
   hash(password: string): Promise<string>;
@@ -69,9 +68,9 @@ export type PasswordHasher = {
  * The reads of one open publication transaction.
  *
  * Every method after the first takes the link, so the storage layer bounds
- * each query by that one record. Decision 0030 puts the scope in the SQL for
- * that reason. The domain checks the scope again on every note it receives,
- * so a query that forgets the bound still opens nothing.
+ * each query by that one record. The scope is in the SQL for that reason. The
+ * domain checks the scope again on every note it receives, so a query that
+ * forgets the bound still opens nothing.
  */
 export type PublicationReader = {
   /** The link of one token digest, or `null` when no record holds it. */
@@ -115,7 +114,7 @@ export type PublicationStore = {
    * Runs `run` inside one read-only transaction and answers its value.
    *
    * The transaction takes no workspace lock and holds no actor. The storage
-   * layer marks it read only, which is refusal 4 of decision 0031.
+   * layer marks it read only.
    */
   read<T>(run: (reader: PublicationReader) => Promise<T>): Promise<T>;
 };

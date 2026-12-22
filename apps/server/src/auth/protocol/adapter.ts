@@ -26,8 +26,8 @@ export function createAuthProtocol(
   auth: TidyNotebookAuth,
   /**
    * Runs before the library and refuses a request by throwing, for example
-   * the change of a profile of a locked account (record 0201). A composition
-   * with no account store leaves it out.
+   * the change of a profile of a locked account. A composition with no account
+   * store leaves it out.
    */
   before?: (request: FastifyRequest) => Promise<void>,
   oauth?: OAuthAccess,

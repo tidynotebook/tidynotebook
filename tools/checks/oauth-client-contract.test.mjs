@@ -1,4 +1,4 @@
-/** Client protocol exceptions are the exact contract error sets (0225, 0226). */
+/** Client protocol exceptions are the exact contract error sets. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';

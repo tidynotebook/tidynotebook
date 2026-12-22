@@ -1,5 +1,5 @@
 /**
- * The sentence that an import of a workspace answers with (record 0172).
+ * The sentence that an import of a workspace answers with.
  *
  * An import writes the notes and the pictures of an archive and leaves out
  * every other file: the settings of a tool, such as the `.obsidian` folder,

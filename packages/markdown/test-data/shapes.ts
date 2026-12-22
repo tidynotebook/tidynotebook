@@ -1,6 +1,6 @@
 /**
  * Shapes of note that once cost the square of their size to parse or to
- * render, and the shapes of the same family (records 0182 and 0185).
+ * render, and the shapes of the same family.
  *
  * Each shape is a unit that a note repeats until it reaches a size. The
  * review of 2026-10-03 found the first of them, and the probe of that review

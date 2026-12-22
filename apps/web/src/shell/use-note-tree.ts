@@ -39,7 +39,7 @@ export type NoteTreeProps = {
   readonly knownFolders: readonly string[];
   readonly activeFileId: string | null;
   readonly takeSidebarAnchor?: (() => SidebarScrollAnchor | null) | undefined;
-  /** The folder that a create action uses as its parent (record 0029). */
+  /** The folder that a create action uses as its parent. */
   readonly selectedFolder: string;
   readonly folderReveal?: FolderRevealControl | undefined;
   readonly folders: OpenFoldersControl;

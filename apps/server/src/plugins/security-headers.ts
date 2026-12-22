@@ -25,7 +25,7 @@ export type ShellWidget = {
   readonly style?: string;
 };
 
-/** The Turnstile check of a sign-up (record 0261). */
+/** The Turnstile check of a sign-up. */
 export const turnstileWidget: ShellWidget = {
   script: turnstileWidgetOrigin,
   frame: turnstileWidgetOrigin,
@@ -78,16 +78,15 @@ export const iconContentPolicy = `${dataContentPolicy}; style-src 'unsafe-inline
  * allowance than an inline script.
  *
  * Images add `blob:` and `data:`, because an attachment is fetched as bytes
- * and shown through `URL.createObjectURL`, and `https:`, because decision 0067
- * loads a picture that a note names by address. The renderer emits no other
- * scheme on an image source, so the two lists state one rule.
+ * and shown through `URL.createObjectURL`, and `https:`, because the page loads
+ * a picture that a note names by address. The renderer emits no other scheme on
+ * an image source, so the two lists state one rule.
  *
  * `widgets` names the sources of a widget that the installation turns on,
- * such as the Turnstile check of a sign-up (record 0261) or the Google
- * account button. Each one may load its script and its frame, and a widget
- * that names a request target or a stylesheet may use that one too. The
- * list is empty when no widget is on, so the policy then names no other
- * origin.
+ * such as the Turnstile check of a sign-up or the Google account button. Each
+ * one may load its script and its frame, and a widget that names a request
+ * target or a stylesheet may use that one too. The list is empty when no widget
+ * is on, so the policy then names no other origin.
  */
 export function appShellContentPolicy(
   scriptHashes: readonly string[],
@@ -155,20 +154,16 @@ export const framedDocumentContentPolicy = [
  * so it is the strictest document policy of this deployment. It permits
  * nothing by default and then names the four things the page needs: the built
  * application stylesheet, the pictures of the notes in its own scope and the
- * pictures they name over HTTPS (decision 0067), the fonts of that
- * stylesheet, and the address that its password form sends to.
+ * pictures they name over HTTPS, the fonts of that stylesheet, and the address
+ * that its password form sends to.
  *
- * `script-src 'none'` is the rule of decision 0031. The page holds no script,
- * so an injected one cannot run even if a later change let one through the
- * sanitizer. The one exception is a note that holds a diagram or a code
- * block, whose policy `publishedScriptContentPolicy` below names one file of
- * the build by its exact address (records 0158 and 0174). `style-src` has no `'unsafe-inline'`, so a `<style>` element
- * cannot apply. `style-src-attr` allows a `style` attribute, because KaTeX
- * places each row and each script of a formula with one (decision 0142). The
- * math sanitizer of `@tidynotebook/markdown` is the one producer of such an
- * attribute, and it keeps a numeric size, `position: relative` and the error
- * red only. A browser that does not know `style-src-attr` falls back to
- * `style-src`.
+ * The page holds no script, so with `script-src 'none'` an injected one cannot run even if a later change let one
+ * through the sanitizer. The one exception is a note that holds a diagram or a code block, whose policy
+ * `publishedScriptContentPolicy` below names one file of the build by its exact address. `style-src` has no
+ * `'unsafe-inline'`, so a `<style>` element cannot apply. `style-src-attr` allows a `style` attribute, because KaTeX
+ * places each row and each script of a formula with one. The math sanitizer of `@tidynotebook/markdown` is the one
+ * producer of such an attribute, and it keeps a numeric size, `position: relative` and the error red only. A browser
+ * that does not know `style-src-attr` falls back to `style-src`.
  *
  * `frame-ancestors 'none'` denies framing, so no other page can put a
  * published note inside itself and read the address around it.
@@ -207,7 +202,7 @@ const policyPath = /^\/[A-Za-z0-9._/-]+$/;
 
 /**
  * Content policy of a published page whose note holds a diagram or a code
- * block (records 0158 and 0174).
+ * block.
  *
  * It is the policy above with one more source, or two, each one exact.
  * `script-src` names the one script of a published page by its full path on
@@ -220,9 +215,8 @@ const policyPath = /^\/[A-Za-z0-9._/-]+$/;
  *
  * A source expression of a content policy has no form for an IPv6 literal, so
  * a page opened at a bracketed IPv6 host names the files with `'self'`. The
- * published origin serves no other script (record 0118), and the application
- * origin serves only its own build, so the page still runs only a file of
- * this build.
+ * published origin serves no other script, and the application origin serves
+ * only its own build, so the page still runs only a file of this build.
  *
  * The answer is `null` when the host or a path cannot be written as a source.
  * The page then names no script, shows the source of each diagram, and shows
@@ -277,7 +271,7 @@ export function publishedDocumentHeadersWith(
 /**
  * Headers that belong to the published page and to no other answer.
  *
- * Three rules of decision 0030, 0046 and 0047 meet on this one answer.
+ * Three rules meet on this one answer.
  *
  * - The address is the credential, so the page sends `no-referrer`. A reader
  *   that follows an external link out of a published note names no origin and
@@ -294,7 +288,7 @@ export const publishedDocumentHeaders: readonly HeaderPair[] =
   publishedDocumentHeadersWith(publishedDocumentContentPolicy);
 
 /**
- * Headers of the page of a legal document (record 0140).
+ * Headers of the page of a legal document.
  *
  * The page is a server-built document with no script and no form, so its
  * content policy permits the built stylesheet, its fonts and the pictures of

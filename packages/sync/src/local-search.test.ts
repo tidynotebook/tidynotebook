@@ -147,8 +147,8 @@ await test('a later draft replaces the accepted state of one file', () => {
 });
 
 await test('a word only in a link address finds nothing, as on the server', () => {
-  // Records 0162 and 0167. The device reads the same readable text that the
-  // server index holds, so both answer one query alike.
+  // The device reads the same readable text that the server index holds, so
+  // both answer one query alike.
   const hits = searchLocal('hidden', [
     {
       fileId: 'one',
@@ -161,9 +161,9 @@ await test('a word only in a link address finds nothing, as on the server', () =
 });
 
 await test('a word that the Markdown writes in parts is found as a reader reads it', () => {
-  // Review of records 0162 and 0167. A filter over the raw Markdown dropped a
-  // note before its readable text was read, so an entity, an escape and a
-  // mark inside a word were found by the server index and not here.
+  // A filter over the raw Markdown dropped a note before its readable text was
+  // read, so an entity, an escape and a mark inside a word were found by the
+  // server index and not here.
   const files = [
     {
       fileId: 'one',
@@ -210,9 +210,9 @@ function workspace(count: number): readonly LocalSearchFile[] {
 }
 
 await test('a query parses a bounded number of notes and each revision once', () => {
-  // Review of records 0162 and 0167. Each key parsed every note that passed
-  // the filter, on the main thread, with no bound: 5000 parses for a query
-  // over 5000 notes, and as many again for the next key.
+  // Each key parsed every note that passed the filter, on the main thread, with
+  // no bound: 5000 parses for a query over 5000 notes, and as many again for
+  // the next key.
   const files = workspace(5000);
   const cache = createReadableCache();
   assert.deepEqual(searchLocal('zebra', files, cache), []);

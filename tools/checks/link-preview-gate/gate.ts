@@ -1,5 +1,5 @@
 /**
- * Writes the static bundle of the og:url click check of design 028.
+ * Writes the static bundle of the og:url click check.
  *
  * The preview block names the root of the origin in `og:url`. A chat service
  * could send a click on the preview there and not to the shared address. The
@@ -101,7 +101,7 @@ export function gateReadme(input: {
   return `# Link preview click check
 
 This folder checks where a click on a link preview goes in Slack and in
-WhatsApp (design 028). It holds no account, no note, no token and no secret.
+WhatsApp. It holds no account, no note, no token and no secret.
 
 - Source commit: ${input.source}
 - Origin: ${input.origin}

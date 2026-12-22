@@ -139,8 +139,8 @@ services:
       TIDYNOTEBOOK_PENDING_ACCOUNT_HOURS: ${TIDYNOTEBOOK_PENDING_ACCOUNT_HOURS:-${NOTESAPP_PENDING_ACCOUNT_HOURS:-}}
       TIDYNOTEBOOK_SIGNUP_DIFFICULTY: ${TIDYNOTEBOOK_SIGNUP_DIFFICULTY:-${NOTESAPP_SIGNUP_DIFFICULTY:-}}
       # The standing of a new account and, for a locked one, its life before
-      # the daily run removes it (record 0189). An empty value keeps every new
-      # account active with no removal time.
+      # the daily run removes it. An empty value keeps every new account active
+      # with no removal time.
       TIDYNOTEBOOK_NEW_ACCOUNT_TEXT_LIMIT_BYTES: ${TIDYNOTEBOOK_NEW_ACCOUNT_TEXT_LIMIT_BYTES:-${NOTESAPP_NEW_ACCOUNT_TEXT_LIMIT_BYTES:-}}
       TIDYNOTEBOOK_NEW_ACCOUNT_PUBLISHED_TRANSFER_LIMIT_BYTES: ${TIDYNOTEBOOK_NEW_ACCOUNT_PUBLISHED_TRANSFER_LIMIT_BYTES:-${NOTESAPP_NEW_ACCOUNT_PUBLISHED_TRANSFER_LIMIT_BYTES:-}}
       TIDYNOTEBOOK_NEW_ACCOUNT_DOWNLOAD_LIMIT_BYTES: ${TIDYNOTEBOOK_NEW_ACCOUNT_DOWNLOAD_LIMIT_BYTES:-${NOTESAPP_NEW_ACCOUNT_DOWNLOAD_LIMIT_BYTES:-}}
@@ -151,14 +151,14 @@ services:
       TIDYNOTEBOOK_NEW_ACCOUNT_STANDING: ${TIDYNOTEBOOK_NEW_ACCOUNT_STANDING:-${NOTESAPP_NEW_ACCOUNT_STANDING:-}}
       TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER: ${TIDYNOTEBOOK_NEW_ACCOUNT_REMOVE_AFTER:-${NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER:-}}
       TIDYNOTEBOOK_DISABLE_SCHEDULED_ACCOUNT_REMOVAL: ${TIDYNOTEBOOK_DISABLE_SCHEDULED_ACCOUNT_REMOVAL:-${NOTESAPP_DISABLE_SCHEDULED_ACCOUNT_REMOVAL:-}}
-      # Who can make an account, invitation or open (record 0206). A value here
-      # wins over the accounts page and locks it there. Open needs the mail
-      # server and both legal documents in the environment too. An empty value
-      # leaves the choice to an administrator.
+      # Who can make an account, invitation or open. A value here wins over the
+      # accounts page and locks it there. Open needs the mail server and both
+      # legal documents in the environment too. An empty value leaves the choice
+      # to an administrator.
       TIDYNOTEBOOK_REGISTRATION_POLICY: ${TIDYNOTEBOOK_REGISTRATION_POLICY:-${NOTESAPP_REGISTRATION_POLICY:-}}
-      # The operator API of a service such as a billing service (record 0190).
-      # The file holds one secret, so mount it and name its path in the
-      # container. An empty value turns the operator API off.
+      # The operator API of a service such as a billing service. The file holds
+      # one secret, so mount it and name its path in the container. An empty
+      # value turns the operator API off.
       TIDYNOTEBOOK_OPERATOR_TOKEN_FILE: ${TIDYNOTEBOOK_OPERATOR_TOKEN_FILE:-${NOTESAPP_OPERATOR_TOKEN_FILE:-}}
       # The one-time code of the first account. Mount the file and name its
       # path in the container. An empty value lets setup go without a code.
@@ -170,9 +170,9 @@ services:
       # locked account opens to unlock itself.
       TIDYNOTEBOOK_ACCOUNT_PORTAL_URL: ${TIDYNOTEBOOK_ACCOUNT_PORTAL_URL:-${NOTESAPP_ACCOUNT_PORTAL_URL:-}}
       TIDYNOTEBOOK_HOSTED_PLAN_DISPLAY: ${TIDYNOTEBOOK_HOSTED_PLAN_DISPLAY:-${NOTESAPP_HOSTED_PLAN_DISPLAY:-}}
-      # The caps of the whole installation for one month (record 0193): the
-      # bytes of the published pages, the bytes of the downloads, and the
-      # write and read calls to an S3 store. An empty value sets no cap.
+      # The caps of the whole installation for one month: the bytes of the
+      # published pages, the bytes of the downloads, and the write and read
+      # calls to an S3 store. An empty value sets no cap.
       TIDYNOTEBOOK_PUBLISHED_TRANSFER_CAP_BYTES: ${TIDYNOTEBOOK_PUBLISHED_TRANSFER_CAP_BYTES:-${NOTESAPP_PUBLISHED_TRANSFER_CAP_BYTES:-}}
       TIDYNOTEBOOK_DOWNLOAD_CAP_BYTES: ${TIDYNOTEBOOK_DOWNLOAD_CAP_BYTES:-${NOTESAPP_DOWNLOAD_CAP_BYTES:-}}
       TIDYNOTEBOOK_OBJECT_WRITE_CAP: ${TIDYNOTEBOOK_OBJECT_WRITE_CAP:-${NOTESAPP_OBJECT_WRITE_CAP:-}}

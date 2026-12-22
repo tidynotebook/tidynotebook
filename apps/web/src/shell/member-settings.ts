@@ -1,6 +1,5 @@
 /**
- * The one hook that holds a setting of the member in the open workspace
- * (records 0099 and 0149).
+ * The one hook that holds a setting of the member in the open workspace.
  *
  * The server is the source of a member setting, and this device keeps the
  * last answer in browser settings, so a start with no connection still knows
@@ -128,7 +127,7 @@ export function useMemberSettings<T>(
         setSettings({ status: 'ready', settings: answer.settings });
       })
       .catch(() => {
-        // No answer is a failed read and not an empty setting (record 0038).
+        // No answer is a failed read and not an empty setting.
         if (fresh() && cached === null) setSettings({ status: 'unavailable' });
       });
   }, [source, accountId, workspaceId, attempt]);

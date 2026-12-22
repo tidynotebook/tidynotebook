@@ -66,7 +66,7 @@ function account(extra: Partial<AccountSummary> = {}): AccountSummary {
 await test('a byte count reads in one unit with at most one decimal', () => {
   assert.equal(formatBytes(0), '0 bytes');
   // A count of one takes the whole phrase of one, as a limit of one byte
-  // reads on the account page (record 0193).
+  // reads on the account page.
   assert.equal(formatBytes(1), '1 byte');
   assert.equal(formatBytes(512), '512 bytes');
   assert.equal(formatBytes(1500), '1.5 KB');
@@ -140,7 +140,7 @@ await test('the facts of a row name the role, the state and the activity', () =>
       'ada@example.test',
     ],
   );
-  // A locked account says so beside its role (record 0201).
+  // A locked account says so beside its role.
   const base = account();
   assert.deepEqual(
     accountFacts(
@@ -246,8 +246,8 @@ await test('a refused open policy names each missing part in words', () => {
     openRegistrationMissingText(['mail', 'legal-documents']),
     'Anybody can sign up only when the installation has a mail server and the terms and the privacy notice. Set up the mail server and the legal documents on this page.',
   );
-  // Record 0191: open registration needs no address for published pages, so
-  // the page never sends the administrator to the operator for one.
+  // Open registration needs no address for published pages, so the page never
+  // sends the administrator to the operator for one.
   assert.doesNotMatch(
     openRegistrationMissingText(['mail', 'legal-documents']),
     /published|operator/,

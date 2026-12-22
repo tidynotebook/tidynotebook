@@ -63,7 +63,7 @@ await test('the diagram frame stays out of the precache', () => {
 });
 
 await test('the card of a link preview stays out of the precache', () => {
-  // Only a crawler reads it (design 028).
+  // Only a crawler reads it.
   const urls = derivePrecache(mixedBuild).urls;
   assert.ok(!urls.some((url) => url.includes('social-card')));
 });

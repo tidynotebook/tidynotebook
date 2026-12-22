@@ -1,5 +1,5 @@
 /**
- * The words and the time of a copy action (record 0174).
+ * The words and the time of a copy action.
  *
  * A code block of the editor and of a published page copies its code with one
  * control. Both read the words here, so the action has one name on every

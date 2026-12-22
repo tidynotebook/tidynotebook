@@ -93,10 +93,10 @@ const keptOpenMessage =
  * Offers the waiting version, and closes this tab for an update of another.
  *
  * The notice shows when a new worker waits, and when the server needs a newer
- * application before this tab syncs again (record 0086). Accepting runs
- * `runUpdate`: it stores the text of every open tab, closes each of them,
- * and only then lets the new worker take over. A step that fails keeps the
- * text and says what to do next.
+ * application before this tab syncs again. Accepting runs `runUpdate`: it
+ * stores the text of every open tab, closes each of them, and only then lets
+ * the new worker take over. A step that fails keeps the text and says what to
+ * do next.
  *
  * Every tab also listens for the update of another tab. It stores its text,
  * stops, closes its database, and then reloads when that update ends.

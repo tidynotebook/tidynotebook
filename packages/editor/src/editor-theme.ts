@@ -93,7 +93,7 @@ export const editorThemeVariables: readonly string[] = [
 
 /**
  * Where the grip of a list item shows: a pointer that can hover and is fine,
- * which is a mouse or a pen (record 0106).
+ * which is a mouse or a pen.
  *
  * The column keeps room for the grip at its start under the same query, and
  * `list-controls.ts` reads this one string, so the room and the grip cannot
@@ -140,8 +140,7 @@ function headingRules(): Record<string, Record<string, string>> {
       fontSize: size,
       lineHeight,
       // One weight for every level. The size of the step states the level,
-      // and the note name above it is the only larger text on the screen
-      // (decision 0065).
+      // and the note name above it is the only larger text on the screen.
       fontWeight: 'var(--font-weight-note-heading)',
       letterSpacing: headingTracking(index),
       color: 'var(--notes-text-strong)',
@@ -168,10 +167,10 @@ const quoteBarStep = 4;
  * into one continuous bar. One flat line element cannot hold a nested
  * element, so a quote inside a quote adds one more stripe one step further
  * in, and the reader counts one bar for each level. Each stripe is a solid
- * background layer in the divider color of the palette, which record 0063
- * makes every rule of the product; the layer list, the layer size, and the
- * layer position are the only way to put a stripe at an offset without a
- * second element.
+ * background layer in the divider color of the palette, which is the color of
+ * every rule of the product; the layer list, the layer size, and the layer
+ * position are the only way to put a stripe at an offset without a second
+ * element.
  */
 function quoteLevel(level: number): Record<string, string> {
   const layers: string[] = [];
@@ -197,12 +196,12 @@ function quoteLevel(level: number): Record<string, string> {
  * The look of each inline HTML element that the live preview draws.
  *
  * `live-preview/html.ts` marks the text between the two tags of one element of
- * `previewHtmlElements` in `@tidynotebook/markdown` with `cm-np-html-<name>`
- * (record 0157). Each rule here is the look that the published page gives the
- * same element in `apps/server/src/routes/published-document.ts`, so a key, a
- * mark and a subscript read alike on both surfaces. A subscript, a
- * superscript and small text take the named note steps `--text-note-script`
- * and `--text-note-small` of the central theme, which the page reads too.
+ * `previewHtmlElements` in `@tidynotebook/markdown` with `cm-np-html-<name>`.
+ * Each rule here is the look that the published page gives the same element in
+ * `apps/server/src/routes/published-document.ts`, so a key, a mark and a
+ * subscript read alike on both surfaces. A subscript, a superscript and small
+ * text take the named note steps `--text-note-script` and `--text-note-small`
+ * of the central theme, which the page reads too.
  */
 export function inlineHtmlRules(): Record<string, Record<string, string>> {
   const strong = {
@@ -239,7 +238,7 @@ export function inlineHtmlRules(): Record<string, Record<string, string>> {
     '.cm-np-html-code': code,
     '.cm-np-html-samp': code,
     // A key is a hint inside a sentence: the code face, the divider edge and
-    // the small radius of a hint (record 0063).
+    // the small radius of a hint.
     '.cm-np-html-kbd': {
       fontFamily: 'var(--font-mono)',
       fontSize: 'var(--text-note-mono)',
@@ -307,8 +306,8 @@ export function panelRules(): Record<
     '.cm-np-search [hidden]': { display: 'none' },
     // A match is a place the person looks for, so it takes the tint of a
     // selection and the current match a stronger one, in the focus colour
-    // that record 0062 gives a selection. The ink fill of the action read as
-    // a grey block in both palettes.
+    // of a selection. The ink fill of the action read as a grey block in both
+    // palettes.
     '.cm-searchMatch': {
       backgroundColor:
         'color-mix(in srgb, var(--notes-focus) 18%, transparent)',
@@ -450,7 +449,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // Padding is also the only mechanism that keeps the empty strip left and
     // right of the text inside the editable element, which is why the measure
     // was never a width on this element. A click in that strip still places
-    // the caret. Decision 0055.
+    // the caret.
     //
     // The text takes no focus ring, whatever key moved the focus there. The
     // caret states where a person is, and a ring round the whole note while
@@ -560,9 +559,9 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       borderStartEndRadius: 'var(--radius-lg)',
       paddingBlockStart: 'calc(var(--spacing) * 2)',
     },
-    // An indented block has no fence line to carry its bar (record 0174), so
-    // its first line keeps the room of the bar, one control high, and the bar
-    // never covers a letter of the code.
+    // An indented block has no fence line to carry its bar, so its first line
+    // keeps the room of the bar, one control high, and the bar never covers a
+    // letter of the code.
     '.cm-np-code-block-bar': {
       paddingBlockStart: codeBarHeight,
     },
@@ -579,10 +578,10 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     '&.cm-focused .cm-np-code-block-active': {
       borderColor: 'var(--notes-border-line)',
     },
-    // The bar of a code block (record 0174) stands in one layer over the text,
-    // as the controls of a table do, at the top of the card of its block: the
-    // label of the language at the start, on the line of the code, and the
-    // copy control at the end. Only the control takes a press.
+    // The bar of a code block stands in one layer over the text, as the
+    // controls of a table do, at the top of the card of its block: the label of
+    // the language at the start, on the line of the code, and the copy control
+    // at the end. Only the control takes a press.
     '.cm-np-code-controls': {
       position: 'absolute',
       top: '0',
@@ -652,10 +651,10 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     '.cm-np-quote-3': quoteLevel(3),
     '.cm-np-quote-4': quoteLevel(4),
 
-    // An alert is a block quote that states a tone (decision 0067 of the
-    // renderer and `alerts.ts` of `@tidynotebook/markdown`). It is content and not
-    // a quotation, so it takes the ink of the note back, and its bar and its
-    // title take the one colour of the tone.
+    // An alert is a block quote that states a tone (`alerts.ts` of
+    // `@tidynotebook/markdown`). It is content and not a quotation, so it takes
+    // the ink of the note back, and its bar and its title take the one colour of
+    // the tone.
     //
     // The palette names three tones, an accent, a success and a danger, so the
     // five alerts of GitHub map onto those three and the title word states
@@ -676,7 +675,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // A list marker is notation and not an action, so it reads in the quiet
     // text color of the palette and never in the accent. The accent marks a
     // link, the caret and the selection, which carry a meaning no shape
-    // states (record 0062).
+    // states.
     '.cm-np-bullet': {
       display: 'inline-block',
       minWidth: 'var(--spacing-note-list-marker)',
@@ -730,12 +729,12 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       width: '100%',
     },
 
-    // The task box is a drawn control (record 0033). The native box paints
-    // the accent of the operating system and nothing in the palette reaches
-    // it, so the appearance is removed and the box is drawn again from the
-    // theme: the component edge that record 0063 reserves for a control whose
-    // state a person reads with no text, the page fill at rest, and the ink
-    // fill with its own label color when the task is done.
+    // The task box is a drawn control. The native box paints the accent of the
+    // operating system and nothing in the palette reaches it, so the appearance
+    // is removed and the box is drawn again from the theme: the component edge
+    // that is reserved for a control whose state a person reads with no text,
+    // the page fill at rest, and the ink fill with its own label color when the
+    // task is done.
     //
     // The box stays a native checkbox, so the role, the state, the tab order
     // and the disabled state come from the platform. The check mark is the
@@ -752,8 +751,8 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       cursor: 'pointer',
     },
     // The drawn box is 16 px, which is small for a finger. The shell takes
-    // the click (record 0132), so this layer grows the area that reaches it
-    // to 24 px, the minimum target of WCAG 2.5.8, and the box stays its size.
+    // the click, so this layer grows the area that reaches it to 24 px, the
+    // minimum target of WCAG 2.5.8, and the box stays its size.
     '.cm-np-task-hit': {
       position: 'absolute',
       inset: 'calc(var(--spacing) * -1)',
@@ -799,8 +798,8 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // A footnote label is a raised mark beside the word it notes, in the
     // label step. It takes the quiet text colour and not the accent, because
     // the accent marks a link that opens, and a label in the editor opens
-    // nothing (record 0062). A definition reads as a footnote: the label
-    // step of the chrome and the quiet text colour (record 0156).
+    // nothing. A definition reads as a footnote: the label step of the chrome
+    // and the quiet text colour.
     '.cm-np-footnote': {
       color: 'var(--notes-text-muted)',
       fontSize: 'var(--text-note-reference)',
@@ -824,9 +823,9 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       borderTop: '1px solid var(--notes-border-line)',
     },
 
-    // A table is a grid over its text (record 0095). A block wrapper of
-    // Each table scrolls inside the note. Its shared column tracks come
-    // from all source rows, so viewport changes cannot resize the columns.
+    // A table is a grid over its text. A block wrapper of Each table scrolls
+    // inside the note. Its shared column tracks come from all source rows, so
+    // viewport changes cannot resize the columns.
     '.cm-np-table': {
       display: 'block',
       overflowX: 'auto',
@@ -915,9 +914,8 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     },
     // The delimiter row keeps no height of its own.
     '.cm-np-table-closed': { display: 'none' },
-    // The controls of a table (records 0097, 0098 and 0147) stand in one
-    // layer over the text, which lets every press but a press on a control
-    // reach the text below.
+    // The controls of a table stand in one layer over the text, which lets
+    // every press but a press on a control reach the text below.
     '.cm-np-table-controls': {
       position: 'absolute',
       top: '0',
@@ -974,8 +972,8 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     },
     // The grip is a small raised pill of six dots, as the grip of Notion and
     // of Obsidian is: the card plane, the subtle edge of a raised surface and
-    // its one shadow step (record 0052). It fills on hover and while its row
-    // or its column is marked.
+    // its one shadow step. It fills on hover and while its row or its column is
+    // marked.
     '.cm-np-table-grip': {
       display: 'flex',
       alignItems: 'center',
@@ -1013,7 +1011,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       flexShrink: '0',
     },
     // An add bar is a ghost control: no edge and no fill at rest, a muted
-    // plus, and the hover fill under the pointer (record 0147).
+    // plus, and the hover fill under the pointer.
     '.cm-np-table-add': {
       position: 'absolute',
       display: 'flex',
@@ -1036,7 +1034,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       color: 'var(--notes-text-strong)',
     },
     // The row or the column that a pressed grip acts on takes the tint and
-    // the edge of a selection, which is what it is (record 0062).
+    // the edge of a selection, which is what it is.
     '.cm-np-table-marked': {
       position: 'absolute',
       visibility: 'hidden',
@@ -1047,7 +1045,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       pointerEvents: 'none',
     },
     // The line that shows where a dragged row or column lands takes the
-    // focus colour, which marks where the next edit goes (record 0062).
+    // focus colour, which marks where the next edit goes.
     '.cm-np-table-drop': {
       position: 'absolute',
       visibility: 'hidden',
@@ -1087,9 +1085,9 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       '.cm-np-table-add-row': { height: 'calc(var(--spacing) * 6)' },
       '.cm-np-table-add-column': { width: 'calc(var(--spacing) * 6)' },
     },
-    // The grip of a list item (record 0106) stands in one layer over the
-    // text, as the handles of a table do, so every press but a press on the
-    // grip reaches the text below.
+    // The grip of a list item stands in one layer over the text, as the handles
+    // of a table do, so every press but a press on the grip reaches the text
+    // below.
     '.cm-np-list-controls': {
       position: 'absolute',
       top: '0',
@@ -1131,7 +1129,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       flexShrink: '0',
     },
     // The line that shows where a dragged item lands takes the focus colour,
-    // as the drop line of a table row does (record 0062).
+    // as the drop line of a table row does.
     '.cm-np-list-drop': {
       position: 'absolute',
       visibility: 'hidden',
@@ -1161,7 +1159,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // An HTML tag is notation, so it reads as a quiet mark like every other
     // marker of the note, and never in the colours of code: the grammar
     // parses a tag as HTML, and the highlighter of `language.ts` would paint
-    // its name and its brackets (record 0157).
+    // its name and its brackets.
     '.cm-np-html': { color: 'var(--notes-text-muted)', opacity: '0.6' },
     '.cm-np-html *': { color: 'inherit', fontStyle: 'inherit' },
     ...inlineHtmlRules(),
@@ -1183,9 +1181,9 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       maxWidth: '100%',
       borderRadius: 'var(--radius-md)',
     },
-    // A picture that the host can open is a button around the picture
-    // (record 0145). It draws nothing of its own but the pointer that says a
-    // click zooms, and the one focus treatment of the product.
+    // A picture that the host can open is a button around the picture. It draws
+    // nothing of its own but the pointer that says a click zooms, and the one
+    // focus treatment of the product.
     '.cm-np-widget-image-open': {
       display: 'inline-block',
       maxWidth: '100%',
@@ -1220,7 +1218,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     },
     // The action of a widget, such as the one that shows the source of a
     // diagram that did not draw. It is a control, so it rests on the divider
-    // and carries the radius of a control (records 0063 and 0065).
+    // and carries the radius of a control.
     '.cm-np-widget-action': {
       font: 'inherit',
       marginBlockStart: 'calc(var(--spacing) * 2)',

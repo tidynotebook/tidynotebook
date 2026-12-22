@@ -48,7 +48,7 @@ export type WorkspaceValue = {
    * would race, and one of them would win by accident.
    *
    * A workspace the account does not hold is ignored, so a stale address
-   * cannot move the choice (record 0049).
+   * cannot move the choice.
    */
   readonly remember: (workspaceId: string) => void;
   /**

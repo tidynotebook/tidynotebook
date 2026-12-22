@@ -25,5 +25,4 @@ properties:
       - $ref: './AccountControlsInput.yaml'
     description: >-
       A change of the controls, with the revision that the administrator
-      read (record 0189). It cannot name a storage limit together with
-      limitBytes.
+      read. It cannot name a storage limit together with limitBytes.

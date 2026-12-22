@@ -4,11 +4,11 @@ post:
   description: >-
     Answers the address of a valid verification link and whether its account
     exists, so the page of the link shows the address before the person
-    chooses the password of the new account (record 0114). The call changes
-    nothing. An expired, a replaced and an unknown token all take one
-    refusal. The code is registration_closed when the account does not exist
-    yet and the installation no longer takes open sign-ups. The token travels
-    in the body, so it reaches no address log.
+    chooses the password of the new account. The call changes nothing. An
+    expired, a replaced and an unknown token all take one refusal. The code is
+    registration_closed when the account does not exist yet and the installation
+    no longer takes open sign-ups. The token travels in the body, so it reaches
+    no address log.
   tags:
     - auth
   security: []

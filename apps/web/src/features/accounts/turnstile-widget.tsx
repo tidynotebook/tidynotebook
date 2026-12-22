@@ -1,5 +1,5 @@
 /**
- * The Cloudflare Turnstile widget of the sign-up form (record 0261).
+ * The Cloudflare Turnstile widget of the sign-up form.
  *
  * The page loads the script of Cloudflare only when the setup state names a
  * site key, so an installation with the check off loads nothing from

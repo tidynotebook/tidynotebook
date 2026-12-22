@@ -1,5 +1,5 @@
 /**
- * The placement area of the local store (record 0088).
+ * The placement area of the local store.
  *
  * The upgrade from release 0.4 moves each queued save that holds text, and
  * marks each draft, because text becomes work only against the document that
@@ -12,7 +12,7 @@
  * A moved save keeps its identity, its revisions and its order, and returns
  * to the queue. Work that the three texts cannot place goes to the recovery
  * area in the same transaction that removes it, so nothing is lost and a
- * retry makes no copy (record 0084).
+ * retry makes no copy.
  */
 import type {
   LegacyReceipt,

@@ -3,9 +3,9 @@ post:
   summary: Accept the current legal documents of the installation.
   description: >-
     Stores the versions of the terms and of the privacy notice that the
-    person accepts, with the time (record 0120). The versions must be the
-    current ones, so a page that showed an older version records nothing and
-    answers consent_required.
+    person accepts, with the time. The versions must be the current ones, so a
+    page that showed an older version records nothing and answers
+    consent_required.
   tags:
     - accounts
   parameters:

@@ -63,7 +63,7 @@ export function mimeTypeFor(filePath: string): string {
   // but a caller that does read it was told nothing true.
   if (filePath.endsWith('.ttf')) return 'font/ttf';
   if (filePath.endsWith('.otf')) return 'font/otf';
-  // Source maps are not served (decision 0013), so no `.map` type is mapped.
+  // Source maps are not served, so no `.map` type is mapped.
   return 'application/octet-stream';
 }
 
@@ -184,8 +184,8 @@ const assetHashCharacters = /^[A-Za-z0-9_-]+$/;
  * deployment, so a browser that read one pinned those bytes for a year and
  * never asked for the file again. An installed icon on an iPhone stayed at the
  * drawing of the deployment that first served it. Every icon now carries a
- * hash of its own (decision 0074). No test reads the real build to hold the
- * two sides together, so change them together.
+ * hash of its own. No test reads the real build to hold the two sides together,
+ * so change them together.
  */
 export function isHashedAssetName(filePath: string): boolean {
   const name = basename(filePath);
@@ -308,11 +308,11 @@ function attributeOf(element: string, name: string): string | null {
 /**
  * The stylesheet addresses that one built HTML document loads.
  *
- * The published page of decision 0031 uses the built stylesheet of the
- * application, so that the page cannot drift from the theme. The build writes
- * that address into the shell document under a hashed name, and this function
- * reads it from the artefact that the server already serves, rather than from
- * a second build output that would describe the same fact.
+ * The published page uses the built stylesheet of the application, so that the
+ * page cannot drift from the theme. The build writes that address into the
+ * shell document under a hashed name, and this function reads it from the
+ * artefact that the server already serves, rather than from a second build
+ * output that would describe the same fact.
  *
  * Only a same-origin address is answered. A document of this build names no
  * other one, and a page that this server writes must never load a stylesheet
@@ -337,18 +337,16 @@ export function documentStylesheetHrefs(
 /**
  * Every stylesheet that the build emitted, in name order.
  *
- * The published page of decision 0031 holds no script, so it cannot load a
- * stylesheet when it finds that it needs one. The application can and does:
- * `apps/web/src/lib/markdown.ts` imports the mathematics style with the
- * module that renders a formula, so the build writes that style as a file of
- * its own that the shell document does not name. Mathematics on a published
- * page therefore had no style at all.
+ * The published page holds no script, so it cannot load a stylesheet when it
+ * finds that it needs one. The application can and does:
+ * `apps/web/src/lib/markdown.ts` imports the mathematics style with the module
+ * that renders a formula, so the build writes that style as a file of its own
+ * that the shell document does not name. Mathematics on a published page
+ * therefore had no style at all.
  *
  * The page takes every emitted stylesheet. It renders the whole Markdown
  * language of this product, so it needs the whole style of that language, and
- * the first load of the application is untouched, which is what record 0044
- * protects. See
- * [decision 0060](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0060-the-published-page-takes-every-style.md).
+ * the first load of the application is untouched.
  */
 export function builtStylesheetHrefs(
   assetsDirectory: string,
@@ -372,8 +370,7 @@ export function builtStylesheetHrefs(
  * The name of the one script of a published page, with its hash.
  *
  * `publishedDiagramScript` in `apps/web/vite.config.ts` writes the file under
- * this name (record 0158). No test holds the two together, so change them
- * together.
+ * this name. No test holds the two together, so change them together.
  */
 export const publishedPageScriptFile = /^published-page-[A-Za-z0-9_-]{8}\.js$/;
 
@@ -537,7 +534,7 @@ type ShellRepresentation = {
  * The application shell of one start, with every part of its answer.
  *
  * The built shell holds the placeholder of the link preview, and the block
- * names the canonical origin of the configuration (design 028). The start
+ * names the canonical origin of the configuration. The start
  * fills it once and keeps the bytes in memory, so the image file system can
  * stay read only. The precompressed neighbours of the build hold the
  * placeholder, so the start compresses the filled bytes again, and each

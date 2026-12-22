@@ -12,20 +12,20 @@ import {
   timestamp,
 } from 'drizzle-orm/pg-core';
 
-/** How the connection to the mail server is protected (record 0148). */
+/** How the connection to the mail server is protected. */
 export const mailSecurity = pgEnum('mail_security', [
   'tls',
   'starttls',
   'none',
 ]);
 
-/** The source of one legal document (record 0148). */
+/** The source of one legal document. */
 export const legalDocumentKind = pgEnum('legal_document_kind', [
   'text',
   'address',
 ]);
 
-/** Who can make an account (record 0108). */
+/** Who can make an account. */
 export const registrationPolicy = pgEnum('registration_policy', [
   'invitation',
   'open',
@@ -36,13 +36,12 @@ export const registrationPolicy = pgEnum('registration_policy', [
  *
  * The primary key is a boolean that a check holds true, so the table can hold
  * one row and no second. The registration policy lives here and not in the
- * environment, so the registration function reads it in its own transaction
- * (record 0108).
+ * environment, so the registration function reads it in its own transaction.
  *
  * The mail transport and the two legal documents that an administrator sets
- * live here too (record 0148). A group is whole or absent, which the checks
- * hold. The password of the mail server is sealed by the server, so the row
- * holds no password that a read of the database opens.
+ * live here too. A group is whole or absent, which the checks hold. The
+ * password of the mail server is sealed by the server, so the row holds no
+ * password that a read of the database opens.
  *
  * Each key of `disabled_features` is a feature that the operator turned off,
  * with the reason and the time.

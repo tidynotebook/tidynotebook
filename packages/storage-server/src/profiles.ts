@@ -58,10 +58,10 @@ export function requireDeployProfile(argv: readonly string[]): void {
  * command of the image reads.
  *
  * Each one comes from its variable or from the file that its `_FILE`
- * variable names, never both (record 0207). A file suits Compose, which
- * mounts each secret, and the variable suits a platform that gives a service
- * variables only. None of them is a setting of the server, so a container
- * that only serves holds none (record 0202).
+ * variable names, never both. A file suits Compose, which mounts each secret,
+ * and the variable suits a platform that gives a service variables only. None
+ * of them is a setting of the server, so a container that only serves holds
+ * none.
  */
 export const migrationSecrets = [
   'TIDYNOTEBOOK_MIGRATION_DATABASE_URL',

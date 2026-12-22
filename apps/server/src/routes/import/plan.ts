@@ -21,8 +21,7 @@ export type CheckedEntry = {
   readonly path: string;
   /**
    * The bytes that the workspace stores: the text after its links are
-   * rewritten for a note (record 0172), the bytes of the archive for an
-   * image.
+   * rewritten for a note, the bytes of the archive for an image.
    */
   readonly bytes: number;
 };
@@ -53,7 +52,7 @@ export type ImportContext = {
 export type ImportPlan = {
   readonly notes: readonly CheckedEntry[];
   readonly images: readonly CheckedImage[];
-  /** The pictures that move and the wiki links of the archive (record 0172). */
+  /** The pictures that move and the wiki links of the archive. */
   readonly links: ArchiveLinks;
   readonly committed: number;
   readonly result: ArchiveImportResult;

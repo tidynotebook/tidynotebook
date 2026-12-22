@@ -15,7 +15,7 @@ import {
 } from '@tidynotebook/ui';
 
 /**
- * The page that accepts an invitation (record 0108).
+ * The page that accepts an invitation.
  *
  * The link of an invitation opens this page with the token in the fragment,
  * so no server log holds it. The page reads the address that the invitation
@@ -59,7 +59,7 @@ type InvitationState =
       readonly trialSeconds: number | null;
       readonly token: string;
       readonly email: string;
-      /** The terms and the privacy notice, or `null` (record 0120). */
+      /** The terms and the privacy notice, or `null`. */
       readonly documents: LegalDocuments | null;
     };
 

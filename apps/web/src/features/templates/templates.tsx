@@ -1,5 +1,5 @@
 /**
- * The template settings of the open workspace (record 0149).
+ * The template settings of the open workspace.
  *
  * One provider in the frame holds the template folder of the member, so the
  * command palette and the Settings page read one value. The settings come

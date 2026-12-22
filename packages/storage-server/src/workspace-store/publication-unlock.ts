@@ -16,13 +16,11 @@
  * The rules come from `packages/core` and are not repeated here.
  * `linkRefusalCause` states what a stopped link is, and `readingTicketExpiry`
  * states how long the ticket lives. The expiry is written into the row, so a
- * later read of that row can never compute a longer life, which is the rule of
- * decision 0030 that the runtime role also holds: it has no UPDATE right on a
- * reading ticket.
+ * later read of that row can never compute a longer life, which is a rule that
+ * the runtime role also holds: it has no UPDATE right on a reading ticket.
  *
- * Every failure answers a cause for the operator log of decision 0020 and
- * nothing else. The caller turns every cause into the one refusal of the
- * reader path.
+ * Every failure answers a cause for the operator log and nothing else. The
+ * caller turns every cause into the one refusal of the reader path.
  */
 import type pg from 'pg';
 import {

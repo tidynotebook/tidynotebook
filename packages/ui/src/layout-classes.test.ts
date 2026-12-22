@@ -32,8 +32,8 @@ await test('clustered page actions keep their compact default', () => {
 });
 
 await test('every page column uses the shared centred page measure', () => {
-  // Decision 0137. One measure and one centre on every page, so a move
-  // between two pages does not move the column.
+  // One measure and one centre on every page, so a move between two pages does
+  // not move the column.
   const column = pageColumnClassName().split(' ');
   assert.ok(column.includes('ui-page-column'));
   assert.ok(column.includes('ui-page-column'));
@@ -130,8 +130,8 @@ await test('a jump scrolls the scroller by the distance to the section', () => {
 });
 
 await test('a list takes back the inset of its rows', () => {
-  // Record 0138. A row carries px-2, so the list pulls by the same step and
-  // the row text lines up with the page title.
+  // A row carries px-2, so the list pulls by the same step and the row text
+  // lines up with the page title.
   const list = pageListClassName().split(' ');
   assert.ok(!list.some((name) => name.startsWith('-m')));
   assert.ok(list.includes('list-none'));

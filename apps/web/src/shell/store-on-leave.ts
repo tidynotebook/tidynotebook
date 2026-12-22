@@ -1,6 +1,5 @@
 /**
- * Stores a typed setting when the person leaves its fields (records 0101 and
- * 0149).
+ * Stores a typed setting when the person leaves its fields.
  *
  * A setting that a person types, such as a folder or a name format, applies
  * when the person leaves the fields, presses Enter, or leaves the page, and

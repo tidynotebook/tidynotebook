@@ -30,10 +30,10 @@ export type DiagramTheme = 'light' | 'dark';
 /**
  * The built diagram frame document.
  *
- * The editor and the published page (record 0158) both load this one
- * document. A plain path string on purpose: it names a static Vite entry,
- * not an application API route, so it stays a literal instead of a
- * constructed URL. `apps/web/vite.config.ts` emits the frame at this path.
+ * The editor and the published page both load this one document. A plain path
+ * string on purpose: it names a static Vite entry, not an application API
+ * route, so it stays a literal instead of a constructed URL.
+ * `apps/web/vite.config.ts` emits the frame at this path.
  */
 export const diagramFramePath = '/src/diagram/frame.html';
 
@@ -71,7 +71,7 @@ export const paletteNames: readonly string[] = [
  *
  * `packages/ui/src/theme.css` declares it, and the frame reads it from the
  * stylesheet that the build writes into the frame document, so a diagram is
- * set in the face of the page and no module names a family (record 0061).
+ * set in the face of the page and no module names a family.
  */
 export const diagramFontVariable = '--font-sans';
 
@@ -94,7 +94,7 @@ export type DiagramThemeOptions = {
  * page, and derives the rest from them. A node is the chrome surface with the
  * component edge, as a code block is, the text is the text of the page, and
  * an edge is drawn in the component edge, which meets the 3 to 1 minimum of a
- * line a person must see (record 0063).
+ * line a person must see.
  *
  * A node has no shadow. A diagram is part of the page and not a raised
  * surface, so its fill and its edge separate it, as they separate a code
@@ -403,10 +403,10 @@ export function clampDiagramHeight(height: number): number {
  * One colour of the palette in the six digit form of a request.
  *
  * `applyTheme` writes each colour in six digits. A page with no script reads
- * its palette from the built stylesheet instead (record 0151), and the
- * minifier writes a colour such as `#ffffff` as `#fff`. The frame accepts six
- * digits alone, so the short form is written out here, and the light palette
- * of a published page reaches the frame like the dark one does.
+ * its palette from the built stylesheet instead, and the minifier writes a
+ * colour such as `#ffffff` as `#fff`. The frame accepts six digits alone, so
+ * the short form is written out here, and the light palette of a published page
+ * reaches the frame like the dark one does.
  */
 export function longHexColour(value: string): string {
   const short = /^#([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])$/.exec(value);
@@ -456,7 +456,7 @@ export type DiagramFrameOptions = {
    * The editor leaves it out, and a failure then shows what happened, the
    * source and a Try again action inside the widget. The published page
    * passes it, because its own code block already shows the source, so the
-   * frame leaves and the code block comes back (record 0158).
+   * frame leaves and the code block comes back.
    */
   readonly onFailure?: (() => void) | undefined;
 };

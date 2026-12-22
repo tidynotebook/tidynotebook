@@ -12,7 +12,7 @@ export type ThemeValue = {
   readonly resolved: Appearance;
   /** The identifier of the chosen family, for example `tokyo-night`. */
   readonly familyId: string;
-  /** Every family to choose: the registry, then the imported (0143). */
+  /** Every family to choose: the registry, then the imported. */
   readonly families: readonly ThemeFamily[];
   /** The palette that the document renders with right now. */
   readonly theme: Theme;

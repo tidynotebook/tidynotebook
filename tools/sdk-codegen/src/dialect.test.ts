@@ -3,10 +3,10 @@
  *
  * A message payload is read as an AsyncAPI 3.0 schema by the lint and as a
  * JSON Schema 2020-12 schema by Ajv, so it may use only the keywords that
- * both read the same way (record 0126). The test runs the pinned Redocly CLI
- * with the rules of `packages/api-contract/redocly.yaml` on a small message
- * contract. A payload of shared keywords passes, and a payload that uses a
- * 2020-12 keyword fails, directly and through a nested reference.
+ * both read the same way. The test runs the pinned Redocly CLI with the rules
+ * of `packages/api-contract/redocly.yaml` on a small message contract. A
+ * payload of shared keywords passes, and a payload that uses a 2020-12 keyword
+ * fails, directly and through a nested reference.
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

@@ -1,5 +1,5 @@
 /**
- * The bar of a code block: its language and a copy action (record 0174).
+ * The bar of a code block: its language and a copy action.
  *
  * A bar stands at the top of the card of each code block on the screen, with
  * a copy control at the end. The opening fence line of a fenced block stays
@@ -11,8 +11,8 @@
  *
  * The bar stands in one layer over the text, inside the scroller of the
  * editor, as the controls of a table do (`table-controls.ts`), so it replaces
- * no text, holds no caret, and the set of widget kinds of record 0002 stays
- * closed. A diagram is a widget of its own and carries no bar.
+ * no text, holds no caret, and the set of widget kinds stays closed. A diagram
+ * is a widget of its own and carries no bar.
  *
  * The copy control is the ghost button of `packages/ui`, with the copy glyph
  * and its word, and its name says the language of the block
@@ -438,7 +438,7 @@ class CodeControls {
   }
 }
 
-/** The bar of every code block on the screen (record 0174). */
+/** The bar of every code block on the screen. */
 export function codeControls(): Extension {
   return ViewPlugin.fromClass(CodeControls);
 }

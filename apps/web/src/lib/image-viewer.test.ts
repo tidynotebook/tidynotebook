@@ -1,6 +1,6 @@
 /**
- * The rules of the image viewer (record 0145): the fit, the zoom steps, the
- * actions of a picture, and the name a download takes.
+ * The rules of the image viewer: the fit, the zoom steps, the actions of a
+ * picture, and the name a download takes.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

@@ -1,5 +1,5 @@
 /**
- * The workspaces that the open tabs of one account read (record 0130).
+ * The workspaces that the open tabs of one account read.
  *
  * Only the lease tab sends and reads, so it serves the open workspace of
  * every tab of the account. Each tab states its open workspace with a

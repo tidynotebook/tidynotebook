@@ -1,11 +1,11 @@
 /**
  * The guide, read as the pages and the contents of the site.
  *
- * `docs/guide/` is the one source of the text (record 0152). Its index page,
- * `README.md`, lists every page in groups, each with a link and a short
- * summary. That list is the sidebar of the site and its order is the order of
- * the previous and the next page, so a new page reaches the site through the
- * one place that a reader of the repository already reads.
+ * `docs/guide/` is the one source of the text. Its index page, `README.md`,
+ * lists every page in groups, each with a link and a short summary. That list
+ * is the sidebar of the site and its order is the order of the previous and the
+ * next page, so a new page reaches the site through the one place that a reader
+ * of the repository already reads.
  *
  * Every function here reads text and answers data. The build reads the files.
  */

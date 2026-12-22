@@ -1,4 +1,4 @@
-/** Receipt-safe incremental edits through the existing sync contract (design 027). */
+/** Receipt-safe incremental edits through the existing sync contract. */
 import { randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { requestDigest, type DocumentRangeEdit } from '@tidynotebook/core';

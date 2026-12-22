@@ -2,10 +2,9 @@
  * The create rule: may the owner make one more link, and over what.
  *
  * This rule writes nothing. The port of this context declares read methods
- * only, which is refusal 3 of decision 0031, so the owner path performs its
- * write in the storage package and asks this rule first. The rule answers the
- * scope in its stored spelling, so the record that the owner path writes holds
- * one spelling of one name.
+ * only, so the owner path performs its write in the storage package and asks
+ * this rule first. The rule answers the scope in its stored spelling, so the
+ * record that the owner path writes holds one spelling of one name.
  *
  * A workspace holds at most `maxPublishedLinksPerWorkspace` links. The bound
  * guards a store of secrets: every link is a door, and a bounded number of

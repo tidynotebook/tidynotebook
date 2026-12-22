@@ -290,8 +290,8 @@ await test('a delta carries exactly the work that a peer lacks', () => {
 });
 
 await test('a text write edits the document and keeps its identities', () => {
-  // Record 0081. A restore, an import, and a link rewrite write text. They
-  // edit the live text, so a device that holds older work still merges.
+  // A restore, an import, and a link rewrite write text. They edit the live
+  // text, so a device that holds older work still merges.
   const base = startDocument('# One\nlink to notes/old.md\n');
   const offline = device(base);
   const away = updateOf(offline, (text) => {
@@ -317,8 +317,8 @@ await test('a text write that changes nothing changes no identity', () => {
 });
 
 await test('a vector covers what an older vector of the same document saw', () => {
-  // Record 0175. A draft records the vector it saw, and the open of a note
-  // takes the text of a document that covers it.
+  // A draft records the vector it saw, and the open of a note takes the text of
+  // a document that covers it.
   const older = startDocument('# Note\n');
   const written = replaceDocumentText(older, '# Note\nmore\n');
   assert.ok(written.ok);

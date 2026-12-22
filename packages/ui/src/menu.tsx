@@ -19,17 +19,16 @@ import { fixedRegionClasses } from './scroll-classes.ts';
  * after an item runs. Focus always returns to the trigger.
  *
  * Every class the menu renders comes from `./control-classes.ts`: the trigger
- * is a ghost button and each row is `rowClassName` (decision 0065). A
- * `compact` trigger keeps its touch target and draws a smaller surface inside
- * it, exactly as a compact `Button` does, so a menu in a row of actions or in
- * the frame header stays as quiet as every other control. The
- * surface is a raised plane: the card fill, the subtle edge and the overlay
- * step (decisions 0052 and 0063). `hint` is the quiet value on the right of a
- * row, such as the theme that is in force; a keyboard hint is a key cap from
- * `kbdClassName` and the screen that owns the keys draws it. A row can name a
- * `group`, and the subtle hairline of the raised surface separates one group
- * from the next, as it separates the pinned rows; `./menu-groups.ts` decides
- * where it goes.
+ * is a ghost button and each row is `rowClassName`. A `compact` trigger keeps
+ * its touch target and draws a smaller surface inside it, exactly as a compact
+ * `Button` does, so a menu in a row of actions or in the frame header stays as
+ * quiet as every other control. The surface is a raised plane: the card fill,
+ * the subtle edge and the overlay step. `hint` is the quiet value on the right
+ * of a row, such as the theme that is in force; a keyboard hint is a key cap
+ * from `kbdClassName` and the screen that owns the keys draws it. A row can
+ * name a `group`, and the subtle hairline of the raised surface separates one
+ * group from the next, as it separates the pinned rows; `./menu-groups.ts`
+ * decides where it goes.
  *
  * The list is put at the end of the document and placed on the screen, not
  * laid out beside the trigger. A trigger can stand in a box that scrolls, and
@@ -38,8 +37,7 @@ import { fixedRegionClasses } from './scroll-classes.ts';
  * tree are the case that proves it: a row near the foot of the tree showed
  * one of its five actions, and a row deep in a narrow sidebar lost its left
  * edge. `./overlay-position.ts` decides the place and this file is the one
- * that writes it. See
- * [decision 0058](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0058-an-overlay-is-placed-on-the-screen.md).
+ * that writes it.
  */
 import {
   Fragment,
@@ -72,7 +70,7 @@ import { followVisibleArea, readVisibleArea } from './visible-area.ts';
 
 /**
  * The one hairline inside a menu: between two groups of rows, and above the
- * pinned rows. It is the subtle edge of a raised surface (decision 0063).
+ * pinned rows. It is the subtle edge of a raised surface.
  */
 
 /** Where the menu opens relative to its trigger. */
@@ -771,7 +769,7 @@ export function AnchoredMenu({
   readonly items: readonly MenuItem[];
   /**
    * Rows under the separator, as `Menu` takes them. The context menu of a
-   * tree row pins Move to Trash there (record 0164).
+   * tree row pins Move to Trash there.
    */
   readonly pinned?: readonly MenuItem[] | undefined;
   readonly anchor: MenuAnchor;

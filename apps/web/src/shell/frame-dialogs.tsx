@@ -30,7 +30,7 @@ export type FrameDialog =
   | {
       readonly kind: 'move';
       readonly items: readonly DragItem[];
-      /** Gives the focus back to the tree (record 0164). */
+      /** Gives the focus back to the tree. */
       readonly returnFocus: () => void;
     };
 

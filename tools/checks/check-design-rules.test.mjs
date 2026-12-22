@@ -257,7 +257,7 @@ await test('a colour class that names no token fails', () => {
     'border-edge-loud',
     'bg-danger-soft',
     'md:text-muted-strong',
-    // A code colour of record 0159 that the stylesheet does not name.
+    // A code colour that the stylesheet does not name.
     'text-syntax-heading',
   ])
     assert.notEqual(
@@ -663,8 +663,9 @@ await test('a tree with no stylesheet cannot answer the colour rule', () => {
 });
 
 await test('the editor tree and the published page are checked too', () => {
-  // Decision 0065 widens the scan: the editor adapter writes presentation in
-  // TypeScript, and one file of the server writes the published page.
+  // The scan is wider than the application: the editor adapter writes
+  // presentation in TypeScript, and one file of the server writes the published
+  // page.
   const result = check({
     'packages/editor/src/theme.ts': "export const heading = 'text-2xl';\n",
     'apps/server/src/routes/published-document.ts':
@@ -842,7 +843,7 @@ const documentRulesOf = (source) =>
 await test('a document that writes its own style or face fails', () => {
   // The diagram frame held a style block with a family of its own, so a
   // diagram was not set in the face of the page, and no check read a
-  // document at all (record 0061).
+  // document at all.
   assert.deepEqual(
     documentRulesOf(
       [

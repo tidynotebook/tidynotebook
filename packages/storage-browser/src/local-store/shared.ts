@@ -246,8 +246,7 @@ export const draftHoldsWork = async (
  * mirror cannot answer the second question, because the ordered feed moves the
  * accepted head under an open working copy and the content stays where it was.
  * A submission that read the precondition from the mirror therefore passed the
- * one server check that keeps a save from replacing text this device never saw
- * (record 0073).
+ * one server check that keeps a save from replacing text this device never saw.
  *
  * The walk starts at the parent and climbs through the unaccepted checkpoints
  * of this device, because the server has none of them yet. It stops at the
@@ -295,7 +294,7 @@ export const expectedHeadOfParent = async (
  * note of an earlier release, and the placement of release 0.4, removed it
  * and left the draft naming it. Neither the device nor the server holds that
  * revision, so the draft builds on the accepted head of its file, as a
- * rebased draft does (`rebaseDraft`), and keeps its text (record 0183).
+ * rebased draft does (`rebaseDraft`), and keeps its text.
  *
  * The caller runs inside a transaction that covers the checkpoints.
  */
@@ -321,7 +320,7 @@ export const anchorOfDraft = async (
 };
 
 /**
- * The parent that the next save of one chain names (record 0183).
+ * The parent that the next save of one chain names.
  *
  * A save that the server refused for good is parked, and the server holds no
  * revision of it, so a save that named it as its parent would be refused as
@@ -330,8 +329,7 @@ export const anchorOfDraft = async (
  * whose save is parked. It stops at the first revision that is not parked: a
  * revision this device did not create, an accepted checkpoint, or an unsent
  * one. The later save carries the work of every parked save it passes,
- * because a save is the work since the state that the server has (record
- * 0085).
+ * because a save is the work since the state that the server has.
  *
  * A revision that the device holds no checkpoint of is a revision of the
  * server. No row of the device names a checkpoint that left it: a removal
@@ -381,13 +379,13 @@ export const parentOfNextSave = async (
  *
  * `removed` maps each removed revision to its parent. Each row that names a
  * removed revision takes its first kept ancestor instead, so no row of the
- * device names a checkpoint that the device no longer holds (record 0183):
+ * device names a checkpoint that the device no longer holds:
  *
  * - A kept checkpoint. A parked save of an earlier release named the parked
  *   save before it as its parent, so a Discard of the older row left the
  *   later one on a revision that neither the device nor the server held.
  * - An unsent save whose body is not frozen. Its precondition follows from
- *   its new parent (record 0073). A frozen body keeps the request it froze.
+ *   its new parent. A frozen body keeps the request it froze.
  * - A draft, whose last checkpoint or base moves, when `drafts` is `follow`.
  *   Its text stays, and it is compared with the revision it now names.
  *
@@ -548,7 +546,7 @@ export const nextQueueSequence = async (
     .between(range.lower, range.upper, true, true)
     .last();
   // A moved save of release 0.4 returns to the queue under its own order
-  // when it is placed, so a new save takes an order after it (record 0088).
+  // when it is placed, so a new save takes an order after it.
   const moved: unknown = await ctx.tables.legacySaves
     .where('[serverOrigin+accountId+workspaceId+sequence]')
     .between(range.lower, range.upper, true, true)
@@ -695,13 +693,12 @@ export const matchesPartition = (
  * because the accepted head that the server kept is not a tombstone. Each
  * checkpoint and each unsent save that named a removed checkpoint moves to
  * its first kept ancestor, and so does each draft when `drafts` is `follow`
- * (record 0183, `moveOffRemoved`). The placement of release 0.4 passes
- * `stay`, because it reads each of its drafts at the checkpoint that the
- * draft names and places the draft itself right after (record 0088). The
- * caller removes the mutation itself, from the queue or from the moved
- * saves, in the same transaction, which covers the checkpoints, the queue,
- * the accepted files and the drafts. The answer names the files that
- * changed.
+ * (`moveOffRemoved`). The placement of release 0.4 passes `stay`, because it
+ * reads each of its drafts at the checkpoint that the draft names and places
+ * the draft itself right after. The caller removes the mutation itself, from
+ * the queue or from the moved saves, in the same transaction, which covers the
+ * checkpoints, the queue, the accepted files and the drafts. The answer names
+ * the files that changed.
  */
 export const forgetMutationWork = async (
   ctx: LocalStoreContext,

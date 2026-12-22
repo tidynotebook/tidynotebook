@@ -3,8 +3,8 @@
  *
  * The default list item reads every item of its list, and the default
  * footnote reference searches every footnote before it. Each costs the square
- * of a long note (record 0185). These give the default handlers an answer
- * that is already known.
+ * of a long note. These give the default handlers an answer that is already
+ * known.
  */
 import type { List, ListItem, Parents } from 'mdast';
 import { defaultHandlers, type Options } from 'remark-rehype';

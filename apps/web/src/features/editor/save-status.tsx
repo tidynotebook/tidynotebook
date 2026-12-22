@@ -6,9 +6,9 @@
  * note also publishes whether its current work is pending. The note states a
  * failed local write itself (`lib/local-write.ts`). The scope holds one
  * store, so the context never changes and a reader renders only when the
- * fact it selects changes. Only the first key marks pending work (record
- * 0175). The note screen keeps `data-save-state` on its root, so automation reads the note
- * state without reading copy and only one element carries it.
+ * fact it selects changes. Only the first key marks pending work. The note screen keeps
+ * `data-save-state` on its root, so automation reads the note state without reading copy
+ * and only one element carries it.
  */
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createFactStore, sameMembers } from '../../lib/fact-store.ts';

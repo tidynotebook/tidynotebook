@@ -163,12 +163,12 @@ export function useNoteCommands({
       copyMarkdown: copy.run,
       publish: () => onPublish?.(),
       // The row of tools and the command palette both run the command that the
-      // key of the action runs (record 0094).
+      // key of the action runs.
       format: (id) => {
         if (viewRef.current !== null) runFormatAction(viewRef.current, id);
       },
       // The palette reads the rows when it opens, so a move of the caret
-      // registers nothing, and the frame imports no editor code (record 0177).
+      // registers nothing, and the frame imports no editor code.
       formatRows: () => formatPaletteRows(formatContextRef.current),
       headingLinkAction: headingLinks.action,
       insertTemplate,

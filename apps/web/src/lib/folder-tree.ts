@@ -120,9 +120,9 @@ export type FolderTreeKeyAction =
   | { readonly kind: 'none' };
 
 /**
- * The action of one key, following the sidebar tree (record 0164): Up, Down,
- * Home and End move, Right opens a folder or goes to its first child, Left
- * closes it or goes to its parent, Enter and Space choose the row.
+ * The action of one key, following the sidebar tree: Up, Down, Home and End
+ * move, Right opens a folder or goes to its first child, Left closes it or goes
+ * to its parent, Enter and Space choose the row.
  */
 export function folderTreeKeyAction(
   key: string,

@@ -36,7 +36,7 @@ export type NoteSource = {
 
 /** The state that the writes and the reads of one open editor share. */
 export type OpenNote = {
-  /** The generation of the document that this editor holds (record 0181). */
+  /** The generation of the document that this editor holds. */
   readonly epoch: number;
   /** How many changes the person made, which counts names as well. */
   readonly sequence: { current: number };
@@ -50,7 +50,7 @@ export type OpenNote = {
   /**
    * True once the store holds a new generation of the document while this
    * editor holds no key of its own. That document cannot join, so the screen
-   * reads the note again, and this editor writes nothing more (record 0179).
+   * reads the note again, and this editor writes nothing more.
    */
   reopening: boolean;
 };
@@ -58,10 +58,10 @@ export type OpenNote = {
 /**
  * Whether the open note takes no input now.
  *
- * `updating` states that the copy on the screen can be behind the server
- * (record 0265). It stops input only: work that this device already holds
- * still saves, because it is not an edit of the copy that arrives. A `frozen`
- * editor writes nothing more, so it must take no word that it cannot keep.
+ * `updating` states that the copy on the screen can be behind the server. It
+ * stops input only: work that this device already holds still saves, because it
+ * is not an edit of the copy that arrives. A `frozen` editor writes nothing
+ * more, so it must take no word that it cannot keep.
  */
 export function blocksInput(note: {
   readonly readOnly: boolean;
@@ -76,7 +76,7 @@ export function blocksInput(note: {
  *
  * Until the new editor mounts, this one writes no version: its document is of
  * the old generation. A key lifts the answer, because the person is then
- * writing a save of their own and record 0084 recovers it.
+ * writing a save of their own, and the editor recovers it.
  */
 export function noteWasReplaced(
   note: OpenNote,

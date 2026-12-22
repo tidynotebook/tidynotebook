@@ -4,9 +4,9 @@ get:
   description: >-
     A service of the operator reads the events of the accounts after its own
     cursor, oldest first: an account was made, its address was verified, or
-    it was removed (record 0190). The core sends nothing out, so the service
-    asks. The positions follow the order of the commits, so a reader that
-    continues after the last position misses no event.
+    it was removed. The core sends nothing out, so the service asks. The
+    positions follow the order of the commits, so a reader that continues after
+    the last position misses no event.
   tags:
     - operator
   security:

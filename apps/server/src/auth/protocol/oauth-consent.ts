@@ -61,7 +61,7 @@ export async function answerConsent(
       // The terms can change while this approval waits for the
       // lock, and the provider skips its own check for the signed
       // consent page. So the consent is read here, under the lock,
-      // right before the code (record 0120).
+      // right before the code.
       if (accepted && (await options.consentPending?.(userId)) === true)
         return oauthErrorResponse(403, { error: 'access_denied' });
       if (!(await oauthConsentClientExists(client, clientId)))

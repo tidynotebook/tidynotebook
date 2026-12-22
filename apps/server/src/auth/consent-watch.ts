@@ -1,5 +1,5 @@
 /**
- * The versions of the current legal documents in memory (record 0120).
+ * The versions of the current legal documents in memory.
  *
  * An open live room checks this key on each message, so a person who was
  * admitted under older documents stops at once. Another process can change

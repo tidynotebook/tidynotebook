@@ -49,8 +49,8 @@ export function startMaintenance(
   const { hourly, erasure, closeObjects } = maintenanceJobs(context, parts);
   let stopped = false;
   // Each job runs under a lock that one process takes, so two processes of
-  // one installation never run one job at once (record 0121). A process that
-  // finds a job running skips that run and tries again next time.
+  // one installation never run one job at once. A process that finds a job
+  // running skips that run and tries again next time.
   const run = (
     job: Job,
     reportFailure?: (failure: unknown) => void,
@@ -145,27 +145,27 @@ function maintenanceJobs(
     multipartAbortDelay(config.limits.requestTimeoutMs),
   );
   const cleanupPublications = createPublicationCleanup(content);
-  // The removal of a locked account past its time, with its mails (record
-  // 0201). The mail is the transport of the installation, because the
-  // operator, and not a stranger, causes it.
+  // The removal of a locked account past its time, with its mails. The mail is
+  // the transport of the installation, because the operator, and not a
+  // stranger, causes it.
   const removeAccounts = createAccountRemoval({
     store: identity,
     mailer: settings.mailer,
     origin: config.origin,
     portal: config.accountPortal !== null,
-    // The run is daily (record 0201): one process claims each day in UTC.
+    // The run is daily: one process claims each day in UTC.
     claimDay: (day) => coordination.claimDailyRun('removals', day),
   });
   const hourly: Job[] = [
     { name: 'sync', run: () => cleanupSync() },
     { name: 'attachments', run: () => cleanupAttachments() },
-    // Each staged upload and each import that nobody finished (record 0192).
+    // Each staged upload and each import that nobody finished.
     { name: 'objects', run: () => cleanupObjects() },
     { name: 'publications', run: () => cleanupPublications() },
     {
       name: 'pending',
-      // A sign-up that nobody verified in time leaves nothing (record 0114).
-      // The used challenges of the proof of work go once they expire.
+      // A sign-up that nobody verified in time leaves nothing. The used
+      // challenges of the proof of work go once they expire.
       run: async () => {
         await identity.removePendingIdentities(
           new Date(Date.now() - config.accounts.pendingHours * hourMs),
@@ -180,7 +180,7 @@ function maintenanceJobs(
       run: () => coordination.pruneAttempts(new Date(Date.now() - 24 * hourMs)),
     },
     // A process that stopped without its drain leaves reservations that
-    // expired (record 0129).
+    // expired.
     { name: 'streams', run: () => coordination.pruneStreams() },
     erasure,
   ];

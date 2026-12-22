@@ -6,10 +6,10 @@
  * Both cases pass this one use case, so no caller states the scope rule for
  * itself and no caller can forget the Trash.
  *
- * The order is the order of decision 0031: the link opens first, then the
- * scope decides, and only then does the content travel. A note that the link
- * does not open takes the one refusal, which is the answer of a link that
- * never existed, so the reader learns nothing about the note.
+ * The order matters: the link opens first, then the scope decides, and only
+ * then does the content travel. A note that the link does not open takes the
+ * one refusal, which is the answer of a link that never existed, so the reader
+ * learns nothing about the note.
  */
 import type { Result } from '../files/model.ts';
 import { ok } from '../files/model.ts';

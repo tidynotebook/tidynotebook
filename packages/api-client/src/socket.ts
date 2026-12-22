@@ -1,5 +1,5 @@
 /**
- * The one browser transport of the sync notice stream (records 0126, 0130).
+ * The one browser transport of the sync notice stream.
  *
  * PartySocket owns the reconnects and the connection timeout. Its delays are
  * fixed numbers, so each transport draws its own minimum and maximum delay

@@ -26,7 +26,7 @@ await test('a locked account keeps nothing that the list does not name', () => {
     'createPublishedLink',
     'uploadAttachment',
     'finalizeAttachment',
-    // Each step of an import in parts, the abort too: record 0201 names none.
+    // Each step of an import in parts, the abort too: the list names none.
     'startWorkspaceImport',
     'sendWorkspaceImportPart',
     'completeWorkspaceImport',

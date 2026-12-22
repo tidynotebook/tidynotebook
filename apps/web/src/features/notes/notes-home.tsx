@@ -17,25 +17,24 @@ import {
  * The note list of one open area.
  *
  * The screen has one job and one primary button for it. New note sits in the
- * empty state when there are no notes, and in the page header otherwise
- * (decision 0062). The sidebar holds a row instead of a second filled button.
+ * empty state when there are no notes, and in the page header otherwise. The
+ * sidebar holds a row instead of a second filled button.
  *
  * The notes group by how recently they changed. A group label is a quiet
  * heading in sentence case, and the rows under it separate by space and by
- * fill and never by a rule (decision 0063). Each row is the one row recipe of
- * the product, so a note of this list, a note of the tree and a row of a menu
- * are one size, one radius and one focus treatment (decision 0065).
+ * fill and never by a rule. Each row is the one row recipe of the product, so a
+ * note of this list, a note of the tree and a row of a menu are one size, one
+ * radius and one focus treatment.
  *
  * The page has the note measure, as every page does, and lists its groups in
- * the side region (decision 0137).
+ * the side region.
  *
  * A group of a thousand notes renders the rows in view and a few around them,
- * and keeps the height of the others as space (record 0165). Every heading
- * stays in the document, so the list of groups in the side region finds each
- * one. Each row states its place and the size of its group, so a screen reader
- * reads a list of a thousand. The page keeps its scroll offset for the
- * session, so a person who opens a note and comes back finds the row they
- * left.
+ * and keeps the height of the others as space. Every heading stays in the
+ * document, so the list of groups in the side region finds each one. Each row
+ * states its place and the size of its group, so a screen reader reads a list
+ * of a thousand. The page keeps its scroll offset for the session, so a person
+ * who opens a note and comes back finds the row they left.
  *
  * The layout frame lives in `shell.tsx`; this file owns the note list screen
  * only.
@@ -112,7 +111,7 @@ function useKeptOffset(
 }
 
 /**
- * The rows of one time band, in a window around the view (record 0165).
+ * The rows of one time band, in a window around the view.
  *
  * The list item stays a list item and the router link fills it, the shape
  * that `ListRow` renders for a plain address. This row needs the router and

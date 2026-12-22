@@ -12,12 +12,12 @@ import type { Stores } from './stores.ts';
 
 /**
  * Builds the decider of the settings that come from the environment or from
- * the application (record 0148).
+ * the application.
  *
  * A registration policy that the environment names goes into the row at each
  * start, so the SQL gate of a sign-up, the sign-up and the accounts page read
- * one value, and the decider locks it (record 0206). The configuration
- * refused an open policy with a part missing.
+ * one value, and the decider locks it. The configuration refused an open policy
+ * with a part missing.
  */
 export async function openSettings(
   { config, options }: CompositionContext,

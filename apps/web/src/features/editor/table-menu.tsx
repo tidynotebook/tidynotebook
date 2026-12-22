@@ -1,5 +1,5 @@
 /**
- * The menu of a row or a column of a table (record 0097).
+ * The menu of a row or a column of a table.
  *
  * The handle that the editor draws on a table asks for this menu with the cell
  * it names, and the note screen renders it at the place of the handle. The
@@ -32,8 +32,8 @@ export function TableMenu({
   const close = useCallback(
     (restoreFocus: boolean): void => {
       onClose();
-      // The editor marks the row or the column of the menu while it is open
-      // (record 0147), and this tells it the menu is gone.
+      // The editor marks the row or the column of the menu while it is open,
+      // and this tells it the menu is gone.
       request.onClose();
       // A key or a chosen row gives the focus back to the note, where the
       // person writes on.

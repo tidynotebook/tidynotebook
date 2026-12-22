@@ -11,7 +11,7 @@
  *   Attachment completeness is reported separately and never blocks editing.
  * - Persistent storage is requested where supported. A denial or an
  *   eviction stops the claim of persistence instead of discarding drafts.
- * - An update across every open tab lives in `update.ts` (record 0086).
+ * - An update across every open tab lives in `update.ts`.
  * - Online sign-out settles or explicitly discards pending work, then
  *   revokes the session and clears private data. Offline sign-out needs an
  *   explicit discard, clears private data, and records a marker that
@@ -126,8 +126,7 @@ export function describeStorageFailure(error: unknown): string {
  * precache that starts while the document still loads takes the connections
  * that the document needs for its own modules, and the screen waits behind the
  * worker. The `load` event is the point where the document has what it asked
- * for, so the worker starts there and the person sees the screen first. See
- * [decision 0044](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0044-the-worker-stays-out-of-the-first-load.md).
+ * for, so the worker starts there and the person sees the screen first.
  *
  * Safe to call where no worker is supported and where there is no document.
  */
@@ -165,8 +164,8 @@ export async function copyPendingToRecovery(
     for (const revision of entry.input.revisions) {
       if (revision.content.kind !== 'markdown') continue;
       // A save carries work, so its text comes from the checkpoint that froze
-      // it (record 0085). A revision whose checkpoint this device no longer
-      // holds has no text to keep.
+      // it. A revision whose checkpoint this device no longer holds has no text
+      // to keep.
       const text = await store.readRevisionText(
         accountId,
         workspaceId,

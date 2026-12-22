@@ -21,7 +21,7 @@ export type NewNoteIds = {
  * The first free path of a name inside one folder: the name itself, then the
  * name with 2, 3 and so on after it. Two paths that differ only in case are
  * one name, as the workspace treats them. New note, Duplicate and the name
- * a heading gives (record 0163) all take a free name this way.
+ * a heading gives all take a free name this way.
  */
 export function freeNamedPath(
   takenPaths: readonly string[],

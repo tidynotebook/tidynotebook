@@ -14,10 +14,10 @@
  * merged document in source form, which still holds its references, because a
  * dereferenced document has none left to follow.
  *
- * The message contract is a second root (record 0126). Its walk starts at its
- * operations, and a schema that only a message reaches is still in use: the
- * HTTP contract lists it so that Hey API writes its type. A schema that
- * neither walk reaches is an orphan.
+ * The message contract is a second root. Its walk starts at its operations, and
+ * a schema that only a message reaches is still in use: the HTTP contract lists
+ * it so that Hey API writes its type. A schema that neither walk reaches is an
+ * orphan.
  */
 
 type Json = Record<string, unknown>;

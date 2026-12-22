@@ -7,7 +7,7 @@
  * matched, split into plain parts with every matched word marked. Like the
  * server index, it reads the readable text of each note that `readableText`
  * of the one grammar gives, so a word matches and shows as a reader sees it,
- * and both excerpts follow one plain text rule (records 0162, 0167).
+ * and both excerpts follow one plain text rule.
  */
 import { defaultSearchLimit } from '@tidynotebook/core';
 import type { ExcerptPart, SearchHit } from '@tidynotebook/core';

@@ -1,6 +1,3 @@
-/**
- * The templates of a workspace on this device (record 0149).
- */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultTemplateSettings, fillTemplate } from '@tidynotebook/core';
@@ -199,7 +196,7 @@ await test('the step says that it waits, or why it cannot list', () => {
       .status,
     'loading',
   );
-  // A note list that has not answered is no empty folder (record 0038).
+  // A note list that has not answered is no empty folder.
   assert.equal(
     templatePalettePick({
       ...input,

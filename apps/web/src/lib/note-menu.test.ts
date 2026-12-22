@@ -12,8 +12,8 @@ import {
 const everyRow = noteMenuRows({ canMove: true, canPublish: true });
 
 await test('History and Publish are rows of the note menu', () => {
-  // Decision 0069. Neither one takes a button of the header, so a phone keeps
-  // that width for the name of the note.
+  // Neither one takes a button of the header, so a phone keeps that width for
+  // the name of the note.
   const ids = everyRow.map((row) => row.id);
   assert.ok(ids.includes('history'));
   assert.ok(ids.includes('publish'));
@@ -86,8 +86,8 @@ await test('the move to Trash has one name on every surface', () => {
 });
 
 await test('a note row of the tree offers the note menu with Open and Copy link', () => {
-  // Record 0164: the menu of a tree row had one row, and one table holds the
-  // rows of the tree and of the header, so their words cannot drift.
+  // The menu of a tree row had one row, and one table holds the rows of the
+  // tree and of the header, so their words cannot drift.
   assert.deepEqual(
     noteMenuRows({ canMove: true, canPublish: true, surface: 'tree' }).map(
       (row) => row.id,

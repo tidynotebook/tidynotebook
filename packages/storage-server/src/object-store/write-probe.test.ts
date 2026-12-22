@@ -1,4 +1,3 @@
-/** Checks the readiness probe of an S3 store (record 0192). */
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';

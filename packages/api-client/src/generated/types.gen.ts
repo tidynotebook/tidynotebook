@@ -121,26 +121,26 @@ export type Account = {
      */
     readonly preferences: Preferences;
     /**
-     * Whether the account must accept the current legal documents before the application opens (record 0120).
+     * Whether the account must accept the current legal documents before the application opens.
      */
     readonly consentRequired: boolean;
     /**
-     * The controls of the account (record 0189). A locked account opens one screen, which names the way to unlock it (record 0201).
+     * The controls of the account. A locked account opens one screen, which names the way to unlock it.
      */
     readonly controls: AccountControls;
     /**
-     * The transfer of the current month and each limit that holds the account now (record 0193).
+     * The transfer of the current month and each limit that holds the account now.
      */
     readonly month: AccountMonth;
     /**
-     * Whether the installation names an account portal, which openAccountPortal opens (record 0190).
+     * Whether the installation names an account portal, which openAccountPortal opens.
      */
     readonly accountPortal: boolean;
     hostedPlan?: HostedPlanLabel;
 };
 
 /**
- * The controls of one account and their revision (record 0189). With no setting of the operator, an account is active, has every feature, and has no text, transfer or download limit.
+ * The controls of one account and their revision. With no setting of the operator, an account is active, has every feature, and has no text, transfer or download limit.
  */
 export type AccountControls = {
     /**
@@ -152,11 +152,11 @@ export type AccountControls = {
      */
     readonly standing: AccountStanding;
     /**
-     * The instant after which the daily run removes a locked account, or null. Only a locked account has one (record 0201).
+     * The instant after which the daily run removes a locked account, or null. Only a locked account has one.
      */
     readonly removalAt: string | null;
     /**
-     * The most bytes that the workspaces of the account can use (record 0112).
+     * The most bytes that the workspaces of the account can use.
      */
     readonly limitBytes: ByteCount;
     /**
@@ -164,11 +164,11 @@ export type AccountControls = {
      */
     readonly textLimitBytes: ByteLimit;
     /**
-     * The most bytes that the published pages of the account send in one calendar month in UTC, or null for no limit (record 0193).
+     * The most bytes that the published pages of the account send in one calendar month in UTC, or null for no limit.
      */
     readonly publishedTransferLimitBytes: ByteLimit;
     /**
-     * The most bytes that the account downloads in one calendar month in UTC, or null for no limit (record 0193).
+     * The most bytes that the account downloads in one calendar month in UTC, or null for no limit.
      */
     readonly downloadLimitBytes: ByteLimit;
     readonly memberLimit: MemberLimit;
@@ -188,7 +188,7 @@ export type AccountControls = {
 };
 
 /**
- * A change of the controls of one account (record 0189). The write names the revision that it read, and the server refuses it with 409 and the code controls_changed when the stored revision differs, so nothing changes. A member that is absent keeps its stored value. Setting the standing to active clears the removal time, and only a locked account can have one.
+ * A change of the controls of one account. The write names the revision that it read, and the server refuses it with 409 and the code controls_changed when the stored revision differs, so nothing changes. A member that is absent keeps its stored value. Setting the standing to active clears the removal time, and only a locked account can have one.
  */
 export type AccountControlsInput = {
     [key: string]: never;
@@ -229,7 +229,7 @@ export type AccountEvent = {
 export type AccountEventCursor = number;
 
 /**
- * What happened to an account (record 0190).
+ * What happened to an account.
  */
 export type AccountEventKind = 'made' | 'verified' | 'removed' | 'workspace_member_added' | 'workspace_member_removed';
 
@@ -248,7 +248,7 @@ export type AccountEventList = {
 };
 
 /**
- * The switch of each feature that a later design makes switchable (record 0189). Every switch is on by default, and a self-hosted installation never needs to turn one off.
+ * The switch of each feature that a later design makes switchable. Every switch is on by default, and a self-hosted installation never needs to turn one off.
  */
 export type AccountFeatures = {
     /**
@@ -286,7 +286,7 @@ export type AccountList = {
 };
 
 /**
- * What the account sent in the current calendar month in UTC, and each limit of record 0193 that holds it now. A state is true past the limit of the account or past the cap of the installation, and it holds until endsAt.
+ * What the account sent in the current calendar month in UTC, and each limit that holds it now. A state is true past the limit of the account or past the cap of the installation, and it holds until endsAt.
  */
 export type AccountMonth = {
     /**
@@ -383,7 +383,7 @@ export type AccountSessionList = {
 };
 
 /**
- * The standing of an account (record 0189). An active account uses every operation. A locked account keeps a fixed list of operations, and every other operation answers 423 with the code account_locked (record 0201).
+ * The standing of an account. An active account uses every operation. A locked account keeps a fixed list of operations, and every other operation answers 423 with the code account_locked.
  */
 export type AccountStanding = 'active' | 'locked';
 
@@ -443,7 +443,7 @@ export type AccountSummary = {
      */
     readonly storage: AccountStorage;
     /**
-     * The controls of the account and their revision (record 0189).
+     * The controls of the account and their revision.
      */
     readonly controls: AccountControls;
     /**
@@ -469,13 +469,13 @@ export type AccountUpdateInput = {
      */
     limitBytes?: number;
     /**
-     * A change of the controls, with the revision that the administrator read (record 0189). It cannot name a storage limit together with limitBytes.
+     * A change of the controls, with the revision that the administrator read. It cannot name a storage limit together with limitBytes.
      */
     controls?: AccountControlsInput;
 };
 
 /**
- * What one account uses: the stored bytes, the part of them that is text and history, and the transfer of the current month in UTC (record 0193).
+ * What one account uses: the stored bytes, the part of them that is text and history, and the transfer of the current month in UTC.
  */
 export type AccountUsage = {
     /**
@@ -517,7 +517,7 @@ export type AddressVerificationInput = {
      */
     token: string;
     /**
-     * The versions of the legal documents that the person accepts. The first use of a link must give it when the installation names its documents (record 0120).
+     * The versions of the legal documents that the person accepts. The first use of a link must give it when the installation names its documents.
      */
     consent?: ConsentInput;
 };
@@ -1071,7 +1071,7 @@ export type ContentDigest = string;
 export type ContentInput = MarkdownContentInput | AttachmentContentInput;
 
 /**
- * The revision of the controls of one account. The server raises it on each change of a control, and a write names the revision that it read (record 0189).
+ * The revision of the controls of one account. The server raises it on each change of a control, and a write names the revision that it read.
  */
 export type ControlRevision = number;
 
@@ -1508,7 +1508,7 @@ export type HandoffRedeemInput = {
 };
 
 /**
- * A single-use token of one portal handoff (record 0190). It works once and for 60 seconds.
+ * A single-use token of one portal handoff. It works once and for 60 seconds.
  */
 export type HandoffToken = string;
 
@@ -1630,7 +1630,7 @@ export type HostedPlanWrite = {
 };
 
 /**
- * Counts of the files that one import wrote, and of the files of the archive that it left out: the settings of a tool, such as the .obsidian folder, and every file that is neither a note nor an image (record 0172).
+ * Counts of the files that one import wrote, and of the files of the archive that it left out: the settings of a tool, such as the .obsidian folder, and every file that is neither a note nor an image.
  */
 export type ImportWorkspaceResult = {
     notes: number;
@@ -1669,7 +1669,7 @@ export type Installation = {
      */
     readonly registrationPolicy: RegistrationPolicy;
     /**
-     * Where the registration policy comes from (record 0206). With environment, the server environment names it and the application cannot change it.
+     * Where the registration policy comes from. With environment, the server environment names it and the application cannot change it.
      */
     readonly registrationPolicySource: SettingSource;
     /**
@@ -1877,7 +1877,7 @@ export type LegalDocumentSummary = {
 };
 
 /**
- * The terms and the privacy notice of the installation (record 0120). The operator writes both and names their versions.
+ * The terms and the privacy notice of the installation. The operator writes both and names their versions.
  */
 export type LegalDocuments = {
     terms: LegalDocument;
@@ -1890,7 +1890,7 @@ export type LegalDocuments = {
 export type LegalPageDocument = string;
 
 /**
- * The legal documents that the installation holds. They apply when both exist (record 0148).
+ * The legal documents that the installation holds. They apply when both exist.
  */
 export type LegalSettings = {
     readonly source: SettingSource;
@@ -2150,7 +2150,7 @@ export type MarkdownContentInput = {
 export type MarkdownText = string;
 
 /**
- * A JSON-RPC error of the maintained MCP library (record 0225).
+ * A JSON-RPC error of the maintained MCP library.
  */
 export type McpError = {
     jsonrpc: '2.0';
@@ -2518,7 +2518,7 @@ export type OAuthTokenRequest = {
 };
 
 /**
- * One account as a service of the operator reads it (record 0190). It holds no note, no workspace and no published link.
+ * One account as a service of the operator reads it. It holds no note, no workspace and no published link.
  */
 export type OperatorAccount = {
     /**
@@ -2587,7 +2587,7 @@ export type OperatorAccountSeats = {
 };
 
 /**
- * The totals of the whole installation for one calendar month in UTC (record 0193).
+ * The totals of the whole installation for one calendar month in UTC.
  */
 export type OperatorTotals = {
     /**
@@ -2779,11 +2779,11 @@ export type ProblemDetails = {
      */
     readonly fileIds?: Array<Uuid>;
     /**
-     * The limit of the Markdown grammar that a refused note is over, on the code unrenderable_note only (record 0182). A client names the cause and the next step in words, and never shows this value.
+     * The limit of the Markdown grammar that a refused note is over, on the code unrenderable_note only. A client names the cause and the next step in words, and never shows this value.
      */
     readonly noteRefusal?: 'note_too_large' | 'note_too_deep' | 'note_too_many_marks' | 'note_too_many_cells';
     /**
-     * The limit of the month that refused the request, on the codes download_limit and storage_busy only (record 0193).
+     * The limit of the month that refused the request, on the codes download_limit and storage_busy only.
      */
     readonly limit?: UsageLimit;
     /**
@@ -2962,7 +2962,7 @@ export type PublishedReportFormInput = {
 export type PublishedScope = PublishedNoteScope | PublishedFolderScope;
 
 /**
- * One secret of a reader, as it travels in the address of a published link. The token is a path segment and the reading ticket is a query value, and the server compares a digest of what it received with a digest at rest. A value of any other shape therefore opens nothing, exactly as an unknown value opens nothing, so this shape stays wide on purpose: a reader that mistypes an address must read the one answer of the reader path and never a refusal that tells it that the shape was wrong. The shape of the value that the server draws is in PublishedTokenValue. The length is not bounded here, because the server digests the value and never stores it, and the whole address is already bounded by the header byte limit of the deployment. A second bound would answer a long address with a refusal instead of the one page of decision 0047.
+ * One secret of a reader, as it travels in the address of a published link. The token is a path segment and the reading ticket is a query value, and the server compares a digest of what it received with a digest at rest. A value of any other shape therefore opens nothing, exactly as an unknown value opens nothing, so this shape stays wide on purpose: a reader that mistypes an address must read the one answer of the reader path and never a refusal that tells it that the shape was wrong. The shape of the value that the server draws is in PublishedTokenValue. The length is not bounded here, because the server digests the value and never stores it, and the whole address is already bounded by the header byte limit of the deployment. A second bound would answer a long address with a refusal instead of the one page of the reader path.
  */
 export type PublishedSecret = string;
 
@@ -3108,7 +3108,7 @@ export type RegistrationInput = {
      */
     name?: string;
     /**
-     * The versions of the terms and of the privacy notice that the person accepted. It is required when the installation names both documents (record 0120).
+     * The versions of the terms and of the privacy notice that the person accepted. It is required when the installation names both documents.
      */
     consent?: ConsentInput;
 };
@@ -3286,7 +3286,7 @@ export type SessionsRevoked = {
 };
 
 /**
- * Where a group of settings comes from (record 0148). environment is the server environment, which wins and cannot change in the application. application is what an administrator set. none is no setting.
+ * Where a group of settings comes from. environment is the server environment, which wins and cannot change in the application. application is what an administrator set. none is no setting.
  */
 export type SettingSource = 'environment' | 'application' | 'none';
 
@@ -3341,15 +3341,15 @@ export type SignUpInput = {
      */
     name?: string;
     /**
-     * The proof of work of this sign-up (record 0115).
+     * The proof of work of this sign-up.
      */
     proof: SignUpProof;
     /**
-     * The token of the Cloudflare Turnstile widget. It is required when the setup state names a Turnstile site key (record 0261), and the server ignores it when the installation has no Turnstile check.
+     * The token of the Cloudflare Turnstile widget. It is required when the setup state names a Turnstile site key, and the server ignores it when the installation has no Turnstile check.
      */
     turnstileToken?: string;
     /**
-     * The server ignores it. The person accepts the legal documents at the verification link (record 0120). It stays for clients of an earlier version.
+     * The server ignores it. The person accepts the legal documents at the verification link. It stays for clients of an earlier version.
      *
      * @deprecated
      */
@@ -3643,7 +3643,7 @@ export type SyncMembershipRecord = {
 };
 
 /**
- * The state or the controls of the account of the stream changed, for example it was locked or unlocked (records 0189 and 0201). The client reads the account again. The message names nothing of the change.
+ * The state or the controls of the account of the stream changed, for example it was locked or unlocked. The client reads the account again. The message names nothing of the change.
  */
 export type SyncNoticeAccount = {
     kind: 'account';
@@ -4285,7 +4285,7 @@ export type UploadAttachmentInput = {
 };
 
 /**
- * The limit of the month that refused a request (record 0193), on the codes download_limit and storage_busy only. downloads is the download limit of the account or the download cap of the installation, object_reads the object read cap and object_writes the object write cap of the installation. A client names the cause from it, and never shows the value.
+ * The limit of the month that refused a request, on the codes download_limit and storage_busy only. downloads is the download limit of the account or the download cap of the installation, object_reads the object read cap and object_writes the object write cap of the installation. A client names the cause from it, and never shows the value.
  */
 export type UsageLimit = 'downloads' | 'object_reads' | 'object_writes';
 
@@ -4710,14 +4710,14 @@ export type AccountWritable = {
 };
 
 /**
- * The controls of one account and their revision (record 0189). With no setting of the operator, an account is active, has every feature, and has no text, transfer or download limit.
+ * The controls of one account and their revision. With no setting of the operator, an account is active, has every feature, and has no text, transfer or download limit.
  */
 export type AccountControlsWritable = {
     [key: string]: never;
 };
 
 /**
- * A change of the controls of one account (record 0189). The write names the revision that it read, and the server refuses it with 409 and the code controls_changed when the stored revision differs, so nothing changes. A member that is absent keeps its stored value. Setting the standing to active clears the removal time, and only a locked account can have one.
+ * A change of the controls of one account. The write names the revision that it read, and the server refuses it with 409 and the code controls_changed when the stored revision differs, so nothing changes. A member that is absent keeps its stored value. Setting the standing to active clears the removal time, and only a locked account can have one.
  */
 export type AccountControlsInputWritable = {
     /**
@@ -4787,7 +4787,7 @@ export type AccountUpdateInputWritable = {
      */
     limitBytes?: number;
     /**
-     * A change of the controls, with the revision that the administrator read (record 0189). It cannot name a storage limit together with limitBytes.
+     * A change of the controls, with the revision that the administrator read. It cannot name a storage limit together with limitBytes.
      */
     controls?: AccountControlsInputWritable;
 };
@@ -4805,7 +4805,7 @@ export type AddressVerificationInputWritable = {
      */
     password?: string;
     /**
-     * The versions of the legal documents that the person accepts. The first use of a link must give it when the installation names its documents (record 0120).
+     * The versions of the legal documents that the person accepts. The first use of a link must give it when the installation names its documents.
      */
     consent?: ConsentInput;
 };
@@ -4991,7 +4991,7 @@ export type InvitationReadInputWritable = {
 };
 
 /**
- * The terms and the privacy notice of the installation (record 0120). The operator writes both and names their versions.
+ * The terms and the privacy notice of the installation. The operator writes both and names their versions.
  */
 export type LegalDocumentsWritable = {
     [key: string]: never;
@@ -5089,7 +5089,7 @@ export type OAuthTokenRequestWritable = {
 };
 
 /**
- * One account as a service of the operator reads it (record 0190). It holds no note, no workspace and no published link.
+ * One account as a service of the operator reads it. It holds no note, no workspace and no published link.
  */
 export type OperatorAccountWritable = {
     [key: string]: never;
@@ -5166,7 +5166,7 @@ export type RegistrationInputWritable = {
      */
     name?: string;
     /**
-     * The versions of the terms and of the privacy notice that the person accepted. It is required when the installation names both documents (record 0120).
+     * The versions of the terms and of the privacy notice that the person accepted. It is required when the installation names both documents.
      */
     consent?: ConsentInput;
 };
@@ -5190,15 +5190,15 @@ export type SignUpInputWritable = {
      */
     name?: string;
     /**
-     * The proof of work of this sign-up (record 0115).
+     * The proof of work of this sign-up.
      */
     proof: SignUpProof;
     /**
-     * The token of the Cloudflare Turnstile widget. It is required when the setup state names a Turnstile site key (record 0261), and the server ignores it when the installation has no Turnstile check.
+     * The token of the Cloudflare Turnstile widget. It is required when the setup state names a Turnstile site key, and the server ignores it when the installation has no Turnstile check.
      */
     turnstileToken?: string;
     /**
-     * The server ignores it. The person accepts the legal documents at the verification link (record 0120). It stays for clients of an earlier version.
+     * The server ignores it. The person accepts the legal documents at the verification link. It stays for clients of an earlier version.
      *
      * @deprecated
      */
@@ -6043,7 +6043,7 @@ export type GetRootMcpMetadataErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -6051,7 +6051,7 @@ export type GetRootMcpMetadataErrors = {
      */
     500: ProblemDetails;
     /**
-     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows. The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
 };
@@ -6100,7 +6100,7 @@ export type GetMcpMetadataErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -6108,7 +6108,7 @@ export type GetMcpMetadataErrors = {
      */
     500: ProblemDetails;
     /**
-     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows. The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
 };
@@ -6429,7 +6429,7 @@ export type CreateApiKeyErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -6540,7 +6540,7 @@ export type ListNotificationChannelsErrors = {
      */
     403: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -6602,7 +6602,7 @@ export type CreateNotificationChannelErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -6668,7 +6668,7 @@ export type RegisterPushChannelErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -6719,7 +6719,7 @@ export type GetPushKeyErrors = {
      */
     403: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -6785,7 +6785,7 @@ export type TestNotificationChannelErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -6845,7 +6845,7 @@ export type DeleteNotificationChannelErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -6916,7 +6916,7 @@ export type UpdateNotificationChannelErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -6971,7 +6971,7 @@ export type GetHostedPlanErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -7095,7 +7095,7 @@ export type UpdatePreferencesErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -7161,7 +7161,7 @@ export type RemoveOwnAccountErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -7377,7 +7377,7 @@ export type ImportThemeErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -7437,7 +7437,7 @@ export type DeleteThemeErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -7493,7 +7493,7 @@ export type ListMyWorkspaceInvitesErrors = {
      */
     403: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -7553,7 +7553,7 @@ export type AcceptWorkspaceInviteErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -7613,7 +7613,7 @@ export type DeclineWorkspaceInviteErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -7664,7 +7664,7 @@ export type ListAccountsErrors = {
      */
     403: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -7728,7 +7728,7 @@ export type RemoveAccountErrors = {
      */
     409: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -7803,7 +7803,7 @@ export type UpdateAccountErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -8574,7 +8574,7 @@ export type UpdateProfileErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -8679,11 +8679,11 @@ export type IngestClientBatchErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -8732,7 +8732,7 @@ export type GetInstallationErrors = {
      */
     403: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -8802,7 +8802,7 @@ export type UpdateInstallationErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -8862,7 +8862,7 @@ export type RemoveLegalDocumentErrors = {
      */
     409: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -8918,7 +8918,7 @@ export type GetLegalDocumentSettingsErrors = {
      */
     403: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -8993,7 +8993,7 @@ export type UpdateLegalDocumentErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -9048,7 +9048,7 @@ export type RemoveMailSettingsErrors = {
      */
     409: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -9114,7 +9114,7 @@ export type UpdateMailSettingsErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -9169,7 +9169,7 @@ export type SendTestMessageErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -9220,7 +9220,7 @@ export type ListInvitationsErrors = {
      */
     403: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -9286,7 +9286,7 @@ export type CreateInvitationErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -9346,7 +9346,7 @@ export type RevokeInvitationErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -9396,7 +9396,7 @@ export type RecordNotificationReceiptErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -9452,7 +9452,7 @@ export type FindOperatorAccountErrors = {
      */
     404: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -9512,7 +9512,7 @@ export type RemoveOperatorAccountErrors = {
      */
     409: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -9568,7 +9568,7 @@ export type ReadOperatorAccountErrors = {
      */
     404: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -9639,7 +9639,7 @@ export type RecordOperatorAnalyticsEventErrors = {
      */
     401: ProblemDetails;
     /**
-     * The installation names no operator token, so the operator API is off (record 0190). The code is operator_off.
+     * The installation names no operator token, so the operator API is off. The code is operator_off.
      */
     404: ProblemDetails;
     /**
@@ -9651,7 +9651,7 @@ export type RecordOperatorAnalyticsEventErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -9726,7 +9726,7 @@ export type SetOperatorAccountControlsErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -9801,7 +9801,7 @@ export type SetOperatorHostedPlanErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -9857,7 +9857,7 @@ export type ReadOperatorAccountSeatsErrors = {
      */
     404: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -9913,11 +9913,11 @@ export type ListOperatorAccountEventsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The installation names no operator token, so the operator API is off (record 0190). The code is operator_off.
+     * The installation names no operator token, so the operator API is off. The code is operator_off.
      */
     404: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -9979,7 +9979,7 @@ export type RedeemAccountHandoffErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -10030,7 +10030,7 @@ export type ReadOperatorHostedPlanWriterCapabilityErrors = {
      */
     404: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -10096,7 +10096,7 @@ export type ClaimOperatorHostedPlanWriterErrors = {
      */
     404: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -10170,7 +10170,7 @@ export type ReleaseOperatorHostedPlanWriterErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -10222,11 +10222,11 @@ export type ReadOperatorTotalsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The installation names no operator token, so the operator API is off (record 0190). The code is operator_off.
+     * The installation names no operator token, so the operator API is off. The code is operator_off.
      */
     404: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -10326,7 +10326,7 @@ export type RegisterAccountErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -10367,7 +10367,7 @@ export type GetSignUpChallengeErrors = {
      */
     403: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -10419,7 +10419,7 @@ export type ReadInvitationErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -10475,7 +10475,7 @@ export type SignUpAccountErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -10531,7 +10531,7 @@ export type VerifyAddressErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -10583,7 +10583,7 @@ export type ReadVerificationErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -10641,7 +10641,7 @@ export type ReadWorkspaceInviteErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -10692,7 +10692,7 @@ export type ListReportsErrors = {
      */
     403: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -10752,7 +10752,7 @@ export type DismissReportErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -10812,7 +10812,7 @@ export type TakeDownReportedLinkErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -10849,7 +10849,7 @@ export type GetSetupStatusErrors = {
      */
     400: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -10879,19 +10879,19 @@ export type GetSetupStatusResponses = {
          */
         readonly setupCodeRequired: boolean;
         /**
-         * Whether a person can ask for an account without an invitation (record 0114).
+         * Whether a person can ask for an account without an invitation.
          */
         readonly openRegistration: boolean;
         /**
-         * Whether a person can reset a forgotten password by mail (record 0141). It is false when the installation has no mail transport.
+         * Whether a person can reset a forgotten password by mail. It is false when the installation has no mail transport.
          */
         readonly passwordReset: boolean;
         /**
-         * The terms and the privacy notice, or null when the installation names none (record 0120).
+         * The terms and the privacy notice, or null when the installation names none.
          */
         legalDocuments: LegalDocuments | null;
         /**
-         * The site key of the Cloudflare Turnstile widget that the sign-up form shows, or null when the installation has no Turnstile check (record 0261).
+         * The site key of the Cloudflare Turnstile widget that the sign-up form shows, or null when the installation has no Turnstile check.
          */
         readonly turnstileSiteKey: string | null;
         /**
@@ -10950,7 +10950,7 @@ export type CreateOwnerErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -11156,7 +11156,7 @@ export type CreateWorkspaceErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -11216,7 +11216,7 @@ export type DeleteWorkspaceErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -11287,7 +11287,7 @@ export type UpdateWorkspaceErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -11366,11 +11366,11 @@ export type UploadAttachmentErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -11378,7 +11378,7 @@ export type UploadAttachmentErrors = {
      */
     500: ProblemDetails;
     /**
-     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows. The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
 };
@@ -11465,7 +11465,7 @@ export type FinalizeAttachmentErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -11533,11 +11533,11 @@ export type GetAttachmentRevisionErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -11622,7 +11622,7 @@ export type ListWorkspaceChangesErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -11728,7 +11728,7 @@ export type CommitChangesetErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -11788,7 +11788,7 @@ export type GetDailyNoteSettingsErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -11863,7 +11863,7 @@ export type UpdateDailyNoteSettingsErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -11936,7 +11936,7 @@ export type ExportWorkspaceErrors = {
      */
     422: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -11944,7 +11944,7 @@ export type ExportWorkspaceErrors = {
      */
     500: ProblemDetails;
     /**
-     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows. The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
 };
@@ -12009,7 +12009,7 @@ export type InspectWorkspaceExportErrors = {
      */
     422: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -12017,7 +12017,7 @@ export type InspectWorkspaceExportErrors = {
      */
     500: ProblemDetails;
     /**
-     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows. The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
 };
@@ -12092,7 +12092,7 @@ export type ListFilesErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -12179,7 +12179,7 @@ export type CreateFileErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -12274,7 +12274,7 @@ export type DeleteFileErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -12355,7 +12355,7 @@ export type GetFileErrors = {
      */
     410: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -12450,7 +12450,7 @@ export type UpdateFileErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -12527,7 +12527,7 @@ export type ListBacklinksErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -12595,11 +12595,11 @@ export type ExportNoteErrors = {
      */
     410: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -12676,7 +12676,7 @@ export type ListHistoryErrors = {
      */
     410: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -12767,7 +12767,7 @@ export type RestoreRevisionErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -12838,7 +12838,7 @@ export type UpdateWorkspaceIconErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -12909,11 +12909,11 @@ export type StartWorkspaceImportErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -12921,7 +12921,7 @@ export type StartWorkspaceImportErrors = {
      */
     500: ProblemDetails;
     /**
-     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows. The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
     /**
@@ -12977,11 +12977,11 @@ export type AbortWorkspaceImportErrors = {
      */
     403: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -12989,7 +12989,7 @@ export type AbortWorkspaceImportErrors = {
      */
     500: ProblemDetails;
     /**
-     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows. The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
 };
@@ -13057,11 +13057,11 @@ export type CompleteWorkspaceImportErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -13069,7 +13069,7 @@ export type CompleteWorkspaceImportErrors = {
      */
     500: ProblemDetails;
     /**
-     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows. The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
     /**
@@ -13148,7 +13148,7 @@ export type SendWorkspaceImportPartErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -13156,7 +13156,7 @@ export type SendWorkspaceImportPartErrors = {
      */
     500: ProblemDetails;
     /**
-     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows. The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
     /**
@@ -13212,7 +13212,7 @@ export type ListWorkspaceInvitesErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -13283,11 +13283,11 @@ export type CreateWorkspaceInvitesErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -13354,7 +13354,7 @@ export type PreviewWorkspaceInvitesErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -13421,7 +13421,7 @@ export type RevokeWorkspaceInviteErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -13485,7 +13485,7 @@ export type ReadWorkspaceInviteLinkErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -13550,7 +13550,7 @@ export type ListWorkspaceMembersErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -13614,7 +13614,7 @@ export type RemoveWorkspaceMemberErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -13689,7 +13689,7 @@ export type UpdateWorkspaceMemberRoleErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -13753,7 +13753,7 @@ export type LeaveWorkspaceErrors = {
      */
     409: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -13826,7 +13826,7 @@ export type GetMutationReceiptErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -13886,7 +13886,7 @@ export type ListPublishedLinksErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -13961,7 +13961,7 @@ export type CreatePublishedLinkErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -14025,7 +14025,7 @@ export type RevokePublishedLinkErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -14100,7 +14100,7 @@ export type PurgeFilesErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -14171,7 +14171,7 @@ export type PreviewPurgeErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -14240,7 +14240,7 @@ export type GetRevisionErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -14309,7 +14309,7 @@ export type SearchFilesErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -14390,7 +14390,7 @@ export type GetChangesErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -14459,7 +14459,7 @@ export type GetSnapshotRevisionsErrors = {
      */
     410: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -14534,11 +14534,11 @@ export type StartSnapshotErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -14615,11 +14615,11 @@ export type GetSnapshotPageErrors = {
      */
     410: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -14736,7 +14736,7 @@ export type ListTasksErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -14815,7 +14815,7 @@ export type CreateTaskErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -14884,7 +14884,7 @@ export type ListTaskAssigneesErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -14971,7 +14971,7 @@ export type MutateTasksErrors = {
      */
     415: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -15054,7 +15054,7 @@ export type ListCompletionsErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -15127,7 +15127,7 @@ export type CountTasksErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -15206,7 +15206,7 @@ export type EmptyTaskTrashErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -15278,7 +15278,7 @@ export type GetTaskErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -15361,7 +15361,7 @@ export type UpdateTaskErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -15444,7 +15444,7 @@ export type CompleteTaskErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -15527,7 +15527,7 @@ export type PurgeTaskErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -15610,7 +15610,7 @@ export type ReopenTaskErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -15693,7 +15693,7 @@ export type RestoreTaskErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -15776,7 +15776,7 @@ export type TrashTaskErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -15836,7 +15836,7 @@ export type GetTemplateSettingsErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -15911,7 +15911,7 @@ export type UpdateTemplateSettingsErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -15992,7 +15992,7 @@ export type ListDeletedFilesErrors = {
      */
     404: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -16083,7 +16083,7 @@ export type RestoreFileErrors = {
      */
     422: ProblemDetails;
     /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
     /**
@@ -16425,7 +16425,7 @@ export type OpenPublishedPageErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -16589,7 +16589,7 @@ export type ReportPublishedLinkErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**
@@ -16652,7 +16652,7 @@ export type UnlockPublishedLinkErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
      */
     429: ProblemDetails;
     /**

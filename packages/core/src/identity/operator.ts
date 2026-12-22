@@ -1,5 +1,5 @@
 /**
- * The use cases of the operator API and of the portal handoff (record 0190).
+ * The use cases of the operator API and of the portal handoff.
  *
  * A service of the operator, such as a billing service, reaches the controls
  * of an account through these use cases with one bearer token and no session.
@@ -67,7 +67,7 @@ export type OperatorSeatUsage = {
   readonly invites: readonly OperatorSeatInvite[];
 };
 
-/** The totals of the installation for one month in UTC (record 0193). */
+/** The totals of the installation for one month in UTC. */
 export type OperatorTotals = {
   readonly month: string;
   readonly publishedTransferBytes: bigint;
@@ -136,7 +136,7 @@ export type OperatorTransaction = {
     display: HostedPlanWrite,
     controls: AccountControls | null,
   ): Promise<ControlsWrite | 'writer_fenced'>;
-  /** Removes one account through the removal of record 0111. */
+  /** Removes one account through the one removal of an account. */
   remove(accountId: string): Promise<OperatorRemoval>;
   /** The totals of the installation for one month. */
   totals(month: string): Promise<OperatorTotals>;
@@ -209,7 +209,7 @@ export function readOperatorAccount(
 
 /**
  * Changes the controls of one account with the revision that the service
- * read (record 0189).
+ * read.
  *
  * The change is decided by `applyControlsChange`, as the change of an
  * administrator is. An old revision answers `controls_changed` and writes
@@ -341,7 +341,7 @@ export async function setOperatorHostedPlan(
   return result;
 }
 
-/** Removes one account through the removal of record 0111. */
+/** Removes one account through the one removal of an account. */
 export function removeOperatorAccount(
   store: OperatorStore,
   accountId: string,
@@ -429,12 +429,11 @@ export function portalAddress(
 }
 
 /**
- * Opens the portal for the account of a session (record 0190).
+ * Opens the portal for the account of a session.
  *
  * The store keeps the digest of the token, which lives 60 seconds and works
  * once. An installation that names no portal answers `not_found`. A locked
- * account opens it too, because the portal is the way to unlock it (record
- * 0201).
+ * account opens it too, because the portal is the way to unlock it.
  */
 export function openAccountPortal(
   store: HandoffStore,

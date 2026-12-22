@@ -1,5 +1,5 @@
--- The totals of the installation for one month, for the operator API (record
--- 0193). A month with no row answers zero for each total.
+-- The totals of the installation for one month, for the operator API. A month
+-- with no row answers zero for each total.
 CREATE OR REPLACE FUNCTION public.notesapp_operator_totals(p_month date)
  RETURNS TABLE(published_transfer_bytes bigint, download_bytes bigint, object_writes bigint, object_reads bigint)
  LANGUAGE plpgsql

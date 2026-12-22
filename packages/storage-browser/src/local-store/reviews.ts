@@ -1,5 +1,5 @@
 /**
- * The Review area of the local store (record 0087).
+ * The Review area of the local store.
  *
  * A Review waits on this device when a save of this device joined work it had
  * not seen, or when the upgrade kept earlier work aside because it could not

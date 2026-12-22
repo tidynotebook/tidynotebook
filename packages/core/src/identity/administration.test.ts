@@ -52,7 +52,7 @@ const ada = '11111111-1111-4111-8111-111111111111';
 const bea = '22222222-2222-4222-8222-222222222222';
 const cai = '33333333-3333-4333-8333-333333333333';
 const digest = 'a'.repeat(64);
-// No published origin: record 0191 opens an installation without one.
+// No published origin: an installation can open without one.
 const ready = {
   mail: true,
   legalDocuments: true,

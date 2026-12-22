@@ -87,9 +87,8 @@ await test('luminance and contrast match known anchors', () => {
 
 for (const theme of themes) {
   await test(`${theme.id} meets every rule of a palette`, () => {
-    // One rule set holds the registry and every imported theme (decision
-    // 0143), so a failure here names the colour and the fill in the words a
-    // person reads on import.
+    // One rule set holds the registry and every imported theme, so a failure
+    // here names the colour and the fill in the words a person reads on import.
     assert.deepEqual(
       themeProblems(theme).map((problem) => problem.message),
       [],
@@ -142,14 +141,13 @@ await test('every family is identified once and names its source', () => {
 });
 
 await test('a family of this application names its repository', () => {
-  // The repository moved to the organization of record 0187.
   for (const id of ['default', 'ink']) {
     const family = themeFamilies.find((candidate) => candidate.id === id);
     assert.equal(
       family?.source.url,
       'https://github.com/tidynotebook/tidynotebook',
     );
-    // Record 0188: the palettes of this repository carry its license.
+    // The palettes of this repository carry its license.
     assert.equal(family?.source.licence, 'AGPL-3.0-only');
   }
 });
@@ -253,9 +251,9 @@ await test('a palette with an unreadable tone keeps the page behind it', () => {
 });
 
 await test('the default action is ink and the blue carries meaning', () => {
-  // Decision 0062. The fill of the one action is near black on the light page
-  // and near white on the dark page, and the blue stays where colour states a
-  // meaning that no shape states: the link and the focus ring.
+  // The fill of the one action is near black on the light page and near white
+  // on the dark page, and the blue stays where colour states a meaning that no
+  // shape states: the link and the focus ring.
   const light = defaultThemeFor('light').tokens;
   const dark = defaultThemeFor('dark').tokens;
   assert.ok(relativeLuminance(light.accentFill) < 0.05, 'the light ink fill');

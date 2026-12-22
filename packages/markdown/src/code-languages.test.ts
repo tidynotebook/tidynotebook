@@ -1,5 +1,5 @@
 /**
- * The one list of the languages of a fence (record 0159).
+ * The one list of the languages of a fence.
  *
  * The editor and the renderer both read this list, so these checks hold the
  * rule that both surfaces follow.
@@ -100,7 +100,7 @@ await test('each language gives the tokens of its own grammar', async () => {
   assert.ok(page.includes(`${string}:"s"`), page.join(' '));
 });
 
-await test('each new language of record 0173 colours its own code', async () => {
+await test('each added language colours its own code', async () => {
   const keyword = codeTokenClass('keyword');
   const string = codeTokenClass('string');
   const comment = codeTokenClass('comment');
@@ -165,8 +165,8 @@ await test('each new language of record 0173 colours its own code', async () => 
 });
 
 await test('the renderer and the editor share one language object', async () => {
-  // Record 0173. The parser of the renderer is the parser of the language
-  // that the editor mounts, so one token cannot read two ways.
+  // The parser of the renderer is the parser of the language that the editor
+  // mounts, so one token cannot read two ways.
   for (const language of codeLanguages) {
     const loaded = await loadCodeLanguage(language);
     assert.equal(await loadCodeParser(language), loaded.parser, language.name);
@@ -174,7 +174,6 @@ await test('the renderer and the editor share one language object', async () => 
 });
 
 await test('a code block reads the label of its language or its own word', () => {
-  // Record 0174.
   assert.equal(codeBlockLabel('py'), 'Python');
   assert.equal(codeBlockLabel('Bash title="a"'), 'Shell');
   assert.equal(codeBlockLabel('c++'), 'C++');
@@ -184,8 +183,8 @@ await test('a code block reads the label of its language or its own word', () =>
 });
 
 await test('a fence is a diagram by the first word of its info string', () => {
-  // Review of record 0174: the renderer read the first word and the editor
-  // the whole info string, so `mermaid title` was a diagram on one surface.
+  // The renderer read the first word and the editor the whole info string, so
+  // `mermaid title` was a diagram on one surface.
   for (const info of ['mermaid', 'Mermaid', ' MERMAID ', 'mermaid title'])
     assert.equal(diagramFence(info), true, info);
   for (const info of ['', 'mermaidx', 'js mermaid', 'graph'])

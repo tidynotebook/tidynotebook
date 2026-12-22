@@ -1,13 +1,12 @@
 /**
- * What the limits and the caps of record 0193 close, and which operation each
- * closure refuses.
+ * What the monthly limits and caps close, and which operation each closure
+ * refuses.
  *
  * A count closes its part of the product once it reaches the limit of the
  * account or the cap of the installation, and the part opens again at the
  * next month in UTC:
  *
- * - **Published transfer.** Every link of the account answers the closed page
- *   of record 0146.
+ * - **Published transfer.** Every link of the account answers the closed page.
  * - **Downloads.** An export, an attachment and a sync snapshot answer
  *   `download_limit`. A small answer of the API and a sync change still
  *   answer, so the application keeps working.
@@ -85,8 +84,8 @@ export function usageState(input: {
  * The limit of the month that refused an operation.
  *
  * Two limits answer one code: an attachment answers `download_limit` past
- * the download limit and past the object read cap (record 0193). A client
- * names the cause from this value, so one cause has one message.
+ * the download limit and past the object read cap. A client names the cause
+ * from this value, so one cause has one message.
  *
  * - `downloads`: the download limit of the account or the download cap.
  * - `object_reads`: the object read cap of the installation.

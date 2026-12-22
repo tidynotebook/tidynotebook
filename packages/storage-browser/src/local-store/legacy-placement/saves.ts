@@ -75,7 +75,7 @@ async function planSave(
       // A deletion states what the device had seen. The document holds work
       // that release 0.4 never saw when its text differs from the text that
       // the deletion was written over, and a deletion must not hide such
-      // work (record 0083). The note then stays.
+      // work. The note then stays.
       const seen = await baseTextOf(
         ctx,
         accountId,
@@ -147,8 +147,8 @@ async function queueSave(
     revisions.push({ ...moved, content: { kind: 'markdown', document } });
   }
   // Each precondition names the accepted revision that the parent chain of
-  // the note descends from, as a new save does (record 0073). A moved save
-  // whose parent the server accepted in the meantime names that parent.
+  // the note descends from, as a new save does. A moved save whose parent the
+  // server accepted in the meantime names that parent.
   const expectedHeads: Record<string, string | null> = {};
   for (const revision of save.revisions)
     if (!(revision.fileId in expectedHeads))

@@ -15,7 +15,7 @@
  * that promise outside the screen, because a screen that has not committed
  * keeps no state of its own. A kept read is only as new as the store: any
  * change of its note drops it, so no open mounts the editor on an answer that
- * a later write replaced (record 0085).
+ * a later write replaced.
  */
 import type {
   LocalCachedNote,
@@ -50,10 +50,9 @@ export async function readDeviceNote(
     if (cached === null) return 'missing';
     if (cached.deleted) return { kind: 'deleted', path: cached.path };
     // The editor binds to the document of the note, and the cached read
-    // gives it with the text from one moment (records 0081, 0133). A
-    // document read apart from the text could hold work that arrived between
-    // the two reads, and the open would write that difference as new work
-    // of this device.
+    // gives it with the text from one moment. A document read apart from the
+    // text could hold work that arrived between the two reads, and the open
+    // would write that difference as new work of this device.
     const document = cached.document;
     const held = await store.readFileSaveSnapshot(
       accountId,

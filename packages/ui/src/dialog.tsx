@@ -25,10 +25,7 @@ import { Inline } from './primitives.tsx';
  * generated form, and the title, the body and the footer already differ in
  * type and in alignment. A dialog never grows past the screen: the panel
  * scrolls between its title and its action row, which `dialog-classes.ts`
- * states and tests. See
- * [decision 0063](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0063-the-resting-edge-of-a-control-is-the-divider.md)
- * and
- * [decision 0065](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0065-one-recipe-for-a-control-and-one-grid-for-an-icon.md).
+ * states and tests.
  */
 import {
   Children,

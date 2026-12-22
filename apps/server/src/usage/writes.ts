@@ -1,5 +1,5 @@
 /**
- * The writes of the sums of one process (record 0193).
+ * The writes of the sums of one process.
  *
  * Each process writes the sums of its meter to the monthly table every
  * `usageWriteIntervalMs`, and once more when it stops, so a stop loses no

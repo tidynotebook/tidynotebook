@@ -1,7 +1,7 @@
 import { Inline } from '@tidynotebook/ui';
 /**
- * The links to the terms and the privacy notice of the installation (record
- * 0120), and the one read of them that a screen makes.
+ * The links to the terms and the privacy notice of the installation, and the
+ * one read of them that a screen makes.
  *
  * Sign in, the consent step and Settings show the two links on a line of
  * their own. The sign-up form and the invitation form put them in the
@@ -16,7 +16,7 @@ import { consentParts, legalLinks } from '../../lib/legal.ts';
 const linkClassName = 'text-accent underline';
 
 /**
- * The links to the terms and the privacy notice (record 0120).
+ * The links to the terms and the privacy notice.
  *
  * Each opens in a new tab, so a form that a person fills in keeps its values.
  */

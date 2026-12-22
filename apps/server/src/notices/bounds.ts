@@ -1,5 +1,5 @@
 /**
- * The bounds of the sync notice gateway (record 0129).
+ * The bounds of the sync notice gateway.
  *
  * Each value is an implementation bound to measure in the rollout of plan
  * 016, not a promise of capacity. A breach of a bound stops the stream, and

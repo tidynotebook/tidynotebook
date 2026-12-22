@@ -18,8 +18,8 @@
  * navigation that answers with a redirect, not a call that a generated client
  * makes. The server mounts the callback of Google only when the installation
  * names a Google OAuth client, and so does the start of that sign-in. The reset link of a message opens the reset page of the application
- * with the token in the fragment (record 0141), so the reset route of the
- * library that answers a link with a redirect is not mounted.
+ * with the token in the fragment, so the reset route of the library that
+ * answers a link with a redirect is not mounted.
  *
  * Better Auth answers a failure with its own JSON body. The protocol adapter
  * rewrites that body into RFC 9457 problem details, so the fragment below
@@ -399,8 +399,7 @@ export function authContractSchemas(): Json {
       required: ['newPassword'],
       properties: {
         // The one component of a new password, which the root document
-        // states, so the reset takes the bounds of every other new password
-        // (record 0116).
+        // states, so the reset takes the bounds of every other new password.
         newPassword: {
           allOf: [{ $ref: '#/components/schemas/Password' }],
           description: 'New password of the account.',

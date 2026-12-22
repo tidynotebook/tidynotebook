@@ -1,4 +1,4 @@
-/** Every server email, from one content value for both parts (record 0232). */
+/** Every server email, from one content value for both parts. */
 import { productName, removalNoticeDays } from '@tidynotebook/core';
 import {
   emailMessage,

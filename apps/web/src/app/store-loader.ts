@@ -34,11 +34,11 @@ export function useStoreLoader(origin: string): StoreValue {
 /**
  * Deletes the idle data of every other account when an account signs in.
  *
- * One browser profile serves the account of its session (record 0113). The
- * partitions of an absent account that hold no work leave the device, and a
- * partition with work waits out of view for its own account. Only an account
- * that the server confirmed counts: a start with no connection reads the
- * cached account, and the cookie of the browser may name another one.
+ * One browser profile serves the account of its session. The partitions of an
+ * absent account that hold no work leave the device, and a partition with work
+ * waits out of view for its own account. Only an account that the server
+ * confirmed counts: a start with no connection reads the cached account, and
+ * the cookie of the browser may name another one.
  */
 export function useIdleAccountReset(
   store: LocalStore | null,

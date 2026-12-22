@@ -34,8 +34,8 @@ export function SidebarCalendarView({
 }): ReactNode {
   const daily = useDailyNotes();
   const { notes } = frame.files;
-  // The layout of the member names the daily notes (record 0101). Until the
-  // settings arrive no note is the note of a date, so no day is marked.
+  // The layout of the member names the daily notes. Until the settings arrive
+  // no note is the note of a date, so no day is marked.
   const layout =
     daily.settings.status === 'ready' ? daily.settings.settings : null;
   const markedDays = useCallback(

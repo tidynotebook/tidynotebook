@@ -9,7 +9,7 @@ import { createReloadGuard } from '../../lib/screen-writer.ts';
  * local write that failed, keep the browser confirmation. The answer sets
  * the guard without a render, because the first key of a burst sets it. The
  * guard goes with the screen, and an answer of the store that arrives later
- * sets nothing (record 0175). `leaving` runs before the browser asks.
+ * sets nothing. `leaving` runs before the browser asks.
  */
 export function useUnsafeReloadGuard(leaving: {
   readonly current: () => void;

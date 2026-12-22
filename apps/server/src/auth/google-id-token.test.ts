@@ -381,8 +381,8 @@ await test('with the account button off, the sign-in route takes no ID token', a
 await test('the ID token reaches the one operation that the consent gate keeps', () => {
   // A new account from either Google flow starts with no consent, so every
   // other operation of its session answers consent_required until the
-  // person accepts the current terms and privacy notice (record 0120). The
-  // ID token goes to the same operation as the start of the redirect flow.
+  // person accepts the current terms and privacy notice. The ID token goes to
+  // the same operation as the start of the redirect flow.
   const signIn = operations.filter(
     (operation) => operation.path === '/api/auth/sign-in/social',
   );

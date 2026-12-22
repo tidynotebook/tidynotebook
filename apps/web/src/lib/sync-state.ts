@@ -32,7 +32,7 @@ export type SyncState =
   | { readonly kind: 'waiting' }
   /**
    * The first sync of this device waits for the next month, because the
-   * download limit of the month is used (record 0193). Saves wait here.
+   * download limit of the month is used. Saves wait here.
    */
   | { readonly kind: 'download-limit' }
   /**
@@ -46,7 +46,7 @@ export type SyncState =
   | { readonly kind: 'signed-out' }
   /**
    * Another account signed in on this browser, so the work of this account
-   * waits on the device until this account signs in again (record 0113).
+   * waits on the device until this account signs in again.
    */
   | { readonly kind: 'other-account' }
   /** The server needs a newer application before this tab syncs again. */
@@ -125,7 +125,7 @@ export function syncStateOfNotice(notice: SyncNotice): SyncState | null {
   // A save that passed a newer head joins the work of that head, so nothing
   // of the other device went to History alone. When the save joined work
   // that this device had not seen, the note offers Review, and that is the
-  // one message of the cause (record 0087).
+  // one message of the cause.
   if (notice.kind === 'superseded') return null;
   if (notice.kind === 'delete-refused')
     return { kind: 'delete-refused', path: notice.path };

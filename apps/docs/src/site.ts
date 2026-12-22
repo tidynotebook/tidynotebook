@@ -1,18 +1,17 @@
 /**
  * The settings of one build of the documentation site.
  *
- * The site is a folder of static files (record 0152), so the address it is
- * served from is a fact of the build and not of a server. Two settings carry
- * it: the base path that every address of the site starts with, and the
- * origin that a sitemap, a canonical link and the files for agents name in
- * full. The same build serves `https://docs.example.test/tidynotebook/` and a folder on
- * a laptop.
+ * The site is a folder of static files, so the address it is served from is a fact of
+ * the build and not of a server. Two settings carry it: the base path that every
+ * address of the site starts with, and the origin that a sitemap, a canonical link and
+ * the files for agents name in full. The same build serves
+ * `https://docs.example.test/tidynotebook/` and a folder on a laptop.
  */
 
 /**
  * The name of the product, as every page names it. This package reads no
  * `@tidynotebook/core`, so `tools/checks/product-name.test.mjs` holds this copy to
- * `productName` of `packages/core/src/product.ts` (record 0187).
+ * `productName` of `packages/core/src/product.ts`.
  */
 export const productName = 'Tidy Notebook';
 

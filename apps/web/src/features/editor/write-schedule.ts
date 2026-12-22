@@ -1,5 +1,5 @@
 /**
- * When the open editor writes its draft to this device (record 0175).
+ * When the open editor writes its draft to this device.
  *
  * The keys do not wait for this schedule: each frame appends their work to
  * the document of the note (`note-work.ts`). The draft is recovery data of

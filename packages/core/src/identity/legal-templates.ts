@@ -1,5 +1,5 @@
 /**
- * The templates of the terms and of the privacy notice (records 0140, 0148).
+ * The templates of the terms and of the privacy notice.
  *
  * Each template states what this product stores, for how long, and which
  * service it sends data to. The server fills the facts that it knows: the
@@ -19,15 +19,15 @@ import { productName } from '../product.ts';
 export type LegalTemplateFacts = {
   /** The host name of the service, for example notes.example.com. */
   readonly serviceAddress: string;
-  /** How long a sign-up waits for its verification (record 0114). */
+  /** How long a sign-up waits for its verification. */
   readonly pendingHours: number;
-  /** Whether a new password is checked for a breach (record 0116). */
+  /** Whether a new password is checked for a breach. */
   readonly breachCheck: boolean;
   /** Whether the pages offer the sign-in with Google. */
   readonly googleSignIn: boolean;
   /** Whether the pages load the account button of Google. */
   readonly googleAccountButton: boolean;
-  /** Whether the sign-up page loads the Turnstile check (record 0261). */
+  /** Whether the sign-up page loads the Turnstile check. */
   readonly turnstile: boolean;
 };
 

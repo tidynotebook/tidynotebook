@@ -17,7 +17,7 @@
  *   entry is parked, and its text is also written into the account-bound
  *   recovery area, so a screen can list it and offer a retry. No later save
  *   builds on a parked one, and a later save that carries all of its work
- *   supersedes it (record 0183, `parked.ts`).
+ *   supersedes it (`parked.ts`).
  *
  * This module is transport agnostic: the caller injects `QueueNetwork`, and
  * the engine builds it from the generated client. Unit tests inject stubs.
@@ -43,7 +43,7 @@ export type Problem = {
   readonly status: number;
   readonly code: string;
   readonly fileIds: readonly string[];
-  /** The limit of the grammar that refused a note (record 0182). */
+  /** The limit of the grammar that refused a note. */
   readonly noteRefusal?: NoteRefusal;
 };
 
@@ -69,7 +69,7 @@ export type QueueNetwork = {
    * What the server knows about one mutation identity and request digest.
    *
    * The queue reads it before it changes work that an earlier release may
-   * already have sent (records 0084, 0088).
+   * already have sent.
    */
   mutationReceipt(
     mutationId: string,
@@ -116,7 +116,7 @@ export type SyncNotice =
   | { readonly kind: 'changes-applied'; readonly count: number }
   /**
    * A read of the feed came back empty, so this device holds every change
-   * that the server had when the read started (record 0265).
+   * that the server had when the read started.
    */
   | { readonly kind: 'current' }
   /** A complete pass proves the connection at start or after a retry. */
@@ -124,7 +124,7 @@ export type SyncNotice =
   /**
    * Sync waits for the person of this engine. `session` means the session
    * ended. `other-account` means another account signed in on this browser,
-   * and the queue waits for its own account (record 0113).
+   * and the queue waits for its own account.
    */
   | {
       readonly kind: 'paused';
@@ -132,8 +132,8 @@ export type SyncNotice =
     }
   | { readonly kind: 'access-lost' }
   /**
-   * The server refused a save because the account is locked (record 0201).
-   * The save waits in the queue, and the screen reads the account again.
+   * The server refused a save because the account is locked. The save waits in
+   * the queue, and the screen reads the account again.
    */
   | { readonly kind: 'account-locked' }
   /** The session serves this engine again after a pause or a lost access. */
@@ -152,7 +152,7 @@ export type SyncContext = {
   readonly syncVersion?: number;
   /**
    * The engine that runs this pass, which owns the snapshot it stages, so a
-   * staging never removes a plan of another engine (record 0176).
+   * staging never removes a plan of another engine.
    */
   readonly owner?: string | undefined;
   readonly signal: AbortSignal;
@@ -180,7 +180,7 @@ export type SyncContext = {
 export const transportFailedCode = 'transport_failed';
 
 /**
- * The code of a download that waits for the next month (record 0193).
+ * The code of a download that waits for the next month.
  *
  * A sync snapshot past the download limit of the account or the cap of the
  * installation answers it with 429. The limit holds until the next month in
@@ -417,10 +417,9 @@ type SubmissionAction = 'preserve' | 'leave' | 'paused' | 'access-lost';
  *
  * A managed account can keep a refused edit as a recovery copy and export
  * it while it is over quota. Other size refusals stay queued. A locked
- * account may become active again, so its edits also stay queued (record
- * 0201). A refused precondition reaches
- * `preserve` as well, and `submitSingle` recovers it before it parks the
- * entry.
+ * account may become active again, so its edits also stay queued. A refused
+ * precondition reaches `preserve` as well, and `submitSingle` recovers it
+ * before it parks the entry.
  */
 function submissionAction(problem: Problem): SubmissionAction {
   if (problem.status === 401) return 'paused';
@@ -533,8 +532,8 @@ function refusedFiles(entry: QueueEntry, problem: Problem): readonly string[] {
  * The path keeps the folder and the `.md` suffix and adds `(recovered)` to the
  * name. When that name is taken, a number is added, so the recovered note never
  * lands on a live note. `taken` holds every path that the server holds or may
- * hold (record 0184), and two paths that differ only in case are one name, as
- * every other free name of the application reads them.
+ * hold, and two paths that differ only in case are one name, as every other
+ * free name of the application reads them.
  */
 export function recoveredNotePath(
   path: string,
@@ -733,15 +732,14 @@ export function takeBatchable(entries: readonly QueueEntry[]): QueueEntry[] {
 /**
  * Places the work of release 0.4, or states why the queue must wait.
  *
- * Record 0084 forbids a change of work that may already have committed, so
- * each moved save that 0.4 sent is settled by its receipt first: an accepted
- * save is never sent again, and an absent one becomes unsent work. The store
- * then places what it can. A note that only this device holds needs nothing
- * from the server. Any other note needs its document, which only a snapshot
- * brings after the upgrade, so the queue reads the server and places again.
- * The answer is `waiting` while any moved work remains, and the caller then
- * sends nothing, because a later save can depend on an earlier one (record
- * 0088).
+ * Work that may already have committed must not change, so each moved save that
+ * 0.4 sent is settled by its receipt first: an accepted save is never sent
+ * again, and an absent one becomes unsent work. The store then places what it
+ * can. A note that only this device holds needs nothing from the server. Any
+ * other note needs its document, which only a snapshot brings after the
+ * upgrade, so the queue reads the server and places again. The answer is
+ * `waiting` while any moved work remains, and the caller then sends nothing,
+ * because a later save can depend on an earlier one.
  */
 async function placeEarlierWork(
   local: LocalStore,
@@ -947,7 +945,7 @@ async function submitBatch(
   for (const sent of batch) {
     // Each entry is read again, because the answer to the one before it can
     // change it: a parked save moves its unsent children to its own parent,
-    // and an accepted save removes the parked saves it carries (record 0183).
+    // and an accepted save removes the parked saves it carries.
     const entries = await local.pending(accountId, workspaceId);
     const entry = entries.find(
       (candidate) => candidate.input.mutationId === sent.input.mutationId,

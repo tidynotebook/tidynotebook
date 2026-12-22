@@ -255,10 +255,9 @@ export async function readSnapshotPage(
  * The rows hold whole commits only, because every row of one commit shares
  * its cursor and the reader continues after the last cursor it read. The page
  * stops before a commit that would pass the limit, and holds the first commit
- * whole when it alone passes the limit (record 0127). The answer carries the
- * rows, the current high-water cursor, and the oldest retained cursor, so the
- * caller can tell an empty poll from a cursor that predates the retained
- * window.
+ * whole when it alone passes the limit. The answer carries the rows, the
+ * current high-water cursor, and the oldest retained cursor, so the caller can
+ * tell an empty poll from a cursor that predates the retained window.
  */
 export async function readSyncChanges(
   client: pg.PoolClient,
@@ -302,9 +301,9 @@ export async function readSyncChanges(
   );
   const lastCursor = bound.rows[0]?.last ?? null;
   // The feed states everything a reader needs, so the record carries the
-  // accepted work of the revision beside its metadata (record 0081). A note
-  // whose revision holds no delta is a generation boundary, and the whole
-  // document of that note answers it instead.
+  // accepted work of the revision beside its metadata. A note whose revision
+  // holds no delta is a generation boundary, and the whole document of that
+  // note answers it instead.
   const rows = await client.query<{
     cursor: string;
     entity_kind: string;
@@ -404,8 +403,7 @@ export async function readSyncChanges(
  *
  * Only a reader that one page does not bring to the high-water cursor pays
  * for these reads. The count stops one record past the replay limit, so a
- * reader months behind costs no more than one that just passed it (record
- * 0265).
+ * reader months behind costs no more than one that just passed it.
  */
 async function readBacklog(
   client: pg.PoolClient,

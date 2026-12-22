@@ -1,11 +1,10 @@
 /**
- * The use cases of the template settings (record 0149).
+ * The use cases of the template settings.
  *
  * The settings belong to the account of the actor in one workspace, as the
- * daily note settings of record 0099 do. Neither use case takes an account,
- * so a caller cannot read or write the settings of another member: the
- * transaction binds them to its actor, and the row policy of the table binds
- * them again.
+ * daily note settings do. Neither use case takes an account, so a caller cannot
+ * read or write the settings of another member: the transaction binds them to
+ * its actor, and the row policy of the table binds them again.
  *
  * Both use cases need the `read` action only. The settings are a choice of
  * the member about their own work, and they change no note.

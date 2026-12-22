@@ -172,9 +172,9 @@ export type MigrationRun = {
   /** The password that the identity role receives after they apply. */
   readonly authPassword: string;
   /**
-   * The document service of this deployment. The migration of record 0084
-   * writes the text of a note into its document, so it needs the same port
-   * that the workspace uses.
+   * The document service of this deployment. The document migration writes the
+   * text of a note into its document, so it needs the same port that the
+   * workspace uses.
    */
   readonly documents: DocumentService;
   /**
@@ -258,9 +258,9 @@ export async function runMigrations(run: MigrationRun): Promise<void> {
 export async function main(argv: readonly string[]): Promise<void> {
   adoptLegacyEnvironment(process.env, (line) => process.stderr.write(line));
   requireDeployProfile(argv);
-  // Each secret comes from its variable or from its file (record 0207). The
-  // names belong to the migration alone, so the runtime address of a
-  // container that migrates and then serves never reaches the migration.
+  // Each secret comes from its variable or from its file. The names belong to
+  // the migration alone, so the runtime address of a container that migrates
+  // and then serves never reaches the migration.
   const secrets = await readDeploySecrets(process.env, (path) =>
     readFile(path, 'utf8'),
   );

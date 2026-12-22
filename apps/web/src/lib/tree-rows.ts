@@ -1,11 +1,11 @@
 /**
- * The rows of the tree that a person can see, as one list (record 0164).
+ * The rows of the tree that a person can see, as one list.
  *
  * The tree was a list in a list for each open folder. The tree pattern of
  * WAI-ARIA needs no nesting: each row states its level, its place among its
  * siblings and the count of its siblings. One list serves the arrow keys,
  * which walk it in order, a screen reader, which reads the level and the
- * place, and the window of record 0165, which cuts it at any row.
+ * place, and the window of visible rows, which cuts it at any row.
  *
  * The module is pure, so `tree-rows.test.ts` states every rule.
  */

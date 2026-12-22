@@ -1,5 +1,5 @@
 /**
- * What the account page says about the limits of the month (record 0193).
+ * What the account page says about the limits of the month.
  *
  * The server counts what the published pages of an account send and what the
  * account downloads in each calendar month in UTC. Past a limit of the

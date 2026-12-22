@@ -8,7 +8,7 @@ import { consentOf, consentQuery } from './account-consent.ts';
 import { asRole, assertUuid } from './stored-values.ts';
 import { actorSetting, type IdentityTransactions } from './transactions.ts';
 
-/** The account of a session and its standing (record 0201). */
+/** The account of a session and its standing. */
 export type SessionStanding = {
   readonly accountId: string;
   readonly standing: ControlStanding;
@@ -34,20 +34,20 @@ export type ApiKeyIdentity = SessionStanding & {
 export type ActorAccess = {
   /**
    * The account that a session of a Better Auth user serves: an enabled
-   * account that is not removed, or `null` (record 0111). The actor resolver
-   * and the session create hook both ask this, so a disabled account gets no
-   * actor and no new session.
+   * account that is not removed, or `null`. The actor resolver and the session
+   * create hook both ask this, so a disabled account gets no actor and no new
+   * session.
    */
   sessionAccount(authUserId: string): Promise<string | null>;
   /**
    * The account that a session serves and its standing, or `null` for the
-   * same accounts as `sessionAccount` (records 0111 and 0201). The actor
-   * resolver reads it, so a locked account keeps only its list.
+   * same accounts as `sessionAccount`. The actor resolver reads it, so a locked
+   * account keeps only its list.
    */
   sessionStanding(authUserId: string): Promise<SessionStanding | null>;
   /** Resolve one unexpired key of an enabled account. No secret is returned. */
   apiKeyIdentity(tokenDigest: string): Promise<ApiKeyIdentity | null>;
-  /** Resolve an MCP access token through the existing runtime pool (0225). */
+  /** Resolve an MCP access token through the existing runtime pool. */
   oauthTokenIdentity(
     digest: string,
     resource: string,
@@ -55,7 +55,7 @@ export type ActorAccess = {
   /**
    * The workspaces that one notice stream may still hear about, or `null`
    * when its session ended or expired, or no longer serves an enabled
-   * account (record 0129). Nothing caches the answer.
+   * account. Nothing caches the answer.
    */
   noticeAccess(
     sessionId: string,

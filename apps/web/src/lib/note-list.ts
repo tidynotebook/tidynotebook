@@ -65,7 +65,7 @@ export type NameInUse = {
 };
 
 /**
- * Every name that a new or a renamed note must avoid (record 0184).
+ * Every name that a new or a renamed note must avoid.
  *
  * The listed notes name the path that each note shows. The held paths of the
  * store name what the server holds or may hold besides: the accepted path of
@@ -157,8 +157,8 @@ export type TreeNode =
  * describes such a folder; this device remembers it and the tree shows it
  * with no children.
  *
- * `order` is the order that the person chose for the notes of each folder
- * (decision 0093). Folders have no date, so they always take the name order.
+ * `order` is the order that the person chose for the notes of each folder.
+ * Folders have no date, so they always take the name order.
  */
 export function buildNoteTree(
   notes: readonly NoteSummary[],

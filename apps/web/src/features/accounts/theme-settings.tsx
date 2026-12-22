@@ -25,8 +25,7 @@ import {
 } from '@tidynotebook/ui';
 
 /**
- * The appearance of Appearance and editor in Settings (records 0143 and
- * issue 517, item 6).
+ * The appearance of Appearance and editor in Settings (issue 517, item 6).
  *
  * Mode and Theme are radio groups of preview cards. Each card paints a small
  * picture of the app with the tokens of the theme registry: a Mode card in
@@ -34,7 +33,7 @@ import {
  * a Theme card in the variant of the mode in force, so a card shows exactly
  * what the screen becomes on selection. A family with one variant says so. A
  * choice applies at once, and the chosen card takes the strong edge and a
- * ring of the same colour and never the accent fill (decision 0062).
+ * ring of the same colour and never the accent fill.
  *
  * An imported theme is one more card, with its own Delete. The file goes
  * through the one reader of a theme file first, so a theme that cannot be

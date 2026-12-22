@@ -1,5 +1,5 @@
 /**
- * What Review offers for one note, and the words it uses (record 0087).
+ * What Review offers for one note, and the words it uses.
  *
  * A normal merge never waits for a person. The work of both devices is in the
  * note already, so Review only shows what changed: the exact text that this

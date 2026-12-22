@@ -1,5 +1,5 @@
 /**
- * What the templates of a workspace are on this device (record 0149).
+ * What the templates of a workspace are on this device.
  *
  * A template is a live note below the template folder of the member, and
  * `isTemplatePath` of `@tidynotebook/core` is the one test of that. Every rule
@@ -109,10 +109,10 @@ export type TemplateNoteList = {
  *
  * The palette lists the templates of the folder of the member. While the
  * settings or the note list load it says so, and with no settings at all it
- * states the one cause (record 0038). A list that is not complete can miss a
- * template, so the step says so, and it never claims that the folder is
- * empty. A complete folder with no note is an empty state whose one action
- * makes the first template in that folder.
+ * states the one cause. A list that is not complete can miss a template, so the
+ * step says so, and it never claims that the folder is empty. A complete folder
+ * with no note is an empty state whose one action makes the first template in
+ * that folder.
  */
 export function templatePalettePick(input: {
   readonly settings: MemberSettingsState<TemplateSettings>;

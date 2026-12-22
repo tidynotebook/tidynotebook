@@ -4,10 +4,9 @@ import { MoveItemsDialog } from '../folders/folders.tsx';
  * The actions of the note route, in the frame header.
  *
  * The header is the context of the route: where a person is, then what they
- * can do here (record 0064). The note route puts one control there, the note
- * menu, and History and Publish are rows of it (record 0069). The note
- * surface itself keeps no control, so the text and the word count stay one
- * page.
+ * can do here. The note route puts one control there, the note menu, and
+ * History and Publish are rows of it. The note surface itself keeps no control,
+ * so the text and the word count stay one page.
  *
  * `lib/note-menu.ts` decides which rows the menu holds and in what order, so
  * the order is a rule a unit test reads and not a shape of this JSX. This
@@ -15,8 +14,7 @@ import { MoveItemsDialog } from '../folders/folders.tsx';
  *
  * Actions shared with the command palette run the same functions. Each row
  * draws the one glyph of its action from `shell/action-icons.tsx`, so the
- * menu, the palette and the sidebar cannot show three marks for one thing
- * (record 0065).
+ * menu, the palette and the sidebar cannot show three marks for one thing.
  */
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
@@ -42,8 +40,8 @@ export type NoteHeaderActionsProps = {
   readonly workspaceId: string;
   readonly readOnly?: boolean;
   /**
-   * The note takes no input until a check of the local copy ends (record
-   * 0265). The menu offers what a reader can do, and says nothing of a role.
+   * The note takes no input until a check of the local copy ends. The menu
+   * offers what a reader can do, and says nothing of a role.
    */
   readonly updating?: boolean;
   readonly presence?: ReactNode;

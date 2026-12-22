@@ -1,5 +1,5 @@
 /**
- * The token of a verification link of open registration (record 0114).
+ * The token of a verification link of open registration.
  *
  * The link names one identity user and the instant that it stops. The server
  * signs both with HMAC-SHA256 under a key that HKDF derives from the secret of
@@ -11,9 +11,9 @@
  *
  * A token keeps a part for the legal documents. Links of an earlier version
  * named the versions that the sign-up accepted there. The person now accepts
- * the documents at the link (record 0120), so a new token leaves the part
- * empty, and a read ignores it. The part stays under the signature, so a link
- * of the earlier version still opens.
+ * the documents at the link, so a new token leaves the part empty, and a read
+ * ignores it. The part stays under the signature, so a link of the earlier
+ * version still opens.
  */
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
 

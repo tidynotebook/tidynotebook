@@ -25,8 +25,7 @@ export const SyncContext = createContext<SyncValue | null>(null);
 
 /**
  * The ask for a pass alone. It never changes, so a screen that only asks,
- * such as the open note, renders nothing when the state of sync changes
- * (record 0175).
+ * such as the open note, renders nothing when the state of sync changes.
  */
 export const SyncRequestContext = createContext<() => void>(() => {});
 

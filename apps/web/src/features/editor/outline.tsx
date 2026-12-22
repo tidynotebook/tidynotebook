@@ -4,7 +4,7 @@ import { ListRow, Inset, CollapsibleSection } from '@tidynotebook/ui';
  *
  * Every row is the one clickable row of the product, from `rowClassName`, so
  * the outline hovers, marks and focuses like the folder tree and the command
- * palette (record 0065).
+ * palette.
  */
 import { useMemo, type ReactNode } from 'react';
 import {
@@ -35,14 +35,13 @@ function outlineOfText(source: string): readonly OutlineHeading[] {
  * reads the text of the note that the host gives it.
  *
  * The panel reads no server and no store, so it has nothing that can fail and
- * it never states an empty outline for a read that did not answer
- * (record 0038). The host always holds the text of the open note.
+ * it never states an empty outline for a read that did not answer. The host
+ * always holds the text of the open note.
  *
  * A note with no heading has no outline, and an outline of nothing is not a
  * state worth a sentence, so the panel returns nothing and the section around
  * it never opens. The panel owns that section for the same reason: one place
- * reads the headings, so the section and the list cannot disagree
- * (record 0055).
+ * reads the headings, so the section and the list cannot disagree.
  */
 export function OutlinePanel({
   text,

@@ -54,7 +54,7 @@ const saveSnapshot: FileSaveSnapshot = {
  * A store that answers the reads of an open from fixed rows.
  *
  * The cached read carries the document of the note, as the store reads the
- * two in one transaction (record 0133).
+ * two in one transaction.
  */
 function storeOf(
   note: LocalCachedNote | null,
@@ -69,8 +69,8 @@ function storeOf(
 }
 
 await test('a note with its document opens from the device', async () => {
-  // Record 0181. The open gave the editor the bytes alone, so the editor
-  // took its generation from a later read, which could be a new one.
+  // The open gave the editor the bytes alone, so the editor took its generation
+  // from a later read, which could be a new one.
   const bytes = new Uint8Array([1, 2, 3]);
   const status = await readDeviceNote(
     storeOf(cachedNote, { bytes, epoch: 2 }),
@@ -92,7 +92,7 @@ await test('a note with its document opens from the device', async () => {
 
 await test('a note of the server without its document asks the server', async () => {
   // The editor would start that note from Markdown on this device, so the
-  // server read opens it instead (records 0084, 0088).
+  // server read opens it instead.
   assert.equal(
     await readDeviceNote(storeOf(cachedNote, null), identity),
     'missing',
@@ -303,8 +303,7 @@ await test('the reads of one note stay apart per workspace and per store', () =>
 
 await test('a change of the note drops its kept read', () => {
   // A navigation can start a read and leave it. A later open of that note
-  // must not mount the editor on an answer that a later write replaced
-  // (record 0085).
+  // must not mount the editor on an answer that a later write replaced.
   const { opens, reads } = controlled();
   const store = fakeStore();
   const first = opens.open(store, identity);

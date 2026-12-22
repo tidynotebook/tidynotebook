@@ -30,7 +30,6 @@ export type ProviderSignInDependencies = {
    * other than `email` itself, or `null` for none.
    */
   readonly canonicalOwner: (email: string) => Promise<string | null>;
-  /** The controls that a new account starts with (record 0189). */
   readonly newAccount: NewAccountSettings;
   /** The lock of one address. See `registrationKey`. */
   readonly serialize: Serialize;

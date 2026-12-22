@@ -1,5 +1,5 @@
 /**
- * The one call of the handoff to the account portal (record 0190).
+ * The one call of the handoff to the account portal.
  *
  * Settings, the screen of a locked account and the route `/portal` all open
  * the portal through this hook, so a person reads the same states in each.

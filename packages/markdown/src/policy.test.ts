@@ -176,8 +176,8 @@ async function sanitized(children: Root['children']): Promise<string> {
 }
 
 await test('the schema keeps an author element and refuses its unsafe attributes', async () => {
-  // Record 0157. The renderer applies the author list first, and the schema is
-  // the second gate behind it, so it refuses the same neighbours on its own.
+  // The renderer applies the author list first, and the schema is the second
+  // gate behind it, so it refuses the same neighbours on its own.
   assert.equal(
     await sanitized([
       {
@@ -210,7 +210,7 @@ await test('the schema keeps an author element and refuses its unsafe attributes
 });
 
 await test('the schema keeps the code token classes and no other class', async () => {
-  // Record 0159. A token of highlighted code is one span of a fixed class.
+  // A token of highlighted code is one span of a fixed class.
   assert.equal(
     await sanitized([
       {

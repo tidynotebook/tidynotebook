@@ -89,8 +89,8 @@ async function acceptedText(
 }
 
 await test('a merging save keeps one state in a box with two', async () => {
-  // Record 0134: the device toggled the box without the toggle of another
-  // device, and the merge holds both states.
+  // The device toggled the box without the toggle of another device, and the
+  // merge holds both states.
   const text = await acceptedText(
     '- [x] task\n',
     save('- [x ] task\n', '- [ ] task\n'),

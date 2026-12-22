@@ -125,21 +125,21 @@ export function readCachedAccount(source: string): Account | null {
           startView === 'notes'
             ? startView
             : null,
-        // Each cached theme passes the reader of a theme file again (0143).
+        // Each cached theme passes the reader of a theme file again.
         themes: cachedThemes(readProperty(row['preferences'], 'themes')),
         ...(isTaskListSorts(listSorts) && {
           tasks: { ...defaultTaskPreferences, listSorts },
         }),
       },
       // An account cached by an earlier release holds no consent state. The
-      // next read of the account answers it (record 0120).
+      // next read of the account answers it.
       consentRequired: row['consentRequired'] === true,
       // An account cached by an earlier release holds no controls. It reads
-      // as active with no new limit until the server answers (record 0189),
-      // and a cached locked account stays locked.
+      // as active with no new limit until the server answers, and a cached
+      // locked account stays locked.
       controls: cachedControls(row['controls'], limit),
       // A closure of the month that this device kept can be over, so a
-      // cached account states none until the server answers (record 0193).
+      // cached account states none until the server answers.
       month: openMonth(new Date()),
       accountPortal: row['accountPortal'] === true,
     };

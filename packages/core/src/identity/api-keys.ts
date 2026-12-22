@@ -1,4 +1,4 @@
-/** Personal credentials use the account transaction and current rights (0208). */
+/** Personal credentials use the account transaction and current rights. */
 import { fail, ok, type Result } from '../files/model.ts';
 import type { Actor } from './actor.ts';
 import type { WorkspaceAdminStore } from '../workspaces/ports.ts';

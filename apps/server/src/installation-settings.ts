@@ -1,13 +1,13 @@
 /**
- * The one decider of the mail transport and of the legal documents
- * (record 0148), and of the lock of the registration policy (record 0206).
+ * The one decider of the mail transport and of the legal documents, and of the
+ * lock of the registration policy.
  *
  * Each group comes from the server environment or from the settings that an
  * administrator stores. A group that the environment sets wins and is
  * locked. Every reader of either group asks this module, at the moment it
  * needs the value, so a change in the application reaches every server
- * process of the installation at its next request (record 0121), and no
- * caller reads the environment or the row alone.
+ * process of the installation at its next request, and no caller reads the
+ * environment or the row alone.
  */
 import type {
   InstallationEnvironment,
@@ -58,7 +58,7 @@ export type LegalSummary = {
 /** The legal documents that apply now. */
 export type LegalState = {
   readonly source: SettingSource;
-  /** Both documents, or `null` while one of them is missing (record 0120). */
+  /** Both documents, or `null` while one of them is missing. */
   readonly documents: LegalDocuments | null;
   /** The Markdown text that this server serves for each document, or `null`. */
   readonly texts: LegalTexts;
@@ -153,7 +153,7 @@ export function createInstallationSettings(
     mail: input.environmentMail !== null,
     legalDocuments: config.legalDocuments !== null,
     // A policy that the environment names is in the row from the start of
-    // the server, and the application cannot change it (record 0206).
+    // the server, and the application cannot change it.
     registrationPolicy: config.registrationPolicy !== null,
     // A password that this key cannot open, after a change of the server
     // secret, is no transport. The accounts page then shows that the

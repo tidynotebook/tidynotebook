@@ -1,5 +1,5 @@
 /**
- * The document service of this deployment (records 0081, 0082).
+ * The document service of this deployment.
  *
  * `packages/core` states the port and never implements it. This adapter maps
  * it to `packages/note-document`, which is the one package that loads Yjs, so

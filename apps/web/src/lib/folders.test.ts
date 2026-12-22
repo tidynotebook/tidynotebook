@@ -259,7 +259,7 @@ await test('one refused row refuses the move and a move in place does nothing', 
 
 await test('a move onto a name that the server still holds is refused', () => {
   // Note c took a new name on this device, and its save of that name is
-  // parked, so the server still holds other.md for it (record 0184).
+  // parked, so the server still holds other.md for it.
   const renamed = [...notes.slice(0, 2), note('c', 'renamed.md')];
   const outcome = planDrop(
     { kind: 'note', fileId: 'a', path: 'plans/other.md' },

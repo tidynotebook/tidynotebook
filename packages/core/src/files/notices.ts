@@ -1,5 +1,5 @@
 /**
- * The rules of a sync notice stream (records 0124 and 0129).
+ * The rules of a sync notice stream.
  *
  * A stream holds one subscription set at a time. A client replaces the whole
  * set with a newer generation, and the server accepts the set only when the

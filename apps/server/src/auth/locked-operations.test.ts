@@ -1,5 +1,5 @@
 /**
- * The list of record 0201 against the contract.
+ * The list of the operations of a locked account against the contract.
  *
  * `packages/core` holds the one list of the operations that a locked account
  * keeps, and it imports no contract. This server is the one package that

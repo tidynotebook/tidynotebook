@@ -33,8 +33,8 @@ export type LocalTrashFile = {
 };
 
 /**
- * The list of deleted notes, which is the list of every page (0138): its rows
- * line up with the page and stand apart by the distance of that list.
+ * The list of deleted notes, which is the list of every page: its rows line up
+ * with the page and stand apart by the distance of that list.
  */
 export const trashListClassName = pageListClassName();
 

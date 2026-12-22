@@ -11,9 +11,6 @@
  * software, because the button or the link around it carries the name. An
  * icon that no screen uses is deleted; the test that pairs this file with
  * `./index.ts` is what keeps the set and its exports in step.
- *
- * See
- * [decision 0065](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0065-one-recipe-for-a-control-and-one-grid-for-an-icon.md).
  */
 import type { ReactNode } from 'react';
 import { defaultIconSize, iconAttributes } from './icon-grid.ts';
@@ -798,8 +795,7 @@ export function CalendarDayIcon(props: IconProps): ReactNode {
 }
 
 /**
- * A layout of three blocks: a template, the text that a note copies in
- * (record 0149).
+ * A layout of three blocks: a template, the text that a note copies in.
  */
 export function TemplateIcon(props: IconProps): ReactNode {
   return (

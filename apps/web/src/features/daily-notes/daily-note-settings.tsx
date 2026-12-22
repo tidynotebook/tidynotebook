@@ -1,7 +1,6 @@
 import { SettingsDialog } from '../accounts/settings-dialog.tsx';
 /**
- * The daily note settings of the member, as fields of the Settings page
- * (records 0099, 0100 and 0101).
+ * The daily note settings of the member, as fields of the Settings page.
  *
  * The Settings page holds every setting of the product. These belong to the
  * member in the open workspace, and the provider of `daily-notes.tsx` reads

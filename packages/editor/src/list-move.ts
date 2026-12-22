@@ -1,5 +1,5 @@
 /**
- * Moves one list item among the items of its list (record 0106).
+ * Moves one list item among the items of its list.
  *
  * The grip of `list-controls.ts`, the two tools of the formatting row, the
  * palette and Alt with the arrow keys all run this one rule, so every road
@@ -12,10 +12,10 @@
  * - An item moves among its siblings only. It keeps its level and its list.
  * - A move is two changes of one transaction: the item and the gap beside it
  *   leave, and they enter at the new place. The other items keep their text,
- *   so the work of another device on them merges as before (record 0082).
+ *   so the work of another device on them merges as before.
  * - A moved ordered item takes the number of the place where it lands, so a
- *   list keeps its start. The renumber of record 0089 then sets the other
- *   numbers in the same transaction.
+ *   list keeps its start. The renumber filter then sets the other numbers in
+ *   the same transaction.
  */
 import { syntaxTree } from '@codemirror/language';
 import {

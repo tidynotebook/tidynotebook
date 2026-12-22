@@ -146,8 +146,8 @@ function sanitizeStyleValue(raw: string): string | null {
  *
  * Every declaration must pass the same rule that `sanitizeStyleValue` keeps,
  * so a surface that lets a style attribute apply can hold its served result
- * to this sanitizer (decision 0142). An empty value, and a part with no
- * colon, is not one this sanitizer writes.
+ * to this sanitizer. An empty value, and a part with no colon, is not one this
+ * sanitizer writes.
  */
 export function isSafeMathStyle(value: string): boolean {
   const parts = value.split(';');

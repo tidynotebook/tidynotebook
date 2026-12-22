@@ -10,8 +10,7 @@
  * so a person who does not separate the hues still reads which tone this is.
  * The message takes the strong text, which the contrast test holds on every
  * fill of the product, and the notice carries no edge: the fill is the
- * boundary. See
- * [decision 0065](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0065-one-recipe-for-a-control-and-one-grid-for-an-icon.md).
+ * boundary.
  */
 import type { ReactNode } from 'react';
 import { AlertCircleIcon, CheckIcon, InfoIcon } from './icons.tsx';

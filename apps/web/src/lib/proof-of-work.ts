@@ -1,5 +1,5 @@
 /**
- * The solver of the proof of work of a sign-up (record 0115).
+ * The solver of the proof of work of a sign-up.
  *
  * The server issues a value and a difficulty. The browser counts up, digests
  * the value and each count with Web Crypto, and stops at the first digest

@@ -12,7 +12,7 @@ export const allNotesTitle = 'All notes';
  * The word of each page of the frame that names no note.
  *
  * Each word comes from the screen that owns it, and the route table names
- * which page is open (record 0091).
+ * which page is open.
  */
 export const pageTitles: PageTitles = {
   tasks: 'Tasks',

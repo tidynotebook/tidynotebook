@@ -1,5 +1,5 @@
 /**
- * The list of record 0120 against the contract.
+ * The list of the operations before consent against the contract.
  *
  * `packages/core` holds the one list of the operations that a session keeps
  * while its account needs consent, and it imports no contract. This test

@@ -20,7 +20,6 @@ export type StreamReservations = {
   pruneStreams(): Promise<number>;
 };
 
-/** The reservations of the open notice streams (record 0129). */
 export function streamReservations(
   query: CoordinationQuery,
 ): StreamReservations {

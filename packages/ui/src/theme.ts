@@ -21,14 +21,12 @@
  *   control.
  * - The divider is not a token. It is derived from `border` and `background`,
  *   and it lands between `borderSubtle` and `border` in every palette. See
- *   {@link derivedPropertyNames} and
- *   [decision 0053](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0053-the-divider-is-derived-from-the-palette.md).
+ *   {@link derivedPropertyNames}.
  * - A control fill carries its own label token: `accentOnFill` on
  *   `accentFill`, and `onDanger` on `dangerFill`.
  * - The hover state of a control fill is not a token either. It is derived by
  *   moving the fill away from the page background, and the label of the fill
- *   still meets 4.5 to 1 on it. See {@link fillHoverShift} and
- *   [decision 0057](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0057-a-control-fill-states-its-hover-in-the-palette.md).
+ *   still meets 4.5 to 1 on it. See {@link fillHoverShift}.
  * - The surface of a tone is derived as well, from the tone text and the page
  *   background. `textStrong`, `textMuted` and the tone text all meet 4.5 to 1
  *   on it, so a notice can state its tone with a fill and still be read. See
@@ -676,11 +674,11 @@ export type ThemeRoot = {
  * and the fill that a browser paints into a remembered field. Without it a
  * browser assumes a light page and draws a light scrollbar over a dark
  * palette. `Appearance` holds the two keywords that CSS names, so the
- * appearance of the theme is the value. Record 0071.
+ * appearance of the theme is the value.
  *
  * The scrollbar takes one step more. A browser that knows the page is dark
  * still draws its own bar, and that bar is louder than the note it sits
- * beside, so the palette states the thumb and drops the track. Record 0072.
+ * beside, so the palette states the thumb and drops the track.
  */
 export function applyTheme(root: ThemeRoot, theme: Theme): void {
   root.setAttribute('data-theme', theme.appearance);

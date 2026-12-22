@@ -22,7 +22,7 @@ const htmlBlockMarks: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Draws one inline HTML element between its two tags (record 0157).
+ * Draws one inline HTML element between its two tags.
  *
  * The Lezer tree gives each tag of a paragraph as one `HTMLTag` node, so an
  * opening tag of an element of `previewHtmlElements` finds its closing tag
@@ -69,12 +69,11 @@ function inlineHtml(
 }
 
 /**
- * An HTML block stays source under record 0002, but its words are words
- * of the note. The grammar mounts an HTML tree on the block as an
- * overlay, which a walk of the Markdown tree does not enter, so the walk
- * reads that tree here. Each tag reads as a quiet mark and the text
- * between the tags reads as the text of the note (record 0157). A block
- * with no HTML tree stays one quiet mark.
+ * An HTML block stays source, but its words are words of the note. The grammar
+ * mounts an HTML tree on the block as an overlay, which a walk of the Markdown
+ * tree does not enter, so the walk reads that tree here. Each tag reads as a
+ * quiet mark and the text between the tags reads as the text of the note. A
+ * block with no HTML tree stays one quiet mark.
  */
 function drawHtmlBlock(draw: PreviewCanvas, node: SyntaxNodeRef): boolean {
   const mounted = node.node.tree?.prop(NodeProp.mounted);

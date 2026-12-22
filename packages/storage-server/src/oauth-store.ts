@@ -1,4 +1,4 @@
-/** Identity persistence and request transactions for the OAuth provider (0226). */
+/** Identity persistence and request transactions for the OAuth provider. */
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import {

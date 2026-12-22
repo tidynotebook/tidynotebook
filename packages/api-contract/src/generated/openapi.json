@@ -76,7 +76,7 @@
     },
     {
       "name": "operator",
-      "description": "Operations of a service of the operator, such as a billing service (record 0190). They take the operator token and no session, set no cookie, and never read or write a note, a workspace or a published link."
+      "description": "Operations of a service of the operator, such as a billing service. They take the operator token and no session, set no cookie, and never read or write a note, a workspace or a published link."
     }
   ],
   "paths": {
@@ -431,7 +431,7 @@
       "post": {
         "operationId": "acceptLegalDocuments",
         "summary": "Accept the current legal documents of the installation.",
-        "description": "Stores the versions of the terms and of the privacy notice that the person accepts, with the time (record 0120). The versions must be the current ones, so a page that showed an older version records nothing and answers consent_required.",
+        "description": "Stores the versions of the terms and of the privacy notice that the person accepts, with the time. The versions must be the current ones, so a page that showed an older version records nothing and answers consent_required.",
         "tags": [
           "accounts"
         ],
@@ -1129,7 +1129,7 @@
       "post": {
         "operationId": "openAccountPortal",
         "summary": "Open the account portal of the operator for the signed in account.",
-        "description": "Makes a single-use token that works for 60 seconds and answers the named path of the account portal with the token in the query (record 0190). The server stores only the digest of the token, and the portal redeems it through the operator API to learn the account. A locked account keeps this operation, because the portal is the way to unlock it (record 0201). An installation that names no portal answers 404 with the code not_found.",
+        "description": "Makes a single-use token that works for 60 seconds and answers the named path of the account portal with the token in the query. The server stores only the digest of the token, and the portal redeems it through the operator API to learn the account. A locked account keeps this operation, because the portal is the way to unlock it. An installation that names no portal answers 404 with the code not_found.",
         "tags": [
           "accounts"
         ],
@@ -1689,7 +1689,7 @@
       "patch": {
         "operationId": "updateAccount",
         "summary": "Change the role, the state, the limit, or the controls of one account.",
-        "description": "Only an administrator changes an account. A change that would leave the installation with no enabled administrator is refused. A change of the controls names the revision that the administrator read, and an old revision answers 409 with the code controls_changed (record 0189).",
+        "description": "Only an administrator changes an account. A change that would leave the installation with no enabled administrator is refused. A change of the controls names the revision that the administrator read, and an old revision answers 409 with the code controls_changed.",
         "tags": [
           "administration"
         ],
@@ -1877,7 +1877,7 @@
       "post": {
         "operationId": "giveOAuthConsent",
         "summary": "Process the OAuth request.",
-        "description": "The opt-in OAuth provider serves this operation under record 0226. The route answers not found when MCP is off. OAuth errors keep their protocol format.",
+        "description": "The opt-in OAuth provider serves this operation. The route answers not found when MCP is off. OAuth errors keep their protocol format.",
         "tags": [
           "auth"
         ],
@@ -1995,7 +1995,7 @@
       "post": {
         "operationId": "continueOAuthAuthorization",
         "summary": "Process the OAuth request.",
-        "description": "The opt-in OAuth provider serves this operation under record 0226. The route answers not found when MCP is off. OAuth errors keep their protocol format.",
+        "description": "The opt-in OAuth provider serves this operation. The route answers not found when MCP is off. OAuth errors keep their protocol format.",
         "tags": [
           "auth"
         ],
@@ -2113,7 +2113,7 @@
       "get": {
         "operationId": "getOAuthClient",
         "summary": "Process the OAuth request.",
-        "description": "The opt-in OAuth provider serves this operation under record 0226. The route answers not found when MCP is off. OAuth errors keep their protocol format.",
+        "description": "The opt-in OAuth provider serves this operation. The route answers not found when MCP is off. OAuth errors keep their protocol format.",
         "tags": [
           "auth"
         ],
@@ -2242,7 +2242,7 @@
       "post": {
         "operationId": "registerOAuthClient",
         "summary": "Process the OAuth request.",
-        "description": "The opt-in OAuth provider serves this operation under record 0226. The route answers not found when MCP is off. OAuth errors keep their protocol format.",
+        "description": "The opt-in OAuth provider serves this operation. The route answers not found when MCP is off. OAuth errors keep their protocol format.",
         "tags": [
           "auth"
         ],
@@ -2360,7 +2360,7 @@
       "post": {
         "operationId": "revokeOAuthToken",
         "summary": "Process the OAuth request.",
-        "description": "The opt-in OAuth provider serves this operation under record 0226. The route answers not found when MCP is off. OAuth errors keep their protocol format.",
+        "description": "The opt-in OAuth provider serves this operation. The route answers not found when MCP is off. OAuth errors keep their protocol format.",
         "tags": [
           "auth"
         ],
@@ -2471,7 +2471,7 @@
       "post": {
         "operationId": "exchangeOAuthToken",
         "summary": "Process the OAuth request.",
-        "description": "The opt-in OAuth provider serves this operation under record 0226. The route answers not found when MCP is off. OAuth errors keep their protocol format.",
+        "description": "The opt-in OAuth provider serves this operation. The route answers not found when MCP is off. OAuth errors keep their protocol format.",
         "tags": [
           "auth"
         ],
@@ -3441,7 +3441,7 @@
       "get": {
         "operationId": "getLegalDocumentSettings",
         "summary": "Read one legal document of the installation to change it.",
-        "description": "Only an administrator reads the stored text or address of a document and the template of the document, with the facts that the server knows already filled in (record 0148).",
+        "description": "Only an administrator reads the stored text or address of a document and the template of the document, with the facts that the server knows already filled in.",
         "tags": [
           "administration"
         ],
@@ -3480,7 +3480,7 @@
       "put": {
         "operationId": "updateLegalDocument",
         "summary": "Set one legal document of the installation.",
-        "description": "Only an administrator sets a document: a Markdown text that this server serves, or an external address, and its version. The documents apply when both exist. A text that still holds a blank of the template is refused. A new version asks every account to accept again (record 0120).",
+        "description": "Only an administrator sets a document: a Markdown text that this server serves, or an external address, and its version. The documents apply when both exist. A text that still holds a blank of the template is refused. A new version asks every account to accept again.",
         "tags": [
           "administration"
         ],
@@ -3534,7 +3534,7 @@
       "delete": {
         "operationId": "removeLegalDocument",
         "summary": "Remove one legal document of the installation.",
-        "description": "Only an administrator removes a document. The server refuses while the server environment sets the documents, and while open registration needs them (record 0114).",
+        "description": "Only an administrator removes a document. The server refuses while the server environment sets the documents, and while open registration needs them.",
         "tags": [
           "administration"
         ],
@@ -3578,7 +3578,7 @@
       "put": {
         "operationId": "updateMailSettings",
         "summary": "Set the mail transport of the installation.",
-        "description": "Only an administrator sets the mail transport (record 0148). A password that the body leaves out keeps the stored one, and no answer holds a password. The server refuses the change while the server environment sets the mail transport.",
+        "description": "Only an administrator sets the mail transport. A password that the body leaves out keeps the stored one, and no answer holds a password. The server refuses the change while the server environment sets the mail transport.",
         "tags": [
           "administration"
         ],
@@ -3626,7 +3626,7 @@
       "delete": {
         "operationId": "removeMailSettings",
         "summary": "Remove the mail transport of the installation.",
-        "description": "Only an administrator removes the mail transport. The server refuses while the server environment sets it, and while open registration needs it (record 0114).",
+        "description": "Only an administrator removes the mail transport. The server refuses while the server environment sets it, and while open registration needs it.",
         "tags": [
           "administration"
         ],
@@ -3667,7 +3667,7 @@
       "post": {
         "operationId": "sendTestMessage",
         "summary": "Send a test message to the address of the administrator.",
-        "description": "Sends one message through the mail transport that applies now, to the address of the administrator who asks (record 0148). A failure names its kind and never the answer of the mail server.",
+        "description": "Sends one message through the mail transport that applies now, to the address of the administrator who asks. A failure names its kind and never the answer of the mail server.",
         "tags": [
           "administration"
         ],
@@ -3895,7 +3895,7 @@
       "get": {
         "operationId": "findOperatorAccount",
         "summary": "Find one account by its sign-in address.",
-        "description": "A service of the operator finds an account by its address and reads its controls with their revision and its usage (record 0190). The answer holds no note, no workspace and no published link.",
+        "description": "A service of the operator finds an account by its address and reads its controls with their revision and its usage. The answer holds no note, no workspace and no published link.",
         "tags": [
           "operator"
         ],
@@ -3941,7 +3941,7 @@
       "get": {
         "operationId": "readOperatorAccount",
         "summary": "Read the controls and the usage of one account.",
-        "description": "A service of the operator reads the controls of one account with their revision, and its usage (record 0190). A later write of the controls names that revision.",
+        "description": "A service of the operator reads the controls of one account with their revision, and its usage. A later write of the controls names that revision.",
         "tags": [
           "operator"
         ],
@@ -3985,7 +3985,7 @@
       "delete": {
         "operationId": "removeOperatorAccount",
         "summary": "Remove one account and every note it owns.",
-        "description": "A service of the operator removes one account through the one removal of record 0111. The account, its workspaces, its sessions and its settings go, and a tombstone stays. The removal of the last enabled administrator is refused.",
+        "description": "A service of the operator removes one account through the one removal of an account. The account, its workspaces, its sessions and its settings go, and a tombstone stays. The removal of the last enabled administrator is refused.",
         "tags": [
           "operator"
         ],
@@ -4034,7 +4034,7 @@
       "post": {
         "operationId": "recordOperatorAnalyticsEvent",
         "summary": "Record one billing analytics event of one account.",
-        "description": "The billing service of the operator sends one event of the analytics catalog whose source is billing (record 0263). The server checks the event against the catalog and the policy of the installation, and the analytics recorder reads the choice of the account before it sends the event. The `key` names the billing fact once, so a retry of the same fact gets the same event id, and the analytics service removes the copy later. The answer is 204 for each valid request, also when the server drops the event, so it does not tell the choice of the account.",
+        "description": "The billing service of the operator sends one event of the analytics catalog whose source is billing. The server checks the event against the catalog and the policy of the installation, and the analytics recorder reads the choice of the account before it sends the event. The `key` names the billing fact once, so a retry of the same fact gets the same event id, and the analytics service removes the copy later. The answer is 204 for each valid request, also when the server drops the event, so it does not tell the choice of the account.",
         "tags": [
           "operator"
         ],
@@ -4147,7 +4147,7 @@
       "patch": {
         "operationId": "setOperatorAccountControls",
         "summary": "Change the controls of one account.",
-        "description": "A service of the operator changes the controls of one account with the revision that it read (record 0189). A write that names an old revision answers 409 with the code controls_changed and changes nothing, so a write that was made from an old state cannot replace a newer one. If the installation has stopped scheduled account removal, a request to set a lock with a removal date answers 403 with the code scheduled_removal_disabled.",
+        "description": "A service of the operator changes the controls of one account with the revision that it read. A write that names an old revision answers 409 with the code controls_changed and changes nothing, so a write that was made from an old state cannot replace a newer one. If the installation has stopped scheduled account removal, a request to set a lock with a removal date answers 403 with the code scheduled_removal_disabled.",
         "tags": [
           "operator"
         ],
@@ -4276,7 +4276,7 @@
       "get": {
         "operationId": "readOperatorAccountSeats",
         "summary": "Read the seat usage of one account.",
-        "description": "A service of the operator reads the members and open invites that use seats across the workspaces owned by one account (record 0190).",
+        "description": "A service of the operator reads the members and open invites that use seats across the workspaces owned by one account.",
         "tags": [
           "operator"
         ],
@@ -4329,7 +4329,7 @@
       "get": {
         "operationId": "listOperatorAccountEvents",
         "summary": "List the account events after a cursor.",
-        "description": "A service of the operator reads the events of the accounts after its own cursor, oldest first: an account was made, its address was verified, or it was removed (record 0190). The core sends nothing out, so the service asks. The positions follow the order of the commits, so a reader that continues after the last position misses no event.",
+        "description": "A service of the operator reads the events of the accounts after its own cursor, oldest first: an account was made, its address was verified, or it was removed. The core sends nothing out, so the service asks. The positions follow the order of the commits, so a reader that continues after the last position misses no event.",
         "tags": [
           "operator"
         ],
@@ -4378,7 +4378,7 @@
       "post": {
         "operationId": "redeemAccountHandoff",
         "summary": "Redeem the token of one portal handoff.",
-        "description": "The account portal of the operator redeems the token that it received and learns the account and its address (record 0190). A token works once and for 60 seconds. A used, an expired and an unknown token all answer 404 with the code not_found.",
+        "description": "The account portal of the operator redeems the token that it received and learns the account and its address. A token works once and for 60 seconds. A used, an expired and an unknown token all answer 404 with the code not_found.",
         "tags": [
           "operator"
         ],
@@ -4685,7 +4685,7 @@
       "get": {
         "operationId": "readOperatorTotals",
         "summary": "Read the totals of the installation for one month.",
-        "description": "A service of the operator reads the totals of the whole installation for one calendar month in UTC: the published transfer, the downloads, and the calls to the object store (record 0193). A month with no count answers zero for each total.",
+        "description": "A service of the operator reads the totals of the whole installation for one calendar month in UTC: the published transfer, the downloads, and the calls to the object store. A month with no count answers zero for each total.",
         "tags": [
           "operator"
         ],
@@ -4764,7 +4764,7 @@
       "post": {
         "operationId": "registerAccount",
         "summary": "Make an account from an invitation and sign it in.",
-        "description": "Makes an account for the address that the invitation binds, with the given password, and starts its session. A workspace invitation also creates the invited membership in the same transaction as the account and its Personal workspace. A valid link proves the invited address. A used, revoked, or expired invitation makes nothing, and the answer does not say which of the three applied. Two requests with one invitation make one account. When the installation names its terms and its privacy notice, the request names the versions that the person accepted, and a missing or an older version makes nothing (record 0120).",
+        "description": "Makes an account for the address that the invitation binds, with the given password, and starts its session. A workspace invitation also creates the invited membership in the same transaction as the account and its Personal workspace. A valid link proves the invited address. A used, revoked, or expired invitation makes nothing, and the answer does not say which of the three applied. Two requests with one invitation make one account. When the installation names its terms and its privacy notice, the request names the versions that the person accepted, and a missing or an older version makes nothing.",
         "tags": [
           "auth"
         ],
@@ -4807,7 +4807,7 @@
       "get": {
         "operationId": "getSignUpChallenge",
         "summary": "Read a proof of work challenge for one sign-up.",
-        "description": "Answers a random value, a difficulty and an expiry, signed by this server (record 0115). The browser finds a solution whose digest starts with as many zero bits as the difficulty names, and sends it with the sign-up. One solution makes one account. No third party takes part. The installation must have the open registration policy.",
+        "description": "Answers a random value, a difficulty and an expiry, signed by this server. The browser finds a solution whose digest starts with as many zero bits as the difficulty names, and sends it with the sign-up. One solution makes one account. No third party takes part. The installation must have the open registration policy.",
         "tags": [
           "auth"
         ],
@@ -4878,7 +4878,7 @@
       "post": {
         "operationId": "signUpAccount",
         "summary": "Ask for an account with an address.",
-        "description": "Open registration (record 0114). A new address gets a pending account and a verification link by mail. The pending account has no password: the person chooses it at the link, after the mail proves the address, so nobody can choose the password of an address that they cannot read. An address that already signs in gets a mail that tells its owner about the attempt. A pending address is replaced, so every earlier link of that address opens nothing. Every one of these answers the same status and body, so the answer states nothing about the address. The installation must have the open registration policy. When the installation has a Turnstile check, a sign-up without a token that passes is refused with the problem code human_check_failed (record 0261). When a hosted installation has sent its daily budget of sign-up messages, a sign-up is refused with 429 and the problem code sign_ups_paused, and no pending account is made.",
+        "description": "Open registration. A new address gets a pending account and a verification link by mail. The pending account has no password: the person chooses it at the link, after the mail proves the address, so nobody can choose the password of an address that they cannot read. An address that already signs in gets a mail that tells its owner about the attempt. A pending address is replaced, so every earlier link of that address opens nothing. Every one of these answers the same status and body, so the answer states nothing about the address. The installation must have the open registration policy. When the installation has a Turnstile check, a sign-up without a token that passes is refused with the problem code human_check_failed. When a hosted installation has sent its daily budget of sign-up messages, a sign-up is refused with 429 and the problem code sign_ups_paused, and no pending account is made.",
         "tags": [
           "auth"
         ],
@@ -4921,7 +4921,7 @@
       "post": {
         "operationId": "verifyAddress",
         "summary": "Prove the address of a pending account, set its password and make the account.",
-        "description": "Takes the token of a verification link and the password that the person chooses. The first use of a valid token sets the password, marks the address verified, makes the account and starts its session. When the installation names its legal documents, the first use must also give the consent of the person (record 0120). A first use without a password is refused with verification_password_required, and without consent with consent_required. A later use of a valid token answers the address of the account, ignores a password, and starts no session. A link stays valid until it expires. An expired, a replaced and an unknown token all take one refusal. The token travels in the body, so it reaches no address log.",
+        "description": "Takes the token of a verification link and the password that the person chooses. The first use of a valid token sets the password, marks the address verified, makes the account and starts its session. When the installation names its legal documents, the first use must also give the consent of the person. A first use without a password is refused with verification_password_required, and without consent with consent_required. A later use of a valid token answers the address of the account, ignores a password, and starts no session. A link stays valid until it expires. An expired, a replaced and an unknown token all take one refusal. The token travels in the body, so it reaches no address log.",
         "tags": [
           "auth"
         ],
@@ -4964,7 +4964,7 @@
       "post": {
         "operationId": "readVerification",
         "summary": "Read the address and the state of a verification link.",
-        "description": "Answers the address of a valid verification link and whether its account exists, so the page of the link shows the address before the person chooses the password of the new account (record 0114). The call changes nothing. An expired, a replaced and an unknown token all take one refusal. The code is registration_closed when the account does not exist yet and the installation no longer takes open sign-ups. The token travels in the body, so it reaches no address log.",
+        "description": "Answers the address of a valid verification link and whether its account exists, so the page of the link shows the address before the person chooses the password of the new account. The call changes nothing. An expired, a replaced and an unknown token all take one refusal. The code is registration_closed when the account does not exist yet and the installation no longer takes open sign-ups. The token travels in the body, so it reaches no address log.",
         "tags": [
           "auth"
         ],
@@ -5228,12 +5228,12 @@
                     "openRegistration": {
                       "type": "boolean",
                       "readOnly": true,
-                      "description": "Whether a person can ask for an account without an invitation (record 0114)."
+                      "description": "Whether a person can ask for an account without an invitation."
                     },
                     "passwordReset": {
                       "type": "boolean",
                       "readOnly": true,
-                      "description": "Whether a person can reset a forgotten password by mail (record 0141). It is false when the installation has no mail transport."
+                      "description": "Whether a person can reset a forgotten password by mail. It is false when the installation has no mail transport."
                     },
                     "legalDocuments": {
                       "oneOf": [
@@ -5244,7 +5244,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "The terms and the privacy notice, or null when the installation names none (record 0120)."
+                      "description": "The terms and the privacy notice, or null when the installation names none."
                     },
                     "turnstileSiteKey": {
                       "oneOf": [
@@ -5258,7 +5258,7 @@
                         }
                       ],
                       "readOnly": true,
-                      "description": "The site key of the Cloudflare Turnstile widget that the sign-up form shows, or null when the installation has no Turnstile check (record 0261)."
+                      "description": "The site key of the Cloudflare Turnstile widget that the sign-up form shows, or null when the installation has no Turnstile check."
                     },
                     "googleSignIn": {
                       "type": "boolean",
@@ -6212,7 +6212,7 @@
       "get": {
         "operationId": "exportWorkspace",
         "summary": "Download the notes, images and tasks of a workspace as a zip archive.",
-        "description": "Answers a zip archive that holds every live note of the workspace as a Markdown file at its stored path, plus every live image at its stored path. The archive also includes a versioned manifest and the tasks, reminders and completion history of the workspace, including tasks in Trash. Content follows the areas granted to the caller. A deleted note or image is not in the archive. Nothing in the archive needs this application to be read again, so it is also the cheapest disaster recovery. The server plans the archive from the live heads before its first byte, then streams it with its exact length. If a read fails during streaming, the server closes the connection before the archive is complete. A workspace of more files or bytes than one zip archive holds without ZIP64 answers 422 with the code export_too_large. One import or export of an account runs at once (429 archive_job_running) and a few of the installation (503 archive_jobs_busy, with Retry-After). A request that states Sec-Fetch-Site cross-site is refused, so a page of another site cannot start an export of the account. A browser reads this address itself to save a large archive to its disk, so it holds no required query or header parameter (record 0178). Every archive that this operation answers is an archive that importWorkspace takes. Set part to start for a bounded archive. The notesapp-next-export-part header names the next part when there are more files. Use the cursor from notesapp-export-part in a HEAD response to download the checked part. If that part changed, the download answers 409. Check and download the same part again.",
+        "description": "Answers a zip archive that holds every live note of the workspace as a Markdown file at its stored path, plus every live image at its stored path. The archive also includes a versioned manifest and the tasks, reminders and completion history of the workspace, including tasks in Trash. Content follows the areas granted to the caller. A deleted note or image is not in the archive. Nothing in the archive needs this application to be read again, so it is also the cheapest disaster recovery. The server plans the archive from the live heads before its first byte, then streams it with its exact length. If a read fails during streaming, the server closes the connection before the archive is complete. A workspace of more files or bytes than one zip archive holds without ZIP64 answers 422 with the code export_too_large. One import or export of an account runs at once (429 archive_job_running) and a few of the installation (503 archive_jobs_busy, with Retry-After). A request that states Sec-Fetch-Site cross-site is refused, so a page of another site cannot start an export of the account. A browser reads this address itself to save a large archive to its disk, so it holds no required query or header parameter. Every archive that this operation answers is an archive that importWorkspace takes. Set part to start for a bounded archive. The notesapp-next-export-part header names the next part when there are more files. Use the cursor from notesapp-export-part in a HEAD response to download the checked part. If that part changed, the download answers 409. Check and download the same part again.",
         "x-notesapp-browser-address": true,
         "tags": [
           "files"
@@ -6264,7 +6264,7 @@
       "head": {
         "operationId": "inspectWorkspaceExport",
         "summary": "Check that the workspace can be exported now.",
-        "description": "Plans the archive of exportWorkspace and answers its headers with no body: the exact length and the download name. It holds an archive job slot while planning, including the sizes of the manifest and task data. A client checks it before it hands the address of exportWorkspace to the browser, so a workspace that one archive cannot hold, a missing workspace and a missing session reach the person as a sentence (record 0178). A HEAD answer has no body, so the status names the cause.",
+        "description": "Plans the archive of exportWorkspace and answers its headers with no body: the exact length and the download name. It holds an archive job slot while planning, including the sizes of the manifest and task data. A client checks it before it hands the address of exportWorkspace to the browser, so a workspace that one archive cannot hold, a missing workspace and a missing session reach the person as a sentence. A HEAD answer has no body, so the status names the cause.",
         "tags": [
           "files"
         ],
@@ -6956,7 +6956,7 @@
       "post": {
         "operationId": "startWorkspaceImport",
         "summary": "Start the upload of a portable workspace zip archive in parts.",
-        "description": "An import sends its archive in parts, because a proxy in front of the server refuses a large request body (record 0192). This operation starts the upload and answers its identifier and the size of each part. The client then sends every part with sendWorkspaceImportPart and ends with completeWorkspaceImport. The stated size is checked against the bound of one archive, up to 4 GiB without ZIP64, so a zip file that is too large is refused before a part is sent. An account has one open import: a start removes every earlier import of the account that is still open. An active archive job for the account causes the start to return 429 with Retry-After. When the server keeps the parts on its own disk, a size that its free space cannot hold answers 507 storage_full. Any server instance of the installation takes the next request of the upload. An upload that nobody completes is removed after one day.",
+        "description": "An import sends its archive in parts, because a proxy in front of the server refuses a large request body. This operation starts the upload and answers its identifier and the size of each part. The client then sends every part with sendWorkspaceImportPart and ends with completeWorkspaceImport. The stated size is checked against the bound of one archive, up to 4 GiB without ZIP64, so a zip file that is too large is refused before a part is sent. An account has one open import: a start removes every earlier import of the account that is still open. An active archive job for the account causes the start to return 429 with Retry-After. When the server keeps the parts on its own disk, a size that its free space cannot hold answers 507 storage_full. Any server instance of the installation takes the next request of the upload. An upload that nobody completes is removed after one day.",
         "tags": [
           "files"
         ],
@@ -7015,7 +7015,7 @@
       "delete": {
         "operationId": "abortWorkspaceImport",
         "summary": "Remove an import upload and every part that it holds.",
-        "description": "Removes one import that startWorkspaceImport started, with its parts and with the archive of a completion that a refusal stopped (record 0192). A client calls it when a part or the completion fails, so the parts do not hold the storage of the server for a day. An import that is not there, or that another account started, answers removed as well, so a second call changes nothing. An active archive job for the account causes this operation to return 429 with Retry-After. The upload stays available for completion.",
+        "description": "Removes one import that startWorkspaceImport started, with its parts and with the archive of a completion that a refusal stopped. A client calls it when a part or the completion fails, so the parts do not hold the storage of the server for a day. An import that is not there, or that another account started, answers removed as well, so a second call changes nothing. An active archive job for the account causes this operation to return 429 with Retry-After. The upload stays available for completion.",
         "tags": [
           "files"
         ],
@@ -7062,7 +7062,7 @@
       "post": {
         "operationId": "completeWorkspaceImport",
         "summary": "Complete an import and read its zip archive into the workspace.",
-        "description": "Joins the parts of an import into one archive and imports it (record 0192). Parts that do not make one archive answer archive_invalid. The import reads Markdown files and image files at their archive paths. An image outside the attachments folder moves into it, and a wiki link whose target is in the archive becomes a standard link (record 0172). The settings of a tool and every other kind of file are left out, and the answer counts them. Every imported path must be free in the workspace. The operation takes every archive that exportWorkspace answers: up to 65534 files and 4 GiB without ZIP64. A refused archive answers archive_invalid, archive_too_many_files or archive_too_large. Record 0170 bounds the work: one import or export of an account runs at once (429 archive_job_running) and a few of the installation (503 archive_jobs_busy, with Retry-After), and an archive that the storage cannot hold answers 507 storage_full. After such a refusal the parts stay, so the client completes the import again later. Every file is checked before the first commit. With resumable archive intake enabled, each batch saves a checkpoint with its workspace changes. Completing the same import again skips committed files and imports the remaining files. A changed ZIP after a checkpoint returns 422 archive_invalid before the server writes any more files. Each completion uses its own ZIP copy. The server keeps the staged archive after temporary storage failures and after a partial commit, until the import succeeds, is cancelled or expires. If the server cannot confirm a commit, it answers 503 import_commit_unknown. Check the workspace before starting a new import. Completing a saved import again returns its original result.",
+        "description": "Joins the parts of an import into one archive and imports it. Parts that do not make one archive answer archive_invalid. The import reads Markdown files and image files at their archive paths. An image outside the attachments folder moves into it, and a wiki link whose target is in the archive becomes a standard link. The settings of a tool and every other kind of file are left out, and the answer counts them. Every imported path must be free in the workspace. The operation takes every archive that exportWorkspace answers: up to 65534 files and 4 GiB without ZIP64. A refused archive answers archive_invalid, archive_too_many_files or archive_too_large. The work is bounded: one import or export of an account runs at once (429 archive_job_running) and a few of the installation (503 archive_jobs_busy, with Retry-After), and an archive that the storage cannot hold answers 507 storage_full. After such a refusal the parts stay, so the client completes the import again later. Every file is checked before the first commit. With resumable archive intake enabled, each batch saves a checkpoint with its workspace changes. Completing the same import again skips committed files and imports the remaining files. A changed ZIP after a checkpoint returns 422 archive_invalid before the server writes any more files. Each completion uses its own ZIP copy. The server keeps the staged archive after temporary storage failures and after a partial commit, until the import succeeds, is cancelled or expires. If the server cannot confirm a commit, it answers 503 import_commit_unknown. Check the workspace before starting a new import. Completing a saved import again returns its original result.",
         "tags": [
           "files"
         ],
@@ -7124,7 +7124,7 @@
       "put": {
         "operationId": "sendWorkspaceImportPart",
         "summary": "Send one part of a workspace zip archive.",
-        "description": "Stores one part of an import that startWorkspaceImport started (record 0192). The body is the bytes of the part, and it states its length. Every part but the last holds exactly the part size that the start answered, and no part holds more. A part sent again replaces the earlier one. The gap between two chunks of the body is bounded, so a sender that stops in the middle is answered and the part is not stored. An import that does not exist, or that another account started, answers not_found. When the server keeps the parts on its own disk, a part that its free space cannot hold answers 507 storage_full before a byte of it is read.",
+        "description": "Stores one part of an import that startWorkspaceImport started. The body is the bytes of the part, and it states its length. Every part but the last holds exactly the part size that the start answered, and no part holds more. A part sent again replaces the earlier one. The gap between two chunks of the body is bounded, so a sender that stops in the middle is answered and the part is not stored. An import that does not exist, or that another account started, answers not_found. When the server keeps the parts on its own disk, a part that its free space cannot hold answers 507 storage_full before a byte of it is read.",
         "tags": [
           "files"
         ],
@@ -9654,7 +9654,7 @@
       "get": {
         "operationId": "getLegalDocument",
         "summary": "Read one legal document of the installation.",
-        "description": "Answers the terms or the privacy notice as one HTML document that the server builds from the Markdown file of the operator, with the one sanitized renderer (record 0140). The page holds no script, and its only style sheet is the built style sheet of the application. The operation declares an empty security requirement, so a person reads the documents before they have an account. A document that the operator names by an external address, or does not name, answers not found.",
+        "description": "Answers the terms or the privacy notice as one HTML document that the server builds from the Markdown file of the operator, with the one sanitized renderer. The page holds no script, and its only style sheet is the built style sheet of the application. The operation declares an empty security requirement, so a person reads the documents before they have an account. A document that the operator names by an external address, or does not name, answers not found.",
         "tags": [
           "legal"
         ],
@@ -10373,7 +10373,7 @@
       "operatorToken": {
         "type": "http",
         "scheme": "bearer",
-        "description": "The one secret of the operator of the installation, from TIDYNOTEBOOK_OPERATOR_TOKEN or from the file that TIDYNOTEBOOK_OPERATOR_TOKEN_FILE names (records 0190 and 0207). A service of the operator sends it on each operator operation. The server compares it in constant time, and the attempt counters bound the failures. With no secret, every operator operation answers 404 with the code operator_off."
+        "description": "The one secret of the operator of the installation, from TIDYNOTEBOOK_OPERATOR_TOKEN or from the file that TIDYNOTEBOOK_OPERATOR_TOKEN_FILE names. A service of the operator sends it on each operator operation. The server compares it in constant time, and the attempt counters bound the failures. With no secret, every operator operation answers 404 with the code operator_off."
       }
     },
     "parameters": {
@@ -11746,7 +11746,7 @@
         }
       },
       "RateLimited": {
-        "description": "Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193), or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.",
+        "description": "Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.",
         "headers": {
           "retry-after": {
             "description": "The seconds after which the caller may try again.",
@@ -11756,7 +11756,7 @@
             }
           },
           "notesapp-limit": {
-            "description": "The limit of the month that refused the request, on the codes download_limit and storage_busy only, so the answer of a HEAD request names it too (record 0193).",
+            "description": "The limit of the month that refused the request, on the codes download_limit and storage_busy only, so the answer of a HEAD request names it too.",
             "schema": {
               "$ref": "#/components/schemas/UsageLimit"
             }
@@ -11771,7 +11771,7 @@
         }
       },
       "ServiceBusy": {
-        "description": "The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.",
+        "description": "The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows. The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.",
         "headers": {
           "retry-after": {
             "description": "The seconds after which the caller may try again.",
@@ -11781,7 +11781,7 @@
             }
           },
           "notesapp-limit": {
-            "description": "The limit of the month that refused the request, on the codes download_limit and storage_busy only, so the answer of a HEAD request names it too (record 0193).",
+            "description": "The limit of the month that refused the request, on the codes download_limit and storage_busy only, so the answer of a HEAD request names it too.",
             "schema": {
               "$ref": "#/components/schemas/UsageLimit"
             }
@@ -12657,7 +12657,7 @@
         }
       },
       "AccountLocked": {
-        "description": "The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.",
+        "description": "The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -12667,7 +12667,7 @@
         }
       },
       "OperatorOff": {
-        "description": "The installation names no operator token, so the operator API is off (record 0190). The code is operator_off.",
+        "description": "The installation names no operator token, so the operator API is off. The code is operator_off.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -13153,7 +13153,7 @@
           "consentRequired": {
             "type": "boolean",
             "readOnly": true,
-            "description": "Whether the account must accept the current legal documents before the application opens (record 0120)."
+            "description": "Whether the account must accept the current legal documents before the application opens."
           },
           "controls": {
             "allOf": [
@@ -13162,7 +13162,7 @@
               }
             ],
             "readOnly": true,
-            "description": "The controls of the account (record 0189). A locked account opens one screen, which names the way to unlock it (record 0201)."
+            "description": "The controls of the account. A locked account opens one screen, which names the way to unlock it."
           },
           "month": {
             "allOf": [
@@ -13171,12 +13171,12 @@
               }
             ],
             "readOnly": true,
-            "description": "The transfer of the current month and each limit that holds the account now (record 0193)."
+            "description": "The transfer of the current month and each limit that holds the account now."
           },
           "accountPortal": {
             "type": "boolean",
             "readOnly": true,
-            "description": "Whether the installation names an account portal, which openAccountPortal opens (record 0190)."
+            "description": "Whether the installation names an account portal, which openAccountPortal opens."
           },
           "hostedPlan": {
             "$ref": "#/components/schemas/HostedPlanLabel"
@@ -13185,7 +13185,7 @@
       },
       "AccountControls": {
         "type": "object",
-        "description": "The controls of one account and their revision (record 0189). With no setting of the operator, an account is active, has every feature, and has no text, transfer or download limit.",
+        "description": "The controls of one account and their revision. With no setting of the operator, an account is active, has every feature, and has no text, transfer or download limit.",
         "additionalProperties": false,
         "required": [
           "revision",
@@ -13231,7 +13231,7 @@
               }
             ],
             "readOnly": true,
-            "description": "The instant after which the daily run removes a locked account, or null. Only a locked account has one (record 0201)."
+            "description": "The instant after which the daily run removes a locked account, or null. Only a locked account has one."
           },
           "limitBytes": {
             "allOf": [
@@ -13240,7 +13240,7 @@
               }
             ],
             "readOnly": true,
-            "description": "The most bytes that the workspaces of the account can use (record 0112)."
+            "description": "The most bytes that the workspaces of the account can use."
           },
           "textLimitBytes": {
             "allOf": [
@@ -13258,7 +13258,7 @@
               }
             ],
             "readOnly": true,
-            "description": "The most bytes that the published pages of the account send in one calendar month in UTC, or null for no limit (record 0193)."
+            "description": "The most bytes that the published pages of the account send in one calendar month in UTC, or null for no limit."
           },
           "downloadLimitBytes": {
             "allOf": [
@@ -13267,7 +13267,7 @@
               }
             ],
             "readOnly": true,
-            "description": "The most bytes that the account downloads in one calendar month in UTC, or null for no limit (record 0193)."
+            "description": "The most bytes that the account downloads in one calendar month in UTC, or null for no limit."
           },
           "memberLimit": {
             "allOf": [
@@ -13323,7 +13323,7 @@
       },
       "AccountControlsInput": {
         "type": "object",
-        "description": "A change of the controls of one account (record 0189). The write names the revision that it read, and the server refuses it with 409 and the code controls_changed when the stored revision differs, so nothing changes. A member that is absent keeps its stored value. Setting the standing to active clears the removal time, and only a locked account can have one.",
+        "description": "A change of the controls of one account. The write names the revision that it read, and the server refuses it with 409 and the code controls_changed when the stored revision differs, so nothing changes. A member that is absent keeps its stored value. Setting the standing to active clears the removal time, and only a locked account can have one.",
         "additionalProperties": false,
         "required": [
           "revision"
@@ -13511,7 +13511,7 @@
       },
       "AccountEventKind": {
         "type": "string",
-        "description": "What happened to an account (record 0190).",
+        "description": "What happened to an account.",
         "enum": [
           "made",
           "verified",
@@ -13551,7 +13551,7 @@
       },
       "AccountFeatures": {
         "type": "object",
-        "description": "The switch of each feature that a later design makes switchable (record 0189). Every switch is on by default, and a self-hosted installation never needs to turn one off.",
+        "description": "The switch of each feature that a later design makes switchable. Every switch is on by default, and a self-hosted installation never needs to turn one off.",
         "additionalProperties": false,
         "required": [
           "teams",
@@ -13609,7 +13609,7 @@
       },
       "AccountMonth": {
         "type": "object",
-        "description": "What the account sent in the current calendar month in UTC, and each limit of record 0193 that holds it now. A state is true past the limit of the account or past the cap of the installation, and it holds until endsAt.",
+        "description": "What the account sent in the current calendar month in UTC, and each limit that holds it now. A state is true past the limit of the account or past the cap of the installation, and it holds until endsAt.",
         "additionalProperties": false,
         "required": [
           "month",
@@ -13791,7 +13791,7 @@
       },
       "AccountStanding": {
         "type": "string",
-        "description": "The standing of an account (record 0189). An active account uses every operation. A locked account keeps a fixed list of operations, and every other operation answers 423 with the code account_locked (record 0201).",
+        "description": "The standing of an account. An active account uses every operation. A locked account keeps a fixed list of operations, and every other operation answers 423 with the code account_locked.",
         "enum": [
           "active",
           "locked"
@@ -13933,7 +13933,7 @@
               }
             ],
             "readOnly": true,
-            "description": "The controls of the account and their revision (record 0189)."
+            "description": "The controls of the account and their revision."
           },
           "self": {
             "type": "boolean",
@@ -13976,13 +13976,13 @@
                 "$ref": "#/components/schemas/AccountControlsInput"
               }
             ],
-            "description": "A change of the controls, with the revision that the administrator read (record 0189). It cannot name a storage limit together with limitBytes."
+            "description": "A change of the controls, with the revision that the administrator read. It cannot name a storage limit together with limitBytes."
           }
         }
       },
       "AccountUsage": {
         "type": "object",
-        "description": "What one account uses: the stored bytes, the part of them that is text and history, and the transfer of the current month in UTC (record 0193).",
+        "description": "What one account uses: the stored bytes, the part of them that is text and history, and the transfer of the current month in UTC.",
         "additionalProperties": false,
         "required": [
           "usedBytes",
@@ -14093,7 +14093,7 @@
                 "$ref": "#/components/schemas/ConsentInput"
               }
             ],
-            "description": "The versions of the legal documents that the person accepts. The first use of a link must give it when the installation names its documents (record 0120)."
+            "description": "The versions of the legal documents that the person accepts. The first use of a link must give it when the installation names its documents."
           }
         }
       },
@@ -15129,7 +15129,7 @@
       },
       "ControlRevision": {
         "type": "integer",
-        "description": "The revision of the controls of one account. The server raises it on each change of a control, and a write names the revision that it read (record 0189).",
+        "description": "The revision of the controls of one account. The server raises it on each change of a control, and a write names the revision that it read.",
         "minimum": 1,
         "maximum": 9007199254740991
       },
@@ -16131,7 +16131,7 @@
       },
       "HandoffToken": {
         "type": "string",
-        "description": "A single-use token of one portal handoff (record 0190). It works once and for 60 seconds.",
+        "description": "A single-use token of one portal handoff. It works once and for 60 seconds.",
         "minLength": 43,
         "maxLength": 43,
         "pattern": "^[A-Za-z0-9_-]{43}$"
@@ -16533,7 +16533,7 @@
       },
       "ImportWorkspaceResult": {
         "type": "object",
-        "description": "Counts of the files that one import wrote, and of the files of the archive that it left out: the settings of a tool, such as the .obsidian folder, and every file that is neither a note nor an image (record 0172).",
+        "description": "Counts of the files that one import wrote, and of the files of the archive that it left out: the settings of a tool, such as the .obsidian folder, and every file that is neither a note nor an image.",
         "additionalProperties": false,
         "required": [
           "notes",
@@ -16650,7 +16650,7 @@
               }
             ],
             "readOnly": true,
-            "description": "Where the registration policy comes from (record 0206). With environment, the server environment names it and the application cannot change it."
+            "description": "Where the registration policy comes from. With environment, the server environment names it and the application cannot change it."
           },
           "mailConfigured": {
             "type": "boolean",
@@ -17078,7 +17078,7 @@
       },
       "LegalDocuments": {
         "type": "object",
-        "description": "The terms and the privacy notice of the installation (record 0120). The operator writes both and names their versions.",
+        "description": "The terms and the privacy notice of the installation. The operator writes both and names their versions.",
         "additionalProperties": false,
         "required": [
           "terms",
@@ -17100,7 +17100,7 @@
       },
       "LegalSettings": {
         "type": "object",
-        "description": "The legal documents that the installation holds. They apply when both exist (record 0148).",
+        "description": "The legal documents that the installation holds. They apply when both exist.",
         "additionalProperties": false,
         "required": [
           "source",
@@ -17766,7 +17766,7 @@
         "maxLength": 1048576
       },
       "McpError": {
-        "description": "A JSON-RPC error of the maintained MCP library (record 0225).",
+        "description": "A JSON-RPC error of the maintained MCP library.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -18603,7 +18603,7 @@
       },
       "OperatorAccount": {
         "type": "object",
-        "description": "One account as a service of the operator reads it (record 0190). It holds no note, no workspace and no published link.",
+        "description": "One account as a service of the operator reads it. It holds no note, no workspace and no published link.",
         "additionalProperties": false,
         "required": [
           "accountId",
@@ -18797,7 +18797,7 @@
       },
       "OperatorTotals": {
         "type": "object",
-        "description": "The totals of the whole installation for one calendar month in UTC (record 0193).",
+        "description": "The totals of the whole installation for one calendar month in UTC.",
         "additionalProperties": false,
         "required": [
           "month",
@@ -19190,7 +19190,7 @@
           "noteRefusal": {
             "type": "string",
             "readOnly": true,
-            "description": "The limit of the Markdown grammar that a refused note is over, on the code unrenderable_note only (record 0182). A client names the cause and the next step in words, and never shows this value.",
+            "description": "The limit of the Markdown grammar that a refused note is over, on the code unrenderable_note only. A client names the cause and the next step in words, and never shows this value.",
             "enum": [
               "note_too_large",
               "note_too_deep",
@@ -19205,7 +19205,7 @@
               }
             ],
             "readOnly": true,
-            "description": "The limit of the month that refused the request, on the codes download_limit and storage_busy only (record 0193)."
+            "description": "The limit of the month that refused the request, on the codes download_limit and storage_busy only."
           },
           "freePlaces": {
             "type": "integer",
@@ -19534,7 +19534,7 @@
       },
       "PublishedSecret": {
         "type": "string",
-        "description": "One secret of a reader, as it travels in the address of a published link. The token is a path segment and the reading ticket is a query value, and the server compares a digest of what it received with a digest at rest. A value of any other shape therefore opens nothing, exactly as an unknown value opens nothing, so this shape stays wide on purpose: a reader that mistypes an address must read the one answer of the reader path and never a refusal that tells it that the shape was wrong. The shape of the value that the server draws is in PublishedTokenValue. The length is not bounded here, because the server digests the value and never stores it, and the whole address is already bounded by the header byte limit of the deployment. A second bound would answer a long address with a refusal instead of the one page of decision 0047.",
+        "description": "One secret of a reader, as it travels in the address of a published link. The token is a path segment and the reading ticket is a query value, and the server compares a digest of what it received with a digest at rest. A value of any other shape therefore opens nothing, exactly as an unknown value opens nothing, so this shape stays wide on purpose: a reader that mistypes an address must read the one answer of the reader path and never a refusal that tells it that the shape was wrong. The shape of the value that the server draws is in PublishedTokenValue. The length is not bounded here, because the server digests the value and never stores it, and the whole address is already bounded by the header byte limit of the deployment. A second bound would answer a long address with a refusal instead of the one page of the reader path.",
         "minLength": 1,
         "pattern": "^[^/?#]+$"
       },
@@ -19900,7 +19900,7 @@
                 "$ref": "#/components/schemas/ConsentInput"
               }
             ],
-            "description": "The versions of the terms and of the privacy notice that the person accepted. It is required when the installation names both documents (record 0120)."
+            "description": "The versions of the terms and of the privacy notice that the person accepted. It is required when the installation names both documents."
           }
         }
       },
@@ -20314,7 +20314,7 @@
       },
       "SettingSource": {
         "type": "string",
-        "description": "Where a group of settings comes from (record 0148). environment is the server environment, which wins and cannot change in the application. application is what an administrator set. none is no setting.",
+        "description": "Where a group of settings comes from. environment is the server environment, which wins and cannot change in the application. application is what an administrator set. none is no setting.",
         "enum": [
           "environment",
           "application",
@@ -20418,13 +20418,13 @@
                 "$ref": "#/components/schemas/SignUpProof"
               }
             ],
-            "description": "The proof of work of this sign-up (record 0115)."
+            "description": "The proof of work of this sign-up."
           },
           "turnstileToken": {
             "type": "string",
             "minLength": 1,
             "maxLength": 2048,
-            "description": "The token of the Cloudflare Turnstile widget. It is required when the setup state names a Turnstile site key (record 0261), and the server ignores it when the installation has no Turnstile check."
+            "description": "The token of the Cloudflare Turnstile widget. It is required when the setup state names a Turnstile site key, and the server ignores it when the installation has no Turnstile check."
           },
           "consent": {
             "allOf": [
@@ -20433,7 +20433,7 @@
               }
             ],
             "deprecated": true,
-            "description": "The server ignores it. The person accepts the legal documents at the verification link (record 0120). It stays for clients of an earlier version."
+            "description": "The server ignores it. The person accepts the legal documents at the verification link. It stays for clients of an earlier version."
           }
         }
       },
@@ -21047,7 +21047,7 @@
       },
       "SyncNoticeAccount": {
         "type": "object",
-        "description": "The state or the controls of the account of the stream changed, for example it was locked or unlocked (records 0189 and 0201). The client reads the account again. The message names nothing of the change.",
+        "description": "The state or the controls of the account of the stream changed, for example it was locked or unlocked. The client reads the account again. The message names nothing of the change.",
         "additionalProperties": false,
         "required": [
           "kind"
@@ -23028,7 +23028,7 @@
       },
       "UsageLimit": {
         "type": "string",
-        "description": "The limit of the month that refused a request (record 0193), on the codes download_limit and storage_busy only. downloads is the download limit of the account or the download cap of the installation, object_reads the object read cap and object_writes the object write cap of the installation. A client names the cause from it, and never shows the value.",
+        "description": "The limit of the month that refused a request, on the codes download_limit and storage_busy only. downloads is the download limit of the account or the download cap of the installation, object_reads the object read cap and object_writes the object write cap of the installation. A client names the cause from it, and never shows the value.",
         "enum": [
           "downloads",
           "object_reads",

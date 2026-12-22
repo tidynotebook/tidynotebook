@@ -3,7 +3,7 @@ get:
   summary: Read the seat usage of one account.
   description: >-
     A service of the operator reads the members and open invites that use
-    seats across the workspaces owned by one account (record 0190).
+    seats across the workspaces owned by one account.
   tags:
     - operator
   security:

@@ -19,7 +19,7 @@ import {
 } from '@tidynotebook/ui';
 
 import { SettingsDialog } from './settings-dialog.tsx';
-/** Personal API keys are account controls, shared by every API client (0208). */
+/** Personal API keys are account controls, shared by every API client. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   createApiKey,

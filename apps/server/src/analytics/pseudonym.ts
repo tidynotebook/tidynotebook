@@ -4,8 +4,8 @@
  * It is a keyed digest of the account id, so the analytics service never
  * holds an id that our database knows, and nobody without the key can find
  * the account of a pseudonym. The hosted billing service sends its events
- * through the operator API (record 0263), so they get the same pseudonym and
- * join the events of the core server.
+ * through the operator API, so they get the same pseudonym and join the events
+ * of the core server.
  *
  * Key rotation: a new key gives every account a new pseudonym, so the
  * analytics service sees each account as a new person from that moment.

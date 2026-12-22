@@ -10,8 +10,8 @@ import type { TabNotices } from '../pwa/notices.ts';
  * A save is durable when it reaches the local store and it reaches the server
  * when the engine of its workspace sends it. A person who writes in one
  * workspace and switches to another must not leave that save on the device,
- * so record 0050 keeps an engine running for every workspace with a queue
- * until the queue drains.
+ * so an engine keeps running for every workspace with a queue until the queue
+ * drains.
  *
  * The open workspace is excluded here, because `useWorkspaceSync` already
  * serves it. That is the one rule this hook has to hold: two engines on one
@@ -33,7 +33,7 @@ export function useBackgroundSync(
   const [served, setServed] = useState<readonly string[]>([]);
 
   // The workspaces that other tabs read, which this tab serves while it
-  // holds the lease (record 0130).
+  // holds the lease.
   useEffect(() => {
     if (notices === null) {
       setServed([]);

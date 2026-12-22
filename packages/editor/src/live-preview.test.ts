@@ -370,7 +370,7 @@ function orderedLabels(
 
 await test('an ordered marker shows the style of its depth', () => {
   // The defect this covers: every depth kept its written decimal number, so
-  // a nested list showed no hierarchy (record 0089).
+  // a nested list showed no hierarchy.
   const doc = [
     '1. one',
     '   1. one a',
@@ -688,7 +688,7 @@ await test('an ordered task shows one marker and keeps the following count', () 
 });
 
 await test('a bullet is drawn at every caret on its line', () => {
-  // Record 0132 draws a bullet the way it draws a task box, so a caret on the
+  // The editor draws a bullet the way it draws a task box, so a caret on the
   // line never turns the dot back into `-`.
   const doc = '- one\n';
   for (const caret of [0, 1, 2, 5]) {
@@ -831,9 +831,9 @@ await test('a table is a grid: its separators never show, its columns align', ()
   assert.ok(has(found, 'mark', 'cm-np-align-left'));
   assert.ok(has(found, 'mark', 'cm-np-align-center'));
   assert.ok(has(found, 'mark', 'cm-np-align-right'));
-  // Record 0095: the cells draw the outline, so neither a separator nor the
-  // delimiter row is on the screen. Every cell keeps its text, so a cell is
-  // edited where it stands, and its padding never shows (record 0147).
+  // The cells draw the outline, so neither a separator nor the delimiter row is
+  // on the screen. Every cell keeps its text, so a cell is edited where it
+  // stands, and its padding never shows.
   assert.ok(!found.some((item) => item.value.includes('cm-np-table-pipe')));
   assert.equal(visibleText(doc), 'abc\n\n123\n');
   assert.deepEqual(structureOf(doc), [{ kind: 'table', rows: 2, columns: 3 }]);
@@ -932,9 +932,9 @@ await test('every separator of a row is a gap cell that wraps it', () => {
 });
 
 await test('a cell shows its text and not the padding of the source', () => {
-  // Record 0147. The writer pads every cell of a column to one width, and a
-  // cell that showed those spaces was as wide as the longest cell of its
-  // column, so a short column took the width of a long one.
+  // The writer pads every cell of a column to one width, and a cell that showed
+  // those spaces was as wide as the longest cell of its column, so a short
+  // column took the width of a long one.
   const doc =
     '| Task           | Who |\n| -------------- | --- |\n| Write a design | Sam |\n';
   assert.equal(visibleText(doc), 'TaskWho\n\nWrite a designSam\n');
@@ -1182,9 +1182,9 @@ await test('a hard break and raw HTML keep their source', () => {
 });
 
 await test('an inline HTML element draws its text and hides its tags', () => {
-  // Issue 235 and record 0157. The editor showed `<kbd>` and `<sub>` as source
-  // in the code colour while the published page draws them, so the preview
-  // draws the same inline elements between their two tags.
+  // Issue 235. The editor showed `<kbd>` and `<sub>` as source in the code
+  // colour while the published page draws them, so the preview draws the same
+  // inline elements between their two tags.
   const doc = 'Press <kbd>Ctrl</kbd>, H<sub>2</sub>O and <mark>this</mark>.\n';
   const found = describe(doc);
   const at = (text: string): number => doc.indexOf(text);
@@ -1502,8 +1502,8 @@ await test('a screen with no footnote reference reads no definition of the note'
 });
 
 await test('a block of deep HTML costs what the screen shows', () => {
-  // Review S2 of record 0157. The preview walked the whole HTML tree of a
-  // block for each build, so one block of deep HTML cost every tag of it.
+  // The preview walked the whole HTML tree of a block for each build, so one
+  // block of deep HTML cost every tag of it.
   const depth = 20000;
   const doc = `${'<div>\n'.repeat(depth)}x${'</div>'.repeat(depth)}\n`;
   const state = stateOf(doc);

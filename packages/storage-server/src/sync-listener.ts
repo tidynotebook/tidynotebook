@@ -1,12 +1,11 @@
 /**
- * The one PostgreSQL listener of the sync notices of a server process
- * (records 0125 and 0129).
+ * The one PostgreSQL listener of the sync notices of a server process.
  *
  * A trigger queues a hint in the transaction that wrote a feed row, a session
  * end, or an account change, and PostgreSQL delivers it to every listening
  * connection after commit. This module holds one such connection per process.
- * It comes from `openPool` (record 0090), so an idle error and the close follow
- * the rules of every other pool.
+ * It comes from `openPool`, so an idle error and the close follow the rules of
+ * every other pool.
  *
  * A notice is a hint, not data. A listener that is down misses hints, so the
  * owner learns of each loss and each restore and decides what its streams do.

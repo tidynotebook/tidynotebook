@@ -1,12 +1,12 @@
 /**
- * A table of a note as a grid over its text (record 0095).
+ * A table of a note as a grid over its text.
  *
  * The Markdown source stays the document, and a table stays text of the one
  * editor. This module makes that text behave as a grid: a person moves from
  * cell to cell, adds and removes rows and columns, and never meets a pipe or
  * the delimiter row. Everything a person does in a cell is an edit of the one
  * document, so undo, IME composition, find and replace, and the work of
- * another device reach a cell as they reach a paragraph (record 0082).
+ * another device reach a cell as they reach a paragraph.
  *
  * The rules that shape this module:
  *
@@ -864,8 +864,8 @@ export const addColumnEdit: TableEdit = (data, at) => ({
 });
 
 /**
- * Adds an empty row at the end of the table, for the add bar under it
- * (record 0147). The caret goes to the first cell of the new row.
+ * Adds an empty row at the end of the table, for the add bar under it. The
+ * caret goes to the first cell of the new row.
  */
 export const appendRowEdit: TableEdit = (data) => ({
   data: withRow(data, data.body.length),
@@ -875,7 +875,7 @@ export const appendRowEdit: TableEdit = (data) => ({
 
 /**
  * Adds an empty column at the end of the table, for the add bar at its right
- * edge (record 0147). The caret goes to the header cell of the new column.
+ * edge. The caret goes to the header cell of the new column.
  */
 export const appendColumnEdit: TableEdit = (data) => ({
   data: withColumn(data, data.alignments.length),
@@ -1421,7 +1421,7 @@ function blankLinesKept(
  * it covers changes, and the table is written again. A backspace can
  * therefore empty a cell and never remove it, and a selection across cells
  * clears them and keeps every row and column. Only a table command adds or
- * removes a row or a column (record 0096).
+ * removes a row or a column.
  *
  * A change that covers a whole table removes it, as a person expects. The
  * part of a change that lies outside a table applies as it is, except the line
@@ -2514,7 +2514,7 @@ const gridView = ViewPlugin.fromClass(
   },
 );
 
-/** How a table looks: one scrolling grid for each table (record 0095). */
+/** How a table looks: one scrolling grid for each table. */
 export function tableGridView(): Extension {
   return [
     gridView,

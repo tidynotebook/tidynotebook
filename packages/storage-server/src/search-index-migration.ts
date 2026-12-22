@@ -1,6 +1,6 @@
 /**
  * Data migration that writes the search row of every live note that has none
- * or holds one of an earlier rule (record 0167).
+ * or holds one of an earlier rule.
  *
  * A row states in `text_rule` the version of the rule that made its body.
  * Migration 0027 empties the table, because its rows held raw Markdown, and

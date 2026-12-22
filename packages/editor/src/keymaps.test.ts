@@ -292,7 +292,7 @@ await test('indent and outdent move one list item', () => {
 await test('indent nests an ordered item at the content column above it', () => {
   // The defect this covers: the indent unit is two spaces and a `1. ` item
   // holds its text at the third column, so Tab left an ordered item in the
-  // list it was in and the list gained no level (record 0089).
+  // list it was in and the list gained no level.
   const ordered = stateOf('1. one\n2. t‸wo');
   assert.equal(applied(ordered, indentListSpec(ordered)), '1. one\n   2. t‸wo');
   const wide = stateOf('10. one\n11. t‸wo');
@@ -511,8 +511,7 @@ await test('a closed fence does not swallow the text after it', () => {
 });
 
 await test('Shift and Enter writes a new line with no marker', () => {
-  // Decision 0107. A new line is already a line break, so no backslash lands
-  // in the source.
+  // A new line is already a line break, so no backslash lands in the source.
   const state = stateOf('One line.‸Next to it.');
   assert.equal(applied(state, lineBreakSpec(state)), 'One line.\n‸Next to it.');
 });
@@ -965,7 +964,7 @@ await test('a table declines inside a code fence', () => {
 });
 
 await test('the block commands leave a table alone', () => {
-  // A marker at the start of a table line would end the table (record 0095).
+  // A marker at the start of a table line would end the table.
   const state = stateOf('| a   | b‸   |\n| --- | --- |\n| 1   | 2   |');
   assert.equal(headingLevelSpec(state, 2), null);
   assert.equal(toggleListSpec(state, 'bullet'), null);

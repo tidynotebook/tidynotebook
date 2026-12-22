@@ -1,5 +1,5 @@
 /**
- * What the one screen of a locked account says (record 0201).
+ * What the one screen of a locked account says.
  *
  * A locked account signs in to one screen. It keeps the way to unlock the
  * account, to take the notes out and to remove the account, and nothing else.
@@ -67,7 +67,7 @@ export function signedInSentence(email: string | null | undefined): string {
 }
 
 /**
- * What a read of the account again does to the session (record 0201).
+ * What a read of the account again does to the session.
  *
  * The application reads the account again when the stream says that it
  * changed, when a save is refused for a locked account, and when a person

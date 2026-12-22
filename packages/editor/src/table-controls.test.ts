@@ -1,5 +1,5 @@
 /**
- * The controls of a table checks (record 0147).
+ * The controls of a table checks.
  *
  * The controls find the cell under the pointer again at each measure, from
  * the place of the pointer, and never keep a cell element: a click restyles

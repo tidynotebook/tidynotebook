@@ -10,7 +10,7 @@
  *
  * The body of the modal loads when it first opens, in its own suspense
  * boundary, so the page under it never shows a loading state and the first
- * screen of the frame reads none of it (record 0177).
+ * screen of the frame reads none of it.
  *
  * The old Settings routes render `LegacySettingsRedirect` of
  * `legacy-settings.tsx`, which opens the modal over the last page of the

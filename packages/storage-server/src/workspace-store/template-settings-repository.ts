@@ -1,6 +1,6 @@
 /**
  * The template settings repository: the settings of the actor in the open
- * workspace (record 0149).
+ * workspace.
  *
  * Every statement names the account of the verified actor of the transaction
  * and never an account that a caller passes, so the port has no argument that

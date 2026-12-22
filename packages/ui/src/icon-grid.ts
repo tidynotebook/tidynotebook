@@ -5,10 +5,7 @@
  * lives here and `icons.test.ts` reads it: one 24 by 24 viewport, one stroke
  * of 1.5, and two rendered sizes. An icon set with one stroke and six sizes
  * draws the same glyph as a hairline in a row and as a heavy mark in an empty
- * state, which is the fault decision 0065 answers.
- *
- * See
- * [decision 0065](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0065-one-recipe-for-a-control-and-one-grid-for-an-icon.md).
+ * state.
  */
 
 /** The drawing grid and the two sizes an icon renders at. */

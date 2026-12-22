@@ -315,7 +315,7 @@ await test('ancestorFolders lists the one folder of a note one level deep', () =
 await test('the names in use join the listed notes with the held paths', () => {
   // A new note took the name Plan from its heading, and the save of that
   // name is parked. The list shows Plan, and the server still holds
-  // "New note.md" for it (record 0184).
+  // "New note.md" for it.
   const listed = [note('a', 'Plan.md', '2026-10-03T10:00:00Z')];
   const held = [
     { fileId: 'a', path: 'Plan.md' },

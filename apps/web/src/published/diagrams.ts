@@ -1,5 +1,5 @@
 /**
- * The diagrams of a published page (record 0158).
+ * The diagrams of a published page.
  *
  * `./page.ts`, the one script of a published page, starts this. The server
  * names the script only when the note holds a diagram or a code block, and

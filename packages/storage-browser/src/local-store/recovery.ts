@@ -6,7 +6,7 @@
  * one workspace partition or a whole account on sign-out, but keeps the
  * account-wide sign-out marker so reconnect sees it first.
  * `clearIdleAccounts` erases the partitions of absent accounts that hold no
- * work when another account signs in (record 0113).
+ * work when another account signs in.
  */
 import type {
   LocalStore,

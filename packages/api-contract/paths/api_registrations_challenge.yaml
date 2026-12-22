@@ -3,10 +3,10 @@ get:
   summary: Read a proof of work challenge for one sign-up.
   description: >-
     Answers a random value, a difficulty and an expiry, signed by this
-    server (record 0115). The browser finds a solution whose digest starts
-    with as many zero bits as the difficulty names, and sends it with the
-    sign-up. One solution makes one account. No third party takes part. The
-    installation must have the open registration policy.
+    server. The browser finds a solution whose digest starts with as many zero
+    bits as the difficulty names, and sends it with the sign-up. One solution
+    makes one account. No third party takes part. The installation must have the
+    open registration policy.
   tags:
     - auth
   security: []

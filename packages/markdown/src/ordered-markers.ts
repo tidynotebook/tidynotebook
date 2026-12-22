@@ -1,5 +1,5 @@
 /**
- * The marker a reader shows for one ordered list item (record 0089).
+ * The marker a reader shows for one ordered list item.
  *
  * The source of a note keeps numeric CommonMark markers at every depth, so the
  * file stays portable. A reader shows each item by its value, which is the

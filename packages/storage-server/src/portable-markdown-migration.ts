@@ -173,7 +173,7 @@ export async function migratePortableMarkdown(
                     path: row.path,
                     deleted: false,
                     // The migration writes the text into the document of the
-                    // note, so the note keeps its identities (record 0084).
+                    // note, so the note keeps its identities.
                     content: workspaceText(migrated.text, epoch),
                     clientTime: new Date().toISOString(),
                     message: 'Make links portable.',

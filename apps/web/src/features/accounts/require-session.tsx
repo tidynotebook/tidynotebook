@@ -29,8 +29,7 @@ export function RequireSession({
       />
     );
   }
-  // The application opens after consent to the current legal documents
-  // (record 0120).
+  // The application opens after consent to the current legal documents.
   if (waitsForConsent(session.account))
     return (
       <Suspense
@@ -43,7 +42,7 @@ export function RequireSession({
         <ConsentPage />
       </Suspense>
     );
-  // A locked account signs in to one screen (record 0201).
+  // A locked account signs in to one screen.
   if (isLocked(session.account))
     return (
       <Suspense

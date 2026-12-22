@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1, interactive-widget=resizes-content"
     />
     <!-- The server writes the one link preview of the installation here at
-         start, from its configured origin. See design 028. -->
+         start, from its configured origin. -->
     <!-- __TIDYNOTEBOOK_LINK_PREVIEW__ -->
     <script>
       // iOS Safari stops automatic field focus zoom but still allows pinch zoom.
@@ -49,9 +49,9 @@
           appearance === 'dark' ||
           (appearance !== 'light' &&
             window.matchMedia('(prefers-color-scheme: dark)').matches);
-        // An imported theme is data of the account (record 0143). The device
-        // keeps the palette of the chosen one and paints it only when the
-        // stored family names it, so a stale entry is never painted.
+        // An imported theme is data of the account. The device keeps the
+        // palette of the chosen one and paints it only when the stored family
+        // names it, so a stale entry is never painted.
         var imported = null;
         if (!themes.families[family]) {
           try {
@@ -105,10 +105,10 @@
     </script>
     <script>
       // A start that fails before React draws, such as a module of the entry
-      // that does not arrive or an error while the entry runs, shows the
-      // application screen of record 0161 with Reload instead of a white
-      // page. The build draws both screens from `src/start-failure.ts` into
-      // the templates below. The first render of React takes the root back.
+      // that does not arrive or an error while the entry runs, shows an
+      // application screen with Reload instead of a white page. The build draws
+      // both screens from `src/start-failure.ts` into the templates below. The
+      // first render of React takes the root back.
       (function () {
         var shown = false;
         function show(cause) {

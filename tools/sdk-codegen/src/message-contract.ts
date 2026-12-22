@@ -3,8 +3,8 @@
  * HTTP contract.
  *
  * OpenAPI owns the HTTP upgrade and AsyncAPI owns the messages of the stream
- * that the upgrade opens (record 0126). The two documents meet at three
- * points, and this module refuses any disagreement at each one:
+ * that the upgrade opens. The two documents meet at three points, and this
+ * module refuses any disagreement at each one:
  *
  * - The channel address is the path of exactly one upgrade operation, which
  *   is a GET that declares a 101 answer, and each such operation has exactly

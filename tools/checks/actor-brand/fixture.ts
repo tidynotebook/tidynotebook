@@ -6,9 +6,9 @@
  * HTTP request body therefore cannot be used where a permission decision
  * expects a verified actor, even when it carries the same members.
  *
- * The same marker closes the reader path of decision 0031. A published link
- * is a record that a stranger reaches with a token, so it must not become an
- * actor and must not reach a write use case.
+ * The same marker closes the reader path. A published link is a record that a
+ * stranger reaches with a token, so it must not become an actor and must not
+ * reach a write use case.
  *
  * `tools/checks/check-actor-brand.test.mjs` compiles this file and fails when the
  * expected errors disappear.
@@ -38,5 +38,5 @@ declare const store: WorkspaceStore;
 declare const changeset: ChangesetInput;
 
 // Expected: TS2345. A published link is not a verified actor, so no write use
-// case of the domain accepts the reader path of decision 0031.
+// case of the domain accepts the reader path.
 export const write = commitChangeset(store, link, changeset, 'digest');

@@ -11,7 +11,7 @@ import {
 
 await test('a portable path reaches every note name that a path may hold', () => {
   // A name with `#` or `?` gave a destination that ended at the fragment or
-  // the query, so the link reached no note (record 0172).
+  // the query, so the link reached no note.
   for (const target of [
     'C# notes.md',
     'What? Why.md',
@@ -19,7 +19,7 @@ await test('a portable path reaches every note name that a path may hold', () =>
     'a <b> c.md',
     'deep/folder/caf\u00e9 & tea.md',
     'R&amp;D.md',
-    // A colon made the path an address with a scheme (review of 0172).
+    // A colon made the path an address with a scheme.
     'Meeting: Q3.md',
     'https:evil.com.md',
     'mailto:me.md',

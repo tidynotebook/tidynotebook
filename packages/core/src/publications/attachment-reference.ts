@@ -2,8 +2,8 @@
  * The attachment reference rule: may this picture travel to this reader.
  *
  * The address of a picture names the link, the note and the attachment
- * revision, as decision 0046 states. The server trusts no part of it. This use
- * case proves all three facts in one place:
+ * revision. The server trusts no part of it. This use case proves all three
+ * facts in one place:
  *
  * ```text
  * the link opens now                                  (the resolve use case)

@@ -64,17 +64,18 @@ export type ResolvedActor = {
   readonly delegatedScopes?: readonly string[];
   /** Pending personal workspace from the existing membership read. */
   readonly welcomeWorkspaceId?: string;
-  /** Whether the account uses every operation or the list of record 0201. */
+  /** Whether the account uses every operation or only the list of a locked
+  /** account. */
   readonly standing: ControlStanding;
   /** The identity user of the account, which a password check names. */
   readonly authUserId: string;
-  /** The browser session identifier, or null for a personal key (0208). */
+  /** The browser session identifier, or null for a personal key. */
   readonly sessionId: string | null;
   /** Sign-in address of the account. */
   readonly email: string | null;
   /** Display name of the account. */
   readonly name: string | null;
-  /** The legal documents that the account accepted, or `null` (0120). */
+  /** The legal documents that the account accepted, or `null`. */
   readonly consent: ConsentVersions | null;
 };
 
@@ -82,7 +83,6 @@ export type ResolvedActor = {
 const sessionScheme = 'sessionCookie';
 export const apiKeyScheme = 'personalApiKey';
 
-/** The security scheme of the operator API (record 0190). */
 export const operatorScheme = 'operatorToken';
 
 /** Methods that change no state, so they need no origin check. */
@@ -195,11 +195,11 @@ export function requireSessionActor(
 }
 
 /**
- * The operator token and the bound of its failures (record 0190).
+ * The operator token and the bound of its failures.
  *
- * A wrong token counts one attempt of the client address in the counter of
- * record 0121, which every process shares, and a wrong token past the limit
- * gets the answer of the attempt limit. The right token always passes.
+ * A wrong token counts one attempt of the client address in the counter that
+ * every process shares, and a wrong token past the limit gets the answer of the
+ * attempt limit. The right token always passes.
  */
 export type OperatorAccess = {
   /** The operator secret, or `null` when the installation names none. */
@@ -217,11 +217,11 @@ export type IdentityDependencies = {
   readonly servedOrigins: readonly ServedOrigin[];
   /** The operator API, or nothing for a composition that serves none. */
   readonly operator?: OperatorAccess;
-  /** The legal documents and the consent of an account (record 0120). */
+  /** The legal documents and the consent of an account. */
   readonly consent?: ConsentAccess;
 };
 
-/** What the consent check of a session reads (record 0120). */
+/** What the consent check of a session reads. */
 export type ConsentAccess = {
   /** The documents that apply now, or `null` when the installation has none. */
   documents(): Promise<LegalDocuments | null>;
@@ -229,7 +229,7 @@ export type ConsentAccess = {
   accepted(actor: Actor): Promise<ConsentVersions | null>;
 };
 
-/** Whether an account has not accepted the current legal documents (0120). */
+/** Whether an account has not accepted the current legal documents. */
 export async function accountNeedsConsent(
   access: ConsentAccess,
   accountId: string,
@@ -248,10 +248,10 @@ type NoticeAccess = (
 ) => Promise<readonly string[] | null>;
 
 /**
- * The access of the live rooms (record 0120). The notice stream stays open
- * for an account that needs consent, but such an account reads no note in a
- * live room and sends no edit there. The periodic access check of the
- * gateway ends the rooms of a session after a new version.
+ * The access of the live rooms. The notice stream stays open for an account
+ * that needs consent, but such an account reads no note in a live room and
+ * sends no edit there. The periodic access check of the gateway ends the rooms
+ * of a session after a new version.
  */
 export function consentAwareNoticeAccess(
   noticeAccess: NoticeAccess,
@@ -310,9 +310,9 @@ export type IdentityAdapter = {
 type SessionAccountStore = Pick<IdentityStoreHandle, 'sessionAccount'>;
 
 /**
- * Refuses an operation of a locked account that the list of record 0201
- * does not name. A locked account keeps the way to unlock it, to export its
- * notes and to remove it, and every other operation answers `account_locked`.
+ * Refuses an operation of a locked account that is not on the list of a locked
+ * account. A locked account keeps the way to unlock it, to export its notes and
+ * to remove it, and every other operation answers `account_locked`.
  */
 export function refuseLocked(
   standing: ControlStanding,
@@ -325,10 +325,10 @@ export function refuseLocked(
 /**
  * Returns the account that one session serves.
  *
- * Every account comes in through the registration path (record 0108), so an
- * identity user that no account links is a failed attempt and resolves to
- * nothing. A disabled or removed account resolves to nothing as well
- * (record 0111). Nothing here makes an account.
+ * Every account comes in through the registration path, so an identity user
+ * that no account links is a failed attempt and resolves to nothing. A disabled
+ * or removed account resolves to nothing as well. Nothing here makes an
+ * account.
  */
 export async function accountForSession(
   identity: SessionAccountStore,
@@ -385,10 +385,7 @@ export type OriginDecision = 'accepted' | 'foreign' | 'missing';
  * header did not come from a browser page.
  *
  * The list is the one that `config.servedOrigins` holds, which is the same
- * list that the identity routes trust. See
- * [decision 0039](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0039-one-list-of-served-origins.md).
- * Only an `application` origin is trusted, so a page on the published origin
- * cannot write (record 0118).
+ * list that the identity routes trust. Only an `application` origin is trusted, so a page on the published origin cannot write.
  */
 export function checkWriteOrigin(
   servedOrigins: readonly ServedOrigin[],
@@ -517,8 +514,8 @@ export function createIdentityAdapter(
   }
 
   /**
-   * Checks the operator token of a request (record 0190). The operation sets
-   * no actor, because the operator is no account.
+   * Checks the operator token of a request. The operation sets no actor,
+   * because the operator is no account.
    */
   async function checkOperator(request: FastifyRequest): Promise<void> {
     const access = dependencies.operator;
@@ -545,7 +542,7 @@ export function createIdentityAdapter(
     operationId: string,
   ): Promise<void> {
     const access = dependencies.consent;
-    // A personal key and an agent grant keep their access (record 0120).
+    // A personal key and an agent grant keep their access.
     if (
       access === undefined ||
       resolved.sessionId === null ||

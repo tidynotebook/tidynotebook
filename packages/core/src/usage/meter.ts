@@ -1,6 +1,5 @@
 /**
- * The meter of one process (record 0193): it counts, it checks, and it
- * writes its sums.
+ * The meter of one process: it counts, it checks, and it writes its sums.
  *
  * A check reads the stored total of the month and adds the sum of its own
  * process. A check can count one write twice for a moment, as `tally.ts`
@@ -62,7 +61,7 @@ export type PublishedUsage = {
   readonly state: UsageState;
 };
 
-/** The kind of one call to an object store (record 0192). */
+/** The kind of one call to an object store. */
 export type ObjectCall = 'write' | 'read';
 
 export type UsageMeter = {

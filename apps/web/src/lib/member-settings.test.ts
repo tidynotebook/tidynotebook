@@ -1,6 +1,3 @@
-/**
- * The settings of a member on this device (records 0099 and 0149).
- */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {

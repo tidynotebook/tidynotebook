@@ -1,4 +1,3 @@
-/** Rules of registration and of an invitation (record 0108). */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { RegistrationRequest, RegistrationStore } from './ports.ts';
@@ -140,9 +139,8 @@ await test('open registration names each part it lacks', () => {
 });
 
 await test('open registration needs no published origin', () => {
-  // Record 0191: with no published origin, the application origin serves
-  // the reader path, so mail and the legal documents are all that open
-  // registration needs.
+  // With no published origin, the application origin serves the reader path, so
+  // mail and the legal documents are all that open registration needs.
   assert.deepEqual(
     openRegistrationMissing({ mail: true, legalDocuments: true }),
     [],
@@ -152,7 +150,7 @@ await test('open registration needs no published origin', () => {
 await test('an open sign-up makes, replaces or notifies, and never keeps a stranger', () => {
   assert.equal(openSignUpAction(null), 'create');
   // An identity user that no account links is pending, so a new sign-up
-  // replaces it with its password (record 0114).
+  // replaces it with its password.
   assert.equal(openSignUpAction({ linked: false }), 'replace');
   assert.equal(openSignUpAction({ linked: true }), 'notify');
 });

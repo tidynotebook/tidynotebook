@@ -76,8 +76,8 @@ function settleWorkspaceList(
  * the personal workspace, then the first the server named. A network failure
  * falls back to the cached list of this account, which keeps the switcher and
  * the offline notes reachable after a reload. An empty answer from a server
- * that did answer is a failed read and not an empty account, because record
- * 0051 stops an account from reaching that state.
+ * that did answer is a failed read and not an empty account, because an account
+ * always keeps one workspace.
  */
 export function useWorkspaceLoader(
   status: SessionStatus,

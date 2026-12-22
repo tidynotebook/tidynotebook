@@ -1,5 +1,5 @@
 /**
- * The limits of each month at the response boundary (record 0193).
+ * The limits of each month at the response boundary.
  *
  * The meter of `@tidynotebook/core` holds the sums and the rules. This module
  * puts it on the boundary of the server in two places:
@@ -9,12 +9,11 @@
  *   of the installation for an upload, and answers `download_limit` or
  *   `storage_busy`. The one list of `usageGates` names each operation.
  * - **The count.** `countAnswer` is the last `onSend` hook of each contract
- *   route, after the compression of record 0169, so it counts the bytes that
- *   leave the server. The reader path counts for the owner of the
- *   workspace, which its handler names with `chargeReader`, and for the
- *   installation alone when no link opened. Every other answer to a session
- *   counts as a download of the account of that session. An answer to
- *   nobody else counts nothing.
+ *   route, after the compression, so it counts the bytes that leave the server.
+ *   The reader path counts for the owner of the workspace, which its handler
+ *   names with `chargeReader`, and for the installation alone when no link
+ *   opened. Every other answer to a session counts as a download of the account
+ *   of that session. An answer to nobody else counts nothing.
  *
  * A `HEAD` answer sends no body and counts nothing.
  */

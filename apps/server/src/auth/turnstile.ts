@@ -1,5 +1,5 @@
 /**
- * The optional Cloudflare Turnstile check of a sign-up (record 0261).
+ * The optional Cloudflare Turnstile check of a sign-up.
  *
  * The check is off unless `TIDYNOTEBOOK_SIGNUP_TURNSTILE` is `on`. A
  * self-hosted installation that sets nothing loads no script of Cloudflare
@@ -10,7 +10,7 @@
  *
  * This module holds the configuration and the rule: what leaves the server
  * and how an answer is read. The one request to the service is in
- * `better-auth.ts`, beside the request of the breach check (record 0116).
+ * `better-auth.ts`, beside the request of the breach check.
  *
  * A service that does not answer refuses the sign-up. The check stops an
  * automated sign-up that uses the shared mail budget of the installation, and

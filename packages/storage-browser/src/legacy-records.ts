@@ -1,5 +1,5 @@
 /**
- * The records that release 0.4 left, and the steps that move them (record 0088).
+ * The records that release 0.4 left, and the steps that move them.
  *
  * A queued save of release 0.4 holds the text of each note it changes. A save
  * of release 0.5 holds work on the document of the note, and text becomes
@@ -230,7 +230,7 @@ async function keepBaseText(
  *
  * It removes every change position, so the documents arrive, and it moves the
  * work of 0.4 aside. Only this step knows that the store came from 0.4, so a
- * draft of release 0.5 is never marked (record 0088).
+ * draft of release 0.5 is never marked.
  */
 export async function upgradeRelease04(tables: Tables): Promise<void> {
   await removeChangePositions(tables);

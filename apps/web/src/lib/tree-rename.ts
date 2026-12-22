@@ -1,5 +1,5 @@
 /**
- * What a rename in place of one row of the tree does (record 0164).
+ * What a rename in place of one row of the tree does.
  *
  * F2 and the Rename row turn the name of a row into a field. A note keeps its
  * folder and takes the new name, under the rules of the name field of the

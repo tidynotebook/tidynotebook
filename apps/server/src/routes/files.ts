@@ -214,7 +214,7 @@ function revisionBody(
     merged: revision.merged,
     // The document of the note, as base64, when this revision is its head.
     // A reader starts from it and merges its own work into it. A reader that
-    // shows the text asks for it alone, and gets no document (record 0168).
+    // shows the text asks for it alone, and gets no document.
     document:
       revision.document === null || content === 'text'
         ? null
@@ -222,7 +222,7 @@ function revisionBody(
   };
 }
 
-/** The parts of the head that a file read carries (record 0168). */
+/** The parts of the head that a file read carries. */
 export type FileReadContent = 'text' | 'full';
 
 /**
@@ -252,7 +252,7 @@ export function acceptedRevisionBody(
     message: revision.message,
     epoch: revision.epoch,
     // The complete state of the accepted document, as base64. It states
-    // identities and deletions and holds no note text (record 0081).
+    // identities and deletions and holds no note text.
     acceptedState:
       revision.acceptedState === null
         ? null
@@ -281,7 +281,7 @@ export function acceptedBody(
 /** The content reference of a stored revision, so a change can reuse it. */
 function contentOf(revision: RevisionRecord, epoch: number): ContentRef {
   // The workspace authors this text: it repeats what the head already holds,
-  // so the document keeps every identity (record 0081).
+  // so the document keeps every identity.
   if (revision.text !== null) return workspaceText(revision.text, epoch);
   if (revision.objectId !== null)
     return {
@@ -307,7 +307,7 @@ function bytesOf(value: unknown, fileId: string): Uint8Array {
  *
  * A save states its work, its generation, and the complete state that the
  * device had seen. A save with no update states what it saw and nothing more,
- * which is how a deletion reaches the workspace (records 0081, 0083).
+ * which is how a deletion reaches the workspace.
  */
 export function submittedDocument(
   value: unknown,
@@ -583,7 +583,7 @@ export function createFileHandlers(store: WorkspaceStore): HandlerMap {
 
   return {
     /**
-     * What this workspace knows about one mutation identity (record 0086).
+     * What this workspace knows about one mutation identity.
      *
      * A device reads it after it lost an answer, before it transforms work
      * that may already have committed. The answer repeats the stored outcome
@@ -871,7 +871,7 @@ export function createFileHandlers(store: WorkspaceStore): HandlerMap {
         // content, so the deletion adds nothing to the stored bytes and a full
         // workspace can still be tidied.
         // A tombstone states what the device had seen, so the workspace can
-        // refuse a deletion that would hide unseen text (record 0083).
+        // refuse a deletion that would hide unseen text.
         content: tombstoneContent(
           contentOf(head, head.epoch ?? 1),
           submittedDocument(readProperty(body, 'document'), fileId),

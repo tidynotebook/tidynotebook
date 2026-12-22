@@ -15,9 +15,8 @@ import {
  * each group in one card. The shared spacing roles define both layouts.
  *
  * The title and the heading come from the list of sections of the page,
- * which the side region reads as well, so the two cannot disagree
- * (decision 0137). Settings and Accounts both take this one layout, because
- * Accounts is a part of Settings (record 0138).
+ * which the side region reads as well, so the two cannot disagree. Settings and
+ * Accounts both take this one layout, because Accounts is a part of Settings.
  */
 import { Children, useContext, type ReactNode, type Ref } from 'react';
 import { usePhoneSettings } from './use-phone-settings.ts';

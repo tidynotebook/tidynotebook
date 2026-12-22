@@ -1,15 +1,15 @@
 /**
- * The readiness probe of an S3 store (record 0192).
+ * The readiness probe of an S3 store.
  *
  * The port promises that a probe confirms that the store answers a read and
  * takes a write. A `HeadBucket` proves the read only: a key pair that may
  * see the bucket and may not write to it passes it, and then every upload
  * and every import fails. A write on each probe would cost a write every few
- * seconds, because a platform probes often, and record 0193 counts and caps
- * writes. So the probe writes, reads and removes one object at most once in
- * `writeCheckMs` for each process, and keeps the answer. In between it asks
- * the bucket only, and a bucket that does not answer fails the probe at once.
- * A failed write check is tried again after `failedWriteCheckMs`, so a short
+ * seconds, because a platform probes often, and the monthly usage counts and
+ * caps writes. So the probe writes, reads and removes one object at most once
+ * in `writeCheckMs` for each process, and keeps the answer. In between it asks
+ * the bucket only, and a bucket that does not answer fails the probe at once. A
+ * failed write check is tried again after `failedWriteCheckMs`, so a short
  * fault of the service keeps a process out of service for a short time only.
  */
 

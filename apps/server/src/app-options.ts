@@ -55,15 +55,15 @@ export type AppOptions = {
   readonly webDist?: string | null;
   /**
    * Where the attempt counts of the limited routes live. A deployment passes
-   * the counter of the installation, which every process shares (record
-   * 0121). A server with no database counts in its own memory.
+   * the counter of the installation, which every process shares. A server with
+   * no database counts in its own memory.
    */
   readonly attempts?: AttemptCounter;
   /**
    * The mail transport of the environment. The configuration decides it, and
    * a test supplies its own so that it reads every message without a mail
    * server. A transport given here stands for `TIDYNOTEBOOK_SMTP_URL`, so the
-   * mail settings of the application are locked (record 0148).
+   * mail settings of the application are locked.
    */
   readonly mail?: MailTransport | null;
   /**
@@ -74,20 +74,18 @@ export type AppOptions = {
   /**
    * The Markdown text of each legal document that this server serves. `main.ts`
    * reads it before the start, so a refusal names its file. A caller that
-   * passes nothing gets the files of the configuration read here (record
-   * 0140).
+   * passes nothing gets the files of the configuration read here.
    */
   readonly legalTexts?: LegalTexts;
   /**
-   * The object store of the installation, with the key pair of an S3 store
-   * (record 0192). `main.ts` reads it before the start, so a refusal names
-   * its file. A caller that passes nothing gets the store of the
-   * configuration.
+   * The object store of the installation, with the key pair of an S3 store.
+   * `main.ts` reads it before the start, so a refusal names its file. A caller
+   * that passes nothing gets the store of the configuration.
    */
   readonly objectStore?: ObjectStoreSettings;
   /**
    * The bounds of the notice gateway. A test passes shorter times, and a
-   * deployment takes `defaultNoticeBounds` (record 0129).
+   * deployment takes `defaultNoticeBounds`.
    */
   readonly noticeBounds?: Partial<NoticeBounds>;
   /**
@@ -97,9 +95,9 @@ export type AppOptions = {
    */
   readonly listenerSchedule?: ListenerSchedule;
   /**
-   * The meter of the limits of each month (record 0193). `createApp` builds
-   * the meter of the installation. A caller of `createAppWithHandlers` that
-   * passes none counts nothing and refuses nothing.
+   * The meter of the limits of each month. `createApp` builds the meter of the
+   * installation. A caller of `createAppWithHandlers` that passes none counts
+   * nothing and refuses nothing.
    */
   readonly usage?: UsageMeter;
   /** The metrics that the operator listener answers. Absent without one. */

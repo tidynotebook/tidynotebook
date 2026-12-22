@@ -53,8 +53,7 @@ export const themeFamilyPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /**
  * The longest theme family identifier the store accepts.
  *
- * The family of an imported theme is `custom-` and a UUID, 43 characters
- * (record 0143).
+ * The family of an imported theme is `custom-` and a UUID, 43 characters.
  */
 export const themeFamilyMaximumLength = 64;
 
@@ -206,9 +205,9 @@ export function updateWorkspaceIcon(
  * Only the owner may do this, and an account never deletes its last workspace.
  * An account with no workspace has nowhere to read or write a note, and no
  * screen of the product can make one from that state, so the rule is a domain
- * refusal and not a hidden control (record 0051). The database function
- * refuses the same call, so a caller that reaches the store without this use
- * case is refused as well.
+ * refusal and not a hidden control. The database function refuses the same
+ * call, so a caller that reaches the store without this use case is refused as
+ * well.
  *
  * The storage call removes the membership rows, so every session loses its
  * access to the workspace. Attachment bytes on the private volume are
@@ -266,8 +265,8 @@ export function readPreferences(
  * Stores the settings that a change names and keeps every other one.
  *
  * The stored value is read inside the same transaction as the write, so two
- * changes of two different settings never undo each other (record 0103).
- * Every member that the change names is checked before anything is written.
+ * changes of two different settings never undo each other. Every member that
+ * the change names is checked before anything is written.
  */
 export function updatePreferences(
   store: WorkspaceAdminStore,
@@ -276,7 +275,7 @@ export function updatePreferences(
 ): Promise<Result<AccountSettings>> {
   return store.account(actor, async (tx) => {
     // The lock orders this write after a delete of a theme, so the family
-    // read below and the check of an imported theme see the delete (0143).
+    // read below and the check of an imported theme see the delete.
     await tx.lockSettings();
     const current = await tx.preferences();
     let appearance = current.appearance;

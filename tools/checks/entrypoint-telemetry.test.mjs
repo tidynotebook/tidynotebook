@@ -1,7 +1,7 @@
 /**
  * The entry point preloads the Sentry adapter and applies the source maps only
- * when a DSN is set, so an installation without one never loads the SDK (record
- * 0260). A stand-in server reports the options that Node received.
+ * when a DSN is set, so an installation without one never loads the SDK. A
+ * stand-in server reports the options that Node received.
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

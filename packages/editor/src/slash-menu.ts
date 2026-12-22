@@ -8,10 +8,10 @@
  * row the arrow keys move, which Enter and Tab choose and Escape closes, and
  * which a pointer chooses with one press. Choosing a block removes the typed
  * slash and its words and makes the change of the format action of that
- * block, the change that its tool and its key make (record 0094), so the
- * menu holds no rule of its own. The removal and the block are one
- * transaction, so one undo takes the choice back whole, and a choice during
- * an IME composition does nothing, as a tool does (record 0082).
+ * block, the change that its tool and its key make, so the menu holds no rule
+ * of its own. The removal and the block are one transaction, so one undo takes
+ * the choice back whole, and a choice during an IME composition does nothing,
+ * as a tool does.
  *
  * The list of the blocks is not here. `apps/web/src/lib/format-toolbar.ts` is
  * the one list of the tools, and the note screen gives the block tools of it
@@ -146,7 +146,7 @@ export type SlashView = Pick<
  * Makes one choice of the slash menu on the view, and answers whether it ran.
  *
  * A change inside an IME composition loses the composed characters, so the
- * choice checks the composition first and waits for it to end (record 0082).
+ * choice checks the composition first and waits for it to end.
  */
 export function chooseSlashBlock(
   view: SlashView,

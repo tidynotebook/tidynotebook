@@ -1,5 +1,5 @@
 /**
- * The form of the limits and the access of one account (record 0189).
+ * The form of the limits and the access of one account.
  *
  * An administrator sets the controls of an account on the accounts page: the
  * standing, the removal time of a locked account, the storage limit, the text

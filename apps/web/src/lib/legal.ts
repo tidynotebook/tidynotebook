@@ -1,6 +1,5 @@
 /**
- * The legal documents of the installation, as the screens read them
- * (record 0120).
+ * The legal documents of the installation, as the screens read them.
  *
  * The server names the terms and the privacy notice with their current
  * versions, or nothing. A consent names exactly those versions, so a page
