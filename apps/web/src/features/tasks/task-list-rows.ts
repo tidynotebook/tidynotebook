@@ -1,0 +1,127 @@
+/** The rows of a task list and the groups that the page draws. */
+import type { Task, TaskCompletion, TaskListSort } from '@tidynotebook/core';
+import {
+  taskKey,
+  tasksDuringCompletion,
+  type CompletionFeedback,
+} from './completion-feedback.ts';
+import {
+  groupTaskRows,
+  rowsForList,
+  type TaskListId,
+  type TaskRow,
+} from './lists.ts';
+
+type Attempts = CompletionFeedback['attempts'];
+export type TaskGroups = readonly (readonly [string, readonly TaskRow[]])[];
+
+/** The identity of a row, which one task can have for each completion. */
+export const taskRowKey = ({ task, completion }: TaskRow) =>
+  completion?.id ?? taskKey(task);
+
+/**
+ * The tasks and completions of this device, with the older ones that the
+ * server gave. The device wins, because it holds the changes that wait. An
+ * occurrence that is open on the device was reopened, so its older completion
+ * is not known any more.
+ */
+export function knownTaskRecords(
+  tasks: readonly Task[],
+  completions: readonly TaskCompletion[],
+  older: readonly { task: Task; completion: TaskCompletion }[],
+) {
+  const knownTasks = new Map(tasks.map((task) => [taskKey(task), task]));
+  const knownCompletions = new Map(completions.map((item) => [item.id, item]));
+  for (const { task, completion } of older) {
+    const key = taskKey(task);
+    const current = knownTasks.get(key) ?? task;
+    knownTasks.set(key, current);
+    const reopened =
+      current.state === 'open' &&
+      current.occurrenceId === completion.occurrenceId;
+    if (!knownCompletions.has(completion.id) && !reopened)
+      knownCompletions.set(completion.id, completion);
+  }
+  return { tasks: knownTasks, completions: knownCompletions };
+}
+
+/**
+ * The rows of the list. `groups` also holds each row that leaves or returns
+ * with a completion. `openGroups` then holds only the rows that an action on a
+ * whole group can change, and it is `null` while no completion runs.
+ */
+export function taskListRows({
+  list,
+  known,
+  attempts,
+  account,
+  now,
+  zone,
+  zoneOf,
+  sort,
+}: {
+  list: TaskListId;
+  known: ReturnType<typeof knownTaskRecords>;
+  attempts: Attempts;
+  account: string;
+  now: number;
+  zone: string;
+  zoneOf: (task: Task) => string;
+  sort: TaskListSort;
+}) {
+  const completions = [...known.completions.values()];
+  const rowsOf = (tasks: readonly Task[]) =>
+    rowsForList(list, tasks, completions, account, now, zoneOf, sort);
+  const groupsOf = (rows: readonly TaskRow[]): TaskGroups =>
+    groupTaskRows(list, rows, now, zone, zoneOf);
+  const openRows = rowsOf([...known.tasks.values()]);
+  if (list === 'completed' || !attempts.size)
+    return { rows: openRows, groups: groupsOf(openRows), openGroups: null };
+  const rows = rowsOf(tasksDuringCompletion(known.tasks, attempts));
+  return {
+    rows,
+    groups: groupsOf(rows),
+    openGroups: new Map(groupsOf(openRows)),
+  };
+}
+
+/** The last completion of each task, which is the only one that can reopen. */
+export function latestCompletions(rows: readonly TaskRow[]) {
+  const latest = new Map<string, string>();
+  for (const { task, completion } of rows)
+    if (completion && !latest.has(task.id)) latest.set(task.id, completion.id);
+  return latest;
+}
+
+/**
+ * The one tab stop of the list: the row that last had the focus, else the
+ * selected row, else the first. Arrow keys move between the rows.
+ */
+export function tabStopRow(
+  groups: TaskGroups,
+  focused: string | null,
+  selected: string | null,
+) {
+  const keys = groups.flatMap(([, rows]) => rows.map(taskRowKey));
+  return (
+    [focused, selected].find((key) => key !== null && keys.includes(key)) ??
+    keys[0]
+  );
+}
+
+/** The motion of a row. A row that returns with no animation has none. */
+export function rowMotion(attempts: Attempts, task: Task) {
+  const attempt = attempts.get(taskKey(task));
+  return attempt?.phase === 'restoring' && !attempt.animateReturn
+    ? undefined
+    : attempt?.phase;
+}
+
+/** A heading moves only when all of its rows move the same way. */
+export function headingMotion(
+  phases: readonly ReturnType<typeof rowMotion>[],
+): 'leaving' | 'restoring' | undefined {
+  if (phases.every((phase) => phase === 'leaving')) return 'leaving';
+  if (phases.every((phase) => phase === 'restoring')) return 'restoring';
+  return undefined;
+}
