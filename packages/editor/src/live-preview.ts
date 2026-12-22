@@ -121,17 +121,18 @@ function mergeRanges(ranges: readonly PreviewRange[]): PreviewRange[] {
  *
  * `ranges` are document ranges, normally the visible ranges of a view. They
  * are expanded to whole lines and merged. `selection` decides which
- * constructs show their source.
+ * constructs show their source. `tree` can reach further than the tree of
+ * the state.
  */
 export function buildPreview(
   state: EditorState,
   ranges: readonly PreviewRange[],
   selection: PreviewRange,
+  tree = syntaxTree(state),
 ): PreviewBuild {
   const { doc } = state;
   const draw = new PreviewCanvas(state, selection);
   const drawers = nodeDrawers(draw);
-  const tree = syntaxTree(state);
   for (const range of mergeRanges(
     ranges.map((item) => ({
       from: doc.lineAt(item.from).from,

@@ -50,6 +50,7 @@ import type { SyntaxNode, Tree } from '@lezer/common';
 import { readVisibleArea } from '@tidynotebook/ui';
 import { diffArrays, diffChars } from 'diff';
 import { TableScrollRecords } from './table-scroll.ts';
+import { TableMeasure } from './table-measure.ts';
 import { fitTableColumns } from './table-widths.ts';
 import { isEditOfAPerson } from './commands.ts';
 import { contentText } from './heading-text.ts';
@@ -248,9 +249,10 @@ export function tablesIn(
   state: EditorState,
   from: number,
   to: number,
+  tree = tableTree(state, from, to),
 ): readonly TableBox[] {
   const tables: TableBox[] = [];
-  tableTree(state, from, to).iterate({
+  tree.iterate({
     from,
     to,
     enter: (node) => {
@@ -1652,28 +1654,6 @@ type TableLayout = {
   readonly rules: string;
 };
 
-/** Read all source rows with an injected text measurement. */
-export function tableColumnWidths(
-  state: EditorState,
-  table: TableBox,
-  measure: (text: string, header: boolean) => number,
-): readonly number[] {
-  const columns =
-    table.rows.find((row) => row.kind === 'delimiter')?.cells.length ?? 0;
-  const widths = Array.from({ length: columns }, () => 0);
-  for (const row of table.rows) {
-    if (row.kind === 'delimiter') continue;
-    row.cells.slice(0, columns).forEach((cell, column) => {
-      const text = contentText(state, cell.textFrom, cell.textTo, true);
-      widths[column] = Math.max(
-        widths[column] ?? 0,
-        measure(text, row.kind === 'header'),
-      );
-    });
-  }
-  return widths;
-}
-
 /** Fixed pixel tracks and the borders of omitted trailing cells. */
 function tableLayout(widths: readonly number[]): TableLayout {
   let total = 0;
@@ -1749,10 +1729,6 @@ export function gridParts(
     atomic: Decoration.set(atomic, true),
   };
 }
-
-const tableWords = new Intl.Segmenter(undefined, {
-  granularity: 'word',
-});
 
 const measuredTables = StateEffect.define<ReadonlyMap<number, TableLayout>>();
 
@@ -2256,12 +2232,14 @@ const gridView = ViewPlugin.fromClass(
       record.left = element.scrollLeft;
       record.needsRestore = false;
     };
-    private readonly widths = new Map<string, number>();
-    private readonly context: CanvasRenderingContext2D | null;
+    private readonly measure: TableMeasure;
+    /** The selection whose open sources the columns make room for. */
+    private opened: SelectionRange;
+    private openedInTable = true;
     private readonly fonts: FontFaceSet | undefined;
     private alive = true;
     private readonly fontsChanged = (): void => {
-      this.widths.clear();
+      this.measure.clear();
       if (this.alive) this.schedule();
     };
 
@@ -2270,7 +2248,8 @@ const gridView = ViewPlugin.fromClass(
     constructor(view: EditorView) {
       this.view = view;
       const document = view.dom.ownerDocument;
-      this.context = document.createElement('canvas').getContext('2d');
+      this.measure = new TableMeasure(view);
+      this.opened = view.state.selection.main;
       const fonts = 'fonts' in document ? document.fonts : undefined;
       this.fonts =
         typeof fonts?.addEventListener === 'function' ? fonts : undefined;
@@ -2359,14 +2338,43 @@ const gridView = ViewPlugin.fromClass(
           this.layouts,
           (table) => this.tables.register(table),
         );
+      const openedMoved = this.followSelection(update);
       if (
         !measured &&
         (update.docChanged ||
           update.viewportChanged ||
           update.geometryChanged ||
-          syntaxTree(update.startState) !== syntaxTree(update.state))
+          syntaxTree(update.startState) !== syntaxTree(update.state) ||
+          openedMoved)
       )
         this.schedule();
+    }
+
+    /**
+     * Follows the selection. True when it moved in, from or to a table.
+     *
+     * The columns take the whole range, as the live preview does, so a range
+     * that grows by the keyboard never closes a column that it opened. A range
+     * that a person drags is not followed, so no column moves under the
+     * pointer.
+     */
+    private followSelection(update: ViewUpdate): boolean {
+      const { state, transactions, view } = update;
+      const { main } = state.selection;
+      const before = this.opened;
+      const dragged =
+        !main.empty &&
+        transactions.some((transaction) =>
+          transaction.isUserEvent('select.pointer'),
+        );
+      this.opened =
+        update.selectionSet && !dragged ? main : before.map(update.changes);
+      if (this.opened.eq(before)) return false;
+      const from = Math.max(this.opened.from, view.viewport.from);
+      const to = Math.min(this.opened.to, view.viewport.to);
+      const wasInTable = this.openedInTable;
+      this.openedInTable = from <= to && tablesIn(state, from, to).length > 0;
+      return wasInTable || this.openedInTable;
     }
 
     destroy(): void {
@@ -2380,7 +2388,7 @@ const gridView = ViewPlugin.fromClass(
         this.view.contentDOM.removeEventListener(name, this.manualScroll, true);
       this.tables.clear();
       this.layouts = new Map();
-      this.widths.clear();
+      this.measure.clear();
       this.fonts?.removeEventListener('loadingdone', this.fontsChanged);
     }
 
@@ -2437,89 +2445,34 @@ const gridView = ViewPlugin.fromClass(
       this.view.requestMeasure({
         key: this,
         read: (view) => {
-          const context = this.context;
-          const head = view.contentDOM.querySelector('.cm-np-table-head');
-          const bodyCell = view.contentDOM.querySelector('.cm-np-table-cell');
-          const body = bodyCell ?? head;
-          if (
-            context === null ||
-            body === null ||
-            this.fonts?.status === 'loading'
-          )
-            return null;
-          const bodyStyle = getComputedStyle(body);
-          const headStyle = head === null ? bodyStyle : getComputedStyle(head);
-          const bodyWeight =
-            bodyCell === null
-              ? getComputedStyle(view.contentDOM).fontWeight
-              : bodyStyle.fontWeight;
-          const font = (style: CSSStyleDeclaration): string =>
-            `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-          const measure = (text: string, header: boolean): number => {
-            const style = header ? headStyle : bodyStyle;
-            const actualFont = header
-              ? head === null
-                ? `${style.fontStyle} ${style.getPropertyValue('--font-weight-note-heading')} ${style.fontSize} ${style.fontFamily}`
-                : font(style)
-              : `${style.fontStyle} ${bodyWeight} ${style.fontSize} ${style.fontFamily}`;
-            const key = `${actualFont}:${style.letterSpacing}:${text}`;
-            const cached = this.widths.get(key);
-            if (cached !== undefined) return cached;
-            context.font = actualFont;
-            context.letterSpacing =
-              style.letterSpacing === 'normal' ? '0px' : style.letterSpacing;
-            const width = context.measureText(text).width;
-            if (this.widths.size >= 50_000) this.widths.clear();
-            this.widths.set(key, width);
-            return width;
-          };
-          const padding =
-            parseFloat(bodyStyle.paddingLeft) +
-            parseFloat(bodyStyle.paddingRight) +
-            parseFloat(bodyStyle.borderLeftWidth) +
-            parseFloat(bodyStyle.borderRightWidth);
-          const maximum = parseFloat(bodyStyle.maxWidth);
-          const floor = parseFloat(bodyStyle.minWidth);
+          if (this.fonts?.status === 'loading') return null;
+          const { state } = view;
+          const tables = new Map<number, TableBox>();
+          let tree = syntaxTree(state);
+          for (const { from, to } of view.visibleRanges) {
+            tree = tableTree(state, from, to);
+            for (const table of tablesIn(state, from, to, tree))
+              tables.set(table.from, table);
+          }
+          if (tables.size === 0) return null;
+          const wrapper = view.contentDOM.querySelector('.cm-np-table');
+          const available =
+            wrapper instanceof HTMLElement
+              ? wrapper.clientWidth
+              : view.contentDOM.clientWidth;
+          const columns = this.measure.columns(
+            [...tables.values()],
+            tree,
+            this.opened,
+          );
+          if (columns === null) return null;
           const layouts = new Map<number, TableLayout>();
-          for (const range of view.visibleRanges)
-            for (const table of tablesIn(view.state, range.from, range.to)) {
-              if (layouts.has(table.from)) continue;
-              const natural = tableColumnWidths(view.state, table, measure).map(
-                (width) =>
-                  Math.max(
-                    floor,
-                    Math.min(Math.ceil(width) + padding, maximum),
-                  ),
-              );
-              const minimum = tableColumnWidths(
-                view.state,
-                table,
-                (text, header) => {
-                  let width = 0;
-                  for (const part of tableWords.segment(text))
-                    width = Math.max(width, measure(part.segment, header));
-                  return width;
-                },
-              ).map((width, column) =>
-                Math.max(
-                  floor,
-                  Math.min(
-                    natural[column] ?? floor,
-                    Math.ceil(width) + padding,
-                  ),
-                ),
-              );
-              const wrapper = view.contentDOM.querySelector('.cm-np-table');
-              const available =
-                wrapper instanceof HTMLElement
-                  ? wrapper.clientWidth
-                  : view.contentDOM.clientWidth;
-              layouts.set(
-                table.from,
-                tableLayout(fitTableColumns(natural, minimum, available)),
-              );
-            }
-          return { doc: view.state.doc, layouts };
+          for (const [table, { natural, minimum }] of columns)
+            layouts.set(
+              table.from,
+              tableLayout(fitTableColumns(natural, minimum, available)),
+            );
+          return { doc: state.doc, layouts };
         },
         write: (result, view) => {
           if (result === null || result.doc !== view.state.doc) return;
