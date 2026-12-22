@@ -2340,20 +2340,28 @@ const gridView = ViewPlugin.fromClass(
           this.layouts,
           (table) => this.tables.register(table),
         );
-      const { main } = update.state.selection;
-      const before = this.caret;
-      this.caret = main.empty ? main.head : update.changes.mapPos(before);
+      const caretMoved = this.followCaret(update);
       if (
         !measured &&
         (update.docChanged ||
           update.viewportChanged ||
           update.geometryChanged ||
           syntaxTree(update.startState) !== syntaxTree(update.state) ||
-          (this.caret !== before &&
-            (inTableCell(update.startState, before) ||
-              inTableCell(update.state, this.caret))))
+          caretMoved)
       )
         this.schedule();
+    }
+
+    /** Follows the caret. True when it moved from or to a table cell. */
+    private followCaret(update: ViewUpdate): boolean {
+      const { main } = update.state.selection;
+      const before = this.caret;
+      this.caret = main.empty ? main.head : update.changes.mapPos(before);
+      return (
+        this.caret !== before &&
+        (inTableCell(update.startState, before) ||
+          inTableCell(update.state, this.caret))
+      );
     }
 
     destroy(): void {
