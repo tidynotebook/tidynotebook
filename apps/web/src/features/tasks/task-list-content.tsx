@@ -28,11 +28,11 @@ const FirstNoteInvitation = lazy(async () => ({
 
 function EmptyList({ page }: { page: TaskListModel }) {
   const { workspaceId, accountId, view, list } = page;
-  const { state } = useLocation();
+  const location = useLocation();
   const empty = <TaskListEmpty list={list.id} />;
   if (
     list.id !== 'today' ||
-    !isApplicationLaunch(state) ||
+    !isApplicationLaunch(location.state) ||
     view.role !== 'owner' ||
     !view.store ||
     !accountId

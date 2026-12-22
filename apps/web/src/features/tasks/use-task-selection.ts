@@ -14,8 +14,9 @@ export function useTaskSelection(
   requestedTask: string | null | undefined,
 ) {
   const navigate = useNavigate();
-  const { state, key: navigation } = useLocation();
-  const openedHere = state?.taskDetailsOpenedHere === true;
+  const location = useLocation();
+  const navigation = location.key;
+  const openedHere = location.state?.taskDetailsOpenedHere === true;
   /** The control that gets the focus when the details close. */
   const opener = useRef<HTMLElement | null>(null);
 
@@ -48,7 +49,7 @@ export function useTaskSelection(
       if (requestedTask !== task.id || workspaceId !== task.workspaceId)
         show(task.workspaceId, task.id);
     },
-    close() {
+    close: () => {
       if (openedHere) void navigate(-1);
       else
         void navigate('/w/' + workspaceId + '/tasks/' + list, {

@@ -121,7 +121,7 @@ export function useTaskList(input: TaskListInput) {
     editor,
     actions,
     destinationOf,
-    async create(target: string, body: CreateTaskInput) {
+    create: async (target: string, body: CreateTaskInput) => {
       const { newTaskDestination } = await import('./input.ts');
       const role = await commands.create(target, body);
       // The new task is selected, so a docked panel shows it at once.

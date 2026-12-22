@@ -47,7 +47,7 @@ export function useAddTask(
     ...state,
     title: added === 0 ? (query.get('title') ?? '') : '',
     send,
-    close(focusButton: boolean) {
+    close: (focusButton: boolean) => {
       restoreFocus.current = focusButton;
       send({ type: 'close' });
       if (!query.has('add')) return;

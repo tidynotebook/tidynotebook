@@ -27,7 +27,7 @@ export function useRowEditor(groups: TaskGroups, onLoadFailure: () => void) {
     drafts,
     /** The groups with the edited row in the place where its edit started. */
     groups: edit ? keepEditedRow(groups, edit.anchor, editRowKey) : groups,
-    start(task: Task, focusTitle = true) {
+    start: (task: Task, focusTitle = true) => {
       const key = taskKey(task);
       // An editor with unsaved changes stays open until the person saves or
       // cancels them.
