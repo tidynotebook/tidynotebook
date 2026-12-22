@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { NoteScreenActions } from '../features/editor/note-actions-context.ts';
+import { paletteActions, type PaletteFrame } from './palette-actions.ts';
+
+const calls: string[] = [];
+const call =
+  (name: string) =>
+  (value = '') => {
+    calls.push(`${name} ${value}`.trim());
+  };
+
+const frame: PaletteFrame = {
+  workspaceId: 'w',
+  taskList: undefined,
+  readOnly: false,
+  administrator: false,
+  folder: '',
+  phone: false,
+  sidePanel: false,
+  themeIcon: 'theme-system',
+  note: null,
+  otherWorkspaces: [],
+  templates: { status: 'loading' },
+  notes: { notes: [], loading: false, complete: true },
+  commands: {
+    current: {
+      go: call('go'),
+      newNote: call('newNote'),
+      newFolder: call('newFolder'),
+      openToday: call('openToday'),
+      toggleSidePanel: call('toggleSidePanel'),
+      toggleSidebar: call('toggleSidebar'),
+      cycleTheme: call('cycleTheme'),
+      openShortcuts: call('openShortcuts'),
+      openSettings: call('openSettings'),
+    },
+  },
+};
+
+const note: NoteScreenActions = {
+  fileId: 'f',
+  headingLinkAction: {
+    id: 'heading-link',
+    label: 'Copy a link',
+    keywords: '',
+    icon: 'move',
+    run: () => {},
+  },
+  deleteAndLeave: null,
+  moveToFolder: null,
+  duplicate: null,
+  attachImage: null,
+  exportMarkdown: null,
+  printNote: () => {},
+  copyMarkdown: null,
+  publish: null,
+  format: null,
+  formatRows: () => [],
+  insertTemplate: null,
+};
+
+const idsOf = (change: Partial<PaletteFrame>) =>
+  paletteActions({ ...frame, ...change }).map(({ id }) => id);
+
+await test('a viewer gets no action that writes', () => {
+  assert.deepEqual(idsOf({ readOnly: true }), [
+    'toggle-sidebar',
+    'toggle-theme',
+    'shortcuts',
+    'trash',
+    'published-links',
+    'settings',
+  ]);
+  assert.deepEqual(idsOf({}).slice(0, 4), [
+    'add-task',
+    'new-note',
+    'new-folder',
+    'today',
+  ]);
+});
+
+await test('a phone has no key to list and no sidebar to collapse', () => {
+  const ids = idsOf({ phone: true, sidePanel: true });
+  assert.equal(ids.includes('toggle-sidebar'), false);
+  assert.equal(ids.includes('shortcuts'), false);
+  assert.equal(ids.includes('toggle-side-region'), true);
+});
+
+await test('a note gives only the actions that it offers', () => {
+  const none = idsOf({});
+  assert.deepEqual(
+    idsOf({ note }).filter((id) => !none.includes(id)),
+    ['history', 'heading-link', 'print-note'],
+  );
+  assert.equal(
+    idsOf({ note: { ...note, publish: () => {} } }).includes('publish-note'),
+    true,
+  );
+});
+
+await test('an action runs the command that the frame has at that moment', () => {
+  const commands = { current: frame.commands.current };
+  const actions = paletteActions({ ...frame, folder: 'plans', commands });
+  commands.current = { ...commands.current, newNote: call('newest') };
+  calls.length = 0;
+  for (const { id, run } of actions)
+    if (id === 'add-task' || id === 'new-note') run?.();
+  assert.deepEqual(calls, ['go /w/w/tasks/today?add=1', 'newest plans']);
+});

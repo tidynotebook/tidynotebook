@@ -30,3 +30,15 @@ export const sidebarViewLabels: Readonly<Record<SidebarView, string>> = {
 export function parseSidebarView(stored: string | null): SidebarView {
   return sidebarViews.find((view) => view === stored) ?? defaultSidebarView;
 }
+
+/**
+ * The view that the sidebar shows on a page. A tasks page shows the task lists
+ * and every other page shows the notes, unless the person chose the calendar.
+ */
+export function shownSidebarView(
+  chosen: SidebarView,
+  onTasksPage: boolean,
+): SidebarView {
+  if (chosen === 'calendar') return chosen;
+  return onTasksPage ? 'tasks' : 'notes';
+}

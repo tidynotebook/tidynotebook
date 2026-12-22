@@ -921,13 +921,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "File",
-      "size": 826
+      "size": 825
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 397
+      "size": 396
     },
     {
       "rule": "max-lines-per-function",
@@ -940,47 +940,6 @@
       "file": "apps/web/src/shell/files.tsx",
       "match": "function `FilesProvider`",
       "size": 184
-    },
-    {
-      "rule": "complexity",
-      "file": "apps/web/src/shell/shell.tsx",
-      "match": "function `ShellFrame`",
-      "size": 107
-    },
-    {
-      "rule": "complexity",
-      "file": "apps/web/src/shell/shell.tsx",
-      "match": "function `Sidebar`",
-      "size": 31
-    },
-    {
-      "rule": "exhaustive-deps",
-      "file": "apps/web/src/shell/shell.tsx",
-      "match": "React Hook useCallback has missing dependencies: 'openWorkspace.role', 'openShortcuts', 'newNote', 'daily', and 'session.account.installationRole'"
-    },
-    {
-      "rule": "max-lines",
-      "file": "apps/web/src/shell/shell.tsx",
-      "match": "File",
-      "size": 2217
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/shell/shell.tsx",
-      "match": "function",
-      "size": 268
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/shell/shell.tsx",
-      "match": "function `ShellFrame`",
-      "size": 1315
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/shell/shell.tsx",
-      "match": "function `Sidebar`",
-      "size": 474
     },
     {
       "rule": "complexity",

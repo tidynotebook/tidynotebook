@@ -1,0 +1,26 @@
+import { publishedLinksTitle } from '../features/publishing/published-links-title.ts';
+import { accountsTitle } from '../lib/accounts.ts';
+import type { PageTitles } from '../lib/breadcrumb.ts';
+import { attentionTitle } from '../lib/save-status-words.ts';
+import { settingsTitle } from '../lib/settings-address.ts';
+import { notFoundTitle } from './not-found-title.ts';
+
+/** The name of the screen that lists every note of the workspace. */
+export const allNotesTitle = 'All notes';
+
+/**
+ * The word of each page of the frame that names no note.
+ *
+ * Each word comes from the screen that owns it, and the route table names
+ * which page is open (record 0091).
+ */
+export const pageTitles: PageTitles = {
+  tasks: 'Tasks',
+  notes: allNotesTitle,
+  trash: 'Trash',
+  published: publishedLinksTitle,
+  accounts: accountsTitle,
+  attention: attentionTitle,
+  settings: settingsTitle,
+  'not-found': notFoundTitle,
+};

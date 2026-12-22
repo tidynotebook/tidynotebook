@@ -1,0 +1,115 @@
+import { Suspense, type ReactNode } from 'react';
+import type { PublicationScope } from '@tidynotebook/core';
+import {
+  MoveItemsDialog,
+  NewFolderDialog,
+} from '../features/folders/folders.tsx';
+import { PublishDialog } from '../features/publishing/publish-dialog-entry.tsx';
+import type { DragItem } from '../lib/folder-moves.ts';
+import { workspaceAfterRemoval } from '../lib/workspace-choice.ts';
+import type { ShellFrameModel } from './use-shell-frame.ts';
+import {
+  DeleteWorkspaceDialog,
+  EditWorkspaceDialog,
+  NewWorkspaceDialog,
+} from './workspaces.tsx';
+
+/**
+ * The one dialog that the frame shows.
+ *
+ * The frame owns it and not the sidebar: the sidebar is transformed so it
+ * slides, and a transform makes its box the containing block of a
+ * `position: fixed` child, which would trap a dialog inside the width of the
+ * sidebar.
+ */
+export type FrameDialog =
+  | { readonly kind: 'new-workspace' | 'edit-workspace' | 'delete-workspace' }
+  /** `parent` is the folder that receives the new one. */
+  | { readonly kind: 'new-folder'; readonly parent: string }
+  | { readonly kind: 'publish'; readonly scope: PublicationScope }
+  | {
+      readonly kind: 'move';
+      readonly items: readonly DragItem[];
+      /** Gives the focus back to the tree (record 0164). */
+      readonly returnFocus: () => void;
+    };
+
+export function FrameDialogs({
+  frame,
+}: {
+  readonly frame: ShellFrameModel;
+}): ReactNode {
+  const { workspaceId, workspace, workspaces, openWorkspace, dialog } = frame;
+  const { files, folders, sidebar, closeDialog } = frame;
+  return (
+    <>
+      {openWorkspace === null ? null : (
+        <>
+          <NewWorkspaceDialog
+            open={dialog?.kind === 'new-workspace'}
+            onClose={() => closeDialog('new-workspace')}
+            workspaces={workspaces}
+            onCreated={(created) => {
+              // The server answered with the whole workspace, so the list
+              // already holds it before the address names it.
+              workspace.adopt(created);
+              frame.go(`/w/${created.workspaceId}`);
+              sidebar.closeDrawer();
+            }}
+          />
+          <EditWorkspaceDialog
+            open={dialog?.kind === 'edit-workspace'}
+            onClose={() => closeDialog('edit-workspace')}
+            workspace={openWorkspace}
+            workspaces={workspaces}
+            onSaved={workspace.reload}
+          />
+          <DeleteWorkspaceDialog
+            open={dialog?.kind === 'delete-workspace'}
+            onClose={() => closeDialog('delete-workspace')}
+            workspace={openWorkspace}
+            onDeleted={() => {
+              const next = workspaceAfterRemoval(workspaces, workspaceId);
+              workspace.forget(workspaceId);
+              if (next !== null) frame.go(`/w/${next.workspaceId}`);
+              sidebar.closeDrawer();
+            }}
+          />
+        </>
+      )}
+      <NewFolderDialog
+        open={dialog?.kind === 'new-folder'}
+        onClose={() => closeDialog('new-folder')}
+        folders={folders.known}
+        parent={dialog?.kind === 'new-folder' ? dialog.parent : ''}
+        onCreated={frame.folderCreation.onCreated}
+      />
+      {dialog?.kind === 'publish' && (
+        <Suspense fallback={null}>
+          <PublishDialog
+            open
+            onClose={() => closeDialog('publish')}
+            workspaceId={workspaceId}
+            scope={dialog.scope}
+            notes={files.notes}
+          />
+        </Suspense>
+      )}
+      {dialog?.kind === 'move' && frame.accountId !== null && (
+        <MoveItemsDialog
+          open
+          onClose={() => closeDialog('move')}
+          store={frame.store}
+          accountId={frame.accountId}
+          workspaceId={workspaceId}
+          area={files}
+          folders={folders.known}
+          emptyFolders={files.emptyFolders}
+          items={dialog.items}
+          returnFocus={dialog.returnFocus}
+          onFolderMoved={files.moveEmptyFolders}
+        />
+      )}
+    </>
+  );
+}

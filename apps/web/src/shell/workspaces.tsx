@@ -209,7 +209,7 @@ export { NewWorkspaceDialog, EditWorkspaceDialog, DeleteWorkspaceDialog };
  * element, because the drawer slides, and a transform makes its box the
  * containing block of every `position: fixed` descendant. A dialog rendered
  * inside it would be trapped in the width of the sidebar instead of covering
- * the page. So this control raises intent and `shell.tsx` owns the dialogs,
+ * the page. So this control raises intent and `frame-dialogs.tsx` owns the dialogs,
  * which is what it already does for the folder and publish dialogs.
  */
 export function WorkspaceSwitcher({

@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   defaultSidebarView,
   parseSidebarView,
+  shownSidebarView,
   sidebarViewLabels,
   sidebarViews,
 } from './sidebar-view.ts';
@@ -23,4 +24,10 @@ await test('every view has its own name in sentence case', () => {
   const names = sidebarViews.map((view) => sidebarViewLabels[view]);
   assert.equal(new Set(names).size, names.length);
   for (const name of names) assert.match(name, /^[A-Z][a-z ]+$/);
+});
+
+await test('the page chooses the view, unless the person chose the calendar', () => {
+  assert.equal(shownSidebarView('notes', true), 'tasks');
+  assert.equal(shownSidebarView('tasks', false), 'notes');
+  assert.equal(shownSidebarView('calendar', true), 'calendar');
 });
