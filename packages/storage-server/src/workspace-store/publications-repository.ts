@@ -173,15 +173,12 @@ export function publicationsRepository(
     limit: number,
   ): Promise<readonly ScopedNoteRow[]> => {
     if (limit <= 0) return [];
-    const { rows } = await session.client.query<ScopedNoteRow>(
-      publicationNotes,
-      [
-        open.link.workspaceId,
-        ...scopeBound(open),
-        fileId,
-        Math.min(Math.trunc(limit), maxListedFiles),
-      ],
-    );
+    const { rows } = await session.client.query(publicationNotes, [
+      open.link.workspaceId,
+      ...scopeBound(open),
+      fileId,
+      Math.min(Math.trunc(limit), maxListedFiles),
+    ]);
     return rows;
   };
 
@@ -193,10 +190,7 @@ export function publicationsRepository(
     readonly { readonly path: string; readonly revisionId: string }[]
   > => {
     if (paths.length === 0) return [];
-    const { rows } = await session.client.query<{
-      path: string;
-      revisionId: string;
-    }>(publicationAttachmentHeads, [
+    const { rows } = await session.client.query(publicationAttachmentHeads, [
       open.link.workspaceId,
       [...paths],
       maxListedFiles,

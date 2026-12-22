@@ -130,19 +130,10 @@ export function trashRepository(
         });
       }
       for (const fileId of fileIds) assertUuid(fileId, 'the file');
-      const result = await client.query<{
-        file_ids: string[];
-        revision_ids: string[];
-        content_digests: string[];
-        attachment_object_ids: string[];
-        blocking_kind: string[];
-        blocking_target_id: string[];
-        blocking_referrer_id: string[];
-        blocking_description: string[];
-      }>('SELECT * FROM public.notesapp_preview_purge($1, $2)', [
-        workspaceId,
-        [...fileIds],
-      ]);
+      const result = await client.query(
+        'SELECT * FROM public.notesapp_preview_purge($1, $2) /* not null: file_ids, file_ids[], revision_ids, revision_ids[], content_digests, content_digests[], attachment_object_ids, attachment_object_ids[], blocking_kind, blocking_kind[], blocking_target_id, blocking_target_id[], blocking_referrer_id, blocking_referrer_id[], blocking_description, blocking_description[] */',
+        [workspaceId, [...fileIds]],
+      );
       const row = result.rows[0];
       if (!row) {
         return ok({
@@ -178,7 +169,7 @@ export function trashRepository(
 
       let reclaimableBytes = (row.file_ids?.length ?? 0) * 512;
       if (row.content_digests && row.content_digests.length > 0) {
-        const reclaimResult = await client.query<{ bytes: string }>(
+        const reclaimResult = await client.query(
           `SELECT coalesce(sum(size), 0) as bytes
            FROM public.contents c
            WHERE c.workspace_id = $1
@@ -233,15 +224,10 @@ export function trashRepository(
       try {
         // `notesapp_purge_files` removes the snapshot items that pin a purged
         // revision itself, so no caller has to prepare the foreign key first.
-        const res = await client.query<{
-          purged_file_ids: string[];
-          purged_revision_ids: string[];
-          reclaimed_bytes: string;
-          unreferenced_object_ids: string[];
-        }>('SELECT * FROM public.notesapp_purge_files($1, $2)', [
-          workspaceId,
-          [...fileIds],
-        ]);
+        const res = await client.query(
+          'SELECT * FROM public.notesapp_purge_files($1, $2) /* not null: purged_file_ids, purged_file_ids[], purged_revision_ids, purged_revision_ids[] */',
+          [workspaceId, [...fileIds]],
+        );
         const row = res.rows[0];
         const purgedFileIds = row?.purged_file_ids ?? [];
         const purgedRevisionIds = row?.purged_revision_ids ?? [];

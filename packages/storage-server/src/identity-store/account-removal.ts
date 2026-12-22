@@ -31,7 +31,7 @@ export function accountRemoval({
     async expireTrialAccounts(): Promise<readonly string[]> {
       return asOperator(async (client) => {
         const result = await client.query(
-          'select notesapp_expire_account_trials_listed() as ended',
+          'select notesapp_expire_account_trials_listed() as ended /* not null: ended[] */',
         );
         return result.rows[0]?.ended ?? [];
       });

@@ -252,19 +252,7 @@ export function historyRepository(
       // Count Markdown and document bytes before sending bodies to Node.
       // Always include the first revision, even if it exceeds the batch
       // target. Join a document only when it belongs to the requested head.
-      const result = await client.query<{
-        revision_id: string;
-        file_id: string;
-        path: string;
-        deleted: boolean;
-        digest: string;
-        kind: string;
-        markdown: string | null;
-        document: Buffer | null;
-        epoch: number | null;
-        server_time: Date;
-        batch_count: string;
-      }>(snapshotRevisionBatch, [
+      const result = await client.query(snapshotRevisionBatch, [
         workspaceId,
         revisionIds,
         snapshotRevisionBatchBytes,

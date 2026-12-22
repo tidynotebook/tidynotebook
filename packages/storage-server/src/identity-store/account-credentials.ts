@@ -51,7 +51,7 @@ export function accountCredentials(
 
     async connectedApps() {
       const rows = await client.query(
-        'select * from notesapp_account_connected_apps() /* not null: grant_id, client_id, scopes */',
+        'select * from notesapp_account_connected_apps() /* not null: grant_id, client_id, scopes, scopes[] */',
       );
       return rows.rows.map(connectedAppOf);
     },

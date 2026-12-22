@@ -167,14 +167,8 @@ export async function expandMovedReferences(
   const sourceRows =
     sourceIds.size === 0
       ? []
-      : (
-          await client.query<{
-            fileId: string;
-            path: string;
-            headRevisionId: string | null;
-            text: string | null;
-          }>(portableLinkSources, [workspaceId, [...sourceIds]])
-        ).rows;
+      : (await client.query(portableLinkSources, [workspaceId, [...sourceIds]]))
+          .rows;
   const rewritten: StoredRevisionInput[] = [];
   // The documents that this changeset writes, by file. A rewrite edits the
   // document that the changeset already accepted, so the two never disagree.

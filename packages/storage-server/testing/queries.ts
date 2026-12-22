@@ -9,6 +9,7 @@
  *
  * PostgreSQL knows only for the column of a table that it is never null. A
  * statement states the other ones: `select f($1) as held /* not null: held *\/`.
+ * `/* not null: ids[] *\/` states that no element of the array `ids` is null.
  */
 import { glob, readFile, writeFile } from 'node:fs/promises';
 import process from 'node:process';
@@ -36,35 +37,46 @@ function staticText(node: Expression): string | undefined {
 }
 
 async function readStatements(): Promise<Statement[]> {
-  const statements: Statement[] = [];
+  const statements: (Omit<Statement, 'typed'> & {
+    readonly name: string | undefined;
+    readonly node: Expression;
+  })[] = [];
+  const typed = new Set<Expression | string>();
   for await (const file of glob('**/*.ts', { cwd: sourceFolder })) {
     if (file.endsWith('.test.ts') || file.startsWith('generated/')) continue;
     const source = await readFile(sourceFolder + file, 'utf8');
-    const typed = new Set<Expression>();
+    const names = new Map<Expression, string>();
     const add = (node: Expression) => {
       const text = staticText(node);
       if (
         text === undefined ||
-        !/^\s*(?:select|insert|update|delete|with)\s/.test(text)
+        !/^\s*(?:select|insert|update|delete|with)\s/i.test(text)
       )
         return;
       const line = source.slice(0, node.start).split('\n').length;
       statements.push({
         text,
         place: `src/${file}:${String(line)}`,
-        typed: typed.has(node),
+        name: names.get(node),
+        node,
       });
     };
     new Visitor({
       CallExpression({ arguments: [first], typeArguments }) {
         if (typeArguments && first && first.type !== 'SpreadElement')
-          typed.add(first);
+          typed.add(first.type === 'Identifier' ? first.name : first);
+      },
+      VariableDeclarator({ id, init }) {
+        if (id.type === 'Identifier' && init) names.set(init, id.name);
       },
       Literal: add,
       TemplateLiteral: add,
     }).visit(parseSync(file, source).program);
   }
-  return statements;
+  return statements.map(({ name, node, ...statement }) => ({
+    ...statement,
+    typed: typed.has(node) || (name !== undefined && typed.has(name)),
+  }));
 }
 
 type Column = {
@@ -171,7 +183,7 @@ function typeNames(types: readonly SqlType[]) {
       type.element === null ? undefined : byName.get(type.element);
     if (element === undefined) return driverTypes(type.name);
     const [read, sent] = pair(element);
-    return [`(${read})[]`, `readonly (${nullable(sent)})[]`];
+    return [`(${nullable(read)})[]`, `readonly (${nullable(sent)})[]`];
   };
   return (id: number) => {
     const type = byId.get(id);
@@ -182,7 +194,7 @@ function typeNames(types: readonly SqlType[]) {
 
 /** The columns of a statement that its comment states as never null. */
 function statedColumns(text: string): Set<string> {
-  const list = /\/\* not null: ([\w, ]+) \*\//.exec(text)?.[1];
+  const list = /\/\* not null: ([\w, [\]]+) \*\//.exec(text)?.[1];
   return new Set(list?.split(', '));
 }
 
@@ -215,7 +227,10 @@ export async function queryTypes(database: pg.Pool): Promise<string> {
         // The driver keeps the last of two columns with one name.
         const row = new Map<string, string>();
         for (const { name, dataTypeID, tableID, columnID } of columns) {
-          const [read] = typesOf(dataTypeID);
+          const [given] = typesOf(dataTypeID);
+          const read = stated.delete(`${name}[]`)
+            ? given.replace(' | null)[]', ')[]')
+            : given;
           const present =
             stated.delete(name) ||
             (!outer && neverNull.has(`${String(tableID)}.${String(columnID)}`));

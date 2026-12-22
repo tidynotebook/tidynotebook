@@ -2,7 +2,7 @@ import type { ArchiveJobFence } from '@tidynotebook/core';
 import type pg from 'pg';
 
 export const holdArchiveJob =
-  'select public.notesapp_hold_archive_job($1, $2) as held';
+  'select public.notesapp_hold_archive_job($1, $2) as held /* not null: held */';
 
 export class ArchiveCommitUnknownError extends Error {
   constructor() {
@@ -18,9 +18,6 @@ export async function assertArchiveJobFence(
   accountId: string,
   fence: ArchiveJobFence,
 ): Promise<void> {
-  const result = await client.query<{ held: boolean }>(holdArchiveJob, [
-    fence.id,
-    accountId,
-  ]);
+  const result = await client.query(holdArchiveJob, [fence.id, accountId]);
   if (result.rows[0]?.held !== true) fence.lost();
 }

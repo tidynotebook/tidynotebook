@@ -1171,7 +1171,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/history-repository.ts",
       "match": "function `historyRepository`",
-      "size": 361
+      "size": 349
     },
     {
       "rule": "max-lines-per-function",
@@ -1195,7 +1195,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/portable-links.ts",
       "match": "async function `expandMovedReferences`",
-      "size": 164
+      "size": 158
     },
     {
       "rule": "max-lines-per-function",
@@ -1237,7 +1237,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/trash-repository.ts",
       "match": "function `trashRepository`",
-      "size": 230
+      "size": 216
     },
     {
       "rule": "complexity",
