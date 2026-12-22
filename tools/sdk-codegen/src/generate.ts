@@ -136,6 +136,52 @@ export async function generateInto(root: string): Promise<void> {
   }
 }
 
+/**
+ * Writes the client of the operator operations with a Zod schema for each
+ * answer. A service that calls the operator API reads answers of another
+ * process, so it validates them. The web application validates nothing and
+ * must not load the schemas, so they are not in the client that it uses.
+ *
+ * Hey API also writes a transport and the types of these operations. Both are
+ * equal to the ones beside this directory, so the client reads those.
+ */
+async function generateOperatorClient(
+  input: string,
+  output: string,
+): Promise<void> {
+  await createClient({
+    input,
+    output: { path: output, clean: true, module: { extension: '.ts' } },
+    logs: { level: 'silent' },
+    parser: { filters: { tags: { include: ['operator'] } } },
+    plugins: [
+      { name: '@hey-api/client-fetch', baseUrl: false },
+      '@hey-api/typescript',
+      'zod',
+      {
+        name: '@hey-api/sdk',
+        client: false,
+        validator: { request: false, response: 'zod' },
+      },
+    ],
+  });
+  await Promise.all(
+    ['client', 'core', 'client.gen.ts', 'types.gen.ts'].map((name) =>
+      rm(resolve(output, name), { recursive: true }),
+    ),
+  );
+  for (const name of ['index.ts', 'sdk.gen.ts']) {
+    const file = resolve(output, name);
+    const source = await readFile(file, 'utf8');
+    await writeFile(
+      file,
+      source
+        .replaceAll("'./client/index.ts'", "'../client/index.ts'")
+        .replaceAll("'./types.gen.ts'", "'../types.gen.ts'"),
+    );
+  }
+}
+
 /** Writes every artefact from one temporary working directory. */
 async function generateFrom(
   directories: { contract: string; client: string },
@@ -204,6 +250,10 @@ async function generateFrom(
     resolve(directories.client, 'socket.gen.ts'),
     emitSocketModule(messageContract),
     'utf8',
+  );
+  await generateOperatorClient(
+    mergedFile,
+    resolve(directories.client, 'operator'),
   );
   // The addresses that a browser reads itself (record 0178).
   await writeFile(

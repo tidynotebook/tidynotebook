@@ -474,7 +474,7 @@ function typeCheckedFiles(directory, members, context, dockerfile) {
  * @typedef {object} VersionRules
  * @property {string} scope The scope of every workspace package.
  * @property {string} typescript The version of TypeScript.
- * @property {{ name: string; typescript: string }} generator The package that
+ * @property {{ name: string; typescript: string }} [generator] The package that
  *   generates code with the compiler API of an older TypeScript.
  * @property {{ scope: string; folder: string }} [linked] The packages that a
  *   manifest links from a folder of the repository.
@@ -488,6 +488,7 @@ function typeCheckedFiles(directory, members, context, dockerfile) {
  * @returns {Promise<{ failures: string[]; count: number }>}
  */
 export async function versionPolicy(directory, rules) {
+  const { generator } = rules;
   const manifest = await readJson(join(directory, 'package.json'));
   const workspaceText = await readFile(
     join(directory, 'pnpm-workspace.yaml'),
@@ -598,22 +599,22 @@ export async function versionPolicy(directory, rules) {
           failures.push(`${item.path}: ${name} needs an exact stable version.`);
         if (name === 'typescript') {
           const expected =
-            item.manifest.name === rules.generator.name
-              ? rules.generator.typescript
+            generator !== undefined && item.manifest.name === generator.name
+              ? generator.typescript
               : rules.typescript;
           if (resolved.version !== expected)
             failures.push(`${item.path}: TypeScript must be ${expected}.`);
         }
       }
     }
-    if (item.manifest.name === rules.generator.name) {
+    if (generator !== undefined && item.manifest.name === generator.name) {
       const declared = String(record(item.manifest.devDependencies).typescript);
       if (
         resolveVersion('typescript', declared, catalogs).version !==
-        rules.generator.typescript
+        generator.typescript
       )
         failures.push(
-          `${rules.generator.name} must own TypeScript ${rules.generator.typescript}.`,
+          `${generator.name} must own TypeScript ${generator.typescript}.`,
         );
     }
   }
@@ -657,7 +658,7 @@ export async function checkVersions(directory, isRepository, rules) {
   return 0;
 }
 
-/** @type {VersionRules} */
+/** @satisfies {VersionRules} */
 export const versionRules = {
   scope: '@tidynotebook/',
   typescript: '7.0.2',
