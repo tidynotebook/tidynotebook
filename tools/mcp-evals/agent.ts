@@ -133,9 +133,11 @@ function read(
   timedOut: boolean,
   tools: readonly string[],
 ): Answer {
+  // A stopped command can leave a part of a line at the end.
   const messages = transcript
+    .slice(0, transcript.lastIndexOf('\n') + 1)
     .split('\n')
-    .filter((line) => line.endsWith('}'))
+    .filter((line) => line.startsWith('{'))
     .map((line) => record(JSON.parse(line)));
   const start = messages.find((message) => message.subtype === 'init');
   const given = Array.isArray(start?.tools) ? start.tools.map(String) : [];
@@ -148,17 +150,16 @@ function read(
       `The model must have the tools of the application only. It has: ${given.join(', ') || 'none'}.`,
     );
   const end = messages.find((message) => message.type === 'result');
+  const text = typeof end?.result === 'string' ? end.result : '';
   if (!timedOut && (end === undefined || end.is_error === true))
-    throw new AgentError(
-      `claude failed: ${String(end?.result ?? problem.slice(0, 500))}`,
-    );
+    throw new AgentError(`claude failed: ${text || problem.slice(0, 500)}`);
   const usage = record(end?.usage ?? {});
   const blocks = messages.flatMap(({ message }) => {
     const { content } = record(message);
     return Array.isArray(content) ? content.map(record) : [];
   });
   return {
-    text: typeof end?.result === 'string' ? end.result : '',
+    text,
     timedOut,
     toolCalls: blocks.filter((block) => block.type === 'tool_use').length,
     refusedCalls: blocks.filter((block) => block.is_error === true).length,

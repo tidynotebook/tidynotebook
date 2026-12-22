@@ -44,6 +44,7 @@ import {
 import { account } from '../local/dev/settings.ts';
 import { originOf } from '../local/dev/worktree.ts';
 import { documentOf, emptyDocument, saveOf } from '../performance/documents.ts';
+import { record } from '../workspace.mjs';
 import type { Seed, SeedTask, State, TaskState } from './tasks.ts';
 
 const worktree = resolve(import.meta.dirname, '../..');
@@ -164,8 +165,8 @@ async function mcpToken(
     `${origin}/api/auth/oauth2/authorize?${query.toString()}`,
     { headers },
   );
-  const { url }: { url?: string } = await asked.json();
-  if (url === undefined)
+  const { url } = record(await asked.json());
+  if (typeof url !== 'string')
     throw new Error(`The authorization failed: ${String(asked.status)}.`);
   const consent = need(
     await giveOAuthConsent({
