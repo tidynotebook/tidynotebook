@@ -5,6 +5,9 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "sideEffects": false,
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
       "source": "./src/index.ts",

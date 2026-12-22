@@ -96,7 +96,7 @@ await test('ICO comparison permits PNG encoding changes but checks every directo
 
 await test('the default email logo keeps its own dark tile and light mark without a media query', async () => {
   const source = await readFile(
-    resolve(root, 'apps/server/src/auth/email-logo.ts'),
+    resolve(root, 'packages/mail/src/logo.ts'),
     'utf8',
   );
   const payload =
@@ -130,7 +130,7 @@ await test('the check command refuses a changed icon', async () => {
     for (const path of [
       'tools/local/generate-icons.mjs',
       '.prettierrc.json',
-      'apps/server/src/auth/email-logo.ts',
+      'packages/mail/src/logo.ts',
       'tools/workspace.mjs',
       'packages/ui/assets/notebook.svg',
       'packages/ui/assets/social-card.svg',

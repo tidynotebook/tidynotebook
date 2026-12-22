@@ -32,6 +32,7 @@
     "@tidynotebook/api-contract": "workspace:*",
     "@tidynotebook/core": "workspace:*",
     "@tidynotebook/logging": "workspace:*",
+    "@tidynotebook/mail": "workspace:*",
     "@tidynotebook/markdown": "workspace:*",
     "@tidynotebook/storage-server": "workspace:*",
     "@tidynotebook/ui": "workspace:*",

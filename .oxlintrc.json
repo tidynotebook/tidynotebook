@@ -104,6 +104,7 @@
       "files": [
         "packages/core/src/**",
         "packages/logging/src/**",
+        "packages/mail/src/**",
         "packages/markdown/src/**",
         "packages/note-document/src/**"
       ],

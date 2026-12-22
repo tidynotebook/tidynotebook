@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { emailPalettes } from './email-template.ts';
+import { emailPalettes } from '@tidynotebook/mail';
 import { emailExamples } from './fixtures/email-examples.ts';
 import {
   contrast,

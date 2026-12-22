@@ -23,7 +23,7 @@ const compatibility = new Map([
     'apps/server/src/plugins/error-handler.ts',
     ['Bearer realm="tidy notebook"'],
   ],
-  ['apps/server/src/auth/mail.ts', ['^tidy notebook (?=<)']],
+  ['packages/mail/src/envelope.ts', ['^tidy notebook (?=<)']],
   [
     'apps/server/src/auth/mail.test.ts',
     ['tidy notebook <no-reply@example.com>'],

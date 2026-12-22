@@ -93,7 +93,7 @@ import {
   servingPool,
 } from '@tidynotebook/storage-server';
 import type { ServerConfig } from '../config.ts';
-import { noMailer, type Mailer, type MailMessage } from './mail.ts';
+import { noMailer, type Mailer } from './mail.ts';
 import { passwordChangedMessage, passwordResetMessage } from './messages.ts';
 import {
   attemptAddress,
@@ -699,7 +699,7 @@ export function buildAuth(
   // operator through the log, with no address and no token. The close of the
   // instance waits for every message that is still on its way, so a stop
   // does not drop one.
-  const sendLater = (message: () => MailMessage): void => {
+  const sendLater = (message: () => Parameters<Mailer['send']>[0]): void => {
     const settled = (async (): Promise<void> => {
       // With no transport now, the reset sends nothing and logs nothing. The
       // sign-in page offers no reset then, so nobody waits for the message.

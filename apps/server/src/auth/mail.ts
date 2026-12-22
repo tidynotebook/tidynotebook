@@ -12,27 +12,8 @@
  * log. `messages.ts` writes the words of every message.
  */
 import { createTransport } from 'nodemailer';
-import { productName } from '@tidynotebook/core';
+import { envelopeOf, smtpOptions, type MailMessage } from '@tidynotebook/mail';
 import type { MailConfig, MailFields } from '../config.ts';
-
-/** An embedded PNG, referenced by its content ID rather than a remote URL. */
-export type MailInlineImage = {
-  readonly filename: string;
-  readonly cid: string;
-  readonly contentType: 'image/png';
-  readonly encoding: 'base64';
-  readonly contentDisposition: 'inline';
-  readonly content: string;
-};
-
-/** One message that the server sends. */
-export type MailMessage = {
-  readonly to: string;
-  readonly subject: string;
-  readonly text: string;
-  readonly html: string;
-  readonly inlineImages?: readonly MailInlineImage[];
-};
 
 /** Sends one message. */
 export type MailTransport = {
@@ -79,47 +60,9 @@ export const noMailer: Mailer = {
  */
 export type ApplicationMail = MailFields;
 
-/**
- * The longest waits of one message, in milliseconds. A mail server that does
- * not answer must not hold a test message or the stop of the process for the
- * two minutes that the library waits by default.
- */
-const mailTimeouts = {
-  connectionTimeout: 10_000,
-  greetingTimeout: 10_000,
-  socketTimeout: 30_000,
-} as const;
-
-/** What the transport library receives for the mail of the application. */
-export function transportOptions(mail: ApplicationMail): {
-  readonly host: string;
-  readonly port: number;
-  readonly secure: boolean;
-  readonly requireTLS: boolean;
-  readonly ignoreTLS: boolean;
-  readonly auth?: { readonly user: string; readonly pass: string };
-  readonly connectionTimeout: number;
-  readonly greetingTimeout: number;
-  readonly socketTimeout: number;
-} {
-  return {
-    host: mail.host.startsWith('[') ? mail.host.slice(1, -1) : mail.host,
-    port: mail.port,
-    // TLS from the first byte, an upgrade that must happen, or no protection
-    // at all, so a STARTTLS server that drops the upgrade sends nothing.
-    secure: mail.security === 'tls',
-    requireTLS: mail.security === 'starttls',
-    ignoreTLS: mail.security === 'none',
-    ...(mail.username === null
-      ? {}
-      : { auth: { user: mail.username, pass: mail.password ?? '' } }),
-    ...mailTimeouts,
-  };
-}
-
 /** Builds the transport of the mail settings of the application. */
 export function connectMailTransport(mail: ApplicationMail): MailTransport {
-  const transport = createTransport(transportOptions(mail));
+  const transport = createTransport(smtpOptions(mail));
   return {
     async send(message: MailMessage): Promise<void> {
       await transport.sendMail({ ...envelopeOf(mail.sender, message) });
@@ -171,44 +114,6 @@ export function mailFailureReason(error: unknown): MailFailureReason {
   )
     return 'connection';
   return 'other';
-}
-
-/**
- * The headers of every message.
- *
- * Each message is written by a program in answer to an event, so it says so
- * (RFC 3834). A vacation responder then does not answer it, and a mail server
- * of Microsoft does not send an automatic reply either.
- */
-export const automaticHeaders: Readonly<Record<string, string>> = {
-  'Auto-Submitted': 'auto-generated',
-  'X-Auto-Response-Suppress': 'All',
-};
-
-/** What the transport library receives for one message. */
-export function envelopeOf(
-  from: string,
-  message: MailMessage,
-): {
-  readonly from: string;
-  readonly to: string;
-  readonly subject: string;
-  readonly text: string;
-  readonly html: string;
-  readonly headers: Readonly<Record<string, string>>;
-  readonly attachments?: MailInlineImage[];
-} {
-  return {
-    from: from.replace(/^tidy notebook (?=<)/, `${productName} `),
-    to: message.to,
-    subject: message.subject,
-    text: message.text,
-    html: message.html,
-    headers: automaticHeaders,
-    ...(message.inlineImages
-      ? { attachments: message.inlineImages.map((image) => ({ ...image })) }
-      : {}),
-  };
 }
 
 // The options of an SMTP URL that make the transport library write the

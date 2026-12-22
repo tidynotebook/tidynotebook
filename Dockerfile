@@ -13,6 +13,7 @@ COPY packages/api-contract/package.json ./packages/api-contract/
 COPY packages/core/package.json ./packages/core/
 COPY packages/editor/package.json ./packages/editor/
 COPY packages/logging/package.json ./packages/logging/
+COPY packages/mail/package.json ./packages/mail/
 COPY packages/markdown/package.json ./packages/markdown/
 COPY packages/note-document/package.json ./packages/note-document/
 COPY packages/storage-browser/package.json ./packages/storage-browser/

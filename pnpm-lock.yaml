@@ -463,6 +463,9 @@ importers:
       '@tidynotebook/logging':
         specifier: workspace:*
         version: link:../../packages/logging
+      '@tidynotebook/mail':
+        specifier: workspace:*
+        version: link:../../packages/mail
       '@tidynotebook/markdown':
         specifier: workspace:*
         version: link:../../packages/markdown
@@ -695,6 +698,19 @@ importers:
         version: 7.0.2
 
   packages/logging:
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: catalog:toolchain
+        version: 7.0.2
+
+  packages/mail:
+    dependencies:
+      '@tidynotebook/core':
+        specifier: workspace:*
+        version: link:../core
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

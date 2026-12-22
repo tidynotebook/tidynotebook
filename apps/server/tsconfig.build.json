@@ -24,6 +24,9 @@
       "path": "../../packages/logging/tsconfig.build.json"
     },
     {
+      "path": "../../packages/mail/tsconfig.build.json"
+    },
+    {
       "path": "../../packages/markdown/tsconfig.build.json"
     },
     {

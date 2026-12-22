@@ -8,6 +8,7 @@
     { "path": "packages/core/tsconfig.build.json" },
     { "path": "packages/editor/tsconfig.build.json" },
     { "path": "packages/logging/tsconfig.build.json" },
+    { "path": "packages/mail/tsconfig.build.json" },
     { "path": "packages/markdown/tsconfig.build.json" },
     { "path": "packages/note-document/tsconfig.build.json" },
     { "path": "packages/storage-browser/tsconfig.build.json" },

@@ -18,12 +18,12 @@ import type {
   StoredLegalDocument,
 } from '@tidynotebook/core';
 import { legalTemplate } from '@tidynotebook/core';
+import type { MailMessage } from '@tidynotebook/mail';
 import {
   connectMailTransport,
   MailUnavailableError,
   type ApplicationMail,
   type Mailer,
-  type MailMessage,
   type MailTransport,
 } from './auth/mail.ts';
 import { googleAccountButtonClientId } from './auth/google.ts';
