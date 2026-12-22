@@ -55,7 +55,7 @@ Run these commands in the `tidynotebook` folder.
 1. **Save the secret in a file**
 
    The first command waits for you. Paste the client secret, press
-   <kbd>Enter</kbd>, then <kbd>Ctrl</kbd>+<kbd>D</kbd>.
+   <kbd>Enter</kbd>, then <kbd>Ctrl + D</kbd>.
 
    ```bash
    sudo sh -c 'cat > data/secrets/google_client_secret'

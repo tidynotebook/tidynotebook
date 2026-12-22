@@ -40,8 +40,9 @@ https` in place of `docker compose`.
 
    The file is next to the `tidynotebook` folder. Copy it to another computer or
    to cloud storage. It holds your passwords, so keep it in an encrypted place.
-   The `umask 077` in step 2 makes sure that other users of the server cannot
-   read it.
+
+   Only the administrator of the server can read the file, because of the
+   `umask 077` in step 2. Use `sudo` to copy it.
 
 > [!TIP]
 > **You have a backup.** Do this regularly, and always before an update.

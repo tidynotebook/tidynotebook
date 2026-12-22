@@ -143,15 +143,19 @@ const typeNames: Readonly<Record<string, string>> = {
   array: 'list',
 };
 
+function plural(count: string, name: string): string {
+  return `${count} ${name}${count === '1' ? '' : 's'}`;
+}
+
 /** The limits that a caller needs to write a value. */
 function limits(schema: Json): readonly string[] {
   const words: readonly (readonly [string, (value: string) => string])[] = [
-    ['minLength', (value) => `at least ${value} characters`],
-    ['maxLength', (value) => `at most ${value} characters`],
+    ['minLength', (value) => `at least ${plural(value, 'character')}`],
+    ['maxLength', (value) => `at most ${plural(value, 'character')}`],
     ['minimum', (value) => `${value} or more`],
     ['maximum', (value) => `${value} or less`],
-    ['minItems', (value) => `at least ${value} items`],
-    ['maxItems', (value) => `at most ${value} items`],
+    ['minItems', (value) => `at least ${plural(value, 'item')}`],
+    ['maxItems', (value) => `at most ${plural(value, 'item')}`],
     ['default', (value) => `default \`${value}\``],
   ];
   return words.flatMap(([name, say]) => {

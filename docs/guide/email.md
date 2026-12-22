@@ -93,7 +93,7 @@ TIDYNOTEBOOK_MAIL_FROM=Tidy Notebook <notes@example.com>
 <summary>How do I keep the password out of .env?</summary>
 
 Put it in a file that only the app can read. This command waits for you. Paste
-the password, press <kbd>Enter</kbd>, then <kbd>Ctrl</kbd>+<kbd>D</kbd>.
+the password, press <kbd>Enter</kbd>, then <kbd>Ctrl + D</kbd>.
 
 ```bash
 sudo sh -c 'cat > data/secrets/smtp_password'

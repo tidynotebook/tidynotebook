@@ -105,15 +105,19 @@ function hasClass(node: Element, name: string): boolean {
  * Break opportunities inside a long name, a path or an address.
  *
  * A break follows a separator, so a wrapped name reads as one name. An entity
- * stays whole. Two slashes stay together, and so does a separator at the end.
+ * and the start of an address stay whole, and so does a path that starts with
+ * its separator.
  */
 export function withBreaks(text: string): string {
   return text.replace(
-    /(&[a-z0-9#]+;)|([/_=,@:|])(?=[^\s/_=,@:|])/gi,
+    /(&[a-z0-9#]+;)|((?<=[\w.)>\]-])[/_](?=[^\s/_=,@:|])|[=,@|](?=[^\s=,@|])|:(?=[^\s:])(?!\/\/))/gi,
     (_match: string, entity?: string, separator?: string) =>
       entity ?? `${separator ?? ''}<wbr>`,
   );
 }
+
+/** The longest inline code that goes to the next line in one piece. */
+const wholeCode = 24;
 
 /** Break opportunities in each text of an element. */
 function breakable(node: Element): void {
@@ -173,7 +177,11 @@ function codeBlock(figure: Element): Element {
     .map((line) => element('span', 'docs-line', line));
   breakable(code);
   return element('figure', 'docs-code', [
-    { tag: 'figcaption', attributes: '', children: [`<span>${label}</span>`] },
+    {
+      tag: 'figcaption',
+      attributes: ' data-pagefind-ignore',
+      children: [`<span>${label}</span>`],
+    },
     { tag: 'pre', attributes: '', children: [code] },
   ]);
 }
@@ -343,7 +351,7 @@ function design(node: Element): Element {
   if (node.tag === 'figure' && hasClass(node, 'notes-code'))
     return codeBlock(node);
   if (node.tag === 'code' || /^h[1-6]$/.test(node.tag)) {
-    breakable(node);
+    if (textOf(node).length > wholeCode) breakable(node);
     return node;
   }
   node.children = node.children.map((child) =>

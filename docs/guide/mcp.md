@@ -7,7 +7,7 @@ You need one address:
 
 - **Tidy Notebook cloud:** `https://mcp.tidynotebook.com/mcp`
 - **Your own server:** ask your administrator. If you are the administrator,
-  [turn on MCP](self-hosting.md#turn-on-mcp) first.
+  [turn on MCP](turn-on-mcp.md) first.
 
 ## Connect your agent
 

@@ -4,6 +4,7 @@ import { renderMarkdown } from '@tidynotebook/markdown';
 import {
   searchDescription,
   indexProblems,
+  readGuideDoors,
   readGuideIndex,
   readGuidePage,
   readingOrder,
@@ -166,39 +167,38 @@ await test('a nested heading counts toward the identifiers', async () => {
     assert.ok(html.includes(`id="${heading.id}"`), heading.id);
 });
 
-await test('a search description says what the page holds, within the limit', () => {
-  const groups = readGuideIndex(
-    [
-      '# Guide',
-      '',
-      '## Writing notes',
-      '',
-      '- [Tasks](tasks.md) - set deadlines, repeat tasks, and check what is due.',
-    ].join('\n'),
+await test('a search description takes whole sentences, within the limit', () => {
+  const read = (text: string) =>
+    readGuidePage('tasks.md', `# Tasks\n\n${text}`);
+  assert.equal(
+    searchDescription(read('Write a to-do.\n\nThe app sets the date.\n')),
+    'Write a to-do. The app sets the date.',
   );
-  const intro = (text: string) =>
-    readGuidePage(
-      'tasks.md',
-      `# Tasks\n\nThis page is for the person who plans work.\n\n${text}\n`,
-    );
   assert.equal(
     searchDescription(
-      intro('Tasks live in notes. Each task has a box.'),
-      groups,
+      read(
+        `Write a to-do. ${'A long sentence about tasks '.repeat(6).trim()}.`,
+      ),
     ),
-    'Set deadlines, repeat tasks, and check what is due. Tasks live in notes. Each task has a box.',
+    'Write a to-do.',
   );
-  const long = intro(`${'A long sentence about tasks '.repeat(5).trim()}.`);
-  assert.equal(
-    searchDescription(long, groups),
-    'Set deadlines, repeat tasks, and check what is due.',
-  );
-  const other = readGuidePage(
-    'other.md',
-    '# Other\n\nThis page is for the operator.\n',
-  );
-  assert.equal(
-    searchDescription(other, groups),
-    'This page is for the operator.',
-  );
+});
+
+await test('the list before the groups gives the doors, and the contract is a page', () => {
+  const index = [
+    '# Docs',
+    '',
+    '- [Use the app](quickstart.md) - Write a note.',
+    '',
+    '## API',
+    '',
+    '- [API reference](../../packages/api-contract/openapi.yaml) - every operation.',
+  ].join('\n');
+  assert.deepEqual(readGuideDoors(index), [
+    { file: 'quickstart.md', title: 'Use the app', summary: 'Write a note.' },
+  ]);
+  assert.deepEqual(readingOrder(readGuideIndex(index)), [
+    'README.md',
+    'api-reference.md',
+  ]);
 });

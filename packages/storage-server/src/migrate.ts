@@ -7,7 +7,7 @@
  * committed SQL file.
  *
  * The command requires an explicit profile. See `profiles.ts` for its secrets
- * and `docs/guide/operations.md` for the migration procedure.
+ * and `docs/guide/other-setups.md` for the migration procedure.
  */
 import { readFile } from 'node:fs/promises';
 import process from 'node:process';

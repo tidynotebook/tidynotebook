@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buttonClassName, rowClassName } from '@tidynotebook/ui';
-import { readGuideIndex, readGuidePage } from './guide.ts';
+import { readGuideIndex, readGuidePage, withChildren } from './guide.ts';
 import {
   escapeAttribute,
   escapeText,
@@ -63,21 +62,6 @@ await test('a generated page names the contract as its source', () => {
   assert.doesNotMatch(html, /edit\/main\/docs\/guide/);
 });
 
-await test('a long reference can list its main sections alone', () => {
-  const html = pageDocument({ ...view, outlineDepth: 2 });
-  const outline = html.split('<aside')[1]?.split('</aside>')[0] ?? '';
-  assert.ok(outline.includes('#user-content-mail'));
-  assert.ok(outline.includes('#user-content-logs'));
-  assert.ok(!outline.includes('#user-content-port-587'));
-});
-
-await test('a long outline has its own bounded scroller', () => {
-  const html = pageDocument(view);
-  const outline = html.split('<aside')[1]?.split('</aside>')[0] ?? '';
-  assert.match(outline, /max-h-96/);
-  assert.match(outline, /overflow-y-auto/);
-});
-
 await test('text and attributes lose every markup character', () => {
   assert.equal(escapeText('a <b> & c'), 'a &lt;b&gt; &amp; c');
   assert.equal(escapeAttribute(`"it's"`), '&quot;it&#39;s&quot;');
@@ -88,7 +72,7 @@ await test('a page states its title, its reader and its alternates', () => {
   assert.match(html, /<title>Self-hosting \| Tidy Notebook docs<\/title>/);
   assert.match(
     html,
-    /<meta name="description" content="The production installation\.">/,
+    /<meta name="description" content="This page is for the person who runs the server\.">/,
   );
   assert.match(
     html,
@@ -118,27 +102,67 @@ await test('the root states no appearance, so the device palette paints it', () 
   assert.doesNotMatch(html, /data-theme/);
 });
 
-await test('the contents mark the open page with the recipe of a row', () => {
+await test('the contents mark the open page and open its group alone', () => {
   const html = pageDocument(view);
-  const current = rowClassName({ current: true, className: 'w-full' });
   assert.ok(
-    html.includes(
-      `<a class="${current}" href="/tidynotebook/self-hosting/" aria-current="page">`,
-    ),
+    html.includes('<a href="/tidynotebook/self-hosting/" aria-current="page">'),
   );
   assert.ok(html.includes('href="/tidynotebook/quickstart/"'));
   assert.equal(html.match(/aria-current="page"/g)?.length, 1);
+  assert.equal(html.match(/<details open>/g)?.length, 1);
 });
 
-await test('the side region lists each heading by its identifier', () => {
-  const html = pageDocument(view);
-  for (const id of [
-    'user-content-mail',
-    'user-content-port-587',
-    'user-content-logs',
-  ])
-    assert.ok(html.includes(`href="#${id}"`), id);
-  assert.ok(html.includes('Port &lt;587&gt;'));
+await test('the generated pages show under their page when one of them is open', () => {
+  const children = [
+    { file: 'api-files.md', title: 'Files', summary: 'The files.' },
+  ];
+  const withApi = withChildren(groups, 'quickstart.md', children);
+  assert.doesNotMatch(
+    pageDocument({ ...view, groups: withApi }),
+    /tidynotebook\/api-files/,
+  );
+  const child = readGuidePage('api-files.md', '# Files API\n\nThe files.\n');
+  assert.match(
+    pageDocument({ ...view, groups: withApi, page: child }),
+    /href="\/tidynotebook\/api-files\/" aria-current="page"/,
+  );
+});
+
+await test('the home page lists each door and each page, and only its title is searched', () => {
+  const home = readGuidePage('README.md', '# Docs\n\nLearn the app.\n');
+  const doors = [
+    { file: 'quickstart.md', title: 'Use the app', summary: 'Write a note.' },
+  ];
+  const html = pageDocument({ ...view, page: home, doors });
+  assert.match(
+    html,
+    /<a href="\/tidynotebook\/quickstart\/"><strong>Use the app<\/strong><span>Write a note\.<\/span>/,
+  );
+  assert.match(html, /<h2>Hosting a server<\/h2>/);
+  assert.equal(html.match(/data-pagefind-body/g)?.length, 1);
+});
+
+await test('a page lists the new address of each heading that moved', () => {
+  const moved = [
+    { page: 'self-hosting.md', from: 'mail', file: 'email.md', to: '' },
+    { page: 'self-hosting.md', from: 'logs', file: 'run.md', to: 'read-logs' },
+  ];
+  const html = pageDocument({ ...view, moved });
+  assert.ok(
+    html.includes('<a data-docs-from="mail" href="/tidynotebook/email/"></a>'),
+  );
+  assert.ok(
+    html.includes('href="/tidynotebook/run/#user-content-read-logs"></a>'),
+  );
+  assert.doesNotMatch(pageDocument(view), /data-docs-moved/);
+});
+
+await test('the side region lists each main heading by its identifier', () => {
+  const outline =
+    pageDocument(view).split('<aside')[1]?.split('</aside>')[0] ?? '';
+  assert.ok(outline.includes('#user-content-mail'));
+  assert.ok(outline.includes('#user-content-logs'));
+  assert.ok(!outline.includes('#user-content-port-587'));
 });
 
 await test('a page of one heading lists no outline', () => {
@@ -195,9 +219,7 @@ await test('the missing page names what is missing and offers one action', () =>
   const html = missingDocument(view.settings, assets, groups);
   assert.match(html, /<h1[^>]*>This page does not exist<\/h1>/);
   assert.match(html, /<meta name="robots" content="noindex">/);
-  const primary = buttonClassName({ variant: 'primary' });
-  assert.equal(html.split(`class="${primary}"`).length - 1, 1);
-  assert.match(html, /href="\/tidynotebook\/">Open the overview<\/a>/);
+  assert.match(html, /href="\/tidynotebook\/">Open the docs<\/a>/);
   assert.doesNotMatch(html, /aria-current="page"/);
 });
 

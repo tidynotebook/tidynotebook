@@ -56,7 +56,7 @@ export type GuidePage = {
   readonly slug: string;
   /** The text of the one `#` heading. */
   readonly title: string;
-  /** The first paragraph, which names the reader of the page. */
+  /** The first paragraph, which says what the page gives. */
   readonly description: string;
   /** The paragraphs between the first one and the first heading. */
   readonly introduction: string;
@@ -153,35 +153,20 @@ export function readGuideIndex(source: string): readonly GuideGroup[] {
 const descriptionLimit = 160;
 
 /**
- * The description of a page for a search result and a link preview.
- *
- * The first paragraph names the reader, which tells a search result little.
- * The summary of the index and the introduction say what the page holds, so
- * the description takes whole sentences of them up to the limit. A page that
- * has neither keeps its first paragraph.
+ * The description of a page for a search result and a link preview: whole
+ * sentences of its first paragraph and its introduction, up to the limit.
  */
-export function searchDescription(
-  page: GuidePage,
-  groups: readonly GuideGroup[],
-): string {
-  const summary = groups
-    .flatMap(entriesInOrder)
-    .find((entry) => entry.file === page.file)?.summary;
-  const sentences = [summary ?? '', page.introduction]
-    .map((text) => text.trim())
-    .filter((text) => text !== '')
-    .map((text) => {
-      const capital = `${text[0]?.toUpperCase() ?? ''}${text.slice(1)}`;
-      return /[.!?]$/.test(capital) ? capital : `${capital}.`;
-    })
-    .flatMap((text) => text.split(/(?<=[.!?])\s+/));
+export function searchDescription(page: GuidePage): string {
+  const sentences = `${page.description} ${page.introduction}`
+    .trim()
+    .split(/(?<=[.!?])\s+/);
   let description = '';
   for (const sentence of sentences) {
     const next = description === '' ? sentence : `${description} ${sentence}`;
     if (description !== '' && next.length > descriptionLimit) break;
     description = next;
   }
-  return description === '' ? page.description : description;
+  return description;
 }
 
 /** Every page of a group, with the pages under a page after it. */

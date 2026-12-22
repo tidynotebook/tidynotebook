@@ -407,7 +407,7 @@ ${head(
   settings,
   view.assets,
   title,
-  searchDescription(page, view.groups),
+  searchDescription(page),
   pageHref(settings, page.slug),
   [
     ...canonical,

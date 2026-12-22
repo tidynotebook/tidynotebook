@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { namespacedHeading } from './fragment.ts';
+import { plainFragment } from './fragment.ts';
 
-await test('a bare fragment names the namespaced heading', () => {
-  assert.equal(namespacedHeading('#not_found'), 'user-content-not_found');
-  assert.equal(namespacedHeading('#a%20b'), 'user-content-a b');
+await test('a fragment names its heading with or without the namespace', () => {
+  assert.equal(plainFragment('#not_found'), 'not_found');
+  assert.equal(plainFragment('#a%20b'), 'a b');
+  assert.equal(plainFragment('#user-content-not_found'), 'not_found');
 });
 
-await test('an empty, namespaced or malformed fragment names no heading', () => {
-  assert.equal(namespacedHeading(''), null);
-  assert.equal(namespacedHeading('#'), null);
-  assert.equal(namespacedHeading('#user-content-not_found'), null);
-  assert.equal(namespacedHeading('#%E0%A4%A'), null);
+await test('an empty or malformed fragment names no heading', () => {
+  assert.equal(plainFragment(''), null);
+  assert.equal(plainFragment('#'), null);
+  assert.equal(plainFragment('#%E0%A4%A'), null);
 });

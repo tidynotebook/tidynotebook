@@ -36,7 +36,7 @@ holds the path of a file in place of the secret itself.
 1. **Save the secret in a file**
 
    The first command waits for you. Paste the secret, press <kbd>Enter</kbd>, then
-   <kbd>Ctrl</kbd>+<kbd>D</kbd>. The app runs as user 10001, so this user must own
+   <kbd>Ctrl + D</kbd>. The app runs as user 10001, so this user must own
    the file.
 
    ```bash

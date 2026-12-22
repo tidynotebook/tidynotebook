@@ -22,8 +22,9 @@ these addresses. A good answer has the status 200.
 curl http://localhost:3000/ready
 ```
 
-These addresses answer at every host name, also at the IP address of the server.
-All other pages answer only at the address in `TIDYNOTEBOOK_ORIGIN`.
+The first two addresses answer at every host name, also at the IP address of the
+server. The third one, and all other pages, answer only at the address in
+`TIDYNOTEBOOK_ORIGIN`.
 
 <details>
 <summary>When does /health/reminders say that receipts fail?</summary>
@@ -41,7 +42,7 @@ docker compose logs app
 ```
 
 Add `--follow` to see new lines when they arrive, and press
-<kbd>Ctrl</kbd>+<kbd>C</kbd> to stop. The logs hold no note text, no passwords and
+<kbd>Ctrl + C</kbd> to stop. The logs hold no note text, no passwords and
 no content of a request. Docker keeps the last five files of 10 MB for each
 service.
 

@@ -474,6 +474,14 @@ details[open] > summary > .docs-chevron {
   list-style: none;
 }
 
+.docs-article li:not(:last-child) > .docs-code:last-child {
+  margin-bottom: 16px;
+}
+
+.docs-steps > li:not(:last-child) > .docs-code:last-child {
+  margin-bottom: 0;
+}
+
 .docs-article img {
   max-width: 100%;
   height: auto;
@@ -498,8 +506,6 @@ details[open] > summary > .docs-chevron {
   font-family: var(--font-mono);
   font-size: 0.875em;
   background: var(--docs-tint);
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
 }
 
 .docs-article :is(h1, h2, h3, h4) code {
@@ -525,7 +531,7 @@ details[open] > summary > .docs-chevron {
 .docs mark {
   padding: 1px 3px;
   border-radius: 3px;
-  color: inherit;
+  color: var(--docs-ink);
   background: var(--docs-mark);
 }
 
@@ -1326,6 +1332,22 @@ details[open] > summary > .docs-chevron {
 
   .docs-pager a[rel='next'] {
     grid-column: 1;
+  }
+}
+
+/* Without a script, the contents stand above the text of a narrow page. */
+
+@media (scripting: none) {
+  .docs :is(.docs-burger, .docs-find, .docs-big-find, .docs-copy) {
+    display: none;
+  }
+}
+
+@media (scripting: none) and (max-width: 860px) {
+  .docs-page > .docs-side {
+    position: static;
+    display: block;
+    padding: 12px 0 0;
   }
 }
 
