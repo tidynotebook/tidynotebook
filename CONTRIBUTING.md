@@ -14,7 +14,8 @@ pnpm install --frozen-lockfile
 ```
 
 Run `pnpm dev` for the application of the worktree. `pnpm dev --help` states
-what it does.
+what it does. Its address `/gallery` shows the components of `packages/ui` in
+the light and dark theme. Add an example there for a new component.
 For visible changes, check the application at phone and desktop widths.
 Unit tests sit beside the code. `pnpm verify` runs every check and the unit
 tests.
