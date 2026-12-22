@@ -25,13 +25,8 @@ export function searchRepository(
   const { client, db, workspaceId } = context;
   return {
     async search(query: string, limit: number): Promise<readonly SearchHit[]> {
-      const result = await client.query<{
-        file_id: string;
-        path: string;
-        revision_id: string;
-        excerpt: string;
-      }>(
-        'select file_id, path, revision_id, excerpt from public.notesapp_search($1, $2, $3)',
+      const result = await client.query(
+        'select file_id, path, revision_id, excerpt from public.notesapp_search($1, $2, $3) /* not null: file_id, path, revision_id, excerpt */',
         [workspaceId, query, limit],
       );
       return result.rows.map((row) => ({

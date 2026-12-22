@@ -27,13 +27,6 @@ export type SearchIndexMigrationResult = {
   readonly writtenRows: number;
 };
 
-type NoteKey = {
-  readonly workspace_id: string;
-  readonly file_id: string;
-  readonly revision_id: string;
-  readonly path: string;
-};
-
 /** How many note keys one read of the run holds at a time. */
 const batchSize = 500;
 
@@ -65,7 +58,7 @@ export async function migrateSearchIndex(
     '00000000-0000-0000-0000-000000000000',
   ];
   for (;;) {
-    const keys = await client.query<NoteKey>(
+    const keys = await client.query(
       `select f.workspace_id, f.id as file_id,
               f.head_revision_id as revision_id, f.path
        from files f
@@ -77,14 +70,14 @@ export async function migrateSearchIndex(
          and (s.file_id is null or s.text_rule < $1
               or s.revision_id <> f.head_revision_id)
        order by f.workspace_id, f.id
-       limit $4`,
+       limit $4 /* not null: workspace_id, file_id, revision_id, path */`,
       [searchTextRule, after[0], after[1], batchSize],
     );
     const last = keys.rows.at(-1);
     if (last === undefined) break;
     after = [last.workspace_id, last.file_id];
     for (const key of keys.rows) {
-      const content = await client.query<{ markdown: string | null }>(
+      const content = await client.query(
         `select c.markdown
          from revisions r
          join contents c

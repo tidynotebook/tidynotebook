@@ -101,7 +101,19 @@ export function accountControlsOf(row: AccountControlsRow): AccountControls {
 export function controlsParameters(
   revision: number,
   controls: AccountControls,
-): readonly (string | boolean | number | null)[] {
+): readonly [
+  revision: string,
+  standing: ControlStanding,
+  removalAt: string | null,
+  limitBytes: string,
+  textLimitBytes: string | null,
+  publishedTransferLimitBytes: string | null,
+  downloadLimitBytes: string | null,
+  teams: boolean,
+  collaboration: boolean,
+  memberLimit: number | null,
+  planLimits: string | null,
+] {
   const limit = (value: bigint | null): string | null =>
     value === null ? null : value.toString();
   return [

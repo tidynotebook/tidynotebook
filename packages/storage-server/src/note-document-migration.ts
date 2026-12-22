@@ -25,12 +25,6 @@ export type NoteDocumentMigrationResult = {
   readonly startedNotes: number;
 };
 
-type NoteRow = {
-  readonly workspace_id: string;
-  readonly file_id: string;
-  readonly head_revision_id: string;
-};
-
 /** Starts the document of each note that has none, from its last live text. */
 export async function migrateNoteDocuments(
   database: string | pg.PoolClient,
@@ -38,7 +32,7 @@ export async function migrateNoteDocuments(
 ): Promise<NoteDocumentMigrationResult> {
   return withMigrationSession(database, async (client) => {
     let startedNotes = 0;
-    const notes = await client.query<NoteRow>(`
+    const notes = await client.query(`
       select f.workspace_id, f.id as file_id, f.head_revision_id
       from files f
       where f.kind = 'note'
@@ -52,7 +46,7 @@ export async function migrateNoteDocuments(
     for (const note of notes.rows) {
       // The nearest revision on the first-parent chain that is not a
       // tombstone holds the last live text of the note.
-      const live = await client.query<{ markdown: string | null }>(
+      const live = await client.query(
         `with recursive chain as (
            select r.workspace_id, r.id, r.deleted, r.content_digest, 0 as depth
            from revisions r

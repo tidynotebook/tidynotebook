@@ -35,12 +35,10 @@ export function installationAccounts(
   return {
     async standing(accountId: string): Promise<AccountStanding | null> {
       assertUuid(accountId, 'the account');
-      const rows = await client.query<{
-        installation_role: string;
-        state: string;
-      }>('select installation_role, state from notesapp_account_standing($1)', [
-        accountId,
-      ]);
+      const rows = await client.query(
+        'select installation_role, state from notesapp_account_standing($1) /* not null: installation_role, state */',
+        [accountId],
+      );
       const row = rows.rows[0];
       return row === undefined
         ? null
@@ -52,8 +50,8 @@ export function installationAccounts(
     },
 
     async enabledAdministrators(): Promise<number> {
-      const rows = await client.query<{ held: number }>(
-        'select notesapp_enabled_administrators() as held',
+      const rows = await client.query(
+        'select notesapp_enabled_administrators() as held /* not null: held */',
       );
       return rows.rows[0]?.held ?? 0;
     },

@@ -13,11 +13,9 @@ export function workspaceErasure({
   return {
     async erasureQueue(): Promise<WorkspaceErasureQueue> {
       return inTransaction(null, null, async (client) => {
-        const rows = await client.query<{
-          next_workspace_id: string | null;
-          queued: number;
-          oldest_requested_at: Date | null;
-        }>('select * from notesapp_workspace_erasure_queue()');
+        const rows = await client.query(
+          'select * from notesapp_workspace_erasure_queue()',
+        );
         const row = rows.rows[0];
         return {
           nextWorkspaceId: row?.next_workspace_id ?? null,
@@ -36,7 +34,7 @@ export function workspaceErasure({
       // its locks longer than a standard request.
       return inTransaction(null, null, async (client) => {
         await setQueryWorkload(client, 'standard');
-        const rows = await client.query<{ done: boolean }>(
+        const rows = await client.query(
           'select notesapp_erase_workspace_batch($1, $2) as done',
           [workspaceId, limit],
         );
@@ -47,7 +45,7 @@ export function workspaceErasure({
     async noteErasureFailure(workspaceId: string): Promise<number> {
       assertUuid(workspaceId, 'the workspace');
       return inTransaction(null, null, async (client) => {
-        const rows = await client.query<{ attempts: number | null }>(
+        const rows = await client.query(
           'select notesapp_note_workspace_erasure_failure($1) as attempts',
           [workspaceId],
         );

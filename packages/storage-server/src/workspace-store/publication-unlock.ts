@@ -33,7 +33,6 @@ import {
   type ReadingTicket,
 } from '@tidynotebook/core';
 import { isSecretDigest, parsePublicationRow } from './publication-row.ts';
-import type { PublicationLookupRow } from './publication-row.ts';
 import { isPoolQueryFailure } from '../pool.ts';
 import { assertUuid, operational } from './errors.ts';
 
@@ -116,7 +115,7 @@ async function attemptUnlock(
   client: pg.PoolClient,
   attempt: PublicationUnlockAttempt,
 ): Promise<PublicationUnlockResult> {
-  const answer = await client.query<PublicationLookupRow>(
+  const answer = await client.query(
     'select * from public.notesapp_publication_by_token($1)',
     [attempt.tokenDigest],
   );
@@ -132,7 +131,7 @@ async function attemptUnlock(
   await client.query("select set_config('notesapp.account_id', $1, true)", [
     open.ownerAccountId,
   ]);
-  const stored = await client.query<{ password_digest: string | null }>(
+  const stored = await client.query(
     'select password_digest from public.publications where workspace_id = $1 and id = $2',
     [open.link.workspaceId, open.link.publicationId],
   );

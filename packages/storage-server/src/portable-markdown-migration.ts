@@ -30,18 +30,6 @@ type Candidate = {
   readonly file_id: string;
 };
 
-type LiveRow = {
-  readonly path: string;
-  readonly head_revision_id: string;
-  readonly markdown: string | null;
-};
-
-type ReferenceRow = {
-  readonly kind: 'note' | 'attachment';
-  readonly id: string;
-  readonly path: string;
-};
-
 const noteBatchSize = 16;
 
 /**
@@ -69,7 +57,7 @@ async function readLiveNote(
 ) {
   const {
     rows: [row],
-  } = await client.query<LiveRow>(
+  } = await client.query(
     `
     select f.path, f.head_revision_id,
            case when octet_length(c.markdown) <= $3 then c.markdown end as markdown
@@ -77,7 +65,7 @@ async function readLiveNote(
     join revisions r on r.workspace_id = f.workspace_id and r.id = f.head_revision_id
     join contents c on c.workspace_id = r.workspace_id and c.digest = r.content_digest
     where f.workspace_id = $1 and f.id = $2
-      and f.kind = 'note' and not f.deleted`,
+      and f.kind = 'note' and not f.deleted /* not null: head_revision_id */`,
     [workspaceId, fileId, markdownLimits.maxInputBytes],
   );
   return row;
@@ -133,7 +121,7 @@ export async function migratePortableMarkdown(
               prepared.noteIds.size + prepared.attachmentIds.size === 0
             )
               return;
-            const targets = await client.query<ReferenceRow>(
+            const targets = await client.query(
               `
           select 'note' as kind, f.id, f.path
           from files f
@@ -145,7 +133,7 @@ export async function migratePortableMarkdown(
           from revisions r
           join files f on f.workspace_id = r.workspace_id and f.id = r.file_id
           where r.workspace_id = $1 and r.id = any($3::uuid[])
-            and f.kind = 'attachment' and not f.deleted`,
+            and f.kind = 'attachment' and not f.deleted /* not null: kind, id, path */`,
               [workspaceId, [...prepared.noteIds], [...prepared.attachmentIds]],
             );
             const notes = new Map<string, string>();

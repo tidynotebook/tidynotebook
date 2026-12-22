@@ -29,15 +29,9 @@ export function installationReports(
 ): Pick<InstallationTransaction, 'reports' | 'dismissReport' | 'takeDown'> {
   return {
     async reports(): Promise<readonly LinkReportRecord[]> {
-      const rows = await client.query<{
-        report_id: string;
-        publication_id: string;
-        reason: string;
-        note: string | null;
-        sealed_address: string | null;
-        link_state: string;
-        created_at: Date;
-      }>('select * from notesapp_list_reports()');
+      const rows = await client.query(
+        'select * from notesapp_list_reports() /* not null: report_id, publication_id, reason, link_state, created_at */',
+      );
       return rows.rows.map((row) => ({
         reportId: row.report_id,
         publicationId: row.publication_id,
@@ -50,8 +44,8 @@ export function installationReports(
 
     async dismissReport(reportId: string): Promise<boolean> {
       assertUuid(reportId, 'the report');
-      const rows = await client.query<{ closed: boolean }>(
-        'select notesapp_dismiss_report($1) as closed',
+      const rows = await client.query(
+        'select notesapp_dismiss_report($1) as closed /* not null: closed */',
         [reportId],
       );
       return rows.rows[0]?.closed ?? false;
@@ -59,7 +53,7 @@ export function installationReports(
 
     async takeDown(reportId: string): Promise<boolean> {
       assertUuid(reportId, 'the report');
-      const rows = await client.query<{ taken: boolean }>(
+      const rows = await client.query(
         'select notesapp_take_down_publication($1) as taken',
         [reportId],
       );

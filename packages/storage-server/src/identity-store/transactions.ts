@@ -8,6 +8,7 @@ import {
 } from '@tidynotebook/core';
 import type pg from 'pg';
 import { openTransaction, type OpeningPart } from '../pool.ts';
+import type { QueryRow, QueryValues, StaticQuery } from '../query-types.ts';
 import {
   operational,
   postgresFailure,
@@ -46,12 +47,12 @@ export function identityTransactions(pool: pg.Pool) {
    * outside a transaction block as a transaction of its own, so this takes one
    * round trip and not three.
    */
-  function oneStatement<Row extends pg.QueryResultRow>(
-    text: string,
-    values: unknown[] = [],
-  ): Promise<readonly Row[]> {
+  function oneStatement<Text extends StaticQuery>(
+    text: Text,
+    values: QueryValues<Text>,
+  ): Promise<readonly QueryRow<Text>[]> {
     return withClient(
-      async (client) => (await client.query<Row>(text, values)).rows,
+      async (client) => (await client.query(text, values)).rows,
     );
   }
 

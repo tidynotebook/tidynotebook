@@ -18,8 +18,8 @@ export function taskTimeZoneNames(
 }
 
 export async function readTaskTimeZones(client: pg.ClientBase) {
-  const zones = await client.query<{ name: string }>(
-    'select name from pg_catalog.pg_timezone_names order by name',
+  const zones = await client.query(
+    'select name from pg_catalog.pg_timezone_names order by name /* not null: name */',
   );
   return taskTimeZoneNames(zones.rows.map((row) => row.name));
 }
@@ -45,8 +45,8 @@ export function storedTaskZone(
 export async function migrateTaskTimeZones(
   client: pg.ClientBase,
 ): Promise<void> {
-  const zones = await client.query<{ time_zone: string }>(
-    'select distinct time_zone from account_preferences where time_zone is not null and not exists (select from pg_catalog.pg_timezone_names where name=time_zone)',
+  const zones = await client.query(
+    'select distinct time_zone from account_preferences where time_zone is not null and not exists (select from pg_catalog.pg_timezone_names where name=time_zone) /* not null: time_zone */',
   );
   if (!zones.rowCount) return;
   const names = await readTaskTimeZones(client);

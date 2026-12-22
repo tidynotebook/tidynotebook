@@ -514,7 +514,7 @@ export function openWorkspaceStore(
     async readPooledIdentity(): Promise<string | null> {
       const client = await pool.connect();
       try {
-        const result = await client.query<{ value: string | null }>(
+        const result = await client.query(
           "select nullif(current_setting('notesapp.account_id', true), '') as value",
         );
         return result.rows[0]?.value ?? null;
@@ -526,7 +526,7 @@ export function openWorkspaceStore(
     async probeDatabase(): Promise<DatabaseProbeResult> {
       try {
         // Pool.query discards the client on a read timeout, so the next probe can reconnect.
-        const result = await readinessPool.query<{ version: number }>(
+        const result = await readinessPool.query(
           'select public.notesapp_schema_version() as version',
         );
         return { reachable: true, schemaVersion: result.rows[0]?.version ?? 0 };

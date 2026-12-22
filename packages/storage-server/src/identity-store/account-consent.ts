@@ -57,11 +57,7 @@ export function accountConsent(
     },
 
     async lockConsent(): Promise<ConsentRecord | null> {
-      const rows = await client.query<{
-        terms_version: string;
-        privacy_version: string;
-        accepted_at: Date;
-      }>(
+      const rows = await client.query(
         `select terms_version, privacy_version, accepted_at
              from account_consents where account_id = $1 for update`,
         [accountId],

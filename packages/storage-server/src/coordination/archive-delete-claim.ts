@@ -21,13 +21,13 @@ export async function runArchiveDelete(
   run: (claim: ArchiveDeleteClaim) => Promise<boolean>,
 ): Promise<boolean> {
   const owner = randomUUID();
-  const values = [key, owner, archiveDeleteLeaseMs];
+  const values = [key, owner, archiveDeleteLeaseMs] as const;
   const started = performance.now();
   const acquired = await withSignalClient(
     pool,
     (client) =>
-      client.query<{ held: boolean }>(
-        'select public.notesapp_acquire_archive_delete_claim($1, $2, $3) as held',
+      client.query(
+        'select public.notesapp_acquire_archive_delete_claim($1, $2, $3) as held /* not null: held */',
         values,
       ),
     signal,
@@ -66,8 +66,8 @@ export async function runArchiveDelete(
       const result = await withSignalClient(
         pool,
         (client) =>
-          client.query<{ held: boolean }>(
-            'select public.notesapp_renew_archive_delete_claim($1, $2, $3) as held',
+          client.query(
+            'select public.notesapp_renew_archive_delete_claim($1, $2, $3) as held /* not null: held */',
             values,
           ),
         renewSignal,

@@ -4,8 +4,8 @@ import {
   type SessionRecord,
 } from '@tidynotebook/core';
 import type pg from 'pg';
-import { apiKeyOf, type ApiKeyRow } from '../api-key-row.ts';
-import { connectedAppOf, type ConnectedAppRow } from '../connected-app-row.ts';
+import { apiKeyOf } from '../api-key-row.ts';
+import { connectedAppOf } from '../connected-app-row.ts';
 import { setQueryWorkload } from '../pool.ts';
 import { isoOf } from './stored-values.ts';
 
@@ -26,15 +26,15 @@ export function accountCredentials(
 > {
   return {
     async apiKeys() {
-      const rows = await client.query<ApiKeyRow>(
-        'select * from notesapp_account_keys()',
+      const rows = await client.query(
+        'select * from notesapp_account_keys() /* not null: key_id, name, created_at, expires_at */',
       );
       return rows.rows.map(apiKeyOf);
     },
 
     async createApiKey(input) {
-      const rows = await client.query<ApiKeyRow>(
-        'select * from notesapp_create_api_key($1, $2, $3, $4)',
+      const rows = await client.query(
+        'select * from notesapp_create_api_key($1, $2, $3, $4) /* not null: key_id, name, created_at, expires_at */',
         [input.keyId, input.name, input.tokenDigest, input.expiresInDays],
       );
       const row = rows.rows[0];
@@ -42,16 +42,16 @@ export function accountCredentials(
     },
 
     async revokeApiKey(keyId) {
-      const rows = await client.query<{ revoked: boolean }>(
-        'select notesapp_revoke_api_key($1) as revoked',
+      const rows = await client.query(
+        'select notesapp_revoke_api_key($1) as revoked /* not null: revoked */',
         [keyId],
       );
       return rows.rows[0]?.revoked ?? false;
     },
 
     async connectedApps() {
-      const rows = await client.query<ConnectedAppRow>(
-        'select * from notesapp_account_connected_apps()',
+      const rows = await client.query(
+        'select * from notesapp_account_connected_apps() /* not null: grant_id, client_id, scopes, scopes[] */',
       );
       return rows.rows.map(connectedAppOf);
     },
@@ -59,21 +59,17 @@ export function accountCredentials(
     async revokeConnectedApp(grantId) {
       // Apply the function's limits before its statement starts, and keep them through commit.
       await setQueryWorkload(client, 'oauth');
-      const rows = await client.query<{ revoked: boolean }>(
-        'select notesapp_revoke_connected_app($1) as revoked',
+      const rows = await client.query(
+        'select notesapp_revoke_connected_app($1) as revoked /* not null: revoked */',
         [grantId],
       );
       return rows.rows[0]?.revoked ?? false;
     },
 
     async sessions(): Promise<readonly SessionRecord[]> {
-      const rows = await client.query<{
-        session_id: string;
-        user_agent: string | null;
-        created_at: Date;
-        last_active_at: Date;
-        expires_at: Date;
-      }>('select * from notesapp_account_sessions()');
+      const rows = await client.query(
+        'select * from notesapp_account_sessions() /* not null: session_id, created_at, last_active_at, expires_at */',
+      );
       return rows.rows.map((row) => ({
         sessionId: row.session_id,
         userAgent: row.user_agent,
@@ -84,15 +80,15 @@ export function accountCredentials(
     },
 
     async revokeSession(sessionId: string): Promise<boolean> {
-      const rows = await client.query<{ revoked: boolean }>(
-        'select notesapp_revoke_session($1) as revoked',
+      const rows = await client.query(
+        'select notesapp_revoke_session($1) as revoked /* not null: revoked */',
         [sessionId],
       );
       return rows.rows[0]?.revoked ?? false;
     },
 
     async revokeOtherSessions(keepSessionId: string): Promise<number> {
-      const rows = await client.query<{ ended: number }>(
+      const rows = await client.query(
         'select notesapp_revoke_other_sessions($1) as ended',
         [keepSessionId],
       );

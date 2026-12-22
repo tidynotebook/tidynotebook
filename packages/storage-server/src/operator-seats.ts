@@ -69,7 +69,7 @@ async function readProfiles(
   do {
     const result: pg.QueryResult<MemberProfile> = await client.query(
       `select account_id, email, lower(btrim(email)) as normalized_email, display_name
-         from notesapp_workspace_member_page($1, $2)`,
+         from notesapp_workspace_member_page($1, $2) /* not null: account_id, email, normalized_email */`,
       [workspaceId, after],
     );
     const { rows } = result;
@@ -86,15 +86,14 @@ export async function readOperatorSeatUsage(
   client: pg.PoolClient,
   accountId: string,
 ): Promise<OperatorSeatUsage | null> {
-  const { rows: accounts } = await client.query<{
-    member_limit: number | null;
-  }>('select member_limit from accounts where id = $1 and removed_at is null', [
-    accountId,
-  ]);
+  const { rows: accounts } = await client.query(
+    'select member_limit from accounts where id = $1 and removed_at is null',
+    [accountId],
+  );
   const account = accounts[0];
   if (account === undefined) return null;
   const memberLimit = account.member_limit;
-  const { rows: owned } = await client.query<{ workspace_id: string }>(
+  const { rows: owned } = await client.query(
     // A workspace that waits for its erase holds no seats.
     `select m.workspace_id from memberships m
        join workspaces w on w.id = m.workspace_id and w.deleting_at is null
@@ -115,12 +114,12 @@ export async function readOperatorSeatUsage(
     client,
     first.workspace_id,
   ).seatPreview([], false);
-  const { rows: memberStarts } = await client.query<MemberStart>(
+  const { rows: memberStarts } = await client.query(
     `select m.account_id, min(m.created_at) as since
        from memberships m join memberships owner using (workspace_id)
        join workspaces w on w.id = owner.workspace_id and w.deleting_at is null
        where owner.account_id = $1 and owner.role = 'owner' and m.account_id <> $1
-       group by m.account_id order by since, m.account_id`,
+       group by m.account_id order by since, m.account_id /* not null: since */`,
     [accountId],
   );
   const profiles = new Map<string, MemberProfile>();

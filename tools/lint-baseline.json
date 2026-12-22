@@ -1147,7 +1147,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/collaboration-store.ts",
       "match": "function `collaborationTransaction`",
-      "size": 240
+      "size": 209
     },
     {
       "rule": "max-lines",
@@ -1159,19 +1159,19 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/task-archive.ts",
       "match": "async function `openTaskArchive`",
-      "size": 201
+      "size": 192
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/archive-imports.ts",
       "match": "function `archiveImportRepository`",
-      "size": 190
+      "size": 185
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/history-repository.ts",
       "match": "function `historyRepository`",
-      "size": 367
+      "size": 349
     },
     {
       "rule": "max-lines-per-function",
@@ -1195,7 +1195,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/portable-links.ts",
       "match": "async function `expandMovedReferences`",
-      "size": 164
+      "size": 158
     },
     {
       "rule": "max-lines-per-function",
@@ -1213,7 +1213,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "async function `writeChangeset`",
-      "size": 409
+      "size": 403
     },
     {
       "rule": "max-lines-per-function",
@@ -1231,13 +1231,13 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/task-writes.ts",
       "match": "async function `nextChange`",
-      "size": 188
+      "size": 184
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/trash-repository.ts",
       "match": "function `trashRepository`",
-      "size": 230
+      "size": 216
     },
     {
       "rule": "complexity",

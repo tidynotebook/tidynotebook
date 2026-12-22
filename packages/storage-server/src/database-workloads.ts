@@ -111,7 +111,7 @@ export function localTimeoutStatement(limits: ServerQueryLimits): string {
 export async function readDatabaseTimeouts(
   client: pg.ClientBase,
 ): Promise<Required<ServerQueryLimits>> {
-  const { rows } = await client.query<{ name: string; milliseconds: number }>(
+  const { rows } = await client.query(
     `select name, setting::int as milliseconds from pg_settings
      where name in ('statement_timeout', 'lock_timeout')`,
   );

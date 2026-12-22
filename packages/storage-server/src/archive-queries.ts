@@ -68,4 +68,4 @@ export const archiveNotes = `SELECT r.id, c.markdown
     WHERE c.workspace_id = r.workspace_id AND c.digest = r.content_digest
       AND c.kind = 'markdown'
     LIMIT 1
-  ) c`;
+  ) c /* not null: markdown */`;

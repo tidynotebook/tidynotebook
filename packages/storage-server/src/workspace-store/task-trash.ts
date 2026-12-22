@@ -32,7 +32,7 @@ export async function purgeObservedTasks(
     return previous.request_digest === digest && previous.result
       ? ok(previous.result)
       : fail('mutation_reused');
-  const removed = await client.query<{ id: string }>(
+  const removed = await client.query(
     `delete from tasks t using unnest($2::uuid[], $3::uuid[]) as observed(id,token)
     where t.workspace_id=$1 and t.id=observed.id and t.trashed_at is not null and t.trash_token=observed.token returning t.id`,
     [

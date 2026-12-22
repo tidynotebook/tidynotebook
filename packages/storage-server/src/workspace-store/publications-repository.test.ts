@@ -84,7 +84,7 @@ await test('every query binds the workspace of the opened link', () => {
   );
   assert.equal(
     occurrences(
-      'publicationNotes,\n      [\n        open.link.workspaceId,\n        ...scopeBound(open),',
+      'publicationNotes, [\n      open.link.workspaceId,\n      ...scopeBound(open),',
     ),
     1,
     'The note query binds the workspace of the opened link, and the scope follows it.',

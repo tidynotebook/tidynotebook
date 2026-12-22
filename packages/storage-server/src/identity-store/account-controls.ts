@@ -91,10 +91,10 @@ export async function writeControls(
   revision: number,
   controls: AccountControls,
 ): Promise<ControlsWrite> {
-  const rows = await client.query<{ outcome: string }>(
+  const rows = await client.query(
     `select notesapp_set_account_controls($1, $2::bigint,
          $3::account_standing, $4::timestamptz, $5::bigint, $6::bigint,
-         $7::bigint, $8::bigint, $9, $10, $11::integer, $12::jsonb) as outcome`,
+         $7::bigint, $8::bigint, $9, $10, $11::integer, $12::jsonb) as outcome /* not null: outcome */`,
     [accountId, ...controlsParameters(revision, controls)],
   );
   const outcome = rows.rows[0]?.outcome;

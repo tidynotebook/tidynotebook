@@ -82,11 +82,8 @@ export function hostedPlanWrites(
 > {
   return {
     async readHostedPlanWriter() {
-      const { rows } = await client.query<{
-        active: boolean;
-        epoch: string | null;
-      }>(
-        'select active, writer_epoch::text as epoch from public.notesapp_operator_hosted_plan_writer()',
+      const { rows } = await client.query(
+        'select active, writer_epoch::text as epoch from public.notesapp_operator_hosted_plan_writer() /* not null: active */',
       );
       const state = rows[0];
       if (state === undefined) return null;
@@ -97,7 +94,7 @@ export function hostedPlanWrites(
     },
 
     async claimHostedPlanWriter() {
-      const { rows } = await client.query<{ epoch: string }>(
+      const { rows } = await client.query(
         'select public.notesapp_claim_hosted_plan_writer()::text as epoch',
       );
       const epoch = Number(rows[0]?.epoch);
@@ -110,7 +107,7 @@ export function hostedPlanWrites(
     },
 
     async releaseHostedPlanWriter(writerEpoch, reason) {
-      const { rows } = await client.query<{ released: boolean }>(
+      const { rows } = await client.query(
         'select public.notesapp_release_hosted_plan_writer($1, $2) as released',
         [writerEpoch, reason],
       );
@@ -118,8 +115,8 @@ export function hostedPlanWrites(
     },
 
     async acceptsHostedPlanWriter(writerEpoch) {
-      const { rows } = await client.query<{ accepted: boolean }>(
-        'select public.notesapp_accepts_hosted_plan_writer($1) as accepted',
+      const { rows } = await client.query(
+        'select public.notesapp_accepts_hosted_plan_writer($1) as accepted /* not null: accepted */',
         [writerEpoch ?? null],
       );
       return rows[0]?.accepted === true;
@@ -129,12 +126,24 @@ export function hostedPlanWrites(
       assertUuid(accountId, 'the account');
       const parameters =
         controls === null
-          ? [revision, ...Array<null>(10).fill(null)]
+          ? ([
+              revision,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+            ] as const)
           : controlsParameters(revision, controls);
-      const { rows } = await client.query<{ outcome: string }>(
+      const { rows } = await client.query(
         `select notesapp_set_hosted_plan($1, $2::bigint, $3::account_standing,
             $4::timestamptz, $5::bigint, $6::bigint, $7::bigint, $8::bigint,
-            $9, $10, $11::integer, $12::jsonb, $13::bigint, $14::jsonb, $15::bigint) as outcome`,
+            $9, $10, $11::integer, $12::jsonb, $13::bigint, $14::jsonb, $15::bigint) as outcome /* not null: outcome */`,
         [
           accountId,
           ...parameters,

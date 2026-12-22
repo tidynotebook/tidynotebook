@@ -65,6 +65,11 @@ export type ArchiveDeletes = {
   ): Promise<boolean>;
 };
 
+function storedAction(text: string): ArchiveDelete['action'] {
+  if (text === 'object' || text === 'session' || text === 'marker') return text;
+  throw new Error('The archive delete queue contains an invalid action.');
+}
+
 /**
  * The queue of the archive objects to delete, and the claim that one process
  * holds while it deletes one.
@@ -88,7 +93,7 @@ export function archiveDeletes(
     },
 
     async readArchiveDeleteSession(deadline) {
-      const { rows } = await query<{ sessionId: string | null }>(
+      const { rows } = await query(
         'select public.notesapp_archive_delete_session($1) as "sessionId"',
         [deadline.claim.key],
         deadline,
@@ -101,36 +106,28 @@ export function archiveDeletes(
     },
 
     async dueArchiveDeletes(now, workspaceId, deadline) {
-      const result = await query<
-        Omit<
-          ArchiveDelete,
-          'retirementObservedAt' | 'retirementDeleteStarted'
-        > & {
-          observedAt: Date | null;
-          deleteStarted: boolean;
-        }
-      >(
-        'select object_key as key, action, session_id as "sessionId", retirement_observed_at as "observedAt", retirement_delete_started as "deleteStarted" from notesapp_due_archive_import_deletes($1, $2, $3)',
+      const result = await query(
+        'select object_key as key, action, session_id as "sessionId", retirement_observed_at as "observedAt", retirement_delete_started as "deleteStarted" from notesapp_due_archive_import_deletes($1, $2, $3) /* not null: key, action, deleteStarted */',
         [now, workspaceId ?? null, cleansInactive()],
         deadline,
       );
-      return result.rows.map(({ observedAt, deleteStarted, ...entry }) =>
-        observedAt === null
-          ? entry
-          : {
-              ...entry,
-              retirementObservedAt: observedAt,
-              ...(deleteStarted
-                ? { retirementDeleteStarted: true as const }
-                : {}),
-            },
+      return result.rows.map(
+        ({ key, action, sessionId, observedAt, deleteStarted }) => ({
+          key,
+          action: storedAction(action),
+          sessionId,
+          ...(observedAt === null ? {} : { retirementObservedAt: observedAt }),
+          ...(observedAt !== null && deleteStarted
+            ? { retirementDeleteStarted: true as const }
+            : {}),
+        }),
       );
     },
 
     async queueExpiredArchiveIntakes(intakes, now, inactiveBefore, deadline) {
       if (intakes.length === 0) return [];
-      const { rows } = await query<{ key: string }>(
-        'select public.notesapp_queue_expired_archive_intakes($1, $2, $3, $4, $5) as key',
+      const { rows } = await query(
+        'select public.notesapp_queue_expired_archive_intakes($1, $2, $3, $4, $5) as key /* not null: key */',
         [
           JSON.stringify(intakes),
           now,
@@ -150,7 +147,7 @@ export function archiveDeletes(
       generation,
       sessionId,
     ) {
-      const result = await query<{ queued: boolean }>(
+      const result = await query(
         'select public.notesapp_queue_orphaned_archive_intake($1, $2, $3, $4, $5, $6) as queued',
         [
           accountId,
@@ -186,7 +183,7 @@ export function archiveDeletes(
       deadline,
     ) {
       if (retirementObservedAt === undefined) return false;
-      const { rows } = await query<{ claimed: boolean }>(
+      const { rows } = await query(
         'select public.notesapp_claim_archive_retirement_delete($1, $2, $3) as claimed',
         [key, retirementObservedAt, now],
         deadline,
@@ -201,7 +198,7 @@ export function archiveDeletes(
     ) {
       const intake = importIntakeFromKey(key);
       if (intake === null || retirementObservedAt === undefined) return false;
-      const { rows } = await query<{ kept: boolean }>(
+      const { rows } = await query(
         'select public.notesapp_keep_archive_intake($1, $2, $3, $4, $5, $6) as kept',
         [
           intake.workspaceId,

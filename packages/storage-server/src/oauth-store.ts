@@ -81,9 +81,9 @@ export async function oauthGrantRoom(
   clientId: string,
   userId: string,
 ): Promise<boolean> {
-  const rows = await client.query<{ count: number; existing: boolean }>(
+  const rows = await client.query(
     `select count(*)::int as count, coalesce(bool_or(client_id = $1), false) as existing
-      from auth_oauth_consent where user_id = $2`,
+      from auth_oauth_consent where user_id = $2 /* not null: count, existing */`,
     [clientId, userId],
   );
   const row = rows.rows[0];
@@ -103,12 +103,9 @@ export async function oauthConsentFacts(
   readonly existing: boolean;
   readonly redirectUris: readonly string[];
 }> {
-  const rows = await client.query<{
-    existing: boolean;
-    redirect_uris: string[] | null;
-  }>(
+  const rows = await client.query(
     `select exists(select 1 from auth_oauth_consent where client_id = $1 and user_id = $2) as existing,
-      (select redirect_uris from auth_oauth_client where client_id = $1) as redirect_uris`,
+      (select redirect_uris from auth_oauth_client where client_id = $1) as redirect_uris /* not null: redirect_uris[] */`,
     [clientId, userId],
   );
   const row = rows.rows[0];
@@ -123,7 +120,7 @@ export async function oauthConsentClientExists(
   client: pg.PoolClient,
   clientId: string,
 ): Promise<boolean> {
-  const rows = await client.query<{ present: boolean }>(
+  const rows = await client.query(
     'select exists(select 1 from auth_oauth_client where client_id=$1) as present',
     [clientId],
   );
@@ -164,12 +161,12 @@ async function tokenPair(
   locator: OAuthTokenLocator,
 ): Promise<Pair | null> {
   if (locator.kind === 'authorization_code') {
-    const rows = await client.query<Pair>(
+    const rows = await client.query(
       `select (CASE WHEN value IS JSON OBJECT THEN value::jsonb END)->'query'->>'client_id' as client_id,
       (CASE WHEN value IS JSON OBJECT THEN value::jsonb END)->>'userId' as user_id from auth_verification
       where identifier = $1 and value like '{%' and (CASE WHEN value IS JSON OBJECT THEN value::jsonb END)->>'type' = 'authorization_code'
       union all select client_id, user_id from auth_oauth_access_token where authorization_code_id = $1
-      union all select client_id, user_id from auth_oauth_refresh_token where authorization_code_id = $1 limit 1`,
+      union all select client_id, user_id from auth_oauth_refresh_token where authorization_code_id = $1 limit 1 /* not null: client_id, user_id */`,
       [locator.digest],
     );
     return rows.rows[0] ?? null;
@@ -245,7 +242,7 @@ async function oauthPairTransaction<T>(
       if (lockWorkload !== 'oauth') await setQueryWorkload(client, 'oauth');
       const current =
         locator === null ? pair : await tokenPair(client, locator);
-      const active = await client.query<{ allowed: boolean }>(
+      const active = await client.query(
         'select notesapp_oauth_grant_allowed($1,$2) as allowed',
         [pair.client_id, pair.user_id],
       );
@@ -285,7 +282,7 @@ export async function oauthClientRoom(
     await client.query(
       "select pg_advisory_xact_lock(hashtext('notesapp:oauth-client-bound')::bigint)",
     );
-    const rows = await client.query<{ count: number; existing: boolean }>(
+    const rows = await client.query(
       `select count(*)::int as count, coalesce(bool_or(client_id = $1), false) as existing
       from auth_oauth_client`,
       [clientId ?? null],
@@ -315,14 +312,14 @@ export async function expireOAuthClients(
   try {
     await client.query('begin');
     await setQueryWorkload(client, 'oauth');
-    const lock = await client.query<{ held: boolean }>(
+    const lock = await client.query(
       "select pg_try_advisory_xact_lock(hashtext('notesapp:oauth-client-expiry')::bigint) as held",
     );
     if (lock.rows[0]?.held !== true) {
       await client.query('commit');
       return 0;
     }
-    const claim = await client.query<{ claimed: boolean }>(
+    const claim = await client.query(
       "select notesapp_claim_daily_run('oauth-clients', $1::date) as claimed",
       [at.toISOString().slice(0, 10)],
     );
@@ -330,13 +327,13 @@ export async function expireOAuthClients(
       await client.query('commit');
       return 0;
     }
-    const stale = await client.query<{ client_id: string }>(
+    const stale = await client.query(
       `select client_id from auth_oauth_client
       where coalesce(last_used_at, created_at) < $1::timestamptz - interval '30 days' order by client_id`,
       [at],
     );
     // Read the accounts before the pairs. No new token can pass these locks.
-    const users = await client.query<{ user_id: string; account_id: string }>(
+    const users = await client.query(
       `select distinct t.user_id, notesapp_oauth_account(t.user_id) as account_id
       from (select client_id, user_id from auth_oauth_access_token union select client_id, user_id from auth_oauth_refresh_token
         union select client_id, user_id from auth_oauth_consent) t where client_id = any($1::text[]) order by account_id`,
@@ -354,7 +351,7 @@ export async function expireOAuthClients(
           user.user_id,
         ]);
       // A token that won the account lock can have used this client in the meantime.
-      const current = await client.query<{ stale: boolean }>(
+      const current = await client.query(
         `select coalesce(last_used_at, created_at) < $2::timestamptz - interval '30 days' as stale
         from auth_oauth_client where client_id = $1`,
         [row.client_id, at],
@@ -405,13 +402,10 @@ export async function resolveOAuthToken(
   digest: string,
   resource: string,
 ): Promise<OAuthTokenIdentity | null> {
-  const rows = await pool.query<{
-    account_id: string;
-    auth_user_id: string;
-    standing: string;
-    grant_id: string;
-    scopes: string[];
-  }>('select * from notesapp_oauth_token_identity($1,$2)', [digest, resource]);
+  const rows = await pool.query(
+    'select * from notesapp_oauth_token_identity($1,$2) /* not null: account_id, auth_user_id, standing, grant_id, scopes, scopes[] */',
+    [digest, resource],
+  );
   const row = rows.rows[0];
   if (row === undefined) return null;
   if (row.standing !== 'active' && row.standing !== 'locked')
@@ -430,7 +424,7 @@ export async function oauthReplayCandidate(
   client: pg.PoolClient,
   digest: string,
 ): Promise<(Pair & { expires_at: Date }) | null> {
-  const rows = await client.query<Pair & { expires_at: Date }>(
+  const rows = await client.query(
     `select client_id, user_id, expires_at
     from auth_oauth_refresh_token where token = $1 and revoked is not null
       and rotated_at is not null and expires_at > clock_timestamp()`,
@@ -484,7 +478,7 @@ export async function revokeOAuthToken(
     'delete from auth_oauth_access_token where token=$1 and client_id=$2',
     [digest, authenticatedClient],
   );
-  const refresh = await client.query<{ id: string }>(
+  const refresh = await client.query(
     'update auth_oauth_refresh_token set revoked=clock_timestamp() where token=$1 and client_id=$2 and revoked is null returning id',
     [digest, authenticatedClient],
   );

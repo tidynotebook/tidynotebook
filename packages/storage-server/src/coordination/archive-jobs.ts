@@ -75,7 +75,7 @@ async function renewArchiveReservation(
   id: string,
   ttlMs: number,
 ): Promise<boolean> {
-  const result = await client.query<{ renewed: boolean }>(
+  const result = await client.query(
     'select notesapp_renew_archive_job($1, $2) as renewed',
     [id, Math.max(1, Math.round(ttlMs))],
   );
@@ -104,7 +104,7 @@ export function archiveJobs(
           'unexpected',
           'Tidy Notebook: the disk of an archive job is not a byte count.',
         );
-      const result = await query<{ state: unknown; other_disk_bytes: unknown }>(
+      const result = await query(
         'select state, other_disk_bytes from notesapp_reserve_archive_job($1, $2, $3, $4, $5, $6)',
         [
           id,

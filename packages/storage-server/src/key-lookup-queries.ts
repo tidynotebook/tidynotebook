@@ -128,7 +128,8 @@ export const snapshotRevisionBatch = `with sized as (
    )
    select revision_id, file_id, path, deleted, digest, kind, markdown,
           document, epoch, server_time, batch_count
-     from batch where kind is not null order by ordinality`;
+     from batch where kind is not null order by ordinality
+   /* not null: revision_id, file_id, path, deleted, digest, kind, server_time, batch_count */`;
 
 /** Which change rows a feed reader may see, by the areas it reads. */
 export type SyncFeedVisibility =
@@ -203,4 +204,4 @@ export const changeSummaries = `select c.cursor, c.entity_kind as kind, c.entity
        and ($5::timestamptz is null or c.committed_at >= $5)
        and (($6::boolean and c.entity_kind='file') or ($7::boolean and not c.visible_to_version_one))
      order by c.cursor, c.entity_kind, c.entity_id
-     limit $8`;
+     limit $8 /* not null: cursor, kind, id, at, deleted */`;

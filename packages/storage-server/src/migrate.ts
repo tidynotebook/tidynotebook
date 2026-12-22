@@ -114,8 +114,8 @@ async function setRolePassword(
 ): Promise<void> {
   // DDL cannot take a bind parameter, so PostgreSQL itself quotes the
   // literal and the result is executed as one statement.
-  const built = await client.query<{ statement: string }>(
-    'select format($1, $2::text) as statement',
+  const built = await client.query(
+    'select format($1, $2::text) as statement /* not null: statement */',
     [`alter role ${role} with password %L`, password],
   );
   const statement = built.rows[0]?.statement;
@@ -237,7 +237,7 @@ export async function runMigrations(run: MigrationRun): Promise<void> {
     ] as const) {
       await setRolePassword(client, role, password);
     }
-    const worker = await client.query<{ installed: boolean }>(
+    const worker = await client.query(
       "select to_regprocedure('public.plan_due_schedules()') is not null as installed",
     );
     if (worker.rows[0]?.installed)

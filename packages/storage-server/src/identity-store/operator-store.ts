@@ -52,7 +52,7 @@ export function operatorAccess({
 
     operatorPromote(email: string): Promise<string | null> {
       return asOperator(async (client) => {
-        const rows = await client.query<{ account: string | null }>(
+        const rows = await client.query(
           'select notesapp_operator_promote($1) as account',
           [email],
         );

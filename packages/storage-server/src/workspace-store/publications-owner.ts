@@ -328,10 +328,10 @@ export async function runPublicationCleanup(
   client: pg.PoolClient,
   cutoff: Date,
 ): Promise<PublicationCleanupResult> {
-  const result = await client.query<{
-    expired_links: string;
-    expired_tickets: string;
-  }>('select * from public.notesapp_cleanup_publications($1)', [cutoff]);
+  const result = await client.query(
+    'select * from public.notesapp_cleanup_publications($1)',
+    [cutoff],
+  );
   const row = result.rows[0];
   return {
     expiredLinks: Number(row?.expired_links ?? '0'),

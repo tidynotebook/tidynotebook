@@ -252,19 +252,7 @@ export function historyRepository(
       // Count Markdown and document bytes before sending bodies to Node.
       // Always include the first revision, even if it exceeds the batch
       // target. Join a document only when it belongs to the requested head.
-      const result = await client.query<{
-        revision_id: string;
-        file_id: string;
-        path: string;
-        deleted: boolean;
-        digest: string;
-        kind: string;
-        markdown: string | null;
-        document: Buffer | null;
-        epoch: number | null;
-        server_time: Date;
-        batch_count: string;
-      }>(snapshotRevisionBatch, [
+      const result = await client.query(snapshotRevisionBatch, [
         workspaceId,
         revisionIds,
         snapshotRevisionBatchBytes,
@@ -291,7 +279,7 @@ export function historyRepository(
     ): Promise<boolean> {
       assertUuid(fileId, 'the shared file');
       assertUuid(revisionId, 'the shared revision');
-      const result = await client.query<{ accepted: boolean }>(
+      const result = await client.query(
         `with recursive accepted(id) as (
            select head_revision_id
              from public.files
@@ -354,16 +342,10 @@ export function historyRepository(
         revIds.length === 0
           ? []
           : (
-              await client.query<{
-                revision_id: string;
-                account_id: string | null;
-                display_name: string | null;
-                former_member: boolean;
-                color_slot: number | null;
-              }>('select * from notesapp_revision_contributors($1, $2)', [
-                workspaceId,
-                revIds,
-              ])
+              await client.query(
+                'select * from notesapp_revision_contributors($1, $2) /* not null: revision_id, former_member */',
+                [workspaceId, revIds],
+              )
             ).rows;
       const contributorsByRevision = Map.groupBy(
         contributorRows,

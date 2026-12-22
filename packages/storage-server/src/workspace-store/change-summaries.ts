@@ -9,24 +9,17 @@ import {
   type Result,
 } from '@tidynotebook/core';
 import type { RepositoryContext } from './context.ts';
+import type { QueryRow } from '../query-types.ts';
 import { changeSummaries } from '../key-lookup-queries.ts';
 
-type ChangeRow = {
-  cursor: string;
+type StoredRow = QueryRow<typeof changeSummaries>;
+type ChangeRow = StoredRow & {
   kind: NonNullable<ChangePosition['tail']>['kind'];
-  id: string;
-  at: Date;
-  deleted: boolean;
-  version: string | null;
-  path: string | null;
-  file_kind: 'note' | 'attachment' | null;
-  task_id: string | null;
-  title: string | null;
-  revision: number | null;
-  state: 'open' | 'completed' | null;
-  completion_id: string | null;
-  occurrence_id: string | null;
 };
+
+function isChange(row: StoredRow): row is ChangeRow {
+  return row.kind !== 'membership';
+}
 
 function summarize(row: ChangeRow): ChangeSummary {
   const at = row.at.toISOString();
@@ -49,7 +42,9 @@ function summarize(row: ChangeRow): ChangeSummary {
     ...(row.kind === 'task' ? { deleted: row.deleted } : {}),
     ...(row.title === null ? {} : { title: row.title }),
     ...(row.revision === null ? {} : { revision: row.revision }),
-    ...(row.state === null ? {} : { state: row.state }),
+    ...(row.state === 'open' || row.state === 'completed'
+      ? { state: row.state }
+      : {}),
     ...(row.completion_id === null ? {} : { completionId: row.completion_id }),
     ...(row.occurrence_id === null ? {} : { occurrenceId: row.occurrence_id }),
   };
@@ -59,14 +54,10 @@ export async function readChangeSummaries(
   { client, workspaceId }: RepositoryContext,
   { after, since, areas, limit }: ChangeSummaryQuery,
 ): Promise<Result<ChangeSummaryPage>> {
-  const state = await client.query<{
-    high: string;
-    oldest: string | null;
-    now: Date;
-  }>(
+  const state = await client.query(
     `select last_cursor as high, transaction_timestamp() as now,
       (select min(cursor) from sync_changes where workspace_id=$1) as oldest
-      from workspace_cursors where workspace_id=$1`,
+      from workspace_cursors where workspace_id=$1 /* not null: now */`,
     [workspaceId],
   );
   const bounds = state.rows[0];
@@ -91,7 +82,7 @@ export async function readChangeSummaries(
       return fail('snapshot_required');
   }
 
-  const result = await client.query<ChangeRow>(changeSummaries, [
+  const result = await client.query(changeSummaries, [
     workspaceId,
     after?.cursor ?? null,
     after?.tail?.kind ?? null,
@@ -101,7 +92,8 @@ export async function readChangeSummaries(
     areas.tasks,
     limit + 1,
   ]);
-  const rows = result.rows.slice(0, limit);
+  // The query gives no membership row, because version one reads those rows.
+  const rows = result.rows.slice(0, limit).filter(isChange);
   const last = rows.at(-1);
   const hasMore = result.rows.length > limit;
   return ok({
