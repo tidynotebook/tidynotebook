@@ -18,6 +18,7 @@ import {
   decodeNoteCursor,
   encodeNoteCursor,
   noteCursorSchema,
+  splitPair,
 } from './note-page-cursor.ts';
 import {
   arraySchema,
@@ -298,13 +299,6 @@ const listNotes = readTool(
   (input, call) => cursorPage(input, call, false),
 );
 
-function splitPair(text: string, position: number): boolean {
-  const before = text.charCodeAt(position - 1);
-  const after = text.charCodeAt(position);
-  return (
-    before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff
-  );
-}
 async function readNoteId(
   input: Record<string, unknown>,
   workspaceId: string,
@@ -451,7 +445,7 @@ const readNote = readTool(
   {
     name: 'read_note',
     description:
-      'Read a note in workspaceId by fileId or its stored path. To follow a relative Markdown link, give its destination as path and the source note path as fromPath. Give version for earlier text. Use an exact heading and headingOccurrence to read one repeated section. Pass nextCursor as cursor to continue. Reports a missing note, version or heading.',
+      'Read a note in workspaceId by fileId or its stored path. To follow a relative Markdown link, give its destination as path and the source note path as fromPath. Give version for earlier text. To read one section, give heading as its complete Markdown line, such as ## Plan. Use headingOccurrence for a repeated heading. To continue, give nextCursor as cursor and no other field. Reports a missing note, version or heading.',
     inputSchema: {
       type: 'object',
       oneOf: [
@@ -472,6 +466,7 @@ const readNote = readTool(
   },
   ['getFile', 'getRevision', 'listFiles'],
   (input, call) => readNotePage(input, call),
+  'Give workspaceId and either fileId or path. To continue a note, give cursor and no other field.',
 );
 
 const listBacklinks = readTool(

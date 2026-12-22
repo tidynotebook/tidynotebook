@@ -104,12 +104,6 @@
       "size": 27
     },
     {
-      "rule": "max-lines",
-      "file": "apps/server/src/mcp/read-tools.ts",
-      "match": "File",
-      "size": 803
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/mcp/task-tools.ts",
       "match": "function `taskWriteTool`",

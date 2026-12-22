@@ -65,6 +65,17 @@ export function objectSchema<T extends Record<string, unknown>>(
 export function arraySchema<T extends Record<string, unknown>>(items: T) {
   return { type: 'array', maxItems: maxToolPageSize, items };
 }
+
+/**
+ * Some clients send a number as text when its schema is inside more than one
+ * level of alternatives.
+ */
+export function alternativesOf(
+  schema: Tool['inputSchema'],
+): readonly unknown[] {
+  return Array.isArray(schema.oneOf) ? schema.oneOf : [schema];
+}
+
 export class ToolFailure extends Error {}
 export function record(value: unknown): Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value))
@@ -196,7 +207,7 @@ export function readTool(
     input: Record<string, unknown>,
     call: ContractCall,
   ) => Promise<Record<string, unknown>>,
-  invalidInput?: (input: unknown) => string | undefined,
+  invalidInput?: string | ((input: unknown) => string | undefined),
   scope: 'notes:read' | 'tasks:read' = 'notes:read',
 ): McpTool {
   const validateInput = compileSchema<Record<string, unknown>>(
@@ -226,8 +237,10 @@ export function readTool(
       try {
         if (!validateInput(input))
           throw new ToolFailure(
-            invalidInput?.(input) ??
-              'The tool input is not valid. Check the input and try again.',
+            typeof invalidInput === 'string'
+              ? `The tool input is not valid. ${invalidInput}`
+              : (invalidInput?.(input) ??
+                  'The tool input is not valid. Check the input and try again.'),
           );
         const body = await run(input, context.call);
         if (!validateOutput(body))

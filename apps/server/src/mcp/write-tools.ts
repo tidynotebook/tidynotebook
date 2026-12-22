@@ -372,6 +372,8 @@ const createNote = writeTool(
     }
     return createNoteAt(call, workspaceId, path, source);
   },
+  'notes:write',
+  'Give workspaceId and path with one of text, templateFileId or copyFromFileId, or give workspaceId and daily.',
 );
 async function restoreTarget(
   call: ContractCall,

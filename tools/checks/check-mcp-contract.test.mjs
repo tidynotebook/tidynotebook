@@ -178,3 +178,26 @@ await test('opening result variants preserves their fields and strict input rule
     ['list_workspaces.outputSchema.anyOf[1].end was removed.'],
   );
 });
+
+await test('a group of input alternatives can move to the level above', () => {
+  const [first, second, third] = ['a', 'b', 'c'].map((name) => ({
+    ...inputSchema,
+    properties: { [name]: { type: 'integer' } },
+    required: [name],
+  }));
+  /** @param {unknown[]} oneOf */
+  const withInputs = (oneOf) => ({
+    list_workspaces: { ...tool, inputSchema: { type: 'object', oneOf } },
+  });
+  const grouped = withInputs([
+    { type: 'object', oneOf: [first, second] },
+    third,
+  ]);
+  assert.deepEqual(
+    checkToolContract(grouped, withInputs([first, second, third])),
+    [],
+  );
+  assert.deepEqual(checkToolContract(grouped, withInputs([first, third])), [
+    'list_workspaces.inputSchema changed its schema rules.',
+  ]);
+});
