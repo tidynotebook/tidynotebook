@@ -495,8 +495,8 @@ importers:
         specifier: 2.5.0
         version: 2.5.0
       nodemailer:
-        specifier: 10.6.7
-        version: 10.6.7
+        specifier: 10.6.8
+        version: 10.6.8
       pg:
         specifier: 'catalog:'
         version: 8.23.1
@@ -3774,8 +3774,8 @@ packages:
     cpu: [x64, arm64]
     os: [win32]
 
-  nodemailer@10.6.7:
-    resolution: {integrity: sha512-oM3qCUHeOdWD7Y88IymeI/zl33dbg585hKl49e1inGhb5Z9fSOGSdrXXTCkbw6389t6Dhwf369nyF1z2tGnvLQ==}
+  nodemailer@10.6.8:
+    resolution: {integrity: sha512-Z4WeCSM29G73P3h4ootS2M78AmFIqj5Th4mPT4oiJCZQr+UARQjS41qrqVGvdnt6roD341TXliqT0tuqD1Gg1A==}
     engines: {node: '>=20.0.0'}
 
   ohash@2.0.12:
@@ -7111,7 +7111,7 @@ snapshots:
   napi-windows-process-start-time@0.1.0:
     optional: true
 
-  nodemailer@10.6.7: {}
+  nodemailer@10.6.8: {}
 
   ohash@2.0.12: {}
 
