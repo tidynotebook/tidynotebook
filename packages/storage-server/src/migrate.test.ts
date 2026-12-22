@@ -4,8 +4,9 @@
  * `requiredSchemaVersion` in `migrate.ts`, the entry count in
  * `migrations/meta/_journal.json`, and the number that
  * `notesapp_schema_version()` returns all describe the same set. This unit
- * test binds the constant to the journal count. No test binds it to the SQL
- * function, so change the function with each new migration.
+ * test binds the constant to the journal count, and `access-rules.test.ts`
+ * binds it to the function. `pnpm db:functions` changes the two for a new
+ * migration.
  */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

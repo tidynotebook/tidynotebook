@@ -23,6 +23,7 @@
     "generate": "pnpm --filter @tidynotebook/sdk-codegen run generate",
     "generated:check": "pnpm --filter @tidynotebook/sdk-codegen run generated:check",
     "db:generate": "pnpm --filter @tidynotebook/storage-server run db:generate",
+    "db:functions": "node --conditions=source packages/storage-server/testing/functions.ts",
     "db:migrate": "node --conditions=source packages/storage-server/src/migrate.ts",
     "owner:bootstrap": "node --conditions=source apps/server/src/cli/bootstrap.ts",
     "account:recover": "node --conditions=source apps/server/src/cli/recover-account.ts",
