@@ -62,7 +62,7 @@ export type NoteSaveFactsPorts = {
   readonly source: () => Pick<
     NoteSource,
     'openedSequence' | 'openedDraft' | 'openedUnversioned'
-  >;
+  > & { readonly readOnly: boolean };
   readonly showState: (state: SaveState) => void;
   readonly publish: (report: NoteSaveReport) => void;
   readonly guardReload: (blocked: boolean) => void;
@@ -91,6 +91,8 @@ export function createNoteSaveFacts({
   // Work of the opened document that no version holds. A version freezes the
   // whole document, so the first one of this editor ends it.
   let unversioned = source().openedUnversioned;
+  // A reader can create no version, so nothing of the note waits for one.
+  const versionOwed = (): boolean => unversioned && !source().readOnly;
 
   const unwritten = (): boolean => sequence.current !== writtenSequence;
 
@@ -101,7 +103,7 @@ export function createNoteSaveFacts({
       queueState: snapshot?.queueState ?? null,
       storageError: error,
       hasUncheckpointedDraft:
-        unversioned || (snapshot?.hasUncheckpointedDraft ?? true),
+        versionOwed() || (snapshot?.hasUncheckpointedDraft ?? true),
       acceptedHeadRevisionId: snapshot?.acceptedHeadRevisionId ?? null,
       localHeadRevisionId: snapshot?.localHeadRevisionId ?? null,
     });
@@ -173,7 +175,7 @@ export function createNoteSaveFacts({
         !mounted ||
         recovery !== null ||
         found.deleted ||
-        !(unversioned || (openedDraft && found.hasUncheckpointedDraft)) ||
+        !(versionOwed() || (openedDraft && found.hasUncheckpointedDraft)) ||
         sequence.current !== openedSequence
       )
         return;

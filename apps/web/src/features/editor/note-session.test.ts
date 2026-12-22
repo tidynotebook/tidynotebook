@@ -429,3 +429,30 @@ await test('a key is unsaved until this device holds it', async () => {
   await clock.pass(120);
   assert.notEqual(page.state, 'unsaved');
 });
+
+await test('a reader waits for no version of the work on this device', async () => {
+  const { session, versions, page } = openNote({
+    input: { openedUnversioned: true, readOnly: true },
+  });
+  session.reads.mount();
+  await settle();
+  assert.equal(versions.length, 0);
+  assert.equal(page.state, 'saved-server');
+});
+
+await test('a page that ends writes nothing for a note whose data is gone', async () => {
+  for (const kind of ['purge', 'reset'] as const) {
+    const { session, type, tell, log } = openNote();
+    session.reads.mount();
+    await settle();
+    type('Text a');
+    await tell(kind);
+    session.leavePage();
+    assert.equal(log.includes('keep'), false, kind);
+    assert.equal(log.includes('append'), false, kind);
+  }
+  const { session, type, log } = openNote();
+  type('Text a');
+  session.leavePage();
+  assert.equal(log[0], 'keep');
+});

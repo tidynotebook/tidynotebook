@@ -383,11 +383,12 @@ export type LocalCachedNote = {
    */
   readonly document: NoteDocument | null;
   /**
-   * Whether `text` holds work of the document that no version holds.
+   * Whether the document holds work of this device that no version holds.
    *
    * The editor writes each key to the document before any draft, so a page
    * that ends directly after a key leaves work that no draft names. The next
-   * open must create a version of it with no new key.
+   * open must create a version of it with no new key. Work of another device
+   * and a text that differs from the head are not such work.
    */
   readonly unversioned: boolean;
 };
@@ -1264,9 +1265,11 @@ export type LocalStore = {
    *
    * A page that ends gets no answer from its database, so a write that reads
    * first never commits. This one asks for the write and its commit before it
-   * returns, and the browser then completes it without the page. It can check
-   * nothing: the caller must know that this device holds the document of the
-   * note. The work may repeat work of an append that did not settle.
+   * returns, and the browser then completes it without the page. The caller
+   * must know that this device holds the document of the note. When that is no
+   * longer so, the store removes the work after the write: at once and with a
+   * `stale` refusal while the page runs, else at the next open. The work may
+   * repeat work of an append that did not settle.
    */
   keepNoteWork(
     accountId: string,

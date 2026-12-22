@@ -155,7 +155,10 @@ export function createNoteStoreReads({
       (change.fileId !== null && change.fileId !== current.fileId)
     )
       return;
-    if (change.accessReset !== undefined) work.freeze();
+    if (change.accessReset !== undefined || change.kind === 'purge')
+      work.freeze();
+    // The document left this device, so no write may build on it.
+    else if (change.kind === 'reset') work.storeLacksWork();
     if (change.kind === 'purge') note.deleted = true;
     const wanted = readAfterChange(change, current.workingCopyId);
     if (wanted !== 'none') ask(wanted === 'join');

@@ -20,6 +20,7 @@ import {
   readStoredDocumentRow,
   refuseOtherGeneration,
   writeDocumentRow,
+  writeVersionedRow,
   type DocumentKey,
 } from './documents.ts';
 import {
@@ -119,13 +120,15 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
   /**
    * Merges one piece of work of generation `epoch` into the stored document
    * of a note, inside the transaction of the caller. The pending updates of
-   * the note join the written row.
+   * the note join the written row. `unversioned` is true for keys of an editor
+   * of this device, and not for live work of another one.
    */
   const mergeWork = async (
     key: DocumentKey,
     epoch: number,
     update: Uint8Array,
     row: DocumentRow | null,
+    unversioned = row?.unversioned,
   ): Promise<NoteDocument> => {
     refuseOtherGeneration(row, epoch);
     if (row === null) {
@@ -163,6 +166,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
       // The work of this device is not accepted work, so the state the
       // server holds does not move (record 0085).
       appliedVector: row?.appliedVector ?? documentStateVector(before),
+      unversioned,
     });
     return { bytes: written.bytes, epoch: written.epoch };
   };
@@ -359,7 +363,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
                   noteExists,
                 );
           if (folded === null) return 'moved';
-          if (folded.row !== null) await writeDocumentRow(tables, folded.row);
+          await writeVersionedRow(tables, folded.row);
 
           // A parked save holds no revision on the server, so the save names
           // the nearest revision of its chain that is not parked, and carries
@@ -567,19 +571,15 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             // whole document, which also checks that the server does not
             // hold the note (record 0084).
             if (row === null) {
-              await mergeWork(key, epoch, update, row);
+              await mergeWork(key, epoch, update, row, true);
               return;
             }
             // Work that builds on another generation would name items that
             // the stored document lacks, and every read of the note would
             // meet it (record 0181).
             refuseOtherGeneration(row, epoch);
-            await tables.documentUpdates.put({
-              ...key,
-              updateId: newId(),
-              epoch,
-              bytes: update,
-            });
+            const waiting = { ...key, updateId: newId(), epoch, bytes: update };
+            await tables.documentUpdates.put(waiting);
             const pending = await pendingDocumentUpdates(tables, key);
             if (pendingUpdatesPassBound(pending))
               await writeDocumentRow(tables, row);

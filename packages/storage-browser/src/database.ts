@@ -194,6 +194,13 @@ export type DocumentRow = {
    * knows nothing more.
    */
   readonly acknowledgedVector?: Uint8Array | null;
+  /**
+   * Whether `bytes` holds work of an editor of this device that was folded in
+   * with no version. The updates that still wait say the same of themselves.
+   * Accepted work and live work of another device never set it, so it does
+   * not say that the document differs from the head. A version clears it.
+   */
+  readonly unversioned?: boolean | undefined;
 };
 
 /**

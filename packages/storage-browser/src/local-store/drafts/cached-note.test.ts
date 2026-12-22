@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { contentDigest } from '@tidynotebook/core';
 import {
+  applyDocumentUpdate,
   documentStateVector,
   encodeDocumentDelta,
+  readDocumentText,
   replaceDocumentText,
   startDocument,
 } from '@tidynotebook/note-document';
@@ -14,44 +16,55 @@ import { openLocalStore } from '../index.ts';
 const note = ['me', 'area', 'note'] as const;
 const version = { kind: 'document', epoch: 1 } as const;
 
-/** A note that the server holds as `Text`, with an editor that changes it. */
-async function openNote(t: TestContext) {
-  const store = await openLocalStore('https://notes.example.test', {
-    indexedDB: new IDBFactory(),
-    IDBKeyRange,
-  });
+/** Changes the text of a document and answers the result and the work. */
+function changed(document: Uint8Array, text: string) {
+  const next = replaceDocumentText(document, text);
+  assert.ok(next.ok);
+  return {
+    document: next.value.document,
+    work: encodeDocumentDelta(
+      next.value.document,
+      documentStateVector(document),
+    ),
+  };
+}
+
+/** A note that the server holds as `text`, with an editor that changes it. */
+async function openNote(t: TestContext, text = 'Text', head = text) {
+  const indexedDB = new IDBFactory();
+  const open = () =>
+    openLocalStore('https://notes.example.test', { indexedDB, IDBKeyRange });
+  const store = await open();
   t.after(() => store.close());
-  let document = startDocument('Text');
+  const served = startDocument(text);
+  let document = served;
   await store.cacheServerNote('me', 'area', {
     fileId: 'note',
     path: 'Plan.md',
     kind: 'note',
     revisionId: 'head',
-    digest: await contentDigest('Text'),
-    text: 'Text',
-    document,
+    digest: await contentDigest(head),
+    text: head,
+    document: served,
     epoch: 1,
   });
   return {
+    open,
     store,
+    served,
     /** Changes the text of the editor and answers the work of the change. */
-    change: (text: string): Uint8Array => {
-      const changed = replaceDocumentText(document, text);
-      assert.ok(changed.ok);
-      const work = encodeDocumentDelta(
-        changed.value.document,
-        documentStateVector(document),
-      );
-      document = changed.value.document;
-      return work;
+    change: (to: string): Uint8Array => {
+      const next = changed(document, to);
+      document = next.document;
+      return next.work;
     },
-    draft: (text: string, sequence: number): Draft => ({
+    draft: (draftText: string, sequence: number): Draft => ({
       accountId: 'me',
       workspaceId: 'area',
       workingCopyId: 'copy',
       fileId: 'note',
       baseRevisionId: 'head',
-      text,
+      text: draftText,
       path: 'Plan.md',
       deleted: false,
       sequence,
@@ -59,6 +72,35 @@ async function openNote(t: TestContext) {
     read: async () => {
       const cached = await store.readCachedNote(...note);
       return [cached?.text, cached?.unversioned];
+    },
+    /** Brings a revision of another device through the feed. */
+    feed: async (to: string, work: Uint8Array | null, cursor: string) => {
+      const from = await store.readCursor('me', 'area');
+      const applied = await store.applyRemoteChanges(
+        'me',
+        'area',
+        [
+          {
+            file: {
+              fileId: 'note',
+              path: 'Plan.md',
+              fileKind: 'note',
+              deleted: false,
+              revisionId: `head-${cursor}`,
+              digest: await contentDigest(to),
+              text: to,
+              document:
+                work === null
+                  ? null
+                  : { kind: 'update', bytes: work, epoch: 1 },
+            },
+            purgedFileId: null,
+          },
+        ],
+        cursor,
+        from,
+      );
+      assert.ok(applied);
     },
   };
 }
@@ -70,7 +112,7 @@ await test('work with no draft opens as work that no version holds', async (t) =
   assert.deepEqual(await read(), ['Text a', true]);
   await store.checkpoint(draft('Text a', 1), null, version);
   assert.deepEqual(await read(), ['Text a', false]);
-  // A state vector does not count a deletion, so the text decides.
+  // A state vector does not count a deletion, so it cannot give the answer.
   await store.appendNoteWork(...note, 1, change('Text'), 'copy');
   assert.deepEqual(await read(), ['Text', true]);
 });
@@ -81,4 +123,70 @@ await test('a version with no vector keeps the keys that follow it', async (t) =
   await store.checkpoint(draft('Text ab', 2), null, version);
   await store.appendNoteWork(...note, 1, change('Text ab'), 'copy');
   assert.deepEqual(await read(), ['Text ab', true]);
+});
+
+await test('a head that is newer than the document is no work of this device', async (t) => {
+  const { store, change, draft, feed, read, served } = await openNote(t);
+  await feed('Text of another device', null, '1');
+  assert.deepEqual(await read(), ['Text', false]);
+  // A key of this device goes up as that key alone, so the text of the other
+  // device stays when the server joins it.
+  await store.keepNoteWork(...note, 1, [change('Text a')], 'copy');
+  assert.deepEqual(await read(), ['Text a', true]);
+  const entry = await store.checkpoint(draft('Text a', 1), null, version);
+  const content = entry?.input.revisions[0]?.content;
+  assert.ok(content?.kind === 'markdown');
+  assert.ok(content.document.work.kind === 'update');
+  const other = changed(served, 'Text of another device').document;
+  const joined = applyDocumentUpdate(other, content.document.work.update);
+  assert.ok(joined.ok);
+  assert.match(joined.value.text, /of another device/);
+});
+
+await test('a head in another form than its document is no work', async (t) => {
+  const forms = ['One\r\nTwo\r\n', '\uFEFFOne\nTwo\n', 'One\rTwo'];
+  for (const head of forms) {
+    const { read } = await openNote(t, 'One\nTwo\n', head);
+    assert.deepEqual(await read(), ['One\nTwo\n', false]);
+  }
+});
+
+await test('work of another device never counts, and keeps the work of this one', async (t) => {
+  const { store, change, served, feed, read } = await openNote(t);
+  const live = changed(served, 'Live Text');
+  await store.mergeNoteWork(...note, 1, live.work);
+  assert.deepEqual(await read(), ['Live Text', false]);
+  await store.appendNoteWork(...note, 1, change('Tex'), 'copy');
+  await store.mergeNoteWork(
+    ...note,
+    1,
+    changed(live.document, 'Live Text!').work,
+  );
+  assert.deepEqual(await read(), ['Live Tex!', true]);
+  await feed('Live Text', live.work, '1');
+  assert.deepEqual(await read(), ['Live Tex!', true]);
+});
+
+await test('a page that ends leaves no row for a note that is gone', async (t) => {
+  const { open, store, change, read, served } = await openNote(t);
+  const work = [change('Text a')];
+  await assert.rejects(store.keepNoteWork(...note, 2, work, 'copy'), {
+    kind: 'stale',
+  });
+  assert.deepEqual(await read(), ['Text', false]);
+  await store.clearPrivateData('me');
+  await assert.rejects(store.keepNoteWork(...note, 1, work, 'copy'), {
+    kind: 'stale',
+  });
+  assert.equal(await store.readNoteDocument(...note), null);
+
+  // The page ended before its own check, so the next open removes the row.
+  const ended = store.keepNoteWork(...note, 1, work, 'copy');
+  void ended.catch(() => {});
+  await store.close();
+  const next = await open();
+  t.after(() => next.close());
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(await next.readNoteDocument(...note), null);
+  assert.deepEqual(readDocumentText(served), 'Text');
 });

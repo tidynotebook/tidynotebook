@@ -96,7 +96,7 @@ export type NoteWork = {
    * of this editor, so the next version writes the whole document.
    */
   readonly readStored: (stored: Uint8Array, mark: Uint8Array | null) => void;
-  /** States that the store holds none of this work: a new generation. */
+  /** States that the store holds none of this work, as after a reset. */
   readonly storeLacksWork: () => void;
   /** Cancels the frame that waits. The work stays for a later flush. */
   readonly stop: () => void;

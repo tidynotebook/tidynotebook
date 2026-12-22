@@ -1,8 +1,9 @@
 /**
  * The save state of one note.
  *
- * `resolveSaveState` reads the facts of one file only. The note saves itself, so no control shows this state. The note screen states it on its
- * root for automation, and the frame reads only `NoteSaveReport`.
+ * `resolveSaveState` reads the facts of one file only. The note saves itself,
+ * so no control shows this state. The note screen states it on its root for
+ * automation, and the frame reads only `NoteSaveReport`.
  */
 import type { LocalStorageErrorKind, QueueState } from '@tidynotebook/sync';
 import { localWriteFailed } from './local-write.ts';
