@@ -324,7 +324,7 @@ await test('a main commit gets an attested image outside the release package', a
   assert.deepEqual(workflow.permissions, { contents: 'read' });
   const publish = record(record(workflow.jobs).publish);
   assert.ok(Array.isArray(publish.steps));
-  const [, image, attest] = publish.steps.map(record);
+  const [, image, attest, , retry] = publish.steps.map(record);
   const { image: releases } = await import('../release/core-image.mjs');
   assert.deepEqual(image?.with, {
     arch: 'amd64',
@@ -335,6 +335,10 @@ await test('a main commit gets an attested image outside the release package', a
     'subject-name': `${releases}-main`,
     'subject-digest': '${{ steps.image.outputs.digest }}',
   });
+  assert.deepEqual(
+    [retry?.uses, retry?.with, retry?.['continue-on-error']],
+    [attest?.uses, attest?.with, undefined],
+  );
 });
 
 await test('a published release gets the Compose file of its tag', async () => {
