@@ -20,6 +20,7 @@ import {
   type Input,
   type PartialParse,
 } from '@lezer/common';
+import { autolinkMarkdownExtension } from './autolink-syntax.ts';
 import { footnoteMarkdownExtension } from './footnote-syntax.ts';
 import { mathMarkdownExtension } from './math-syntax.ts';
 import { wikiLinkMarkdownExtension } from './wiki-link-syntax.ts';
@@ -74,6 +75,7 @@ export function markdownWithFences(
   const content = markdown({
     extensions: [
       GFM,
+      autolinkMarkdownExtension,
       mathMarkdownExtension,
       footnoteMarkdownExtension,
       wikiLinkMarkdownExtension,

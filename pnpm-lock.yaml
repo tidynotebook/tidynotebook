@@ -282,11 +282,10 @@ pnpmfileChecksum: sha256-KarLbHm6f+ihhzMBRqmJPrNZYACsxczjp/SyZrYpCIc=
 
 patchedDependencies:
   '@better-auth/oauth-provider@1.7.31': cc4d07c0999177f1ef0b8bd4e61ff8d968e0b021d8a4e149db1328fb8a64eade
-  '@lezer/markdown@1.8.3': 98c51c7d497133a10f8a279bc3fb03b7d015b4316a9c82f0bc8dfd92022b34ff
   better-auth@1.7.31: 3d12f527b4e1679ad36378922451ea53c4de8c9289c86f2ff5d14bc805560276
   mermaid@12.4.1: 513693d6f689c6d89194faf7fb1d401a38276711747cf63cdfc073b96ec92276
   micromark@4.0.3: 6d5c0b5926a0654dd9f759d28c3e3deaf68f44132b970d5561c22385e2566d3c
-  y-codemirror.next@0.3.6: 54dd3a2c7ebb5ffded5a657247dc66c020c864fdca26fa873f27734bab53b540
+  y-codemirror.next@0.3.6: 4b0ad3230282132be0a9578e5642d7aa57119418f40ec78eed5baa4d1d55c16b
 
 importers:
 
@@ -668,7 +667,7 @@ importers:
         version: 1.2.5
       '@lezer/markdown':
         specifier: 1.8.3
-        version: 1.8.3(patch_hash=98c51c7d497133a10f8a279bc3fb03b7d015b4316a9c82f0bc8dfd92022b34ff)
+        version: 1.8.3
       '@tidynotebook/markdown':
         specifier: workspace:*
         version: link:../markdown
@@ -683,7 +682,7 @@ importers:
         version: 9.0.0
       y-codemirror.next:
         specifier: 0.3.6
-        version: 0.3.6(patch_hash=54dd3a2c7ebb5ffded5a657247dc66c020c864fdca26fa873f27734bab53b540)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(yjs@13.6.33)
+        version: 0.3.6(patch_hash=4b0ad3230282132be0a9578e5642d7aa57119418f40ec78eed5baa4d1d55c16b)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(yjs@13.6.33)
       yjs:
         specifier: 'catalog:'
         version: 13.6.33
@@ -4702,7 +4701,7 @@ snapshots:
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.44.3
       '@lezer/common': 1.5.7
-      '@lezer/markdown': 1.8.3(patch_hash=98c51c7d497133a10f8a279bc3fb03b7d015b4316a9c82f0bc8dfd92022b34ff)
+      '@lezer/markdown': 1.8.3
 
   '@codemirror/lang-php@6.0.2':
     dependencies:
@@ -5245,7 +5244,7 @@ snapshots:
     dependencies:
       '@lezer/common': 1.5.7
 
-  '@lezer/markdown@1.8.3(patch_hash=98c51c7d497133a10f8a279bc3fb03b7d015b4316a9c82f0bc8dfd92022b34ff)':
+  '@lezer/markdown@1.8.3':
     dependencies:
       '@lezer/common': 1.5.7
       '@lezer/highlight': 1.2.5
@@ -7741,7 +7740,7 @@ snapshots:
 
   xtend@4.0.2: {}
 
-  y-codemirror.next@0.3.6(patch_hash=54dd3a2c7ebb5ffded5a657247dc66c020c864fdca26fa873f27734bab53b540)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(yjs@13.6.33):
+  y-codemirror.next@0.3.6(patch_hash=4b0ad3230282132be0a9578e5642d7aa57119418f40ec78eed5baa4d1d55c16b)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(yjs@13.6.33):
     dependencies:
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.44.3
