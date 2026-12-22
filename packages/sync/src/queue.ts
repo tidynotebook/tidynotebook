@@ -255,6 +255,16 @@ export const maxAttempts = 4;
 export const requestIdleTimeoutMs = 120_000;
 
 /**
+ * How long the first try of a read may wait for any answer, in milliseconds.
+ *
+ * A connection between the proxies in front of a server can stall. The
+ * request then never reaches the server, while a new request answers at once.
+ * Only the first try has this bound, so a slow network still gets the whole
+ * idle bound on the next one. A save keeps the idle bound on every try.
+ */
+export const stalledReadTimeoutMs = 5_000;
+
+/**
  * The longest wait for the next response data after a return to the page.
  *
  * A phone can end the connection of a suspended page without an error, and
@@ -295,6 +305,7 @@ export function isRetryableStatus(status: number): boolean {
 async function requestWithinBound<T>(
   ctx: SyncContext,
   run: (signal: AbortSignal) => Promise<ServiceOutcome<T>>,
+  firstAnswerMs: number,
 ): Promise<ServiceOutcome<T>> {
   const { signal } = ctx;
   signal.throwIfAborted();
@@ -309,7 +320,7 @@ async function requestWithinBound<T>(
     );
   };
   let active = true;
-  let timer = setTimeout(timeout, requestIdleTimeoutMs);
+  let timer = setTimeout(timeout, firstAnswerMs);
   const waitFor = (ms: number): void => {
     if (!active) return;
     clearTimeout(timer);
@@ -343,6 +354,14 @@ async function requestWithinBound<T>(
   }
 }
 
+/** Runs one read, whose first try gives up early on a stalled connection. */
+export function readWithRetry<T>(
+  ctx: SyncContext,
+  run: (signal: AbortSignal) => Promise<ServiceOutcome<T>>,
+): Promise<ServiceOutcome<T> | null> {
+  return sendWithRetry(ctx, run, stalledReadTimeoutMs);
+}
+
 /**
  * Runs one service call with bounded backoff for transport failures.
  *
@@ -354,11 +373,16 @@ async function requestWithinBound<T>(
 export async function sendWithRetry<T>(
   ctx: SyncContext,
   run: (signal: AbortSignal) => Promise<ServiceOutcome<T>>,
+  firstAnswerMs: number = requestIdleTimeoutMs,
 ): Promise<ServiceOutcome<T> | null> {
   for (let attempt = 0; ; attempt += 1) {
     let outcome: ServiceOutcome<T>;
     try {
-      outcome = await requestWithinBound(ctx, run);
+      outcome = await requestWithinBound(
+        ctx,
+        run,
+        attempt === 0 ? firstAnswerMs : requestIdleTimeoutMs,
+      );
     } catch (error: unknown) {
       if (ctx.signal.aborted) throw error;
       if (attempt + 1 >= maxAttempts) return null;

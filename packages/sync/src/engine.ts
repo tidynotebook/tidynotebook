@@ -58,7 +58,7 @@ import { isLocalStorageError } from './local-port.ts';
 import {
   SyncFailedError,
   pushQueue,
-  sendWithRetry,
+  readWithRetry,
   transportFailedCode,
   type PushOutcome,
   type QueueNetwork,
@@ -324,7 +324,7 @@ export function createSyncEngine(
   async function verifyOnce(signal: AbortSignal): Promise<SessionCheck> {
     let outcome: ServiceOutcome<{ readonly accountId: string }> | null;
     try {
-      outcome = await sendWithRetry(
+      outcome = await readWithRetry(
         {
           signal,
           sleep,
@@ -378,7 +378,7 @@ export function createSyncEngine(
   async function readProtocolFit(
     ctx: SyncContext,
   ): Promise<{ fit: ProtocolFit; snapshotRevisionBatches: boolean } | null> {
-    const outcome = await sendWithRetry(ctx, (signal) =>
+    const outcome = await readWithRetry(ctx, (signal) =>
       operations.syncProtocol(signal),
     );
     if (outcome === null) return null;

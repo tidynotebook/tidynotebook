@@ -4,6 +4,7 @@ import type { QueueEntry } from './local-port.ts';
 import {
   isRetryableStatus,
   recoveredNotePath,
+  readWithRetry,
   sendWithRetry,
   takeBatchable,
   type SyncContext,
@@ -313,6 +314,36 @@ await test('a download that stops receiving data retries after the last chunk', 
     assert.equal(signals.length, 2);
     assert.equal(signals[0]?.aborted, true);
     assert.deepEqual(await result, { ok: true, value: 'complete' });
+  } finally {
+    controller.abort();
+    await result.catch(() => {});
+  }
+});
+
+await test('a read that meets a stalled connection asks again soon, and only once', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const controller = new AbortController();
+  const signals: AbortSignal[] = [];
+  let answer = (): void => {};
+  const result = readWithRetry<string>(
+    retryContext(controller.signal),
+    (signal) => {
+      signals.push(signal);
+      return new Promise((resolve) => {
+        answer = () => resolve({ ok: true, value: 'snapshot' });
+      });
+    },
+  );
+  try {
+    t.mock.timers.tick(5_000);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(signals.length, 2);
+    assert.equal(signals[0]?.aborted, true);
+    t.mock.timers.tick(119_999);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(signals.length, 2, 'a slow network gets the whole bound');
+    answer();
+    assert.deepEqual(await result, { ok: true, value: 'snapshot' });
   } finally {
     controller.abort();
     await result.catch(() => {});
