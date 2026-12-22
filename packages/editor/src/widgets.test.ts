@@ -75,6 +75,18 @@ await test('an external picture loads by itself and needs no resolver', () => {
   }
 });
 
+await test('a picture loads its target and never an address in its label', () => {
+  const target = 'https://b.example/x.png';
+  for (const doc of [
+    `![https://a.example/y.png](${target})\n`,
+    `![https://a.example/y.png](<${target}>)\n`,
+    `![https://a.example/y.png][ref]\n\n[ref]: <${target}>\n`,
+  ]) {
+    const [region] = findRichRegions(stateOf(doc, 0));
+    assert.equal(region?.destination, target, doc);
+  }
+});
+
 await test('a picture with a refused destination is no region at all', () => {
   // A blocked scheme never becomes a picture, so the source stays on screen
   // exactly as the author wrote it.

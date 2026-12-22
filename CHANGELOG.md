@@ -12,6 +12,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - A task list request of the API or the MCP server with the sort `added-asc` or `added-desc` now gives the tasks by the date they were added. Before, each such request failed. ([PR 1101](https://github.com/tidynotebook/tidynotebook/pull/1101))
 - A published note now shows emphasis such as `**a*_` in the same way as the editor. Before, the page showed the marks as text. ([PR 1130](https://github.com/tidynotebook/tidynotebook/pull/1130))
 - A footnote of a published note now links back to each reference, also to a reference inside another footnote. ([PR 1130](https://github.com/tidynotebook/tidynotebook/pull/1130))
+- The editor now shows a web address that is the label of a link, such as `[https://example.com](https://example.com/page)`. Before, the link showed no text. A click on such a link always opens its target, a heading keeps its addresses in the outline, and an image with an address in its label loads its own picture. ([PR 1134](https://github.com/tidynotebook/tidynotebook/pull/1134))
 
 ### Operator changes
 

@@ -36,6 +36,7 @@
  * on the screen for editing and for a copy.
  */
 import { imageReferenceAt, trackImageReference } from './image-removal.ts';
+import { linkTarget, targetText } from './link-target.ts';
 import { syntaxTree } from '@codemirror/language';
 import {
   Prec,
@@ -299,8 +300,7 @@ function linkDefinitions(state: EditorState): {
         doc.sliceString(label.from + 1, Math.max(label.from + 1, label.to - 1)),
       );
       // The first definition of a label wins, as CommonMark states.
-      if (!definitions.has(key))
-        definitions.set(key, doc.sliceString(url.from, url.to));
+      if (!definitions.has(key)) definitions.set(key, targetText(doc, url));
       return false;
     },
   });
@@ -514,14 +514,14 @@ function imageRegion(
   const slice = (from: number, to: number): string => doc.sliceString(from, to);
   const text = slice(node.from, node.to);
   const alt = imageAlt(text);
-  const url = node.getChild('URL');
+  const target = linkTarget(node);
   // A reference image names its destination elsewhere in the note. The full
   // form carries the label, and the collapsed and shortcut forms use the alt
   // text as the label, which is what CommonMark states.
   const label = node.getChild('LinkLabel');
   const destination =
-    url !== null
-      ? slice(url.from, url.to)
+    target !== null
+      ? targetText(doc, target)
       : (definitions.get(
           referenceKey(
             label === null
