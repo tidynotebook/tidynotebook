@@ -9,6 +9,7 @@ import { useOpenPortal } from '../features/accounts/open-portal.ts';
 import { today } from '../features/daily-notes/account-day.ts';
 import { useDailyNotes } from '../features/daily-notes/daily-notes-context.ts';
 import { useCreateNote } from '../features/notes/new-note.tsx';
+import { useCloseTask } from '../features/tasks/use-close-task.ts';
 import { knownFolderPaths } from '../lib/folder-selection.ts';
 import { createModuleLoad } from '../lib/module-load.ts';
 import { track, viewChanged, viewOfPath } from '../lib/product-analytics.ts';
@@ -116,6 +117,7 @@ export function useShellFrame(workspaceId: string) {
     pathname,
     list: params.list,
     taskId: params.taskId,
+    closeTask: useCloseTask(workspaceId, params.list ?? ''),
   });
   const sidebar = useSidebar(geometry, side);
 
