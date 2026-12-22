@@ -26,7 +26,7 @@ import { privateTables } from './recovery/private-tables.ts';
 import { forgetReviews } from './reviews.ts';
 import { writeRecovery, type LocalStoreContext } from './shared.ts';
 
-type RecoverySlice = Pick<
+export type RecoverySlice = Pick<
   LocalStore,
   | 'recover'
   | 'addRecovery'

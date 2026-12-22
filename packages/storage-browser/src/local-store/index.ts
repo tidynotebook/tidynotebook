@@ -35,6 +35,7 @@ import { ensureSchema } from '../migrations.ts';
 import { localChangeOf } from './channel.ts';
 import { createFilesSlice } from './files.ts';
 import { createLegacySlice } from './legacy.ts';
+import { createOnDemandSlices, loadFirstSyncCode } from './on-demand.ts';
 import { createKeepNoteWork } from './page-exit.ts';
 import { createPreferencesSlice } from './preferences.ts';
 import { createTaskQueue } from './tasks.ts';
@@ -81,9 +82,7 @@ export async function openLocalStore(
 ): Promise<LocalStore> {
   if (serverOrigin === '')
     throw new LocalStorageError('unavailable', 'the server origin is empty');
-  // The first sync needs this code, so it loads while the database opens. A
-  // failed load is not an error here, because each call loads it again.
-  Promise.all([import('./queue.ts'), import('./snapshot.ts')]).catch(() => {});
+  loadFirstSyncCode();
   const clock = options.now ?? Date.now;
   const newId = options.id ?? ((): string => generateUUID());
   const nowIso = (): string => new Date(clock()).toISOString();
@@ -208,17 +207,6 @@ export async function openLocalStore(
     publish,
   };
 
-  const drafts = async () =>
-    (await import('./drafts.ts')).createDraftsSlice(ctx);
-  const versions = async () =>
-    (await import('./versions.ts')).createVersionsSlice(ctx);
-  const fileActions = async () =>
-    (await import('./file-actions.ts')).createFileActionsSlice(ctx);
-  const queue = async () => (await import('./queue.ts')).createQueueSlice(ctx);
-  const recovery = async () =>
-    (await import('./recovery.ts')).createRecoverySlice(ctx);
-  const snapshot = async () =>
-    (await import('./snapshot.ts')).createSnapshotSlice(ctx);
   const store: LocalStore = {
     serverOrigin,
     deviceId,
@@ -232,125 +220,12 @@ export async function openLocalStore(
       };
     },
 
-    async saveDraft(...args) {
-      return (await drafts()).saveDraft(...args);
-    },
-    async readDraft(...args) {
-      return (await drafts()).readDraft(...args);
-    },
-    async readCachedNote(...args) {
-      return (await drafts()).readCachedNote(...args);
-    },
-    async rebaseDraft(...args) {
-      return (await drafts()).rebaseDraft(...args);
-    },
-    async dropDraft(...args) {
-      return (await drafts()).dropDraft(...args);
-    },
-    async checkpoint(...args) {
-      return (await versions()).checkpoint(...args);
-    },
-    async listCheckpoints(...args) {
-      return (await versions()).listCheckpoints(...args);
-    },
-    async readRevisionText(...args) {
-      return (await versions()).readRevisionText(...args);
-    },
-    async readNoteDocument(...args) {
-      return (await versions()).readNoteDocument(...args);
-    },
-    async mergeNoteWork(...args) {
-      return (await versions()).mergeNoteWork(...args);
-    },
-    async appendNoteWork(...args) {
-      return (await versions()).appendNoteWork(...args);
-    },
+    ...createOnDemandSlices(ctx),
     keepNoteWork: createKeepNoteWork(ctx, abortAll),
-    async moveFiles(...args) {
-      return (await fileActions()).moveFiles(...args);
-    },
-    async trashFiles(...args) {
-      return (await fileActions()).trashFiles(...args);
-    },
-    async pending(...args) {
-      return (await queue()).pending(...args);
-    },
-    async queuedWorkspaces(...args) {
-      return (await queue()).queuedWorkspaces(...args);
-    },
-    async markSending(...args) {
-      return (await queue()).markSending(...args);
-    },
-    async markConflict(...args) {
-      return (await queue()).markConflict(...args);
-    },
-    async discardQueueEntry(...args) {
-      return (await queue()).discardQueueEntry(...args);
-    },
-    async parkedWorkHeld(...args) {
-      return (await queue()).parkedWorkHeld(...args);
-    },
-    async reparentQueueEntry(...args) {
-      return (await queue()).reparentQueueEntry(...args);
-    },
-    async acknowledge(...args) {
-      return (await queue()).acknowledge(...args);
-    },
-    async listLocalConflicts(...args) {
-      return (await queue()).listLocalConflicts(...args);
-    },
     tasks: createTaskQueue(ctx),
-    async recover(...args) {
-      return (await recovery()).recover(...args);
-    },
-    async addRecovery(...args) {
-      return (await recovery()).addRecovery(...args);
-    },
-    async removeRecovery(...args) {
-      return (await recovery()).removeRecovery(...args);
-    },
-    async clearPrivateData(...args) {
-      return (await recovery()).clearPrivateData(...args);
-    },
-    async clearIdleAccounts(...args) {
-      return (await recovery()).clearIdleAccounts(...args);
-    },
-    async workspaceAccessCopies(...args) {
-      return (await recovery()).workspaceAccessCopies(...args);
-    },
-    async clearWorkspaceAccess(...args) {
-      return (await recovery()).clearWorkspaceAccess(...args);
-    },
     ...createReviewsSlice(ctx),
     ...createPreferencesSlice(ctx),
     ...createFilesSlice(ctx),
-    async stageSnapshot(...args) {
-      return (await snapshot()).stageSnapshot(...args);
-    },
-    async storeSnapshotRevision(...args) {
-      return (await snapshot()).storeSnapshotRevision(...args);
-    },
-    async storeSnapshotRevisions(...args) {
-      return (await snapshot()).storeSnapshotRevisions(...args);
-    },
-    async activateSnapshot(...args) {
-      return (await snapshot()).activateSnapshot(...args);
-    },
-    async readCursor(...args) {
-      return (await snapshot()).readCursor(...args);
-    },
-    async applyRemoteChanges(...args) {
-      return (await snapshot()).applyRemoteChanges(...args);
-    },
-    async readCurrentAt(...args) {
-      return (await snapshot()).readCurrentAt(...args);
-    },
-    async forgetPurgedFiles(...args) {
-      return (await snapshot()).forgetPurgedFiles(...args);
-    },
-    async cacheServerNote(...args) {
-      return (await snapshot()).cacheServerNote(...args);
-    },
     ...createLegacySlice(ctx),
 
     close(): Promise<void> {
