@@ -40,7 +40,7 @@ export function useRowActions({
       const body = copyTaskInput(task, commands.ids());
       await commands.create(task.workspaceId, body);
       if (opener instanceof HTMLElement) selection.opener.current = opener;
-      selection.showCopy(task.workspaceId, body.id);
+      await selection.showCreated(task.workspaceId, body.id);
     } catch {
       fail('The copy could not be saved on this device.');
     }

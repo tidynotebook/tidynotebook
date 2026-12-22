@@ -590,6 +590,29 @@ await test('pending same-tab replacements share the two existing process slots',
   assert.equal(target.streamCount(), 2);
 });
 
+await test('a new page of a tab takes the place of a page that never opened', async (t) => {
+  const { gateway: target, stores } = gateway({ streamsPerProcess: 1 });
+  t.after(() => target.close());
+  const binding = { accountId: account, sessionId: 's', tabId: 'a' };
+  const left = await target.admit(binding);
+  const gate = Promise.withResolvers<void>();
+  stores.reserveWait = gate.promise;
+  const reserving = target.admit(binding);
+  const current = target.admit(binding);
+  gate.resolve();
+  assert.deepEqual(await reserving, { ok: false, reason: 'replaced' });
+  const admitted = await current;
+  assert.ok(left.ok && admitted.ok);
+  const late = new FakeSocket();
+  left.open(late.socket);
+  assert.equal(late.closedWith, 1001);
+  const socket = new FakeSocket();
+  admitted.open(socket.socket);
+  assert.deepEqual(socket.kinds(), ['ready']);
+  assert.equal(target.streamCount(), 1);
+  assert.deepEqual(stores.released, stores.reserved.slice(0, 2));
+});
+
 await test('a client close releases the stream', async () => {
   const { gateway: target, stores, log } = gateway();
   await settle();

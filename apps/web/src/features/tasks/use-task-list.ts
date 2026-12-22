@@ -54,7 +54,12 @@ export function useTaskList(input: TaskListInput) {
       Date.now(),
       view.zoneOf,
     );
-  const selection = useTaskSelection(workspaceId, list.id, data.requestedTask);
+  const selection = useTaskSelection(
+    workspaceId,
+    list.id,
+    data.requestedTask,
+    view.lastRead,
+  );
   const completion = useTaskCompletion({
     navigation: data.navigation,
     feedback,
@@ -125,7 +130,7 @@ export function useTaskList(input: TaskListInput) {
       const { newTaskDestination } = await import('./input.ts');
       const role = await commands.create(target, body);
       // The new task is selected, so a docked panel shows it at once.
-      selection.show(target, body.id);
+      await selection.showCreated(target, body.id);
       add.send({
         type: 'saved',
         addedTo: newTaskDestination(

@@ -40,7 +40,8 @@ scheduleErrorReports(
     () => false,
   ),
 );
-registerServiceWorker();
+// The development server has no installed worker.
+if (import.meta.env.PROD) registerServiceWorker();
 
 const root = document.getElementById('root');
 if (root === null) throw new Error('The application root is missing.');

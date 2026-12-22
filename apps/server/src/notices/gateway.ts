@@ -31,6 +31,7 @@ import {
 } from '@tidynotebook/core';
 import type { StreamSocket } from '../plugins/websocket.ts';
 import type { NoticeBounds } from './bounds.ts';
+import { createStreamSlots, type SlotClaim } from './stream-slots.ts';
 
 /** The shared state that the gateway reads and writes. */
 export type GatewayStores = {
@@ -71,6 +72,7 @@ export type AdmissionRefusal =
   | 'listener'
   | 'process_limit'
   | 'account_limit'
+  | 'replaced'
   | 'store_unavailable';
 
 /** Why a stream stops. Each one but the last two is a stop message. */
@@ -163,11 +165,6 @@ type Stream = {
   readonly inScope: <T>(run: () => T) => T;
 };
 
-type StreamSlot = {
-  pending: boolean;
-  stream: Stream | null;
-};
-
 const channel = findChannel('syncNotices');
 if (channel === undefined)
   throw new Error('The contract has no syncNotices channel.');
@@ -199,7 +196,7 @@ export function createNoticeGateway(options: {
   // in this context, so a record of it names no request.
   const inGateway = AsyncLocalStorage.snapshot();
   const streams = new Set<Stream>();
-  const slots = new Map<string, StreamSlot>();
+  const slots = createStreamSlots<Stream>(bounds.streamsPerProcess);
   const byWorkspace = new Map<string, Set<Stream>>();
   let draining = false;
   let gap = false;
@@ -371,18 +368,10 @@ export function createNoticeGateway(options: {
     });
   };
 
-  const freeSlot = (key: string, slot: StreamSlot): void => {
-    if (!slot.pending && slot.stream === null) slots.delete(key);
-  };
-
   /** Removes a stream and gives back its reservation. */
   const finish = (stream: Stream, reason: StopReason | 'replaced'): void => {
     if (!streams.delete(stream)) return;
-    const slot = slots.get(stream.slotKey);
-    if (slot?.stream === stream) {
-      slot.stream = null;
-      freeSlot(stream.slotKey, slot);
-    }
+    slots.leave(stream.slotKey, stream);
     stream.closed = true;
     clearTimeout(stream.expiryTimer);
     options.live?.remove(stream.live);
@@ -450,7 +439,7 @@ export function createNoticeGateway(options: {
     binding: StreamBinding,
     reservationId: string,
     slotKey: string,
-    slot: StreamSlot,
+    claim: SlotClaim<Stream>,
     startedAt: number,
     socket: StreamSocket,
   ): void => {
@@ -481,7 +470,7 @@ export function createNoticeGateway(options: {
       closed: false,
     };
     streams.add(stream);
-    slot.stream = stream;
+    claim.hold(stream);
     watchExpiry(stream, startedAt);
     socket.onMessage((text) => {
       onMessage(stream, text);
@@ -633,19 +622,8 @@ export function createNoticeGateway(options: {
         binding.tabId == null
           ? reservationId
           : `${binding.accountId}:${binding.tabId}`;
-      const existing = slots.get(slotKey);
-      if (
-        existing?.pending ||
-        (existing === undefined && slots.size >= bounds.streamsPerProcess)
-      )
-        return refuse('process_limit');
-      const slot = existing ?? { pending: false, stream: null };
-      slot.pending = true;
-      slots.set(slotKey, slot);
-      const leavePending = (): void => {
-        slot.pending = false;
-        freeSlot(slotKey, slot);
-      };
+      const claim = slots.claim(slotKey);
+      if (claim === null) return refuse('process_limit');
       let admitted = false;
       try {
         const startedAt = performance.now();
@@ -656,22 +634,29 @@ export function createNoticeGateway(options: {
           bounds.reservationTtlMs,
           bounds.streamsPerAccount,
         );
+        if (claim.lost()) {
+          if (reserved) release(reservationId);
+          return refuse('replaced');
+        }
         if (!reserved) return refuse('account_limit');
         // Another process discovers its replacement when it renews on Pong.
-        const replaced = slot.stream;
+        const replaced = claim.current();
         if (replaced !== null) {
           finish(replaced, 'replaced');
           replaced.socket.terminate();
         }
         admitted = true;
         let settled = false;
-        const deadline = setTimeout(() => {
+        const giveUp = (): void => {
           if (settled) return;
           settled = true;
-          leavePending();
+          clearTimeout(deadline);
+          claim.settle();
           release(reservationId);
-        }, bounds.openDeadlineMs);
+        };
+        const deadline = setTimeout(giveUp, bounds.openDeadlineMs);
         deadline.unref();
+        claim.onLost(giveUp);
         return {
           ok: true,
           open: (socket) => {
@@ -682,19 +667,19 @@ export function createNoticeGateway(options: {
             settled = true;
             clearTimeout(deadline);
             if (draining || !socket.isOpen()) {
-              leavePending();
+              claim.settle();
               release(reservationId);
               socket.close(closeCodes.draining);
               return;
             }
-            open(binding, reservationId, slotKey, slot, startedAt, socket);
-            leavePending();
+            open(binding, reservationId, slotKey, claim, startedAt, socket);
+            claim.settle();
           },
         };
       } catch {
         return refuse('store_unavailable');
       } finally {
-        if (!admitted) leavePending();
+        if (!admitted) claim.settle();
       }
     },
 
