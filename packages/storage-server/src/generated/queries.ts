@@ -4,6 +4,10 @@ export type Queries = {
     values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
     row: { kind: string; id: string; path: string; };
   };
+  "\n      SELECT r.id AS revision_id, r.deleted, r.content_digest AS digest,\n             r.path,\n             c.size, c.object_id,\n             ao.media_type, ao.state\n      FROM revisions r\n      JOIN contents c ON c.workspace_id = r.workspace_id AND c.digest = r.content_digest\n      JOIN attachment_objects ao ON ao.workspace_id = c.workspace_id AND ao.id = c.object_id\n      WHERE r.workspace_id = $1 AND r.id = $2 /* not null: object_id */\n    ": {
+    values: readonly [string | null, string | null];
+    row: { revision_id: string; deleted: boolean; digest: string; path: string; size: string; object_id: string; media_type: string; state: "temporary" | "finalized" | "unavailable"; };
+  };
   "\n      select f.workspace_id, f.id as file_id, f.head_revision_id\n      from files f\n      where f.kind = 'note'\n        and f.head_revision_id is not null\n        and not exists (\n          select 1 from note_documents d\n          where d.workspace_id = f.workspace_id and d.file_id = f.id\n        )\n      order by f.workspace_id, f.id\n    ": {
     values: readonly [];
     row: { workspace_id: string; file_id: string; head_revision_id: string | null; };
@@ -11,6 +15,74 @@ export type Queries = {
   "\n    select f.path, f.head_revision_id,\n           case when octet_length(c.markdown) <= $3 then c.markdown end as markdown\n    from files f\n    join revisions r on r.workspace_id = f.workspace_id and r.id = f.head_revision_id\n    join contents c on c.workspace_id = r.workspace_id and c.digest = r.content_digest\n    where f.workspace_id = $1 and f.id = $2\n      and f.kind = 'note' and not f.deleted /* not null: head_revision_id */": {
     values: readonly [string | null, string | null, number | null];
     row: { path: string; head_revision_id: string; markdown: string | null; };
+  };
+  "SELECT * FROM attachment_objects WHERE workspace_id = $1 AND id = $2 FOR UPDATE": {
+    values: readonly [string | null, string | null];
+    row: { workspace_id: string; id: string; digest: string; size: string; media_type: string; width: number | null; height: number | null; state: "temporary" | "finalized" | "unavailable"; created_at: Date; finalized_at: Date | null; reclaimed_at: Date | null; };
+  };
+  "SELECT * FROM public.notesapp_preview_purge($1, $2) /* not null: file_ids, file_ids[], revision_ids, revision_ids[], content_digests, content_digests[], attachment_object_ids, attachment_object_ids[], blocking_kind, blocking_kind[], blocking_target_id, blocking_target_id[], blocking_referrer_id, blocking_referrer_id[], blocking_description, blocking_description[] */": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: { file_ids: (string)[]; revision_ids: (string)[]; content_digests: (string)[]; attachment_object_ids: (string)[]; blocking_kind: (string)[]; blocking_target_id: (string)[]; blocking_referrer_id: (string)[]; blocking_description: (string)[]; };
+  };
+  "SELECT * FROM public.notesapp_purge_files($1, $2) /* not null: purged_file_ids, purged_file_ids[], purged_revision_ids, purged_revision_ids[] */": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: { purged_file_ids: (string)[]; purged_revision_ids: (string)[]; reclaimed_bytes: string | null; unreferenced_object_ids: (string | null)[] | null; };
+  };
+  "SELECT coalesce(sum(size), 0) as bytes\n           FROM public.contents c\n           WHERE c.workspace_id = $1\n             AND c.digest = ANY($2::text[])\n             AND NOT EXISTS (\n               SELECT 1 FROM public.revisions r\n               WHERE r.workspace_id = $1\n                 AND r.content_digest = c.digest\n                 AND NOT (r.file_id = ANY($3::uuid[]))\n             )": {
+    values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
+    row: { bytes: string | null; };
+  };
+  "SELECT f.id AS \"fileId\", f.path, f.deleted, r.id AS \"revisionId\",\n       f.updated_at AS \"updatedAt\", c.markdown AS text\n  FROM files f\n  CROSS JOIN LATERAL (\n    SELECT r.id, r.content_digest FROM revisions r\n    WHERE r.workspace_id = f.workspace_id AND r.id = f.head_revision_id\n    LIMIT 1\n  ) r\n  CROSS JOIN LATERAL (\n    SELECT c.markdown FROM contents c\n    WHERE c.workspace_id = f.workspace_id AND c.digest = r.content_digest\n      AND c.kind = 'markdown'\n    LIMIT 1\n  ) c\n  WHERE f.workspace_id = $1 AND f.kind = 'note' AND NOT f.deleted\n    AND f.head_revision_id IS NOT NULL\n    AND ($2::uuid IS NULL OR f.id = $2::uuid)\n    AND ($3::text IS NULL OR f.path LIKE $3::text)\n    AND ($4::uuid IS NULL OR f.id = $4::uuid)\n  ORDER BY f.path\n  LIMIT $5": {
+    values: readonly [string | null, string | null, string | null, string | null, string | number | bigint | null];
+    row: { fileId: string; path: string; deleted: boolean; revisionId: string; updatedAt: Date; text: string | null; };
+  };
+  "SELECT f.id AS \"fileId\", f.path, f.head_revision_id AS \"headRevisionId\",\n       c.markdown AS text\n  FROM files f\n  CROSS JOIN LATERAL (\n    SELECT r.content_digest FROM revisions r\n    WHERE r.workspace_id = f.workspace_id AND r.id = f.head_revision_id\n    LIMIT 1\n  ) r\n  CROSS JOIN LATERAL (\n    SELECT c.markdown FROM contents c\n    WHERE c.workspace_id = f.workspace_id AND c.digest = r.content_digest\n    LIMIT 1\n  ) c\n  WHERE f.workspace_id = $1 AND NOT f.deleted AND f.kind = 'note'\n    AND f.id = ANY($2::uuid[])": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: { fileId: string; path: string; headRevisionId: string | null; text: string | null; };
+  };
+  "SELECT f.id, f.path, f.kind, f.head_revision_id, c.size, f.updated_at\n  FROM files f\n  CROSS JOIN LATERAL (\n    SELECT r.content_digest FROM revisions r\n    WHERE r.workspace_id = f.workspace_id AND r.id = f.head_revision_id\n      AND NOT r.deleted\n    LIMIT 1\n  ) r\n  CROSS JOIN LATERAL (\n    SELECT c.size FROM contents c\n    WHERE c.workspace_id = f.workspace_id AND c.digest = r.content_digest\n    LIMIT 1\n  ) c\n  WHERE f.workspace_id = $1 AND NOT f.deleted": {
+    values: readonly [string | null];
+    row: { id: string; path: string; kind: "note" | "attachment"; head_revision_id: string | null; size: string; updated_at: Date; };
+  };
+  "SELECT f.path, r.id AS \"revisionId\"\n  FROM files f\n  CROSS JOIN LATERAL (\n    SELECT r.id FROM revisions r\n    WHERE r.workspace_id = f.workspace_id AND r.id = f.head_revision_id\n    LIMIT 1\n  ) r\n  WHERE f.workspace_id = $1 AND f.kind = 'attachment' AND NOT f.deleted\n    AND f.head_revision_id IS NOT NULL\n    AND f.path = ANY($2::text[])\n  LIMIT $3": {
+    values: readonly [string | null, readonly (string | null)[] | null, string | number | bigint | null];
+    row: { path: string; revisionId: string; };
+  };
+  "SELECT id, workspace_id, digest, state FROM public.notesapp_reclaim_attachments($1) /* not null: id, workspace_id, digest */": {
+    values: readonly [Date | string | null];
+    row: { id: string; workspace_id: string; digest: string; state: string | null; };
+  };
+  "SELECT public.notesapp_has_attachment_content_ref($1, $2) as exists": {
+    values: readonly [string | null, string | null];
+    row: { exists: boolean | null; };
+  };
+  "SELECT public.notesapp_is_attachment_digest_used($1, $2) as exists": {
+    values: readonly [string | null, string | null];
+    row: { exists: boolean | null; };
+  };
+  "SELECT public.notesapp_mark_attachment_unavailable($1, $2) as ok": {
+    values: readonly [string | null, string | null];
+    row: { ok: boolean | null; };
+  };
+  "SELECT r.id, c.markdown\n  FROM (SELECT $1::uuid AS workspace_id, unnest($2::uuid[]) AS id) wanted\n  CROSS JOIN LATERAL (\n    SELECT r.id, r.workspace_id, r.content_digest FROM revisions r\n    WHERE r.workspace_id = wanted.workspace_id AND r.id = wanted.id\n      AND NOT r.deleted\n    LIMIT 1\n  ) r\n  CROSS JOIN LATERAL (\n    SELECT c.markdown FROM contents c\n    WHERE c.workspace_id = r.workspace_id AND c.digest = r.content_digest\n      AND c.kind = 'markdown'\n    LIMIT 1\n  ) c /* not null: markdown */": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: { id: string; markdown: string; };
+  };
+  "SELECT r.id, r.file_id AS \"fileId\", r.path, r.deleted,\n       r.content_digest AS \"contentDigest\", r.actor_account_id AS \"actorAccountId\",\n       r.client_time AS \"clientTime\", r.server_time AS \"serverTime\", r.message,\n       r.restored_from AS \"restoredFrom\", r.merged, c.size, c.markdown,\n       c.object_id AS \"objectId\"\n  FROM revisions r\n  CROSS JOIN LATERAL (\n    SELECT c.size, c.markdown, c.object_id FROM contents c\n    WHERE c.workspace_id = r.workspace_id AND c.digest = r.content_digest\n    LIMIT 1\n  ) c\n  WHERE r.workspace_id = $1 AND r.file_id = $2\n    AND ($3::uuid IS NULL OR (r.server_time, r.id) < (\n      SELECT r_cur.server_time, r_cur.id FROM revisions r_cur\n      WHERE r_cur.workspace_id = $1 AND r_cur.id = $3::uuid\n    ))\n    AND (\n      r.document_epoch IS NULL\n      OR r.message IS NOT NULL\n      OR r.restored_from IS NOT NULL\n      OR NOT EXISTS (\n        SELECT 1\n        FROM revision_parents AS edge\n        CROSS JOIN LATERAL (\n          SELECT parent.file_id, parent.content_digest, parent.path, parent.deleted\n          FROM revisions AS parent\n          WHERE parent.workspace_id = edge.workspace_id\n            AND parent.id = edge.parent_id\n          LIMIT 1\n        ) AS prior\n        WHERE edge.workspace_id = r.workspace_id\n          AND edge.child_id = r.id\n          AND edge.ordinal = 0\n          AND prior.file_id = r.file_id\n          AND prior.content_digest = r.content_digest\n          AND prior.path = r.path\n          AND prior.deleted = r.deleted\n      )\n    )\n  ORDER BY r.server_time DESC, r.id DESC\n  LIMIT $4": {
+    values: readonly [string | null, string | null, string | null, string | number | bigint | null];
+    row: { id: string; fileId: string; path: string; deleted: boolean; contentDigest: string; actorAccountId: string; clientTime: Date; serverTime: Date; message: string | null; restoredFrom: string | null; merged: boolean; size: string; markdown: string | null; objectId: string | null; };
+  };
+  "SELECT request_digest, outcome FROM mutation_receipts WHERE workspace_id = $1 AND actor_account_id = $2 AND mutation_id = $3": {
+    values: readonly [string | null, string | null, string | null];
+    row: { request_digest: string; outcome: unknown; };
+  };
+  "SELECT workspace_id, object_id, digest FROM public.notesapp_take_attachment_reclaim($1) /* not null: workspace_id, object_id */": {
+    values: readonly [number | null];
+    row: { workspace_id: string; object_id: string; digest: string | null; };
+  };
+  "UPDATE attachment_objects SET state = 'finalized', finalized_at = clock_timestamp() WHERE workspace_id = $1 AND id = $2 RETURNING finalized_at": {
+    values: readonly [string | null, string | null];
+    row: { finalized_at: Date | null; };
   };
   "delete from account_themes where id = $1 and account_id = $2": {
     values: readonly [string | null, string | null];
@@ -160,7 +232,7 @@ export type Queries = {
     values: readonly [string | null];
     row: { client_id: string; user_id: string; };
   };
-  "select * from notesapp_account_connected_apps() /* not null: grant_id, client_id, scopes */": {
+  "select * from notesapp_account_connected_apps() /* not null: grant_id, client_id, scopes, scopes[] */": {
     values: readonly [];
     row: { grant_id: string; client_id: string; client_name: string | null; scopes: (string)[]; last_used_at: Date | null; };
   };
@@ -204,7 +276,7 @@ export type Queries = {
     values: readonly [];
     row: { report_id: string; publication_id: string; reason: string; note: string | null; sealed_address: string | null; link_state: string; created_at: Date; };
   };
-  "select * from notesapp_oauth_token_identity($1,$2) /* not null: account_id, auth_user_id, standing, grant_id, scopes */": {
+  "select * from notesapp_oauth_token_identity($1,$2) /* not null: account_id, auth_user_id, standing, grant_id, scopes, scopes[] */": {
     values: readonly [string | null, string | null];
     row: { account_id: string; auth_user_id: string; standing: "active" | "locked"; grant_id: string; scopes: (string)[]; };
   };
@@ -304,9 +376,9 @@ export type Queries = {
     values: readonly [string | null, Date | string | null];
     row: { account_id: string | null; email: string | null; installation_role: string | null; state: string | null; hosted_plan_controls_source_revision: string | null; created_at: Date | null; standing: string | null; trial_ends_at: Date | null; trial_ended_at: Date | null; trial_state: string | null; removal_at: Date | null; limit_bytes: string | null; text_limit_bytes: string | null; published_transfer_limit_bytes: string | null; download_limit_bytes: string | null; teams: boolean | null; collaboration: boolean | null; member_limit: number | null; plan_limits: unknown; controls_revision: string | null; used_bytes: string | null; text_bytes: string | null; published_transfer_bytes: string | null; download_bytes: string | null; };
   };
-  "select c.cursor, c.entity_kind as kind, c.entity_id as id,\n       c.committed_at as at, c.revision_id as version, f.kind as file_kind, r.path,\n       (c.deleted or c.payload #>> '{task,trashedAt}' is not null) as deleted,\n       coalesce(c.payload #>> '{completion,taskId}', c.payload ->> 'taskId') as task_id,\n       c.payload #>> '{task,title}' as title,\n       (c.payload #>> '{task,revision}')::int as revision,\n       c.payload #>> '{task,state}' as state,\n       coalesce(c.payload #>> '{completion,id}', c.payload ->> 'completionId') as completion_id,\n       coalesce(c.payload #>> '{task,occurrenceId}', c.payload #>> '{completion,occurrenceId}', c.payload ->> 'occurrenceId') as occurrence_id\n     from sync_changes c\n     left join lateral (\n       select r.path from revisions r\n        where r.workspace_id=c.workspace_id and r.id=c.revision_id\n        limit 1\n     ) r on true\n     left join lateral (\n       select f.kind from files f\n        where f.workspace_id=c.workspace_id and f.id=c.entity_id\n        limit 1\n     ) f on true\n     where c.workspace_id=$1\n       and ($2::bigint is null or c.cursor > $2 or\n         (c.cursor = $2 and (c.entity_kind, c.entity_id) > ($3::sync_entity_kind, $4::uuid)))\n       and ($5::timestamptz is null or c.committed_at >= $5)\n       and (($6::boolean and c.entity_kind='file') or ($7::boolean and not c.visible_to_version_one))\n     order by c.cursor, c.entity_kind, c.entity_id\n     limit $8": {
+  "select c.cursor, c.entity_kind as kind, c.entity_id as id,\n       c.committed_at as at, c.revision_id as version, f.kind as file_kind, r.path,\n       (c.deleted or c.payload #>> '{task,trashedAt}' is not null) as deleted,\n       coalesce(c.payload #>> '{completion,taskId}', c.payload ->> 'taskId') as task_id,\n       c.payload #>> '{task,title}' as title,\n       (c.payload #>> '{task,revision}')::int as revision,\n       c.payload #>> '{task,state}' as state,\n       coalesce(c.payload #>> '{completion,id}', c.payload ->> 'completionId') as completion_id,\n       coalesce(c.payload #>> '{task,occurrenceId}', c.payload #>> '{completion,occurrenceId}', c.payload ->> 'occurrenceId') as occurrence_id\n     from sync_changes c\n     left join lateral (\n       select r.path from revisions r\n        where r.workspace_id=c.workspace_id and r.id=c.revision_id\n        limit 1\n     ) r on true\n     left join lateral (\n       select f.kind from files f\n        where f.workspace_id=c.workspace_id and f.id=c.entity_id\n        limit 1\n     ) f on true\n     where c.workspace_id=$1\n       and ($2::bigint is null or c.cursor > $2 or\n         (c.cursor = $2 and (c.entity_kind, c.entity_id) > ($3::sync_entity_kind, $4::uuid)))\n       and ($5::timestamptz is null or c.committed_at >= $5)\n       and (($6::boolean and c.entity_kind='file') or ($7::boolean and not c.visible_to_version_one))\n     order by c.cursor, c.entity_kind, c.entity_id\n     limit $8 /* not null: cursor, kind, id, at, deleted */": {
     values: readonly [string | null, string | number | bigint | null, "file" | "membership" | "task" | "task_completion" | "task_reopen" | "task_purge" | null, string | null, Date | string | null, boolean | null, boolean | null, string | number | bigint | null];
-    row: { cursor: string | null; kind: "file" | "membership" | "task" | "task_completion" | "task_reopen" | "task_purge" | null; id: string | null; at: Date | null; version: string | null; file_kind: "note" | "attachment" | null; path: string | null; deleted: boolean | null; task_id: string | null; title: string | null; revision: number | null; state: string | null; completion_id: string | null; occurrence_id: string | null; };
+    row: { cursor: string; kind: "file" | "membership" | "task" | "task_completion" | "task_reopen" | "task_purge"; id: string; at: Date; version: string | null; file_kind: "note" | "attachment" | null; path: string | null; deleted: boolean; task_id: string | null; title: string | null; revision: number | null; state: string | null; completion_id: string | null; occurrence_id: string | null; };
   };
   "select c.markdown\n         from revisions r\n         join contents c\n           on c.workspace_id = r.workspace_id and c.digest = r.content_digest\n         where r.workspace_id = $1 and r.id = $2": {
     values: readonly [string | null, string | null];
@@ -392,7 +464,7 @@ export type Queries = {
     values: readonly [string | null];
     row: { present: boolean | null; };
   };
-  "select exists(select 1 from auth_oauth_consent where client_id = $1 and user_id = $2) as existing,\n      (select redirect_uris from auth_oauth_client where client_id = $1) as redirect_uris": {
+  "select exists(select 1 from auth_oauth_consent where client_id = $1 and user_id = $2) as existing,\n      (select redirect_uris from auth_oauth_client where client_id = $1) as redirect_uris /* not null: redirect_uris[] */": {
     values: readonly [string | null, string | null];
     row: { existing: boolean | null; redirect_uris: (string)[] | null; };
   };
@@ -480,7 +552,7 @@ export type Queries = {
     values: readonly [];
     row: { name: string | null; milliseconds: number | null; };
   };
-  "select notes, attachments, skipped_files, skipped_kinds from public.archive_import_results where workspace_id = $1 and account_id = $2 and import_id = $3": {
+  "select notes, attachments, skipped_files, skipped_kinds from public.archive_import_results where workspace_id = $1 and account_id = $2 and import_id = $3 /* not null: skipped_kinds[] */": {
     values: readonly [string | null, string | null, string | null];
     row: { notes: number; attachments: number; skipped_files: number; skipped_kinds: (string)[]; };
   };
@@ -552,7 +624,7 @@ export type Queries = {
     values: readonly [string | null, number | null];
     row: { done: boolean | null; };
   };
-  "select notesapp_expire_account_trials_listed() as ended": {
+  "select notesapp_expire_account_trials_listed() as ended /* not null: ended[] */": {
     values: readonly [];
     row: { ended: (string)[] | null; };
   };
@@ -596,7 +668,7 @@ export type Queries = {
     values: readonly [string | null];
     row: { attempts: number | null; };
   };
-  "select notesapp_notice_access($1, $2) as workspaces": {
+  "select notesapp_notice_access($1, $2) as workspaces /* not null: workspaces[] */": {
     values: readonly [string | null, string | null];
     row: { workspaces: (string)[] | null; };
   };
@@ -908,9 +980,9 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: { held: boolean | null; };
   };
-  "select public.notesapp_hold_archive_job($1, $2) as held": {
+  "select public.notesapp_hold_archive_job($1, $2) as held /* not null: held */": {
     values: readonly [string | null, string | null];
-    row: { held: boolean | null; };
+    row: { held: boolean; };
   };
   "select public.notesapp_hold_task_archive_job($1, $2) as held": {
     values: readonly [string | null, string | null];
@@ -1120,8 +1192,8 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: { markdown: string | null; };
   };
-  "with sized as (\n     select q.ordinality, r.id as revision_id, r.file_id, r.path,\n            r.deleted, r.content_digest as digest, c.kind, c.markdown,\n            d.bytes as document, r.document_epoch as epoch, r.server_time,\n            sum(case when c.kind = 'markdown' then c.size else 0 end\n                + coalesce(octet_length(d.bytes), 0))\n              over (order by q.ordinality) as body_bytes\n       from (\n         select $1::uuid as workspace_id, wanted.id, wanted.ordinality\n           from unnest($2::uuid[]) with ordinality wanted(id, ordinality)\n         offset 0\n       ) q\n       left join lateral (\n         select r.id, r.workspace_id, r.file_id, r.path, r.deleted,\n                r.content_digest, r.document_epoch, r.server_time\n           from revisions r\n          where r.workspace_id = q.workspace_id and r.id = q.id\n          limit 1\n       ) r on true\n       left join lateral (\n         select c.kind, c.markdown, c.size from contents c\n          where c.workspace_id = r.workspace_id and c.digest = r.content_digest\n          limit 1\n       ) c on true\n       left join lateral (\n         select f.head_revision_id from files f\n          where f.workspace_id = r.workspace_id and f.id = r.file_id\n          limit 1\n       ) f on true\n       left join lateral (\n         select d.bytes from note_documents d\n          where d.workspace_id = r.workspace_id and d.file_id = r.file_id\n            and f.head_revision_id = r.id\n          limit 1\n       ) d on true\n   ), batch as (\n     select sized.*, count(*) over () as batch_count\n       from sized\n      where ordinality = 1 or body_bytes <= $3\n   )\n   select revision_id, file_id, path, deleted, digest, kind, markdown,\n          document, epoch, server_time, batch_count\n     from batch where kind is not null order by ordinality": {
+  "with sized as (\n     select q.ordinality, r.id as revision_id, r.file_id, r.path,\n            r.deleted, r.content_digest as digest, c.kind, c.markdown,\n            d.bytes as document, r.document_epoch as epoch, r.server_time,\n            sum(case when c.kind = 'markdown' then c.size else 0 end\n                + coalesce(octet_length(d.bytes), 0))\n              over (order by q.ordinality) as body_bytes\n       from (\n         select $1::uuid as workspace_id, wanted.id, wanted.ordinality\n           from unnest($2::uuid[]) with ordinality wanted(id, ordinality)\n         offset 0\n       ) q\n       left join lateral (\n         select r.id, r.workspace_id, r.file_id, r.path, r.deleted,\n                r.content_digest, r.document_epoch, r.server_time\n           from revisions r\n          where r.workspace_id = q.workspace_id and r.id = q.id\n          limit 1\n       ) r on true\n       left join lateral (\n         select c.kind, c.markdown, c.size from contents c\n          where c.workspace_id = r.workspace_id and c.digest = r.content_digest\n          limit 1\n       ) c on true\n       left join lateral (\n         select f.head_revision_id from files f\n          where f.workspace_id = r.workspace_id and f.id = r.file_id\n          limit 1\n       ) f on true\n       left join lateral (\n         select d.bytes from note_documents d\n          where d.workspace_id = r.workspace_id and d.file_id = r.file_id\n            and f.head_revision_id = r.id\n          limit 1\n       ) d on true\n   ), batch as (\n     select sized.*, count(*) over () as batch_count\n       from sized\n      where ordinality = 1 or body_bytes <= $3\n   )\n   select revision_id, file_id, path, deleted, digest, kind, markdown,\n          document, epoch, server_time, batch_count\n     from batch where kind is not null order by ordinality\n   /* not null: revision_id, file_id, path, deleted, digest, kind, server_time, batch_count */": {
     values: readonly [string | null, readonly (string | null)[] | null, string | number | bigint | null];
-    row: { revision_id: string | null; file_id: string | null; path: string | null; deleted: boolean | null; digest: string | null; kind: "markdown" | "attachment" | null; markdown: string | null; document: Buffer | null; epoch: number | null; server_time: Date | null; batch_count: string | null; };
+    row: { revision_id: string; file_id: string; path: string; deleted: boolean; digest: string; kind: "markdown" | "attachment"; markdown: string | null; document: Buffer | null; epoch: number | null; server_time: Date; batch_count: string; };
   };
 };

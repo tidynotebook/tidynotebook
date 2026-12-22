@@ -28,12 +28,8 @@ async function reclaimDeletedWorkspaces(
     let taken: readonly { workspace_id: string; object_id: string }[] = [];
     try {
       await client.query('begin');
-      const result = await client.query<{
-        workspace_id: string;
-        object_id: string;
-        digest: string;
-      }>(
-        'SELECT workspace_id, object_id, digest FROM public.notesapp_take_attachment_reclaim($1)',
+      const result = await client.query(
+        'SELECT workspace_id, object_id, digest FROM public.notesapp_take_attachment_reclaim($1) /* not null: workspace_id, object_id */',
         [reclaimBatchSize],
       );
       taken = result.rows;
@@ -86,13 +82,8 @@ export function attachmentReclaim(
       }
 
       try {
-        const candidatesResult = await client.query<{
-          id: string;
-          workspace_id: string;
-          digest: string;
-          state: string;
-        }>(
-          'SELECT id, workspace_id, digest, state FROM public.notesapp_reclaim_attachments($1)',
+        const candidatesResult = await client.query(
+          'SELECT id, workspace_id, digest, state FROM public.notesapp_reclaim_attachments($1) /* not null: id, workspace_id, digest */',
           [cutoff],
         );
 
@@ -108,7 +99,7 @@ export function attachmentReclaim(
             );
 
             // A reference may have appeared after the candidate was listed.
-            const refResult = await client.query<{ exists: boolean }>(
+            const refResult = await client.query(
               'SELECT public.notesapp_has_attachment_content_ref($1, $2) as exists',
               [candidate.workspace_id, candidate.id],
             );
@@ -119,7 +110,7 @@ export function attachmentReclaim(
 
             // The mark claims the row for this run. A second run, and a run in
             // another process, gets no row and therefore deletes no bytes.
-            const updated = await client.query<{ ok: boolean }>(
+            const updated = await client.query(
               'SELECT public.notesapp_mark_attachment_unavailable($1, $2) as ok',
               [candidate.workspace_id, candidate.id],
             );
@@ -135,7 +126,7 @@ export function attachmentReclaim(
             // holds the same workspace lock, so it cannot pass between the
             // check and the deletion and lose its bytes. It waits, sees no
             // object at the key of the digest, and moves its own upload there.
-            const digestStillUsed = await client.query<{ exists: boolean }>(
+            const digestStillUsed = await client.query(
               'SELECT public.notesapp_is_attachment_digest_used($1, $2) as exists',
               [candidate.workspace_id, candidate.digest],
             );

@@ -145,7 +145,7 @@ export function archiveImportRepository({
       const {
         rows: [row],
       } = await client.query(
-        'select notes, attachments, skipped_files, skipped_kinds from public.archive_import_results where workspace_id = $1 and account_id = $2 and import_id = $3',
+        'select notes, attachments, skipped_files, skipped_kinds from public.archive_import_results where workspace_id = $1 and account_id = $2 and import_id = $3 /* not null: skipped_kinds[] */',
         [workspaceId, actor.accountId, importId],
       );
       if (!row) return null;

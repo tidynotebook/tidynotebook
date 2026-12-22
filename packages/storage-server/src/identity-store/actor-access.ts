@@ -123,7 +123,7 @@ export function actorAccess(
     ): Promise<readonly string[] | null> {
       assertUuid(accountId, 'the account');
       const [row] = await oneStatement(
-        'select notesapp_notice_access($1, $2) as workspaces',
+        'select notesapp_notice_access($1, $2) as workspaces /* not null: workspaces[] */',
         [sessionId, accountId],
       );
       return row?.workspaces ?? null;

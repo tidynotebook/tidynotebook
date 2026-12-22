@@ -34,18 +34,7 @@ async function finalizeLocked(
   expectedDigest: string,
   archive: Parameters<AttachmentStore['finalizeAttachmentObject']>[4],
 ): Promise<Finalized> {
-  const selectResult = await client.query<{
-    id: string;
-    workspace_id: string;
-    digest: string;
-    size: string;
-    media_type: string;
-    width: number | null;
-    height: number | null;
-    state: string;
-    created_at: Date;
-    finalized_at: Date | null;
-  }>(
+  const selectResult = await client.query(
     'SELECT * FROM attachment_objects WHERE workspace_id = $1 AND id = $2 FOR UPDATE',
     [workspaceId, objectId],
   );
@@ -83,7 +72,7 @@ async function finalizeLocked(
       : (await objects.promote(stagingKey(objectId), target)) ||
         (await objects.promote(legacyStagingKey(objectId), target));
     if (!present) return { ok: false, error: 'not_found' };
-    const updateResult = await client.query<{ finalized_at: Date }>(
+    const updateResult = await client.query(
       "UPDATE attachment_objects SET state = 'finalized', finalized_at = clock_timestamp() WHERE workspace_id = $1 AND id = $2 RETURNING finalized_at",
       [workspaceId, objectId],
     );

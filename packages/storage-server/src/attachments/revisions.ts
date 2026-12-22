@@ -66,19 +66,10 @@ async function revisionMetadata(
       FROM revisions r
       JOIN contents c ON c.workspace_id = r.workspace_id AND c.digest = r.content_digest
       JOIN attachment_objects ao ON ao.workspace_id = c.workspace_id AND ao.id = c.object_id
-      WHERE r.workspace_id = $1 AND r.id = $2
+      WHERE r.workspace_id = $1 AND r.id = $2 /* not null: object_id */
     `;
   if (!isUuid(revisionId)) return null;
-  const result = await client.query<{
-    revision_id: string;
-    deleted: boolean;
-    digest: string;
-    path: string;
-    size: string;
-    object_id: string;
-    media_type: string;
-    state: string;
-  }>(query, [workspaceId, revisionId]);
+  const result = await client.query(query, [workspaceId, revisionId]);
 
   if (result.rowCount === 0) return null;
   const row = result.rows[0];

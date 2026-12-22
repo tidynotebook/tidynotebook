@@ -105,7 +105,7 @@ export async function oauthConsentFacts(
 }> {
   const rows = await client.query(
     `select exists(select 1 from auth_oauth_consent where client_id = $1 and user_id = $2) as existing,
-      (select redirect_uris from auth_oauth_client where client_id = $1) as redirect_uris`,
+      (select redirect_uris from auth_oauth_client where client_id = $1) as redirect_uris /* not null: redirect_uris[] */`,
     [clientId, userId],
   );
   const row = rows.rows[0];
@@ -403,7 +403,7 @@ export async function resolveOAuthToken(
   resource: string,
 ): Promise<OAuthTokenIdentity | null> {
   const rows = await pool.query(
-    'select * from notesapp_oauth_token_identity($1,$2) /* not null: account_id, auth_user_id, standing, grant_id, scopes */',
+    'select * from notesapp_oauth_token_identity($1,$2) /* not null: account_id, auth_user_id, standing, grant_id, scopes, scopes[] */',
     [digest, resource],
   );
   const row = rows.rows[0];

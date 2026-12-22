@@ -582,3 +582,10 @@ void test('the types of the SQL statements are current', async () => {
     'Run `pnpm db:types`.',
   );
 });
+
+void test('a static SQL statement needs its values', async () => {
+  await assert.rejects(
+    // @ts-expect-error The statement takes one value.
+    () => database.admin.query('select notesapp_member_role($1) as role'),
+  );
+});

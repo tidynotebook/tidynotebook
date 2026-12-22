@@ -79,10 +79,10 @@ export function archiveReads(
         async (client) => {
           await setQueryWorkload(client, 'bulkRead');
           signal?.throwIfAborted();
-          const result = await client.query<{ id: string; markdown: string }>(
-            archiveNotes,
-            [workspaceId, revisionIds],
-          );
+          const result = await client.query(archiveNotes, [
+            workspaceId,
+            revisionIds,
+          ]);
           return new Map(result.rows.map((row) => [row.id, row.markdown]));
         },
         { readOnly: true, signal, readFence },

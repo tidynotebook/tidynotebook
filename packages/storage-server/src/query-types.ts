@@ -16,9 +16,12 @@ type QueryWithoutValues = {
   [Text in StaticQuery]: QueryValues<Text> extends readonly [] ? Text : never;
 }[StaticQuery];
 
-/** The answer to a call with incorrect values. It is no promise on purpose. */
+/**
+ * The answer to a call with incorrect values. The compiler refuses to await a
+ * `then` that takes no callback, also when the caller ignores the result.
+ */
 type IncorrectValues<Text extends StaticQuery> = {
-  readonly expected: QueryValues<Text>;
+  readonly then: (expected: QueryValues<Text>) => void;
 };
 
 declare module 'pg' {
