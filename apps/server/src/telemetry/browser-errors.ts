@@ -17,10 +17,11 @@
  * (`error-budget.ts`), with the server faults, because a key rate limit of
  * Sentry needs a paid plan.
  */
+import type { ScrubbableEvent } from '@tidynotebook/logging/sentry';
 import { telemetry } from '../telemetry.ts';
 import { scriptName, type DebugIds } from './debug-ids.ts';
 import { admitError, type ErrorRefusal } from './error-budget.ts';
-import { scrubEvent, scrubSpanName, type ScrubbableEvent } from './scrub.ts';
+import { scrubEvent, scrubSpanName } from './scrub.ts';
 import type { BrowserErrorSettings } from './settings.ts';
 
 /** The longest time that one send to Sentry may take. */

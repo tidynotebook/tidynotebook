@@ -177,6 +177,7 @@ const operatorEntry = '@tidynotebook/api-client/operator';
 const entries = {
   'api-client': ['./operator'],
   [yjsOwner]: ['./editor-bridge'],
+  logging: ['./sentry'],
   ui: ['./public-footer', './static', './theme.css'],
 };
 /** The test data that a test file of any package may import (record 0155). */
@@ -186,6 +187,7 @@ const generated = [
   'packages/api-contract/src/generated/',
 ];
 const uiStaticEntries = [
+  '@tidynotebook/logging/sentry',
   '@tidynotebook/ui/public-footer',
   '@tidynotebook/ui/static',
 ];

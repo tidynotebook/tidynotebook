@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { removedMessage, scrubQueryText } from '@tidynotebook/logging/sentry';
 import {
-  removedMessage,
   scrubAttributes,
   scrubBreadcrumb,
   scrubEvent,
-  scrubQueryText,
   scrubSpan,
   scrubSpanName,
 } from './scrub.ts';

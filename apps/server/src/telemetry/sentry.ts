@@ -12,6 +12,7 @@ import {
   logEventCatalog,
   type LogRecord,
 } from '@tidynotebook/logging';
+import { noDataCollection } from '@tidynotebook/logging/sentry';
 import type { CheckoutWindow, PoolStats } from '@tidynotebook/storage-server';
 import type { Telemetry } from '../telemetry.ts';
 import type { SentrySettings } from './settings.ts';
@@ -20,8 +21,9 @@ import {
   scrubAttributes,
   scrubBreadcrumb,
   scrubEvent,
+  scrubItem,
   scrubSpan,
-  scrubSpanName,
+  scrubTransport,
 } from './scrub.ts';
 import {
   containerSaturation,
@@ -110,7 +112,6 @@ export function createTracesSampler(
 }
 
 type TransportFactory = NonNullable<Sentry.NodeOptions['transport']>;
-type Transport = ReturnType<TransportFactory>;
 
 // Exports to Sentry that have not ended. The stop cancels them after its
 // deadline, so a stalled endpoint never holds the process open.
@@ -180,29 +181,6 @@ export function createDeadlineTransport(
         };
       }),
     );
-}
-
-/**
- * The transport, with the trace name of each envelope header scrubbed.
- *
- * The header repeats the name of the trace for dynamic sampling, outside
- * every item that the callbacks below see.
- */
-function scrubbingTransport(transport: Transport): Transport {
-  return {
-    send: (envelope) => {
-      const trace = envelope[0].trace;
-      if (
-        typeof trace === 'object' &&
-        trace !== null &&
-        'transaction' in trace &&
-        typeof trace.transaction === 'string'
-      )
-        trace.transaction = scrubSpanName(trace.transaction);
-      return transport.send(envelope);
-    },
-    flush: (timeout) => transport.flush(timeout),
-  };
 }
 
 function statusClass(status: unknown): string {
@@ -450,7 +428,7 @@ export async function startSentry(
 ): Promise<void> {
   Sentry.init({
     transport: (options) =>
-      scrubbingTransport(
+      scrubTransport(
         (
           transport ??
           createDeadlineTransport(exportDeadlineMs, pendingExports.signal)
@@ -463,23 +441,7 @@ export async function startSentry(
     ...(settings.release === null
       ? {}
       : { release: `core@${settings.release}` }),
-    // Every default of the SDK collects data that can hold note text or a
-    // credential, such as a body, a tool argument or a stack variable. Each
-    // category is off, and the scrubbing below is the second layer.
-    dataCollection: {
-      userInfo: false,
-      cookies: false,
-      httpHeaders: false,
-      httpBodies: [],
-      urlQueryParams: false,
-      graphQL: { document: false, variables: false },
-      genAI: { inputs: false, outputs: false },
-      mcp: { inputs: false, outputs: false },
-      databaseQueryData: false,
-      queues: false,
-      stackFrameVariables: false,
-      frameContextLines: 0,
-    },
+    dataCollection: noDataCollection,
     tracesSampler: createTracesSampler(settings.tracesSampleRate),
     // The Fastify integration captures a handler error before the error
     // handler of the server classifies it, so a handled client error such as
@@ -504,18 +466,8 @@ export async function startSentry(
     },
     beforeBreadcrumb: (crumb) => scrubBreadcrumb(crumb),
     beforeSendSpan: (span) => scrubSpan(span),
-    beforeSendLog: (log) => ({
-      ...log,
-      ...(log.attributes === undefined
-        ? {}
-        : { attributes: scrubAttributes(log.attributes) }),
-    }),
-    beforeSendMetric: (metric) => ({
-      ...metric,
-      ...(metric.attributes === undefined
-        ? {}
-        : { attributes: scrubAttributes(metric.attributes) }),
-    }),
+    beforeSendLog: (log) => scrubItem(log),
+    beforeSendMetric: (metric) => scrubItem(metric),
   });
   const [
     { setTelemetry },
