@@ -1,0 +1,248 @@
+/**
+ * One open note, from its first read to its last write, with no React.
+ *
+ * A key changes only the editor: it renders nothing and writes nothing to the
+ * store at once. The session keeps a reader of the text, counts the change and
+ * moves the timers (record 0175). The modules that it joins each own one part:
+ * the name (`note-name-state.ts`), the document and its work (`note-document.ts`),
+ * the drafts and versions (`note-versions.ts`), what the store tells
+ * (`note-store-reads.ts`) and the save facts (`note-save-facts.ts`).
+ *
+ * The screen builds one session for each mounted editor and `latest` gives the
+ * values of its newest render, so a render never replaces the session.
+ */
+import type { NoteDocument, QueueEntry } from '@tidynotebook/sync';
+import { flushUnchangedDraft } from '../../lib/draft-flush.ts';
+import type { HeadingStepInput } from '../../lib/note-auto-name.ts';
+import { createDocumentWorkQueue } from './document-work.ts';
+import { openedGeneration, remoteChangeWritesDraft } from './head-replaced.ts';
+import { createNoteDocument, type SessionDocument } from './note-document.ts';
+import { createHeadingName } from './heading-name.ts';
+import { createNoteNameState, type NamedNote } from './note-name-state.ts';
+import {
+  createNoteSaveFacts,
+  type NoteSaveFactsPorts,
+} from './note-save-facts.ts';
+import { createNoteStoreReads } from './note-store-reads.ts';
+import { createNoteVersions, type NoteTimers } from './note-versions.ts';
+import { createNoteTrash } from './note-trash.ts';
+import type { NoteSource, OpenNote } from './open-note.ts';
+import type { ScreenNote } from './screen-note.ts';
+
+/**
+ * Delay before work that reads the complete document: the word count, the
+ * outline and the attachment scan. It is not on the path of a save.
+ */
+const documentWorkDelayMs = 200;
+
+/** What the newest render of the screen gives the session. */
+export type NoteSessionInput = NoteSource & {
+  readonly readOnly: boolean;
+  /** Every note of the workspace, whose names this note must not take. */
+  readonly notesInUse: () => readonly NamedNote[];
+  readonly dailyLayout: HeadingStepInput['dailyLayout'];
+  readonly onQueued: (entry: QueueEntry | null) => void;
+  /** Reloads the note for a new generation of its document. */
+  readonly onReplaced: () => void;
+  /** Reads the pictures that the text names. */
+  readonly scanAttachments: (text: string) => void;
+  /** Tells the panels around the text that it changed. */
+  readonly announceText: () => void;
+};
+
+export type NoteSessionOptions<Token> = {
+  readonly latest: () => NoteSessionInput;
+  readonly opened: {
+    readonly text: string;
+    readonly path: string;
+    readonly document: NoteDocument | null;
+    readonly baseRevisionId: string | null;
+  };
+  readonly screen: ScreenNote<SessionDocument>;
+  readonly accepted: { readonly set: (accepted: boolean) => void };
+  readonly show: Omit<NoteSaveFactsPorts, 'note' | 'source'>;
+  readonly timers: NoteTimers<Token>;
+  /** Runs `run` on the next frame and answers how to cancel it. */
+  readonly frame: (run: () => void) => () => void;
+};
+
+export type NoteSession = ReturnType<typeof createNoteSession>;
+
+export function createNoteSession<Token>({
+  latest,
+  opened,
+  screen,
+  accepted,
+  show,
+  timers,
+  frame,
+}: NoteSessionOptions<Token>) {
+  const note: OpenNote = {
+    epoch: openedGeneration(opened.document),
+    sequence: { current: latest().openedSequence },
+    base: opened.baseRevisionId,
+    deleted: false,
+    reopening: false,
+  };
+  // A key hands over a new reader and copies no text; the text is copied once
+  // a write or a panel asks for it (record 0175).
+  let readText = (): string => opened.text;
+  const name = createNoteNameState(opened.path);
+  const heading = createHeadingName(opened.text);
+  const facts = createNoteSaveFacts({ note, source: latest, ...show });
+  const document = createNoteDocument({
+    note,
+    source: latest,
+    screen,
+    text: () => readText(),
+    path: name.path,
+    draftOwed: () => {
+      void versions.saveDraft();
+    },
+    frame,
+  });
+  const { work } = document;
+  const versions = createNoteVersions({
+    note,
+    source: latest,
+    work,
+    name,
+    facts,
+    timers,
+    readOnly: () => latest().readOnly,
+    notesInUse: () => latest().notesInUse(),
+    headingPath: () => {
+      const { notesInUse, fileId, dailyLayout, openedSequence } = latest();
+      return heading.next({
+        path: name.path.current,
+        text: readText(),
+        notes: notesInUse(),
+        fileId,
+        dailyLayout,
+        typing: name.typing(),
+        edited:
+          note.sequence.current !==
+          (work.versionedSequence() ?? openedSequence),
+      });
+    },
+    queued: (entry) => latest().onQueued(entry),
+    readStore: (join) => reads.ask(join),
+  });
+
+  const reads = createNoteStoreReads({
+    note,
+    source: latest,
+    work,
+    name,
+    facts,
+    documentNow: () => screen.noteRef.current,
+    checkpoint: versions.checkpoint,
+    accepted: () => accepted.set(true),
+    moved: () => {
+      heading.adopt(readText());
+      // A relative picture names its file from the folder of the note.
+      latest().scanAttachments(readText());
+    },
+    reopen: () => latest().onReplaced(),
+  });
+
+  const trash = createNoteTrash({
+    note,
+    source: latest,
+    cancelWrites: versions.cancel,
+    writeFailed: facts.writeFailed,
+    readStore: reads.ask,
+  });
+
+  // The panels around the text read it after a quiet time, so a key does not
+  // render the note screen.
+  const documentWork = createDocumentWorkQueue<Token, () => string>({
+    delayMs: documentWorkDelayMs,
+    defer: timers.defer,
+    cancel: timers.cancel,
+    run: (read) => {
+      latest().announceText();
+      latest().scanAttachments(read());
+    },
+  });
+
+  /** Counts one change of the person and moves the timers of its writes. */
+  const changed = (): void => {
+    const first = !facts.unwritten();
+    note.sequence.current += 1;
+    if (first) facts.show();
+    versions.touch();
+  };
+
+  /** Writes everything that waits, for a screen that can stop at any time. */
+  const flush = (): void => {
+    void work.flush();
+    versions.flushDraft();
+    versions.flush();
+  };
+
+  /** Writes the draft now, or throws when the device did not take it. */
+  const keepDraft = async (): Promise<void> => {
+    versions.cancel();
+    await work.flush();
+    if (!(await versions.saveDraft()))
+      throw new Error(
+        'The open draft could not be stored. Keep this tab open and try again.',
+      );
+  };
+
+  return {
+    name,
+    facts,
+    work,
+    versions,
+    reads,
+    trash,
+    text: () => readText(),
+    /** Takes a change of the person in the text. */
+    typed: (read: () => string): void => {
+      readText = read;
+      documentWork.schedule(read);
+      changed();
+    },
+    /**
+     * Takes work of another device, which schedules no save of its own (record
+     * 0085). A draft is recovery data of local work, so remote work writes only
+     * a draft that this editor has already (record 0179).
+     */
+    received: (read: () => string): void => {
+      readText = read;
+      documentWork.schedule(read);
+      if (remoteChangeWritesDraft(note.sequence.current))
+        void versions.saveDraft();
+    },
+    /**
+     * Keeps the typed name. Answers whether the note has the name that the
+     * field shows. A new name saves as a change of the text does: a rename
+     * that wrote a draft alone would stop at this device.
+     */
+    commitName: (): boolean => {
+      const outcome = name.commit(latest().notesInUse(), latest().fileId);
+      if (outcome === 'renamed') changed();
+      return outcome !== 'refused';
+    },
+    flush,
+    stopPanels: documentWork.cancel,
+    /**
+     * Opens the note for writes. The answer leaves the note: it writes the
+     * work, the draft and a version while the document is still open, because
+     * each one reads it (record 0022).
+     */
+    open: () => document.open(flush),
+    keepDraft,
+    /** Keeps the draft, and refuses when the note changes while it waits. */
+    keepDraftForHandoff: (): Promise<void> =>
+      flushUnchangedDraft(
+        () =>
+          document.released()
+            ? null
+            : `${latest().workingCopyId}:${String(note.sequence.current)}`,
+        keepDraft,
+      ),
+  };
+}

@@ -1,0 +1,220 @@
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
+import { generateUUID } from '@tidynotebook/core';
+import {
+  setEditorReadOnly,
+  type EditorView,
+  type ImageOpenRequest,
+  type LinkTarget,
+} from '@tidynotebook/editor';
+import type { LocalStore, NoteDocument, QueueEntry } from '@tidynotebook/sync';
+import { useFreshness } from '../../app/sync.ts';
+import { localWriteFailureMessage } from '../../lib/local-write.ts';
+import type { FilesValue } from '../../shell/files-context.ts';
+import { useEditorHistory } from './editor-history.ts';
+import { useImageUndo } from './image-undo.tsx';
+import { useImageUpload } from './image-upload.ts';
+import { useAttachmentUrls } from './note-editor-attachments.ts';
+import { useNoteLinkSource } from './note-link-source.ts';
+import { useReportLiveConnection } from './note-save-context.ts';
+import { useEditorView, useFocusNewNote } from './use-editor-view.ts';
+import { useEditorLiveBinding, useNoteAccess } from './use-live-note.ts';
+import { useNoteCommands } from './use-note-commands.ts';
+import { useNoteSaving, useNoteSession } from './use-note-session.ts';
+import { useRichResolvers } from './use-rich-resolvers.ts';
+
+/** Props of the editing surface. The text and the document are read once. */
+export type NoteEditorProps = {
+  readonly store: LocalStore;
+  readonly accountId: string;
+  readonly workspaceId: string;
+  readonly fileId: string;
+  readonly baseRevisionId: string | null;
+  readonly initiallyAccepted?: boolean | undefined;
+  readonly initialText: string;
+  readonly readOnly?: boolean | undefined;
+  readonly linkNotice?: ReactNode;
+  /**
+   * The document of the note as this device holds it, with its generation,
+   * or `null` for a note it has not received yet (record 0081).
+   *
+   * The editor binds to this document, so the text a person edits and the
+   * text of the note are one value. Work from another device joins the open
+   * editor instead of waiting for a reload, and a save carries only the work
+   * of this device. Every write of the editor names the generation, so its
+   * work never enters a document of another one (record 0181).
+   */
+  readonly initialDocument?: NoteDocument | null | undefined;
+  readonly initialPath: string;
+  readonly initialWorkingCopyId?: string | undefined;
+  readonly initialSequence?: number | undefined;
+  /** A new note: the caret goes into its text (record 0163). */
+  readonly focusText?: boolean | undefined;
+  /** Selects a new name on first focus; by default it follows focusText. */
+  readonly selectNameOnFirstFocus?: boolean | undefined;
+  readonly onOpenLink?: ((target: LinkTarget) => void) | undefined;
+  readonly onQueued?: ((entry: QueueEntry | null) => void) | undefined;
+  /** Opens the Move to folder dialog that the note screen owns. */
+  readonly onMoveToFolder?: (() => void) | undefined;
+  /** Opens the Publish dialog that the note screen owns. */
+  readonly onPublish?: (() => void) | undefined;
+  /** Reloads the note when a new document generation cannot join the editor. */
+  readonly onHeadReplaced?: (() => void) | undefined;
+};
+
+/** The props, with calls that keep their identity between renders. */
+export type NoteEditorBodyProps = Omit<
+  NoteEditorProps,
+  'onOpenLink' | 'onQueued' | 'onHeadReplaced'
+> & {
+  readonly onOpenLink: (target: LinkTarget) => void;
+  readonly onQueued: (entry: QueueEntry | null) => void;
+  readonly onHeadReplaced: () => void;
+  readonly filesRef: { readonly current: FilesValue };
+};
+
+export type NoteEditorModel = ReturnType<typeof useNoteEditor>;
+
+/** The state of one open note, which its views share. */
+export function useNoteEditor(props: NoteEditorBodyProps) {
+  const { store, accountId, workspaceId, fileId, filesRef } = props;
+  const { initialText, initialWorkingCopyId, focusText = false } = props;
+  const document = props.initialDocument ?? null;
+  const source = { store, accountId, workspaceId, fileId };
+  const viewRef = useRef<EditorView | null>(null);
+  const updating = useFreshness().kind === 'checking';
+  const access = useNoteAccess(viewRef, props.readOnly ?? false, updating);
+  const { readOnly, inputBlocked } = access;
+  const workingCopyId = useMemo(
+    () => initialWorkingCopyId ?? generateUUID(),
+    [initialWorkingCopyId],
+  );
+
+  const scan = useRef((_text: string): void => {});
+  const { session, screen, accepted, rootRef } = useNoteSession(
+    {
+      ...source,
+      workingCopyId,
+      openedSequence: props.initialSequence ?? 0,
+      openedDraft: initialWorkingCopyId !== undefined,
+      readOnly,
+      notesInUse: () => filesRef.current.namesInUse,
+      onQueued: props.onQueued,
+      onReplaced: props.onHeadReplaced,
+      scanAttachments: (text) => scan.current(text),
+    },
+    {
+      text: initialText,
+      path: props.initialPath,
+      document,
+      baseRevisionId: props.baseRevisionId,
+      accepted: props.initiallyAccepted ?? false,
+    },
+  );
+  const name = useSyncExternalStore(
+    session.name.view.subscribe,
+    session.name.view.get,
+  );
+  const storageError = useSyncExternalStore(
+    session.facts.storageError.subscribe,
+    session.facts.storageError.get,
+  );
+  // The one problem line of the editor: an attachment, a paste, or an action
+  // that the store refused. It states one cause at a time.
+  const [notice, setNotice] = useState('');
+  const pathRef = session.name.path;
+
+  const upload = useImageUpload({ store, workspaceId, viewRef, pathRef });
+  const attachments = useAttachmentUrls(
+    store,
+    accountId,
+    workspaceId,
+    pathRef,
+    initialText,
+    upload.recentAttachments,
+  );
+  scan.current = attachments.scan;
+  const [openImage, setOpenImage] = useState<ImageOpenRequest | null>(null);
+  const imageUndo = useImageUndo(viewRef);
+  const history = useEditorHistory(viewRef);
+  const surface = useEditorView({
+    viewRef,
+    session,
+    screen,
+    workingCopyId,
+    inputBlocked,
+    rich: useRichResolvers({
+      attachmentUrls: attachments.attachmentUrls,
+      pathRef,
+      openImage: setOpenImage,
+    }),
+    onOpenLink: props.onOpenLink,
+    changed: imageUndo.clear,
+    watchHistory: history.watch,
+  });
+  useFocusNewNote(viewRef, focusText);
+  useNoteLinkSource(workingCopyId, viewRef, pathRef);
+  useNoteSaving(session, workingCopyId);
+
+  const commands = useNoteCommands({
+    source,
+    session,
+    viewRef,
+    filesRef,
+    formatContext: surface.formatContext,
+    recentAttachments: upload.recentAttachments,
+    inputBlocked,
+    setNotice,
+    onMoveToFolder: props.onMoveToFolder,
+    onPublish: props.onPublish,
+  });
+  const live = useEditorLiveBinding({
+    ...source,
+    epoch: document?.epoch ?? null,
+    accepted,
+    hold: screen.holdNote,
+    work: session.work,
+    readOnly: access.readOnlyRef,
+    freeze: () => {
+      if (viewRef.current !== null) setEditorReadOnly(viewRef.current, true);
+      return session.versions.saveForAccess();
+    },
+    onAccess: access.setLiveRole,
+  });
+  useReportLiveConnection(live.status);
+
+  return {
+    source,
+    initialText,
+    rootRef,
+    readOnly,
+    inputBlocked,
+    updating,
+    live,
+    name,
+    typeName: session.name.type,
+    commitName: session.commitName,
+    revertName: session.name.revert,
+    selectName: props.selectNameOnFirstFocus ?? focusText,
+    commands,
+    writeFailure: localWriteFailureMessage(storageError),
+    notice,
+    upload,
+    surface,
+    history,
+    view: useCallback(() => viewRef.current, []),
+    focusNote: () => viewRef.current?.focus(),
+    image: {
+      open: openImage,
+      close: () => setOpenImage(null),
+      removed: imageUndo.removed,
+    },
+    toast: imageUndo.toast ?? commands.toast,
+  };
+}

@@ -1,5 +1,11 @@
-/** The note outline and inbound links share one side region. */
-import type { ReactNode } from 'react';
+/**
+ * The note outline and inbound links share one side region.
+ *
+ * The region takes no width from the note text. It appears only from the extra
+ * large width up, where the measure and the region both fit, so a note on a
+ * laptop keeps its full measure (decision 0055).
+ */
+import { useState, type ReactNode } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
 import { FrameSide, Inset, Panel, CollapsibleSection } from '@tidynotebook/ui';
 import { OutlinePanel } from './outline.tsx';
@@ -15,21 +21,15 @@ export function NoteSide({
   workspaceId,
   fileId,
   text,
-  outlineOpen,
-  onOutlineChange,
-  backlinksOpen,
-  onBacklinksChange,
 }: {
   readonly store: LocalStore;
   readonly accountId: string;
   readonly workspaceId: string;
   readonly fileId: string;
   readonly text: string;
-  readonly outlineOpen: boolean;
-  readonly onOutlineChange: (open: boolean) => void;
-  readonly backlinksOpen: boolean;
-  readonly onBacklinksChange: (open: boolean) => void;
 }): ReactNode {
+  const [outlineOpen, setOutlineOpen] = useState(true);
+  const [backlinksOpen, setBacklinksOpen] = useState(true);
   return (
     <FrameSide>
       <Panel
@@ -42,7 +42,7 @@ export function NoteSide({
           <OutlinePanel
             text={text}
             open={outlineOpen}
-            onToggle={onOutlineChange}
+            onToggle={setOutlineOpen}
           />
         </div>
         <Inset
@@ -53,7 +53,7 @@ export function NoteSide({
             id="notes-backlinks"
             title="Links to this note"
             open={backlinksOpen}
-            onToggle={onBacklinksChange}
+            onToggle={setBacklinksOpen}
           >
             <Backlinks
               store={store}

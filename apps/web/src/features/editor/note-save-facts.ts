@@ -3,31 +3,38 @@
  *
  * They decide three things that the screen writes when one of them changes:
  * the save state on the root of the note, for automation; the facts of the
- * frame, through the store of `save-status.tsx`; and the reload guard. Each
- * reads references only, so a call from the first render stays right, and an
- * unchanged value writes nothing to the page.
+ * frame, through the store of `save-status.tsx`; and the reload guard. Only a
+ * failed local write renders, because the note states it.
  */
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import type {
-  FileSaveSnapshot,
-  LocalStorageErrorKind,
-  LocalStore,
+import {
+  isLocalStorageError,
+  type FileSaveSnapshot,
+  type LocalStorageErrorKind,
 } from '@tidynotebook/sync';
-import { noteSaveReport, resolveSaveState } from '../../lib/save-state.ts';
-import { useNoteSavePublisher } from './note-save-context.ts';
-import { useUnsafeReloadGuard } from './use-unsafe-reload-guard.ts';
+import { createFactStore, type FactStore } from '../../lib/fact-store.ts';
+import {
+  noteSaveReport,
+  resolveSaveState,
+  type NoteSaveReport,
+  type SaveState,
+} from '../../lib/save-state.ts';
+import type { NoteSource, OpenNote } from './open-note.ts';
 
-/** The save facts of one open note and the call that states them. */
+/** The save facts of one open note and the calls that change them. */
 export type NoteSaveFacts = {
-  /** Reads durable save facts with the checkpoint sequence at read start. */
-  readonly readSnapshot: (source: {
-    readonly store: LocalStore;
-    readonly accountId: string;
-    readonly workspaceId: string;
-    readonly fileId: string;
-  }) => Promise<FileSaveSnapshot | null>;
-  /** The sequence that the store holds, to tell text that no write took. */
-  readonly writtenSequenceRef: { current: number };
+  /** Starts the facts of one mount and answers how to stop them. */
+  readonly mount: () => () => void;
+  /**
+   * Reads the durable save facts, or `null` when a later read started. The
+   * snapshot goes with the checkpoint sequence of the start of the read.
+   */
+  readonly readSnapshot: (
+    source: NoteSource,
+  ) => Promise<FileSaveSnapshot | null>;
+  /** Whether the editor holds a change that no local write took. */
+  readonly unwritten: () => boolean;
+  /** Records the sequence that the store holds. */
+  readonly written: (sequence: number) => void;
   /** Records the sequence that this editor put in a checkpoint. */
   readonly checkpointTaken: (sequence: number) => void;
   /** Starts one recovery checkpoint; failed attempts wait for the next poll. */
@@ -38,127 +45,133 @@ export type NoteSaveFacts = {
   /** Lets the next status poll retry a failed recovery checkpoint. */
   readonly retryRecoveredDraft: () => void;
   /** The cause of a failed local write, which the note states. */
-  readonly storageError: LocalStorageErrorKind | null;
-  readonly setStorageError: (kind: LocalStorageErrorKind | null) => void;
-  readonly rootRef: RefObject<HTMLDivElement | null>;
+  readonly storageError: FactStore<LocalStorageErrorKind | null>;
+  readonly writeWorked: () => void;
+  readonly writeFailed: (failure: unknown) => void;
   /** States the facts after one of them changed. */
-  readonly showSaveFacts: { readonly current: () => void };
+  readonly show: () => void;
 };
 
-/** Holds the save facts of the note whose sequence `sequenceRef` counts. */
-export function useNoteSaveFacts(
-  sequenceRef: { readonly current: number },
-  initialSequence: number,
-  openedDraft = false,
-): NoteSaveFacts {
-  const saveSnapshotRef = useRef<FileSaveSnapshot | null>(null);
-  const lastSavedAtRef = useRef<string | null>(null);
-  const writtenSequenceRef = useRef(initialSequence);
-  const checkpointedSequenceRef = useRef(initialSequence);
-  const snapshotSequenceRef = useRef(initialSequence);
-  const snapshotReadGenerationRef = useRef(0);
-  const recoveryClaimRef = useRef<{ failed: boolean } | null>(null);
-  const mountedRef = useRef(false);
-  useLayoutEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      snapshotReadGenerationRef.current += 1;
-      recoveryClaimRef.current = null;
-      mountedRef.current = false;
-    };
-  }, []);
-  const [storageError, setStorageErrorState] =
-    useState<LocalStorageErrorKind | null>(null);
-  const storageErrorRef = useRef<LocalStorageErrorKind | null>(null);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const publishSave = useNoteSavePublisher();
-  const guardReload = useUnsafeReloadGuard();
+/** Where the facts of the open note go. */
+export type NoteSaveFactsPorts = {
+  readonly note: Pick<OpenNote, 'sequence'>;
+  readonly source: () => Pick<NoteSource, 'openedSequence' | 'openedDraft'>;
+  readonly showState: (state: SaveState) => void;
+  readonly publish: (report: NoteSaveReport) => void;
+  readonly guardReload: (blocked: boolean) => void;
+};
 
-  const showSaveFacts = useRef((): void => {});
-  showSaveFacts.current = (): void => {
-    const snapshot = saveSnapshotRef.current;
+/** Holds the save facts of one open note. */
+export function createNoteSaveFacts({
+  note: { sequence },
+  source,
+  showState,
+  publish,
+  guardReload,
+}: NoteSaveFactsPorts): NoteSaveFacts {
+  const storageError = createFactStore<LocalStorageErrorKind | null>(
+    null,
+    Object.is,
+  );
+  let snapshot: FileSaveSnapshot | null = null;
+  let lastSavedAt: string | null = null;
+  let writtenSequence = sequence.current;
+  let checkpointedSequence = sequence.current;
+  let snapshotSequence = sequence.current;
+  let reads = 0;
+  let recovery: { failed: boolean } | null = null;
+  let mounted = false;
+
+  const unwritten = (): boolean => sequence.current !== writtenSequence;
+
+  const show = (): void => {
+    const error = storageError.get();
     const state = resolveSaveState({
       queueState: snapshot?.queueState ?? null,
-      storageError: storageErrorRef.current,
+      storageError: error,
       hasUncheckpointedDraft: snapshot?.hasUncheckpointedDraft ?? true,
       acceptedHeadRevisionId: snapshot?.acceptedHeadRevisionId ?? null,
       localHeadRevisionId: snapshot?.localHeadRevisionId ?? null,
     });
-    const root = rootRef.current;
-    if (root !== null && root.dataset.saveState !== state)
-      root.dataset.saveState = state;
-    publishSave(
+    showState(state);
+    publish(
       noteSaveReport({
         pendingSave:
-          sequenceRef.current !== writtenSequenceRef.current ||
-          sequenceRef.current !== snapshotSequenceRef.current ||
+          unwritten() ||
+          sequence.current !== snapshotSequence ||
           state !== 'saved-server',
-        localWritePending: sequenceRef.current !== writtenSequenceRef.current,
-        storageError: storageErrorRef.current,
-        lastSavedAt: lastSavedAtRef.current,
+        localWritePending: unwritten(),
+        storageError: error,
+        lastSavedAt,
       }),
     );
     // The text is the only copy until a write takes it, and it is the only
     // copy again when storage fails. Both cases block an unsafe reload. A
     // queued save is durable on this device, so it never blocks one.
-    guardReload(
-      sequenceRef.current !== writtenSequenceRef.current ||
-        storageErrorRef.current !== null,
-    );
+    guardReload(unwritten() || error !== null);
   };
 
-  const setStorageError = useRef((kind: LocalStorageErrorKind | null): void => {
-    if (storageErrorRef.current === kind) return;
-    storageErrorRef.current = kind;
-    setStorageErrorState(kind);
-    showSaveFacts.current();
-  }).current;
+  const setStorageError = (kind: LocalStorageErrorKind | null): void => {
+    if (storageError.get() === kind) return;
+    storageError.set(kind);
+    show();
+  };
 
   return {
+    mount: () => {
+      mounted = true;
+      return () => {
+        reads += 1;
+        recovery = null;
+        mounted = false;
+      };
+    },
     readSnapshot: async ({ store, accountId, workspaceId, fileId }) => {
-      const generation = ++snapshotReadGenerationRef.current;
+      reads += 1;
+      const read = reads;
       // An older snapshot read cannot prove that a later checkpoint reached
       // the server, even if its promise completes after that checkpoint.
-      const sequence = checkpointedSequenceRef.current;
-      const [snapshot, checkpoints] = await Promise.all([
+      const started = checkpointedSequence;
+      const [found, checkpoints] = await Promise.all([
         store.readFileSaveSnapshot(accountId, workspaceId, fileId),
         store.listCheckpoints(accountId, workspaceId, fileId),
       ]);
-      if (generation !== snapshotReadGenerationRef.current) return null;
-      saveSnapshotRef.current = snapshot;
-      snapshotSequenceRef.current = sequence;
-      lastSavedAtRef.current =
+      if (read !== reads) return null;
+      snapshot = found;
+      snapshotSequence = started;
+      lastSavedAt =
         checkpoints
           .filter((entry) => !entry.deleted)
           .map((entry) => entry.clientTime)
           .sort()
           .at(-1) ?? null;
-      return snapshot;
+      return found;
     },
-    writtenSequenceRef,
-    checkpointTaken: (sequence) => {
-      checkpointedSequenceRef.current = Math.max(
-        checkpointedSequenceRef.current,
-        sequence,
-      );
+    unwritten,
+    written: (taken) => {
+      writtenSequence = Math.max(writtenSequence, taken);
     },
-    recoverDraft: (snapshot, checkpoint) => {
+    checkpointTaken: (taken) => {
+      checkpointedSequence = Math.max(checkpointedSequence, taken);
+    },
+    recoverDraft: (found, checkpoint) => {
+      const { openedDraft, openedSequence } = source();
       if (
         !openedDraft ||
-        !mountedRef.current ||
-        recoveryClaimRef.current !== null ||
-        snapshot.deleted ||
-        !snapshot.hasUncheckpointedDraft ||
-        sequenceRef.current !== initialSequence
+        !mounted ||
+        recovery !== null ||
+        found.deleted ||
+        !found.hasUncheckpointedDraft ||
+        sequence.current !== openedSequence
       )
         return;
       const claim = { failed: false };
-      recoveryClaimRef.current = claim;
+      recovery = claim;
       const failed = (): void => {
-        if (recoveryClaimRef.current === claim) claim.failed = true;
+        if (recovery === claim) claim.failed = true;
       };
       void Promise.resolve()
-        .then(() => (recoveryClaimRef.current === claim ? checkpoint() : false))
+        .then(() => (recovery === claim ? checkpoint() : false))
         .then((succeeded) => {
           if (!succeeded) failed();
         }, failed);
@@ -166,11 +179,12 @@ export function useNoteSaveFacts(
     retryRecoveredDraft: () => {
       // Store events from a failed write must not start a tight retry loop.
       // A poll retries only a settled failure, never work still in flight.
-      if (recoveryClaimRef.current?.failed) recoveryClaimRef.current = null;
+      if (recovery?.failed) recovery = null;
     },
     storageError,
-    setStorageError,
-    rootRef,
-    showSaveFacts,
+    writeWorked: () => setStorageError(null),
+    writeFailed: (failure) =>
+      setStorageError(isLocalStorageError(failure) ? failure.kind : 'aborted'),
+    show,
   };
 }
