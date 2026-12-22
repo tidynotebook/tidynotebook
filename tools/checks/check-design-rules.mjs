@@ -927,10 +927,6 @@ function readStylesheets(directory, tree) {
  * @returns {Promise<number>} The process status.
  */
 export async function main(directory, prune = false, tree = repositoryTree) {
-  if (resolve(directory) === resolve(root)) {
-    const { generateIcons } = await import('../local/generate-icons.mjs');
-    await generateIcons(true);
-  }
   const allowed = await readAllowlist(directory);
   const sheets = await readStylesheets(directory, tree);
   const absent = sheets.find(({ text }) => text === null);
