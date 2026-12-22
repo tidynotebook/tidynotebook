@@ -14,6 +14,7 @@ import {
   removeEdgeProof,
 } from '../edge-gate.ts';
 import { markUntrusted } from '../edge-trust.ts';
+import type { Metrics } from '../metrics.ts';
 import {
   attachOperatorListener,
   onOperatorListener,
@@ -35,6 +36,7 @@ export function checkEdge(
   app: FastifyInstance,
   config: ServerConfig,
   logger: Logger,
+  metrics?: Metrics,
 ): void {
   const gate = config.edgeGate;
   if (config.operatorListen !== null)
@@ -42,6 +44,7 @@ export function checkEdge(
       ...config.operatorListen,
       ...headerBounds(config.limits),
       requestTimeout: config.limits.requestTimeoutMs,
+      metrics,
     });
   if (gate.proof === null && !gate.operatorListener) return;
   const decide = createEdgeGate(gate);

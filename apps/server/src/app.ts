@@ -30,6 +30,7 @@ import { openStores } from './composition/stores.ts';
 import type { ServerConfig } from './config.ts';
 import { createAppWithHandlers } from './http-app.ts';
 import { createServerLogger } from './logging.ts';
+import { createMetrics } from './metrics.ts';
 import { webAssetsDirectory } from './plugins/web-application.ts';
 import { startUsageWrites, usageFailureEvent } from './usage/writes.ts';
 
@@ -112,6 +113,11 @@ async function composeApp(
   const realtime = openRealtime(context, stores, access);
   const adapter = identityAdapterOf(context, stores, access);
 
+  const metrics =
+    config.operatorListen === null
+      ? undefined
+      : createMetrics({ liveConnections: realtime.gateway.streamCount });
+
   const { logStream, noticeBounds } = options;
   const app: FastifyInstance = await createAppWithHandlers(config, {
     handlers: handlersOf(context, {
@@ -137,6 +143,7 @@ async function composeApp(
     attempts: access.attempts,
     usage: stores.usage,
     analytics: access.analytics,
+    ...(metrics === undefined ? {} : { metrics }),
   });
   const logger = createServerLogger(app.log);
   instanceLog.logger = logger;
@@ -156,7 +163,7 @@ async function composeApp(
     },
   );
   realtime.start();
-  const reminders = startReminders(context, stores, app, logger);
+  const reminders = startReminders(context, stores, app, logger, metrics);
 
   app.addHook('onReady', () => stores.switched.start());
   app.addHook('onReady', () =>

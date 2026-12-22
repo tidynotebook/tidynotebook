@@ -6,7 +6,8 @@
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createServerLogger } from './logging.ts';
-import { requestLogContext } from './log-context.ts';
+import { requestLogContext, routeGroupOf } from './log-context.ts';
+import type { Metrics } from './metrics.ts';
 
 /**
  * The address prefixes whose remainder is a secret.
@@ -71,7 +72,10 @@ export function routeTemplate(request: FastifyRequest): string {
 }
 
 /** Attaches the content-free request log hooks to the Fastify application. */
-export function attachRequestLogging(app: FastifyInstance): void {
+export function attachRequestLogging(
+  app: FastifyInstance,
+  metrics?: Metrics,
+): void {
   const logger = createServerLogger(app.log);
   app.addHook(
     'onRequest',
@@ -90,6 +94,11 @@ export function attachRequestLogging(app: FastifyInstance): void {
         ? Number(process.hrtime.bigint() - request.startTime) / 1_000_000
         : 0;
 
+      metrics?.request(
+        routeGroupOf(request.method, request.routeOptions.url),
+        reply.statusCode,
+        durationMs,
+      );
       logger.bind(requestLogContext(request)).emit('http.request.completed', {
         method: request.method,
         url: routeTemplate(request),

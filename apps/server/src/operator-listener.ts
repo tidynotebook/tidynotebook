@@ -5,11 +5,15 @@
  * every hook and limit of the public listener. The gate reads which listener
  * accepted a connection from the set below, never from the request, so no
  * header, host name or forwarded address can move a request to this listener.
+ *
+ * This listener answers the metrics itself. The instance has no such route, so
+ * the public listener cannot serve them.
  */
 import { once } from 'node:events';
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
 import type { FastifyInstance } from 'fastify';
+import { metricsMediaType, metricsPath, type Metrics } from './metrics.ts';
 
 const operatorSockets = new WeakSet<Socket>();
 
@@ -26,6 +30,7 @@ export type OperatorListenerOptions = {
   readonly maxHeaderSize: number;
   readonly headersTimeout: number;
   readonly requestTimeout: number;
+  readonly metrics?: Metrics | undefined;
 };
 
 const listeners = new WeakMap<FastifyInstance, () => Promise<number>>();
@@ -47,6 +52,19 @@ export function attachOperatorListener(
       requestTimeout: options.requestTimeout,
     },
     (request, response) => {
+      if (
+        options.metrics !== undefined &&
+        request.method === 'GET' &&
+        request.url === metricsPath
+      ) {
+        response
+          .writeHead(200, {
+            'content-type': metricsMediaType,
+            'cache-control': 'no-store',
+          })
+          .end(options.metrics.render());
+        return;
+      }
       app.routing(request, response);
     },
   );

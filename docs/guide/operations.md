@@ -175,6 +175,31 @@ docker compose logs app
 The log holds no note text, header, cookie, password or request body. The
 Compose file rotates the logs at 10 MB, and keeps five files.
 
+## Metrics
+
+Metrics are off by default. Set `TIDYNOTEBOOK_OPERATOR_PORT` to turn them on.
+`GET /metrics` on that port then answers the Prometheus text format. The main
+port does not answer it.
+
+The metrics need no token, so let only your private network reach the port. No
+metric holds an account, an address or note text.
+
+| Metric                                       | What it shows                                                                          |
+| -------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `tidynotebook_http_requests_total`           | Answered requests by `route_group` and `status_class`. Errors of the server are `5xx`. |
+| `tidynotebook_http_request_duration_seconds` | A histogram of the time to answer a request, by `route_group`.                         |
+| `tidynotebook_db_pool_connections`           | Open database connections by `pool` and `state` (`active` or `idle`).                  |
+| `tidynotebook_db_pool_max_connections`       | The connection limit of each `pool`.                                                   |
+| `tidynotebook_db_pool_waiting`               | Requests that wait for a connection of each `pool`.                                    |
+| `tidynotebook_live_connections`              | Open live connections.                                                                 |
+| `tidynotebook_reminder_queue_lag_seconds`    | The longest wait of a reminder for its first send, in the last 15 minutes.             |
+| `tidynotebook_reminder_queue_overdue`        | Reminders that are more than 2 minutes late, by `stage` (`schedule` or `delivery`).    |
+
+Each server process reports its own values, and its counters start again at
+zero after a restart. Collect the metrics of each process. The two reminder
+metrics are for the whole installation, so use their maximum and not their sum.
+The server reads them once each minute.
+
 ## Telemetry
 
 The server sends nothing to a telemetry service by default. Set

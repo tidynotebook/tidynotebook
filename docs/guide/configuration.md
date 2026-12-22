@@ -56,11 +56,11 @@ another edge proxy that can add a request header. They are off by default. See
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `TIDYNOTEBOOK_EDGE_PROOF_SECRETS`      | The secret that the edge sends in the `x-edge-proof` header. Name one secret, or two separated by a comma while a new secret replaces the old one. Each has 32 to 512 characters, with no space. |
 | `TIDYNOTEBOOK_EDGE_PROOF_SECRETS_FILE` | The file that holds those secrets. Use it with Compose.                                                                                                                                          |
-| `TIDYNOTEBOOK_OPERATOR_PORT`           | A second port, on the host of `TIDYNOTEBOOK_HOST`, that alone serves the operator API. No public domain may route to it.                                                                         |
+| `TIDYNOTEBOOK_OPERATOR_PORT`           | A second port, on the host of `TIDYNOTEBOOK_HOST`, that alone serves the operator API and the metrics. No public domain may route to it.                                                         |
 
 With `TIDYNOTEBOOK_OPERATOR_PORT`, the main port answers the operator API as an
-unknown address, and the operator port answers only the operator API and the
-health and readiness checks.
+unknown address, and the operator port answers only the operator API, the
+[metrics](operations.md#metrics) and the health and readiness checks.
 
 Without Compose, an origin with a port needs `TIDYNOTEBOOK_PORT` to have the same
 port.
