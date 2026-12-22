@@ -123,7 +123,11 @@ export function createNoteStoreReads({
       }
       facts.show();
       // Recovery work needs a version even when this open has no new key.
-      facts.recoverDraft(snapshot, checkpoint);
+      facts.recoverDraft(snapshot, checkpoint, async () => {
+        const { store, accountId, workspaceId, fileId } = current;
+        const held = await store.readCachedNote(accountId, workspaceId, fileId);
+        return held?.unversioned ?? false;
+      });
     } catch {
       // Reads of the queue are feedback only. A failure here must not disturb
       // the buffer, the draft, or the draft timer.

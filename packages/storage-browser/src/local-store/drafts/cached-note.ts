@@ -26,7 +26,7 @@ import {
 } from '../shared.ts';
 
 /** One cached note before the document of its read joins it. */
-type CachedText = Omit<LocalCachedNote, 'document'>;
+type CachedText = Omit<LocalCachedNote, 'document' | 'unversioned'>;
 
 /**
  * One note as it reads with no draft applied.
@@ -214,21 +214,32 @@ function readNoteSnapshot(
                   acceptedRevision,
                 ]),
             headNote(ctx, accountId, workspaceId, fileId, file),
-          ]).then(([text, acceptedCheckpoint, head]) => ({
-            draft,
-            file,
-            head,
-            row,
-            updates,
-            accepted: {
-              revisionId: acceptedRevision,
-              digest,
-              path: file?.path ?? null,
-              deleted: file?.deleted ?? false,
-              isLocal: acceptedCheckpoint !== undefined,
-              text,
-            },
-          }));
+          ]).then(([text, acceptedCheckpoint, head]) => {
+            const submitted =
+              acceptedCheckpoint === undefined
+                ? null
+                : validateCheckpoint(acceptedCheckpoint).digest;
+            return Dexie.Promise.resolve(
+              submitted === null || submitted === digest
+                ? null
+                : bodyOfDigest(ctx, accountId, workspaceId, submitted),
+            ).then((submittedText) => ({
+              draft,
+              file,
+              head,
+              submittedText,
+              row,
+              updates,
+              accepted: {
+                revisionId: acceptedRevision,
+                digest,
+                path: file?.path ?? null,
+                deleted: file?.deleted ?? false,
+                isLocal: acceptedCheckpoint !== undefined,
+                text,
+              },
+            }));
+          });
         }),
     ),
   );
@@ -319,17 +330,35 @@ export async function readCachedNote(
   );
   const document: NoteDocument | null =
     row === null ? null : { bytes: row.bytes, epoch: row.epoch };
-  const withDocument = (note: CachedText | null): LocalCachedNote | null =>
-    note === null ? null : { ...note, document };
+  const withDocument = (note: CachedText): LocalCachedNote => ({
+    ...note,
+    document,
+    unversioned: false,
+  });
+  // The server can merge a version and answer before the feed brings the
+  // merged text, so the text that this device submitted is a version too.
+  const withDocumentText = (
+    note: CachedText,
+    text: string,
+    draftText: string | null,
+  ): LocalCachedNote => ({
+    ...withDocument({ ...note, text }),
+    unversioned: ![
+      snapshot.head?.text,
+      snapshot.submittedText,
+      draftText,
+    ].includes(text),
+  });
   // The editor appends each key to the document at once, and a draft
   // follows only after a pause. A note that no draft leads therefore
   // reads as the text of its document, which can hold keys that no draft
   // and no version holds yet. The text of the head would undo them as
   // new work of the open (record 0175).
   const withHead = (note: CachedText | null): LocalCachedNote | null => {
-    return note === null || note.deleted || document === null
+    if (note === null) return null;
+    return note.deleted || document === null
       ? withDocument(note)
-      : withDocument({ ...note, text: readDocumentText(document.bytes) });
+      : withDocumentText(note, readDocumentText(document.bytes), null);
   };
 
   const draft = snapshot.draft;
@@ -349,10 +378,10 @@ export async function readCachedNote(
   const leads = draftLeads(snapshot.file, draft);
   if (!leads && !stale && !merged) return withHead(snapshot.head);
 
-  return withDocument({
+  const opened: CachedText = {
     fileId,
     path: leads || stale ? draft.path : (accepted.path ?? draft.path),
-    text: covered === null ? draft.text : readDocumentText(covered.bytes),
+    text: draft.text,
     deleted: draft.deleted,
     workingCopyId: draft.workingCopyId,
     sequence: draft.sequence,
@@ -362,5 +391,10 @@ export async function readCachedNote(
     acceptedText: stale ? accepted.text : null,
     acceptedPath: accepted.path,
     acceptedRevisionId: accepted.revisionId,
-  });
+  };
+  // The save snapshot answers for the text of the draft, so only the keys
+  // that followed the draft count here.
+  return covered === null
+    ? withDocument(opened)
+    : withDocumentText(opened, readDocumentText(covered.bytes), draft.text);
 }

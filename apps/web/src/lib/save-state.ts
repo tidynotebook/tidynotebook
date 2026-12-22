@@ -1,22 +1,27 @@
 /**
  * The save state of one note.
  *
- * `resolveSaveState` reads durable facts about one file only. The note saves
- * itself, so no control shows this state. The note screen states it on its
+ * `resolveSaveState` reads the facts of one file only. The note saves itself, so no control shows this state. The note screen states it on its
  * root for automation, and the frame reads only `NoteSaveReport`.
  */
 import type { LocalStorageErrorKind, QueueState } from '@tidynotebook/sync';
 import { localWriteFailed } from './local-write.ts';
 
 export type SaveState =
-  'saved-local' | 'syncing' | 'saved-server' | 'storage-full' | 'save-failed';
+  | 'unsaved'
+  | 'saved-local'
+  | 'syncing'
+  | 'saved-server'
+  | 'storage-full'
+  | 'save-failed';
 
 /**
- * The durable facts of one file. A local write that runs is not one of them:
- * a key would change it, and the reload guard of the note screen covers the
- * text that no write took yet (record 0175).
+ * The durable facts of one file, and whether the editor holds a change that no
+ * local write took. Only the first key of a burst changes that one (record
+ * 0175).
  */
 export type SaveStateInput = {
+  readonly unwritten: boolean;
   readonly queueState: QueueState | null;
   readonly storageError: LocalStorageErrorKind | null;
   readonly hasUncheckpointedDraft: boolean;
@@ -24,11 +29,12 @@ export type SaveStateInput = {
   readonly localHeadRevisionId: string | null;
 };
 
-/** Selects a label from durable facts about one file only. */
+/** Selects the state of one file. Text with no local copy is never saved. */
 export function resolveSaveState(input: SaveStateInput): SaveState {
   if (input.storageError === 'quota') return 'storage-full';
   if (input.storageError !== null) return 'save-failed';
   if (input.queueState === 'conflict') return 'save-failed';
+  if (input.unwritten) return 'unsaved';
   if (input.hasUncheckpointedDraft) return 'saved-local';
   if (input.queueState === 'sending') return 'syncing';
   if (input.queueState === 'pending') return 'saved-local';

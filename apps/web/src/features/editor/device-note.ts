@@ -73,6 +73,7 @@ export async function readDeviceNote(
       sequence: cached.sequence,
       ...(recovery === null ? {} : { recovery }),
       document,
+      unversioned: cached.unversioned,
     };
   } catch {
     return 'failed';

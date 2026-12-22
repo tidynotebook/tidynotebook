@@ -44,6 +44,10 @@ export type NoteWorkPorts = {
   /** The write of the start of the document, which every write follows. */
   readonly started: () => Promise<void>;
   readonly append: (work: Uint8Array) => Promise<void>;
+  /** Writes work with no answer of the store, for a page that ends. */
+  readonly keep: (works: readonly Uint8Array[]) => Promise<void>;
+  /** Whether the store holds the document, which `keep` cannot check. */
+  readonly stored: () => boolean;
   readonly merge: (work: Uint8Array) => Promise<void>;
   readonly saveDraft: (draft: Draft) => Promise<void>;
   readonly checkpoint: (draft: Draft) => Promise<QueueEntry | null>;
@@ -68,6 +72,11 @@ export type NoteWork = {
   readonly changed: () => void;
   /** Appends the work that waits now. Settles with every append so far. */
   readonly flush: () => Promise<void>;
+  /**
+   * Writes the work that waits, and again each work whose append did not
+   * settle, in a way that completes after the page ended.
+   */
+  readonly leavePage: () => void;
   /** Writes the draft after the work that it names. Throws a store failure. */
   readonly writeDraft: (deleted: boolean) => Promise<Draft>;
   /** Writes the work and freezes a version of the document. */
@@ -113,11 +122,45 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
   let versioned: number | null = null;
   let frozen = false;
   const drafts = new Set<Promise<unknown>>();
+  const unsettled = new Set<Uint8Array>();
+  const stop = (): void => {
+    cancelFrame?.();
+    cancelFrame = null;
+  };
+
+  /** Follows one write of taken work and records what the store took. */
+  const follow = (
+    work: Uint8Array,
+    write: () => Promise<void>,
+  ): Promise<void> => {
+    // The vector names this work and every change before it.
+    const vector = ports.stateVector();
+    const lossesBefore = losses;
+    unsettled.add(work);
+    const written = write().then(
+      () => {
+        unsettled.delete(work);
+        if (vector !== null && losses === lossesBefore) taken = vector;
+      },
+      () => {
+        unsettled.delete(work);
+        // A version would freeze a document without this work. The next
+        // version writes the whole document first, which merges in every
+        // missing change.
+        losses += 1;
+      },
+    );
+    appends = Promise.all([appends, written]).then(() => undefined);
+    return appends;
+  };
+
+  /** The draft with the vector of its text, when the store holds that work. */
+  const stated = (draft: Draft, vector: Uint8Array | null): Draft =>
+    isLost() || vector === null ? draft : { ...draft, documentVector: vector };
 
   /** Takes the work that waits and appends it. Settles with every append. */
   const flush = (): Promise<void> => {
-    cancelFrame?.();
-    cancelFrame = null;
+    stop();
     // After a loss the work waits in the editor, because it can build on
     // the work that the store lacks. The whole document of the next version
     // holds it, and the next take after that writes it again, which changes
@@ -125,33 +168,29 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
     if (frozen || isLost()) return appends;
     const work = ports.takeWork();
     if (work === null) return appends;
-    // The vector names this work and every change before it.
-    const vector = ports.stateVector();
-    const lossesBefore = losses;
     // The append starts at once, so the key is on the disk one frame after
     // it reached the editor (record 0175). The store runs the appends in
     // the order they start.
-    const written = ports
-      .started()
-      .then(() => ports.append(work))
-      .then(
-        () => {
-          if (vector !== null && losses === lossesBefore) taken = vector;
-        },
-        () => {
-          // A version would freeze a document without this work. The next
-          // version writes the whole document first, which merges in every
-          // missing change.
-          losses += 1;
-        },
-      );
-    appends = Promise.all([appends, written]).then(() => undefined);
-    return appends;
+    return follow(work, () => ports.started().then(() => ports.append(work)));
+  };
+
+  const leavePage = (): void => {
+    if (frozen || isLost() || !ports.stored()) {
+      void flush();
+      return;
+    }
+    stop();
+    const again = [...unsettled];
+    const work = ports.takeWork();
+    if (work !== null) void follow(work, () => ports.keep([...again, work]));
+    else if (again.length > 0)
+      ports.keep(again).catch(() => {
+        // The append of each work states its own result.
+      });
   };
 
   const freeze = (): void => {
-    cancelFrame?.();
-    cancelFrame = null;
+    stop();
     frozen = true;
   };
   return {
@@ -164,11 +203,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
       const vector = ports.stateVector();
       await Promise.allSettled([flushed, checkpoint, ...drafts]);
       if (draft.sequence === initialSequence) return;
-      await ports.saveDraft(
-        isLost() || vector === null
-          ? draft
-          : { ...draft, documentVector: vector },
-      );
+      await ports.saveDraft(stated(draft, vector));
     },
     changed: () => {
       if (frozen || cancelFrame !== null) return;
@@ -178,6 +213,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
       });
     },
     flush,
+    leavePage,
     writeDraft(deleted) {
       // The text and the vector come from one moment, after the take, so
       // the appends that the draft waits for hold every change it names.
@@ -186,12 +222,9 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
       const vector = ports.stateVector();
       if (frozen) return Promise.resolve(draft);
       const writing = settled.then(async () => {
-        const stated =
-          isLost() || vector === null
-            ? draft
-            : { ...draft, documentVector: vector };
-        await ports.saveDraft(stated);
-        return stated;
+        const written = stated(draft, vector);
+        await ports.saveDraft(written);
+        return written;
       });
       drafts.add(writing);
       const forget = (): void => {
@@ -230,15 +263,14 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
       }
       // A key that arrived while the work was written is in the buffer and
       // not in the stored document, so the draft states no vector for it.
-      const draft = ports.draft(false);
-      const stated =
-        ports.sequence() === claimed && vector !== null && !isLost()
-          ? { ...draft, documentVector: vector }
-          : draft;
+      const draft = stated(
+        ports.draft(false),
+        ports.sequence() === claimed ? vector : null,
+      );
       try {
-        const entry = await ports.checkpoint(stated);
+        const entry = await ports.checkpoint(draft);
         versioned = claimed;
-        return { kind: 'written', entry, draft: stated };
+        return { kind: 'written', entry, draft };
       } catch (failure: unknown) {
         ports.draftOwed();
         return { kind: 'failed', failure };
@@ -253,10 +285,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
     storeLacksWork: () => {
       losses += 1;
     },
-    stop: () => {
-      cancelFrame?.();
-      cancelFrame = null;
-    },
+    stop,
   };
 }
 

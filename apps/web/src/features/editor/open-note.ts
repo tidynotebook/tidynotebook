@@ -6,8 +6,10 @@ export type EditorStore = Pick<
   LocalStore,
   | 'appendNoteWork'
   | 'checkpoint'
+  | 'keepNoteWork'
   | 'listCheckpoints'
   | 'mergeNoteWork'
+  | 'readCachedNote'
   | 'readFileSaveSnapshot'
   | 'readNoteDocument'
   | 'saveDraft'
@@ -26,6 +28,8 @@ export type NoteSource = {
   readonly openedSequence: number;
   /** Whether the editor opened a working copy that this device held. */
   readonly openedDraft: boolean;
+  /** Whether the opened document held work that no version held. */
+  readonly openedUnversioned: boolean;
 };
 
 /** The state that the writes and the reads of one open editor share. */

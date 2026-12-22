@@ -83,11 +83,12 @@ function openNote({
   const log: string[] = [];
   const versions: Draft[] = [];
   const clock = createClock();
-  const held: { snapshot: FileSaveSnapshot; document: NoteDocument | null } = {
-    snapshot,
-    document: null,
-  };
-  const page = { reloadBlocked: false, replaced: 0 };
+  const held: {
+    snapshot: FileSaveSnapshot;
+    document: NoteDocument | null;
+    unversioned: boolean;
+  } = { snapshot, document: null, unversioned: true };
+  const page = { reloadBlocked: false, replaced: 0, state: '' };
   let typedWork = 0;
   let heard: (change: LocalChange) => void = () => {};
   const bound: Bound = {
@@ -106,6 +107,7 @@ function openNote({
   };
   const store: EditorStore = {
     appendNoteWork: async () => void log.push('append'),
+    keepNoteWork: async () => void log.push('keep'),
     mergeNoteWork: async (_account, _area, _file, epoch, bytes) => ({
       bytes,
       epoch,
@@ -120,6 +122,20 @@ function openNote({
       return null;
     },
     listCheckpoints: async () => [],
+    readCachedNote: async () => ({
+      fileId: 'note',
+      path: 'Work/Plan.md',
+      text: 'Text',
+      deleted: false,
+      sequence: 0,
+      baseRevisionId: 'head',
+      stale: false,
+      acceptedText: null,
+      acceptedPath: 'Work/Plan.md',
+      acceptedRevisionId: 'head',
+      document: null,
+      unversioned: held.unversioned,
+    }),
     readFileSaveSnapshot: async () => held.snapshot,
     readNoteDocument: async () => held.document,
     subscribe: (listener) => {
@@ -137,6 +153,7 @@ function openNote({
     workingCopyId: 'copy',
     openedSequence: 0,
     openedDraft: false,
+    openedUnversioned: false,
     readOnly: false,
     notesInUse: () => [
       { fileId: 'note', path: 'Work/Plan.md' },
@@ -162,7 +179,9 @@ function openNote({
     screen: createScreenNote(() => bound),
     accepted: { set: () => {} },
     show: {
-      showState: () => {},
+      showState: (state) => {
+        page.state = state;
+      },
       publish: () => {},
       guardReload: (blocked) => {
         page.reloadBlocked = blocked;
@@ -370,4 +389,43 @@ await test('a recovered draft gets one version, and only a poll tries again', as
   session.reads.poll();
   await settle();
   assert.equal(tries, 2);
+});
+
+await test('work that no version holds gets a version with no new key', async () => {
+  // A page that ended directly after a key left work with no draft, and the
+  // next open showed the note as saved while the server lacked it.
+  const { session, versions, page } = openNote({
+    input: { openedUnversioned: true },
+  });
+  session.facts.show();
+  assert.equal(page.state, 'saved-local');
+  session.reads.mount();
+  await settle();
+  assert.equal(versions.length, 1);
+  assert.equal(page.state, 'saved-server');
+  session.reads.poll();
+  await settle();
+  assert.equal(versions.length, 1);
+});
+
+await test('work that another editor put in a version gets no second one', async () => {
+  const { session, versions, held, page } = openNote({
+    input: { openedUnversioned: true },
+  });
+  held.unversioned = false;
+  session.reads.mount();
+  await settle();
+  assert.equal(versions.length, 0);
+  assert.equal(page.state, 'saved-server');
+});
+
+await test('a key is unsaved until this device holds it', async () => {
+  const { session, type, clock, page } = openNote();
+  session.reads.mount();
+  await settle();
+  assert.equal(page.state, 'saved-server');
+  type('Text a');
+  assert.equal(page.state, 'unsaved');
+  await clock.pass(120);
+  assert.notEqual(page.state, 'unsaved');
 });

@@ -20,6 +20,7 @@ function cached(text: string, deleted = false): LocalCachedNote {
     acceptedPath: null,
     acceptedRevisionId: null,
     document: null,
+    unversioned: false,
   };
 }
 

@@ -41,7 +41,9 @@ class Editor {
   mergeGate: Promise<void> | null = null;
   mergeFails = false;
   checkpointFails = false;
+  storeHasDocument = true;
   readonly appended: string[][] = [];
+  readonly kept: string[] = [];
   readonly drafts: Draft[] = [];
   readonly versions: string[] = [];
   readonly frames: (() => void)[] = [];
@@ -84,6 +86,15 @@ class Editor {
       for (const key of keys)
         if (!this.stored.includes(key)) this.stored.push(key);
     },
+    keep: async (works) => {
+      for (const work of works) {
+        const keys = new TextDecoder().decode(work).split('');
+        this.kept.push(keys.join(''));
+        for (const key of keys)
+          if (!this.stored.includes(key)) this.stored.push(key);
+      }
+    },
+    stored: () => this.storeHasDocument,
     merge: async (work) => {
       if (this.mergeGate !== null) await this.mergeGate;
       if (this.mergeFails) throw new Error('stale');
@@ -389,4 +400,26 @@ await test('access loss freezes a clean editor without writing a draft', async (
   await editor.work.saveForAccess(false, null);
   assert.equal(editor.work.frozen(), true);
   assert.deepEqual(editor.drafts, []);
+});
+
+await test('a page that ends keeps its last keys and each append in flight', async () => {
+  const editor = new Editor();
+  editor.appendGate = new Promise(() => {});
+  editor.type('a');
+  editor.runFrames();
+  await settle();
+  editor.type('b');
+  editor.work.leavePage();
+  assert.deepEqual(editor.kept, ['a', 'b']);
+  assert.deepEqual(editor.frames, []);
+});
+
+await test('a page that ends asks the store first when it can lack the document', async () => {
+  const editor = new Editor();
+  editor.storeHasDocument = false;
+  editor.type('a');
+  editor.work.leavePage();
+  await settle();
+  assert.deepEqual(editor.kept, []);
+  assert.deepEqual(editor.appended, [['a']]);
 });

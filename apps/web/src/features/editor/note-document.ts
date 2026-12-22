@@ -59,6 +59,9 @@ export function createNoteDocument({
   // own (see `startWork` in `@tidynotebook/editor`).
   let started: Promise<void> = Promise.resolve();
   let released = false;
+  // A write at the end of the page cannot check that this device holds the
+  // document of the note, so the editor knows it from its own start.
+  let stored = false;
 
   const merge = async (bytes: Uint8Array): Promise<void> => {
     const { store, accountId, workspaceId, fileId } = source();
@@ -103,6 +106,18 @@ export function createNoteDocument({
         workingCopyId,
       );
     },
+    keep: (works) => {
+      const { store, accountId, workspaceId, fileId, workingCopyId } = source();
+      return store.keepNoteWork(
+        accountId,
+        workspaceId,
+        fileId,
+        note.epoch,
+        works,
+        workingCopyId,
+      );
+    },
+    stored: () => stored,
     merge,
     saveDraft: (draft) => source().store.saveDraft(draft),
     checkpoint: (draft) =>
@@ -124,12 +139,18 @@ export function createNoteDocument({
     open: (last) => {
       const { note: bound, release } = screen.holdNote();
       released = false;
-      if (bound.startWork !== null)
-        started = merge(bound.startWork).catch(() => {
-          // A note that the server holds and whose document this device lacks
-          // refuses the work (record 0084). The working copy keeps the text,
-          // and the draft write reports a failed store.
-        });
+      if (bound.startWork === null) stored = true;
+      else
+        started = merge(bound.startWork).then(
+          () => {
+            stored = true;
+          },
+          () => {
+            // A note that the server holds and whose document this device
+            // lacks refuses the work (record 0084). The working copy keeps the
+            // text, and the draft write reports a failed store.
+          },
+        );
       const stopListening = bound.onLocalWork(work.changed);
       return () => {
         stopListening();

@@ -35,6 +35,7 @@ import { ensureSchema } from '../migrations.ts';
 import { localChangeOf } from './channel.ts';
 import { createFilesSlice } from './files.ts';
 import { createLegacySlice } from './legacy.ts';
+import { createKeepNoteWork } from './page-exit.ts';
 import { createPreferencesSlice } from './preferences.ts';
 import { createTaskQueue } from './tasks.ts';
 import { createQueueSlice } from './queue.ts';
@@ -120,8 +121,7 @@ export async function openLocalStore(
   if (channel !== null)
     channel.onmessage = (event: MessageEvent<unknown>): void => {
       const change = localChangeOf(event.data);
-      if (change === null) return;
-      notify(change);
+      if (change !== null) notify(change);
     };
   // Every listener hears the same change, in this tab and in every other.
   // A `document` change names its writer, so only the editor that wrote it
@@ -260,6 +260,7 @@ export async function openLocalStore(
     async appendNoteWork(...args) {
       return (await versions()).appendNoteWork(...args);
     },
+    keepNoteWork: createKeepNoteWork(ctx),
     async moveFiles(...args) {
       return (await fileActions()).moveFiles(...args);
     },
