@@ -187,7 +187,10 @@ for (const [name, doc] of [
   });
 }
 
-await test('a note typed up to any offset and then completed parses the same', () => {
+await test('a note typed up to any offset and then completed parses the same', (t) => {
+  // The clock stands still, so the time budget of an edit never ends here.
+  // The next test ends that budget at each step.
+  t.mock.method(Date, 'now', () => 0);
   const doc = blockSyntaxMarkdown;
   const whole = shapeOf(parser.parse(doc));
   for (const at of stopOffsets(doc)) {
@@ -202,6 +205,36 @@ await test('a note typed up to any offset and then completed parses the same', (
       whole,
       `typed up to ${String(at)}`,
     );
+  }
+});
+
+await test('an edit whose time ends at any step finishes with the whole tree', (t) => {
+  // The defect this covers: when the time ended inside a fence of a note with
+  // front matter, the rest of the fence was never parsed.
+  // The text after the fences lets the next parse reuse them.
+  const doc = [
+    '---\ntitle: A title that is longer than each fence\n---',
+    '```js\nconst answer = 42;\n```',
+    '```html\n<script>\nlet a = 1;\n</script>\n```',
+    'One paragraph.\n\nAnd one more.\n',
+  ].join('\n\n');
+  const whole = shapeOf(parser.parse(doc));
+  const empty = EditorState.create({ extensions: [support] });
+  let reads = 0;
+  let budget = Infinity;
+  t.mock.method(Date, 'now', () => ((reads += 1) <= budget ? 0 : 100));
+  for (let steps = 1; ; steps += 1) {
+    reads = 0;
+    budget = steps;
+    const edited = empty.update({ changes: { from: 0, insert: doc } }).state;
+    const used = reads;
+    budget = Infinity;
+    assert.equal(
+      shapeOf(syntaxTree(parsedWhole(edited))),
+      whole,
+      `stopped after ${String(steps)} clock reads`,
+    );
+    if (used <= steps) break;
   }
 });
 
