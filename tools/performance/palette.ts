@@ -46,7 +46,8 @@ for each CPU rate:
 
   --rounds <n>         The runs of the query set, 3 by default.
   --extra <n>          Adds n notes of 2 KB to the corpus, 0 by default. They
-                       stay in the workspace, so give --workspace another name.
+                       stay in the workspace, so name one for them alone with
+                       --workspace.
   --bytes              Counts the bytes that the page posts to its workers, at
                        1x CPU and with 1 round by default. The count makes the
                        times of such a run longer.

@@ -2,8 +2,8 @@
  * The deployed installation that the measurements of this directory run
  * against: its address, its account and its workspace.
  *
- * A measurement starts no application and no database. It signs in one time
- * and works in a workspace of its own.
+ * A measurement starts no application and no database. It signs in one time,
+ * writes its corpus to one workspace of the account and deletes nothing.
  *
  * Every number that a tool prints is a measured result. It belongs in the
  * report of the run, never in a document.
@@ -24,7 +24,7 @@ const sharedOptions = {
   help: { type: 'boolean', default: false },
   origin: { type: 'string', default: '' },
   email: { type: 'string', default: '' },
-  workspace: { type: 'string', default: 'Performance corpus' },
+  workspace: { type: 'string', default: '' },
   pace: { type: 'string', default: '10' },
   'sign-ins': { type: 'string', default: '1' },
 } as const satisfies ParseArgsConfig['options'];
@@ -41,10 +41,11 @@ The installation, which is already deployed:
                        other host. The browser loads the scripts of the service
                        worker without them, so a gateway that also sets no
                        cookie leaves the page without its worker.
-  --workspace <name>   The workspace of the corpus, "Performance corpus" by
-                       default. The run makes it when the account has none, and
-                       adds only the notes that it lacks. Do not name a
-                       workspace that a person uses: the run writes to it.
+  --workspace <name>   The workspace of the corpus, the first workspace of the
+                       account by default. The run makes a named workspace that
+                       the account lacks. A run writes to the workspace, adds
+                       only the notes that it lacks and deletes nothing, so use
+                       an account that no person uses.
   --pace <n>           The most requests that the run itself starts in one
                        second, 10 by default. The requests of the measured
                        application have no pace.
@@ -173,7 +174,10 @@ async function signIn(
   }
 }
 
-/** The workspace of the corpus, by its name. The first run makes it. */
+/**
+ * The workspace of the corpus: the one with the name, which the run makes when
+ * it is missing, or the first of the account when the name is empty.
+ */
 async function corpusWorkspace(
   headers: Installation['headers'],
   name: string,
@@ -190,16 +194,20 @@ async function corpusWorkspace(
     if (page.data === undefined)
       throw new UsageError(`The workspaces were refused: ${refusal(page)}.`);
     const found = page.data.workspaces.find(
-      (workspace) => workspace.name === name,
+      (workspace) => name === '' || workspace.name === name,
     );
     if (found !== undefined) return found.workspaceId;
     cursor = page.data.nextCursor;
   } while (cursor !== null);
+  if (name === '')
+    throw new UsageError(
+      'The account has no workspace. Name one to make with --workspace.',
+    );
   await turn();
   const made = await createWorkspace({ headers, body: { name } });
   if (made.data === undefined)
     throw new UsageError(
-      `The account has no workspace "${name}", and the server refused to make it: ${refusal(made)}. Name one with --workspace.`,
+      `The account has no workspace "${name}", and the server refused to make it: ${refusal(made)}. Name one that it has with --workspace, or leave the option out.`,
     );
   process.stderr.write(`Made the workspace "${name}".\n`);
   return made.data.workspaceId;
