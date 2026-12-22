@@ -12,6 +12,8 @@ export function useTaskSelection(
   workspaceId: string,
   list: TaskListId,
   requestedTask: string | null | undefined,
+  /** Settles when the list has the newest write of this device. */
+  lastRead: { readonly current: Promise<void> | undefined },
 ) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -31,19 +33,27 @@ export function useTaskSelection(
       ?.scrollIntoView({ block: 'nearest' });
   }, [requestedTask, workspaceId, navigation]);
 
-  /** Shows a task. A task that replaces another one adds no history entry. */
-  function show(target: string, taskId: string, taskDetailsOpenedHere = true) {
+  /**
+   * Shows a task. A task that replaces another one adds no history entry, so
+   * the entry before it is the list only when it was that for the first task.
+   */
+  function show(target: string, taskId: string) {
     void navigate(taskPath(target, list, taskId), {
       replace: !!requestedTask,
-      state: { taskDetailsOpenedHere },
+      state: { taskDetailsOpenedHere: !requestedTask || openedHere },
     });
   }
 
   return {
     opener,
-    show,
-    showCopy: (target: string, taskId: string) =>
-      show(target, taskId, !requestedTask || openedHere),
+    /**
+     * Shows a task that this device just created. The list must hold it
+     * first, because the server cannot answer for a task that still waits.
+     */
+    async showCreated(target: string, taskId: string) {
+      await lastRead.current;
+      show(target, taskId);
+    },
     select(task: Task, row: HTMLElement) {
       opener.current = row;
       if (requestedTask !== task.id || workspaceId !== task.workspaceId)
