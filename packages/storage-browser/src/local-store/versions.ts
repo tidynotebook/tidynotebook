@@ -63,7 +63,7 @@ import {
   type LocalStoreContext,
 } from './shared.ts';
 
-type VersionsSlice = Pick<
+export type VersionsSlice = Pick<
   LocalStore,
   | 'checkpoint'
   | 'listCheckpoints'
