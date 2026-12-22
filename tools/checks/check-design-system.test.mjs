@@ -242,3 +242,12 @@ await test('a spacing token off the grid states its reason', async () => {
     'spacing-token-reason spacing-e',
   ]);
 });
+await test('an element factory cannot hide inline spacing', () => {
+  assert.deepEqual(
+    inspectDesignSource(
+      'apps/web/src/example.ts',
+      "createElement('p', { style: { color: tone, padding: 12 } });",
+    ).map(({ rule }) => rule),
+    ['inline-spacing'],
+  );
+});

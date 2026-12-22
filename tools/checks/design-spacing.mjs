@@ -118,7 +118,10 @@ function spacingNode(path, source, node, tree, add) {
       path.startsWith(start) ? classes : [],
     ),
   );
-  if (node.type === 'JSXAttribute' && record(node.name).name === 'style') {
+  if (
+    (node.type === 'JSXAttribute' && record(node.name).name === 'style') ||
+    (node.type === 'Property' && record(node.key).name === 'style')
+  ) {
     const raw = source.slice(Number(node.start), Number(node.end));
     if (/\b(?:padding\w*|margin\w*|gap|rowGap|columnGap)\s*:/.test(raw))
       add('inline-spacing', raw);
