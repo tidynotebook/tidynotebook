@@ -195,7 +195,7 @@ function quoteLevel(level: number): Record<string, string> {
 /**
  * The look of each inline HTML element that the live preview draws.
  *
- * `live-preview.ts` marks the text between the two tags of one element of
+ * `live-preview/html.ts` marks the text between the two tags of one element of
  * `previewHtmlElements` in `@tidynotebook/markdown` with `cm-np-html-<name>`
  * (record 0157). Each rule here is the look that the published page gives the
  * same element in `apps/server/src/routes/published-document.ts`, so a key, a
@@ -543,7 +543,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // block its own element and no element wraps them, so the fill and the
     // two side edges belong to every line, and the first and the last line
     // close the box with the top and the bottom edge and the radius. The two
-    // classes come from `live-preview.ts`, which reads the block from the
+    // classes come from `live-preview/code.ts`, which reads the block from the
     // syntax tree and knows which line opens it and which line closes it.
     '.cm-np-code-block-line': {
       fontFamily: 'var(--font-mono)',
@@ -738,7 +738,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     //
     // The box stays a native checkbox, so the role, the state, the tab order
     // and the disabled state come from the platform. The check mark is the
-    // sibling element that `live-preview.ts` puts next to it, because an
+    // sibling element that `live-preview/task-box.ts` puts next to it, because an
     // input can hold no child and a generated `::before` does not render on
     // an input in every browser. The mark appears through the sibling
     // selector below, so nothing has to write it a second time.
@@ -810,7 +810,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     },
     // A link the selection touches shows its source. The person is editing
     // that link now, so a click places the caret and the cursor says so.
-    // `live-preview.ts` adds this class from the same reveal rule that shows
+    // `live-preview/links.ts` adds this class from the same reveal rule that shows
     // the source, so the cursor and the click cannot disagree.
     '.cm-np-link-open': { cursor: 'text' },
     // A footnote label is a raised mark beside the word it notes, in the
@@ -900,9 +900,9 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // What stands between the start of a line and the start of its row: the
     // indentation of a list item and the marks of a quote. A row is a
     // `display: table-row` box and takes no padding, so this cell is where the
-    // inset of a nested table lives. `live-preview.ts` marks the range.
+    // inset of a nested table lives. `live-preview/tables.ts` marks the range.
     // The hidden separator between two cells: a real cell that draws
-    // nothing and takes no width (`live-preview.ts`).
+    // nothing and takes no width (`live-preview/tables.ts`).
     '.cm-np-table-gap': { display: 'none' },
     '.cm-np-table-lead': {
       display: 'block',

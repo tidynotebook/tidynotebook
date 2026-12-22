@@ -90,21 +90,20 @@ export type { OutlineHeading } from './outline.ts';
 export { outlineOf } from './outline.ts';
 export { outlineOfSource } from './outline-source.ts';
 export { markdownGrammarOn } from './grammar-gate.ts';
-export type {
-  DelimiterPart,
-  PreviewBuild,
-  PreviewNode,
-  PreviewRange,
-} from './live-preview.ts';
+export type { PreviewBuild } from './live-preview.ts';
 export {
   buildPreview,
-  contentText,
-  delimiterRowParts,
-  headingLevel,
   livePreview,
   previewStructureOf,
-  tableAlignments,
 } from './live-preview.ts';
+export type { PreviewRange } from './live-preview/canvas.ts';
+export type { DelimiterPart } from './live-preview/delimiter-row.ts';
+export {
+  delimiterRowParts,
+  tableAlignments,
+} from './live-preview/delimiter-row.ts';
+export type { PreviewNode } from './live-preview/structure.ts';
+export { contentText, headingLevel } from './heading-text.ts';
 export type {
   DiagramHandle,
   ImageOpenRequest,

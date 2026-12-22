@@ -32,7 +32,7 @@
  * A decoration that replaces a line break, and every block decoration, has
  * to come from a state field rather than from a view plugin, which is why
  * the setext heading underline is hidden here as well. A code fence line
- * is never hidden: `./live-preview.ts` draws it quiet, so the source stays
+ * is never hidden: `./live-preview/code.ts` draws it quiet, so the source stays
  * on the screen for editing and for a copy.
  */
 import { imageReferenceAt, trackImageReference } from './image-removal.ts';
@@ -406,7 +406,7 @@ function scanRegions(
           return false;
         }
         // A code fence keeps its fence lines on the screen, so editing and a
-        // copy read the source as it is. `./live-preview.ts` draws them quiet.
+        // copy read the source as it is. `./live-preview/code.ts` draws them quiet.
         return false;
       }
       if (name === 'MathBlock') {

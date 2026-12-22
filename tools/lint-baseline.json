@@ -1130,30 +1130,6 @@
       "size": 1106
     },
     {
-      "rule": "complexity",
-      "file": "packages/editor/src/live-preview.ts",
-      "match": "function",
-      "size": 137
-    },
-    {
-      "rule": "max-lines",
-      "file": "packages/editor/src/live-preview.ts",
-      "match": "File",
-      "size": 1196
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/editor/src/live-preview.ts",
-      "match": "function",
-      "size": 444
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/editor/src/live-preview.ts",
-      "match": "function `buildPreview`",
-      "size": 769
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "packages/editor/src/search-panel.ts",
       "match": "constructor `constructor`",
@@ -1202,24 +1178,6 @@
       "size": 888
     },
     {
-      "rule": "complexity",
-      "file": "packages/storage-browser/src/local-store/drafts.ts",
-      "match": "async function",
-      "size": 27
-    },
-    {
-      "rule": "complexity",
-      "file": "packages/storage-browser/src/local-store/drafts.ts",
-      "match": "async function `readCachedNote`",
-      "size": 31
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-browser/src/local-store/drafts.ts",
-      "match": "function `createDraftsSlice`",
-      "size": 520
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/file-actions.ts",
       "match": "function",
@@ -1251,12 +1209,6 @@
     },
     {
       "rule": "max-lines-per-function",
-      "file": "packages/storage-browser/src/local-store/legacy-placement.ts",
-      "match": "function `createLegacyPlacement`",
-      "size": 611
-    },
-    {
-      "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/preferences.ts",
       "match": "function `createPreferencesSlice`",
       "size": 175
@@ -1278,12 +1230,6 @@
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "function `createQueueSlice`",
       "size": 483
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-browser/src/local-store/recovery.ts",
-      "match": "function `createRecoverySlice`",
-      "size": 606
     },
     {
       "rule": "complexity",
@@ -1370,64 +1316,10 @@
       "size": 457
     },
     {
-      "rule": "max-lines",
-      "file": "packages/storage-server/src/attachments.ts",
-      "match": "File",
-      "size": 908
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-server/src/attachments.ts",
-      "match": "function `openAttachmentStore`",
-      "size": 713
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/collaboration-store.ts",
       "match": "function `collaborationTransaction`",
       "size": 240
-    },
-    {
-      "rule": "max-lines",
-      "file": "packages/storage-server/src/coordination.ts",
-      "match": "File",
-      "size": 930
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-server/src/coordination.ts",
-      "match": "function `openCoordination`",
-      "size": 600
-    },
-    {
-      "rule": "complexity",
-      "file": "packages/storage-server/src/object-store/file-store.ts",
-      "match": "async function `completeUpload`",
-      "size": 37
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-server/src/object-store/file-store.ts",
-      "match": "function `openFileObjectStore`",
-      "size": 508
-    },
-    {
-      "rule": "complexity",
-      "file": "packages/storage-server/src/object-store/s3-store.ts",
-      "match": "async function `listArchiveMultipartPage`",
-      "size": 28
-    },
-    {
-      "rule": "max-lines",
-      "file": "packages/storage-server/src/object-store/s3-store.ts",
-      "match": "File",
-      "size": 806
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-server/src/object-store/s3-store.ts",
-      "match": "function `openS3ObjectStore`",
-      "size": 596
     },
     {
       "rule": "max-lines",

@@ -145,7 +145,7 @@ await test('I/O stays behind the database, object store, and docs adapters', () 
       }),
       'packages/storage-server/src/workspace-store/files.ts':
         "import '@aws-sdk/client-s3';\n",
-      'packages/storage-server/src/object-store/s3-store.ts':
+      'packages/storage-server/src/object-store/s3-store/bucket.ts':
         "import '@aws-sdk/client-s3';\n",
     }),
   );

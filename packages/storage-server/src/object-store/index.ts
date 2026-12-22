@@ -5,20 +5,18 @@
 import { openFileObjectStore } from './file-store.ts';
 import type { ObjectCallCounter } from './calls.ts';
 import type { ObjectStore } from './port.ts';
-import {
-  defaultS3Timeouts,
-  openS3ObjectStore,
-  type S3StoreSettings,
-} from './s3-store.ts';
+import { openS3ObjectStore } from './s3-store.ts';
+import { defaultS3Timeouts, type S3StoreSettings } from './s3-store/bucket.ts';
 
-export { openFileObjectStore, type FileStoreOptions } from './file-store.ts';
+export { openFileObjectStore } from './file-store.ts';
+export type { FileStoreOptions } from './file-store/complete-upload.ts';
+export { openS3ObjectStore } from './s3-store.ts';
 export {
   defaultS3Timeouts,
-  isTemporaryObjectError,
-  openS3ObjectStore,
   type S3StoreSettings,
   type S3Timeouts,
-} from './s3-store.ts';
+} from './s3-store/bucket.ts';
+export { isTemporaryObjectError } from './s3-store/errors.ts';
 export { BodyLengthError } from './exact-length.ts';
 export {
   s3CallKind,

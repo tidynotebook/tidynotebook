@@ -34,7 +34,7 @@ export type TaskArchiveReservation = {
   readonly renew: () => Promise<boolean>;
   readonly release: () => Promise<void>;
 };
-type StartRecovery = (
+export type StartRecovery = (
   backend: ArchiveBackend,
   reservation: TaskArchiveReservation,
 ) => void;

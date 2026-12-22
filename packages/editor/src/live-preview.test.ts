@@ -21,15 +21,17 @@ import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { noteMarkdown, parsedWhole } from './language.ts';
 import {
   buildPreview,
-  delimiterRowParts,
-  headingLevel,
-  layoutClasses,
   livePreview,
   previewNeedsRebuild,
-  tableAlignments,
   type PreviewBuild,
-  type PreviewNode,
 } from './live-preview.ts';
+import { layoutClasses } from './live-preview/cells.ts';
+import {
+  delimiterRowParts,
+  tableAlignments,
+} from './live-preview/delimiter-row.ts';
+import type { PreviewNode } from './live-preview/structure.ts';
+import { headingLevel } from './heading-text.ts';
 import { closeFenceSpec } from './fence-close.ts';
 import { richWidgets } from './widgets.ts';
 
