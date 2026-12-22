@@ -123,6 +123,10 @@ export class FakeStore implements LocalStore {
     return Promise.resolve();
   }
 
+  keepNoteWork(): Promise<void> {
+    return Promise.resolve();
+  }
+
   mergeNoteWork(
     _account: string,
     _workspace: string,
