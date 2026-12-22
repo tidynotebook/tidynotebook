@@ -2233,11 +2233,9 @@ const gridView = ViewPlugin.fromClass(
       record.needsRestore = false;
     };
     private readonly measure: TableMeasure;
-    /**
-     * The caret whose source the columns make room for. A range that a person
-     * drags keeps the last caret, so no column moves under the pointer.
-     */
-    private caret: number;
+    /** The selection whose open sources the columns make room for. */
+    private opened: SelectionRange;
+    private openedInTable = false;
     private readonly fonts: FontFaceSet | undefined;
     private alive = true;
     private readonly fontsChanged = (): void => {
@@ -2251,7 +2249,7 @@ const gridView = ViewPlugin.fromClass(
       this.view = view;
       const document = view.dom.ownerDocument;
       this.measure = new TableMeasure(view);
-      this.caret = view.state.selection.main.head;
+      this.opened = view.state.selection.main;
       const fonts = 'fonts' in document ? document.fonts : undefined;
       this.fonts =
         typeof fonts?.addEventListener === 'function' ? fonts : undefined;
@@ -2340,28 +2338,43 @@ const gridView = ViewPlugin.fromClass(
           this.layouts,
           (table) => this.tables.register(table),
         );
-      const caretMoved = this.followCaret(update);
+      const openedMoved = this.followSelection(update);
       if (
         !measured &&
         (update.docChanged ||
           update.viewportChanged ||
           update.geometryChanged ||
           syntaxTree(update.startState) !== syntaxTree(update.state) ||
-          caretMoved)
+          openedMoved)
       )
         this.schedule();
     }
 
-    /** Follows the caret. True when it moved from or to a table cell. */
-    private followCaret(update: ViewUpdate): boolean {
-      const { main } = update.state.selection;
-      const before = this.caret;
-      this.caret = main.empty ? main.head : update.changes.mapPos(before);
-      return (
-        this.caret !== before &&
-        (inTableCell(update.startState, before) ||
-          inTableCell(update.state, this.caret))
-      );
+    /**
+     * Follows the selection. True when it moved in, from or to a table.
+     *
+     * The columns take the whole range, as the live preview does, so a range
+     * that grows by the keyboard never closes a column that it opened. A range
+     * that a person drags is not followed, so no column moves under the
+     * pointer.
+     */
+    private followSelection(update: ViewUpdate): boolean {
+      const { state, transactions, view } = update;
+      const { main } = state.selection;
+      const before = this.opened;
+      const dragged =
+        !main.empty &&
+        transactions.some((transaction) =>
+          transaction.isUserEvent('select.pointer'),
+        );
+      this.opened =
+        update.selectionSet && !dragged ? main : before.map(update.changes);
+      if (this.opened.eq(before)) return false;
+      const from = Math.max(this.opened.from, view.viewport.from);
+      const to = Math.min(this.opened.to, view.viewport.to);
+      const wasInTable = this.openedInTable;
+      this.openedInTable = from <= to && tablesIn(state, from, to).length > 0;
+      return wasInTable || this.openedInTable;
     }
 
     destroy(): void {
@@ -2450,7 +2463,7 @@ const gridView = ViewPlugin.fromClass(
           const columns = this.measure.columns(
             [...tables.values()],
             tree,
-            this.caret,
+            this.opened,
           );
           if (columns === null) return null;
           const layouts = new Map<number, TableLayout>();

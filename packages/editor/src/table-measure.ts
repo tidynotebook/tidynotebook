@@ -10,6 +10,7 @@ import { RangeSet, type EditorState, type Text } from '@codemirror/state';
 import type { Decoration, DecorationSet, EditorView } from '@codemirror/view';
 import type { Tree } from '@lezer/common';
 import { buildPreview } from './live-preview.ts';
+import type { PreviewRange } from './live-preview/canvas.ts';
 import type { TableBox, TableCellBox, TableRowBox } from './table-grid.ts';
 
 /** One mark on the text of a cell, between two offsets of that text. */
@@ -49,17 +50,18 @@ function drawnCell(
   return { text, marks: [...marks.values()] };
 }
 
+const noSelection: PreviewRange = { from: -1, to: -1 };
+
 /**
  * The cells of some rows of one table, as the live preview draws them.
  *
- * `caret` shows the source of the constructs that it touches. A caret of -1
- * touches nothing.
+ * `selection` shows the source of the constructs that it touches.
  */
 export function drawnRows(
   state: EditorState,
   tree: Tree,
   rows: readonly TableRowBox[],
-  caret = -1,
+  selection: PreviewRange = noSelection,
 ): readonly (readonly DrawnCell[])[] {
   const [first] = rows;
   const last = rows.at(-1);
@@ -67,7 +69,7 @@ export function drawnRows(
   const { decorations } = buildPreview(
     state,
     [{ from: first.lineFrom, to: last.to }],
-    { from: caret, to: caret },
+    selection,
     tree,
   );
   return rows.map((row) =>
@@ -230,7 +232,7 @@ export class TableMeasure {
   columns(
     tables: readonly TableBox[],
     tree: Tree,
-    caret: number,
+    selection: PreviewRange,
   ): ReadonlyMap<
     TableBox,
     { readonly natural: number[]; readonly minimum: number[] }
@@ -257,26 +259,23 @@ export class TableMeasure {
             doc,
             tree,
             fonts,
-            rows: this.#rows(probe, tree, table.rows, -1),
+            rows: this.#rows(probe, tree, table.rows, noSelection),
           };
         kept.set(table.from, measured);
-        // Only the row of the caret can show the source of a construct.
-        const at = table.rows.findIndex(
-          (row) => caret >= row.lineFrom && caret <= row.to,
+        // Only a row that the selection touches can show a source.
+        const touched = table.rows.filter(
+          (row) => selection.from <= row.to && selection.to >= row.lineFrom,
         );
-        const [open] = this.#rows(
-          probe,
-          tree,
-          table.rows.slice(at, at + 1),
-          caret,
-        );
+        const widths = this.#rows(probe, tree, touched, selection);
+        const open = new Map(touched.map((row, index) => [row, widths[index]]));
         const columns =
           table.rows.find((row) => row.kind === 'delimiter')?.cells.length ?? 0;
         const natural = Array.from({ length: columns }, () => minimum);
         const least = Array.from({ length: columns }, () => minimum);
         measured.rows.forEach((row, index) => {
-          if (table.rows[index]?.kind === 'delimiter') return;
-          (index === at ? (open ?? row) : row)
+          const source = table.rows[index];
+          if (source === undefined || source.kind === 'delimiter') return;
+          (open.get(source) ?? row)
             .slice(0, columns)
             .forEach((cell, column) => {
               const fit = (width: number): number =>
@@ -301,18 +300,19 @@ export class TableMeasure {
     probe: StyleProbe,
     tree: Tree,
     rows: readonly TableRowBox[],
-    caret: number,
+    selection: PreviewRange,
   ): readonly (readonly CellWidth[])[] {
-    return drawnRows(this.#view.state, tree, rows, caret).map((cells, index) =>
-      cells.map((cell) => {
-        const header = rows[index]?.kind === 'header';
-        const width = (from: number, to: number): number =>
-          this.#width(probe, cell, header, from, to);
-        let minimum = 0;
-        for (const { index: from, segment } of words.segment(cell.text))
-          minimum = Math.max(minimum, width(from, from + segment.length));
-        return { natural: width(0, cell.text.length), minimum };
-      }),
+    return drawnRows(this.#view.state, tree, rows, selection).map(
+      (cells, index) =>
+        cells.map((cell) => {
+          const header = rows[index]?.kind === 'header';
+          const width = (from: number, to: number): number =>
+            this.#width(probe, cell, header, from, to);
+          let minimum = 0;
+          for (const { index: from, segment } of words.segment(cell.text))
+            minimum = Math.max(minimum, width(from, from + segment.length));
+          return { natural: width(0, cell.text.length), minimum };
+        }),
     );
   }
 

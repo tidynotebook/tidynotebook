@@ -848,8 +848,13 @@ await test('a cell is measured with the text and the marks that it draws', () =>
   const state = stateOf(source + '‸');
   const table = tableAt(state, 1);
   assert.ok(table);
-  const body = (caret?: number): readonly DrawnCell[] | undefined =>
-    drawnRows(state, syntaxTree(state), table.rows.slice(2), caret)[0];
+  const body = (from?: number, to = from): readonly DrawnCell[] | undefined =>
+    drawnRows(
+      state,
+      syntaxTree(state),
+      table.rows.slice(2),
+      from === undefined || to === undefined ? undefined : { from, to },
+    )[0];
   assert.deepEqual(body(), [
     {
       text: 'a  b c',
@@ -860,7 +865,12 @@ await test('a cell is measured with the text and the marks that it draws', () =>
     },
     { text: 'd', marks: [{ className: 'cm-np-link', from: 0, to: 1 }] },
   ]);
-  assert.equal(body(source.indexOf('d]'))?.[1]?.text, '[d](https://e.example)');
+  const link = source.indexOf('d]');
+  assert.equal(body(link)?.[1]?.text, '[d](https://e.example)');
+  assert.deepEqual(
+    body(source.indexOf('a  '), link)?.map(({ text }) => text),
+    ['a  **b** `c`', '[d](https://e.example)'],
+  );
 });
 
 await test('new and inserted columns have fallback tracks before measurement', () => {
