@@ -19,15 +19,25 @@ import {
   TreeFragment,
   type Input,
   type PartialParse,
+  type Tree,
 } from '@lezer/common';
 import { autolinkMarkdownExtension } from './autolink-syntax.ts';
 import { footnoteMarkdownExtension } from './footnote-syntax.ts';
 import { mathMarkdownExtension } from './math-syntax.ts';
 import { wikiLinkMarkdownExtension } from './wiki-link-syntax.ts';
 
-/** Keeps cached blocks within the end of a partial Markdown parse. */
+/**
+ * Reuses no text that a stopped Markdown parse did not read.
+ *
+ * Lezer Common 1.5.7 stores where a parse of a nested tree stopped as an
+ * offset of the note and reads it as an offset of that tree. The Markdown of
+ * a note with front matter starts later than the note, so a fence that the
+ * parse had not finished counted as finished and stayed so. Each stop is
+ * kept here as an offset of its tree.
+ */
 class PartialMarkdownParser extends Parser {
   private readonly base: Parser;
+  private readonly stops = new WeakMap<Tree, number>();
 
   constructor(base: Parser) {
     super();
@@ -39,29 +49,58 @@ class PartialMarkdownParser extends Parser {
     fragments: readonly TreeFragment[],
     ranges: readonly { from: number; to: number }[],
   ): PartialParse {
-    const end = ranges[0]?.to;
+    const { stops } = this;
+    const start = ranges[0]?.from ?? 0;
     // Lezer Markdown 1.7.2 leaves a zero-length placeholder when a reused
     // block crosses a single partial-parse end. Cap reuse before that end.
-    if (ranges.length === 1 && end !== undefined && end < input.length) {
-      fragments = fragments.flatMap((fragment) =>
-        fragment.from >= end
-          ? []
-          : fragment.to <= end
-            ? [fragment]
-            : [
-                new TreeFragment(
-                  fragment.from,
-                  end,
-                  fragment.tree,
-                  fragment.offset,
-                  fragment.openStart,
-                  true,
-                ),
-              ],
-      );
-    }
-    return this.base.createParse(input, fragments, ranges);
+    const only = ranges.length === 1 ? ranges[0] : undefined;
+    const end =
+      only !== undefined && only.to < input.length ? only.to : Infinity;
+    const parse = this.base.createParse(
+      input,
+      fragments.flatMap((fragment) => {
+        const stop = stops.get(fragment.tree) ?? Infinity;
+        return fragmentBefore(fragment, Math.min(end, stop - fragment.offset));
+      }),
+      ranges,
+    );
+    return {
+      advance() {
+        const tree = parse.advance();
+        if (tree !== null && parse.stoppedAt !== null)
+          stops.set(tree, parse.stoppedAt - start);
+        return tree;
+      },
+      get parsedPos() {
+        return parse.parsedPos;
+      },
+      get stoppedAt() {
+        return parse.stoppedAt;
+      },
+      stopAt(position) {
+        parse.stopAt(position);
+      },
+    };
   }
+}
+
+/** The part of a fragment before `end`, or nothing. */
+function fragmentBefore(
+  fragment: TreeFragment,
+  end: number,
+): readonly TreeFragment[] {
+  if (fragment.from >= end) return [];
+  if (fragment.to <= end) return [fragment];
+  return [
+    new TreeFragment(
+      fragment.from,
+      end,
+      fragment.tree,
+      fragment.offset,
+      fragment.openStart,
+      true,
+    ),
+  ];
 }
 
 /** The shared grammar for a complete outline and other structural reads. */

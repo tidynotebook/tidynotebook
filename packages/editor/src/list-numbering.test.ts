@@ -9,7 +9,7 @@
  * The notation marks the cursor inside the source text with `‸`.
  */
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import { history, undo } from '@codemirror/commands';
 import { EditorState, type TransactionSpec } from '@codemirror/state';
 import { editingTransaction } from './commands.ts';
@@ -22,6 +22,10 @@ import {
 import { noteMarkdown, parsedWhole } from './language.ts';
 import { previewStructureOf } from './live-preview.ts';
 import { orderedListNumbering } from './list-numbering.ts';
+
+// The numbering reads the lists within a time budget, and a busy machine can
+// end that budget. The clock stands still, so no budget ends here.
+mock.method(Date, 'now', () => 0);
 
 /** Builds a parsed state with the numbering, from text that marks a cursor. */
 function stateOf(source: string): EditorState {
