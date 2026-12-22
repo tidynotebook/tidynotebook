@@ -14,6 +14,7 @@ import {
   setEditorSpellCheck,
   setEditorTheme,
   takeMarginTaps,
+  taskBoxClassName,
   type EditorView,
   type FormatContext,
   type LinkTarget,
@@ -141,6 +142,9 @@ export function useEditorView({
     const end = waitForInput(
       view,
       () => document.activeElement?.contains(view.contentDOM) ?? true,
+      (pressed) =>
+        pressed instanceof Element &&
+        pressed.closest(`.${taskBoxClassName}`) !== null,
     );
     return () => end(viewRef.current === view);
   }, [viewRef, workingCopyId, inputBlocked]);

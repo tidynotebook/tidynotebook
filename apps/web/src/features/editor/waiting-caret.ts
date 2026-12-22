@@ -19,15 +19,17 @@ type WaitingView = Pick<EditorView, 'posAtCoords' | 'dispatch' | 'focus'> & {
 
 /**
  * Hears the presses until the answer runs. `opened` states that the input
- * opened, and `focusIsFree` that no control holds the focus.
+ * opened, `focusIsFree` that no control holds the focus, and `isControl` that a
+ * press belongs to a control in the text, which keeps the caret in its place.
  */
 export function waitForInput(
   view: WaitingView,
   focusIsFree: () => boolean,
+  isControl: (pressed: EventTarget | null) => boolean,
 ): (opened: boolean) => void {
   let pressed = false;
   const press = (event: PointerEvent): void => {
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented || isControl(event.target)) return;
     pressed = true;
     // The editor places the caret of a mouse itself, and leaves a touch to
     // the browser, which places no caret here.

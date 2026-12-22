@@ -5,7 +5,7 @@ import { waitForInput } from './waiting-caret.ts';
 /** A note that takes no input, with a page whose focus the test moves. */
 function openBlockedNote() {
   const log: string[] = [];
-  const page = { focusIsFree: true };
+  const page = { focusIsFree: true, control: false };
   const contentDOM = new EventTarget();
   const end = waitForInput(
     {
@@ -17,6 +17,7 @@ function openBlockedNote() {
       focus: () => log.push('focus'),
     },
     () => page.focusIsFree,
+    () => page.control,
   );
   return {
     log,
@@ -49,6 +50,14 @@ await test('the focus stays with a control that the person moved to', () => {
   const { log, page, press, end } = openBlockedNote();
   press('mouse');
   page.focusIsFree = false;
+  end(true);
+  assert.deepEqual(log, []);
+});
+
+await test('a press on a task box is no press on the text', () => {
+  const { log, page, press, end } = openBlockedNote();
+  page.control = true;
+  press('touch');
   end(true);
   assert.deepEqual(log, []);
 });

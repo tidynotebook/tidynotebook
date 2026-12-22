@@ -64,7 +64,7 @@ export { tableControlLabels } from './table-controls.ts';
 export type { FormatContext } from './format-context.ts';
 export { plainTextContext } from './format-context.ts';
 export { htmlToMarkdown } from './paste.ts';
-export { takeMarginTaps } from './list-marker.ts';
+export { takeMarginTaps, taskBoxClassName } from './list-marker.ts';
 export type { EditorState } from '@codemirror/state';
 export { EditorView } from '@codemirror/view';
 export {
