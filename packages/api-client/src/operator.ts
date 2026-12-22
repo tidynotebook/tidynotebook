@@ -8,4 +8,7 @@
  */
 export { createClient, createConfig } from './generated/client/index.ts';
 export * from './generated/operator/index.ts';
-export { zProblemDetails } from './generated/operator/zod.gen.ts';
+export {
+  zHandoffToken,
+  zProblemDetails,
+} from './generated/operator/zod.gen.ts';
