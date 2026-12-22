@@ -55,7 +55,6 @@ export function contentText(
   state: EditorState,
   from: number,
   to: number,
-  preserveSpace = false,
 ): string {
   let text = '';
   let at = from;
@@ -85,5 +84,5 @@ export function contentText(
     },
   });
   text += state.doc.sliceString(Math.max(at, from), to);
-  return preserveSpace ? text.trim() : text.replace(/\s+/g, ' ').trim();
+  return text.replace(/\s+/g, ' ').trim();
 }

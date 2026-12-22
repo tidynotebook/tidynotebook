@@ -20,6 +20,7 @@ import {
   undo,
   redo,
 } from '@codemirror/commands';
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { BlockWrapper } from '@codemirror/view';
 import { formatContextOf } from './format-context.ts';
 import { noteMarkdownExtensions, parsedWhole } from './language.ts';
@@ -41,7 +42,6 @@ import {
   pastedCells,
   gridParts,
   measurableRange,
-  tableColumnWidths,
   nextCellEdit,
   previousCellEdit,
   removeColumnEdit,
@@ -52,7 +52,9 @@ import {
   tableEditSpec,
   tableGridEditing,
   writeTable,
+  type TableBox,
 } from './table-grid.ts';
+import { drawnRows, type DrawnCell } from './table-measure.ts';
 
 // A table is read from the tree within a time budget, and a busy machine can
 // end that budget. The clock stands still, so only a test that moves it
@@ -86,6 +88,18 @@ function stateOf(source: string, editing = false): EditorState {
       extensions,
     }),
   );
+}
+
+/** The longest text that each column of a table draws. */
+function columnLengths(state: EditorState, table: TableBox): number[] {
+  const rows = table.rows.filter((row) => row.kind !== 'delimiter');
+  const tree = ensureSyntaxTree(state, table.to, 1_000) ?? syntaxTree(state);
+  const lengths: number[] = [];
+  for (const cells of drawnRows(state, tree, rows))
+    cells.forEach(({ text }, column) => {
+      lengths[column] = Math.max(lengths[column] ?? 0, text.length);
+    });
+  return lengths;
 }
 
 /** The document of a state with its selection marked. */
@@ -793,13 +807,10 @@ await test('column tracks include the full large table and change only with text
   const state = stateOf(source + '‸');
   const table = tableAt(state, 1);
   assert.ok(table);
-  const tracks = tableColumnWidths(state, table, (text) => text.length);
+  const tracks = columnLengths(state, table);
   const offscreen = tableAt(state, source.length - 2);
   assert.ok(offscreen);
-  assert.deepEqual(
-    tableColumnWidths(state, offscreen, (text) => text.length),
-    tracks,
-  );
+  assert.deepEqual(columnLengths(state, offscreen), tracks);
   assert.deepEqual(tracks, [21, 5]);
   // This model check needs the edited table, independent of the view parse budget.
   const edited = parsedWhole(
@@ -813,10 +824,7 @@ await test('column tracks include the full large table and change only with text
   );
   const changed = tableAt(edited, 1);
   assert.ok(changed);
-  assert.notDeepEqual(
-    tableColumnWidths(edited, changed, (text) => text.length),
-    tracks,
-  );
+  assert.notDeepEqual(columnLengths(edited, changed), tracks);
 });
 
 await test('the first viewport sizes a table from its last row before background parsing', () => {
@@ -831,26 +839,28 @@ await test('the first viewport sizes a table from its last row before background
   const table = tablesIn(state, 0, 100)[0];
   assert.ok(table);
   assert.equal(table.rows.length, 2003);
-  assert.deepEqual(
-    tableColumnWidths(state, table, (text) => text.length),
-    [21, 5],
-  );
+  assert.deepEqual(columnLengths(state, table), [21, 5]);
 });
 
-await test('measurement excludes source padding and preserves interior spaces', () => {
-  const state = stateOf('| H | Count |\n| --- | --- |\n| a  b | 1 |‸');
+await test('a cell is measured with the text and the marks that it draws', () => {
+  const source =
+    '| H | Link |\n| --- | --- |\n| a  **b** `c` | [d](https://e.example) |';
+  const state = stateOf(source + '‸');
   const table = tableAt(state, 1);
   assert.ok(table);
-  const measured: string[] = [];
-  assert.deepEqual(
-    tableColumnWidths(state, table, (text) => {
-      measured.push(text);
-      return text.length;
-    }),
-    [4, 5],
-  );
-  assert.ok(measured.includes('a  b'));
-  assert.ok(!measured.includes(' a  b '));
+  const body = (caret?: number): readonly DrawnCell[] | undefined =>
+    drawnRows(state, syntaxTree(state), table.rows.slice(2), caret)[0];
+  assert.deepEqual(body(), [
+    {
+      text: 'a  b c',
+      marks: [
+        { className: 'cm-np-bold', from: 3, to: 4 },
+        { className: 'cm-np-code', from: 5, to: 6 },
+      ],
+    },
+    { text: 'd', marks: [{ className: 'cm-np-link', from: 0, to: 1 }] },
+  ]);
+  assert.equal(body(source.indexOf('d]'))?.[1]?.text, '[d](https://e.example)');
 });
 
 await test('new and inserted columns have fallback tracks before measurement', () => {
