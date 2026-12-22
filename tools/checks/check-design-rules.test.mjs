@@ -658,7 +658,7 @@ await test('a tree with no stylesheet cannot answer the colour rule', () => {
     { stylesheet: false },
   );
   assert.equal(result.status, 1);
-  assert.match(result.output, /tailwind\.css is missing/);
+  assert.match(result.output, /theme\.css is missing/);
 });
 
 await test('the editor tree and the published page are checked too', () => {
@@ -1069,7 +1069,7 @@ await test('type utilities cannot override a role', () => {
 });
 
 await test('text spacing comes from named theme tokens', () => {
-  const path = 'apps/web/src/tailwind.css';
+  const path = 'packages/ui/src/theme.css';
   const role =
     '@theme { --text-body: 14px; --text-body--letter-spacing: 0; --tracking-heading: -0.011em; }';
   assert.equal(check({ [path]: role }).status, 0);

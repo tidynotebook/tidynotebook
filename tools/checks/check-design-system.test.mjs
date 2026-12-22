@@ -76,7 +76,7 @@ await test('shared components reject arbitrary properties and variants and row m
 await test('state utilities set only the approved inherited theme tokens', () => {
   assert.deepEqual(
     inspectDesignSource(
-      'apps/web/src/tailwind.css',
+      'packages/ui/src/theme.css',
       `@utility state-overlay {
         --notes-surface-hover: var(--notes-overlay-hover);
         --notes-surface-active: var(--notes-overlay-selected);
@@ -94,7 +94,7 @@ await test('state utilities set only the approved inherited theme tokens', () =>
   );
   assert.ok(
     inspectDesignSource(
-      'apps/web/src/tailwind.css',
+      'packages/ui/src/theme.css',
       '@utility state-overlay { padding: 8px; }',
     ).some((issue) => issue.rule === 'component-css'),
   );
@@ -221,7 +221,7 @@ await test('a spacing token off the grid states its reason', async () => {
   /** @type {string[]} */
   const found = [];
   spacingStandardCss(
-    'apps/web/src/tailwind.css',
+    'packages/ui/src/theme.css',
     [
       '@theme {',
       '  --spacing-a: 2.75rem;',

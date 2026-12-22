@@ -43,7 +43,7 @@ import { RequireCurrentWorkspace } from './workspaces.tsx';
  * every width, and the account avatar. The wordmark is not here: it belongs
  * to the sign in and setup screens, and the workspace name is the identity a
  * person works under. Every distance in that row comes from the layout scale
- * of `apps/web/src/tailwind.css`.
+ * of `packages/ui/src/theme.css`.
  *
  * The last part of the breadcrumb is a slot as well. A route that writes that
  * part itself claims `HeaderLeafSlot`, which is how the note route makes its

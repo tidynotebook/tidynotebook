@@ -4,7 +4,7 @@
  * CodeMirror builds its own DOM, so a utility class cannot reach a line, a
  * marker, or a widget. This module is the one place that sets the
  * appearance of that generated DOM, and every value it writes is a central
- * theme variable declared in `apps/web/src/tailwind.css`. Nothing here
+ * theme variable declared in `packages/ui/src/theme.css`. Nothing here
  * invents a color, a size, or a radius.
  *
  * The note surface is the design. Body text is 16 px on a 1.65 line height
@@ -124,7 +124,7 @@ const headings: ReadonlyArray<readonly [string, string]> = [
  * Large type at the default spacing reads loose, and the effect grows with
  * the size, so the top of the ramp pulls its letters in the most and a
  * heading near the body size leaves them alone. The two values are named in
- * the central theme of `apps/web/src/tailwind.css`.
+ * the central theme of `packages/ui/src/theme.css`.
  */
 function headingTracking(index: number): string {
   if (index === 0) return 'var(--tracking-display)';

@@ -201,10 +201,11 @@ const yjsPackages = new Set(['yjs', 'lib0']);
 const editorBinding = 'y-codemirror.next';
 const editorBridgeEntry = '@tidynotebook/note-document/editor-bridge';
 const bridgeReaders = new Set(['editor']);
-// Explicit entry points isolate the editor bridge and React-free UI recipes.
+// Explicit entry points isolate the editor bridge, React-free UI recipes and
+// the theme.
 const secondEntries = new Map([
   [yjsOwner, ['./editor-bridge']],
-  ['ui', ['./public-footer', './static']],
+  ['ui', ['./public-footer', './static', './theme.css']],
 ]);
 /** The test data that a test file of any package may import (record 0155). */
 const sharedTestDataPrefix = 'packages/markdown/test-data/';

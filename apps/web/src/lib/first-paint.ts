@@ -11,6 +11,7 @@
 import {
   defaultThemeFamilyId,
   defaultThemeFor,
+  devicePaletteCss as sharedDevicePaletteCss,
   importedFamilyPrefix,
   importedThemeFamily,
   readThemeFile,
@@ -141,36 +142,7 @@ export function keptImportedFamily(
  */
 export const devicePaletteRoot = ':root:not([data-theme])';
 
-/** The declarations of one variant, with its colour scheme. */
-function paletteDeclarations(theme: Theme): string {
-  return [
-    `color-scheme: ${theme.appearance};`,
-    ...themeProperties(theme).map(([name, value]) => `${name}: ${value};`),
-  ]
-    .map((line) => `  ${line}`)
-    .join('\n');
-}
-
-/**
- * The palette of a document that holds no script, as stylesheet rules.
- *
- * The page cannot read the preference of the device in a script (record
- * 0031), so the stylesheet states the Default dark palette and, under the
- * light preference, the Default light palette. Both come from the registry,
- * so the page holds no colour value of its own. The build appends this text
- * to the one stylesheet (`apps/web/vite.config.ts`).
- */
+/** The palette rules of a document that no script paints. */
 export function devicePaletteCss(): string {
-  return `${devicePaletteRoot} {
-${paletteDeclarations(defaultThemeFor('dark'))}
-}
-@media (prefers-color-scheme: light) {
-  ${devicePaletteRoot} {
-${paletteDeclarations(defaultThemeFor('light'))
-  .split('\n')
-  .map((line) => `  ${line}`)
-  .join('\n')}
-  }
-}
-`;
+  return sharedDevicePaletteCss(devicePaletteRoot);
 }

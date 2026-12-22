@@ -69,7 +69,7 @@ export const paletteNames: readonly string[] = [
 /**
  * The custom property of the stylesheet that names the face of a diagram.
  *
- * `apps/web/src/tailwind.css` declares it, and the frame reads it from the
+ * `packages/ui/src/theme.css` declares it, and the frame reads it from the
  * stylesheet that the build writes into the frame document, so a diagram is
  * set in the face of the page and no module names a family (record 0061).
  */
