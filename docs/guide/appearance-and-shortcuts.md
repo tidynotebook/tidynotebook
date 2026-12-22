@@ -1,45 +1,67 @@
 # Appearance and shortcuts
 
-## Change the theme
+Change how the app looks, and work faster with the keyboard.
 
-In **Settings** > **Appearance and editor**, choose a **Mode** (**System**,
-**Light** or **Dark**) and a **Theme**. Your account keeps the choice for all
-your devices.
+## Change the colours
 
-**Theme** in the avatar menu switches the mode quickly.
+Open **Settings**, then **Appearance and editor**:
 
-## Use your own theme
+- **Mode** is **Light**, **Dark** or **System**. **System** does the same as your
+  device.
+- **Theme** is the set of colours. Select one to use it.
 
-1. Choose a theme and select **Download this theme**.
-2. Edit the colours in the JSON file.
-3. Select **Import theme file**.
+The change applies immediately, on all your devices.
 
-A theme file has a `name` and a `light` palette, a `dark` palette or both. Each
-palette has `tokens` for the app and `syntax` for code. Colours use the form
-`#1f2328`.
-
-If a colour is missing, or text is hard to read, the import fails and lists
-each problem.
-
-## Spelling
-
-Your browser checks spelling and holds the dictionary. Code, addresses and math
-are skipped. Turn off **Check spelling** in **Settings** > **Appearance and
-editor** to stop it.
-
-## Keyboard shortcuts
-
-Press **Ctrl + /** (**Cmd + /** on a Mac) to see and search all shortcuts.
-
-| Keys                       | Action                     |
-| -------------------------- | -------------------------- |
-| **Ctrl + P** (**Cmd + P**) | Command palette and search |
-| **Ctrl + K** (**Cmd + K**) | Insert a link              |
-| **Ctrl + S** (**Cmd + S**) | Save a version now         |
-| **Ctrl + F** (**Cmd + F**) | Find in the note           |
-| **Ctrl + ,** (**Cmd + ,**) | Open Settings              |
-| **F2**                     | Rename the selected row    |
+To change the mode quickly, open the account menu at the top right and select
+**Theme**.
 
 ## Install the app
 
-Use the install option of your browser, usually in the address bar.
+You can use the app in a browser tab. If you install it, it gets its own icon and
+window.
+
+- **On a computer:** open the app in Chrome or Edge. Select the install icon in
+  the address bar.
+- **On an iPhone or iPad:** open the app in Safari. Select the share button, then
+  **Add to Home Screen**.
+- **On Android:** open the app in Chrome. Open the browser menu and select the
+  option to install it or add it to the Home screen.
+
+## Use the keyboard
+
+On a Mac, press <kbd>Cmd</kbd> in place of <kbd>Ctrl</kbd>.
+
+- <kbd>Ctrl + P</kbd>: search for notes, to-dos and actions
+- <kbd>Ctrl + F</kbd>: find words in the open note
+- <kbd>Ctrl + B</kbd> and <kbd>Ctrl + I</kbd>: bold and italic
+- <kbd>Ctrl + K</kbd>: add a link
+- <kbd>Ctrl + 1</kbd>, <kbd>Ctrl + 2</kbd> and <kbd>Ctrl + 3</kbd>: headings
+- <kbd>Ctrl + Enter</kbd>: set or clear a check box in a note
+- <kbd>Ctrl + &#92;</kbd>: show or hide the sidebar
+- <kbd>Ctrl + ,</kbd>: open Settings
+
+To see all the shortcuts, press <kbd>Ctrl + /</kbd>. You can search in the list.
+
+## Check your spelling
+
+Your browser puts a line below words that it does not know. The settings of your
+browser choose the language.
+
+To stop this, open **Settings**, then **Appearance and editor**, and turn off
+**Check spelling**.
+
+## Make your own theme
+
+1. Open **Settings**, then **Appearance and editor**. Select a theme that is
+   close to what you want.
+2. Select **Export theme file**. Your browser downloads a JSON file.
+3. Open the file in a text editor, and change the `name` and the colours.
+   Colours look like this: `#1f2328`.
+4. Select **Import theme file** and choose your file. Then select your theme in
+   the list.
+
+The file can have a `light` part, a `dark` part or both. In each part, `tokens`
+has the colours of the app, and `syntax` has the colours of code.
+
+If a colour is missing or a text is hard to read, the app does not import the
+file. It shows a list of what to correct.

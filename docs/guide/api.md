@@ -1,56 +1,138 @@
 # API keys
 
-An API key lets a program use your account without your password. The
-[API reference](../../packages/api-contract/openapi.yaml) lists every
-operation.
+Use an API key to let your own program or script read and change your notes.
 
-## Create a key
+To connect an AI agent, you do not need a key. See
+[Connect an AI agent](mcp.md).
 
-1. In **Settings** > **API keys and apps**, select **Create API key**.
-2. Enter a program name and an expiry, then select **Create key**.
-3. Copy the key. The app shows it only once.
+## Make a key
 
-A key has all the access of your account, including permanent deletion. Store
-it in a secret store, never in source code. An account can have 25 keys.
+1. Open **Settings**, then **API keys and apps**.
+2. Select **Create API key**.
+3. Enter the name of your program, choose when the key expires, and select
+   **Create key**.
+4. Select **Copy key**, and put the key in a safe place. The app shows it only one
+   time.
 
-## Send a request
+A key can do everything that you can do, and it can also delete notes
+permanently. Keep it like a password. Do not put it in your source code.
 
-Send the key in the `Authorization` header. This example lists your
-workspaces:
+You can have up to 25 keys.
 
-```bash
-curl --fail-with-body \
-  --header "Authorization: Bearer $TIDY_NOTEBOOK_API_KEY" \
-  https://app.tidynotebook.com/api/workspaces
-```
+## Try the key
 
-On a self-hosted server, use its address. Then list the notes of a workspace:
+Put the key in a variable of your terminal:
 
 ```bash
-curl --fail-with-body \
-  --header "Authorization: Bearer $TIDY_NOTEBOOK_API_KEY" \
-  "https://app.tidynotebook.com/api/workspaces/$WORKSPACE_ID/files?limit=10"
+export TIDY_NOTEBOOK_API_KEY="your key"
 ```
 
-A `401` means a wrong or expired key. A `403` means that your role in the
-workspace does not allow the action.
+Then list your workspaces:
 
-## API conventions
+```bash
+API="https://app.tidynotebook.com/api"
+AUTH="Authorization: Bearer $TIDY_NOTEBOOK_API_KEY"
 
-- **Errors:** a refusal is a problem body with a stable `code`. See
-  [API problem types](problems.md) for every code.
-- **Pages:** a list returns `nextCursor`. Pass it as `cursor` with the same
-  filters. `null` means the last page.
-- **Retries:** a write takes a mutation ID. Send the same request with the same
-  ID after a lost response to get the saved result.
-- **Conditional writes:** give the revision that you read, such as
-  `seenRevision` or `expectedHead`. A changed item returns `stale_revision`.
-- **Changes:** `listWorkspaceChanges` returns ordered note and task changes.
-  Keep its cursor to poll. A cursor older than 90 days returns `410`.
+curl --fail-with-body -H "$AUTH" "$API/workspaces"
+```
 
-## Revoke a key
+If you have your own server, use its address in place of
+`https://app.tidynotebook.com`.
 
-Select **Revoke** on the key in **Settings** > **API keys and apps**. Access
-stops at once.
+The answer has the `workspaceId` of each workspace. Use it to list the notes:
 
-A password reset, or disabling or deleting the account, revokes all keys.
+```bash
+WORKSPACE="$API/workspaces/your-workspace-id"
+
+curl --fail-with-body -H "$AUTH" \
+  "$WORKSPACE/files?limit=10"
+```
+
+Each note has a `fileId`. Use it to read the note as Markdown:
+
+```bash
+curl --fail-with-body -H "$AUTH" \
+  "$WORKSPACE/files/your-file-id/export"
+```
+
+If you get **401**, the key is wrong or too old. If you get **403**, your role in
+the workspace does not permit this.
+
+## Add notes from a program
+
+To add notes as plain Markdown, import a zip file. The commands below use the
+variables from the steps above.
+
+1. Make the zip file:
+
+   ```bash
+   echo "# My idea" > "My idea.md"
+   zip notes.zip "My idea.md"
+   ```
+
+2. Tell the server the size of the file:
+
+   ```bash
+   SIZE=$(wc -c < notes.zip)
+   curl --fail-with-body -H "$AUTH" \
+     -H "Content-Type: application/json" \
+     -d "{\"size\": $SIZE}" "$WORKSPACE/imports"
+   ```
+
+   The answer has an `importId`.
+
+3. Send the file, and then complete the import:
+
+   ```bash
+   IMPORT="$WORKSPACE/imports/your-import-id"
+
+   curl --fail-with-body -H "$AUTH" -X PUT \
+     -H "Content-Type: application/octet-stream" \
+     --data-binary @notes.zip "$IMPORT/parts/1"
+
+   curl --fail-with-body -H "$AUTH" \
+     -X POST "$IMPORT/complete"
+   ```
+
+   The answer tells you how many notes came in. The note is now in the app.
+
+The answer in step 2 also has `partBytes`. If your zip file is larger than that,
+cut it into parts of that size and send them as `parts/1`, `parts/2` and so on.
+
+An import only adds notes. If a note with the same name is already in that
+folder, the import stops.
+
+**To change a note that you have,** a program cannot send plain Markdown. The
+request `commitChangeset` needs an encoded update of the document, the same as
+the app sends. It is easier to [connect through MCP](mcp.md), where the tools
+`edit_note` and `append_to_note` take plain text.
+
+## Stop a key
+
+1. Open **Settings**, then **API keys and apps**.
+2. Select **Revoke** beside the key, then **Revoke key**.
+
+The key stops immediately. If you change your password with **Forgot password**,
+all your keys stop.
+
+## Write your program
+
+The [API reference](../../packages/api-contract/openapi.yaml) lists each request
+that you can send. These rules apply to all of them:
+
+- **Long lists:** if the answer has a `nextCursor`, send it as `cursor` in the
+  next request to get more. Keep the other options the same. `null` means that
+  you have the full list.
+- **Requests that you send again:** when you write, you send an ID that you make.
+  If you do not get an answer, send the same request with the same ID. The server
+  does the work only one time.
+- **Changes by other people:** when you change something, you send the version
+  that you read, in `expectedHead` for a note and `seenRevision` for a to-do. If
+  somebody changed it after that, the server tells you. A note gives the error
+  `stale_head`, and a to-do gives the result `stale_revision`. Read it again and
+  repeat your change.
+- **New changes:** `listWorkspaceChanges` gives you what changed since your last
+  request. Keep its cursor. A cursor stops after 90 days, and then you get the
+  error `410`.
+- **Errors:** each error has a `code` that your program can check. See
+  [API errors](problems.md).

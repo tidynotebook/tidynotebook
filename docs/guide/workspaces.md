@@ -1,48 +1,88 @@
-# Workspaces and sharing
+# Share a workspace
 
-A workspace is a separate set of notes and tasks, with its own folders, Trash,
-history and published links. Share a workspace to work on it with other
-people.
+Write notes and plan to-dos together with other people.
 
-## Use workspaces
+A workspace is a separate place with its own notes, folders, to-dos and Trash.
+Your first one is **Personal**. When you share a workspace, the other people see
+everything in it. Make a new workspace for each group, so that your own notes
+stay private.
 
-Select the workspace name at the top of the sidebar to switch, make
-(**New workspace**) or rename a workspace. You can also type a workspace name
-in the command palette.
+## Share with other people
 
-Your account starts with one workspace, **Personal**. Each device remembers the
-workspace that you opened last.
+On Tidy Notebook cloud, you need the Pro plan to share. See
+[Account and plans](account.md#plans).
 
-Search, links and backlinks work inside one workspace. A note cannot move or
-link to another workspace.
+1. **Make a workspace**
 
-## Share a workspace
+   Select the name of the workspace at the top of the sidebar, then **New
+   workspace**. Type a name, such as `Family`, and select **Make workspace**. The
+   new workspace opens.
 
-1. In **Settings** > **Members**, select **Invite people**.
-2. Enter up to 20 email addresses and choose a role.
+2. **Invite people**
 
-The invitation link works for 7 days. You can copy it from the pending list.
-The person signs in with the invited address, or makes an account from the
-link.
+   Select the name of the workspace again, then **Members and invites**. Select
+   **Invite people** and enter their email addresses. You can enter up to 20 at
+   one time.
 
-| Role   | Can do                                        |
-| ------ | --------------------------------------------- |
-| Owner  | Everything, including deleting the workspace. |
-| Admin  | Edit notes, invite people, change roles.      |
-| Editor | Edit and restore notes.                       |
-| Viewer | Read notes and version history.               |
+3. **Choose what they can do**
 
-Members edit the same note at the same time. Tasks can have an assignee.
+   Select a role. **Editor** is right for most people. Then select **Send
+   invite**.
 
-On cloud, sharing needs the Pro plan. See [Account and billing](account.md#plans).
+Each person gets an email with a link that works for 7 days. A person without an
+account can make one from the link. When they accept, the workspace shows in
+their list.
 
-To leave a shared workspace, use the workspace menu.
+If your server does not send email, the app shows you the link. Copy it and send
+it yourself.
+
+## What each role can do
+
+- **Viewer:** read the notes and their history.
+- **Editor:** also write, move, delete and restore notes, and work with to-dos.
+- **Admin:** also invite people, change roles, publish notes and delete notes
+  permanently.
+- **Owner:** also delete the workspace. The person who makes the workspace is the
+  owner.
+
+## Work together
+
+- You can write in the same note at the same time, and you see where the other
+  person writes.
+- To give a to-do to someone, type `+` and their name when you add it. You can
+  also select **Assignee**.
+- To see your own to-dos, open **Tasks**, then **Assigned to me**.
+
+## Change a role or remove a person
+
+1. Select the name of the workspace, then **Members and invites**.
+2. Find the person and select their role.
+3. Choose another role, or select **Remove from workspace**.
+
+To stop an invitation, open the menu beside it and select **Revoke**.
+
+To leave a workspace that another person shared with you, select its name, then
+**Leave workspace**.
+
+## Change to another workspace
+
+Select the name of the workspace at the top of the sidebar, and choose
+another one.
+
+Search and links work in one workspace. You cannot move a note to a different
+workspace.
+
+To change the name, the letters or the colour of a workspace, select its name,
+then **Edit workspace**.
 
 ## Delete a workspace
 
-Open the workspace, select its name, then **Delete permanently**. Type the name
-to confirm.
+This deletes all its notes, older versions and published links, for all members.
+You cannot undo it, and Trash does not keep anything. If you want to keep the
+notes, [export them](export.md) first.
 
-This deletes every note, version and published link of the workspace. Trash
-does not keep them. [Export](export.md) the notes first if you want them. You
-cannot delete your last workspace.
+1. Open the workspace and select its name.
+2. Select **Delete permanently**.
+3. Type the name of the workspace, and select **Delete permanently** again.
+
+You cannot delete your last workspace.

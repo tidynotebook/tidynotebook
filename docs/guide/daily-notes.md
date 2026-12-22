@@ -1,72 +1,87 @@
 # Daily notes and templates
 
-A daily note is one note for each day. A template is a note whose text you
-insert into other notes.
+Keep one note for each day, and reuse text that you write often.
 
-## Open a daily note
+## Open the note for today
 
-Select **Calendar** in the sidebar, then select a day. If the day has no note,
-the app makes one. Days with a note have a dot.
+1. Select **Calendar** at the left edge.
+2. Select **Open today's note** above the month.
 
-To open today's note, select **Open today's note** beside the month, or run it
-from the command palette.
+The app makes a note with the date as its name, for example `2026-10-01`. It is
+in the folder **Daily notes**.
 
-To open today's note when the app starts, set **Open first** to **Today's
-daily note** in **Settings** > **General**.
+To open another day, select the day in the calendar. If the day has no note,
+the app makes one. A dot marks each day that has a note.
 
-## Set up daily notes
+To see today's note each time you open the app, open **Settings**, then
+**General**. Set **Open first** to **Today's daily note**.
 
-In **Settings** > **Daily notes**, set:
+## Reuse text with a template
 
-- **Template:** the note that each new daily note starts with.
-- **Folder:** where daily notes go. Empty puts them at the top level.
-- **Name format:** the note name, made from the date tokens below. A `/` makes
-  a folder, for example `YYYY/MM/YYYY-MM-DD`.
+A template is a normal note in the folder **Templates**.
 
-These settings apply to the open workspace. A daily note that you rename or
-move is no longer the note of its day.
+1. **Make the template**
 
-## Insert a template
+   Make a folder with the name `Templates`. Add a note to it, and write the text
+   that you want to reuse.
 
-Templates are the notes in your template folder, **Templates** by default.
-Change the folder in **Settings** > **Templates**.
+2. **Put it in another note**
 
-1. Put the cursor where the text goes.
-2. Open the command palette and select **Insert from template**.
-3. Choose a template.
+   Open the other note and put the cursor where the text must go. Select
+   **Search**, type `template`, and select **Insert from template**.
 
-The app copies the text and fills the placeholders. Press **Ctrl + Z** to undo.
+3. **Choose the template**
 
-## Placeholders
+   Select its name. The text appears in your note.
 
-| Placeholder          | Example for 1 October 2026 at 18:04 |
-| -------------------- | ----------------------------------- |
-| `{{date}}`           | `2026-10-01`                        |
-| `{{date:MMMM YYYY}}` | `October 2026`                      |
-| `{{time}}`           | `18:04`                             |
-| `{{time:h:mm A}}`    | `6:04 PM`                           |
-| `{{title}}`          | The name of the note                |
+To use a different folder, open **Settings**, then **Templates**.
 
-A daily note uses the date of its day. An unknown placeholder stays as text.
+## Start each daily note from a template
 
-## Date and time tokens
+Open **Settings**, then **Daily notes**, and select **Template**. Choose a note
+from your templates folder. Each new daily note now starts with its text.
 
-The tokens are the same as in Obsidian. Put other text in square brackets, for
-example `[Journal] YYYY-MM-DD`.
+## Add the date and the time
 
-| Token               | Example               |
-| ------------------- | --------------------- |
-| `YYYY`, `YY`        | `2026`, `26`          |
-| `Q`                 | `3` (quarter)         |
-| `MMMM`, `MMM`       | `September`, `Sep`    |
-| `MM`, `M`           | `09`, `9`             |
-| `DD`, `D`, `Do`     | `05`, `5`, `5th`      |
-| `dddd`, `ddd`, `dd` | `Friday`, `Fri`, `Fr` |
-| `d`                 | `5` (Sunday is `0`)   |
-| `HH`, `H`           | `18`                  |
-| `hh`, `h`           | `06`, `6`             |
-| `mm`, `m`           | `04`, `4`             |
-| `ss`, `s`           | `09`, `9`             |
-| `A`, `a`            | `PM`, `pm`            |
+Write these in a template. The app replaces them when you use the template:
 
-A daily note name format must have a year, a month and a day.
+- `{{date}}` becomes the date, such as `2026-10-01`.
+- `{{time}}` becomes the time, such as `18:04`.
+- `{{title}}` becomes the name of the note.
+
+In a daily note, `{{date}}` is the day of that note.
+
+You can choose how the date looks. Write a colon and the parts that you want:
+
+- `{{date:D MMMM YYYY}}` becomes `1 October 2026`.
+- `{{date:dddd}}` becomes `Thursday`.
+- `{{time:h:mm A}}` becomes `6:04 PM`.
+
+## Change the name or the folder of daily notes
+
+Open **Settings**, then **Daily notes**:
+
+- **Folder** is where new daily notes go.
+- **Name format** is how the date looks in the name. Use `YYYY`, `MM` and `DD`.
+  A `/` makes a folder. For example, `YYYY/MM/YYYY-MM-DD` puts each month in its
+  own folder.
+
+These settings are for the open workspace. If you rename or move a daily note,
+the calendar does not show it as the note of that day.
+
+## All date and time parts
+
+The examples are for Friday 4 September 2026 at 18:04:09.
+
+- **Year:** `YYYY` is `2026`, and `YY` is `26`.
+- **Quarter:** `Q` is `3`.
+- **Month:** `MMMM` is `September`, `MMM` is `Sep`, `MM` is `09`, `M` is `9`.
+- **Day of the month:** `DD` is `04`, `D` is `4`, `Do` is `4th`.
+- **Day of the week:** `dddd` is `Friday`, `ddd` is `Fri`, `dd` is `Fr`, `d` is
+  `5`. Sunday is `0`.
+- **Hour:** `HH` and `H` are `18`, `hh` is `06`, `h` is `6`.
+- **Minute:** `mm` is `04`, and `m` is `4`.
+- **Second:** `ss` is `09`, and `s` is `9`.
+- **Morning or afternoon:** `A` is `PM`, and `a` is `pm`.
+
+Put other words in square brackets, for example `[Journal] YYYY-MM-DD`.

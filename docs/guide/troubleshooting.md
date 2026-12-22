@@ -1,64 +1,111 @@
-# Troubleshooting
+# Fix a problem
 
-## The verification or reset email does not arrive
+Find what you see in the list, and follow the steps.
 
-Check your spam folder. Sign up again, or select **Forgot password** again, to
-get a new link. If the server sends no email, ask your administrator.
+Your work is safe while you do this. If the app cannot send a change to the
+server, it keeps the change on your device.
 
-## An invitation is not valid
+## You do not get an email
 
-The link expired, was used, or was revoked. Ask for a new invitation.
+1. Look in your spam folder.
+2. Ask for the email again. For a new account, sign up again with the same
+   address. For a new password, select **Forgot password** again.
+3. Use the link in the newest email. A link for a new password works for one
+   hour.
+
+If you use a server that is not Tidy Notebook cloud, ask its administrator. The
+server possibly cannot send email.
+
+## An invite does not work
+
+If you see **This invite no longer works**, the invite is too old, someone
+stopped it, or you already used it. Ask the person who invited you to send a new
+one.
+
+If the invite is for a different email address, select **Sign out and
+continue**. Then sign in with the address that got the invite.
+
+## A change does not go to the server
+
+Look at the bottom of the sidebar. You see a message there only when something
+is waiting.
+
+- **Offline** or **Waiting to upload:** check your internet connection. The app
+  sends your changes when the connection comes back.
+- **A new version is ready:** select **Update now**.
+
+If the message stays, select it. Then select **Try again**.
+
+Do not clear the data of your browser while something is waiting. This deletes
+the changes that are not on the server yet.
 
 ## A save needs attention
 
-The sidebar shows **1 save needs attention** when the server refuses a save.
-Open **Needs attention** and choose one action:
+This means that the server did not accept a change. Your text is still on your
+device.
 
-- **Retry:** send the save again.
-- **Save as new note:** keep the text in a new note.
-- **Copy text:** copy the text.
-- **Discard:** delete the text from this device.
+1. Select the message at the bottom of the sidebar, then **Needs attention**.
+2. Read the reason that the app gives.
+3. Choose what to do:
 
-If the reason is a size limit, make the note smaller, for example split a long
-paragraph. Your next save then goes through.
+   - **Retry** sends the change again.
+   - **Save as new note** puts your text in a new note. The other note does not
+     change.
+   - **Copy text** or **Download text** gives you a copy.
+   - **Discard** deletes your change. You cannot undo this.
 
-## The note shows "This note has changes from another device"
+If the note is too large, make it into two notes and save again.
 
-Your save merged with edits from another device. Select **Review** to see the
-result, or **Dismiss**.
+## "This note has changes from another device"
 
-## Saves wait with a connection
+You or another person changed the same note in two places, and the app put the
+changes together. Select **Review** to read the result. If it is correct, select
+**Dismiss**.
 
-**No connection. Saves wait on this device.** means that this device is online
-but cannot reach the server. Keep the tab open. The saves send when the server
-answers.
+To get older text back, see [Offline and history](saving-and-history.md).
 
-If the app asks you to update, select **Update now**. A newer server can need a
-newer app.
+## A reminder does not arrive
 
-## A page shows an error
+1. Open **Settings**, then **Notifications**.
+2. Send a test. For a browser, select **Test** beside it. For another service,
+   open it and select **Send a test**.
+3. If the browser test does not arrive, allow notifications for the site in the
+   settings of your browser. Also check that your computer or phone does not
+   block notifications from the browser.
 
-Select **Reload**. Your saved work does not change. Check the connection of
-your device if a part of the page did not load.
+On an iPhone or iPad, reminders arrive only if you
+[install the app](appearance-and-shortcuts.md#install-the-app) and open it from
+the Home Screen.
 
-## An AI assistant cannot connect
+If the test arrives, open the to-do and check that it has a reminder.
 
-- Use the full MCP address, ending in `/mcp`.
-- If the browser does not open, open the sign-in link that the client shows, on
-  the same computer.
-- If access expired or was revoked, sign in again: `/mcp` in Claude Code, or
-  `codex mcp login tidy-notebook` in Codex.
-- If an old entry has the wrong address, remove it (`claude mcp remove` or
-  `codex mcp remove`) and add it again.
-- After a server update, start a new session to see new tools.
+## A page does not load
 
-## An API request returns 401 or 403
+Select the reload button on the page. If the page still does not load, check your
+connection. Your saved notes do not change.
 
-`401`: the key is wrong, expired or revoked, or the address is wrong. `403`:
-your role in the workspace does not allow the action.
+## An AI agent cannot connect
 
-## Browser notifications do not arrive
+- Check that the address ends in `/mcp`.
+- If no sign-in page opens, copy the link that the agent shows. Open it in a
+  browser on the same computer.
+- If the agent worked before, sign in again. In Claude Code, enter `/mcp`. In
+  Codex, run `codex mcp login tidy-notebook`.
+- If the agent does not see a new tool, start a new session.
 
-Allow notifications for the site in your browser. On iPhone, open the app from
-the Home Screen. Use **Send a test** on the channel in **Settings** >
-**Notifications**.
+If this does not help, remove the connection and
+[add it again](mcp.md).
+
+## A program gets an error from the API
+
+- **401:** the API key is wrong, too old or revoked. Also check the address.
+- **403:** your role in the workspace does not permit this.
+
+The answer also has a `code`. Find it in [API errors](problems.md).
+
+## You need more help
+
+Look for your problem in the
+[issues on GitHub](https://github.com/tidynotebook/tidynotebook/issues), or open
+a new one. Say what you did, what you saw, and which browser you use. Do not put
+private notes or keys in an issue.
