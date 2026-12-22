@@ -1,81 +1,131 @@
-# Tasks
+# To-dos and reminders
 
-Tasks have deadlines, repeats, priorities, assignees and reminders. Open
-**Tasks** in the sidebar. **Today** shows tasks that are due today or overdue.
+Write a to-do in plain words, and let the app set the date.
 
-## Add a task
+## Add a to-do
 
-Select **Add task**, then type the task in plain words:
+Open **Tasks**, select **Add task**, and type what you want to do. Then press
+<kbd>Enter</kbd>. The app reads the date from your words:
 
-```text
-Call the dentist Friday at 2pm p2
-Water the plants Friday every week
+- `Call the dentist Friday at 2pm` is due on Friday at 14:00.
+- `Water the plants every week` comes back each week.
+- `Pay the rent tomorrow p1` is due tomorrow, with the highest priority.
+
+You can also select the date and the priority below the text. Priorities go
+from `p1`, the highest, to `p4`.
+
+**Today** shows what is due today and what is late. A to-do that you add there
+is due today, unless you type another date. **Inbox** shows to-dos without a
+date, and **Upcoming** shows later dates.
+
+## Finish, change or remove it
+
+- **Finish:** select the check box. If the to-do repeats, it moves to its next
+  date.
+- **Change:** open the menu of the to-do and select **Edit**. Type a new date,
+  such as `tomorrow 5pm`, and select **Save**.
+- **Remove:** select **Move to Trash** in the same menu. You can restore it from
+  **Trash**.
+
+If you finish a to-do by mistake, open **Completed** and select its check box
+again.
+
+## Get a reminder
+
+1. **Choose where reminders arrive**
+
+   Open **Settings**, then **Notifications**, and select **Add channel**. The
+   easiest choice is **This browser**: select **Add this browser**, and allow
+   notifications when the browser asks. On an iPhone, first
+   [add the app to your Home Screen](appearance-and-shortcuts.md#install-the-app).
+
+2. **Send a test**
+
+   Select **Test** beside the channel. A notification arrives on your device.
+
+3. **Give the to-do a time**
+
+   Add a time to the to-do, for example `Friday at 2pm`. You now get a reminder
+   at that time.
+
+To get a reminder earlier, select the to-do. In its details, select **Add
+reminder** and choose, for example, **1 hour before**. You can also choose a
+date and a time.
+
+To change when all reminders arrive, open **Settings**, then **Tasks**, and
+select **Automatic reminder**. You can also turn them off there.
+
+## Send reminders to a notification service
+
+You can also get reminders in Slack, Telegram, Discord and other services.
+
+1. Open **Settings**, then **Notifications**, and select **Add channel**.
+2. Select the service, and fill in the fields. The list below says what you
+   need.
+3. Select **Send a test**. When the test arrives, select **Add channel**.
+
+What you need for each service:
+
+- **Bark:** the device key from the Bark app on your iPhone.
+- **Discord:** the webhook address from the settings of the Discord channel.
+- **Gotify:** the address of your server, and an application token.
+- **Microsoft Teams:** the webhook address of a Teams workflow.
+- **ntfy:** the app makes a topic for you. Subscribe to that topic in ntfy. A
+  protected topic also needs an access token.
+- **Pushover:** your user key, and the API token of an application that you make
+  in Pushover.
+- **Slack:** an incoming webhook address from the settings of your Slack app.
+- **Telegram:** the token of a bot that you make with BotFather, and your chat
+  ID.
+- **Webhook:** an HTTPS address of your own program. See
+  [Receive reminders in your own program](#receive-reminders-in-your-own-program).
+
+The service can read the name of the to-do. To hide it, turn off **Show the
+task name**.
+
+On Tidy Notebook cloud, these services need a paid plan. Notifications in the
+browser work on every plan. See [Account and plans](account.md#plans).
+
+## More words that you can type
+
+- **Dates:** `today`, `tomorrow`, `next week`, `Monday`, `24 Dec`, `in 3 days`.
+- **Times:** `at 5pm`, `14:30`, `noon`, `in 2 hours`.
+- **Repeats:** `every day`, `every weekday`, `every Monday and Thursday`, `every
+2 weeks`, `every month on the last day`, `every year on 5 March`.
+- **An end date:** `every week until 30 June`.
+- **A person:** `+` and the name of a member, in a
+  [shared workspace](workspaces.md).
+
+## Good to know
+
+- To add a description, press <kbd>Tab</kbd> after you type the to-do.
+- To change the order of a list, select **Sort tasks**.
+- A to-do belongs to the workspace where you make it. To see the to-dos of all
+  your workspaces together, open **Settings**, then **Tasks**, and turn on
+  **Show tasks from all workspaces**.
+- You can add, change and finish to-dos without a connection. The changes go to
+  your other devices when you connect.
+
+## Receive reminders in your own program
+
+The **Webhook** channel sends an HTTPS `POST` request with this JSON:
+
+```json
+{
+  "type": "task.reminder",
+  "timestamp": "2026-10-02T08:30:00.000Z",
+  "data": {
+    "title": "...",
+    "body": "...",
+    "url": "...",
+    "priority": 1
+  }
+}
 ```
 
-The app finds the date, time, repeat and priority (`p1` to `p4`) in the text
-and shows what it found. Press **Tab** to add a description or set other
-properties. Press **Enter** to save and start the next task.
-
-A task belongs to the workspace where you make it.
-
-## Change or complete a task
-
-- Select the check box to complete a task. A repeating task moves to its next
-  deadline.
-- Press **F2**, or select **Edit**, to change a task. Type words such as
-  `tomorrow 5pm` or `every Monday` to change the deadline or repeat. Select
-  **Save** or press **Enter** to keep the changes. Select **Cancel** or press
-  **Escape** to discard them.
-- Select a task to open its details, where you read the full description, open
-  its links, and add reminders and a source link. On a phone, tap the task. Tap
-  **Edit** in the details to change it.
-- **Completed** lists done tasks. Select the check box of the latest
-  completion to reopen it.
-
-**Move to Trash** in the task menu removes a task. You can restore it from
-**Trash**.
-
-Use **Sort tasks** to sort a list by deadline, priority, date added or title.
-
-## Get reminders
-
-1. In a task, select **Add reminder**. Choose a time before the deadline, or a
-   fixed time.
-2. In **Settings**, open **Notifications** and select **Add channel**.
-
-Channels:
-
-| Channel         | What you enter                                    |
-| --------------- | ------------------------------------------------- |
-| This browser    | Allow notifications when the browser asks.        |
-| Bark            | The device key from the Bark app.                 |
-| Gotify          | The server address and an application token.      |
-| ntfy            | A topic, and a token for a protected topic.       |
-| Pushover        | Your user key and an application API token.       |
-| Telegram        | A bot token and a chat ID.                        |
-| Discord         | A channel webhook address.                        |
-| Slack           | An incoming webhook address.                      |
-| Microsoft Teams | A workflow webhook address.                       |
-| Webhook         | An HTTPS address, and an optional signing secret. |
-
-Select **Send a test** before you save. Turn off **Show the task name** to hide
-task names on the lock screen.
-
-Some cloud plans limit the channels. See [Account and billing](account.md#plans).
-
-On iPhone, add the app to the Home Screen first to get browser notifications.
-
-### Webhook format
-
-The webhook channel sends a JSON `POST` with the event `task.reminder`. The
-`data` object has `title`, `body`, `url` and `priority`.
-
-With a signing secret, requests follow
-[Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md):
-check the `webhook-id`, `webhook-timestamp` and `webhook-signature` headers. The
-secret is `whsec_` followed by 24 to 64 random bytes in base64.
-
-## Use tasks offline
-
-You can add, change and complete tasks offline in a workspace on this device.
-The changes sync when you connect.
+To make sure that a request comes from Tidy Notebook, enter a **Signing
+secret**. It is `whsec_` and then 24 to 64 random bytes in base64. Your program
+then checks the headers `webhook-id`, `webhook-timestamp` and
+`webhook-signature`, as
+[Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md)
+describes.

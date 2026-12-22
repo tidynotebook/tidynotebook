@@ -1,68 +1,104 @@
-# Connect an AI assistant
+# Connect an AI agent
 
-Connect Claude, Codex or another MCP client to your notes and tasks. The
-assistant signs in through your browser. You choose what it can do.
+Let Claude, ChatGPT, Codex or another AI agent read and write your notes and
+to-dos. You sign in with your browser and choose what the agent can do.
 
-## Server address
+You need one address:
 
-- **Cloud:** `https://mcp.tidynotebook.com/mcp`
-- **Self-hosted:** ask your operator for the MCP address. The operator must
-  [turn on MCP](self-hosting.md#turn-on-mcp).
+- **Tidy Notebook cloud:** `https://mcp.tidynotebook.com/mcp`
+- **Your own server:** ask your administrator. If you are the administrator,
+  [turn on MCP](self-hosting.md#turn-on-mcp) first.
 
-API keys do not work with MCP. The client uses OAuth sign-in.
+## Connect your agent
 
-## Connect Claude Code
+Use the steps for your agent. If you have your own server, use its address in
+place of the cloud address.
 
-```bash
-claude mcp add --transport http --scope user tidy-notebook https://mcp.tidynotebook.com/mcp
-claude mcp login tidy-notebook
-```
+### Claude Code
 
-Then run `claude` and enter `/mcp` to check the connection.
+1. Enter these two commands in a terminal:
 
-## Connect Codex
+   ```bash
+   claude mcp add --transport http \
+     --scope user tidy-notebook \
+     https://mcp.tidynotebook.com/mcp
+   claude mcp login tidy-notebook
+   ```
 
-```bash
-codex mcp add tidy-notebook --url https://mcp.tidynotebook.com/mcp
-codex mcp login tidy-notebook
-```
+2. Your browser opens. [Choose the access](#choose-what-the-agent-can-do).
+3. Start `claude` and enter `/mcp`. You see `tidy-notebook` in the list.
 
-Then run `codex` and enter `/mcp` to check the connection.
+### Codex
 
-## Other clients
+1. Enter these two commands in a terminal:
 
-Add a remote MCP server with the address above. Use HTTP transport and OAuth.
+   ```bash
+   codex mcp add tidy-notebook \
+     --url https://mcp.tidynotebook.com/mcp
+   codex mcp login tidy-notebook
+   ```
 
-## Choose the access
+2. Your browser opens. [Choose the access](#choose-what-the-agent-can-do).
+3. Start `codex` and enter `/mcp`. You see `tidy-notebook` in the list.
 
-When the browser opens, sign in and choose the access for **Notes** and
-**Tasks**:
+### Claude on the web or desktop
 
-| Access             | The assistant can                                             |
-| ------------------ | ------------------------------------------------------------- |
-| **No access**      | Nothing in this area.                                         |
-| **Read**           | List, read and search. See history and changes.               |
-| **Read and write** | Also create, edit, move, complete, move to Trash and publish. |
+1. In Claude, open **Customize**, then **Connectors**.
+2. Find **Tidy Notebook** and connect it. For your own server, add a custom
+   connector with your address.
+3. Your browser opens. [Choose the access](#choose-what-the-agent-can-do).
 
-Access covers all your workspaces, within your role in each one. The assistant
-cannot invite people, delete permanently, or change settings, keys or members.
+### ChatGPT
 
-The client chooses its own name. **Not verified** means that the client
-registered itself.
+1. In the settings of ChatGPT, add a custom MCP server.
+2. Enter the address, and select OAuth as the way to sign in.
+3. Your browser opens. [Choose the access](#choose-what-the-agent-can-do).
 
-To test the connection, ask the assistant to list your Tidy Notebook
-workspaces.
+The names in Claude and ChatGPT can change, and some plans do not include custom
+servers. If you do not find an option, look in the help of that app.
 
-## Revoke access
+### Another agent
 
-In **Settings** > **API keys and apps**, select **Revoke** on the app. A password
-reset also revokes every app.
+Add a remote MCP server with the address. Choose HTTP and OAuth if the agent asks.
+You cannot use an API key here.
 
-## Tips
+## Choose what the agent can do
 
-- After a server update, start a new session to load new tools.
-- Ask for "today's daily note" to open or make it.
-- Ask the assistant to read a note again if an edit is refused because the note
-  changed.
+After you sign in, you see the page **Allow account access**.
 
-See [MCP tools](mcp-tools.md) for every tool and its inputs.
+1. **Check who asks**
+
+   Read the name of the agent and the address below **Your answer goes to**.
+   **Not verified** means that the agent gave its own name. Continue only if you
+   started this yourself.
+
+2. **Choose the access**
+
+   Choose for **Notes** and for **Tasks**:
+
+   - **No access:** the agent sees nothing.
+   - **Read:** the agent can find and read.
+   - **Read and write:** the agent can also add, change, publish and move things
+     to Trash.
+
+3. **Finish**
+
+   Select **Allow** and go back to the agent.
+
+To test it, ask the agent: "List my Tidy Notebook workspaces."
+
+The access is for all your workspaces. An agent cannot delete anything
+permanently, invite people, or change your settings. See
+[what an agent can do](mcp-tools.md) for the full list.
+
+## Disconnect an agent
+
+1. Open **Settings**, then **API keys and apps**.
+2. Find the agent below **Connected apps** and select **Revoke**.
+3. Select **Revoke access**.
+
+The agent loses its access immediately. A new password also disconnects all
+agents.
+
+If the connection does not work, see
+[Fix a problem](troubleshooting.md#an-ai-agent-cannot-connect).

@@ -1,70 +1,82 @@
 # Notes and folders
 
-A note is a Markdown file. A folder is a path that groups notes.
+Make notes, keep them in folders, and link them to each other.
 
-## Make a note or a folder
+## Make a note
 
-Select a folder in the sidebar, then select **New note** or **New folder**.
-The new item goes in that folder. Select **All notes** first to put it at the
-top.
+Select **Notes** at the left edge, then select **New note**. Start with a
+heading, for example `# Trip to Lisbon`. The heading becomes the name of the
+note.
 
-A new folder exists only on this device until it holds a note.
+The new note goes in the folder that is selected in the sidebar. To put it
+outside all folders, select **All notes** first.
 
-## Name a note
+## Change the name of a note
 
-Start the note with a heading, such as `# Trip to Lisbon`. The note takes the
-heading as its name, and follows the heading while you change it.
+Change the heading, and the name changes too.
 
-To set your own name, select the name in the header and type. A name that you
-type stays when the heading changes.
+If you want a name that is different from the heading, select the name at the
+top of the page and type a new one. The app then keeps your name when you
+change the heading.
 
-A name cannot contain `/` or `\`, and must be unique in its folder.
+Two notes in the same folder cannot have the same name. A name cannot contain
+`/` or `\`.
 
-## Rename, move and copy
+## Put notes in a folder
 
-| To do this       | Do this                                                    |
-| ---------------- | ---------------------------------------------------------- |
-| Rename a row     | Select it and press **F2**.                                |
-| Move a note      | Drag it onto a folder, or use **Move** in its menu.        |
-| Copy a note      | Use **Make a copy** in its menu.                           |
-| Select many rows | Hold **Ctrl** (**Cmd**) or **Shift** and select rows.      |
-| Sort the tree    | Select **Sort notes** and choose name, created or updated. |
+1. Select **New folder** at the top of the sidebar.
+2. Type a name and select **Create folder**.
+3. Drag your notes onto the folder.
 
-Links from other notes follow a renamed or moved note.
+You can also use the menu of the note. Point at the note in the sidebar, select
+the button with three dots, and then select **Move to folder**.
 
-To open the menu of a row, select the button at its end, or right-click it.
+An empty folder shows only on the device where you made it. When you put a
+note in it, it shows on all your devices.
 
-## Link notes
+## Link to another note
 
-Type `[[` and choose a note. The editor inserts a normal Markdown link, so the
-file stays readable in other editors.
+Type `[[` and choose a note from the list. A link to that note appears in your
+text.
 
-You can also type a wiki link, such as `[[Plan]]` or `[[Plan#Next steps]]`.
-When the note exists, the editor changes it to a Markdown link.
+Links continue to work when you rename or move a note. To see which notes link
+to the open note, look at **Links to this note** in the panel on the right.
 
-**Links to this note**, beside the open note, lists the notes that link to it.
+## Delete a note, or get it back
 
-To copy a link to a heading, open **Search** and select **Copy link to a
-heading**.
+- **Delete:** open the menu of the note and select **Move to Trash**. If you do
+  this with a folder, all its notes go to Trash.
+- **Get it back:** open **Trash** at the bottom left and select **Restore**. The
+  note goes back to its folder.
+- **Delete it permanently:** in **Trash**, open the menu of the note and select
+  **Delete for good**. This also deletes the older versions, and you cannot
+  undo it.
 
-## Delete and restore
+Notes stay in Trash until you delete them. To delete everything in Trash,
+select **Empty Trash** in its menu. You need a connection for this.
 
-Select **Move to Trash** in the menu of a note or a folder. A folder moves all
-its notes to Trash.
+## Do more with a note
 
-To restore a note, open **Trash** at the bottom of the sidebar and select
-**Restore**. The note returns to its folder with its history.
+Open the note and select **Note actions** at the top of the page:
 
-To delete a note for good, select **Delete** in Trash. This also deletes its
-history and needs a connection. **Clear all** empties Trash. Notes stay in
-Trash until you delete them.
+- **Make a copy** makes a second note with the same text.
+- **Copy link** copies a link for you and the members of the workspace.
+- **Copy as Markdown** copies the text.
+- **Export as Markdown** downloads the note as a file.
+- **Print note** prints it, or saves it as a PDF.
+- **Version history** shows [older versions](saving-and-history.md).
+- **Publish** makes a [link for other people](published-links.md).
 
-## Other actions
+## Work with many notes
 
-**Note actions**, the menu in the header, also has:
+- **Select more than one note:** hold <kbd>Ctrl</kbd> (<kbd>Cmd</kbd> on a Mac)
+  and select each note. Hold <kbd>Shift</kbd> to select all the notes between
+  two rows. Then drag them, or open the menu of one of them.
+- **Change the order:** select **Sort notes** at the top of the sidebar.
+- **Rename from the sidebar:** select a note or a folder and press
+  <kbd>F2</kbd>.
 
-- **Copy as Markdown** and **Copy link**
-- **Export as Markdown**
-- **Print note**
-- **Version history**, see [Sync, history and offline](saving-and-history.md)
-- **Publish**, see [Publishing](published-links.md)
+## Link to a heading
+
+To copy a link to one heading of the open note, select **Search** and type
+`heading`. Select **Copy link to a heading** and choose the heading.

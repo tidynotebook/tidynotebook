@@ -1,30 +1,44 @@
 # Search
 
-Search finds notes, tasks and actions in the open workspace.
+Find a note, a to-do or an action from one place.
 
-## Find a note or a task
+## Find something
 
-Press **Ctrl + P** (**Cmd + P** on a Mac), or select **Search** in the header.
-Type a few words.
+1. Select **Search** at the top of the page, or press <kbd>Ctrl + P</kbd>
+   (<kbd>Cmd + P</kbd> on a Mac).
+2. Type a few words.
+3. Select a result, or press <kbd>Enter</kbd> to open the first one.
 
-- Notes whose name matches come first, then notes whose text matches.
-- Tasks match on their name and description.
-- An empty search lists your recent notes.
+Notes with your words in the name come first. Then come notes with your words
+in the text. To-dos show when your words are in the name or the description.
 
-Search works offline on the notes and tasks that this device holds.
+Search looks in the open workspace only. To look in another workspace, open
+that workspace first.
 
-## How words match
+## Do something from search
 
-- A word finds longer words that start with it: `plan` finds `planning`.
-- Accents do not matter: `cafe` finds `café`.
-- Link addresses and Markdown marks do not match.
+Search also runs actions. Type what you want to do, for example:
 
-To search another workspace, switch to it first.
+- `new note`
+- `publish`
+- `template`
+- `theme`
 
-## Find and replace in a note
+## Get better results
 
-Press **Ctrl + F** (**Cmd + F**) in the editor. Press **Enter** for the next
-match, and **Shift + Enter** for the previous one.
+- Type the start of a word. `plan` also finds `planning`.
+- Do not worry about accents. `cafe` also finds `café`.
 
-Press **Ctrl + H** (**Cmd + Option + F**) to replace. The bar has options for
-case, whole words and regular expressions.
+Search works without a connection. It then looks at the notes and to-dos that
+are on your device.
+
+## Find words in one note
+
+1. Open the note and press <kbd>Ctrl + F</kbd> (<kbd>Cmd + F</kbd> on a Mac).
+2. Type the words.
+3. Press <kbd>Enter</kbd> to go to the next match, or <kbd>Shift + Enter</kbd>
+   to go back.
+
+To replace words, press <kbd>Ctrl + H</kbd> (<kbd>Cmd + Option + F</kbd> on a
+Mac). The find bar also has buttons for **Match case**, **Whole word** and
+**Regular expression**.

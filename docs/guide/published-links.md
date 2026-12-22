@@ -1,38 +1,59 @@
-# Publishing
+# Publish a note
 
-Publish a note or a folder to share a read-only link. Readers need no account.
+Share a note or a folder with a link. The people who open the link need no
+account, and they cannot change your text.
 
-## Publish a note or a folder
+On Tidy Notebook cloud, you need the Standard or the Pro plan to publish. See
+[Account and plans](account.md#plans).
 
-1. Select **Publish** in **Note actions**, or in the menu of a folder.
-2. Optional: set a **Password** and an **Expiry** (1, 7 or 30 days).
-3. Select **Publish**, then **Copy link**.
+## Make a link
 
-The app shows the link only once. If you lose it, revoke it and publish again.
+1. **Open the note**
 
-A folder link opens every note in the folder, including notes that you add
-later.
+   Select **Note actions** at the top of the page, then **Publish**. For a
+   folder, open its menu in the sidebar and select **Publish**.
 
-On cloud, publishing needs the Standard or Pro plan. See
-[Account and billing](account.md#plans).
+2. **Choose the options, if you want them**
+
+   Set **Expiry** to 1, 7 or 30 days if the link must stop by itself. Add a
+   **Password** if only some people can read it. A password needs at least 15
+   characters.
+
+3. **Copy the link**
+
+   Select **Publish**, then **Copy link**. The app shows the link only one time,
+   so paste it somewhere before you select **Done**.
+
+If you lose the link, stop it and publish the note again.
+
+Send the password in a different message from the link. A person who has both
+can read the note.
 
 ## Stop a link
 
-Open **Published links** in the sidebar and select **Revoke**. The link stops at
-once and cannot come back.
+1. Select **Published links** at the bottom left.
+2. Find the note and select **Revoke**.
 
-A link marked **Taken down by an administrator** was stopped after a report.
+The link stops immediately, and you cannot start it again. To share the note
+later, publish it again.
 
-## What readers see
+## What people see
 
-Readers see the last saved version, with formatting, images and diagrams. They
-cannot edit the note or open notes outside the link. A link to another note
-opens only if that note is also in the link.
+- They see the last saved version of the note, with its pictures and diagrams.
+  When you change the note, they see the new text.
+- A link to a folder shows the names of all its notes and opens each one. Notes
+  that you add to the folder later also show.
+- Other notes stay private. A link inside your note opens only if the other
+  note is in the same published folder.
+- When you paste the link in a message, the preview shows "Tidy Notebook" and
+  not the name of your note.
 
-Link previews in chat apps show only the product name, not the note name.
-Anyone with the address can read the note, so share it only with people you
-trust. Send a password in a separate message.
+The app does not count readers.
 
-Tidy Notebook does not count readers.
+## Good to know
 
-Each page has a **Report this page** link for harmful content.
+- In a shared workspace, only the owner and admins can publish.
+- A workspace can have up to 200 links.
+- Each published page has the link **Report this page** for harmful content. If
+  you see **Taken down by an administrator** beside your link, the
+  administrator stopped it after a report.
