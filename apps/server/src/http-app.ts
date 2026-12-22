@@ -69,13 +69,13 @@ export async function createAppWithHandlers(
     release: config.hostedPlanWriterIdentity.buildCommit ?? undefined,
   });
   attachLogContext(app);
-  attachRequestLogging(app);
+  attachRequestLogging(app, options.metrics);
   recordPoolFaults(app, logger);
   writeCommonHeaders(app, config);
 
   // The edge gate runs before the Host check, so a request that skipped the
   // edge learns nothing about the served hosts.
-  checkEdge(app, config, logger);
+  checkEdge(app, config, logger, options.metrics);
   checkHost(app, config);
   separatePublishedOrigin(app, config);
   answerOtherAddresses(app, web);

@@ -11,6 +11,7 @@ import type { TurnstileVerify } from './auth/turnstile.ts';
 import type { LegalTexts } from './config.ts';
 import type { ServiceLifecycle } from './lifecycle.ts';
 import type { McpTool } from './mcp/registry.ts';
+import type { Metrics } from './metrics.ts';
 import type { NoticeBounds } from './notices/bounds.ts';
 import type { AttemptCounter } from './plugins/attempt-store.ts';
 import type {
@@ -101,6 +102,8 @@ export type AppOptions = {
    * passes none counts nothing and refuses nothing.
    */
   readonly usage?: UsageMeter;
+  /** The metrics that the operator listener answers. Absent without one. */
+  readonly metrics?: Metrics;
   /**
    * How often this process writes its counts of the month, in milliseconds.
    * A deployment takes `usageWriteIntervalMs`, and a test a shorter time.

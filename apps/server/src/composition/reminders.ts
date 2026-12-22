@@ -7,6 +7,7 @@ import {
   startNotificationJobs,
 } from '../jobs/notifications.ts';
 import { startNotificationHealth } from '../notifications/health.ts';
+import type { Metrics } from '../metrics.ts';
 import type { CompositionContext } from './context.ts';
 import type { Stores } from './stores.ts';
 
@@ -15,11 +16,15 @@ export function startReminders(
   { notificationWork, notifications, receipts }: Stores,
   app: FastifyInstance,
   logger: Logger,
+  metrics?: Metrics,
 ) {
   const stopHealth = startNotificationHealth(
     app,
     () => notificationWork.health(),
-    (health) => logger.emit('notifications.health', health),
+    (health) => {
+      metrics?.reminders(health);
+      logger.emit('notifications.health', health);
+    },
   );
   opened.push(stopHealth);
   const stopJobs = startNotificationJobs(
