@@ -140,6 +140,13 @@ function openedDocument(
   };
 }
 
+/** The status that shows an editor, or `null` for every other screen. */
+function editorStatus(status: NoteLoadStatus) {
+  return status.kind === 'ready' && status.recovery === undefined
+    ? status
+    : null;
+}
+
 /**
  * Loads one note and mounts its editor.
  *
@@ -264,9 +271,10 @@ export function NoteEditorLoader({
     (source: LocalStore | null, opening: NoteLoadIdentity): boolean =>
       source === store && isSameNote(identity, opening),
   );
-  // A recovery screen is not an editor. It must read again after a choice.
+  // A recovery screen is not an editor. It must read again after a choice. An
+  // editor that a reset froze takes no input, so it cannot stay.
   const revealedEditor = useEffectEvent(() =>
-    status.kind === 'ready' && status.recovery === undefined ? status : null,
+    accessReload.current ? null : editorStatus(status),
   );
   const cancelLoad = useRef<() => void>(() => {});
   // A purge also blocks a reload queued before React commits its state.

@@ -644,7 +644,7 @@
     {
       "rule": "exhaustive-deps",
       "file": "apps/web/src/features/editor/use-live-note.ts",
-      "match": "React Hook useEffect has missing dependencies: 'account', and 'account.name'"
+      "match": "React Hook useEffect has missing dependencies: 'account.name', and 'account'"
     },
     {
       "rule": "max-lines-per-function",

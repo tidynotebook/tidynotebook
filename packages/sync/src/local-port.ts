@@ -1246,10 +1246,11 @@ export type LocalStore = {
    * write of the document. The write announces a `document` change marked
    * with `writer`, the working copy that wrote it. Work for a note whose
    * document this device lacks is refused as `stale`, so a key in one tab
-   * brings back no note after a sign-out in another (record 0084). `epoch` is the generation of the document that the work
-   * builds on, and work for a stored document of another generation is
-   * refused as `stale` too, so it never names items that the stored document
-   * lacks (record 0181). A note that this device starts is generation 1.
+   * brings back no note after a sign-out in another (record 0084). `epoch`
+   * is the generation of the document that the work builds on, and work for a
+   * stored document of another generation is refused as `stale` too, so it
+   * never names items that the stored document lacks (record 0181). A note
+   * that this device starts is generation 1.
    */
   appendNoteWork(
     accountId: string,

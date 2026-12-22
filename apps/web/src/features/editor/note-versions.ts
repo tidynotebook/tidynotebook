@@ -74,7 +74,7 @@ export type NoteVersionsPorts<Token> = {
 export type NoteVersions = {
   /** States a change of the person: the draft and the version follow it. */
   readonly touch: () => void;
-  /** Writes the draft now. Answers whether the store took it. */
+  /** Writes the draft now. Answers whether the store holds every change. */
   readonly saveDraft: () => Promise<boolean>;
   /** Runs the draft write that waits now. */
   readonly flushDraft: () => void;
@@ -126,6 +126,7 @@ export function createNoteVersions<Token>({
     const startedAt = performance.now();
     try {
       const draft = await work.writeDraft(note.deleted);
+      if (draft === null) return !facts.unwritten();
       recordTiming('notesapp.local-draft-save', startedAt);
       drafted(draft);
       facts.writeWorked();
@@ -166,6 +167,7 @@ export function createNoteVersions<Token>({
       readStore(true);
       return true;
     }
+    if (outcome.kind === 'skipped') return false;
     const { failure } = outcome;
     // A `stale` refusal is not a failed write. The store holds a newer
     // statement of this file than the editor does, for example a deletion
@@ -250,6 +252,9 @@ export function createNoteVersions<Token>({
       cancelPause();
       void checkpoint();
     },
-    saveForAccess: () => work.saveForAccess(note.deleted, running),
+    saveForAccess: async () => {
+      const draft = await work.saveForAccess(note.deleted, running);
+      if (draft !== null) drafted(draft);
+    },
   };
 }

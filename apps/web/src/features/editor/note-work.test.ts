@@ -218,11 +218,13 @@ await test('a draft states its vector only when the store holds its keys', async
   const editor = new Editor();
   editor.type('a');
   const written = await editor.work.writeDraft(false);
+  assert.ok(written);
   assert.deepEqual(editor.stored, ['a']);
   assert.deepEqual(written.documentVector, new Uint8Array([1]));
   editor.appendFails = true;
   editor.type('b');
   const lost = await editor.work.writeDraft(false);
+  assert.ok(lost);
   assert.equal(lost.text, 'ab');
   assert.equal(lost.documentVector, undefined);
 });
@@ -277,6 +279,7 @@ await test('no append runs once an append failed', async () => {
   assert.deepEqual(editor.stored, []);
   // The draft keeps the text and states no vector.
   const draft = await editor.work.writeDraft(false);
+  assert.ok(draft);
   assert.equal(draft.text, 'ab');
   assert.equal(draft.documentVector, undefined);
   // The version writes the whole document, so no key is lost.
@@ -368,6 +371,7 @@ await test('work of an old generation waits in the editor and the draft', async 
   assert.deepEqual(editor.versions, []);
   assert.equal(editor.draftsOwed, 1);
   const draft = await editor.work.writeDraft(false);
+  assert.ok(draft);
   assert.equal(draft.text, 'ab');
   assert.equal(draft.documentVector, undefined);
 });
@@ -422,4 +426,19 @@ await test('a page that ends asks the store first when it can lack the document'
   await settle();
   assert.deepEqual(editor.kept, []);
   assert.deepEqual(editor.appended, [['a']]);
+});
+
+await test('a write that waits stops when the note leaves the device', async () => {
+  const editor = new Editor();
+  const append = Promise.withResolvers<void>();
+  editor.appendGate = append.promise;
+  editor.type('a');
+  const draft = editor.work.writeDraft(false);
+  const version = editor.work.version();
+  editor.work.freeze();
+  append.resolve();
+  assert.equal(await draft, null);
+  assert.deepEqual(await version, { kind: 'skipped' });
+  assert.equal(await editor.work.saveForAccess(false, null), null);
+  assert.deepEqual([editor.drafts, editor.versions], [[], []]);
 });
