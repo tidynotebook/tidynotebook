@@ -423,13 +423,13 @@ function incrementalTool(
     },
     'notes:write',
     name === 'patch_note'
-      ? 'Give workspaceId, fileId, and either version or requestId. Put each operation and its fields inside the changes array.'
+      ? 'Give workspaceId, fileId, and either version or requestId, not both. Put each operation and its fields inside the changes array.'
       : 'Give workspaceId and text. Pass fileId with version or requestId, or pass daily with requestId.',
   );
 }
 const append = incrementalTool(
   'append_to_note',
-  'Append whole lines of text in workspaceId. For fileId, give either version or a new requestId UUID. For daily, give requestId and omit fileId and version. Reuse a requestId only for a retry of the same append. Use headingOccurrence for repeated headings, counting from 1. Use returnText: {} for the first saved page or give a heading for a saved section. Published links can expose the new text. Reports a missing or ambiguous heading when the target is unclear.',
+  'Append whole lines of text in workspaceId. For fileId, give either version or a new requestId UUID. For daily, give requestId and omit fileId and version. Reuse a requestId only for a retry of the same append. To append to one section, give heading as its complete Markdown line, such as ## Plan. Use headingOccurrence for repeated headings, counting from 1. Use returnText: {} for the first saved page or give a heading for a saved section. Published links can expose the new text. Reports a missing or ambiguous heading when the target is unclear.',
   {
     text: textSchema,
     heading: anchorSchema,
@@ -440,7 +440,7 @@ const append = incrementalTool(
 );
 const patch = incrementalTool(
   'patch_note',
-  'Apply up to 100 changes to a note in one History version. Give workspaceId, fileId and the changes array. Example: {"changes":[{"operation":"replace_table_row","firstCell":"T-54","text":"| T-54 | Done |"}]}. Match exact anchors and table cells. Use headingOccurrence for a repeated heading, counting from 1. Give the last version or a new requestId UUID and reuse it only for a retry. Use returnText for saved text. Published links can expose the changed text. Reports missing or ambiguous anchors without saving any changes.',
+  'Apply up to 100 changes to a note in one History version. Give workspaceId, fileId and the changes array. Example: {"changes":[{"operation":"replace_table_row","firstCell":"T-54","text":"| T-54 | Done |"}]}. Match exact anchors and table cells. An insert or a replacement at an anchor adds no line break. To add a line or a table row after an anchor, start text with a line break. Give heading as its complete Markdown line, such as ## Plan. Use headingOccurrence for a repeated heading, counting from 1. Give either the last version or a new requestId UUID, not both. Reuse a requestId only for a retry. Use returnText for saved text. Published links can expose the changed text. Reports missing or ambiguous anchors without saving any changes.',
   {
     changes: {
       type: 'array',

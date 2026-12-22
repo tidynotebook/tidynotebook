@@ -1,0 +1,11 @@
+{
+  "extends": "../local/dev/tsconfig.json",
+  "include": ["*.ts"],
+  "references": [
+    { "path": "../../apps/server/tsconfig.build.json" },
+    { "path": "../../packages/api-client/tsconfig.build.json" },
+    { "path": "../../packages/core/tsconfig.build.json" },
+    { "path": "../../packages/note-document/tsconfig.build.json" },
+    { "path": "../../packages/storage-server/tsconfig.build.json" }
+  ]
+}

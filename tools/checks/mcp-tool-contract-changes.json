@@ -3114,70 +3114,60 @@
       "oneOf": [
         {
           "type": "object",
-          "oneOf": [
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "workspaceId": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "taskId": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "seenRevision": {
-                  "type": "integer",
-                  "minimum": 1
-                },
-                "action": {
-                  "const": "complete"
-                },
-                "occurrenceId": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              },
-              "required": [
-                "workspaceId",
-                "taskId",
-                "seenRevision",
-                "occurrenceId"
-              ]
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "format": "uuid"
             },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "workspaceId": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "taskId": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "seenRevision": {
-                  "type": "integer",
-                  "minimum": 1
-                },
-                "action": {
-                  "const": "reopen"
-                },
-                "completionId": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              },
-              "required": [
-                "workspaceId",
-                "taskId",
-                "seenRevision",
-                "action",
-                "completionId"
-              ]
+            "taskId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "seenRevision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "action": {
+              "const": "complete"
+            },
+            "occurrenceId": {
+              "type": "string",
+              "format": "uuid"
             }
+          },
+          "required": ["workspaceId", "taskId", "seenRevision", "occurrenceId"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "taskId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "seenRevision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "action": {
+              "const": "reopen"
+            },
+            "completionId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "taskId",
+            "seenRevision",
+            "action",
+            "completionId"
           ]
         },
         {

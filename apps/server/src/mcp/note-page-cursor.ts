@@ -56,3 +56,11 @@ export function decodeNoteCursor(cursor: string): NotePageCursor {
     );
   return position;
 }
+
+export function splitPair(text: string, position: number): boolean {
+  const before = text.charCodeAt(position - 1);
+  const after = text.charCodeAt(position);
+  return (
+    before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff
+  );
+}

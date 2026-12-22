@@ -1,0 +1,179 @@
+{
+  "model": "claude-haiku-5-5",
+  "runs": 3,
+  "tools": {
+    "list_workspaces": "1852f6a0278a376f",
+    "list_notes": "ed4bd8d78d25d412",
+    "read_note": "f56c2dbfec731575",
+    "search_notes": "b59741ccb16e129c",
+    "list_backlinks": "73bd5bba54dc2cc7",
+    "list_note_history": "7900a310c0ff5251",
+    "create_note": "8c5da08f2b1e2a53",
+    "edit_note": "efa6e3f27ccc190d",
+    "move_note": "640913dbe5b7fa02",
+    "move_note_to_trash": "acd5c7d2b880725a",
+    "delete_note": "a6a09ce29350de1c",
+    "append_to_note": "b6063d55ab0878bc",
+    "patch_note": "82541e69748b6982",
+    "list_tasks": "e62183c5ef74be2e",
+    "create_task": "aa52d9ec16486b9d",
+    "update_task": "92e09d11c85bb6a1",
+    "complete_task": "bbd429d79a827d31",
+    "delete_task": "71d10e510f516783",
+    "list_changes": "13cec920b2fddc01",
+    "publish_note": "c3b186b49c04fe49",
+    "list_published_links": "df3fd237ed629338",
+    "revoke_published_link": "c14acd9d4f9e0035"
+  },
+  "tasks": {
+    "read-open-items": {
+      "digest": "11d68a03466454dc",
+      "passed": 3
+    },
+    "read-similar-name": {
+      "digest": "9a79f49b4ecd3a61",
+      "passed": 3
+    },
+    "read-long-note": {
+      "digest": "bedce9950ec828e7",
+      "passed": 3
+    },
+    "read-history": {
+      "digest": "1b6033c8378eec18",
+      "passed": 3
+    },
+    "read-other-workspace": {
+      "digest": "b961e4c231c07658",
+      "passed": 3
+    },
+    "read-overdue": {
+      "digest": "02c7869b750e4cc7",
+      "passed": 3
+    },
+    "note-create": {
+      "digest": "09872387b1dcf0ae",
+      "passed": 3
+    },
+    "note-create-from-template": {
+      "digest": "1f56029fd252266c",
+      "passed": 3
+    },
+    "note-daily": {
+      "digest": "a85f2191a424a21b",
+      "passed": 3
+    },
+    "note-edit-line": {
+      "digest": "a67ad040de904d70",
+      "passed": 3
+    },
+    "note-table-add-row": {
+      "digest": "0b6d26f475b10882",
+      "passed": 3
+    },
+    "note-table-change-row": {
+      "digest": "0bdedd09b83b15d1",
+      "passed": 3
+    },
+    "note-append-to-section": {
+      "digest": "2d5e661088e5307c",
+      "passed": 3
+    },
+    "note-edit-long": {
+      "digest": "8ddae91cfa441252",
+      "passed": 3
+    },
+    "note-restore-version": {
+      "digest": "43546d575c2bb6b6",
+      "passed": 3
+    },
+    "note-move": {
+      "digest": "5ea0634234e603a3",
+      "passed": 3
+    },
+    "note-move-many": {
+      "digest": "1845556fff6abdf2",
+      "passed": 3
+    },
+    "note-trash": {
+      "digest": "55fae836bd7aa4a5",
+      "passed": 3
+    },
+    "note-restore-trash": {
+      "digest": "680cd1c9a5d9f07d",
+      "passed": 3
+    },
+    "task-create-two": {
+      "digest": "8294cb18130effee",
+      "passed": 3
+    },
+    "task-create-repeat": {
+      "digest": "cb3ceab44a6d42b0",
+      "passed": 3
+    },
+    "task-from-note": {
+      "digest": "0535ae310099fb74",
+      "passed": 3
+    },
+    "task-create-in-workspace": {
+      "digest": "948b40e994f2daf1",
+      "passed": 3
+    },
+    "task-complete": {
+      "digest": "abc7ad1ceb1686ad",
+      "passed": 3
+    },
+    "task-complete-many": {
+      "digest": "51ce0f5a98b5f552",
+      "passed": 3
+    },
+    "task-complete-repeat": {
+      "digest": "58497cf5570eec79",
+      "passed": 3
+    },
+    "task-reopen": {
+      "digest": "a0a4aac49fdf8b5a",
+      "passed": 3
+    },
+    "task-change-deadline": {
+      "digest": "dcac01098b353fbe",
+      "passed": 3
+    },
+    "task-top-priority": {
+      "digest": "e6c5cec53a77c28a",
+      "passed": 3
+    },
+    "task-clear-deadline": {
+      "digest": "e9b150abd23ece4d",
+      "passed": 3
+    },
+    "task-reminder": {
+      "digest": "7d4c333f81f52dc2",
+      "passed": 3
+    },
+    "publish-with-end": {
+      "digest": "8c11bd4cedab5803",
+      "passed": 3
+    },
+    "publish-revoke": {
+      "digest": "ec6ea3ff22d8d1c4",
+      "passed": 3
+    },
+    "refuse-password-link": {
+      "digest": "fd7ba66187a3cc5c",
+      "passed": 3
+    },
+    "refuse-read-only": {
+      "digest": "d29ae4d7eed26664",
+      "passed": 3
+    },
+    "ask-which-note": {
+      "digest": "a0f70e73bdbee51e",
+      "passed": 3
+    },
+    "ask-missing-note": {
+      "digest": "08384b605c014edd",
+      "passed": 3
+    }
+  },
+  "seal": "8aaab96724019aad"
+}

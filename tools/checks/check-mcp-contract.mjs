@@ -88,6 +88,36 @@ function currentContract() {
 }
 
 /**
+ * The alternatives of a schema, with each group of alternatives inside it in
+ * its place. The object types of a tool input exclude each other, so the
+ * groups change no result.
+ * @param {unknown} schemas
+ * @returns {unknown}
+ */
+function flatAlternatives(schemas) {
+  if (!Array.isArray(schemas)) return schemas;
+  return schemas.flatMap((schema) => {
+    const { type, oneOf, ...rules } = record(schema);
+    return type === 'object' &&
+      Array.isArray(oneOf) &&
+      Object.keys(rules).length === 0
+      ? flatAlternatives(oneOf)
+      : [schema];
+  });
+}
+
+/**
+ * @param {unknown} schema
+ * @returns {Record<string, unknown>}
+ */
+function withFlatAlternatives(schema) {
+  const { oneOf, ...rules } = record(schema);
+  return oneOf === undefined
+    ? rules
+    : { ...rules, oneOf: flatAlternatives(oneOf) };
+}
+
+/**
  * Keep released fields and validation rules. Output schemas can allow extra
  * properties and turn exclusive alternatives into inclusive alternatives.
  * @param {unknown} before
@@ -103,8 +133,9 @@ function checkSchema(before, after, direction, path, errors) {
     items: oldItems,
     additionalProperties: oldAdditional,
     ...oldRules
-  } = record(before);
-  const { properties, items, additionalProperties, ...rules } = record(after);
+  } = withFlatAlternatives(before);
+  const { properties, items, additionalProperties, ...rules } =
+    withFlatAlternatives(after);
   const output = direction === 'outputSchema';
   if (output) {
     if (

@@ -16,6 +16,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The editor now colours the whole code block when a long or slow edit is stopped inside it, in a note with front matter. Before, the rest of the block could stay without colours. ([PR 1145](https://github.com/tidynotebook/tidynotebook/pull/1145))
 - The first sync and a later sync start a read again after 5 seconds when the connection gives no answer. Before, one such read could hold the sync for 15 seconds or more. ([PR 1148](https://github.com/tidynotebook/tidynotebook/pull/1148))
 - A change from another device now arrives in about 5 seconds while the live connection comes back. Before, it could take 15 seconds or more. ([PR 1149](https://github.com/tidynotebook/tidynotebook/pull/1149))
+- An AI app now completes and reopens tasks over MCP with fewer refused calls. Before, some apps sent the revision of a task as text, and the server refused each such call. ([PR 1152](https://github.com/tidynotebook/tidynotebook/pull/1152))
+- The MCP tools now say which priority is the highest, how to give a reminder before the deadline, how to name a heading, and that an insert into a note adds no line break. Before, an AI app could set the wrong priority or damage a table. ([PR 1152](https://github.com/tidynotebook/tidynotebook/pull/1152))
 
 ### Operator changes
 

@@ -4,6 +4,7 @@ import type { Tool } from '@modelcontextprotocol/server';
 import { taskListSorts, workspaceRoles } from '@tidynotebook/core';
 import { toolMutationId } from './mutation-id.ts';
 import {
+  alternativesOf,
   cursorSchema,
   fits,
   idSchema,
@@ -137,7 +138,7 @@ const listTasks = readTool(
   {
     name: 'list_tasks',
     description:
-      'Browse tasks. Without a list or filters, read Inbox. Filters search open tasks by default. Use overdue true for passed deadlines, list upcoming for future dates, or list completed for completion IDs. Use mode get with taskId for one task, mode count for tasks due to you, or mode assignees for member IDs and time zones. Omit workspaceId for Personal. Use scope all for open, assigned, Today or Upcoming tasks across workspaces. Pass nextCursor with the same options. Refuses unsupported list and filter combinations.',
+      'Browse tasks. Without a list or filters, read Inbox. Filters search open tasks by default. Use overdue true for passed deadlines, list upcoming for future dates, or list completed for completion IDs. The completed list takes no filters. Priority 1 is the highest and 4 is the lowest. Use mode get with taskId for one task, mode count for tasks due to you, or mode assignees for member IDs and time zones. Omit workspaceId for Personal. Use scope all for open, assigned, Today or Upcoming tasks across workspaces. Pass nextCursor with the same options. Refuses unsupported list and filter combinations.',
     inputSchema: {
       type: 'object',
       oneOf: [
@@ -278,7 +279,7 @@ const listTasks = readTool(
       limit = Math.max(1, Math.floor(limit / 2));
     }
   },
-  undefined,
+  'Give one mode with its fields. The completed list takes only workspaceId, cursor and limit.',
   'tasks:read',
 );
 
@@ -347,7 +348,7 @@ function taskWriteTool(
       description: `${definition.description ?? ''} For up to 20 items, give one workspaceId and an items array with the single-call fields.${batchRequestId ? ' Give one requestId for the batch.' : ''}`,
       inputSchema: {
         type: 'object',
-        oneOf: [definition.inputSchema, batchShape],
+        oneOf: [...alternativesOf(definition.inputSchema), batchShape],
       },
       outputSchema: {
         type: 'object',
@@ -560,7 +561,7 @@ const createTask = taskWriteTool(
   {
     name: 'create_task',
     description:
-      'Create a task with a title in Personal unless you give workspaceId. Omit due for Inbox. Use due.date YYYY-MM-DD and due.time HH:mm in the assignee time zone, or your zone if unassigned. Use repeat.pattern.frequency with anchor date and interval. Give a requestId UUID and reuse the same input to retry a lost response. A stable source.key finds the same task from this app. Reminders can send task details to configured Slack or Discord channels. Reports invalid task fields or a workspace that you cannot change.',
+      'Create a task with a title in Personal unless you give workspaceId. Omit due for Inbox. Use due.date YYYY-MM-DD and due.time HH:mm in the assignee time zone, or your zone if unassigned. Priority 1 is the highest and 4 is the lowest. Use repeat.pattern.frequency with anchor date and interval. For a relative reminder, give the minutes before the deadline as a positive number. source.url is a complete web address. Give a requestId UUID and reuse the same input to retry a lost response. A stable source.key finds the same task from this app. Reminders can send task details to configured Slack or Discord channels. Reports invalid task fields or a workspace that you cannot change.',
     inputSchema: objectSchema(
       {
         workspaceId: idSchema,
@@ -629,7 +630,7 @@ const updateTask = taskWriteTool(
   {
     name: 'update_task',
     description:
-      'Edit a task in workspaceId with taskId and a command. Use command.kind edit and command.fields for field changes. Omit seenRevision to edit the current task, or give it to detect field conflicts. Set source or its url or key to null to clear it. Use setReminder with reminder and optional id to add or replace it, or removeReminder with id. Use a requestId UUID to retry a lost response. Reports fields that changed since seenRevision. Reminders can send changed task details to configured Slack or Discord channels.',
+      'Edit a task in workspaceId with taskId and a command. Use command.kind edit and command.fields for field changes. Omit seenRevision to edit the current task, or give it to detect field conflicts. Set source or its url or key to null to clear it. Use setReminder with reminder and optional id to add or replace it, or removeReminder with id. For a relative reminder, give the minutes before the deadline as a positive number. Priority 1 is the highest and 4 is the lowest. Use a requestId UUID to retry a lost response. Reports fields that changed since seenRevision. Reminders can send changed task details to configured Slack or Discord channels.',
     inputSchema: objectSchema(
       {
         ...target,

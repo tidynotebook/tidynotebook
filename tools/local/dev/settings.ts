@@ -70,6 +70,9 @@ export function serverEnvironment(
     TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
     TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
     TIDYNOTEBOOK_SHUTDOWN_GRACE_MS: '0',
+    // One address makes every request of a local script.
+    TIDYNOTEBOOK_RATE_LIMIT_MAX: '10000',
+    TIDYNOTEBOOK_MCP_ORIGIN: origin,
     ...settingsOf(state),
     TIDYNOTEBOOK_ORIGIN: origin,
     TIDYNOTEBOOK_HOST: '127.0.0.1',
