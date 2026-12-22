@@ -1,0 +1,99 @@
+import { useContext } from 'react';
+import { floatingTimeAt } from '@tidynotebook/core';
+import { FrameSideTarget } from '@tidynotebook/ui';
+import { taskKey } from './completion-feedback.ts';
+import { TaskComposer, TaskInlineEditor } from './editor.tsx';
+import type { TaskRow } from './lists.ts';
+import { taskPanelFieldId } from './task-panel-field.ts';
+import type { TaskListModel } from './use-task-list.ts';
+
+/** What each task editor of the list needs, or `null` while no store is open. */
+function editorBase({ accountId, view }: TaskListModel) {
+  return (
+    view.store && {
+      accountId,
+      deviceId: view.store.deviceId,
+      self: {
+        accountId,
+        name: view.account?.name || view.account?.email || 'Me',
+        timeZone: view.zone,
+      },
+      zone: view.zone,
+    }
+  );
+}
+
+/** The line that adds tasks. */
+export function TaskAddLine({ page }: { page: TaskListModel }) {
+  const { add, scope, view } = page;
+  const base = editorBase(page);
+  if (!base) return null;
+  return (
+    <TaskComposer
+      editorKey={add.added}
+      addedTo={add.addedTo}
+      initialTitle={add.title}
+      workspaceId={page.workspaceId}
+      workspaces={
+        scope.all
+          ? Array.from(scope.names, ([id, name]) => ({ id, name })).filter(
+              ({ id }) => scope.roles.get(id) !== 'viewer',
+            )
+          : []
+      }
+      created={() => add.send({ type: 'added' })}
+      {...base}
+      initialDate={
+        page.list.id === 'today' ? floatingTimeAt(page.now, view.zone).date : ''
+      }
+      close={add.close}
+      save={page.create}
+    />
+  );
+}
+
+/** The editor in the place of its row. */
+export function TaskRowEditor({
+  page,
+  row: { task },
+}: {
+  page: TaskListModel;
+  row: TaskRow;
+}) {
+  const side = useContext(FrameSideTarget);
+  const { view, editor, actions, newestTasks } = page;
+  const base = editorBase(page);
+  const key = taskKey(task);
+  if (!base || !editor.edit) return null;
+  return (
+    <TaskInlineEditor
+      {...base}
+      workspaceId={task.workspaceId}
+      close={() => editor.close(key)}
+      complete={(row) =>
+        void actions.current.complete(
+          newestTasks.current.get(key) ?? task,
+          undefined,
+          row,
+        )
+      }
+      task={page.known.tasks.get(key) ?? task}
+      taskZone={view.zoneOf(task)}
+      drafts={editor.drafts}
+      write={async (command, revision) => {
+        if (!(await page.update(task, command, revision))) return false;
+        // The row shows the edit when the editor closes.
+        await view.lastRead.current;
+        return true;
+      }}
+      destinationOf={page.destinationOf}
+      moved={(label) => page.change.show(`Moved to ${label}.`)}
+      openPanel={(field, opener) =>
+        side.open?.(opener, field ? taskPanelFieldId(field) : undefined)
+      }
+      moreDetails={!side.visible || side.overlay}
+      focusTitle={editor.edit.focusTitle}
+      selected={page.selected ? taskKey(page.selected) === key : false}
+    />
+  );
+}

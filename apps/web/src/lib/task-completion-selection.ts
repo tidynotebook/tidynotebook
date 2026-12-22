@@ -1,12 +1,13 @@
 import type { Task } from '@tidynotebook/core';
 
+/** What a completion does to the selection, for one navigation entry. */
 export type TaskCompletionContext = {
+  readonly navigation: string;
   intent: {
     task: Task;
     before: Task[];
     completionIds: string[];
   } | null;
-  flush: (() => Promise<boolean>) | null;
 };
 
 /** The focusable row of a task in the list. */

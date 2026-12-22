@@ -1,0 +1,60 @@
+import { useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import type { Task } from '@tidynotebook/core';
+import type { TaskListId } from './lists.ts';
+import { taskPath } from './task-path.ts';
+
+/**
+ * The selected task, which the address holds. The history entry states whether
+ * the list opened the details, so a close goes back to the entry of the list.
+ */
+export function useTaskSelection(
+  workspaceId: string,
+  list: TaskListId,
+  requestedTask: string | null | undefined,
+) {
+  const navigate = useNavigate();
+  const { state, key: navigation } = useLocation();
+  const openedHere = state?.taskDetailsOpenedHere === true;
+  /** The control that gets the focus when the details close. */
+  const opener = useRef<HTMLElement | null>(null);
+
+  // A selection, also from a link, brings its row into view. It opens no
+  // editor and leaves a collapsed panel collapsed.
+  useEffect(() => {
+    if (!requestedTask) return;
+    document
+      .querySelector(
+        `[data-task-row="${CSS.escape(workspaceId + requestedTask)}"]`,
+      )
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [requestedTask, workspaceId, navigation]);
+
+  /** Shows a task. A task that replaces another one adds no history entry. */
+  function show(target: string, taskId: string, taskDetailsOpenedHere = true) {
+    void navigate(taskPath(target, list, taskId), {
+      replace: !!requestedTask,
+      state: { taskDetailsOpenedHere },
+    });
+  }
+
+  return {
+    opener,
+    show,
+    showCopy: (target: string, taskId: string) =>
+      show(target, taskId, !requestedTask || openedHere),
+    select(task: Task, row: HTMLElement) {
+      opener.current = row;
+      if (requestedTask !== task.id || workspaceId !== task.workspaceId)
+        show(task.workspaceId, task.id);
+    },
+    close() {
+      if (openedHere) void navigate(-1);
+      else
+        void navigate('/w/' + workspaceId + '/tasks/' + list, {
+          replace: true,
+        });
+      opener.current?.focus();
+    },
+  };
+}
