@@ -454,6 +454,19 @@ void test('each identity reaches only the rows that the rules state', async () =
   assert.deepEqual(measured, rules);
 });
 
+void test('an editor changes a task and not the account that made it', async () => {
+  const editor = identities.find(({ name }) => name === 'editor');
+  assert.ok(editor);
+  const change = (column: string) =>
+    passes(
+      editor,
+      `update tasks set ${column} = ${column} where workspace_id = ${value(workspaceId)}`,
+    );
+  assert.equal(await change('title'), true);
+  assert.equal(await change('created_by'), false);
+  assert.equal(await change('created_by_grant'), false);
+});
+
 void test('no runtime role reads a view, which would pass the row policies', async () => {
   const { rows } = await database.admin.query(
     `select c.relname, g.grantee::regrole::text as role

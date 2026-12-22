@@ -29,6 +29,15 @@ ALTER POLICY task_insert ON public.task_events WITH CHECK (
   AND account_id = public.notesapp_current_account()
 );
 --> statement-breakpoint
+-- The key of a task and the account and grant that made it do not change.
+REVOKE UPDATE ON public.tasks FROM notesapp_app;
+--> statement-breakpoint
+GRANT UPDATE (
+  title, description, due_date, due_time, priority, assignee_id, repeat,
+  occurrence_id, position, source_url, source_key, source_client_id, state,
+  trashed_at, trash_token, revision, field_revisions
+) ON public.tasks TO notesapp_app;
+--> statement-breakpoint
 -- Written by `pnpm db:functions` from packages/storage-server/functions.
 CREATE OR REPLACE FUNCTION public.notesapp_schema_version()
  RETURNS integer
