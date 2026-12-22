@@ -79,6 +79,7 @@ import {
   neutralizeAuthorTags,
 } from './html-elements.ts';
 import { headingSlug } from './heading-slug.ts';
+import { linearHandlers } from './linear-handlers.ts';
 import { createMarkdownProcessor, parseMarkdown } from './parse.ts';
 import { renderMath } from './math.ts';
 import { allowsExternalImage, classifyUrl, sanitizeSchema } from './policy.ts';
@@ -850,6 +851,7 @@ function buildRenderProcessor(options: RenderMarkdownOptions = {}) {
       // to namespace them a second time. See `sanitizeSchema`.
       clobberPrefix: 'user-content-',
       handlers: {
+        ...linearHandlers,
         code: (_state, node: Code) => codeBlock(node),
         inlineMath: (_state, node: InlineMathNode) => mathPlaceholder(node),
         math: (_state, node: MathNode) => mathPlaceholder(node),
