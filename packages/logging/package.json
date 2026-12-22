@@ -12,6 +12,11 @@
       "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./sentry": {
+      "source": "./src/sentry.ts",
+      "types": "./dist/sentry.d.ts",
+      "default": "./dist/sentry.js"
     }
   },
   "scripts": {
