@@ -8,14 +8,7 @@
  * when the editor closes. The editor host in `note-editor.tsx` reads the
  * resolved URLs; it never creates or revokes one itself.
  */
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type MutableRefObject,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createAttachmentLoader } from '../../lib/attachment-content.ts';
 import { createCoalescedRead } from '../../lib/coalesced-read.ts';
 import type { LocalStore } from '@tidynotebook/sync';
@@ -61,10 +54,9 @@ function sameUrls(
   return true;
 }
 
-/** The resolved attachment URLs and a live ref to them. */
+/** The resolved attachment URLs and the scan that finds them. */
 export type AttachmentUrls = {
   readonly attachmentUrls: ReadonlyMap<string, string>;
-  readonly attachmentUrlsRef: MutableRefObject<ReadonlyMap<string, string>>;
   /**
    * Reads the references of a new text of the note. The editor calls it after
    * a quiet time, never for each key, and an unchanged set of references
@@ -77,9 +69,8 @@ export type AttachmentUrls = {
  * Owns the attachment object URLs of one open note.
  *
  * URLs are created for the references the buffer names and revoked when their
- * references leave the note and when the editor closes. The returned ref
- * always holds the current map, so a resolver can read it without a rerender.
- * The map changes, and the screen renders, only when a URL comes or goes.
+ * references leave the note and when the editor closes. The map changes, and
+ * the screen renders, only when a URL comes or goes.
  */
 export function useAttachmentUrls(
   store: LocalStore,
@@ -92,8 +83,6 @@ export function useAttachmentUrls(
   const [attachmentUrls, setAttachmentUrls] = useState<
     ReadonlyMap<string, string>
   >(new Map());
-  const attachmentUrlsRef = useRef<ReadonlyMap<string, string>>(new Map());
-  attachmentUrlsRef.current = attachmentUrls;
   const ownedUrlsRef = useRef<
     Map<string, { url: string; dispose: () => void }>
   >(new Map());
@@ -163,5 +152,5 @@ export function useAttachmentUrls(
     [],
   );
 
-  return { attachmentUrls, attachmentUrlsRef, scan };
+  return { attachmentUrls, scan };
 }

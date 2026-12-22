@@ -16,7 +16,6 @@ import { PreviewBlock, Notice } from '@tidynotebook/ui';
 import {
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -26,9 +25,7 @@ import {
   createEditor,
   setEditorRich,
   setEditorTheme,
-  type DiagramHandle,
   type EditorView,
-  type RichWidgetResolvers,
 } from '@tidynotebook/editor';
 import type { LocalStore } from '@tidynotebook/sync';
 
@@ -39,8 +36,8 @@ import {
 } from '../../lib/open-external-link.ts';
 import { useFlushNoteDraftForHandoff } from '../editor/note-save-context.ts';
 import { useTheme } from '../../app/theme.ts';
-import { createDiagramWidget, diagramFramePath } from '../../diagram/widget.ts';
 import { useAttachmentUrls } from '../editor/note-editor-attachments.ts';
+import { useRichResolvers } from '../editor/use-rich-resolvers.ts';
 
 /** No attachment that this screen uploaded itself. */
 const noRecentAttachments: ReadonlyMap<string, string> = new Map();
@@ -71,12 +68,9 @@ export default function VersionPreview({
   const { resolved } = useTheme();
   const themeRef = useRef(resolved);
   themeRef.current = resolved;
-  const [renderMath, setRenderMath] = useState<
-    ((source: string, display: boolean) => string) | null
-  >(null);
   const pathRef = useRef(path);
   pathRef.current = path;
-  const { attachmentUrls, attachmentUrlsRef, scan } = useAttachmentUrls(
+  const { attachmentUrls, scan } = useAttachmentUrls(
     store,
     accountId,
     workspaceId,
@@ -89,41 +83,7 @@ export default function VersionPreview({
     scan(text);
   }, [scan, text, path]);
 
-  // KaTeX loads after the first paint, as it does on the note screen.
-  useEffect(() => {
-    let cancelled = false;
-    void import('../../lib/markdown.ts').then((module) => {
-      if (!cancelled) setRenderMath(() => module.renderMath);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const rich = useMemo<RichWidgetResolvers>(
-    () => ({
-      renderMath: renderMath ?? undefined,
-      resolveAttachment: (destination: string): string | null => {
-        const target = classifyUrl(destination, path);
-        const key =
-          target.kind === 'attachment'
-            ? target.id
-            : target.kind === 'relative'
-              ? target.path
-              : null;
-        return key === null
-          ? null
-          : (attachmentUrlsRef.current.get(key) ?? null);
-      },
-      createDiagram: (source: string): DiagramHandle =>
-        createDiagramWidget({
-          source,
-          theme: themeRef.current,
-          framePath: diagramFramePath,
-        }),
-    }),
-    [attachmentUrls, attachmentUrlsRef, renderMath, path, resolved],
-  );
+  const rich = useRichResolvers({ attachmentUrls, pathRef });
   const richRef = useRef(rich);
   richRef.current = rich;
 

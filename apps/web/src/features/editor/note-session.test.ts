@@ -1,0 +1,373 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  LocalStorageError,
+  type Draft,
+  type FileSaveSnapshot,
+  type LocalChange,
+  type NoteDocument,
+} from '@tidynotebook/sync';
+import type { SessionDocument } from './note-document.ts';
+import { createNoteSession, type NoteSessionInput } from './note-session.ts';
+import type { EditorStore } from './open-note.ts';
+import { createScreenNote, type ScreenBoundNote } from './screen-note.ts';
+
+const saved: FileSaveSnapshot = {
+  fileId: 'note',
+  path: 'Work/Plan.md',
+  deleted: false,
+  latestDraftSequence: null,
+  latestMutationId: null,
+  queueState: null,
+  acceptedHeadRevisionId: 'head',
+  localHeadRevisionId: 'head',
+  hasUncheckpointedDraft: false,
+};
+const change: LocalChange = {
+  accountId: 'me',
+  workspaceId: 'area',
+  fileId: 'note',
+  kind: 'file',
+};
+
+interface Bound extends SessionDocument, ScreenBoundNote<Bound> {}
+
+/** Lets every settled promise run its handlers. */
+const settle = () => new Promise<void>((done) => setImmediate(done));
+
+/** A clock that runs the timers of a test in the order of their time. */
+function createClock() {
+  let now = 0;
+  let next = 0;
+  const waiting = new Map<number, { at: number; run: () => void }>();
+  return {
+    timers: {
+      now: () => now,
+      defer: (run: () => void, delayMs: number): number => {
+        next += 1;
+        waiting.set(next, { at: now + delayMs, run });
+        return next;
+      },
+      cancel: (token: number): void => {
+        waiting.delete(token);
+      },
+    },
+    pass: async (ms: number): Promise<void> => {
+      const end = now + ms;
+      for (;;) {
+        const due = [...waiting]
+          .filter(([, timer]) => timer.at <= end)
+          .sort(([, a], [, b]) => a.at - b.at)[0];
+        if (due === undefined) break;
+        waiting.delete(due[0]);
+        now = due[1].at;
+        due[1].run();
+        await settle();
+      }
+      now = end;
+      await settle();
+    },
+  };
+}
+
+/** One open note over a store that logs its writes. */
+function openNote({
+  store: storeChange = {},
+  input = {},
+  snapshot = saved,
+}: {
+  readonly store?: Partial<EditorStore>;
+  readonly input?: Partial<NoteSessionInput>;
+  readonly snapshot?: FileSaveSnapshot;
+} = {}) {
+  const log: string[] = [];
+  const versions: Draft[] = [];
+  const clock = createClock();
+  const held: { snapshot: FileSaveSnapshot; document: NoteDocument | null } = {
+    snapshot,
+    document: null,
+  };
+  const page = { reloadBlocked: false, replaced: 0 };
+  let typedWork = 0;
+  let heard: (change: LocalChange) => void = () => {};
+  const bound: Bound = {
+    startWork: null,
+    onLocalWork: () => () => {},
+    takeLocalWork: () => {
+      if (typedWork === 0) return null;
+      typedWork = 0;
+      return new Uint8Array([1]);
+    },
+    work: () => new Uint8Array([2]),
+    stateVector: () => new Uint8Array([3]),
+    join: () => log.push('join'),
+    release: () => log.push('release'),
+    reopen: () => bound,
+  };
+  const store: EditorStore = {
+    appendNoteWork: async () => void log.push('append'),
+    mergeNoteWork: async (_account, _area, _file, epoch, bytes) => ({
+      bytes,
+      epoch,
+    }),
+    saveDraft: async (draft) => {
+      log.push(`draft ${draft.text}`);
+      held.snapshot = { ...held.snapshot, path: draft.path };
+    },
+    checkpoint: async (draft) => {
+      log.push(`version ${draft.text}`);
+      versions.push(draft);
+      return null;
+    },
+    listCheckpoints: async () => [],
+    readFileSaveSnapshot: async () => held.snapshot,
+    readNoteDocument: async () => held.document,
+    subscribe: (listener) => {
+      heard = listener;
+      return () => {};
+    },
+    trashFiles: async () => [],
+    ...storeChange,
+  };
+  const latest: NoteSessionInput = {
+    store,
+    accountId: 'me',
+    workspaceId: 'area',
+    fileId: 'note',
+    workingCopyId: 'copy',
+    openedSequence: 0,
+    openedDraft: false,
+    readOnly: false,
+    notesInUse: () => [
+      { fileId: 'note', path: 'Work/Plan.md' },
+      { fileId: 'other', path: 'Work/Taken.md' },
+    ],
+    dailyLayout: null,
+    onQueued: () => {},
+    onReplaced: () => {
+      page.replaced += 1;
+    },
+    scanAttachments: () => {},
+    announceText: () => {},
+    ...input,
+  };
+  const session = createNoteSession({
+    latest: () => latest,
+    opened: {
+      text: 'Text',
+      path: 'Work/Plan.md',
+      document: null,
+      baseRevisionId: 'opened',
+    },
+    screen: createScreenNote(() => bound),
+    accepted: { set: () => {} },
+    show: {
+      showState: () => {},
+      publish: () => {},
+      guardReload: (blocked) => {
+        page.reloadBlocked = blocked;
+      },
+    },
+    timers: clock.timers,
+    frame: () => () => {},
+  });
+  session.facts.mount();
+  const leave = session.open();
+  return {
+    session,
+    log,
+    versions,
+    held,
+    page,
+    clock,
+    leave,
+    tell: async (kind: LocalChange['kind']) => {
+      heard({ ...change, kind });
+      await settle();
+    },
+    type: (text: string) => {
+      typedWork += 1;
+      session.typed(() => text);
+    },
+  };
+}
+
+await test('a pause writes the draft, and a longer pause creates one version', async () => {
+  const { type, clock, log, page, versions } = openNote();
+  type('Text a');
+  type('Text ab');
+  assert.equal(page.reloadBlocked, true);
+  await clock.pass(120);
+  assert.deepEqual(log, ['append', 'draft Text ab']);
+  assert.equal(page.reloadBlocked, false);
+  await clock.pass(2500);
+  assert.deepEqual(log.slice(2), ['version Text ab']);
+  assert.equal(versions[0]?.baseRevisionId, 'opened');
+  await clock.pass(10_000);
+  assert.equal(versions.length, 1);
+});
+
+await test('leaving the note writes the work before the document closes', async () => {
+  const { type, leave, log, session } = openNote();
+  type('Text a');
+  leave();
+  assert.equal(log[0], 'release');
+  await settle();
+  assert.deepEqual(log.slice(1).sort(), [
+    'append',
+    'draft Text a',
+    'version Text a',
+  ]);
+  await assert.rejects(session.keepDraftForHandoff());
+});
+
+await test('a change during a version gets one more version', async () => {
+  let finish = (): void => {};
+  const { type, session, versions } = openNote({
+    store: {
+      checkpoint: (draft) => {
+        versions.push(draft);
+        return new Promise((done) => {
+          finish = () => done(null);
+        });
+      },
+    },
+  });
+  type('Text a');
+  session.versions.flush();
+  await settle();
+  type('Text ab');
+  session.versions.flush();
+  type('Text abc');
+  session.versions.flush();
+  finish();
+  await settle();
+  assert.deepEqual(
+    versions.map((draft) => draft.text),
+    ['Text a', 'Text abc'],
+  );
+});
+
+await test('the note keeps its path until the person keeps a free name', async () => {
+  const { session, held, tell, clock, versions } = openNote();
+  const { name } = session;
+  session.reads.mount();
+  name.type('Taken');
+  held.snapshot = { ...saved, path: 'Moved/Plan.md' };
+  await tell('file');
+  assert.equal(name.path.current, 'Work/Plan.md');
+  assert.equal(session.commitName(), false);
+  assert.equal(name.view.get().name, 'Taken');
+  assert.notEqual(name.view.get().problem, '');
+
+  name.revert();
+  assert.deepEqual(name.view.get(), { name: 'Plan', problem: '' });
+  await tell('file');
+  assert.equal(name.path.current, 'Moved/Plan.md');
+
+  name.type('Next');
+  assert.equal(session.commitName(), true);
+  await tell('file');
+  assert.equal(name.path.current, 'Moved/Next.md');
+  await clock.pass(2620);
+  assert.equal(versions[0]?.path, 'Moved/Next.md');
+});
+
+await test('a note in Trash gets no version, and a refused move lifts that', async () => {
+  let refuse = false;
+  const { type, session, versions } = openNote({
+    store: {
+      trashFiles: async () => {
+        if (refuse) throw new LocalStorageError('stale', 'No row.');
+        return [];
+      },
+    },
+  });
+  type('Text a');
+  refuse = true;
+  const refused = session.trash();
+  assert.equal(await session.versions.checkpoint(), false);
+  assert.equal(await refused, 'absent');
+  assert.equal(await session.versions.checkpoint(), true);
+
+  refuse = false;
+  type('Text ab');
+  assert.equal(await session.trash(), 'trashed');
+  session.flush();
+  await settle();
+  assert.equal(versions.length, 1);
+});
+
+await test('a full device blocks a reload, and a stale refusal does not', async () => {
+  let kind: 'quota' | 'stale' = 'stale';
+  const { type, session, page, clock } = openNote({
+    store: {
+      checkpoint: async () => {
+        throw new LocalStorageError(kind, 'Refused.');
+      },
+      saveDraft: async () => {
+        if (kind === 'quota') throw new LocalStorageError(kind, 'Full.');
+      },
+    },
+  });
+  type('Text a');
+  await clock.pass(2620);
+  assert.equal(session.facts.storageError.get(), null);
+  assert.equal(page.reloadBlocked, false);
+  kind = 'quota';
+  type('Text ab');
+  await clock.pass(2620);
+  assert.equal(session.facts.storageError.get(), 'quota');
+  assert.equal(page.reloadBlocked, true);
+  await assert.rejects(session.keepDraft());
+});
+
+await test('a new generation opens the note again only when nothing is typed', async () => {
+  const quiet = openNote();
+  quiet.held.document = { bytes: new Uint8Array(), epoch: 2 };
+  quiet.session.reads.mount();
+  await settle();
+  quiet.session.reads.poll();
+  await settle();
+  assert.equal(quiet.page.replaced, 1);
+  assert.equal(await quiet.session.versions.checkpoint(), false);
+
+  const typed = openNote();
+  typed.type('Text a');
+  typed.held.document = { bytes: new Uint8Array(), epoch: 2 };
+  typed.session.reads.mount();
+  await settle();
+  assert.equal(typed.page.replaced, 0);
+  assert.equal(typed.log.includes('join'), false);
+});
+
+await test('the next version descends from the head that another device wrote', async () => {
+  const { session, type, clock, versions } = openNote();
+  session.reads.mount();
+  await settle();
+  type('Text a');
+  await clock.pass(2620);
+  assert.equal(versions[0]?.baseRevisionId, 'head');
+});
+
+await test('a recovered draft gets one version, and only a poll tries again', async () => {
+  let tries = 0;
+  const { session, tell } = openNote({
+    input: { openedDraft: true },
+    snapshot: { ...saved, hasUncheckpointedDraft: true },
+    store: {
+      checkpoint: async () => {
+        tries += 1;
+        throw new LocalStorageError('aborted', 'Refused.');
+      },
+    },
+  });
+  session.reads.mount();
+  await settle();
+  assert.equal(tries, 1);
+  await tell('file');
+  assert.equal(tries, 1);
+  session.reads.poll();
+  await settle();
+  assert.equal(tries, 2);
+});

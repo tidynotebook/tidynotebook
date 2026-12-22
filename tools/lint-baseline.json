@@ -608,58 +608,6 @@
       "size": 512
     },
     {
-      "rule": "exhaustive-deps",
-      "file": "apps/web/src/features/editor/note-editor.tsx",
-      "match": "React Hook useCallback has missing dependencies: 'setStorageError', and 'bufferRef'"
-    },
-    {
-      "rule": "exhaustive-deps",
-      "file": "apps/web/src/features/editor/note-editor.tsx",
-      "match": "React Hook useEffect has a missing dependency: 'holdSession'"
-    },
-    {
-      "rule": "exhaustive-deps",
-      "file": "apps/web/src/features/editor/note-editor.tsx",
-      "match": "React Hook useEffect has missing dependencies: 'retryRecoveredDraft', and 'noteWork'"
-    },
-    {
-      "rule": "exhaustive-deps",
-      "file": "apps/web/src/features/editor/note-editor.tsx",
-      "match": "React Hook useLayoutEffect has a missing dependency: 'showSaveFacts'"
-    },
-    {
-      "rule": "exhaustive-deps",
-      "file": "apps/web/src/features/editor/note-editor.tsx",
-      "match": "React Hook useLayoutEffect has missing dependencies: 'bufferRef', 'richResolvers', 'clearImageUndo', 'inputBlockedRef', 'showSaveFacts', 'writtenSequenceRef', and 'holdSession'"
-    },
-    {
-      "rule": "exhaustive-deps",
-      "file": "apps/web/src/features/editor/note-editor.tsx",
-      "match": "React Hook useMemo has missing dependencies: 'sessionRef', and 'readOnlyRef'"
-    },
-    {
-      "rule": "exhaustive-deps",
-      "file": "apps/web/src/features/editor/note-editor.tsx",
-      "match": "React Hook useMemo has unnecessary dependency: attachmentUrls"
-    },
-    {
-      "rule": "exhaustive-deps",
-      "file": "apps/web/src/features/editor/note-editor.tsx",
-      "match": "React Hook useMemo has unnecessary dependency: resolved"
-    },
-    {
-      "rule": "max-lines",
-      "file": "apps/web/src/features/editor/note-editor.tsx",
-      "match": "File",
-      "size": 1227
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/editor/note-editor.tsx",
-      "match": "function `NoteEditorBody`",
-      "size": 1034
-    },
-    {
       "rule": "complexity",
       "file": "apps/web/src/features/editor/note-loader.tsx",
       "match": "async function `load`",
@@ -745,16 +693,6 @@
       "file": "apps/web/src/features/history/history.tsx",
       "match": "function `RevisionPanel`",
       "size": 154
-    },
-    {
-      "rule": "exhaustive-deps",
-      "file": "apps/web/src/features/history/version-preview.tsx",
-      "match": "React Hook useMemo has unnecessary dependency: attachmentUrls"
-    },
-    {
-      "rule": "exhaustive-deps",
-      "file": "apps/web/src/features/history/version-preview.tsx",
-      "match": "React Hook useMemo has unnecessary dependency: resolved"
     },
     {
       "rule": "max-lines-per-function",

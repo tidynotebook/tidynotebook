@@ -1,0 +1,64 @@
+/** What one open editor holds of its note, which no render reads. */
+import type { LocalStore } from '@tidynotebook/sync';
+
+/** What an open editor uses of the store of this device. */
+export type EditorStore = Pick<
+  LocalStore,
+  | 'appendNoteWork'
+  | 'checkpoint'
+  | 'listCheckpoints'
+  | 'mergeNoteWork'
+  | 'readFileSaveSnapshot'
+  | 'readNoteDocument'
+  | 'saveDraft'
+  | 'subscribe'
+  | 'trashFiles'
+>;
+
+/** The note, the device and the working copy that an editor writes. */
+export type NoteSource = {
+  readonly store: EditorStore;
+  readonly accountId: string;
+  readonly workspaceId: string;
+  readonly fileId: string;
+  readonly workingCopyId: string;
+  /** The sequence of the working copy that the editor opened. */
+  readonly openedSequence: number;
+  /** Whether the editor opened a working copy that this device held. */
+  readonly openedDraft: boolean;
+};
+
+/** The state that the writes and the reads of one open editor share. */
+export type OpenNote = {
+  /** The generation of the document that this editor holds (record 0181). */
+  readonly epoch: number;
+  /** How many changes the person made, which counts names as well. */
+  readonly sequence: { current: number };
+  /**
+   * The parent of the next version. It moves to each new version, so the next
+   * save names the parent that the server accepted last.
+   */
+  base: string | null;
+  /** True once the note is in Trash, so no save brings it back. */
+  deleted: boolean;
+  /**
+   * True once the store holds a new generation of the document while this
+   * editor holds no key of its own. That document cannot join, so the screen
+   * reads the note again, and this editor writes nothing more (record 0179).
+   */
+  reopening: boolean;
+};
+
+/**
+ * Whether this editor gives way to a new editor of a new generation.
+ *
+ * Until the new editor mounts, this one writes no version: its document is of
+ * the old generation. A key lifts the answer, because the person is then
+ * writing a save of their own and record 0084 recovers it.
+ */
+export function noteWasReplaced(
+  note: OpenNote,
+  { openedSequence }: Pick<NoteSource, 'openedSequence'>,
+): boolean {
+  return note.reopening && note.sequence.current === openedSequence;
+}
