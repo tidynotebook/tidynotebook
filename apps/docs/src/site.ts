@@ -11,7 +11,7 @@
 
 /**
  * The name of the product, as every page names it. This package reads no
- * `@tidynotebook/core`, so `tools/product-name.test.mjs` holds this copy to
+ * `@tidynotebook/core`, so `tools/checks/product-name.test.mjs` holds this copy to
  * `productName` of `packages/core/src/product.ts` (record 0187).
  */
 export const productName = 'Tidy Notebook';

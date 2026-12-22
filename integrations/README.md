@@ -6,7 +6,7 @@ and one pair of logo files.
 - Claude Code reads `.claude-plugin/plugin.json` and `.mcp.json`.
 - ChatGPT and Codex read the portable `plugin.json` and `mcp.json`.
 
-Edit the portable files, then run `node tools/connector-package.mjs --write`
+Edit the portable files, then run `node tools/release/connector-package.mjs --write`
 from the repository root. The unit check compares Claude's files with the
 shared metadata. The hosted OpenAI package requests note and task access and
 the refresh scope. It uses OAuth dynamic client registration. The consent
@@ -17,7 +17,7 @@ screen lets the user choose which access to grant.
 Use the full MCP URL from the server operator. From the repository root, run:
 
 ```sh
-node tools/connector-package.mjs --local /tmp/tidy-notebook https://notes.example.com/mcp
+node tools/release/connector-package.mjs --local /tmp/tidy-notebook https://notes.example.com/mcp
 claude --plugin-dir /tmp/tidy-notebook
 ```
 

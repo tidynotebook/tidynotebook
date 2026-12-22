@@ -75,6 +75,29 @@ export function trackedFiles(directory) {
     });
 }
 
+/**
+ * Reads a JSON file of `tools/checks` at a revision, or null if it has none.
+ * Older releases keep these files directly in `tools`.
+ *
+ * @param {string} revision
+ * @param {string} path
+ * @returns {unknown}
+ */
+export function checkDataAt(revision, path) {
+  for (const candidate of [path, path.replace('tools/checks/', 'tools/')]) {
+    const shown = spawnSync('git', ['show', `${revision}:${candidate}`], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 8 * 1024 * 1024,
+      timeout: 25_000,
+    });
+    if (shown.status === 0) return JSON.parse(shown.stdout);
+    if (!/does not exist in|exists on disk, but not in/.test(shown.stderr))
+      throw new Error(`git show ${revision}:${candidate} failed.`);
+  }
+  return null;
+}
+
 /** @param {string} [directory] */
 export async function workspaces(directory = root) {
   const manifests = [];

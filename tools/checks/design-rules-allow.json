@@ -1,0 +1,35 @@
+{
+  "comment": "Accepted exceptions of tools/checks/check-design-rules.mjs. One entry names one file and one rule, and it states why the rule cannot hold there. Do not add an entry to make a new screen pass.",
+  "allow": [
+    {
+      "file": "apps/web/src/diagram/frame-main.ts",
+      "rule": "inner-html",
+      "reason": "The sandboxed diagram frame writes the SVG that the isolated Mermaid renderer produced. The frame runs on a sandboxed origin, so the markup never reaches the application origin. Decision record 0013."
+    },
+    {
+      "file": "apps/web/src/diagram/frame-document.ts",
+      "rule": "inline-style",
+      "reason": "The build writes the one built stylesheet of the application into the sandboxed diagram frame, because the frame has an opaque origin and cannot load a file of the origin. The element holds the output of apps/web/src/tailwind.css and no style of its own. Records 0061 and 0158."
+    },
+    {
+      "file": "packages/ui/src/control-classes.ts",
+      "rule": "stateful-edge",
+      "reason": "The checkbox box and switch track recipes are two of the five controls that decision 0063 reserves the component edge for. A person reads the state of a checkbox from its shape alone, so its edge must meet the 3 to 1 non text minimum that theme.test.ts holds `border` to."
+    },
+    {
+      "file": "apps/web/src/lib/tree-row.ts",
+      "rule": "stateful-edge",
+      "reason": "The drop target of the folder tree is named by decision 0063. While a row is dragged over a folder, the edge is the whole message, so it must meet the 3 to 1 non text minimum."
+    },
+    {
+      "file": "packages/editor/src/widgets.ts",
+      "rule": "inner-html",
+      "reason": "The mathematics widget writes the markup that `renderMath` in @tidynotebook/markdown returned, which strips every element and every attribute outside the KaTeX drawing set first. The editor builds its own DOM, so no React node can carry that markup."
+    },
+    {
+      "file": "apps/web/src/shell/tree.tsx",
+      "rule": "inline-style",
+      "reason": "Tree indentation comes from the current folder depth and the shared indent token. The tree has no fixed depth limit, so a finite set of utility classes cannot state every level."
+    }
+  ]
+}

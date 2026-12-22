@@ -271,7 +271,7 @@ export async function buildWorker(
  * reads is the whole output: the shell document, the chunks, the styles, the
  * fonts, the application manifest, and the diagram frame. The worker is
  * emitted as an asset of the same build, so Vite writes it into the output
- * directory before `tools/precompress-assets.mjs` runs.
+ * directory before `tools/release/precompress-assets.mjs` runs.
  */
 export function precacheWorker(): Plugin {
   let root = '';

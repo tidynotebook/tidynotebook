@@ -3,7 +3,7 @@
  *
  * `@fastify/websocket` upgrades a request that the router, the identity hook
  * and the contract checks have already served. This file is the only one that
- * imports it, and `tools/check-boundaries.mjs` holds that rule. Everything
+ * imports it, and `tools/checks/check-boundaries.mjs` holds that rule. Everything
  * past the upgrade reads a `StreamSocket`, so the gateway knows no library and
  * a unit test drives it with a fake.
  */

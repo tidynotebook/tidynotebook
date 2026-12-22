@@ -43,7 +43,7 @@ import {
  * the one class string below styles it through descendant variants, with every
  * value from the named scale and the central theme. That is the case where a
  * typed adapter may set presentation in TypeScript, and
- * `tools/check-design-rules.mjs` lists this file as design code.
+ * `tools/checks/check-design-rules.mjs` lists this file as design code.
  * `apps/web/src/tailwind.css` registers this file as a source, so
  * the build emits exactly these utilities. The root
  * states no appearance, so the stylesheet paints the Default palette of the

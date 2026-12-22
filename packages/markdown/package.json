@@ -18,7 +18,7 @@
   "scripts": {
     "typecheck": "tsc -b tsconfig.build.json && tsc -p tsconfig.json",
     "build": "tsc -b tsconfig.build.json",
-    "test:unit": "node ../../tools/run-tests.mjs unit ."
+    "test:unit": "node ../../tools/ci/run-tests.mjs unit ."
   },
   "dependencies": {
     "@codemirror/lang-cpp": "6.0.3",

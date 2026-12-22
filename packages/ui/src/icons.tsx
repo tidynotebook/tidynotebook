@@ -830,7 +830,7 @@ export function CheckCircleIcon(props: IconProps): ReactNode {
 }
 
 /**
- * The official notebook mark. tools/generate-icons.mjs checks its paths
+ * The official notebook mark. tools/local/generate-icons.mjs checks its paths
  * against packages/ui/assets/notebook.svg.
  */
 export function AppMarkIcon(props: IconProps): ReactNode {

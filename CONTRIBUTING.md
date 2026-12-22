@@ -34,17 +34,17 @@ CI also checks them against `main`, because hosted servers run `main`.
 
 ```sh
 pnpm --filter @tidynotebook/server... build
-node tools/check-mcp-contract.mjs snapshot > tools/mcp-tool-contract-changes.json
-pnpm exec prettier --write tools/mcp-tool-contract-changes.json
-node tools/check-mcp-contract.mjs
+node tools/checks/check-mcp-contract.mjs snapshot > tools/checks/mcp-tool-contract-changes.json
+pnpm exec prettier --write tools/checks/mcp-tool-contract-changes.json
+node tools/checks/check-mcp-contract.mjs
 ```
 
 ## Open a pull request
 
 Open the PR against `main`. Use a conventional commit title, fill in the PR
-template, and publish a proof artifact with `node tools/proof.mjs`. `Check`
+template, and publish a proof artifact with `node tools/local/proof.mjs`. `Check`
 must pass.
-Write a new check as an oxlint rule or as a `tools/check-*.mjs` script with a
+Write a new check as an oxlint rule or as a `tools/checks/check-*.mjs` script with a
 test.
 
 ## License

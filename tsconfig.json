@@ -5,6 +5,6 @@
     "checkJs": true,
     "types": ["node"]
   },
-  "include": ["docker/*.mjs", "tools/*.mjs", "tools/performance/*.mjs"],
-  "exclude": ["tools/dev.mjs"]
+  "include": ["docker/*.mjs", "tools/*.mjs", "tools/*/*.mjs"],
+  "exclude": ["tools/local/dev.mjs"]
 }

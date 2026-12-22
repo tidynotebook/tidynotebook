@@ -1,0 +1,268 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { isDeepStrictEqual } from 'node:util';
+import { join } from 'node:path';
+import { checkDataAt, readJson, record, root } from '../workspace.mjs';
+
+const snapshot = 'tools/checks/mcp-tool-contract-changes.json';
+const firstRelease = 'v0.34.0';
+const firstSnapshot = `tools/checks/fixtures/mcp-${firstRelease}.json`;
+const stableTag = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+
+/** @param {string[]} args */
+function git(args) {
+  return execFileSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 25_000,
+  });
+}
+
+/** @param {boolean} fetchRelease */
+function latestRelease(fetchRelease) {
+  const tags = fetchRelease
+    ? git([
+        'ls-remote',
+        '--tags',
+        '--refs',
+        '--sort=-version:refname',
+        'origin',
+      ])
+        .split('\n')
+        .map((line) => line.split('\t')[1]?.replace(/^refs\/tags\//, ''))
+    : git(['tag', '--list', '--sort=-version:refname']).split('\n');
+  const tag = tags.find((tag) => tag !== undefined && stableTag.test(tag));
+  assert.ok(tag, 'Fetch the stable release tags before checking MCP tools.');
+  if (fetchRelease && tag !== firstRelease) {
+    const ref = `refs/tags/${tag}`;
+    git(['fetch', '--depth=1', '--no-tags', 'origin', `${ref}:${ref}`]);
+  }
+  return tag;
+}
+
+/** @param {string} revision */
+function recordedContract(revision) {
+  const baseline = checkDataAt(revision, firstSnapshot);
+  assert.ok(baseline, `${revision} has no ${firstSnapshot}.`);
+  return { ...record(baseline), ...record(checkDataAt(revision, snapshot)) };
+}
+
+function currentContract() {
+  // The root type check runs before the server package is built.
+  const output = execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '--eval',
+      `import { createMcpTools } from '@tidynotebook/server';
+    process.stdout.write(JSON.stringify(createMcpTools('https://notes.invalid')));`,
+    ],
+    { cwd: root, encoding: 'utf8', timeout: 25_000 },
+  );
+  /** @type {unknown} */
+  const tools = JSON.parse(output);
+  assert.ok(Array.isArray(tools) && tools.length > 0);
+  return Object.fromEntries(
+    tools.map((tool) => {
+      const { definition, scope, alternativeReadScope } = record(tool);
+      const { name, inputSchema, outputSchema } = record(definition);
+      assert.ok(
+        typeof name === 'string' &&
+          typeof scope === 'string' &&
+          inputSchema &&
+          outputSchema,
+      );
+      return [
+        name,
+        {
+          scope,
+          ...(alternativeReadScope === undefined
+            ? {}
+            : { alternativeReadScope }),
+          inputSchema,
+          outputSchema,
+        },
+      ];
+    }),
+  );
+}
+
+/**
+ * Keep released fields and validation rules. Output schemas can allow extra
+ * properties and turn exclusive alternatives into inclusive alternatives.
+ * @param {unknown} before
+ * @param {unknown} after
+ * @param {'inputSchema' | 'outputSchema'} direction
+ * @param {string} path
+ * @param {string[]} errors
+ */
+function checkSchema(before, after, direction, path, errors) {
+  if (isDeepStrictEqual(before, after)) return;
+  const {
+    properties: oldProperties,
+    items: oldItems,
+    additionalProperties: oldAdditional,
+    ...oldRules
+  } = record(before);
+  const { properties, items, additionalProperties, ...rules } = record(after);
+  const output = direction === 'outputSchema';
+  if (output) {
+    if (
+      oldRules.oneOf !== undefined &&
+      oldRules.anyOf === undefined &&
+      rules.oneOf === undefined
+    ) {
+      oldRules.anyOf = oldRules.oneOf;
+      delete oldRules.oneOf;
+    }
+    for (const keyword of ['anyOf', 'allOf']) {
+      const oldAlternatives = oldRules[keyword];
+      const alternatives = rules[keyword];
+      if (
+        !Array.isArray(oldAlternatives) ||
+        !Array.isArray(alternatives) ||
+        oldAlternatives.length !== alternatives.length
+      )
+        continue;
+      oldAlternatives.forEach((schema, index) => {
+        checkSchema(
+          schema,
+          alternatives[index],
+          direction,
+          `${path}.${keyword}[${index}]`,
+          errors,
+        );
+      });
+      delete oldRules[keyword];
+      delete rules[keyword];
+    }
+  }
+  const allowsExtras =
+    additionalProperties === undefined || additionalProperties === true;
+  if (
+    (!isDeepStrictEqual(oldAdditional, additionalProperties) &&
+      !(output && allowsExtras)) ||
+    !isDeepStrictEqual(oldRules, rules) ||
+    (oldProperties === undefined) !== (properties === undefined) ||
+    (oldItems === undefined) !== (items === undefined) ||
+    !before ||
+    typeof before !== 'object' ||
+    !after ||
+    typeof after !== 'object'
+  ) {
+    errors.push(`${path} changed its schema rules.`);
+    return;
+  }
+
+  const oldFields = record(oldProperties);
+  const fields = record(properties);
+  for (const [key, field] of Object.entries(oldFields)) {
+    const fieldPath = `${path}.${key}`;
+    if (Object.hasOwn(fields, key)) {
+      checkSchema(field, fields[key], direction, fieldPath, errors);
+      continue;
+    }
+    // Directory rules prohibit handling passwords. The publish tool refuses
+    // this released optional input before creating a link.
+    if (
+      fieldPath === 'publish_note.inputSchema.password' &&
+      isDeepStrictEqual(field, {
+        type: 'string',
+        minLength: 15,
+        maxLength: 512,
+      }) &&
+      Array.isArray(oldRules.required) &&
+      !oldRules.required.includes(key)
+    )
+      continue;
+    errors.push(`${fieldPath} was removed.`);
+  }
+  for (const key of Object.keys(fields)) {
+    if (Object.hasOwn(oldFields, key)) continue;
+    if (output && oldAdditional !== true && oldAdditional !== undefined)
+      errors.push(`${path}.${key} is new and the released output rejects it.`);
+    if (!output && oldAdditional !== false)
+      errors.push(`${path}.${key} is new and may restrict released inputs.`);
+  }
+  if (oldItems !== undefined)
+    checkSchema(oldItems, items, direction, `${path}.items`, errors);
+}
+
+/** @param {Record<string, unknown>} released @param {Record<string, unknown>} current */
+export function checkToolContract(released, current) {
+  /** @type {string[]} */
+  const errors = [];
+  for (const [name, oldTool] of Object.entries(released)) {
+    if (!Object.hasOwn(current, name)) {
+      errors.push(`${name} was removed.`);
+      continue;
+    }
+    const oldEntry = record(oldTool);
+    const entry = record(current[name]);
+    if (
+      oldEntry.scope !== entry.scope ||
+      oldEntry.alternativeReadScope !== entry.alternativeReadScope
+    )
+      errors.push(`${name} changed its access scopes.`);
+    for (const direction of /** @type {const} */ ([
+      'inputSchema',
+      'outputSchema',
+    ]))
+      checkSchema(
+        oldEntry[direction],
+        entry[direction],
+        direction,
+        `${name}.${direction}`,
+        errors,
+      );
+  }
+  return errors;
+}
+
+/**
+ * @param {string} base
+ * @param {Record<string, unknown>} before
+ * @param {Record<string, unknown>} after
+ */
+function requireContract(base, before, after) {
+  const errors = checkToolContract(before, after);
+  assert.equal(
+    errors.length,
+    0,
+    `MCP tools must keep the contract from ${base}. Use a new name for a breaking change.\n${errors.join('\n')}`,
+  );
+  process.stdout.write(`MCP tool contracts are compatible with ${base}.\n`);
+}
+
+const [action, base] = process.argv.slice(2);
+if (import.meta.main && action === 'since') {
+  // Hosted servers run main, so a client can know a tool before its release.
+  assert.ok(base, 'Specify the main base commit.');
+  requireContract(base, recordedContract(base), recordedContract('HEAD'));
+} else if (import.meta.main) {
+  const contract = currentContract();
+  const baseline = await readJson(join(root, firstSnapshot));
+  if (action === 'snapshot') {
+    const changes = Object.fromEntries(
+      Object.entries(contract).filter(
+        ([name, tool]) => !isDeepStrictEqual(baseline[name], tool),
+      ),
+    );
+    process.stdout.write(`${JSON.stringify(changes, null, 2)}\n`);
+  } else {
+    const tag = latestRelease(process.argv.includes('--fetch-release'));
+    requireContract(
+      tag,
+      tag === firstRelease ? baseline : recordedContract(tag),
+      contract,
+    );
+    const changes = await readJson(join(root, snapshot)).catch((error) => {
+      if (record(error).code === 'ENOENT') return {};
+      throw error;
+    });
+    assert.ok(
+      isDeepStrictEqual({ ...baseline, ...changes }, contract),
+      `Regenerate ${snapshot} with node tools/checks/check-mcp-contract.mjs snapshot.`,
+    );
+  }
+}

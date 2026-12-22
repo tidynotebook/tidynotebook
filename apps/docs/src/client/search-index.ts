@@ -3,7 +3,7 @@
  *
  * Pagefind writes its script beside the pages, under `pagefind/` of the base
  * path, at the end of the build. It is not a module of this source, so its
- * address is computed here, the one module that `tools/check-boundaries.mjs`
+ * address is computed here, the one module that `tools/checks/check-boundaries.mjs`
  * lets compute an import, and the script loads only when a person searches.
  *
  * The build stores the full address of each page in the index. Pagefind would

@@ -1,8 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "types": []
-  },
-  "include": ["fixture.ts"],
-  "references": [{ "path": "../../packages/core/tsconfig.build.json" }]
-}

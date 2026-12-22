@@ -36,16 +36,16 @@ jobs:
       - id: scope
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node tools/ci-scope.mjs
+        run: node tools/ci/ci-scope.mjs
       # These checks need the history and no install, so Static does not wait
       # for the comparison commit.
       - name: Check protected history
         env:
           COMPARISON_BASE: ${{ steps.scope.outputs.comparison }}
         run: |
-          node tools/check-migration-history.mjs "$COMPARISON_BASE"
-          node tools/check-operation-ids.mjs "$COMPARISON_BASE"
-          node tools/check-mcp-contract.mjs since "$COMPARISON_BASE"
+          node tools/checks/check-migration-history.mjs "$COMPARISON_BASE"
+          node tools/checks/check-operation-ids.mjs "$COMPARISON_BASE"
+          node tools/checks/check-mcp-contract.mjs since "$COMPARISON_BASE"
 
   static:
     name: Static
@@ -84,7 +84,7 @@ jobs:
             exit "$status"
           fi
       - name: Check MCP tool compatibility
-        run: node tools/check-mcp-contract.mjs --fetch-release
+        run: node tools/checks/check-mcp-contract.mjs --fetch-release
 
   build:
     name: Build
@@ -119,7 +119,7 @@ jobs:
       - name: Run unit shard
         env:
           SHARD: ${{ matrix.shard }}
-        run: node tools/run-tests.mjs unit --shard="$SHARD/3"
+        run: node tools/ci/run-tests.mjs unit --shard="$SHARD/3"
 
   workflows:
     name: Workflow lint
@@ -158,4 +158,4 @@ jobs:
       - name: Require every selected job
         env:
           RESULTS: ${{ toJSON(needs) }}
-        run: node tools/ci-check.mjs
+        run: node tools/ci/ci-check.mjs
