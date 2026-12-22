@@ -1416,25 +1416,13 @@
       "rule": "complexity",
       "file": "tools/checks/check-design-rules.mjs",
       "match": "function",
-      "size": 62
-    },
-    {
-      "rule": "complexity",
-      "file": "tools/checks/check-design-rules.mjs",
-      "match": "function `spacingNode`",
-      "size": 30
-    },
-    {
-      "rule": "max-lines",
-      "file": "tools/checks/check-design-rules.mjs",
-      "match": "File",
-      "size": 1057
+      "size": 60
     },
     {
       "rule": "max-lines-per-function",
       "file": "tools/checks/check-design-rules.mjs",
       "match": "function `scanFile`",
-      "size": 188
+      "size": 180
     },
     {
       "rule": "complexity",
@@ -1449,12 +1437,6 @@
       "size": 27
     },
     {
-      "rule": "max-lines-per-function",
-      "file": "tools/performance/catch-up.ts",
-      "match": "async function `run`",
-      "size": 265
-    },
-    {
       "rule": "complexity",
       "file": "tools/local/proof.mjs",
       "match": "function `missingEvidence`",
@@ -1465,6 +1447,12 @@
       "file": "tools/local/proof.mjs",
       "match": "function `readProof`",
       "size": 32
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "tools/performance/catch-up.ts",
+      "match": "async function `run`",
+      "size": 265
     },
     {
       "rule": "max-lines-per-function",

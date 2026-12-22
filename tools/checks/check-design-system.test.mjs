@@ -217,7 +217,7 @@ await test('two actions in a row form one action group', () => {
   );
 });
 await test('a spacing token off the grid states its reason', async () => {
-  const { spacingStandardCss } = await import('./check-design-rules.mjs');
+  const { spacingStandardCss } = await import('./design-spacing.mjs');
   /** @type {string[]} */
   const found = [];
   spacingStandardCss(

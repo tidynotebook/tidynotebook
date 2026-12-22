@@ -18,10 +18,10 @@ import {
   fileRules,
   iconSizes,
   jsxTextRule,
+  main,
   motionModule,
   scanDocument,
   scanSource,
-  stylesheet,
   textRules,
   actionIconModule,
   binGlyphOwners,
@@ -29,6 +29,7 @@ import {
   deleteLabelModule,
   trashLabelModule,
 } from './check-design-rules.mjs';
+import { repositoryTree, stylesheet } from './design-tree.mjs';
 import { readFile } from 'node:fs/promises';
 import { root } from '../workspace.mjs';
 
@@ -931,6 +932,8 @@ await test('the normalised repository root runs the icon generation check', asyn
     for (const path of [
       'tools/checks/check-design-rules.mjs',
       'tools/checks/check-docs.mjs',
+      'tools/checks/design-spacing.mjs',
+      'tools/checks/design-tree.mjs',
       'tools/local/generate-icons.mjs',
       '.prettierrc.json',
       'apps/server/src/auth/email-logo.ts',
@@ -1338,4 +1341,56 @@ await test('controls opt in to short shared tooltips', () => {
     'document.title = label',
   ])
     assert.ok(scanSource(file, source).every(({ rule }) => rule !== 'tooltip'));
+});
+
+await test('another repository names its trees, its stylesheets and its rules', async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'tidynotebook-design-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  /** @type {Record<string, string>} */
+  const files = {
+    [stylesheet]: `${fixtureStylesheet}.x { color: #123456; }`,
+    'base/theme.css': '@theme inline { --color-surface-far: red; }',
+    'apps/page/src/page.tsx':
+      'export const page = <a title="More" className="bg-surface-far p-4 pt-page">More</a>;',
+  };
+  for (const [name, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(directory, name)), { recursive: true });
+    writeFileSync(join(directory, name), content);
+  }
+  const errors = t.mock.method(process.stderr, 'write', () => true);
+  /** @param {Partial<import('./design-tree.mjs').DesignTree>} tree */
+  const run = async (tree) => {
+    errors.mock.resetCalls();
+    const status = await main(directory, false, {
+      ...repositoryTree,
+      directories: ['apps/page/src', 'packages/ui/src'],
+      files: [],
+      features: [],
+      components: ['apps/page/src/'],
+      tooltips: ['apps/page/'],
+      themes: ['base/theme.css'],
+      spacing: { 'apps/page/src/': ['pt-page'] },
+      ...tree,
+    });
+    const output = errors.mock.calls.map((call) => call.arguments[0]).join('');
+    return { status, output };
+  };
+
+  const all = await run({});
+  assert.equal(all.status, 1);
+  assert.match(all.output, /page\.tsx:1: tooltip/);
+  assert.doesNotMatch(all.output, /colour-token|spacing-scale|colour-literal/);
+
+  const rules = ['colour-token', 'colour-literal', 'spacing-scale'];
+  assert.equal((await run({ rules })).status, 0);
+  assert.match(
+    (await run({ rules, colourless: [stylesheet] })).output,
+    /theme\.css:\d+: colour-literal: Colour value #123456/,
+  );
+  assert.match((await run({ rules, themes: [] })).output, /colour-token/);
+  assert.match((await run({ rules, spacing: {} })).output, /pt-page/);
+  assert.match(
+    (await run({ rules, themes: ['absent.css'] })).output,
+    /absent\.css is missing/,
+  );
 });
