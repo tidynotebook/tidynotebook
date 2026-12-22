@@ -9,8 +9,8 @@
  * value lives here on its own and neither side repeats it.
  *
  * The server holds the matching value in `apps/server/src/request-log.ts`.
- * Decision 0046 states that the token of a link is a path segment and that
- * `/published/` is the whole reader boundary.
+ * The token of a link is a path segment, and `/published/` is the whole reader
+ * boundary.
  */
 
 /** The one path under which a reader opens a published link. */

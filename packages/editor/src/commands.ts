@@ -102,8 +102,8 @@ export type EditorNavigation = {
  * The user event of a toggle of a task box.
  *
  * A toggle is a whole action, not a keystroke, so the screen saves it at once
- * and another device reads it before the person reaches that device (record
- * 0134). It is an `input` event, so it is still an edit of a person.
+ * and another device reads it before the person reaches that device. It is an
+ * `input` event, so it is still an edit of a person.
  */
 export const taskToggleEvent = 'input.toggle.task';
 

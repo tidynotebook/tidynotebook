@@ -41,8 +41,8 @@ import { useSidePanel } from './use-side-panel.ts';
 /**
  * The list of shortcuts comes from the editor package, which loads the
  * editor engine, so the dialog loads when it opens and the first screen reads
- * no editor code (record 0177). A dialog that does not arrive is stated in
- * place, and the screen stays.
+ * no editor code. A dialog that does not arrive is stated in place, and the
+ * screen stays.
  */
 const loadCommandPalette = createModuleLoad(
   async () => (await import('./command-palette.tsx')).CommandPalette,

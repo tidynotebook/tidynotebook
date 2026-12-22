@@ -160,9 +160,9 @@ function missingArchiveJobs(): ArchiveJobs {
 /**
  * The store of a published link, both of its sides and its one write.
  *
- * The reader side is the read-only port of decision 0031, the owner side needs
- * a verified actor, and the unlock is the one write of the boundary. One value
- * carries the three, so a composition cannot supply one without the others.
+ * The reader side is a read-only port, the owner side needs a verified actor,
+ * and the unlock is the one write of the boundary. One value carries the three,
+ * so a composition cannot supply one without the others.
  */
 export type PublicationStores = Pick<
   WorkspaceStoreHandle,
@@ -181,12 +181,12 @@ export type PublicationDependencies = {
   readonly footer?: () => Promise<PublicFooterOptions>;
   /**
    * The script of a published page and the diagram frame document of the
-   * build (records 0158 and 0174). A composition that leaves it out serves
-   * every diagram as its source and every code block with no copy action.
+   * build. A composition that leaves it out serves every diagram as its source
+   * and every code block with no copy action.
    */
   readonly pageScript?: () => PublishedPageAssets | null;
   /**
-   * The link preview of the installation (design 028). A composition that
+   * The link preview of the installation. A composition that
    * leaves it out writes no preview tags.
    */
   readonly linkPreview?: string | null;
@@ -201,9 +201,9 @@ export type HandlerDependencies = {
   /** The account, workspace and installation store of the deployment. */
   readonly store?: WorkspaceAdminStore & InstallationStore;
   /**
-   * The decider of the mail transport and of the legal documents (record
-   * 0148). A test that checks the service operations leaves it out, and the
-   * installation then has neither.
+   * The decider of the mail transport and of the legal documents. A test that
+   * checks the service operations leaves it out, and the installation then has
+   * neither.
    */
   readonly settings?: InstallationSettings;
   /**
@@ -221,9 +221,9 @@ export type HandlerDependencies = {
   /** The attachment store of the deployment. */
   readonly attachments?: AttachmentStore;
   /**
-   * The archive jobs of the installation (record 0170). A test that checks
-   * the service operations leaves it out, and an import or an export then
-   * answers a server error.
+   * The archive jobs of the installation. A test that checks the service
+   * operations leaves it out, and an import or an export then answers a server
+   * error.
    */
   readonly archiveJobs?: ArchiveJobs;
   /**
@@ -242,27 +242,26 @@ export type HandlerDependencies = {
    */
   readonly publications?: PublicationDependencies;
   /**
-   * The subprotocols of the notice stream that this process opens now
-   * (record 0129). A server without a notice gateway offers none.
+   * The subprotocols of the notice stream that this process opens now. A server
+   * without a notice gateway offers none.
    */
   readonly noticeProtocols?: () => readonly string[];
   /**
-   * The legal documents that this server serves (record 0140). A test that
-   * checks the service operations leaves it out, and each page answers not
-   * found.
+   * The legal documents that this server serves. A test that checks the service
+   * operations leaves it out, and each page answers not found.
    */
   readonly legal?: LegalDependencies;
   /**
-   * The store of the operator API (record 0190). A test that checks the
-   * service operations leaves it out, and an operator operation that passes
-   * the token then answers a server error.
+   * The store of the operator API. A test that checks the service operations
+   * leaves it out, and an operator operation that passes the token then answers
+   * a server error.
    */
   readonly operator?: OperatorStore;
   readonly hostedPlans?: HostedPlanStore;
   /**
-   * The meter of the limits of each month (record 0193). A test that checks
-   * the service operations leaves it out, and every month then reads zero
-   * and closes nothing.
+   * The meter of the limits of each month. A test that checks the service
+   * operations leaves it out, and every month then reads zero and closes
+   * nothing.
    */
   readonly usage?: UsageMeter;
   readonly channelProviders?: ChannelProviders;
@@ -320,8 +319,8 @@ export function createHandlers(
     config.mcpOrigin !== null,
     config.hostedPlanDisplay ? dependencies.hostedPlans : undefined,
   );
-  // A report keeps the address of its link sealed with a key of this server
-  // (record 0123). The address names the published origin when there is one.
+  // A report keeps the address of its link sealed with a key of this server.
+  // The address names the published origin when there is one.
   const seal = createAddressSeal(config.authSecret);
   const readerOrigin = publishedOrigin(config.servedOrigins) ?? config.origin;
   const attempts = dependencies.attempts ?? new AttemptCounters();

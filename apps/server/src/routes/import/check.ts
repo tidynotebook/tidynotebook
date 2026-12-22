@@ -176,7 +176,7 @@ export async function archiveDigest(
 }
 
 /**
- * Checks every entry of an archive before the first commit (record 0170).
+ * Checks every entry of an archive before the first commit.
  *
  * A refusal here leaves the workspace as it was. Each note is read and parsed
  * once under the limits of the grammar, as the commit parses it, and each
@@ -198,7 +198,7 @@ export async function checkArchive(
       ? manifestEntries(await readArchiveEntry(source, manifest))
       : new Set<string>();
   // A note and a picture come in. The settings of a tool and every other
-  // kind of file stay out, and the answer names them (record 0172).
+  // kind of file stay out, and the answer names them.
   for (const entry of entries) {
     if (reserved.has(entry.path)) continue;
     const role = entryRole(entry.path);

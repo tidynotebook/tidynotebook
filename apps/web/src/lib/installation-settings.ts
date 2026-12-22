@@ -1,6 +1,6 @@
 /**
  * The words and the rules of the mail and the legal documents sections of
- * the accounts page (record 0148).
+ * the accounts page.
  *
  * The server decides what applies, and this module decides only what a
  * person reads and what a form starts with. A group that the server

@@ -12,7 +12,7 @@
  */
 
 /**
- * The text work of one save of a note (record 0081).
+ * The text work of one save of a note.
  *
  * A save carries work, not text. The workspace applies the update to the
  * document of the note and derives the accepted text from the result, so two
@@ -119,7 +119,7 @@ export type StoredRevisionInput = Omit<RevisionInput, 'content'> & {
  *
  * `merged` is true when the save joined work that the device had not seen.
  * Every device reads that mark in History, and the device that saved keeps
- * its own checkpoint for Review (record 0087).
+ * its own checkpoint for Review.
  */
 export type DocumentWrite = {
   readonly fileId: string;
@@ -179,7 +179,7 @@ export type AcceptedRevision = {
   /**
    * True when this save joined work that the device had not seen. History
    * marks the revision on every device, and the device that saved keeps its
-   * checkpoint for Review (record 0087).
+   * checkpoint for Review.
    */
   readonly merged: boolean;
 };
@@ -226,7 +226,7 @@ export type AcceptedChangeset = {
  *
  * Storage writes the revisions, the documents, the indexes, the cursor and
  * the receipt of this value in one savepoint, so an accepted text and the
- * document it came from can never disagree (record 0081).
+ * document it came from can never disagree.
  */
 export type AcceptedInput = Omit<ChangesetInput, 'revisions'> & {
   readonly revisions: readonly StoredRevisionInput[];
@@ -272,7 +272,7 @@ export type HeldSaves = {
  *
  * `unseen_work` means that a deletion would hide text work that the device
  * has not seen. An edit wins over Trash in either arrival order, so the
- * deletion is refused and the device reads the text first (record 0083).
+ * deletion is refused and the device reads the text first.
  *
  * `document_malformed`, `document_dependency_missing`, `document_unsupported`
  * and `document_too_large` are the refusals of one update: bytes that are not
@@ -282,14 +282,13 @@ export type HeldSaves = {
  *
  * `published_link_unavailable` is the one refusal of the reader path of a
  * published link. A link that never existed, a revoked link, an expired link
- * and a wrong password all take it, as decision 0030 requires, so the answer
- * states nothing about the link. `publications/errors.ts` holds the one value
- * that carries this code.
+ * and a wrong password all take it, so the answer states nothing about the
+ * link. `publications/errors.ts` holds the one value that carries this code.
  *
  * `note_too_large`, `note_too_deep`, `note_too_many_marks` and
  * `note_too_many_cells` mean that the Markdown of a note is above a fixed
- * limit of the Markdown package (record 0182), so the note cannot be read as
- * Markdown. Storage reports them when it indexes an accepted revision.
+ * limit of the Markdown package, so the note cannot be read as Markdown.
+ * Storage reports them when it indexes an accepted revision.
  *
  * `too_many_files` means that one changeset would rewrite more files than
  * `maxFilesPerChangeset` allows. It is its own code and not `invalid_graph`,
@@ -297,37 +296,34 @@ export type HeldSaves = {
  * problem is how many of them there are. A folder rename is the operation
  * that reaches the limit, and the person can act on it by moving fewer notes
  * at a time. A purge takes the same limit, because one purge is one commit of
- * the sync feed (record 0127).
+ * the sync feed.
  *
  * `last_administrator` refuses a change that leaves the installation with no
- * enabled administrator (record 0110). `invitation_invalid` is the one
- * refusal of an invitation: an expired, a used, a revoked and an unknown
- * token all take it, so the answer states nothing about the invitation.
- * `account_exists` refuses an invitation to an address that already signs
- * in. `open_registration_unavailable` refuses the open policy while the
- * installation lacks a part that record 0114 names. `password_breached`
- * refuses a new password that the breach service lists (record 0116).
- * `registration_closed` refuses an open sign-up while the policy is not
- * open, and `verification_invalid` is the one refusal of a verification link
- * (record 0114). `proof_invalid` refuses a sign-up whose proof of work does
- * not count (record 0115), and `human_check_failed` refuses a sign-up whose
- * Turnstile token does not pass (record 0261). `sign_ups_paused` refuses a
- * sign-up while the daily budget of sign-up messages of a hosted
- * installation is used, before any identity user exists, so no account waits
- * for a message that cannot leave. `consent_required` refuses a sign-up or a consent
- * that does not name the current versions of the legal documents (record
- * 0120).
+ * enabled administrator. `invitation_invalid` is the one refusal of an invitation:
+ * an expired, a used, a revoked and an unknown token all take it, so the answer
+ * states nothing about the invitation. `account_exists` refuses an invitation to an
+ * address that already signs in. `open_registration_unavailable` refuses the open
+ * policy while the installation lacks a part that the policy needs.
+ * `password_breached` refuses a new password that the breach service lists.
+ * `registration_closed` refuses an open sign-up while the policy is not open, and
+ * `verification_invalid` is the one refusal of a verification link. `proof_invalid`
+ * refuses a sign-up whose proof of work does not count, and `human_check_failed`
+ * refuses a sign-up whose Turnstile token does not pass. `sign_ups_paused` refuses a
+ * sign-up while the daily budget of sign-up messages of a hosted installation is
+ * used, before any identity user exists, so no account waits for a message that
+ * cannot leave. `consent_required` refuses a sign-up or a consent that does not name
+ * the current versions of the legal documents.
  *
- * `account_locked` refuses an operation of a locked account that the list of
- * record 0201 does not name, and a write to a workspace whose owner is locked.
- * `controls_changed` refuses a write of the controls of an account whose
- * revision is not the one that the writer read (record 0189).
+ * `account_locked` refuses an operation of a locked account that is not on its
+ * list, and a write to a workspace whose owner is locked. `controls_changed`
+ * refuses a write of the controls of an account whose revision is not the one
+ * that the writer read.
  */
 /**
- * The domain codes of a note over a limit of the Markdown grammar (record
- * 0182), each the cause of its own message. This is the one list: the server
- * maps each limit to one of them, the problem of a refused note names one in
- * `noteRefusal`, and a device keeps it with a parked save.
+ * The domain codes of a note over a limit of the Markdown grammar, each the
+ * cause of its own message. This is the one list: the server maps each limit to
+ * one of them, the problem of a refused note names one in `noteRefusal`, and a
+ * device keeps it with a parked save.
  */
 export const noteRefusals = [
   'note_too_large',

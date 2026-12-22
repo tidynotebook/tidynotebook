@@ -52,15 +52,14 @@ export function createSyncHandlers(
 ): HandlerMap {
   return {
     // The versions are a fact of the build, not of an account, so the answer
-    // reads no session and no store. The client reads it before a push or a pull
-    // (record 0086).
+    // reads no session and no store. The client reads it before a push or a
+    // pull.
     getSyncProtocol: (): Promise<HandlerResult> =>
       Promise.resolve({
         status: 200,
         mediaType: jsonMediaType,
         // A subprotocol is offered only while this process can admit a
-        // stream, so a client with none reads the feed on its own schedule
-        // (records 0129, 0131).
+        // stream, so a client with none reads the feed on its own schedule.
         body: {
           versions: [...supportedSyncVersions],
           snapshotRevisionBatches: true,
@@ -187,7 +186,7 @@ export function createSyncHandlers(
         mediaType: jsonMediaType,
         body: {
           // Every record of the feed states its own form, so the reader never
-          // fetches a revision to learn what changed (record 0081).
+          // fetches a revision to learn what changed.
           changes: page.changes.map((change) => {
             if (change.kind === 'membership')
               return {

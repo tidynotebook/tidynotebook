@@ -787,7 +787,7 @@ await test('rejects a mixed type and value import declared only by @types', () =
   );
 });
 
-/** A document package with the bridge entry, as record 0082 states it. */
+/** A document package with the bridge entry. */
 const documentPackage = {
   'packages/note-document/package.json': JSON.stringify({
     ...JSON.parse(manifest('note-document', { yjs: '13.6.32' })),
@@ -831,7 +831,7 @@ await test('rejects the bridge outside the editor', () => {
           "export { text } from '@tidynotebook/note-document/editor-bridge';\n",
       }),
     ),
-    'Only packages/editor reads the private editor bridge (record 0082).',
+    'Only packages/editor reads the private editor bridge.',
   );
 });
 
@@ -865,7 +865,7 @@ await test('rejects a run time Yjs import outside the document package', () => {
           "import * as Y from 'yjs';\nexport const doc = new Y.Doc();\n",
       }),
     ),
-    'Only packages/note-document imports yjs at run time (record 0082).',
+    'Only packages/note-document imports yjs at run time.',
   );
 });
 
@@ -880,7 +880,7 @@ await test('rejects the CodeMirror binding outside the editor', () => {
           "export { yCollab } from 'y-codemirror.next';\n",
       }),
     ),
-    'Only packages/editor imports y-codemirror.next (record 0082).',
+    'Only packages/editor imports y-codemirror.next.',
   );
 });
 

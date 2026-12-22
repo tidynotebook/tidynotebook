@@ -1,12 +1,12 @@
 /**
  * The files of the site that an agent and a search engine read.
  *
- * Record 0153 gives the site three of them, all from the same guide as the
- * pages: `llms.txt`, the index of the `llms.txt` proposal with a link and one
- * sentence for each page in the order of the contents, `llms-full.txt`, every
- * page in that order in one file, and `sitemap.xml`. Each page also has a
- * Markdown copy at its address with `.md` added, whose links name the other
- * copies, so an agent moves from copy to copy.
+ * The site has three of them, all from the same guide as the pages: `llms.txt`,
+ * the index of the `llms.txt` proposal with a link and one sentence for each
+ * page in the order of the contents, `llms-full.txt`, every page in that order
+ * in one file, and `sitemap.xml`. Each page also has a Markdown copy at its
+ * address with `.md` added, whose links name the other copies, so an agent
+ * moves from copy to copy.
  */
 import { mapRelativeReferences } from '@tidynotebook/markdown';
 import {

@@ -3,7 +3,7 @@
     {
       'operationId': 'continueOAuthAuthorization',
       'summary': 'Process the OAuth request.',
-      'description': 'The opt-in OAuth provider serves this operation under record 0226. The route answers not found when MCP is off. OAuth errors keep their protocol format.',
+      'description': 'The opt-in OAuth provider serves this operation. The route answers not found when MCP is off. OAuth errors keep their protocol format.',
       'tags': ['auth'],
       'security': [],
       'x-notesapp-protocol': 'better-auth',

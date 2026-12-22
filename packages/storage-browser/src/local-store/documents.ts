@@ -1,5 +1,5 @@
 /**
- * The document of each note on this device (records 0081, 0085).
+ * The document of each note on this device.
  *
  * A save carries work, not text. This module holds the one place where the
  * text of a working copy becomes that work: the device folds its text into
@@ -13,11 +13,11 @@
  * work.
  *
  * The open editor appends the update of each frame to `documentUpdates` with
- * no decode (record 0175). `readDocumentRow` returns the row with the updates
- * of its generation folded in, and `writeDocumentRow` folds them into the row
- * that it writes and removes them, so every reader and every writer sees the
- * work of every key. A transaction that reads or writes a document therefore
- * covers `documentUpdates` as well.
+ * no decode. `readDocumentRow` returns the row with the updates of its
+ * generation folded in, and `writeDocumentRow` folds them into the row that it
+ * writes and removes them, so every reader and every writer sees the work of
+ * every key. A transaction that reads or writes a document therefore covers
+ * `documentUpdates` as well.
  */
 import {
   advanceCoverage,
@@ -107,9 +107,9 @@ function mergedUpdate(
  * order of the rows is not the order of the writes, and a later pass takes
  * an update whose dependency an earlier pass applied. An update that never
  * applies is left out: it cannot become text, and a fold that refused the
- * whole row made the note unreadable and stopped the sync (record 0181). The
- * editor that wrote it holds the work and writes its whole document, and its
- * draft states no vector meanwhile, so the draft text is the recovery copy.
+ * whole row made the note unreadable and stopped the sync. The editor that
+ * wrote it holds the work and writes its whole document, and its draft states
+ * no vector meanwhile, so the draft text is the recovery copy.
  */
 function foldUpdates(
   bytes: Uint8Array,
@@ -156,9 +156,8 @@ export function readStoredDocumentRow(
  * `null` when the device holds neither.
  *
  * A note that this device started and whose first write is still pending
- * reads as an empty document with those updates (record 0175). An update
- * that the document cannot take is left out, so the read never fails on it
- * (record 0181).
+ * reads as an empty document with those updates. An update that the document
+ * cannot take is left out, so the read never fails on it.
  */
 export async function readDocumentRow(
   tables: Tables,
@@ -234,10 +233,10 @@ export async function notesWithUnversionedWork(
  * An update of the generation of the row joins it, so no key of an open
  * editor is lost when the row is written: a snapshot, a feed page, a
  * checkpoint and a merge all keep the work that waits. An update of another
- * generation cannot join and goes (record 0084), and so does an update that
- * the document cannot take (record 0181). Every update of the note is
- * removed, so the next read decodes nothing twice. The row then remembers that
- * it holds work of this device, unless the write belongs to a version.
+ * generation cannot join and goes, and so does an update that the document
+ * cannot take. Every update of the note is removed, so the next read decodes
+ * nothing twice. The row then remembers that it holds work of this device,
+ * unless the write belongs to a version.
  */
 export async function writeDocumentRow(
   tables: Tables,
@@ -373,11 +372,11 @@ function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {
 /**
  * Refuses work on an existing note whose document this device does not hold.
  *
- * Record 0084: no device starts an existing note from Markdown. A document
- * that this device started would hold characters that the server never saw,
- * and joining it with the document of the server holds the text twice. The
- * refusal writes nothing, so the text stays in the working copy until the
- * document arrives with a snapshot or a server read.
+ * No device starts an existing note from Markdown. A document that this device
+ * started would hold characters that the server never saw, and joining it with
+ * the document of the server holds the text twice. The refusal writes nothing,
+ * so the text stays in the working copy until the document arrives with a
+ * snapshot or a server read.
  */
 function refuseWithoutDocument(): never {
   throw new LocalStorageError(
@@ -393,12 +392,12 @@ export function generationOf(row: DocumentRow | null): number {
 
 /**
  * Refuses work of an open editor that builds on another generation than the
- * stored document (record 0181).
+ * stored document.
  *
- * The identities of one generation say nothing about another (record 0084),
- * so the work would name items that the stored document lacks, or hold the
- * text twice. Nothing is written, and the editor keeps the work: its draft
- * holds the text, and the next open of the note takes it.
+ * The identities of one generation say nothing about another, so the work would
+ * name items that the stored document lacks, or hold the text twice. Nothing is
+ * written, and the editor keeps the work: its draft holds the text, and the
+ * next open of the note takes it.
  */
 export function refuseOtherGeneration(
   row: DocumentRow | null,
@@ -469,7 +468,7 @@ export async function foldTextIntoDocument(
  * The save of one document row: the work since the state the server has.
  *
  * The update follows the state that this device last applied from the
- * server, so it carries every change of this device since then (record 0085).
+ * server, so it carries every change of this device since then.
  */
 function saveOfDocument(row: DocumentRow): DocumentSave {
   return {
@@ -565,7 +564,7 @@ export async function holdsUnsentWork(
 }
 
 /**
- * Reads the text that a checkpoint of an open note freezes (record 0133).
+ * Reads the text that a checkpoint of an open note freezes.
  *
  * The open editor wrote every change into the document already, so the text
  * of the version is the text of the document. A note with no document yet
@@ -585,10 +584,10 @@ export async function frozenText(
  * No text becomes work here. The text of an open editor can lag its
  * document, because remote work reaches the store before the editor joins
  * it, and a diff of that text would write a revert or a second copy of the
- * remote work as work of this device (record 0133). `text` is the text that
- * the caller read with `frozenText`. When the document no longer holds it,
- * the answer is `null` and the caller reads the text again. `epoch` is the
- * generation of the document of the editor.
+ * remote work as work of this device. `text` is the text that the caller read
+ * with `frozenText`. When the document no longer holds it, the answer is `null`
+ * and the caller reads the text again. `epoch` is the generation of the
+ * document of the editor.
  */
 export async function freezeDocument(
   tables: Tables,
@@ -603,14 +602,14 @@ export async function freezeDocument(
   const current = await readDocumentRow(tables, key);
   // The editor wrote its work into its own generation. A document of another
   // generation holds none of it, so a version of it would claim the text of
-  // that generation as the work of this editor (record 0181).
+  // that generation as the work of this editor.
   refuseOtherGeneration(current, epoch);
   // A new note that holds no document yet starts an empty one, as the first
   // write of its editor does. A note that the server holds is refused.
   const row = current ?? { ...documentOrStart(null, '', noteExists), ...key };
   if (readDocumentText(row.bytes) !== text) return null;
   // The checkpoint writes the row it froze, which folds the pending updates
-  // of the open editor into the stored document (record 0175).
+  // of the open editor into the stored document.
   return { row, save: saveOfDocument(row) };
 }
 
@@ -619,8 +618,7 @@ export async function freezeDocument(
  *
  * A deletion states the complete state that this device had seen and no text
  * work at all. The workspace refuses it when that state does not cover the
- * text the note holds, so a deletion never hides an edit from another device
- * (record 0083).
+ * text the note holds, so a deletion never hides an edit from another device.
  */
 export async function deletionSave(
   tables: Tables,
@@ -650,8 +648,8 @@ export type ServerDocumentWork =
  * Applies accepted server work to the document of one note.
  *
  * The device advances the state it believes the server has only with work
- * that it applied, so a receipt alone never moves it (record 0085). The text
- * that this returns is what the note now reads.
+ * that it applied, so a receipt alone never moves it. The text that this
+ * returns is what the note now reads.
  */
 export async function applyServerWork(
   tables: Tables,
@@ -690,10 +688,10 @@ export async function applyServerWork(
     );
   // Only the accepted work moves the state this device believes the server
   // has, and only over the ranges that continue what it already applied. The
-  // unsent work of this device stays unsent (record 0085). The state vector
-  // of an update names only writers whose work it holds from clock zero, so
-  // it cannot measure work that continues earlier work.
-  // The row keeps the acknowledged work of the same generation.
+  // unsent work of this device stays unsent. The state vector of an update
+  // names only writers whose work it holds from clock zero, so it cannot
+  // measure work that continues earlier work. The row keeps the acknowledged
+  // work of the same generation.
   const row = keepAcknowledged(
     {
       ...key,

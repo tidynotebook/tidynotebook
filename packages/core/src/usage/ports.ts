@@ -1,5 +1,5 @@
 /**
- * The store of the monthly counts (record 0193).
+ * The store of the monthly counts.
  *
  * `packages/storage-server` implements it over the one monthly table, which
  * holds one row for each account and one for the installation in each month.

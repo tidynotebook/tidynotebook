@@ -8,7 +8,7 @@ paths/api_sync_notices.yaml:
   operation-2xx-response:
     - '#/get/responses'
 
-# OAuth errors use RFC 6749 (record 0226).
+# OAuth errors use RFC 6749.
 paths/api_auth_oauth2_register.yaml:
   operation-4xx-problem-details-rfc7807:
     - '#/post/responses/400'
@@ -18,7 +18,7 @@ paths/api_auth_oauth2_register.yaml:
     - '#/post/responses/415'
     - '#/post/responses/429'
 
-# OAuth errors use RFC 6749 (record 0226).
+# OAuth errors use RFC 6749.
 paths/api_auth_oauth2_token.yaml:
   operation-4xx-problem-details-rfc7807:
     - '#/post/responses/400'
@@ -28,7 +28,7 @@ paths/api_auth_oauth2_token.yaml:
     - '#/post/responses/415'
     - '#/post/responses/429'
 
-# OAuth errors use RFC 6749 (record 0226).
+# OAuth errors use RFC 6749.
 paths/api_auth_oauth2_consent.yaml:
   operation-4xx-problem-details-rfc7807:
     - '#/post/responses/400'
@@ -38,7 +38,7 @@ paths/api_auth_oauth2_consent.yaml:
     - '#/post/responses/415'
     - '#/post/responses/429'
 
-# OAuth errors use RFC 6749 (record 0226).
+# OAuth errors use RFC 6749.
 paths/api_auth_oauth2_continue.yaml:
   operation-4xx-problem-details-rfc7807:
     - '#/post/responses/400'
@@ -48,7 +48,7 @@ paths/api_auth_oauth2_continue.yaml:
     - '#/post/responses/415'
     - '#/post/responses/429'
 
-# OAuth errors use RFC 6749 (record 0226).
+# OAuth errors use RFC 6749.
 paths/api_auth_oauth2_revoke.yaml:
   operation-4xx-problem-details-rfc7807:
     - '#/post/responses/400'
@@ -58,7 +58,7 @@ paths/api_auth_oauth2_revoke.yaml:
     - '#/post/responses/415'
     - '#/post/responses/429'
 
-# OAuth errors use RFC 6749 (record 0226).
+# OAuth errors use RFC 6749.
 paths/api_auth_oauth2_public-client.yaml:
   operation-4xx-problem-details-rfc7807:
     - '#/get/responses/400'
@@ -69,7 +69,7 @@ paths/api_auth_oauth2_public-client.yaml:
     - '#/get/responses/415'
     - '#/get/responses/429'
 
-# MCP protocol errors and OAuth challenges use JSON (record 0225).
+# MCP protocol errors and OAuth challenges use JSON.
 paths/mcp.yaml:
   operation-4xx-problem-details-rfc7807:
     - '#/get/responses/400'

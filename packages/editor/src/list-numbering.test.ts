@@ -1,5 +1,5 @@
 /**
- * Ordered list numbering checks (record 0089).
+ * Ordered list numbering checks.
  *
  * Each test builds a real `EditorState` with the note language, the numbering
  * filter, and the CodeMirror history, then applies the transaction that one

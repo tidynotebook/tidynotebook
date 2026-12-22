@@ -1,5 +1,5 @@
 /**
- * The one mount of a WebSocket library on this server (records 0126 and 0129).
+ * The one mount of a WebSocket library on this server.
  *
  * `@fastify/websocket` upgrades a request that the router, the identity hook
  * and the contract checks have already served. This file is the only one that

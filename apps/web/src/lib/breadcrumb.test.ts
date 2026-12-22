@@ -19,7 +19,7 @@ import {
  * The identity of the part at one position.
  *
  * A guard and not an assertion: a position that no part fills is a defect in
- * the test, so it fails loudly here (decision 0019).
+ * the test, so it fails loudly here.
  */
 function keyAt(parts: readonly BreadcrumbPart[], index: number): string {
   const part = parts[index];
@@ -124,10 +124,10 @@ await test('a workspace with no name yet yields no part of its own', () => {
 });
 
 await test('the last part keeps one identity while its word changes', () => {
-  // The note route writes its name field into the last part (decision 0069).
-  // A key that held the word changed on each keystroke, so React replaced the
-  // element and the field was destroyed under the caret: one character, then
-  // the keyboard of a phone closed.
+  // The note route writes its name field into the last part. A key that held
+  // the word changed on each keystroke, so React replaced the element and the
+  // field was destroyed under the caret: one character, then the keyboard of a
+  // phone closed.
   const open = route({ notePath: 'Notes/Draft.md', leaf: 'Draft' });
   const before = breadcrumbParts(open);
   const after = breadcrumbParts({ ...open, leaf: 'Drafts' });
@@ -206,8 +206,8 @@ await test('a handle that names no page of the frame is no page', () => {
 });
 
 await test('a page that is not the note has no last part', () => {
-  // Record 0139. The heading of the page names it, so the breadcrumb does not
-  // say the same word one line above it.
+  // The heading of the page names it, so the breadcrumb does not say the same
+  // word one line above it.
   for (const page of framePages)
     if (page !== 'note') assert.equal(leafOf(page, 'Roadmap'), '', page);
   assert.equal(leafOf(null, null), '');
@@ -266,7 +266,7 @@ await test('a page under the note list adds no part of its own', () => {
 });
 
 await test('each page below a top-level view names the page above it', () => {
-  // Record 0138. One back control on every page, and none on the top.
+  // One back control on every page, and none on the top.
   for (const page of framePages)
     assert.equal(
       pageParents[page] === null,

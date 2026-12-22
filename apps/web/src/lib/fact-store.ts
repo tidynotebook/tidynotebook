@@ -1,6 +1,5 @@
 /**
- * One value that a screen writes and other screens read by a selector
- * (record 0175).
+ * One value that a screen writes and other screens read by a selector.
  *
  * The open note writes its save facts here and the frame reads them. A
  * context that carried the facts rendered every reader of the context on each

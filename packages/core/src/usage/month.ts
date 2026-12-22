@@ -1,5 +1,5 @@
 /**
- * The calendar month in UTC of record 0193.
+ * The calendar month in UTC of the usage counts.
  *
  * Every count and every limit of a month starts again at the first instant of
  * the next month in UTC. `usageMonth` of `identity/operator.ts` names a month

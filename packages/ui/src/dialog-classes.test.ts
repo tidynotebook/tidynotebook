@@ -60,7 +60,7 @@ await test('the title and the action row stay in view on the card fill', () => {
   assert.ok(footer.includes('shrink-0'));
   assert.ok(footer.includes('relative'));
   assert.ok(footer.includes('bg-card'));
-  // No rule separates the parts of a dialog (decision 0063).
+  // No rule separates the parts of a dialog.
   for (const parts of [title, footer])
     assert.ok(!parts.some((part) => part.startsWith('border')));
 });

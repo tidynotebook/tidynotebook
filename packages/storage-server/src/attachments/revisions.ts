@@ -186,7 +186,7 @@ export function attachmentRevisions(
       try {
         await client.query('begin');
         // The reader writes nothing, and the database holds that here as it
-        // holds it for the note of the same page. See decision 0031.
+        // holds it for the note of the same page.
         await client.query('set transaction read only');
         const link = await client.query(
           'select workspace_id, owner_account_id from public.notesapp_publication_by_token($1)',

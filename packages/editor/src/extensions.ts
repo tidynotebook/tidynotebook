@@ -79,7 +79,7 @@ export function editorCommands(): Extension {
     EditorState.phrases.of(editorPhrases),
     // A list at the caret, such as the slash menu, opens in the part of the
     // screen that a person sees, so it stands above the keyboard of a phone
-    // and not under it (record 0058).
+    // and not under it.
     tooltips({
       tooltipSpace(view) {
         const list = view.dom.querySelector(
@@ -102,29 +102,29 @@ export function editorCommands(): Extension {
     }),
     noteLinkCompartment.of(noteLinkSource({ notes: [], currentPath: '' })),
     // A typed `[[Note]]` becomes a standard link at its last bracket when the
-    // note is there (record 0172).
+    // note is there.
     wikiLinkInput,
     pasteURLAsLink,
     markdownPaste,
     // Every edit of a person, a paste included, renumbers the ordered lists
-    // it touched in the same transaction (record 0089).
+    // it touched in the same transaction.
     orderedListNumbering(),
     // A table is a grid over its text: the caret stays in a cell, and the
-    // edit of a person keeps the pipes of the table (record 0095).
+    // edit of a person keeps the pipes of the table.
     tableGridEditing(),
-    // A caret never rests in a drawn bullet or task box (record 0132). The
-    // filters run from the last one registered, so this one runs before the
-    // table filter and a caret it moves into a table still lands in a cell.
+    // A caret never rests in a drawn bullet or task box. The filters run from
+    // the last one registered, so this one runs before the table filter and a
+    // caret it moves into a table still lands in a cell.
     listMarkerCaret(),
     // The fence openers that the person typed, so Enter closes a fence typed
     // above text and leaves a fence of code alone.
     typedFenceOpeners,
     // A table carries a handle for each row and column, which opens its menu
-    // and drags it to a new place (records 0097 and 0098).
+    // and drags it to a new place.
     tableControls(),
-    // A list item carries a grip that drags it to a new place (record 0106).
+    // A list item carries a grip that drags it to a new place.
     listControls(),
-    // A code block carries its language and a copy action (record 0174).
+    // A code block carries its language and a copy action.
     codeControls(),
     // `markdown()` registers its own `Enter` handler with high precedence.
     // These two keymaps sit above it, so completion accepts first and the

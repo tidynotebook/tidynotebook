@@ -1,5 +1,5 @@
 /**
- * The editor grammar parses the same in slices as in one pass (record 0155).
+ * The editor grammar parses the same in slices as in one pass.
  *
  * A view never parses a note in one pass. It stops at the end of the viewport
  * or when its time runs out, keeps the partial tree as fragments, and a later
@@ -136,8 +136,8 @@ const blockNodes = [
   'BulletList',
   'FootnoteDefinition',
   'FootnoteReference',
-  // Record 0157. The live preview draws inline HTML between its tags and an
-  // HTML block as quiet source, so both must parse the same in slices.
+  // The live preview draws inline HTML between its tags and an HTML block as
+  // quiet source, so both must parse the same in slices.
   'HTMLBlock',
   'HTMLTag',
   'CommentBlock',
@@ -148,8 +148,8 @@ const blockNodes = [
   'RuleSet',
   'Element',
   'Attribute',
-  // Record 0171. Inline math on one dollar reads the text around each dollar,
-  // so a formula, a price and an escaped dollar must parse the same in slices.
+  // Inline math on one dollar reads the text around each dollar, so a formula,
+  // a price and an escaped dollar must parse the same in slices.
   'InlineMath',
 ] as const;
 

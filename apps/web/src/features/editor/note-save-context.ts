@@ -92,7 +92,7 @@ export function useRegisterNoteDraftFlush({
 /**
  * The writer of the save facts of the open note, for the editor to call when
  * a fact may have changed. The facts go when the screen goes, and an answer
- * of the store that arrives later writes nothing (record 0175).
+ * of the store that arrives later writes nothing.
  */
 export function useNoteSavePublisher(): (report: NoteSaveReport) => void {
   const { report } = useContext(NoteSaveContext);

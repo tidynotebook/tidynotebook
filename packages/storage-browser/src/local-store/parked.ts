@@ -1,5 +1,5 @@
 /**
- * The parked saves of the queue (record 0183).
+ * The parked saves of the queue.
  *
  * A parked save is a queue entry that the server refused for good. The server
  * holds no revision of it, so no later save may name it as a parent, and a
@@ -45,11 +45,10 @@ async function queueRowsOf(
  *
  * A save that waits with no frozen digest and names a parked revision as a
  * parent takes the nearest revision of its chain that is not parked, and its
- * precondition follows from that parent (record 0073). Its checkpoint names
- * the same parent, so the local record states the request. A save whose
- * digest is frozen keeps its body. The caller has already marked the save
- * parked, and runs inside a transaction that covers the queue and the
- * checkpoints.
+ * precondition follows from that parent. Its checkpoint names the same parent,
+ * so the local record states the request. A save whose digest is frozen keeps
+ * its body. The caller has already marked the save parked, and runs inside a
+ * transaction that covers the queue and the checkpoints.
  */
 export async function moveChildrenOffParked(
   ctx: LocalStoreContext,

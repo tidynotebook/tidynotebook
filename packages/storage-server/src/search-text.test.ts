@@ -1,4 +1,3 @@
-/** Checks the searchable text of a note (record 0167). */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { MarkdownLimitError, markdownLimits } from '@tidynotebook/markdown';

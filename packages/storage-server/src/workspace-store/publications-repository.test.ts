@@ -1,11 +1,10 @@
 /**
  * The shape of the reader path repository.
  *
- * Decision 0030 states that the scope of a link lives in the SQL of this
- * repository, so no caller can forget it. A comment cannot hold that, and a
- * database test proves one query at a time. This test holds the shape of the
- * whole file instead: it reads the source and refuses a second query over the
- * note table.
+ * The scope of a link lives in the SQL of this repository, so no caller can
+ * forget it. A comment cannot hold that, and a database test proves one query
+ * at a time. This test holds the shape of the whole file instead: it reads the
+ * source and refuses a second query over the note table.
  *
  * A later author who adds a read of a note therefore has two choices: narrow
  * the one scoped query, which keeps the bound, or write a second query and

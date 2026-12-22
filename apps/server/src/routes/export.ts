@@ -8,12 +8,11 @@
  * archive needs this application to be read again.
  *
  * The export of a workspace plans its archive before its first byte: the
- * path and the size of the head of every live file (record 0170). A workspace
- * past a bound of the format is refused at once with an answer of its own.
- * Otherwise the answer states the exact length and streams the archive from
- * the planned revisions, one note or one image in memory at a time.
- * `inspectWorkspaceExport`, the HEAD of the same address, plans and sends no
- * body (record 0178).
+ * path and the size of the head of every live file. A workspace past a bound of
+ * the format is refused at once with an answer of its own. Otherwise the answer
+ * states the exact length and streams the archive from the planned revisions,
+ * one note or one image in memory at a time. `inspectWorkspaceExport`, the HEAD
+ * of the same address, plans and sends no body.
  */
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
@@ -145,9 +144,9 @@ function exportDisposition(input: {
 }
 
 /**
- * The refusal of a planned archive past a bound of the format, or `null`
- * (record 0170). The plan is checked before the first byte, so a refusal is
- * an answer of its own and never a download that stops in the middle.
+ * The refusal of a planned archive past a bound of the format, or `null`. The
+ * plan is checked before the first byte, so a refusal is an answer of its own
+ * and never a download that stops in the middle.
  */
 export function exportRefusal(
   plan: readonly { readonly path: string; readonly size: number }[],
@@ -174,7 +173,7 @@ export function exportRefusal(
 }
 
 /**
- * Refuses an export that a page of another site asked for (record 0178).
+ * Refuses an export that a page of another site asked for.
  *
  * The browser reads the export address itself, with the session cookie, and
  * a GET changes nothing but the job of the account. The cookie is

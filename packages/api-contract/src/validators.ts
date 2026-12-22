@@ -58,9 +58,9 @@ ajv.addSchema(sharedDefinitions);
  * parameter serialization describes how that text maps to the declared type,
  * so this is the one place that performs the conversion, and a handler then
  * reads a number where the contract declares one, such as the number of a
- * part of an import (record 0192). The body and the header validators never
- * convert: a JSON body already carries typed values, and accepting the string
- * "1" where a number is declared would hide a client defect.
+ * part of an import. The body and the header validators never convert: a JSON
+ * body already carries typed values, and accepting the string "1" where a
+ * number is declared would hide a client defect.
  */
 const ajvQuery = new Ajv2020({
   allErrors: false,
@@ -177,7 +177,7 @@ for (const operation of operations) {
 }
 
 // A WebSocket message is validated like a body: it arrives as JSON, so no
-// value is converted (record 0126).
+// value is converted.
 for (const channel of channels)
   for (const message of channel.messages)
     messages.set(

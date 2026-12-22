@@ -341,7 +341,7 @@ export class FakeStore implements LocalStore {
     return Promise.resolve(moved);
   }
 
-  /** Moved saves of release 0.4, and how placement answers (record 0088). */
+  /** Moved saves of release 0.4, and how placement answers. */
   legacy: LegacySave[] = [];
   settled: { readonly mutationId: string; readonly receipt: LegacyReceipt }[] =
     [];
@@ -608,7 +608,7 @@ export class FakeStore implements LocalStore {
       return Promise.reject(new LocalStorageError('aborted', 'a later state'));
     this.servedCounts.push(served?.length ?? 0);
     // As the browser store does, an earlier plan of the workspace gives this
-    // one the revisions it stored, and goes (record 0176).
+    // one the revisions it stored, and goes.
     const items = new Map<string, SnapshotRevision>();
     for (const [earlierToken, earlier] of [...this.staged]) {
       if (

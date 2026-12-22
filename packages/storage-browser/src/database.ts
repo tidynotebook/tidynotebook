@@ -152,7 +152,7 @@ export type PreferenceRow = Preference;
 export type RecoveryRow = RecoveryRecord;
 
 /**
- * One Review that waits on this device (record 0087).
+ * One Review that waits on this device.
  *
  * `sourceId` names what the event keeps: the checkpoint of a merged save, or
  * the kept text of the recovery area. `cursor` is the commit of a merged
@@ -172,7 +172,7 @@ export type ReviewRow = {
 };
 
 /**
- * The document of one note on this device (records 0081, 0085).
+ * The document of one note on this device.
  *
  * `bytes` is the whole document, which holds the text of the note and the
  * identity of every character. `appliedVector` names the state that the
@@ -191,8 +191,7 @@ export type DocumentRow = {
    * The insertions of this device that the server acknowledged and whose
    * accepted work the feed has not brought yet. It only tells a version that
    * this work is not unsent. It never moves `appliedVector` and never shapes
-   * the update of a save (record 0085). A row without it, or with `null`,
-   * knows nothing more.
+   * the update of a save. A row without it, or with `null`, knows nothing more.
    */
   readonly acknowledgedVector?: Uint8Array | null;
   /**
@@ -208,11 +207,11 @@ export type DocumentRow = {
  * One update of the open editor that waits to be folded into its document.
  *
  * The editor appends the work of each frame here with no decode of the
- * document, so a key reaches the disk at once (record 0175). `epoch` is the
- * generation of the document that the update was written for: a read folds
- * only the updates of the generation of its row, because identities of one
- * generation say nothing about another (record 0084). `updateId` orders
- * nothing and only keeps two updates apart: Yjs applies updates in any order.
+ * document, so a key reaches the disk at once. `epoch` is the generation of the
+ * document that the update was written for: a read folds only the updates of
+ * the generation of its row, because identities of one generation say nothing
+ * about another. `updateId` orders nothing and only keeps two updates apart:
+ * Yjs applies updates in any order.
  */
 export type DocumentUpdateRow = {
   readonly serverOrigin: string;
@@ -225,7 +224,7 @@ export type DocumentUpdateRow = {
 };
 
 /**
- * One revision of a save that an earlier release queued (record 0088).
+ * One revision of a save that an earlier release queued.
  *
  * A note revision of release 0.4 carries its text and the digest of that text
  * instead of work on the document of the note. The shape is kept exactly as
@@ -257,9 +256,9 @@ export type LegacyRevision = {
  * One queued save of an earlier release that waits for placement.
  *
  * `sending` means release 0.4 froze `digest` and may have sent the request, so
- * the engine asks for its receipt before the save changes (record 0084).
- * `conflict` means the server refused it for good, and release 0.4 already
- * kept its text in the recovery area.
+ * the engine asks for its receipt before the save changes. `conflict` means the
+ * server refused it for good, and release 0.4 already kept its text in the
+ * recovery area.
  */
 export type LegacySaveRow = {
   readonly serverOrigin: string;
@@ -408,15 +407,14 @@ export type Tables = {
  * Version 2 adds the sync worker lease and the staged snapshot items. Both
  * tables start empty; the migration only revalidates. Version 4 drops the
  * `branches` table of the removed conflict-branch feature. Version 6 holds
- * the work of release 0.4 until it is placed on the documents of version 5
- * (record 0088). Version 7 holds the Reviews of this device (record 0087).
- * Version 8 holds the updates of an open editor that wait to be folded into
- * the document of their note (record 0175). Version 9 keeps, with a parked
- * save, the limit of the grammar that refused its note (record 0182). It
- * changes no index, and its step gives each earlier record no cause.
- * Version 10 names the path that the server holds on each file row (record
- * 0184). Version 11 moves each save off a checkpoint that an earlier release
- * removed (record 0183). Neither changes an index.
+ * the work of release 0.4 until it is placed on the documents of version 5.
+ * Version 7 holds the Reviews of this device. Version 8 holds the updates of an
+ * open editor that wait to be folded into the document of their note. Version 9
+ * keeps, with a parked save, the limit of the grammar that refused its note. It
+ * changes no index, and its step gives each earlier record no cause. Version 10
+ * names the path that the server holds on each file row. Version 11 moves each
+ * save off a checkpoint that an earlier release removed. Neither changes an
+ * index.
  */
 export const schemaVersions: readonly {
   readonly version: number;
@@ -509,9 +507,9 @@ export const schemaVersions: readonly {
   {
     version: 5,
     stores: {
-      // The document of each note on this device (records 0081, 0085). The
-      // text of a note now comes from it, and a save sends the work that it
-      // holds rather than the whole text.
+      // The document of each note on this device. The text of a note now comes
+      // from it, and a save sends the work that it holds rather than the whole
+      // text.
       documents: '[serverOrigin+accountId+workspaceId+fileId]',
     },
   },
@@ -519,8 +517,7 @@ export const schemaVersions: readonly {
     version: 6,
     stores: {
       // Saves and drafts of release 0.4, and the base texts they start from,
-      // until the store places them on the documents of their notes (record
-      // 0088).
+      // until the store places them on the documents of their notes.
       legacySaves:
         '[serverOrigin+accountId+workspaceId+mutationId], [serverOrigin+accountId+workspaceId+sequence], [serverOrigin+accountId+mutationId]',
       legacyBases: '[serverOrigin+accountId+workspaceId+revisionId]',
@@ -531,7 +528,7 @@ export const schemaVersions: readonly {
     version: 7,
     stores: {
       // The Reviews that wait on this device, each with the checkpoint or
-      // the kept text that caused it (record 0087).
+      // the kept text that caused it.
       reviews:
         '[serverOrigin+accountId+workspaceId+reviewId], [serverOrigin+accountId+workspaceId+fileId]',
     },
@@ -540,26 +537,26 @@ export const schemaVersions: readonly {
     version: 8,
     stores: {
       // The updates of an open editor, one small write for each frame, until
-      // the store folds them into the document of their note (record 0175).
+      // the store folds them into the document of their note.
       documentUpdates:
         '[serverOrigin+accountId+workspaceId+fileId+updateId], [serverOrigin+accountId+workspaceId+fileId]',
     },
   },
   {
     // A recovery record names the limit of the grammar that refused its
-    // note, or none (record 0182). No index changes.
+    // note, or none. No index changes.
     version: 9,
     stores: {},
   },
   {
-    // A file row names the live path that the server holds for it (record
-    // 0184). No index changes.
+    // A file row names the live path that the server holds for it. No index
+    // changes.
     version: 10,
     stores: {},
   },
   {
-    // No save names a checkpoint that an earlier release removed (record
-    // 0183). No index changes.
+    // No save names a checkpoint that an earlier release removed. No index
+    // changes.
     version: 11,
     stores: {},
   },

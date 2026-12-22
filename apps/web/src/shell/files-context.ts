@@ -7,8 +7,8 @@ export type FilesValue = {
   readonly notes: readonly NoteSummary[];
   /**
    * Every name that a new or a renamed note avoids: the listed notes and the
-   * paths that the server holds or may hold besides (record 0184). Each
-   * check of a free name reads this list, never `notes` alone.
+   * paths that the server holds or may hold besides. Each check of a free name
+   * reads this list, never `notes` alone.
    */
   readonly namesInUse: readonly NameInUse[];
   readonly loading: boolean;

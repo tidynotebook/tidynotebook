@@ -77,8 +77,8 @@ properties:
     readOnly: true
     description: >-
       The limit of the Markdown grammar that a refused note is over, on the
-      code unrenderable_note only (record 0182). A client names the cause
-      and the next step in words, and never shows this value.
+      code unrenderable_note only. A client names the cause and the next step in
+      words, and never shows this value.
     enum:
       - note_too_large
       - note_too_deep
@@ -90,7 +90,7 @@ properties:
     readOnly: true
     description: >-
       The limit of the month that refused the request, on the codes
-      download_limit and storage_busy only (record 0193).
+      download_limit and storage_busy only.
   freePlaces:
     type: integer
     readOnly: true

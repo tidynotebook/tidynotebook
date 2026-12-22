@@ -1,5 +1,5 @@
 /**
- * Whether the notes on the screen are the notes of the server (record 0265).
+ * Whether the notes on the screen are the notes of the server.
  *
  * The device shows its local copy at once, so an open never waits for the
  * network. A copy that is days old must not look current, and an edit of it

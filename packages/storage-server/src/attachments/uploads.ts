@@ -54,9 +54,9 @@ async function finalizeLocked(
   if (row.state === 'temporary') {
     // The staged bytes move to the key of their digest. When that key
     // already holds the same bytes, the staged copy goes. An upload
-    // that was in flight across the upgrade to record 0192 staged its
-    // bytes at the older path of the file store. An object whose bytes
-    // are in no place has nothing to finalize.
+    // that was in flight across an upgrade from an earlier release staged its
+    // bytes at the older path of the file store. An object whose bytes are in
+    // no place has nothing to finalize.
     const target = attachmentKey(workspaceId, row.digest);
     const present = archive
       ? await objects.promote(

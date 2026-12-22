@@ -96,8 +96,8 @@ function validateContentRef(value: unknown, where: string): ContentRef {
   const row = object(value, where);
   const kind = member(row, 'kind', ['markdown', 'attachment'] as const, where);
   if (kind === 'markdown') {
-    // The content of a queued note revision is the document work of its save
-    // (record 0081): the update, the generation, and the state it had seen.
+    // The content of a queued note revision is the document work of its save:
+    // the update, the generation, and the state it had seen.
     const save = object(row['document'], where);
     const work = object(save['work'], where);
     const workKind = member(
@@ -368,7 +368,7 @@ export function validateDocument(value: unknown): DocumentRow {
   };
 }
 
-/** Narrows one stored update of an open editor (record 0175). */
+/** Narrows one stored update of an open editor. */
 export function validateDocumentUpdate(value: unknown): DocumentUpdateRow {
   const row = object(value, 'document update');
   return {
@@ -456,16 +456,14 @@ export function validateMeta(value: unknown): MetaRow {
  * only records the move. Version 4 removes what the conflict-branch feature
  * wrote. Version 5 holds the document of each note, which only a snapshot
  * brings, so its step removes every change position and moves the saves and
- * drafts of release 0.4 aside until they are placed (record 0088). Version 6
- * holds those tables, and its step reads a snapshot again for a store of
- * release 0.5.0, whose feed could leave a note empty. Version 7 adds the
- * Review table, which starts empty, so its step only records the move.
- * Version 9 gives each earlier recovery record no cause of a refused note.
- * Version 10 names the path that the server holds on each file row, and
- * version 11 moves each save off a checkpoint that an earlier release
- * removed. A gap
- * between two stored versions with no step is a refusal, never a silent
- * continuation.
+ * drafts of release 0.4 aside until they are placed. Version 6 holds those
+ * tables, and its step reads a snapshot again for a store of release 0.5.0,
+ * whose feed could leave a note empty. Version 7 adds the Review table, which
+ * starts empty, so its step only records the move. Version 9 gives each earlier
+ * recovery record no cause of a refused note. Version 10 names the path that
+ * the server holds on each file row, and version 11 moves each save off a
+ * checkpoint that an earlier release removed. A gap between two stored versions
+ * with no step is a refusal, never a silent continuation.
  */
 export const migrationSteps: readonly {
   readonly from: number;
@@ -527,7 +525,7 @@ export const migrationSteps: readonly {
     run: () => Promise.resolve(),
   },
   {
-    // The updates of an open editor start empty (record 0175).
+    // The updates of an open editor start empty.
     from: 7,
     to: 8,
     run: () => Promise.resolve(),
@@ -545,14 +543,13 @@ export const migrationSteps: readonly {
     },
   },
   {
-    // A file row names the live path that the server holds (record 0184).
+    // A file row names the live path that the server holds.
     from: 9,
     to: 10,
     run: addAcceptedPaths,
   },
   {
-    // No save names a checkpoint that an earlier release removed (record
-    // 0183).
+    // No save names a checkpoint that an earlier release removed.
     from: 10,
     to: 11,
     run: moveOffRemovedParents,
@@ -567,7 +564,7 @@ function textOf(row: Record<string, unknown>, field: string): string | null {
 }
 
 /**
- * Gives each file row the live path that the server holds (record 0184).
+ * Gives each file row the live path that the server holds.
  *
  * A row with no local work states it already: its path is the path of its
  * accepted head. A row whose local work is ahead names an accepted head that
@@ -626,8 +623,7 @@ async function addAcceptedPaths(tables: Tables): Promise<void> {
 }
 
 /**
- * Moves each save off a checkpoint that an earlier release removed (record
- * 0183).
+ * Moves each save off a checkpoint that an earlier release removed.
  *
  * An earlier release named the parked save of a note as the parent of each
  * later save. Discard, Retry and Save as new note then removed the parked
@@ -639,12 +635,12 @@ async function addAcceptedPaths(tables: Tables): Promise<void> {
  *
  * A save whose parent the device holds no checkpoint of names a revision of
  * the server or a removed checkpoint. Its precondition tells the two apart:
- * it names the accepted revision that the chain of the save descends from
- * (record 0073). That is the parent itself for a revision of the server, and
- * a revision below the removed checkpoint otherwise. So each such checkpoint
- * that waits for the server, and each unsent save whose body is not frozen,
- * takes its precondition as its parent. A frozen body keeps the request that
- * it froze, and its checkpoint moves, so the next save reads the chain right.
+ * it names the accepted revision that the chain of the save descends from. That
+ * is the parent itself for a revision of the server, and a revision below the
+ * removed checkpoint otherwise. So each such checkpoint that waits for the
+ * server, and each unsent save whose body is not frozen, takes its precondition
+ * as its parent. A frozen body keeps the request that it froze, and its
+ * checkpoint moves, so the next save reads the chain right.
  */
 async function moveOffRemovedParents(tables: Tables): Promise<void> {
   /** The key of one revision of one partition, as one text. */

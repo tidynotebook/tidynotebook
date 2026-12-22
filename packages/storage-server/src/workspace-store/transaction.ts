@@ -127,7 +127,7 @@ export async function runTransaction<Built, T>(
       ].join(' ');
       // The feed trigger marks the hints of this transaction, and the commit
       // below sends them after it, so saves of different workspaces do not
-      // wait for each other at commit (record 0144).
+      // wait for each other at commit.
       const parts: OpeningPart[] = [
         ...(options.workload === undefined
           ? []

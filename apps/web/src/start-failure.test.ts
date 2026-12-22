@@ -5,8 +5,8 @@ import { reloadLabel, routeErrorScreen } from './lib/route-error.ts';
 import { startFailureMarkup } from './start-failure.ts';
 
 await test('a start that did not load states the screen of a module that did not arrive', () => {
-  // Record 0161. A module of the entry that did not arrive left a white
-  // page, because no route boundary runs before React draws.
+  // A module of the entry that did not arrive left a white page, because no
+  // route boundary runs before React draws.
   const markup = startFailureMarkup('load');
   const screen = routeErrorScreen({
     scope: 'application',

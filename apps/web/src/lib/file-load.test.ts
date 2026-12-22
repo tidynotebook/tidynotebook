@@ -119,7 +119,7 @@ await test('a count carries its whole phrase', () => {
 await test('the list of a notes area holds every note of 1010 and more', async () => {
   // Issue 256: All notes showed 1001 of 1011 notes, because the list of the
   // area stopped at maxListedFiles. The tree and All notes render a window of
-  // their rows, so the list reads every page (record 0165).
+  // their rows, so the list reads every page.
   const total = 1011;
   let calls = 0;
   const read = (cursor: string | null): Promise<FilePageResult<string>> => {

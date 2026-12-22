@@ -5,8 +5,8 @@
  * theme before the first paint, so a reload never shows the wrong palette.
  * The build writes the registry into the script (`themeRegistry` in
  * `apps/web/vite.config.ts`), and the device keeps the chosen imported theme
- * under `importedPaletteStorageKey` (record 0143). Both write one shape from
- * the functions here, so the names and the values stay in one order.
+ * under `importedPaletteStorageKey`. Both write one shape from the functions
+ * here, so the names and the values stay in one order.
  */
 import {
   defaultThemeFamilyId,
@@ -138,7 +138,7 @@ export function keptImportedFamily(
  *
  * The shell document states `data-theme` before its script runs, so the
  * script and `applyTheme` always win there. A page that the server writes, a
- * published page or a legal page, states none (record 0151).
+ * published page or a legal page, states none.
  */
 export const devicePaletteRoot = ':root:not([data-theme])';
 

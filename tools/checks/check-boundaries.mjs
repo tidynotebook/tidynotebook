@@ -30,28 +30,28 @@ const allowed = {
   // transaction that advances a head. This server-only adapter may therefore
   // use the shared pure parser, and the edge stays acyclic.
   // The deployment builds its document service here, so the server and the
-  // migration command share one adapter over the document package (0081).
+  // migration command share one adapter over the document package.
   'storage-server': ['core', 'markdown', 'note-document'],
   // The device holds the document of each note, so it reads the same byte
-  // API that the server uses (records 0081, 0085).
+  // API that the server uses.
   'storage-browser': ['core', 'sync', 'note-document'],
   // The device derives its own backlinks from the note bodies it holds, so
-  // it reads links with the one shared extractor that the server index uses
-  // (record 0037). The edge stays acyclic, because markdown reaches core only.
+  // it reads links with the one shared extractor that the server index uses.
+  // The edge stays acyclic, because markdown reaches core only.
   sync: ['core', 'api-client', 'markdown'],
   markdown: ['core'],
   logging: [],
   mail: ['core'],
-  // The editor binds one live note document to its view (record 0082).
+  // The editor binds one live note document to its view.
   editor: ['core', 'markdown', 'ui', 'note-document'],
   // The document package owns Yjs behind a byte API and imports no workspace
   // package. Core receives it through a port, never through an import.
   'note-document': [],
   ui: [],
   'sdk-codegen': ['api-contract'],
-  // The documentation site of record 0152 renders the guide with the one
-  // renderer and the recipes of the interface, and it reads the stylesheet
-  // that the build of the web application writes, so it builds after it.
+  // The documentation site renders the guide with the one renderer and the
+  // recipes of the interface, and it reads the stylesheet that the build of the
+  // web application writes, so it builds after it.
   docs: ['core', 'markdown', 'ui', 'web'],
 };
 // Core belongs here. The design requires core to run in the browser, so core
@@ -91,9 +91,9 @@ const coreForbidden = new Set([
 const syncForbidden = new Set(['dexie', 'react', 'react-dom']);
 const dependencyFree = new Set(['core', 'logging']);
 // A WebSocket library opens a socket or serves one. The generated socket
-// entry states every address and message (record 0126), so a library enters
-// only through a file that this list names: the one mount of the server
-// (record 0129) and the one browser transport (record 0130).
+// entry states every address and message, so a library enters only through a
+// file that this list names: the one mount of the server and the one browser
+// transport.
 const socketLibraries = new Set([
   'ws',
   'isomorphic-ws',
@@ -109,8 +109,8 @@ const socketFiles = new Set([
 ]);
 // These files connect maintained protocols or cache static application assets.
 // They remain subject to imports, dependency direction, and package cycle checks.
-// The Sentry adapter posts envelopes with its own deadline (record 0260), and
-// so does the sink of the browser error reports (record 0264).
+// The Sentry adapter posts envelopes with its own deadline, and so does the
+// sink of the browser error reports.
 const protocolFiles = new Set([
   'apps/server/src/auth/better-auth.ts',
   'apps/server/src/mcp/protocol.ts',
@@ -142,18 +142,18 @@ const buildFiles = new Set([
 // implementation and a base URL to the generated client. It must not call fetch
 // itself, so the call rule below stays active for it.
 const clientConfigFiles = new Set(['packages/api-client/src/configure.ts']);
-// Decision 0018 keeps apps/web/src/lib/ pure: a helper there holds no React and
-// reaches no screen. A lib file that imports react, react-dom, or a relative
-// path into shell/ or features/ would turn the frame edge around, so the check
-// forbids it. The rule stays inside lib/, because shell/ and features/ may
-// import lib/ freely. A stricter cross-feature ban (one feature may reach
-// another only through app/ or lib/) is not added here: shell/ composes every
-// feature and several features still share helpers by direct import, so that
-// ban would flag true edges today. It waits until those edges move behind lib/.
+// apps/web/src/lib/ stays pure: a helper there holds no React and reaches no
+// screen. A lib file that imports react, react-dom, or a relative path into
+// shell/ or features/ would turn the frame edge around, so the check forbids
+// it. The rule stays inside lib/, because shell/ and features/ may import lib/
+// freely. A stricter cross-feature ban (one feature may reach another only
+// through app/ or lib/) is not added here: shell/ composes every feature and
+// several features still share helpers by direct import, so that ban would flag
+// true edges today. It waits until those edges move behind lib/.
 const webLibPrefix = 'apps/web/src/lib/';
-// Record 0153. The client script of the documentation site runs in the
-// browser with no bundler, so it imports the modules of its own folder and
-// nothing else: no package, and no Node module.
+// The client script of the documentation site runs in the browser with no
+// bundler, so it imports the modules of its own folder and nothing else: no
+// package, and no Node module.
 const docsClientPrefix = 'apps/docs/src/client/';
 // The search index of that site is a file that the build writes beside the
 // pages, not a module of the source, so the one module that loads it computes
@@ -161,11 +161,11 @@ const docsClientPrefix = 'apps/docs/src/client/';
 const indexLoaderFiles = new Set(['apps/docs/src/client/search-index.ts']);
 const webReactPackages = new Set(['react', 'react-dom']);
 const webScreenPrefixes = ['apps/web/src/shell/', 'apps/web/src/features/'];
-// Record 0082. Yjs stays behind the note document package: only that package
-// imports it at run time, and a type-only import is the one other use. The
-// editor alone reads the live document through the private bridge entry and
-// alone imports the CodeMirror binding, so no Yjs value reaches core, sync,
-// storage, or a web feature.
+// Yjs stays behind the note document package: only that package imports it at
+// run time, and a type-only import is the one other use. The editor alone reads
+// the live document through the private bridge entry and alone imports the
+// CodeMirror binding, so no Yjs value reaches core, sync, storage, or a web
+// feature.
 const yjsOwner = 'note-document';
 const yjsPackages = new Set(['yjs', 'lib0']);
 const editorBinding = 'y-codemirror.next';
@@ -180,7 +180,7 @@ const entries = {
   logging: ['./sentry'],
   ui: ['./public-footer', './static', './theme.css'],
 };
-/** The test data that a test file of any package may import (record 0155). */
+/** The test data that a test file of any package may import. */
 const sharedTestDataPrefix = 'packages/markdown/test-data/';
 const generated = [
   'packages/api-client/src/generated/',
@@ -221,38 +221,38 @@ function placeRules({ path, key, specifier, dependency, target, isTest }) {
   return [
     specifier.startsWith('@modelcontextprotocol/') &&
     !path.startsWith('apps/server/src/mcp/')
-      ? 'The MCP SDK belongs only in apps/server/src/mcp/ (record 0225).'
+      ? 'The MCP SDK belongs only in apps/server/src/mcp/.'
       : null,
     key === 'server' &&
     dependency === '@tidynotebook/ui' &&
     !uiStaticEntries.includes(specifier)
       ? 'The server imports only the React-free public footer and static entries of ui.'
       : null,
-    // Decision 0018 keeps apps/web/src/lib/ pure. React never enters it.
+    // apps/web/src/lib/ stays pure. React never enters it.
     inLib && webReactPackages.has(dependency)
-      ? 'A file in apps/web/src/lib/ is pure. It cannot import React (decision 0018).'
+      ? 'A file in apps/web/src/lib/ is pure. It cannot import React.'
       : null,
     // A lib helper is pure, so it never reaches back into a screen.
     inLib && webScreenPrefixes.some((prefix) => target?.startsWith(prefix))
-      ? 'A file in apps/web/src/lib/ is pure. It cannot import a shell/ or features/ module (decision 0018).'
+      ? 'A file in apps/web/src/lib/ is pure. It cannot import a shell/ or features/ module.'
       : null,
     path.startsWith(docsClientPrefix) &&
     !isTest &&
     !target?.startsWith(docsClientPrefix)
-      ? `The client script of the docs site imports only modules of ${docsClientPrefix} (record 0153), not ${specifier}.`
+      ? `The client script of the docs site imports only modules of ${docsClientPrefix}, not ${specifier}.`
       : null,
-    // Decision 0018 removed apps/server/src/http/. A cross-cutting Fastify
+    // The directory apps/server/src/http/ is removed. A cross-cutting Fastify
     // concern lives in apps/server/src/plugins/ and a resource controller lives
     // in apps/server/src/routes/. An import that still points at the old
-    // directory must fail here rather than surface later as a type error.
-    // NOTE: a routes/ file may not import a store, but the checker does not
-    // forbid one routes/ file from importing another. handlers.ts is the
-    // aggregator that composes every resource controller, and export, history,
-    // search, sync, attachments, and workspaces reuse helpers from files.ts and
+    // directory must fail here rather than surface later as a type error. NOTE:
+    // a routes/ file may not import a store, but the checker does not forbid
+    // one routes/ file from importing another. handlers.ts is the aggregator
+    // that composes every resource controller, and export, history, search,
+    // sync, attachments, and workspaces reuse helpers from files.ts and
     // accounts.ts. A blanket routes-to-routes ban would flag all of these true
     // edges, so this rule stays scoped to the removed http/ path.
     /^apps\/server\/src\/http(?:\/|$)/.test(target ?? '')
-      ? 'apps/server/src/http is removed. Import from plugins/ or routes/ (decision 0018).'
+      ? 'apps/server/src/http is removed. Import from plugins/ or routes/.'
       : null,
   ];
 }
@@ -261,16 +261,16 @@ function placeRules({ path, key, specifier, dependency, target, isTest }) {
 function libraryRules({ path, key, specifier, dependency, isTypeOnly }) {
   return [
     specifier === editorBridgeEntry && !bridgeReaders.has(key)
-      ? 'Only packages/editor reads the private editor bridge (record 0082).'
+      ? 'Only packages/editor reads the private editor bridge.'
       : null,
     specifier === operatorEntry
       ? 'Only a service outside this repository uses the operator client. Its schemas must not reach the web application.'
       : null,
     yjsPackages.has(dependency) && key !== yjsOwner && !isTypeOnly
-      ? `Only packages/note-document imports ${dependency} at run time (record 0082).`
+      ? `Only packages/note-document imports ${dependency} at run time.`
       : null,
     dependency === editorBinding && !bridgeReaders.has(key)
-      ? `Only packages/editor imports ${editorBinding} (record 0082).`
+      ? `Only packages/editor imports ${editorBinding}.`
       : null,
     dependency === 'pino' &&
     path !== 'apps/server/src/logging.ts' &&

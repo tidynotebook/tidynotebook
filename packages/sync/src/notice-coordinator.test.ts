@@ -216,8 +216,8 @@ await test('a notice of the accepted set wakes its engine and a late one nothing
 });
 
 await test('a change of the account reaches the tab and wakes no engine', async () => {
-  // A lock or an unlock of the account sends this message (record 0201), so
-  // the tab reads the account again. The stream stays open.
+  // A lock or an unlock of the account sends this message, so the tab reads the
+  // account again. The stream stays open.
   const harness = new Harness();
   await harness.accepted([first]);
   harness.receive({ kind: 'account' });
@@ -258,9 +258,9 @@ await test('a reconnect sends the set again after ready', async () => {
 });
 
 await test('a stream that closes wakes every engine for the poll', async () => {
-  // Record 0176. An engine rests on the long safety interval while a set is
-  // accepted, so a closed stream left it there until the stream came back,
-  // and the save of another device waited for the reconnect.
+  // An engine rests on the long safety interval while a set is accepted, so a
+  // closed stream left it there until the stream came back, and the save of
+  // another device waited for the reconnect.
   const harness = new Harness();
   await harness.accepted([first]);
   assert.deepEqual(harness.wakes, ['*']);
@@ -303,8 +303,8 @@ await test('the engines read more often only while a lost stream comes back', as
 });
 
 await test('the wake of a closed stream waits a random part of its spread', async () => {
-  // Record 0176. A server restart closes the stream of every device at one
-  // time, and a wake at once made every device read at that moment.
+  // A server restart closes the stream of every device at one time, and a wake
+  // at once made every device read at that moment.
   const harness = new Harness();
   harness.randomValue = 0.5;
   await harness.accepted([first]);

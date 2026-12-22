@@ -177,7 +177,7 @@ function setupHandlers(
   });
 }
 
-/** The Turnstile check of a sign-up (record 0261). It passes when it is off. */
+/** The Turnstile check of a sign-up. It passes when it is off. */
 function humanCheckOf(
   config: Pick<ServerConfig, 'turnstile'>,
   verify: TurnstileVerify,

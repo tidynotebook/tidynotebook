@@ -1,5 +1,5 @@
 /**
- * The one registration path of the server (record 0108).
+ * The one registration path of the server.
  *
  * First-run setup, `pnpm owner:bootstrap` and the registration of an invited
  * person all call `registerIdentity`. It makes the identity user through the
@@ -57,7 +57,6 @@ export type RegistrationInput = {
   readonly name: string;
   readonly password: string;
   readonly ground: RegistrationGround;
-  /** The controls that a new account starts with (record 0189). */
   readonly newAccount: NewAccountSettings;
 };
 
@@ -147,7 +146,7 @@ async function registerAddress(
     const storage = authStorageFailure(error);
     if (storage !== undefined) throw storage;
     // A leaked password has its own answer, because the person can act on
-    // it (record 0116).
+    // it.
     if (libraryCodeOf(error) === breachedPasswordCode)
       return fail('password_breached');
     // Two acceptances of one invitation race here: the second finds the
@@ -182,8 +181,8 @@ async function registerAddress(
 
 /**
  * The question of the session create hook: whether an identity user may
- * start a session (record 0111). The composition and every test that builds
- * an auth instance ask it through this one function.
+ * start a session. The composition and every test that builds an auth instance
+ * ask it through this one function.
  */
 export function sessionAllowedBy(identity: {
   sessionAccount(authUserId: string): Promise<string | null>;

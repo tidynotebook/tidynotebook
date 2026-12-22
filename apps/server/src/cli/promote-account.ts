@@ -1,10 +1,10 @@
 /**
  * The operator promotion command, `pnpm account:promote`.
  *
- * An installation keeps one enabled administrator (record 0110), but an
- * administrator can forget a password on an installation with no mail
- * transport, or leave. This command makes the account of one address an
- * enabled administrator again, from a shell.
+ * An installation keeps one enabled administrator, but an administrator can
+ * forget a password on an installation with no mail transport, or leave. This
+ * command makes the account of one address an enabled administrator again, from
+ * a shell.
  */
 import process from 'node:process';
 import {

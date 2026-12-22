@@ -1,5 +1,5 @@
 /**
- * Bounded recovery of legacy text (record 0084).
+ * Bounded recovery of legacy text.
  *
  * This is not the normal merge. A document merges by identity; three text
  * values have no identities, so placement can be ambiguous. Migration and

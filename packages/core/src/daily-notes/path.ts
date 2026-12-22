@@ -1,5 +1,5 @@
 /**
- * The path of the daily note of one date (records 0099 and 0101).
+ * The path of the daily note of one date.
  *
  * A daily note is an ordinary note. Its path is the one fact that makes it
  * the note of a date: the folder of the settings, then the name that the name
@@ -19,7 +19,7 @@ export type DailyNoteLayout = {
   readonly format: string;
 };
 
-/** The layout of record 0099, which a member starts with. */
+/** The layout which a member starts with. */
 export const defaultDailyNoteLayout: DailyNoteLayout = {
   folder: 'Daily notes',
   format: 'YYYY-MM-DD',

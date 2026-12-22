@@ -3,8 +3,8 @@ post:
   summary: Send a test message to the address of the administrator.
   description: >-
     Sends one message through the mail transport that applies now, to the
-    address of the administrator who asks (record 0148). A failure names its
-    kind and never the answer of the mail server.
+    address of the administrator who asks. A failure names its kind and never
+    the answer of the mail server.
   tags:
     - administration
   parameters:

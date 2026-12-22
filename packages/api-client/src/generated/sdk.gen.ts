@@ -99,7 +99,7 @@ export const revokeConnectedApp = <ThrowOnError extends boolean = false>(options
 /**
  * Accept the current legal documents of the installation.
  *
- * Stores the versions of the terms and of the privacy notice that the person accepts, with the time (record 0120). The versions must be the current ones, so a page that showed an older version records nothing and answers consent_required.
+ * Stores the versions of the terms and of the privacy notice that the person accepts, with the time. The versions must be the current ones, so a page that showed an older version records nothing and answers consent_required.
  */
 export const acceptLegalDocuments = <ThrowOnError extends boolean = false>(options: Options<AcceptLegalDocumentsData, ThrowOnError>): RequestResult<AcceptLegalDocumentsResponses, AcceptLegalDocumentsErrors, ThrowOnError> => (options.client ?? client).post<AcceptLegalDocumentsResponses, AcceptLegalDocumentsErrors, ThrowOnError>({
     security: [{
@@ -319,7 +319,7 @@ export const getHostedPlan = <ThrowOnError extends boolean = false>(options?: Op
 /**
  * Open the account portal of the operator for the signed in account.
  *
- * Makes a single-use token that works for 60 seconds and answers the named path of the account portal with the token in the query (record 0190). The server stores only the digest of the token, and the portal redeems it through the operator API to learn the account. A locked account keeps this operation, because the portal is the way to unlock it (record 0201). An installation that names no portal answers 404 with the code not_found.
+ * Makes a single-use token that works for 60 seconds and answers the named path of the account portal with the token in the query. The server stores only the digest of the token, and the portal redeems it through the operator API to learn the account. A locked account keeps this operation, because the portal is the way to unlock it. An installation that names no portal answers 404 with the code not_found.
  */
 export const openAccountPortal = <ThrowOnError extends boolean = false>(options: Options<OpenAccountPortalData, ThrowOnError>): RequestResult<OpenAccountPortalResponses, OpenAccountPortalErrors, ThrowOnError> => (options.client ?? client).post<OpenAccountPortalResponses, OpenAccountPortalErrors, ThrowOnError>({
     security: [{
@@ -566,7 +566,7 @@ export const removeAccount = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Change the role, the state, the limit, or the controls of one account.
  *
- * Only an administrator changes an account. A change that would leave the installation with no enabled administrator is refused. A change of the controls names the revision that the administrator read, and an old revision answers 409 with the code controls_changed (record 0189).
+ * Only an administrator changes an account. A change that would leave the installation with no enabled administrator is refused. A change of the controls names the revision that the administrator read, and an old revision answers 409 with the code controls_changed.
  */
 export const updateAccount = <ThrowOnError extends boolean = false>(options: Options<UpdateAccountData, ThrowOnError>): RequestResult<UpdateAccountResponses, UpdateAccountErrors, ThrowOnError> => (options.client ?? client).patch<UpdateAccountResponses, UpdateAccountErrors, ThrowOnError>({
     security: [{
@@ -596,7 +596,7 @@ export const getAuthSession = <ThrowOnError extends boolean = false>(options?: O
 /**
  * Process the OAuth request.
  *
- * The opt-in OAuth provider serves this operation under record 0226. The route answers not found when MCP is off. OAuth errors keep their protocol format.
+ * The opt-in OAuth provider serves this operation. The route answers not found when MCP is off. OAuth errors keep their protocol format.
  */
 export const giveOAuthConsent = <ThrowOnError extends boolean = false>(options: Options<GiveOAuthConsentData, ThrowOnError>): RequestResult<GiveOAuthConsentResponses, GiveOAuthConsentErrors, ThrowOnError> => (options.client ?? client).post<GiveOAuthConsentResponses, GiveOAuthConsentErrors, ThrowOnError>({
     url: '/api/auth/oauth2/consent',
@@ -610,7 +610,7 @@ export const giveOAuthConsent = <ThrowOnError extends boolean = false>(options: 
 /**
  * Process the OAuth request.
  *
- * The opt-in OAuth provider serves this operation under record 0226. The route answers not found when MCP is off. OAuth errors keep their protocol format.
+ * The opt-in OAuth provider serves this operation. The route answers not found when MCP is off. OAuth errors keep their protocol format.
  */
 export const continueOAuthAuthorization = <ThrowOnError extends boolean = false>(options: Options<ContinueOAuthAuthorizationData, ThrowOnError>): RequestResult<ContinueOAuthAuthorizationResponses, ContinueOAuthAuthorizationErrors, ThrowOnError> => (options.client ?? client).post<ContinueOAuthAuthorizationResponses, ContinueOAuthAuthorizationErrors, ThrowOnError>({
     url: '/api/auth/oauth2/continue',
@@ -624,14 +624,14 @@ export const continueOAuthAuthorization = <ThrowOnError extends boolean = false>
 /**
  * Process the OAuth request.
  *
- * The opt-in OAuth provider serves this operation under record 0226. The route answers not found when MCP is off. OAuth errors keep their protocol format.
+ * The opt-in OAuth provider serves this operation. The route answers not found when MCP is off. OAuth errors keep their protocol format.
  */
 export const getOAuthClient = <ThrowOnError extends boolean = false>(options: Options<GetOAuthClientData, ThrowOnError>): RequestResult<GetOAuthClientResponses, GetOAuthClientErrors, ThrowOnError> => (options.client ?? client).get<GetOAuthClientResponses, GetOAuthClientErrors, ThrowOnError>({ url: '/api/auth/oauth2/public-client', ...options });
 
 /**
  * Process the OAuth request.
  *
- * The opt-in OAuth provider serves this operation under record 0226. The route answers not found when MCP is off. OAuth errors keep their protocol format.
+ * The opt-in OAuth provider serves this operation. The route answers not found when MCP is off. OAuth errors keep their protocol format.
  */
 export const registerOAuthClient = <ThrowOnError extends boolean = false>(options: Options<RegisterOAuthClientData, ThrowOnError>): RequestResult<RegisterOAuthClientResponses, RegisterOAuthClientErrors, ThrowOnError> => (options.client ?? client).post<RegisterOAuthClientResponses, RegisterOAuthClientErrors, ThrowOnError>({
     url: '/api/auth/oauth2/register',
@@ -645,7 +645,7 @@ export const registerOAuthClient = <ThrowOnError extends boolean = false>(option
 /**
  * Process the OAuth request.
  *
- * The opt-in OAuth provider serves this operation under record 0226. The route answers not found when MCP is off. OAuth errors keep their protocol format.
+ * The opt-in OAuth provider serves this operation. The route answers not found when MCP is off. OAuth errors keep their protocol format.
  */
 export const revokeOAuthToken = <ThrowOnError extends boolean = false>(options: Options<RevokeOAuthTokenData, ThrowOnError>): RequestResult<RevokeOAuthTokenResponses, RevokeOAuthTokenErrors, ThrowOnError> => (options.client ?? client).post<RevokeOAuthTokenResponses, RevokeOAuthTokenErrors, ThrowOnError>({
     ...urlSearchParamsBodySerializer,
@@ -660,7 +660,7 @@ export const revokeOAuthToken = <ThrowOnError extends boolean = false>(options: 
 /**
  * Process the OAuth request.
  *
- * The opt-in OAuth provider serves this operation under record 0226. The route answers not found when MCP is off. OAuth errors keep their protocol format.
+ * The opt-in OAuth provider serves this operation. The route answers not found when MCP is off. OAuth errors keep their protocol format.
  */
 export const exchangeOAuthToken = <ThrowOnError extends boolean = false>(options: Options<ExchangeOAuthTokenData, ThrowOnError>): RequestResult<ExchangeOAuthTokenResponses, ExchangeOAuthTokenErrors, ThrowOnError> => (options.client ?? client).post<ExchangeOAuthTokenResponses, ExchangeOAuthTokenErrors, ThrowOnError>({
     ...urlSearchParamsBodySerializer,
@@ -836,7 +836,7 @@ export const updateInstallation = <ThrowOnError extends boolean = false>(options
 /**
  * Remove one legal document of the installation.
  *
- * Only an administrator removes a document. The server refuses while the server environment sets the documents, and while open registration needs them (record 0114).
+ * Only an administrator removes a document. The server refuses while the server environment sets the documents, and while open registration needs them.
  */
 export const removeLegalDocument = <ThrowOnError extends boolean = false>(options: Options<RemoveLegalDocumentData, ThrowOnError>): RequestResult<RemoveLegalDocumentResponses, RemoveLegalDocumentErrors, ThrowOnError> => (options.client ?? client).delete<RemoveLegalDocumentResponses, RemoveLegalDocumentErrors, ThrowOnError>({
     security: [{
@@ -855,7 +855,7 @@ export const removeLegalDocument = <ThrowOnError extends boolean = false>(option
 /**
  * Read one legal document of the installation to change it.
  *
- * Only an administrator reads the stored text or address of a document and the template of the document, with the facts that the server knows already filled in (record 0148).
+ * Only an administrator reads the stored text or address of a document and the template of the document, with the facts that the server knows already filled in.
  */
 export const getLegalDocumentSettings = <ThrowOnError extends boolean = false>(options: Options<GetLegalDocumentSettingsData, ThrowOnError>): RequestResult<GetLegalDocumentSettingsResponses, GetLegalDocumentSettingsErrors, ThrowOnError> => (options.client ?? client).get<GetLegalDocumentSettingsResponses, GetLegalDocumentSettingsErrors, ThrowOnError>({
     security: [{
@@ -874,7 +874,7 @@ export const getLegalDocumentSettings = <ThrowOnError extends boolean = false>(o
 /**
  * Set one legal document of the installation.
  *
- * Only an administrator sets a document: a Markdown text that this server serves, or an external address, and its version. The documents apply when both exist. A text that still holds a blank of the template is refused. A new version asks every account to accept again (record 0120).
+ * Only an administrator sets a document: a Markdown text that this server serves, or an external address, and its version. The documents apply when both exist. A text that still holds a blank of the template is refused. A new version asks every account to accept again.
  */
 export const updateLegalDocument = <ThrowOnError extends boolean = false>(options: Options<UpdateLegalDocumentData, ThrowOnError>): RequestResult<UpdateLegalDocumentResponses, UpdateLegalDocumentErrors, ThrowOnError> => (options.client ?? client).put<UpdateLegalDocumentResponses, UpdateLegalDocumentErrors, ThrowOnError>({
     security: [{
@@ -897,7 +897,7 @@ export const updateLegalDocument = <ThrowOnError extends boolean = false>(option
 /**
  * Remove the mail transport of the installation.
  *
- * Only an administrator removes the mail transport. The server refuses while the server environment sets it, and while open registration needs it (record 0114).
+ * Only an administrator removes the mail transport. The server refuses while the server environment sets it, and while open registration needs it.
  */
 export const removeMailSettings = <ThrowOnError extends boolean = false>(options?: Options<RemoveMailSettingsData, ThrowOnError>): RequestResult<RemoveMailSettingsResponses, RemoveMailSettingsErrors, ThrowOnError> => (options?.client ?? client).delete<RemoveMailSettingsResponses, RemoveMailSettingsErrors, ThrowOnError>({
     security: [{
@@ -916,7 +916,7 @@ export const removeMailSettings = <ThrowOnError extends boolean = false>(options
 /**
  * Set the mail transport of the installation.
  *
- * Only an administrator sets the mail transport (record 0148). A password that the body leaves out keeps the stored one, and no answer holds a password. The server refuses the change while the server environment sets the mail transport.
+ * Only an administrator sets the mail transport. A password that the body leaves out keeps the stored one, and no answer holds a password. The server refuses the change while the server environment sets the mail transport.
  */
 export const updateMailSettings = <ThrowOnError extends boolean = false>(options: Options<UpdateMailSettingsData, ThrowOnError>): RequestResult<UpdateMailSettingsResponses, UpdateMailSettingsErrors, ThrowOnError> => (options.client ?? client).put<UpdateMailSettingsResponses, UpdateMailSettingsErrors, ThrowOnError>({
     security: [{
@@ -939,7 +939,7 @@ export const updateMailSettings = <ThrowOnError extends boolean = false>(options
 /**
  * Send a test message to the address of the administrator.
  *
- * Sends one message through the mail transport that applies now, to the address of the administrator who asks (record 0148). A failure names its kind and never the answer of the mail server.
+ * Sends one message through the mail transport that applies now, to the address of the administrator who asks. A failure names its kind and never the answer of the mail server.
  */
 export const sendTestMessage = <ThrowOnError extends boolean = false>(options?: Options<SendTestMessageData, ThrowOnError>): RequestResult<SendTestMessageResponses, SendTestMessageErrors, ThrowOnError> => (options?.client ?? client).post<SendTestMessageResponses, SendTestMessageErrors, ThrowOnError>({
     security: [{
@@ -1033,7 +1033,7 @@ export const recordNotificationReceipt = <ThrowOnError extends boolean = false>(
 /**
  * Find one account by its sign-in address.
  *
- * A service of the operator finds an account by its address and reads its controls with their revision and its usage (record 0190). The answer holds no note, no workspace and no published link.
+ * A service of the operator finds an account by its address and reads its controls with their revision and its usage. The answer holds no note, no workspace and no published link.
  */
 export const findOperatorAccount = <ThrowOnError extends boolean = false>(options: Options<FindOperatorAccountData, ThrowOnError>): RequestResult<FindOperatorAccountResponses, FindOperatorAccountErrors, ThrowOnError> => (options.client ?? client).get<FindOperatorAccountResponses, FindOperatorAccountErrors, ThrowOnError>({
     security: [{
@@ -1048,7 +1048,7 @@ export const findOperatorAccount = <ThrowOnError extends boolean = false>(option
 /**
  * Remove one account and every note it owns.
  *
- * A service of the operator removes one account through the one removal of record 0111. The account, its workspaces, its sessions and its settings go, and a tombstone stays. The removal of the last enabled administrator is refused.
+ * A service of the operator removes one account through the one removal of an account. The account, its workspaces, its sessions and its settings go, and a tombstone stays. The removal of the last enabled administrator is refused.
  */
 export const removeOperatorAccount = <ThrowOnError extends boolean = false>(options: Options<RemoveOperatorAccountData, ThrowOnError>): RequestResult<RemoveOperatorAccountResponses, RemoveOperatorAccountErrors, ThrowOnError> => (options.client ?? client).delete<RemoveOperatorAccountResponses, RemoveOperatorAccountErrors, ThrowOnError>({
     security: [{
@@ -1063,7 +1063,7 @@ export const removeOperatorAccount = <ThrowOnError extends boolean = false>(opti
 /**
  * Read the controls and the usage of one account.
  *
- * A service of the operator reads the controls of one account with their revision, and its usage (record 0190). A later write of the controls names that revision.
+ * A service of the operator reads the controls of one account with their revision, and its usage. A later write of the controls names that revision.
  */
 export const readOperatorAccount = <ThrowOnError extends boolean = false>(options: Options<ReadOperatorAccountData, ThrowOnError>): RequestResult<ReadOperatorAccountResponses, ReadOperatorAccountErrors, ThrowOnError> => (options.client ?? client).get<ReadOperatorAccountResponses, ReadOperatorAccountErrors, ThrowOnError>({
     security: [{
@@ -1078,7 +1078,7 @@ export const readOperatorAccount = <ThrowOnError extends boolean = false>(option
 /**
  * Record one billing analytics event of one account.
  *
- * The billing service of the operator sends one event of the analytics catalog whose source is billing (record 0263). The server checks the event against the catalog and the policy of the installation, and the analytics recorder reads the choice of the account before it sends the event. The `key` names the billing fact once, so a retry of the same fact gets the same event id, and the analytics service removes the copy later. The answer is 204 for each valid request, also when the server drops the event, so it does not tell the choice of the account.
+ * The billing service of the operator sends one event of the analytics catalog whose source is billing. The server checks the event against the catalog and the policy of the installation, and the analytics recorder reads the choice of the account before it sends the event. The `key` names the billing fact once, so a retry of the same fact gets the same event id, and the analytics service removes the copy later. The answer is 204 for each valid request, also when the server drops the event, so it does not tell the choice of the account.
  */
 export const recordOperatorAnalyticsEvent = <ThrowOnError extends boolean = false>(options: Options<RecordOperatorAnalyticsEventData, ThrowOnError>): RequestResult<RecordOperatorAnalyticsEventResponses, RecordOperatorAnalyticsEventErrors, ThrowOnError> => (options.client ?? client).post<RecordOperatorAnalyticsEventResponses, RecordOperatorAnalyticsEventErrors, ThrowOnError>({
     security: [{
@@ -1097,7 +1097,7 @@ export const recordOperatorAnalyticsEvent = <ThrowOnError extends boolean = fals
 /**
  * Change the controls of one account.
  *
- * A service of the operator changes the controls of one account with the revision that it read (record 0189). A write that names an old revision answers 409 with the code controls_changed and changes nothing, so a write that was made from an old state cannot replace a newer one. If the installation has stopped scheduled account removal, a request to set a lock with a removal date answers 403 with the code scheduled_removal_disabled.
+ * A service of the operator changes the controls of one account with the revision that it read. A write that names an old revision answers 409 with the code controls_changed and changes nothing, so a write that was made from an old state cannot replace a newer one. If the installation has stopped scheduled account removal, a request to set a lock with a removal date answers 403 with the code scheduled_removal_disabled.
  */
 export const setOperatorAccountControls = <ThrowOnError extends boolean = false>(options: Options<SetOperatorAccountControlsData, ThrowOnError>): RequestResult<SetOperatorAccountControlsResponses, SetOperatorAccountControlsErrors, ThrowOnError> => (options.client ?? client).patch<SetOperatorAccountControlsResponses, SetOperatorAccountControlsErrors, ThrowOnError>({
     security: [{
@@ -1135,7 +1135,7 @@ export const setOperatorHostedPlan = <ThrowOnError extends boolean = false>(opti
 /**
  * Read the seat usage of one account.
  *
- * A service of the operator reads the members and open invites that use seats across the workspaces owned by one account (record 0190).
+ * A service of the operator reads the members and open invites that use seats across the workspaces owned by one account.
  */
 export const readOperatorAccountSeats = <ThrowOnError extends boolean = false>(options: Options<ReadOperatorAccountSeatsData, ThrowOnError>): RequestResult<ReadOperatorAccountSeatsResponses, ReadOperatorAccountSeatsErrors, ThrowOnError> => (options.client ?? client).get<ReadOperatorAccountSeatsResponses, ReadOperatorAccountSeatsErrors, ThrowOnError>({
     security: [{
@@ -1150,7 +1150,7 @@ export const readOperatorAccountSeats = <ThrowOnError extends boolean = false>(o
 /**
  * List the account events after a cursor.
  *
- * A service of the operator reads the events of the accounts after its own cursor, oldest first: an account was made, its address was verified, or it was removed (record 0190). The core sends nothing out, so the service asks. The positions follow the order of the commits, so a reader that continues after the last position misses no event.
+ * A service of the operator reads the events of the accounts after its own cursor, oldest first: an account was made, its address was verified, or it was removed. The core sends nothing out, so the service asks. The positions follow the order of the commits, so a reader that continues after the last position misses no event.
  */
 export const listOperatorAccountEvents = <ThrowOnError extends boolean = false>(options?: Options<ListOperatorAccountEventsData, ThrowOnError>): RequestResult<ListOperatorAccountEventsResponses, ListOperatorAccountEventsErrors, ThrowOnError> => (options?.client ?? client).get<ListOperatorAccountEventsResponses, ListOperatorAccountEventsErrors, ThrowOnError>({
     security: [{
@@ -1165,7 +1165,7 @@ export const listOperatorAccountEvents = <ThrowOnError extends boolean = false>(
 /**
  * Redeem the token of one portal handoff.
  *
- * The account portal of the operator redeems the token that it received and learns the account and its address (record 0190). A token works once and for 60 seconds. A used, an expired and an unknown token all answer 404 with the code not_found.
+ * The account portal of the operator redeems the token that it received and learns the account and its address. A token works once and for 60 seconds. A used, an expired and an unknown token all answer 404 with the code not_found.
  */
 export const redeemAccountHandoff = <ThrowOnError extends boolean = false>(options: Options<RedeemAccountHandoffData, ThrowOnError>): RequestResult<RedeemAccountHandoffResponses, RedeemAccountHandoffErrors, ThrowOnError> => (options.client ?? client).post<RedeemAccountHandoffResponses, RedeemAccountHandoffErrors, ThrowOnError>({
     security: [{
@@ -1233,7 +1233,7 @@ export const releaseOperatorHostedPlanWriter = <ThrowOnError extends boolean = f
 /**
  * Read the totals of the installation for one month.
  *
- * A service of the operator reads the totals of the whole installation for one calendar month in UTC: the published transfer, the downloads, and the calls to the object store (record 0193). A month with no count answers zero for each total.
+ * A service of the operator reads the totals of the whole installation for one calendar month in UTC: the published transfer, the downloads, and the calls to the object store. A month with no count answers zero for each total.
  */
 export const readOperatorTotals = <ThrowOnError extends boolean = false>(options?: Options<ReadOperatorTotalsData, ThrowOnError>): RequestResult<ReadOperatorTotalsResponses, ReadOperatorTotalsErrors, ThrowOnError> => (options?.client ?? client).get<ReadOperatorTotalsResponses, ReadOperatorTotalsErrors, ThrowOnError>({
     security: [{
@@ -1255,7 +1255,7 @@ export const getReadiness = <ThrowOnError extends boolean = false>(options?: Opt
 /**
  * Make an account from an invitation and sign it in.
  *
- * Makes an account for the address that the invitation binds, with the given password, and starts its session. A workspace invitation also creates the invited membership in the same transaction as the account and its Personal workspace. A valid link proves the invited address. A used, revoked, or expired invitation makes nothing, and the answer does not say which of the three applied. Two requests with one invitation make one account. When the installation names its terms and its privacy notice, the request names the versions that the person accepted, and a missing or an older version makes nothing (record 0120).
+ * Makes an account for the address that the invitation binds, with the given password, and starts its session. A workspace invitation also creates the invited membership in the same transaction as the account and its Personal workspace. A valid link proves the invited address. A used, revoked, or expired invitation makes nothing, and the answer does not say which of the three applied. Two requests with one invitation make one account. When the installation names its terms and its privacy notice, the request names the versions that the person accepted, and a missing or an older version makes nothing.
  */
 export const registerAccount = <ThrowOnError extends boolean = false>(options: Options<RegisterAccountData, ThrowOnError>): RequestResult<RegisterAccountResponses, RegisterAccountErrors, ThrowOnError> => (options.client ?? client).post<RegisterAccountResponses, RegisterAccountErrors, ThrowOnError>({
     url: '/api/registrations',
@@ -1269,7 +1269,7 @@ export const registerAccount = <ThrowOnError extends boolean = false>(options: O
 /**
  * Read a proof of work challenge for one sign-up.
  *
- * Answers a random value, a difficulty and an expiry, signed by this server (record 0115). The browser finds a solution whose digest starts with as many zero bits as the difficulty names, and sends it with the sign-up. One solution makes one account. No third party takes part. The installation must have the open registration policy.
+ * Answers a random value, a difficulty and an expiry, signed by this server. The browser finds a solution whose digest starts with as many zero bits as the difficulty names, and sends it with the sign-up. One solution makes one account. No third party takes part. The installation must have the open registration policy.
  */
 export const getSignUpChallenge = <ThrowOnError extends boolean = false>(options?: Options<GetSignUpChallengeData, ThrowOnError>): RequestResult<GetSignUpChallengeResponses, GetSignUpChallengeErrors, ThrowOnError> => (options?.client ?? client).get<GetSignUpChallengeResponses, GetSignUpChallengeErrors, ThrowOnError>({ url: '/api/registrations/challenge', ...options });
 
@@ -1290,7 +1290,7 @@ export const readInvitation = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Ask for an account with an address.
  *
- * Open registration (record 0114). A new address gets a pending account and a verification link by mail. The pending account has no password: the person chooses it at the link, after the mail proves the address, so nobody can choose the password of an address that they cannot read. An address that already signs in gets a mail that tells its owner about the attempt. A pending address is replaced, so every earlier link of that address opens nothing. Every one of these answers the same status and body, so the answer states nothing about the address. The installation must have the open registration policy. When the installation has a Turnstile check, a sign-up without a token that passes is refused with the problem code human_check_failed (record 0261). When a hosted installation has sent its daily budget of sign-up messages, a sign-up is refused with 429 and the problem code sign_ups_paused, and no pending account is made.
+ * Open registration. A new address gets a pending account and a verification link by mail. The pending account has no password: the person chooses it at the link, after the mail proves the address, so nobody can choose the password of an address that they cannot read. An address that already signs in gets a mail that tells its owner about the attempt. A pending address is replaced, so every earlier link of that address opens nothing. Every one of these answers the same status and body, so the answer states nothing about the address. The installation must have the open registration policy. When the installation has a Turnstile check, a sign-up without a token that passes is refused with the problem code human_check_failed. When a hosted installation has sent its daily budget of sign-up messages, a sign-up is refused with 429 and the problem code sign_ups_paused, and no pending account is made.
  */
 export const signUpAccount = <ThrowOnError extends boolean = false>(options: Options<SignUpAccountData, ThrowOnError>): RequestResult<SignUpAccountResponses, SignUpAccountErrors, ThrowOnError> => (options.client ?? client).post<SignUpAccountResponses, SignUpAccountErrors, ThrowOnError>({
     url: '/api/registrations/open',
@@ -1304,7 +1304,7 @@ export const signUpAccount = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Prove the address of a pending account, set its password and make the account.
  *
- * Takes the token of a verification link and the password that the person chooses. The first use of a valid token sets the password, marks the address verified, makes the account and starts its session. When the installation names its legal documents, the first use must also give the consent of the person (record 0120). A first use without a password is refused with verification_password_required, and without consent with consent_required. A later use of a valid token answers the address of the account, ignores a password, and starts no session. A link stays valid until it expires. An expired, a replaced and an unknown token all take one refusal. The token travels in the body, so it reaches no address log.
+ * Takes the token of a verification link and the password that the person chooses. The first use of a valid token sets the password, marks the address verified, makes the account and starts its session. When the installation names its legal documents, the first use must also give the consent of the person. A first use without a password is refused with verification_password_required, and without consent with consent_required. A later use of a valid token answers the address of the account, ignores a password, and starts no session. A link stays valid until it expires. An expired, a replaced and an unknown token all take one refusal. The token travels in the body, so it reaches no address log.
  */
 export const verifyAddress = <ThrowOnError extends boolean = false>(options: Options<VerifyAddressData, ThrowOnError>): RequestResult<VerifyAddressResponses, VerifyAddressErrors, ThrowOnError> => (options.client ?? client).post<VerifyAddressResponses, VerifyAddressErrors, ThrowOnError>({
     url: '/api/registrations/verification',
@@ -1318,7 +1318,7 @@ export const verifyAddress = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Read the address and the state of a verification link.
  *
- * Answers the address of a valid verification link and whether its account exists, so the page of the link shows the address before the person chooses the password of the new account (record 0114). The call changes nothing. An expired, a replaced and an unknown token all take one refusal. The code is registration_closed when the account does not exist yet and the installation no longer takes open sign-ups. The token travels in the body, so it reaches no address log.
+ * Answers the address of a valid verification link and whether its account exists, so the page of the link shows the address before the person chooses the password of the new account. The call changes nothing. An expired, a replaced and an unknown token all take one refusal. The code is registration_closed when the account does not exist yet and the installation no longer takes open sign-ups. The token travels in the body, so it reaches no address log.
  */
 export const readVerification = <ThrowOnError extends boolean = false>(options: Options<ReadVerificationData, ThrowOnError>): RequestResult<ReadVerificationResponses, ReadVerificationErrors, ThrowOnError> => (options.client ?? client).post<ReadVerificationResponses, ReadVerificationErrors, ThrowOnError>({
     url: '/api/registrations/verification/state',
@@ -1680,7 +1680,7 @@ export const updateDailyNoteSettings = <ThrowOnError extends boolean = false>(op
 /**
  * Download the notes, images and tasks of a workspace as a zip archive.
  *
- * Answers a zip archive that holds every live note of the workspace as a Markdown file at its stored path, plus every live image at its stored path. The archive also includes a versioned manifest and the tasks, reminders and completion history of the workspace, including tasks in Trash. Content follows the areas granted to the caller. A deleted note or image is not in the archive. Nothing in the archive needs this application to be read again, so it is also the cheapest disaster recovery. The server plans the archive from the live heads before its first byte, then streams it with its exact length. If a read fails during streaming, the server closes the connection before the archive is complete. A workspace of more files or bytes than one zip archive holds without ZIP64 answers 422 with the code export_too_large. One import or export of an account runs at once (429 archive_job_running) and a few of the installation (503 archive_jobs_busy, with Retry-After). A request that states Sec-Fetch-Site cross-site is refused, so a page of another site cannot start an export of the account. A browser reads this address itself to save a large archive to its disk, so it holds no required query or header parameter (record 0178). Every archive that this operation answers is an archive that importWorkspace takes. Set part to start for a bounded archive. The notesapp-next-export-part header names the next part when there are more files. Use the cursor from notesapp-export-part in a HEAD response to download the checked part. If that part changed, the download answers 409. Check and download the same part again.
+ * Answers a zip archive that holds every live note of the workspace as a Markdown file at its stored path, plus every live image at its stored path. The archive also includes a versioned manifest and the tasks, reminders and completion history of the workspace, including tasks in Trash. Content follows the areas granted to the caller. A deleted note or image is not in the archive. Nothing in the archive needs this application to be read again, so it is also the cheapest disaster recovery. The server plans the archive from the live heads before its first byte, then streams it with its exact length. If a read fails during streaming, the server closes the connection before the archive is complete. A workspace of more files or bytes than one zip archive holds without ZIP64 answers 422 with the code export_too_large. One import or export of an account runs at once (429 archive_job_running) and a few of the installation (503 archive_jobs_busy, with Retry-After). A request that states Sec-Fetch-Site cross-site is refused, so a page of another site cannot start an export of the account. A browser reads this address itself to save a large archive to its disk, so it holds no required query or header parameter. Every archive that this operation answers is an archive that importWorkspace takes. Set part to start for a bounded archive. The notesapp-next-export-part header names the next part when there are more files. Use the cursor from notesapp-export-part in a HEAD response to download the checked part. If that part changed, the download answers 409. Check and download the same part again.
  */
 export const exportWorkspace = <ThrowOnError extends boolean = false>(options: Options<ExportWorkspaceData, ThrowOnError>): RequestResult<ExportWorkspaceResponses, ExportWorkspaceErrors, ThrowOnError> => (options.client ?? client).get<ExportWorkspaceResponses, ExportWorkspaceErrors, ThrowOnError>({
     security: [{
@@ -1699,7 +1699,7 @@ export const exportWorkspace = <ThrowOnError extends boolean = false>(options: O
 /**
  * Check that the workspace can be exported now.
  *
- * Plans the archive of exportWorkspace and answers its headers with no body: the exact length and the download name. It holds an archive job slot while planning, including the sizes of the manifest and task data. A client checks it before it hands the address of exportWorkspace to the browser, so a workspace that one archive cannot hold, a missing workspace and a missing session reach the person as a sentence (record 0178). A HEAD answer has no body, so the status names the cause.
+ * Plans the archive of exportWorkspace and answers its headers with no body: the exact length and the download name. It holds an archive job slot while planning, including the sizes of the manifest and task data. A client checks it before it hands the address of exportWorkspace to the browser, so a workspace that one archive cannot hold, a missing workspace and a missing session reach the person as a sentence. A HEAD answer has no body, so the status names the cause.
  */
 export const inspectWorkspaceExport = <ThrowOnError extends boolean = false>(options: Options<InspectWorkspaceExportData, ThrowOnError>): RequestResult<InspectWorkspaceExportResponses, InspectWorkspaceExportErrors, ThrowOnError> => (options.client ?? client).head<InspectWorkspaceExportResponses, InspectWorkspaceExportErrors, ThrowOnError>({
     security: [{
@@ -1928,7 +1928,7 @@ export const updateWorkspaceIcon = <ThrowOnError extends boolean = false>(option
 /**
  * Start the upload of a portable workspace zip archive in parts.
  *
- * An import sends its archive in parts, because a proxy in front of the server refuses a large request body (record 0192). This operation starts the upload and answers its identifier and the size of each part. The client then sends every part with sendWorkspaceImportPart and ends with completeWorkspaceImport. The stated size is checked against the bound of one archive, up to 4 GiB without ZIP64, so a zip file that is too large is refused before a part is sent. An account has one open import: a start removes every earlier import of the account that is still open. An active archive job for the account causes the start to return 429 with Retry-After. When the server keeps the parts on its own disk, a size that its free space cannot hold answers 507 storage_full. Any server instance of the installation takes the next request of the upload. An upload that nobody completes is removed after one day.
+ * An import sends its archive in parts, because a proxy in front of the server refuses a large request body. This operation starts the upload and answers its identifier and the size of each part. The client then sends every part with sendWorkspaceImportPart and ends with completeWorkspaceImport. The stated size is checked against the bound of one archive, up to 4 GiB without ZIP64, so a zip file that is too large is refused before a part is sent. An account has one open import: a start removes every earlier import of the account that is still open. An active archive job for the account causes the start to return 429 with Retry-After. When the server keeps the parts on its own disk, a size that its free space cannot hold answers 507 storage_full. Any server instance of the installation takes the next request of the upload. An upload that nobody completes is removed after one day.
  */
 export const startWorkspaceImport = <ThrowOnError extends boolean = false>(options: Options<StartWorkspaceImportData, ThrowOnError>): RequestResult<StartWorkspaceImportResponses, StartWorkspaceImportErrors, ThrowOnError> => (options.client ?? client).post<StartWorkspaceImportResponses, StartWorkspaceImportErrors, ThrowOnError>({
     security: [{
@@ -1951,7 +1951,7 @@ export const startWorkspaceImport = <ThrowOnError extends boolean = false>(optio
 /**
  * Remove an import upload and every part that it holds.
  *
- * Removes one import that startWorkspaceImport started, with its parts and with the archive of a completion that a refusal stopped (record 0192). A client calls it when a part or the completion fails, so the parts do not hold the storage of the server for a day. An import that is not there, or that another account started, answers removed as well, so a second call changes nothing. An active archive job for the account causes this operation to return 429 with Retry-After. The upload stays available for completion.
+ * Removes one import that startWorkspaceImport started, with its parts and with the archive of a completion that a refusal stopped. A client calls it when a part or the completion fails, so the parts do not hold the storage of the server for a day. An import that is not there, or that another account started, answers removed as well, so a second call changes nothing. An active archive job for the account causes this operation to return 429 with Retry-After. The upload stays available for completion.
  */
 export const abortWorkspaceImport = <ThrowOnError extends boolean = false>(options: Options<AbortWorkspaceImportData, ThrowOnError>): RequestResult<AbortWorkspaceImportResponses, AbortWorkspaceImportErrors, ThrowOnError> => (options.client ?? client).delete<AbortWorkspaceImportResponses, AbortWorkspaceImportErrors, ThrowOnError>({
     security: [{
@@ -1970,7 +1970,7 @@ export const abortWorkspaceImport = <ThrowOnError extends boolean = false>(optio
 /**
  * Complete an import and read its zip archive into the workspace.
  *
- * Joins the parts of an import into one archive and imports it (record 0192). Parts that do not make one archive answer archive_invalid. The import reads Markdown files and image files at their archive paths. An image outside the attachments folder moves into it, and a wiki link whose target is in the archive becomes a standard link (record 0172). The settings of a tool and every other kind of file are left out, and the answer counts them. Every imported path must be free in the workspace. The operation takes every archive that exportWorkspace answers: up to 65534 files and 4 GiB without ZIP64. A refused archive answers archive_invalid, archive_too_many_files or archive_too_large. Record 0170 bounds the work: one import or export of an account runs at once (429 archive_job_running) and a few of the installation (503 archive_jobs_busy, with Retry-After), and an archive that the storage cannot hold answers 507 storage_full. After such a refusal the parts stay, so the client completes the import again later. Every file is checked before the first commit. With resumable archive intake enabled, each batch saves a checkpoint with its workspace changes. Completing the same import again skips committed files and imports the remaining files. A changed ZIP after a checkpoint returns 422 archive_invalid before the server writes any more files. Each completion uses its own ZIP copy. The server keeps the staged archive after temporary storage failures and after a partial commit, until the import succeeds, is cancelled or expires. If the server cannot confirm a commit, it answers 503 import_commit_unknown. Check the workspace before starting a new import. Completing a saved import again returns its original result.
+ * Joins the parts of an import into one archive and imports it. Parts that do not make one archive answer archive_invalid. The import reads Markdown files and image files at their archive paths. An image outside the attachments folder moves into it, and a wiki link whose target is in the archive becomes a standard link. The settings of a tool and every other kind of file are left out, and the answer counts them. Every imported path must be free in the workspace. The operation takes every archive that exportWorkspace answers: up to 65534 files and 4 GiB without ZIP64. A refused archive answers archive_invalid, archive_too_many_files or archive_too_large. The work is bounded: one import or export of an account runs at once (429 archive_job_running) and a few of the installation (503 archive_jobs_busy, with Retry-After), and an archive that the storage cannot hold answers 507 storage_full. After such a refusal the parts stay, so the client completes the import again later. Every file is checked before the first commit. With resumable archive intake enabled, each batch saves a checkpoint with its workspace changes. Completing the same import again skips committed files and imports the remaining files. A changed ZIP after a checkpoint returns 422 archive_invalid before the server writes any more files. Each completion uses its own ZIP copy. The server keeps the staged archive after temporary storage failures and after a partial commit, until the import succeeds, is cancelled or expires. If the server cannot confirm a commit, it answers 503 import_commit_unknown. Check the workspace before starting a new import. Completing a saved import again returns its original result.
  */
 export const completeWorkspaceImport = <ThrowOnError extends boolean = false>(options: Options<CompleteWorkspaceImportData, ThrowOnError>): RequestResult<CompleteWorkspaceImportResponses, CompleteWorkspaceImportErrors, ThrowOnError> => (options.client ?? client).post<CompleteWorkspaceImportResponses, CompleteWorkspaceImportErrors, ThrowOnError>({
     security: [{
@@ -1989,7 +1989,7 @@ export const completeWorkspaceImport = <ThrowOnError extends boolean = false>(op
 /**
  * Send one part of a workspace zip archive.
  *
- * Stores one part of an import that startWorkspaceImport started (record 0192). The body is the bytes of the part, and it states its length. Every part but the last holds exactly the part size that the start answered, and no part holds more. A part sent again replaces the earlier one. The gap between two chunks of the body is bounded, so a sender that stops in the middle is answered and the part is not stored. An import that does not exist, or that another account started, answers not_found. When the server keeps the parts on its own disk, a part that its free space cannot hold answers 507 storage_full before a byte of it is read.
+ * Stores one part of an import that startWorkspaceImport started. The body is the bytes of the part, and it states its length. Every part but the last holds exactly the part size that the start answered, and no part holds more. A part sent again replaces the earlier one. The gap between two chunks of the body is bounded, so a sender that stops in the middle is answered and the part is not stored. An import that does not exist, or that another account started, answers not_found. When the server keeps the parts on its own disk, a part that its free space cannot hold answers 507 storage_full before a byte of it is read.
  */
 export const sendWorkspaceImportPart = <ThrowOnError extends boolean = false>(options: Options<SendWorkspaceImportPartData, ThrowOnError>): RequestResult<SendWorkspaceImportPartResponses, SendWorkspaceImportPartErrors, ThrowOnError> => (options.client ?? client).put<SendWorkspaceImportPartResponses, SendWorkspaceImportPartErrors, ThrowOnError>({
     bodySerializer: null,
@@ -2797,7 +2797,7 @@ export const getRootHealth = <ThrowOnError extends boolean = false>(options?: Op
 /**
  * Read one legal document of the installation.
  *
- * Answers the terms or the privacy notice as one HTML document that the server builds from the Markdown file of the operator, with the one sanitized renderer (record 0140). The page holds no script, and its only style sheet is the built style sheet of the application. The operation declares an empty security requirement, so a person reads the documents before they have an account. A document that the operator names by an external address, or does not name, answers not found.
+ * Answers the terms or the privacy notice as one HTML document that the server builds from the Markdown file of the operator, with the one sanitized renderer. The page holds no script, and its only style sheet is the built style sheet of the application. The operation declares an empty security requirement, so a person reads the documents before they have an account. A document that the operator names by an external address, or does not name, answers not found.
  */
 export const getLegalDocument = <ThrowOnError extends boolean = false>(options: Options<GetLegalDocumentData, ThrowOnError>): RequestResult<GetLegalDocumentResponses, GetLegalDocumentErrors, ThrowOnError> => (options.client ?? client).get<GetLegalDocumentResponses, GetLegalDocumentErrors, ThrowOnError>({ url: '/legal/{document}', ...options });
 

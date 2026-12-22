@@ -147,7 +147,7 @@ export type OwnedLink = {
   readonly createdAt: string;
   readonly expiresAt: string | null;
   readonly passwordProtected: boolean;
-  /** Whether an administrator took the link down after a report (0119). */
+  /** Whether an administrator took the link down after a report. */
   readonly takenDown: boolean;
 };
 
@@ -205,7 +205,7 @@ export function openableLinkScope(
  * screen shows the first two and keeps the rest for the tooltip of the row.
  *
  * A link that an administrator took down says so first, because it opens
- * nothing now and its owner cannot make it live again (record 0119).
+ * nothing now and its owner cannot make it live again.
  */
 export function linkFacts(
   link: OwnedLink,

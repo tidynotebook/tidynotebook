@@ -1,7 +1,7 @@
 /**
  * The changes that the sidebar tree writes to this device. Each one is one
- * operation of the local store (record 0032), and gives back the sentence that
- * states why it stopped.
+ * operation of the local store, and gives back the sentence that states why it
+ * stopped.
  *
  * The device is injected, so a unit test drives it.
  */

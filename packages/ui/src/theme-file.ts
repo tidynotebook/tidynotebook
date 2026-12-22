@@ -1,5 +1,5 @@
 /**
- * The theme file that a person imports and downloads (decision 0143).
+ * The theme file that a person imports and downloads.
  *
  * A theme file is JSON: a `name`, and a `light` palette, a `dark` palette or
  * both. A palette holds `tokens` with every name of `ThemeTokens` and `syntax`

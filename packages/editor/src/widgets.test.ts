@@ -59,8 +59,8 @@ await test('an image inside a sentence stays an inline region', () => {
 });
 
 await test('an external picture loads by itself and needs no resolver', () => {
-  // Decision 0067. The picture is the content, so it needs no action of the
-  // reader and no attachment resolver.
+  // The picture is the content, so it needs no action of the reader and no
+  // attachment resolver.
   const doc = '![alt](https://example.invalid/x.png)\n';
   const [region] = findRichRegions(stateOf(doc, 0));
   assert.equal(region?.kind, 'image');
@@ -273,9 +273,9 @@ await test('an attachment whose bytes are missing keeps its source', () => {
 });
 
 await test('a picture is a control only when the host can open it', () => {
-  // Record 0145. A host with a viewer makes the picture a button with a name,
-  // and a host with none, such as History, keeps a plain picture whose click
-  // opens the source.
+  // A host with a viewer makes the picture a button with a name, and a host
+  // with none, such as History, keeps a plain picture whose click opens the
+  // source.
   const doc = `![A red bike](${attachment})\n`;
   const [region] = findRichRegions(stateOf(doc, doc.length));
   assert.ok(region !== undefined);
@@ -347,8 +347,8 @@ function hiddenSources(doc: string, head: number): string[] {
 }
 
 await test('a new line inside a paragraph keeps its own line', () => {
-  // Decision 0107. The live preview joins no lines, so a paragraph does not
-  // reflow when the caret enters it or leaves it.
+  // The live preview joins no lines, so a paragraph does not reflow when the
+  // caret enters it or leaves it.
   const doc = 'One line.\nNext line.\n\nA second paragraph.\n';
   assert.deepEqual(hiddenSources(doc, doc.length - 1), []);
   assert.deepEqual(hiddenSources(doc, 3), []);
@@ -373,7 +373,7 @@ await test('a continuation line of a list item keeps its own line', () => {
 
 await test('a hard break keeps its line break and hides its marker', () => {
   // The marker is notation, so it goes while the caret is away and the line
-  // break it asks for stays (decision 0107).
+  // break it asks for stays.
   const doc = 'One line.  \nKept apart.\n\nAway.\n';
   const { hides } = buildRichWidgets(stateOf(doc, doc.length - 1), {});
   const found: string[] = [];
@@ -503,8 +503,8 @@ await test('an image alone on its line still draws as a block', () => {
 });
 
 await test('a fence is a diagram by the first word of its info string', () => {
-  // Review of record 0174: the editor read the whole info string, so a
-  // fence of `mermaid title` was code here and a diagram on the page.
+  // The editor read the whole info string, so a fence of `mermaid title` was
+  // code here and a diagram on the page.
   for (const info of ['Mermaid', 'mermaid title', ' mermaid'])
     assert.deepEqual(
       findRichRegions(stateOf(`\`\`\`${info}\ngraph TD;\n\`\`\`\n`, 0)).map(

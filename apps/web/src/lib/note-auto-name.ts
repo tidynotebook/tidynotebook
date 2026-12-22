@@ -1,5 +1,5 @@
 /**
- * The name that a new note takes from its first heading (record 0163).
+ * The name that a new note takes from its first heading.
  *
  * A new note was named New note, New note 2 and so on, and it kept that name
  * when its first line was a heading (issue 252). The name of a note now
@@ -13,7 +13,7 @@
  * The open editor applies the rule at the boundary of a version, so one
  * version holds the new heading and the new name. A rename is a path change,
  * and the server rewrites every portable link to the note when it accepts
- * the version (record 0037).
+ * the version.
  *
  * The functions are pure, so `note-auto-name.test.ts` states every rule. The
  * heading is read with the one grammar of `@tidynotebook/editor`.
@@ -165,14 +165,13 @@ export function headingNameOf(text: string): string | null {
 }
 
 /**
- * The layout that guards a daily note from the rule (record 0099).
+ * The layout that guards a daily note from the rule.
  *
  * A daily note keeps the name of its date. The settings of the member say
  * where daily notes live, and a fresh device with no connection has no
- * answer yet. The rule must still hold with no connection (record 0163), so
- * the default layout guards a note until the settings answer: a note at a
- * path of the default layout keeps its name, and every other note follows
- * its heading.
+ * answer yet. The rule must still hold with no connection, so the default
+ * layout guards a note until the settings answer: a note at a path of the
+ * default layout keeps its name, and every other note follows its heading.
  */
 export function dailyGuardLayout(
   settings: DailyNoteLayout | null,
@@ -192,7 +191,7 @@ export type HeadingStepInput = {
   readonly typing: boolean;
   /**
    * A person wrote in the note since its last version. A note that only
-   * opened writes no version (record 0133), so its heading renames nothing.
+   * opened writes no version, so its heading renames nothing.
    */
   readonly edited: boolean;
   readonly notes: readonly { readonly fileId: string; readonly path: string }[];

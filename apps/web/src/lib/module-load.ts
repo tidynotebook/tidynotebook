@@ -1,5 +1,5 @@
 /**
- * A module that a screen loads when a person asks for it (record 0177).
+ * A module that a screen loads when a person asks for it.
  *
  * A lazy component that does not arrive, for example offline or after a new
  * release, throws to the error boundary of its route, and the whole screen

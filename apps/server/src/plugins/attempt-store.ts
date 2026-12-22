@@ -15,11 +15,11 @@
  * and two callers stay apart.
  *
  * A deployment counts in PostgreSQL, so every server process of one
- * installation reads one count and a limit survives a restart (record 0121).
+ * installation reads one count and a limit survives a restart.
  * `databaseAttemptCounter` is that counter, and `http-app.ts` builds the store of
- * the plugin over it with `attemptStoreFor`. The map of this process stays for
- * a server that has no database, which is what a test of the boundary runs.
- * This file is the one place that decides where a count lives.
+ * the plugin over it with `attemptStoreFor`. The map of this process stays for a
+ * server that has no database, which is what a test of the boundary runs. This
+ * file is the one place that decides where a count lives.
  */
 import { isIPv4, isIPv6 } from 'node:net';
 
@@ -259,7 +259,7 @@ export function attemptStoreFor(
 }
 
 /**
- * The client part of the key of a report attempt (record 0119).
+ * The client part of the key of a report attempt.
  *
  * An IPv4 address counts alone. A host of IPv6 usually holds a whole /64
  * prefix and can draw a new address from it for each attempt, so an IPv6

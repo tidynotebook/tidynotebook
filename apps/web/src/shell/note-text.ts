@@ -1,6 +1,5 @@
 /**
- * The text of one note of the open workspace, for a template (records 0099
- * and 0149).
+ * The text of one note of the open workspace, for a template.
  *
  * A new daily note and an insert from a template both start from the text of
  * another note, and both read it here. The local store answers first, with
@@ -20,7 +19,7 @@ export type ServerNoteText = (
 
 /** The head text of one note through the generated `getFile`. */
 const serverNoteText: ServerNoteText = async (workspaceId, fileId) => {
-  // A template needs the text and no document (record 0168).
+  // A template needs the text and no document.
   const result = await getFile({
     path: { workspaceId, fileId },
     query: { content: 'text' },

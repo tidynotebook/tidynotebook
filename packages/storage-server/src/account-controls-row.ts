@@ -1,5 +1,5 @@
 /**
- * The controls of an account from the columns of one row (record 0189).
+ * The controls of an account from the columns of one row.
  *
  * Every query that answers the controls names the same columns, so one
  * reader turns them into the domain shape. The standing is a text column of

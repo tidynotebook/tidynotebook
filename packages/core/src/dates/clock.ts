@@ -1,5 +1,5 @@
 /**
- * A time of the day, as data (record 0149).
+ * A time of the day, as data.
  *
  * A template writes the time at which a device fills it. Like a calendar
  * date, the time is what the clock of the device reads, and not an instant,

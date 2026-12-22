@@ -1,13 +1,12 @@
 /**
- * The bounds of the import and export jobs that run at once (record 0170).
+ * The bounds of the import and export jobs that run at once.
  *
  * An import keeps an archive of up to 4 GiB on the storage volume, and an
  * export reads every live file of a workspace, so the number of such jobs
  * bounds the disk and the database work of the server. Each job holds one
  * reservation of `archive_jobs` in PostgreSQL while it runs, so the bound
- * holds across every process of the installation (record 0121). A job renews
- * its reservation while it runs, and a process that stops leaves a
- * reservation that expires.
+ * holds across every process of the installation. A job renews its reservation
+ * while it runs, and a process that stops leaves a reservation that expires.
  *
  * A reservation also states the most bytes that its job may write to the
  * storage volume, and answers the bytes of the other running jobs. An import

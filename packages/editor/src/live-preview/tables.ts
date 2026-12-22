@@ -45,14 +45,14 @@ function tableCellMark(
 
 /**
  * Hides the padding of one cell, so a column is as wide as its text and not
- * as wide as the spaces the writer pads it with (record 0147).
+ * as wide as the spaces the writer pads it with.
  *
- * The caret never stands in the padding (record 0095), so this changes
- * what a person sees and not where the caret goes. The spaces between the
- * text and an empty caret stay on the screen: a space that a person just
- * typed at the end of a cell is padding until the next letter, and it must
- * not vanish under the caret. An empty cell keeps one space after the
- * place of its caret, so it keeps a line box and its row keeps its height.
+ * The caret never stands in the padding, so this changes what a person sees and
+ * not where the caret goes. The spaces between the text and an empty caret stay
+ * on the screen: a space that a person just typed at the end of a cell is
+ * padding until the next letter, and it must not vanish under the caret. An
+ * empty cell keeps one space after the place of its caret, so it keeps a line
+ * box and its row keeps its height.
  */
 function tablePaddingHide(draw: PreviewCanvas, from: number, to: number): void {
   const text = draw.doc.sliceString(from, to);
@@ -135,9 +135,9 @@ function drawTableRow(
   alignments: readonly ColumnAlign[],
 ): boolean {
   const header = node.name === 'TableHeader';
-  // A table is a grid over its text (record 0095). A separator never
-  // shows: the cells draw the outline of the table, and the caret never
-  // stands on a separator, so nothing asks for it.
+  // A table is a grid over its text. A separator never shows: the cells draw
+  // the outline of the table, and the caret never stands on a separator, so
+  // nothing asks for it.
   tableLeadMark(draw, node.from, draw.depthOf('Blockquote'));
   let column = 0;
   let at = node.from;
@@ -218,9 +218,9 @@ export const tableNodes = (draw: PreviewCanvas): NodeDrawers => {
     TableRow: row,
     // A pipe in a cell is text a person wrote, and its backslash exists only
     // because a bare pipe would start a new cell in the source. The grid
-    // shows the pipe alone (record 0095), and the backslash comes back when
-    // the selection touches it, as the source of every inline construct does.
-    // An escape anywhere else keeps its backslash.
+    // shows the pipe alone, and the backslash comes back when the selection
+    // touches it, as the source of every inline construct does. An escape
+    // anywhere else keeps its backslash.
     Escape: (node, parent) => {
       if (
         parent !== 'TableCell' ||

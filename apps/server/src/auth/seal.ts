@@ -5,11 +5,9 @@
  * the secret of the server and from one purpose, so a key of one purpose
  * opens no value of another. Two values use it:
  *
- * - The address of a reported link (record 0123). The server keeps only a
- *   digest of a link token (record 0030), and a report must still let an
- *   administrator open the link (record 0119).
- * - The password of the mail server that an administrator sets (record
- *   0148).
+ * - The address of a reported link. The server keeps only a digest of a link
+ *   token, and a report must still let an administrator open the link.
+ * - The password of the mail server that an administrator sets.
  *
  * A sealed value that this key cannot open, for example after a change of the
  * secret, opens to `null`. The administrator can still take a reported link
@@ -46,12 +44,10 @@ export type Seal = {
 /** Seals and opens the address of a reported link. */
 export type AddressSeal = Seal;
 
-/** Builds the seal of the address of a reported link (record 0123). */
 export function createAddressSeal(secret: string): AddressSeal {
   return createSeal(secret, keyPurposes.address);
 }
 
-/** Builds the seal of the mail password (record 0148). */
 export function createMailPasswordSeal(secret: string): Seal {
   return createSeal(secret, keyPurposes.mailPassword);
 }

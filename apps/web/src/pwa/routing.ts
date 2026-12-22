@@ -48,8 +48,8 @@ export function isCacheableAsset(
  * application and its not found screen. The reader has no connection either in
  * that case, so nothing would work; the message was still the wrong one. The
  * worker stands aside and the browser reports the lost connection itself.
- * The page of a legal document is a server document for the same reason
- * (record 0140), so the worker stands aside for it too.
+ * The page of a legal document is a server document for the same reason, so the
+ * worker stands aside for it too.
  */
 export function servedByWorker(
   request: RoutedRequest,

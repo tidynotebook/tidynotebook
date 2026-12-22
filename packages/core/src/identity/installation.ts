@@ -1,5 +1,5 @@
 /**
- * The installation role and action matrix (record 0109).
+ * The installation role and action matrix.
  *
  * The installation matrix decides who administers the installation. It stands
  * beside the workspace matrix of `actor.ts`, and the two never read each
@@ -15,7 +15,7 @@ export type InstallationRole = 'administrator' | 'member';
 /** Whether an account can sign in. */
 export type AccountState = 'enabled' | 'disabled';
 
-/** Who can make an account (record 0108). */
+/** Who can make an account. */
 export type RegistrationPolicy = 'invitation' | 'open';
 
 /** Every installation role, for a transport that narrows a stored text. */
@@ -33,7 +33,6 @@ export const registrationPolicies: readonly RegistrationPolicy[] = [
   'open',
 ];
 
-/** One action on the installation, as record 0109 lists them. */
 export type InstallationAction =
   | 'list-accounts'
   | 'invite'
@@ -101,14 +100,13 @@ export function mayAdminister(
   return roleActions[standing.role].includes(action);
 }
 
-/** Whether an account counts as an enabled administrator (record 0110). */
 export function isEnabledAdministrator(standing: AccountStanding): boolean {
   return standing.role === 'administrator' && standing.state === 'enabled';
 }
 
 /**
  * Whether a change of one account leaves the installation with no enabled
- * administrator (record 0110).
+ * administrator.
  *
  * `enabledAdministrators` is the count that the transaction read under the
  * installation lock, with the target in it when the target is one. A change

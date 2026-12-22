@@ -4,8 +4,8 @@ get:
   description: >-
     A service of the operator reads the totals of the whole installation for
     one calendar month in UTC: the published transfer, the downloads, and the
-    calls to the object store (record 0193). A month with no count answers
-    zero for each total.
+    calls to the object store. A month with no count answers zero for each
+    total.
   tags:
     - operator
   security:

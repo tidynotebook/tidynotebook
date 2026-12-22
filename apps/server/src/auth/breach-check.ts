@@ -1,5 +1,5 @@
 /**
- * The breach check of a new password (record 0116).
+ * The breach check of a new password.
  *
  * The range service of Have I Been Pwned takes the first five characters of
  * the SHA-1 digest of a password and answers every suffix that shares them,

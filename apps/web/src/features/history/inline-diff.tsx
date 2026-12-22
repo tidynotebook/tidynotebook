@@ -4,9 +4,9 @@ import { PreviewBlock, Inline, Stack, Inset } from '@tidynotebook/ui';
  * One unified line comparison of two texts.
  *
  * History compares a version with the current text, and Review compares the
- * text that caused it with the note now (record 0087). Both read the rows of
- * `lib/diff-rows.ts`, so the two screens show a change the same way, and a
- * line whose only change is its line ending reads as unchanged (record 0166).
+ * text that caused it with the note now. Both read the rows of
+ * `lib/diff-rows.ts`, so the two screens show a change the same way, and a line
+ * whose only change is its line ending reads as unchanged.
  */
 import { useMemo, type ReactNode } from 'react';
 import type { DiffHunk } from '@tidynotebook/editor';
@@ -74,10 +74,10 @@ export function InlineDiff({
                 padX={3}
                 padY={1}
                 // The tone of a changed line is a fill from the palette and
-                // never a fade of a text colour (decisions 0057 and 0065).
-                // The text on a tone surface is the strong text, which the
-                // contrast test holds on each of the three surfaces, and the
-                // sign in front of the line states the change as well.
+                // never a fade of a text colour. The text on a tone surface is
+                // the strong text, which the contrast test holds on each of the
+                // three surfaces, and the sign in front of the line states the
+                // change as well.
                 className={`${row.kind === 'removed' ? 'bg-danger-surface text-strong' : row.kind === 'added' ? 'bg-success-surface text-strong' : 'text-muted'}`}
                 key={`${idPrefix}-block-${String(index)}-row-${String(rowIndex)}`}
               >

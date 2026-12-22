@@ -31,8 +31,8 @@ const SidebarStatus = lazy(async () => ({
  * The content of the sidebar: a column of rows on the chrome plane.
  *
  * The switcher, then the row of tree actions, then the tree, then the footer
- * rows (decisions 0064, 0069 and 0093). No row of it is a filled button: the
- * one action of a screen lives in the screen (decision 0062).
+ * rows. No row of it is a filled button: the one action of a screen lives in
+ * the screen.
  */
 function SidebarPanel({
   frame,

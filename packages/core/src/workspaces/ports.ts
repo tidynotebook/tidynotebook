@@ -38,9 +38,9 @@ export type StartView = (typeof startViews)[number];
  * server keeps the identifier as an opaque slug: the registry lives in the
  * browser package, and a server that knew the palette names would have to be
  * released again for every new theme. `spellCheck` states whether the editor
- * asks the browser to check the spelling of a note (record 0103).
- * `startView` is null until the person chooses one, so a client can still
- * follow the older daily note setting of a workspace.
+ * asks the browser to check the spelling of a note. `startView` is null until
+ * the person chooses one, so a client can still follow the older daily note
+ * setting of a workspace.
  */
 export type Preferences = {
   readonly tasks: TaskPreferences;
@@ -62,7 +62,7 @@ export type Preferences = {
 
 /**
  * The colours of one palette of an imported theme, by the token names of the
- * client theme registry (record 0143).
+ * client theme registry.
  *
  * The server keeps them as data. The contract checks that each one is a hex
  * colour, and the client checks their contrast before it paints them.
@@ -96,11 +96,10 @@ export type AccountSettings = Preferences & {
  * The settings that one write changes, before they are checked.
  *
  * A member that is absent keeps its stored value, so each setting is written
- * alone and a write never carries a stale value of another (record 0103). A
- * member reaches this package from a request body, so the appearance can be
- * a text that the union does not hold. A caller states what it read and
- * `updatePreferences` decides, instead of claiming a shape that nothing
- * proved.
+ * alone and a write never carries a stale value of another. A member reaches
+ * this package from a request body, so the appearance can be a text that the
+ * union does not hold. A caller states what it read and `updatePreferences`
+ * decides, instead of claiming a shape that nothing proved.
  */
 export type PreferencesChange = {
   readonly tasks?: TaskPreferencesChange;
@@ -117,8 +116,8 @@ export type AccountOwnStanding = {
   readonly usedBytes: bigint;
   readonly limitBytes: bigint;
   /**
-   * The controls of the account (record 0189). A locked account reads them
-   * too, because the one screen that it opens names them (record 0201).
+   * The controls of the account. A locked account reads them too, because the
+   * one screen that it opens names them.
    */
   readonly controls: AccountControls;
 };
@@ -194,12 +193,12 @@ export type AccountTransaction = {
   preferences(): Promise<Preferences>;
   /**
    * The installation role of the account, the bytes that the workspaces it
-   * owns use, and its limit (records 0109, 0112).
+   * owns use, and its limit.
    */
   standing(): Promise<AccountOwnStanding>;
   /** The settings, the standing and the consent, read in one round trip. */
   overview(): Promise<AccountOverview>;
-  /** Every session of the account that has not expired (record 0122). */
+  /** Every session of the account that has not expired. */
   sessions(): Promise<readonly SessionRecord[]>;
   /** Ends one session of the account. Answers `false` for no such session. */
   revokeSession(sessionId: string): Promise<boolean>;
@@ -207,7 +206,7 @@ export type AccountTransaction = {
   revokeOtherSessions(keepSessionId: string): Promise<number>;
   /** Stores the settings, or returns false if the database cannot use the time zone. */
   savePreferences(preferences: Preferences): Promise<boolean>;
-  /** The themes that the account imported, oldest first (record 0143). */
+  /** The themes that the account imported, oldest first. */
   themes(): Promise<readonly ImportedTheme[]>;
   /**
    * The stored settings and the imported themes of the account, read in one
@@ -230,10 +229,10 @@ export type AccountTransaction = {
   removeTheme(themeId: string): Promise<boolean>;
   /**
    * Stores the digest of one portal handoff of the account, which lives 60
-   * seconds and works once (record 0190).
+   * seconds and works once.
    */
   openHandoff(tokenDigest: string): Promise<void>;
-  /** The legal documents that the account accepted, or `null` (0120). */
+  /** The legal documents that the account accepted, or `null`. */
   consent(): Promise<ConsentRecord | null>;
   /** Stores the consent of the account to two versions, with the time. */
   recordConsent(versions: ConsentVersions): Promise<void>;

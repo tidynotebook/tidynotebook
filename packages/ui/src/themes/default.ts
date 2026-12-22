@@ -2,17 +2,16 @@
  * The Default theme family.
  *
  * Data only. Default is the family a new account starts with, so it states no
- * taste (decision 0056). The light variant is a white page with near black
- * text and one quiet warm grey for the chrome. The dark variant is neutral
- * grey with light text.
+ * taste. The light variant is a white page with near black text and one quiet
+ * warm grey for the chrome. The dark variant is neutral grey with light text.
  *
- * The accent splits by what the colour does (decision 0062). `accentFill` is
- * ink: near black under a white label on the light page, near white under a
- * near black label on the dark page, so the one filled control of a screen is
- * the one action and no block of colour competes with it. `accentText` and
- * `focus` keep one restrained blue, because a link, the focus ring, the caret
- * and the text selection carry a meaning that no shape states. The hover of
- * the ink fill is derived by decision 0057 and needs no value here.
+ * The accent splits by what the colour does. `accentFill` is ink: near black
+ * under a white label on the light page, near white under a near black label on
+ * the dark page, so the one filled control of a screen is the one action and no
+ * block of colour competes with it. `accentText` and `focus` keep one
+ * restrained blue, because a link, the focus ring, the caret and the text
+ * selection carry a meaning that no shape states. The hover of the ink fill is
+ * derived and needs no value here.
  *
  * The code colours are the one place the family holds a hue, because a fenced
  * block is read by its shape and a single colour would remove that. They stay

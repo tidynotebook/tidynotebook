@@ -163,8 +163,8 @@ async function planRestore(
         };
       } else {
         // A restore edits the document of the note, which the tombstone kept,
-        // so the note keeps its identities and its history (record 0084). The
-        // epoch comes from the document that the workspace holds.
+        // so the note keeps its identities and its history. The epoch comes
+        // from the document that the workspace holds.
         const documents = await tx.documents([fileId]);
         const epoch = documents.get(fileId)?.epoch ?? 1;
         content = workspaceText(parent.text ?? '', epoch);

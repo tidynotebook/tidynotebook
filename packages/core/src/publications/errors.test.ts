@@ -1,9 +1,9 @@
 /**
  * The one refusal of the reader path.
  *
- * The rule of decision 0030 is that four causes give one answer. A test that
- * compares two bodies would pass while two values still differ, so these tests
- * compare the identity of the value that the domain returns.
+ * The rule is that four causes give one answer. A test that compares two bodies
+ * would pass while two values still differ, so these tests compare the identity
+ * of the value that the domain returns.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

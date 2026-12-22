@@ -1,4 +1,4 @@
-/** Personal keys have a distinct prefix and 256 bits of random secret (0208). */
+/** Personal keys have a distinct prefix and 256 bits of random secret. */
 import { randomBytes } from 'node:crypto';
 
 export function newApiKeySecret(): string {

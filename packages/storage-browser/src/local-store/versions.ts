@@ -131,8 +131,8 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
     refuseOtherGeneration(row, epoch);
     if (row === null) {
       // Work of an editor that started its own document for a note that the
-      // server holds would start that note from Markdown on this device
-      // (record 0084). The working copy keeps the text.
+      // server holds would start that note from Markdown on this device. The
+      // working copy keeps the text.
       const stored: unknown = await tables.acceptedFiles.get([
         key.serverOrigin,
         key.accountId,
@@ -162,7 +162,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
       bytes: applied.value.document,
       epoch: generationOf(row),
       // The work of this device is not accepted work, so the state the
-      // server holds does not move (record 0085).
+      // server holds does not move.
       appliedVector: row?.appliedVector ?? documentStateVector(before),
     });
     return { bytes: written.bytes, epoch: written.epoch };
@@ -180,7 +180,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
     // content of the note, and a deletion that submitted Markdown would add
     // content while it claims to remove a file, which the server refuses.
     // An open editor saves the text of its document, never its own text,
-    // which can lag the document (record 0133).
+    // which can lag the document.
     const revisionText = draft.deleted
       ? ''
       : source !== 'text'
@@ -248,7 +248,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           // undo the deletion, so it is refused and nothing is written. The
           // screen that asked cannot know better than the store: the
           // deletion may have arrived from another tab, another device, or
-          // the sidebar while this editor was still open (record 0032).
+          // the sidebar while this editor was still open.
           if (!draft.deleted && file?.deleted === true)
             throw new LocalStorageError(
               'stale',
@@ -257,7 +257,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
 
           const lastCheckpointId = current?.lastCheckpointId ?? null;
           // The revision this working copy builds on, which is never a
-          // checkpoint that left the device (record 0183).
+          // checkpoint that left the device.
           const anchor = await anchorOfDraft(
             ctx,
             {
@@ -335,14 +335,14 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           }
 
           // A note that the server holds gets its document from the server,
-          // never from this text (record 0084).
+          // never from this text.
           const noteExists =
             (file?.acceptedHeadRevisionId ?? null) !== null ||
             draft.baseRevisionId !== null;
           // An open editor already wrote its work into the document, so the
-          // save freezes that document (record 0133). Any other writer
-          // folds its text into the document inside this transaction, so a
-          // second tab that wrote first keeps its work (records 0081, 0085).
+          // save freezes that document. Any other writer folds its text into
+          // the document inside this transaction, so a second tab that wrote
+          // first keeps its work.
           const folded = draft.deleted
             ? { row: null, save: await deletionSave(tables, key, noteExists) }
             : source !== 'text'
@@ -364,7 +364,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
 
           // A parked save holds no revision on the server, so the save names
           // the nearest revision of its chain that is not parked, and carries
-          // the parked work with its own (record 0183).
+          // the parked work with its own.
           const parentId = await parentOfNextSave(
             ctx,
             accountId,
@@ -426,7 +426,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             // the parent chain and never from the mirror. The mirror moves
             // when the ordered feed brings a version of another device, and
             // a precondition taken from it would tell the server that this
-            // save had seen that version (record 0073).
+            // save had seen that version.
             expectedHeads: {
               [fileId]: await expectedHeadOfParent(
                 ctx,
@@ -496,7 +496,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
 
   return {
     /**
-     * The text of one local revision, or null (record 0085).
+     * The text of one local revision, or null.
      *
      * A save carries work, so the text that a refused save kept comes from
      * the checkpoint that froze it and the content row it named.
@@ -573,7 +573,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
               );
             // Work that builds on another generation would name items that
             // the stored document lacks, and every read of the note would
-            // meet it (record 0181).
+            // meet it.
             refuseOtherGeneration(row, epoch);
             const waiting = { ...key, updateId: newId(), epoch, bytes: update };
             await tables.documentUpdates.put(waiting);
@@ -585,7 +585,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
       );
       // Only the document took work. The file list, the heads and the path
       // stand, so the readers of those wait for a change of their own, and
-      // the editor that wrote the work skips it (record 0175).
+      // the editor that wrote the work skips it.
       publish({ accountId, workspaceId, fileId, kind: 'document', writer });
     },
 

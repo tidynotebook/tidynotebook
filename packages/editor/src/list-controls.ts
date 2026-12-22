@@ -1,5 +1,5 @@
 /**
- * The grip that moves a list item (record 0106).
+ * The grip that moves a list item.
  *
  * With a mouse or a pen, a grip stands to the left of the item under the
  * pointer. A drag of the grip moves the item among its siblings, a line shows
@@ -8,10 +8,10 @@
  *
  * The grip stands in one layer over the text, inside the scroller of the
  * editor, as the handles of a table do (`table-controls.ts`), so it replaces
- * no text, the task box stays the control of record 0033, and the set of
- * widget kinds of record 0002 stays closed. It shows only where
- * `gripPointerQuery` holds, which is where the column keeps room for it
- * (`editor-theme.ts`), so the grip is never cut at the edge of the column.
+ * no text, the task box stays the same control, and the set of widget kinds
+ * stays closed. It shows only where `gripPointerQuery` holds, which is where
+ * the column keeps room for it (`editor-theme.ts`), so the grip is never cut at
+ * the edge of the column.
  *
  * The grip takes no focus from the editor. The keyboard, the formatting row
  * and the palette move an item with the commands of `keymaps.ts`.
@@ -309,7 +309,6 @@ class ListControls {
   }
 }
 
-/** The grip of every list item (record 0106). */
 export function listControls(): Extension {
   return ViewPlugin.fromClass(ListControls);
 }

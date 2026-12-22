@@ -1,5 +1,5 @@
 /**
- * The byte API of a note document (record 0082).
+ * The byte API of a note document.
  *
  * Every export takes and returns bytes or text, so no Yjs type reaches core,
  * sync, storage, or a web feature. The live editor reads the private

@@ -3,13 +3,12 @@
  *
  * A state vector names every insertion that a device holds, but Yjs does not
  * advance it for a deletion, so two devices can hold equal vectors and
- * different text (record 0081). Complete observed state is the vector and the
- * deletion set together, which is what a Yjs snapshot encodes. It decides
- * whether a save joins unseen accepted work, and whether Trash would hide an
- * unseen edit.
+ * different text. Complete observed state is the vector and the deletion set
+ * together, which is what a Yjs snapshot encodes. It decides whether a save
+ * joins unseen accepted work, and whether Trash would hide an unseen edit.
  *
- * A document generation is an epoch (record 0084). Identities of one epoch
- * say nothing about another, so a comparison across epochs has no answer.
+ * A document generation is an epoch. Identities of one epoch say nothing about
+ * another, so a comparison across epochs has no answer.
  */
 import * as Y from 'yjs';
 import { loadDocument, type DocumentResult } from './document.ts';
@@ -89,9 +88,9 @@ function snapshotCovers(outer: Y.Snapshot, inner: Y.Snapshot): boolean {
  *
  * A device writes all of its work into one document of each generation, so a
  * later save of a note observes the work of an earlier one unless the
- * document changed under it. This answers that question for two saves
- * (record 0183). Two generations, or a state that does not decode, answer
- * `false`, so a caller keeps the earlier work.
+ * document changed under it. This answers that question for two saves. Two
+ * generations, or a state that does not decode, answer `false`, so a caller
+ * keeps the earlier work.
  */
 export function observedCovers(
   later: ObservedInEpoch,

@@ -24,9 +24,9 @@ const paletteKeys = 'Cmd or Ctrl + P';
 
 /**
  * The way to the open page. The breadcrumb names the way, and the heading of
- * the page names the page (record 0139). The route table names the page, the
- * open note gives its name and its folders, and the page above is a part of
- * its own when the workspace part does not already name it.
+ * the page names the page. The route table names the page, the open note gives
+ * its name and its folders, and the page above is a part of its own when the
+ * workspace part does not already name it.
  */
 function trailOf({
   workspaceId,
@@ -56,9 +56,9 @@ function trailOf({
  *
  * The gap is one step on a phone and the cluster step from the medium width
  * up. A phone header carries the drawer toggle, the name of the note, the note
- * menu, Search and the account (decision 0069). Each icon-only control is
- * compact: it keeps its touch target and draws the smaller mark that every
- * other control of the product draws.
+ * menu, Search and the account. Each icon-only control is compact: it keeps its
+ * touch target and draws the smaller mark that every other control of the
+ * product draws.
  */
 export function FrameHeader({
   frame,

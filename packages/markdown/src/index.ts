@@ -8,12 +8,11 @@
  * `parseMarkdown` gives the tree with source offsets. `extractLinks` and
  * `extractAttachmentRefs` give the references a caller resolves through the
  * generated API operations. `readableText` gives the words a reader sees,
- * the one plain text of a note that search indexes and quotes (records 0162
- * and 0167), and `indexNote` gives the links and that text from one parse.
- * `renderMarkdown` gives sanitized HTML. Every one of them refuses a document
- * that is larger or deeper than `markdownLimits` allows by throwing
- * `MarkdownLimitError`. Nothing in this package performs input or output of
- * any kind.
+ * the one plain text of a note that search indexes and quotes, and `indexNote`
+ * gives the links and that text from one parse. `renderMarkdown` gives
+ * sanitized HTML. Every one of them refuses a document that is larger or deeper
+ * than `markdownLimits` allows by throwing `MarkdownLimitError`. Nothing in
+ * this package performs input or output of any kind.
  */
 export type { Root } from 'mdast';
 export type { AlertTone } from './alerts.ts';

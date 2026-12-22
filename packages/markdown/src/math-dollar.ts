@@ -1,5 +1,5 @@
 /**
- * Inline math on one dollar, as a micromark text construct (record 0171).
+ * Inline math on one dollar, as a micromark text construct.
  *
  * `math-syntax.ts` states the rule of Pandoc: one dollar opens a formula when
  * no dollar stands before it and the next character is not a space and not a

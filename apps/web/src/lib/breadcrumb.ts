@@ -1,9 +1,9 @@
 /**
  * Where the person is, as the parts of one breadcrumb.
  *
- * The frame header is the context of the route (decision 0064), and the
- * breadcrumb is the part that states it: the workspace a person works under,
- * then the folders of the open note, then the name of the note or the page.
+ * The frame header is the context of the route, and the breadcrumb is the part
+ * that states it: the workspace a person works under, then the folders of the
+ * open note, then the name of the note or the page.
  *
  * This module decides the parts and which of them is a link. It does not
  * decide their words: the name of a workspace comes from the workspace list
@@ -12,13 +12,12 @@
  *
  * Which page the frame shows is a fact of the route table. Each child route
  * of the frame names its page in its `handle`, and `framePageOf` reads the
- * deepest one (record 0091).
+ * deepest one.
  *
  * Every part is a link to a place above the page, and the heading of the
- * page names where the person is (record 0139). The note is the one page
- * with a last part that is not a link: its name, because it has no heading. A folder part goes to the note list of the workspace and
- * selects that folder, which is what the folder row of the tree does, so the
- * two surfaces agree on what pressing a folder means.
+ * page names where the person is. The note is the one page with a last part that is not a link: its name, because it has no heading.
+ * A folder part goes to the note list of the workspace and selects that folder, which is what the folder row of the tree does, so
+ * the two surfaces agree on what pressing a folder means.
  */
 
 /** Every page of the frame, as a child route names it in its `handle`. */
@@ -84,9 +83,8 @@ export function framePageOf(handles: readonly unknown[]): FramePage | null {
  * The word of the last part of the breadcrumb, which only the note has.
  *
  * Every other page names itself in its heading, so the breadcrumb names the
- * way to it and not the page again (record 0139). The note has no heading:
- * its name is the last part (record 0069), and the name can be missing for
- * one render while the list fills.
+ * way to it and not the page again. The note has no heading: its name is the
+ * last part, and the name can be missing for one render while the list fills.
  */
 export function leafOf(
   page: FramePage | null,
@@ -96,7 +94,7 @@ export function leafOf(
 }
 
 /**
- * The page above each page of the frame (record 0138).
+ * The page above each page of the frame.
  *
  * The back control of a page goes there, and the breadcrumb names it when it
  * is not already a part. All notes is the top, so it has none. The record is
@@ -164,7 +162,7 @@ export type ParentContext = {
 };
 
 /**
- * The page above a page, as a part of the breadcrumb (record 0139).
+ * The page above a page, as a part of the breadcrumb.
  *
  * The note list is the workspace part, which every breadcrumb has, so a page
  * under it adds no part. History and Review go back to their note, and
@@ -224,11 +222,11 @@ export type BreadcrumbRoute = {
  * The identity of one part, for the list that draws it.
  *
  * The last part is one place, whatever word it holds. The note route writes
- * its name field into that place (decision 0069), and the word of the place
- * is the name a person is typing. An identity that held the word therefore
- * changed on every keystroke, so React replaced the element, the portal lost
- * its host, and the field was destroyed under the caret: one character, then
- * the keyboard of a phone closed. The identity of the last part is fixed.
+ * its name field into that place, and the word of the place is the name a
+ * person is typing. An identity that held the word therefore changed on every
+ * keystroke, so React replaced the element, the portal lost its host, and the
+ * field was destroyed under the caret: one character, then the keyboard of a
+ * phone closed. The identity of the last part is fixed.
  *
  * Every other part is a link that only the route changes, so its position and
  * its word identify it and two folders of one name stay apart.

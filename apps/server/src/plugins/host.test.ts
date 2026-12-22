@@ -1,6 +1,6 @@
 /**
  * The host rules of the Host allowlist: the host name of a header, and the
- * operations that answer any host (records 0039 and 0199).
+ * operations that answer any host.
  *
  * The allowlist itself runs in `src/plugins/request-gates.ts`.
  */
@@ -33,8 +33,8 @@ await test('every other operation, and an address with no operation, is checked'
 });
 
 await test('every operator operation answers any host, and no other operation of a session does', () => {
-  // A service on a private network names the core by an internal host
-  // (record 0190), so every operator operation answers it.
+  // A service on a private network names the core by an internal host, so every
+  // operator operation answers it.
   const operator = operations.filter((operation) =>
     operation.path.startsWith('/api/operator/'),
   );

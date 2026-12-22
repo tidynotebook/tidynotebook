@@ -1,5 +1,5 @@
 /**
- * The stable problem of a failed service call (record 0182).
+ * The stable problem of a failed service call.
  *
  * A generated call fails with a value of no known shape. This module is the
  * boundary that reads it: each member is read through a guard, and a member

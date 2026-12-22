@@ -1,9 +1,9 @@
 /**
  * The page of an address that names no page of the frame.
  *
- * It is a page of the workspace frame and not a bare sentence (record 0091):
- * the sidebar and the breadcrumb stay, and the page holds the one title, one
- * sentence, and the back control of every page to the notes (record 0138).
+ * It is a page of the workspace frame and not a bare sentence: the sidebar and
+ * the breadcrumb stay, and the page holds the one title, one sentence, and the
+ * back control of every page to the notes.
  */
 import type { ReactNode } from 'react';
 import { Page, PageHeader, buttonClassName } from '@tidynotebook/ui';

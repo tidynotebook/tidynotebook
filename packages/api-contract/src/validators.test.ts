@@ -197,11 +197,11 @@ await test('a schema that many slots share compiles once', () => {
 /**
  * The one refusal of the reader path of a published link.
  *
- * Decision 0030 needs a missing link, a revoked link, an expired link and a
- * wrong password to read alike. The shape is closed and every member that
- * could carry a difference is fixed, so the boundary refuses an answer that
- * carries one. These cases hold that rule at the contract, where a later
- * author reads it first.
+ * A missing link, a revoked link, an expired link and a wrong password must
+ * read alike. The shape is closed and every member that could carry a
+ * difference is fixed, so the boundary refuses an answer that carries one.
+ * These cases hold that rule at the contract, where a later author reads it
+ * first.
  */
 const refusal = {
   type: 'https://docs.tidynotebook.com/problems/#published_link_unavailable',
@@ -214,9 +214,9 @@ const refusal = {
 };
 
 await test('every reader subresource refuses with one shape', () => {
-  // Record 0047 gives the page one answer for every state of a link, so the
-  // page declares no refusal at all. The two subresources keep it: a picture
-  // cannot show a sentence, and the unlock answers a program.
+  // The page has one answer for every state of a link, so the page declares no
+  // refusal at all. The two subresources keep it: a picture cannot show a
+  // sentence, and the unlock answers a program.
   for (const id of ['unlockPublishedLink', 'getPublishedAttachment'] as const) {
     const validate = responseValidator(id, 404, 'application/problem+json');
     assert.ok(validate !== undefined, id);
@@ -407,7 +407,7 @@ await test('a settings write names only the settings it changes', () => {
   assert.ok(validate !== undefined);
   assert.equal(validate({ appearance: 'dark', themeFamily: 'ink' }), true);
   // The spell check is written alone, so it never carries a stale theme,
-  // and a theme write never carries a stale spell check (record 0103).
+  // and a theme write never carries a stale spell check.
   assert.equal(validate({ spellCheck: false }), true);
   assert.equal(validate({ appearance: 'light' }), true);
   assert.equal(
@@ -424,7 +424,7 @@ await test('a settings write names only the settings it changes', () => {
 });
 
 await test('a number in a path arrives as text and is read as a number', () => {
-  // The number of a part of an import is a path segment (record 0192).
+  // The number of a part of an import is a path segment.
   const validate = requestValidator('sendWorkspaceImportPart', 'params');
   assert.ok(validate !== undefined);
   const params: Json = {
@@ -457,7 +457,7 @@ await test('a write of the controls names the revision that it read', () => {
     }),
     true,
   );
-  // A write with no revision could replace a newer state (record 0189).
+  // A write with no revision could replace a newer state.
   assert.equal(validate({ standing: 'active' }), false);
   // A revision alone changes nothing, so it is not a write.
   assert.equal(validate({ revision: 1 }), false);
@@ -588,7 +588,7 @@ await test('every operator operation takes the operator token alone', () => {
   ]);
   for (const operation of operator) {
     assert.deepEqual(operation.security, [{ operatorToken: [] }], operation.id);
-    // The operator API has no workspace, file or publication routes (record 0190).
+    // The operator API has no workspace, file or publication routes.
     assert.doesNotMatch(operation.path, /workspace|file|publication/);
     assert.ok(responseMediaTypes(operation.id, 404).length > 0, operation.id);
     assert.ok(responseMediaTypes(operation.id, 401).length > 0, operation.id);

@@ -1,11 +1,10 @@
 /**
- * The template folder of a member, and which notes are templates (record
- * 0149).
+ * The template folder of a member, and which notes are templates.
  *
  * A template is a live note below the template folder, also in a subfolder.
  * The folder is a setting of one member of one workspace, as the daily note
- * settings are (record 0099), and the palette lists the notes below it. The
- * template of a daily note is any note and does not read this folder.
+ * settings are, and the palette lists the notes below it. The template of a
+ * daily note is any note and does not read this folder.
  */
 import { isBelowFolder, isStoredFolderPath } from '../files/path.ts';
 

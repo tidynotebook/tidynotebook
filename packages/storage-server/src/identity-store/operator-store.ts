@@ -18,8 +18,8 @@ export type OperatorAccess = OperatorStore & {
   operatorInvite(invitation: NewInvitation): Promise<InvitationRecord | null>;
   /**
    * Makes the account of one address an enabled administrator, for the
-   * operator command `pnpm account:promote` (record 0110). Answers the
-   * account, or `null` when no account signs in with the address.
+   * operator command `pnpm account:promote`. Answers the account, or `null`
+   * when no account signs in with the address.
    */
   operatorPromote(email: string): Promise<string | null>;
 };

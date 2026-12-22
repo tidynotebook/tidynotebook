@@ -23,18 +23,17 @@ export type NoteScreenActions = {
   /** Opens the dialog that publishes the open note as a read-only link. */
   readonly publish: (() => void) | null;
   /**
-   * Runs one format action on the open editor, as a tool of the row does
-   * (record 0094).
+   * Runs one format action on the open editor, as a tool of the row does.
    */
   readonly format: ((id: FormatActionId) => void) | null;
   /**
    * The formatting rows of the palette for where the caret stands now. The
-   * open note gives them, so the frame loads no editor code (record 0177).
+   * open note gives them, so the frame loads no editor code.
    */
   readonly formatRows: () => readonly FormatPaletteRow[];
   /**
    * Fills one template note and writes it over the selection of the open
-   * editor (record 0149).
+   * editor.
    */
   readonly insertTemplate: ((templateFileId: string) => void) | null;
 };

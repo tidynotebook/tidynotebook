@@ -1,12 +1,12 @@
 /**
  * The HTML document of one page of the documentation site.
  *
- * Record 0152 makes the site read like the product by construction. This
- * module writes every element that the site draws around the text of a page:
- * the header, the contents, the column of the note measure, the list of the
- * headings, the previous and the next page, the search dialog, and the page
- * that answers an address with no page. It reads no file and writes no file,
- * so a unit test drives every part of it.
+ * The site reads like the product by construction. This module writes every
+ * element that the site draws around the text of a page: the header, the
+ * contents, the column of the note measure, the list of the headings, the
+ * previous and the next page, the search dialog, and the page that answers an
+ * address with no page. It reads no file and writes no file, so a unit test
+ * drives every part of it.
  *
  * **Presentation comes from the product.** Every control reads its classes
  * from `packages/ui/src/control-classes.ts`, every page column from
@@ -14,8 +14,7 @@
  * `packages/ui/src/icons.tsx`, drawn here to static markup. The page loads the
  * one built stylesheet of the application, which `apps/web/src/tailwind.css`
  * writes with the classes of this folder registered as a source. The root
- * states no appearance, so the page takes the Default palette of the device
- * (record 0151).
+ * states no appearance, so the page takes the Default palette of the device.
  *
  * **The text of a page is already safe.** It arrives as the output of
  * `renderMarkdown`, the one sanitized renderer. Every other value passes
@@ -23,7 +22,7 @@
  *
  * **The article is generated markup**, which a class attribute cannot reach,
  * so `articleClasses` styles it through descendant variants with values from
- * the named scales, like the published page of record 0031.
+ * the named scales, like the published page.
  */
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -207,10 +206,10 @@ export const articleClasses = [
   '[&_pre]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-surface [&_pre]:p-4 [&_pre]:pr-20 [&_figure.notes-code_pre]:pt-12 [&_pre]:font-mono [&_pre]:text-note-mono [&_pre]:leading-relaxed',
   '[&_code]:font-mono [&_code]:text-note-mono',
   // A code block is a figure with its language at the top of the card, as the
-  // renderer writes it and the published page shows it (record 0174), and
-  // the copy button of the site stands at the other end of that top.
+  // renderer writes it and the published page shows it, and the copy button of
+  // the site stands at the other end of that top.
   codeFigureClassName,
-  // The code colours of record 0159, as the published page draws them.
+  // The code colours, as the published page draws them.
   '[&_.notes-code-keyword]:text-syntax-keyword [&_.notes-code-string]:text-syntax-string [&_.notes-code-comment]:text-syntax-comment [&_.notes-code-comment]:italic',
   '[&_.notes-code-number]:text-syntax-number [&_.notes-code-tag]:text-syntax-tag [&_.notes-code-attribute]:text-syntax-attribute',
   '[&_.notes-code-punctuation]:text-syntax-punctuation [&_.notes-code-invalid]:text-danger',

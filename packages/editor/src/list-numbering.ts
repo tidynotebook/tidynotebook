@@ -1,5 +1,5 @@
 /**
- * Keeps every ordered list that an edit touches in sequence (record 0089).
+ * Keeps every ordered list that an edit touches in sequence.
  *
  * A reader numbers a list from its first item and counts every later item
  * from there, so a written number that is out of sequence says something that

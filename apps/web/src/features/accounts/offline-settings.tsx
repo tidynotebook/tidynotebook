@@ -48,9 +48,9 @@ type OfflineStatus = 'loading' | 'ready' | 'failed';
  * is a choice. A choice is on when every known item of that kind is already
  * kept, which is what the store records.
  *
- * A read that fails is not a pair of choices that are off (record 0038). The
- * status says that the read failed, so the card can name the failure instead
- * of showing two boxes that state something false about this device.
+ * A read that fails is not a pair of choices that are off. The status says that
+ * the read failed, so the card can name the failure instead of showing two
+ * boxes that state something false about this device.
  */
 function useOfflineChoices(
   store: OfflineSettingsStore | null,
@@ -229,9 +229,9 @@ export function OfflineSettingsSection({
           </SettingRow>
         </>
       ) : offline.status === 'loading' ? (
-        // A choice that nothing has read yet is not a choice that is off
-        // (record 0038), and the `Checkbox` primitive states no waiting
-        // state, so the section shows the shape of the two rows instead.
+        // A choice that nothing has read yet is not a choice that is off, and
+        // the `Checkbox` primitive states no waiting state, so the section
+        // shows the shape of the two rows instead.
         <LoadingState shape="list" rows={2} label="Loading offline data" />
       ) : (
         <>

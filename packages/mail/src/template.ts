@@ -1,4 +1,4 @@
-/** Shared HTML and plain text email layout (design 028, record 0232). */
+/** Shared HTML and plain text email layout. */
 import { productName } from '@tidynotebook/core';
 import { emailLogoCids } from './logo.ts';
 

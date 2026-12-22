@@ -1,5 +1,5 @@
 /**
- * Wiki links of other tools, as standard links (record 0172).
+ * Wiki links of other tools, as standard links.
  *
  * The import of an archive, a paste and the editor convert links with known
  * destinations to standard Markdown. The editor can also read links that

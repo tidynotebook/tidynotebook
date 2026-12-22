@@ -9,8 +9,7 @@
  * drawing arrives under an address that no cache holds and the old address
  * answers nothing. A fixed address was pinned for a year by
  * `apps/server/src/plugins/static-assets.ts`, and an installed icon on an
- * iPhone stayed at the drawing of the deployment that first served it. See
- * [decision 0074](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0074-the-build-names-every-cached-asset.md).
+ * iPhone stayed at the drawing of the deployment that first served it.
  *
  * This module is pure. `vite.config.ts` reads the bytes and holds the effects.
  */
@@ -100,7 +99,7 @@ export const appIcons: readonly AppIcon[] = [
 export type EmittedImage = Pick<AppIcon, 'file' | 'type'>;
 
 /**
- * The card of a link preview (design 028).
+ * The card of a link preview.
  *
  * It sits beside the icons and takes their hashed name, but it is no icon:
  * only a crawler reads it, through the tags that the server writes at start,

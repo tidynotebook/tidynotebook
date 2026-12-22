@@ -1,5 +1,5 @@
 /**
- * The use cases of the daily note settings (record 0099).
+ * The use cases of the daily note settings.
  *
  * The settings belong to the account of the actor in one workspace. Neither
  * use case takes an account, so a caller cannot read or write the settings of
@@ -53,9 +53,8 @@ export function readDailyNoteSettings(
  * Replaces the daily note settings of the actor.
  *
  * A folder and a name format that cannot give every date one valid note path
- * are `invalid_path` (record 0101). A template that names no live note of
- * this workspace is `not_found`, with its identifier. Either way nothing is
- * stored.
+ * are `invalid_path`. A template that names no live note of this workspace is
+ * `not_found`, with its identifier. Either way nothing is stored.
  */
 export function updateDailyNoteSettings(
   store: WorkspaceStore,

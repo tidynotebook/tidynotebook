@@ -106,7 +106,7 @@ await test('a language class that is not a plain word is dropped', async () => {
 });
 
 await test('a code block is a figure with its language as its caption', async () => {
-  // Record 0174. A reader reads the language of a block with no script.
+  // A reader reads the language of a block with no script.
   assert.equal(
     await renderMarkdown('```py\nx = 1\n```\n'),
     '<figure class="notes-code"><figcaption class="notes-code-label">Python</figcaption><pre tabindex="0" role="region" aria-label="Code block"><code class="language-py">x <span class="notes-code-punctuation">=</span> <span class="notes-code-number">1</span>\n</code></pre></figure>',
@@ -137,10 +137,10 @@ await test('a script reads as text and a raw picture leaves', async () => {
 });
 
 await test('an unclosed tag keeps every later block of the note', async () => {
-  // Review C1 of record 0157. A template or an object took every later block
-  // and left with it, a select and a plaintext flattened the rest, and a
-  // title, a textarea and an xmp read every later tag as text. Each case
-  // keeps the words and the blocks after it now.
+  // A template or an object took every later block and left with it, a select
+  // and a plaintext flattened the rest, and a title, a textarea and an xmp read
+  // every later tag as text. Each case keeps the words and the blocks after it
+  // now.
   const later = '\n\nlater words\n\n- item\n';
   const blocks = '<p>later words</p>\n<ul>\n<li>item</li>\n</ul>';
   for (const opening of [
@@ -170,7 +170,7 @@ await test('an unclosed tag keeps every later block of the note', async () => {
 await test('the HTML of an author keeps its safe elements', async () => {
   // Issue 235. Every HTML node left with its tags, so `hi<br>next` became one
   // word, a key and a subscript read as plain text, and the title of a folded
-  // block disappeared. Record 0157 keeps the safe set of the GitHub renderer.
+  // block disappeared. The renderer keeps the safe set of the GitHub renderer.
   const inline = await renderMarkdown(
     'Press <kbd>Ctrl</kbd>, H<sub>2</sub>O, x<sup>2</sup>, <mark>m</mark>, <ins>i</ins>, <del>d</del>, <s>s</s>, <abbr title="HyperText">HTML</abbr>, hi<br>next.\n',
   );
@@ -280,8 +280,8 @@ await test('a note with HTML keeps the elements of the renderer as they are', as
 });
 
 await test('code in a fence of a known language is highlighted', async () => {
-  // Issue 237 and record 0159. The tokens and their classes come from the one
-  // list of languages and the one map of tokens that the editor reads.
+  // Issue 237. The tokens and their classes come from the one list of languages
+  // and the one map of tokens that the editor reads.
   assert.equal(
     await renderMarkdown('```ts\nconst a: number = 1; // c\n```\n'),
     '<figure class="notes-code"><figcaption class="notes-code-label">TypeScript</figcaption><pre tabindex="0" role="region" aria-label="Code block"><code class="language-ts"><span class="notes-code-keyword">const</span> a<span class="notes-code-punctuation">:</span> <span class="notes-code-tag">number</span> <span class="notes-code-punctuation">=</span> <span class="notes-code-number">1</span><span class="notes-code-punctuation">;</span> <span class="notes-code-comment">// c</span>\n</code></pre></figure>',
@@ -394,8 +394,8 @@ await test('double bracket text renders as plain text', async () => {
 });
 
 await test('one new line breaks the line and two start a paragraph', async () => {
-  // Decision 0107. A new line is a line break, the way Obsidian and Notion
-  // show it. Only a blank line starts a paragraph.
+  // A new line is a line break, the way Obsidian and Notion show it. Only a
+  // blank line starts a paragraph.
   const html = await renderMarkdown('line one\nline two\n\nsecond\n');
   assert.equal(html, '<p>line one<br>\nline two</p>\n<p>second</p>');
 });
@@ -450,9 +450,8 @@ await test('a list item keeps its own item and does not merge', async () => {
  * The note resolver of plan 007 item 26.
  *
  * A surface that opens some notes and not others passes `noteHref`. The
- * published page of decision 0031 is that surface: it opens the notes of one
- * scope, and a link to any other note has to lose its address rather than
- * offer a sign-in screen.
+ * published page is that surface: it opens the notes of one scope, and a link
+ * to any other note has to lose its address rather than offer a sign-in screen.
  */
 await test('a note resolver decides every link between two notes', async () => {
   const seen: (readonly [string | null, string | null, string])[] = [];
@@ -501,8 +500,8 @@ await test('an attachment resolver that answers nothing blocks the picture', asy
 });
 
 await test('an image source accepts HTTPS and no other scheme', async () => {
-  // Decision 0067 widened the image source to one scheme. Every other scheme,
-  // plain HTTP among them, must still lose the picture and keep the alt text.
+  // The image source accepts one scheme. Every other scheme, plain HTTP among
+  // them, must still lose the picture and keep the alt text.
   const web = await renderMarkdown('![a](https://example.com/a.png)\n');
   assert.equal(web.match(/<img /g)?.length, 1);
   for (const source of [
@@ -520,8 +519,8 @@ await test('an image source accepts HTTPS and no other scheme', async () => {
 });
 
 await test('a mermaid fence stays a placeholder on the server path', async () => {
-  // Decision 0031. The diagram frame belongs to the shell, so the server
-  // renders the source as text and no diagram engine runs here.
+  // The diagram frame belongs to the shell, so the server renders the source as
+  // text and no diagram engine runs here.
   const html = await renderMarkdown('```mermaid\ngraph TD;\n  A-->B;\n```\n', {
     noteHref: () => null,
   });
@@ -544,7 +543,7 @@ await test('a strike opens on two tildes and never on one', async () => {
 });
 
 await test('a fence is a diagram by the first word of its info string', async () => {
-  // Review of record 0174: one rule decides a diagram on every surface.
+  // One rule decides a diagram on every surface.
   for (const info of ['Mermaid', 'mermaid title'])
     assert.equal(
       await renderMarkdown(`\`\`\`${info}\ngraph\n\`\`\`\n`, {

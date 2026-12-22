@@ -8,7 +8,7 @@ export function useSession(): SessionValue {
 }
 
 /**
- * Whether the editor checks the spelling of a note (record 0103).
+ * Whether the editor checks the spelling of a note.
  *
  * The setting follows the account. It reads the cached account when there is
  * no connection, and the default before any account arrives.

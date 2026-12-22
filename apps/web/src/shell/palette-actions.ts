@@ -142,7 +142,7 @@ function noteActions(
       icon: 'image',
     }),
     // The templates of the folder of the member are the second step of this
-    // action, in the same palette (record 0149).
+    // action, in the same palette.
     ...(note.insertTemplate === null
       ? []
       : [
@@ -191,8 +191,8 @@ function noteActions(
       icon: 'duplicate',
     }),
     // Every tool of the row of formatting tools is a row here as well, from
-    // the one list of `lib/format-toolbar.ts` (record 0094). The palette runs
-    // an action after it has closed, so the editor takes the focus back.
+    // the one list of `lib/format-toolbar.ts`. The palette runs an action after
+    // it has closed, so the editor takes the focus back.
     ...(note.format === null
       ? []
       : formatPaletteActions(note.formatRows(), note.format)),
@@ -273,7 +273,7 @@ function pageActions({
       icon: 'published-links',
       run: open(`/w/${workspaceId}/published`),
     },
-    // Only an administrator manages the accounts (record 0109).
+    // Only an administrator manages the accounts.
     ...(administrator
       ? [
           {
@@ -287,7 +287,7 @@ function pageActions({
       : []),
     // One row per workspace of the account, so a switch is reachable from the
     // keyboard alone. The note search of the palette stays inside the open
-    // workspace, because isolation is the point of record 0049.
+    // workspace, because workspaces are isolated from each other.
     ...otherWorkspaces.map((entry) => ({
       id: `workspace-${entry.workspaceId}`,
       label: `Go to ${entry.name}`,

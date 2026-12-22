@@ -1,8 +1,7 @@
 type: object
 description: >-
-  The switch of each feature that a later design makes switchable (record
-  0189). Every switch is on by default, and a self-hosted installation never
-  needs to turn one off.
+  The switch of each feature that a later design makes switchable. Every switch
+  is on by default, and a self-hosted installation never needs to turn one off.
 additionalProperties: false
 required:
   - teams

@@ -553,8 +553,7 @@ async function writeChangeset(
 
   // Retained metadata and receipts count toward the workspace quota. They
   // live in PostgreSQL beside the Markdown, so they count as text, and the
-  // bytes of an attachment count toward the storage limit alone (record
-  // 0189).
+  // bytes of an attachment count toward the storage limit alone.
   const addedBytes = writeChargeBytes(
     contentBytes,
     input.revisions.length + (input.held?.revisions.length ?? 0),
@@ -562,9 +561,9 @@ async function writeChangeset(
   );
   const textBytes = addedBytes - attachmentBytes;
   // The limit belongs to the account that owns the workspace, and the owner
-  // pays for every workspace it owns (record 0112). The read takes the lock of
-  // that account after the workspace lock this transaction holds, so two writes
-  // to two workspaces of one owner check the sum one after the other.
+  // pays for every workspace it owns. The read takes the lock of that account
+  // after the workspace lock this transaction holds, so two writes to two
+  // workspaces of one owner check the sum one after the other.
   const usageRows = await client.query(
     `select used_bytes, limit_bytes, text_bytes, text_limit_bytes, standing
        from notesapp_account_usage($1) /* not null: used_bytes, limit_bytes, text_bytes, standing */`,
@@ -578,7 +577,7 @@ async function writeChangeset(
     );
   }
   // A locked owner writes nothing, whoever sends the write, and the function
-  // below refuses the same write again (records 0189 and 0201).
+  // below refuses the same write again.
   if (usageRow.standing !== 'active') return fail('account_locked', fileIds);
   const usage = {
     bytesUsed: BigInt(usageRow.used_bytes),
@@ -759,7 +758,7 @@ async function writeChangeset(
 
   // The document of every note that this changeset changed commits with its
   // revisions, so an accepted text and the document it came from can never
-  // disagree (record 0081).
+  // disagree.
   if (input.documents.length > 0) {
     await db
       .insert(noteDocuments)
@@ -843,7 +842,7 @@ async function writeChangeset(
     mutationId: input.mutationId,
     requestDigest: digest,
     // A replay answers exactly what the first attempt answered, so the stored
-    // outcome keeps the complete accepted state as text (record 0085).
+    // outcome keeps the complete accepted state as text.
     outcome: {
       ...outcome,
       revisions: outcome.revisions.map((revision) => ({

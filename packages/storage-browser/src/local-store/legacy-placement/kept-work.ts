@@ -36,7 +36,7 @@ export type PlacementState = {
  * chain of saves, replaces it in the same record, because it holds that
  * earlier work too. A text of another working copy gets its own record, so
  * no kept text is lost. The note offers Review of the kept text, so one
- * action reaches it (record 0087).
+ * action reaches it.
  */
 export async function keep(
   ctx: LocalStoreContext,

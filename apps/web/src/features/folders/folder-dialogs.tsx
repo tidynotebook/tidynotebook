@@ -11,8 +11,7 @@ import {
 /**
  * The folder dialogs: new folder and move to folder.
  *
- * A folder renames in place in the tree (record 0164), so it has no dialog of
- * its own.
+ * A folder renames in place in the tree, so it has no dialog of its own.
  *
  * Every dialog states the outcome before it writes and reports one cause
  * when it cannot run. The rules of a rewrite live in `lib/folder-moves.ts`
@@ -26,8 +25,8 @@ import {
  * Every field here is the one `TextField` of `@tidynotebook/ui` and every folder
  * choice is the one tree of `folder-tree-picker.tsx`, so no dialog of this
  * feature writes
- * the classes of a control (decision 0065). Each dialog is a form, so Enter
- * confirms it the way the platform confirms a form.
+ * the classes of a control. Each dialog is a form, so Enter confirms it the way
+ * the platform confirms a form.
  */
 import {
   useCallback,
@@ -201,7 +200,7 @@ function startFolder(items: readonly DragItem[]): string {
 
 /**
  * Moves one note, one folder or a selection of rows into a folder that
- * already exists, or into a new one that New folder here names (record 0164).
+ * already exists, or into a new one that New folder here names.
  *
  * The move is one store operation, so the tree and the open editor both read
  * the new paths from the store. `planMove` of `lib/folder-moves.ts` decides
@@ -227,7 +226,7 @@ export function MoveItemsDialog({
   readonly store: LocalStore | null;
   readonly accountId: string;
   readonly workspaceId: string;
-  /** The notes and the names in use of the area (record 0184). */
+  /** The notes and the names in use of the area. */
   readonly area: MoveArea;
   /** Every folder of the workspace, sorted by path. */
   readonly folders: readonly string[];

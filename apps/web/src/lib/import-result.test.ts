@@ -1,4 +1,3 @@
-/** The sentence of an import (record 0172). */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { importResultSentence } from './import-result.ts';
@@ -15,8 +14,8 @@ await test('an import counts what came in', () => {
 });
 
 await test('an import names the files that it left out', () => {
-  // Review of record 0172: a vault with a canvas or a PDF failed whole, and
-  // the settings of the tool went out in silence.
+  // A vault with a canvas or a PDF failed whole, and the settings of the tool
+  // went out in silence.
   assert.equal(
     importResultSentence({
       notes: 2,

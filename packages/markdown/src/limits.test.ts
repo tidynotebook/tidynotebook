@@ -1,5 +1,5 @@
 /**
- * The resource limits of this package (record 0182).
+ * The resource limits of this package.
  *
  * A note can be written by a member of a workspace or by anybody who signs
  * up, and the server and every device parse it, so these limits keep the
@@ -336,9 +336,9 @@ await test('the reading of the lines refuses a note with no copy of it', () => {
 });
 
 await test('nested HTML is refused with the nesting error and never a stack error', async () => {
-  // Review S2 of record 0157. An HTML block is one node of the Markdown
-  // tree, so nested elements inside it passed the depth guard and the HTML
-  // parse ran out of stack with a RangeError.
+  // An HTML block is one node of the Markdown tree, so nested elements inside
+  // it passed the depth guard and the HTML parse ran out of stack with a
+  // RangeError.
   for (const depth of [markdownLimits.maxNestingDepth + 1, 5000, 90000]) {
     const source = `${'<div>'.repeat(depth)}x${'</div>'.repeat(depth)}\n`;
     await assert.rejects(
@@ -404,8 +404,8 @@ await test('every entry point refuses the nested HTML that the renderer refuses'
 });
 
 await test('a surface asks whether the parse takes a note before it offers an action', () => {
-  // Review of record 0174: a copy control stood on a note past the limits
-  // and did nothing when pressed.
+  // A copy control stood on a note past the limits and did nothing when
+  // pressed.
   assert.equal(withinParseLimits('```js\nx\n```\n'), true);
   assert.equal(
     withinParseLimits('a'.repeat(markdownLimits.maxInputBytes + 1)),

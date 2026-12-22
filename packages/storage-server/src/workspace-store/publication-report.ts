@@ -1,5 +1,5 @@
 /**
- * The second write of the published boundary: a report (records 0119, 0123).
+ * The second write of the published boundary: a report.
  *
  * Every other call of the reader path reads, apart from the unlock of
  * `publication-unlock.ts`. A report is one statement that calls one function

@@ -77,8 +77,8 @@ function filesOf(
 }
 
 await test('migration secrets: each comes from its variable or its file', async () => {
-  // Record 0207: a platform that mounts no file sets the variable, and
-  // Compose mounts the file.
+  // A platform that mounts no file sets the variable, and Compose mounts the
+  // file.
   for (const name of migrationSecrets) {
     const fileName = `${name}_FILE`;
     const read = filesOf({ '/run/secrets/one': ' value-from-file \n' });

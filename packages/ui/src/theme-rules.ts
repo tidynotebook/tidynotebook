@@ -3,10 +3,9 @@
  *
  * `themeProblems` is the one set of them. `theme.test.ts` holds every family
  * of the registry to it, and the import of a theme file refuses a palette that
- * breaks one and names each problem (decision 0143). Contrast is checked per
- * surface, for the pairs the application actually renders: the page
- * background, the sidebar surface, the card, and the hover and active states
- * of a row.
+ * breaks one and names each problem. Contrast is checked per surface, for the
+ * pairs the application actually renders: the page background, the sidebar
+ * surface, the card, and the hover and active states of a row.
  *
  * A problem names the colours by the words of `themeColourLabels`, so a person
  * reads what to change and never a property name.
@@ -143,7 +142,7 @@ function contrastProblems(theme: Theme): ThemeProblem[] {
         themeColourLabels[surface],
         textContrastMinimum,
       );
-  // A notice paints the surface of its tone and writes on it (record 0065).
+  // A notice paints the surface of its tone and writes on it.
   for (const [tone, surface, surfaceLabel] of toneSurfaces) {
     const fill = derivedValue(tokens, surface);
     for (const colour of [tone, 'textStrong', 'textMuted'] as const)
@@ -161,7 +160,7 @@ function contrastProblems(theme: Theme): ThemeProblem[] {
       `${fillLabel} under the pointer`,
       textContrastMinimum,
     );
-    // The hover fill of a control comes forward from the page (record 0057).
+    // The hover fill of a control comes forward from the page.
     if (
       !(
         contrastRatio(derivedValue(tokens, hover), tokens.background) >

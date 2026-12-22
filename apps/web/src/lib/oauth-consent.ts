@@ -1,4 +1,4 @@
-/** The facts and choices of MCP consent (record 0226). No client claim is identity. */
+/** The facts and choices of MCP consent. No client claim is identity. */
 import type { Account, OAuthPublicClient } from '@tidynotebook/api-client';
 import {
   oauthClientIdentity,

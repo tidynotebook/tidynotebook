@@ -1,10 +1,10 @@
 /**
  * The sections of each page that lists them in its side region.
  *
- * A page of two or more sections lists them under "On this page" (decision
- * 0137). Each list here is the one source of its page: the page renders its
- * sections in the order of the list and reads the title and the heading of
- * each section from it, so the page and its list cannot disagree.
+ * A page of two or more sections lists them under "On this page". Each list
+ * here is the one source of its page: the page renders its sections in the
+ * order of the list and reads the title and the heading of each section from
+ * it, so the page and its list cannot disagree.
  */
 import { type PageSection } from '@tidynotebook/ui';
 import type { NoteGroup } from './note-groups.ts';
@@ -103,8 +103,8 @@ export type SettingsSection = (typeof settingsSections)[number];
  * The sections of Settings that one account shows, in page order.
  *
  * Billing opens the account portal of the operator, so it shows only when
- * the installation names one (record 0211). The page and its side list both
- * read this list, so a hidden section is in neither.
+ * the installation names one. The page and its side list both read this list,
+ * so a hidden section is in neither.
  */
 export function visibleSettingsSections(account: {
   readonly accountPortal: boolean;

@@ -1,15 +1,15 @@
 /**
  * The one set of resource bounds of a note document.
  *
- * Record 0082 asks for one set of bounds over wire bytes, decoded state,
+ * This module holds the one set of bounds over wire bytes, decoded state,
  * structure, and recovery work. The text of a note has its own limit in
- * `packages/markdown`, which the server applies to the Markdown it derives,
- * so no text limit is stated here a second time.
+ * `packages/markdown`, which the server applies to the Markdown it derives, so
+ * no text limit is stated here a second time.
  *
- * Record 0084 states that compaction cannot promise a fixed document size,
- * because it keeps every character identity. These bounds therefore refuse
- * work that is far above any note a person writes, and a refusal keeps the
- * work so that the caller can offer recovery.
+ * Compaction cannot promise a fixed document size, because it keeps every
+ * character identity. These bounds therefore refuse work that is far above any
+ * note a person writes, and a refusal keeps the work so that the caller can
+ * offer recovery.
  */
 
 /** The bounds that every document operation reads. */

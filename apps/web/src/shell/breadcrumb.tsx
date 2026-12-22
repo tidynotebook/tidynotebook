@@ -9,9 +9,9 @@ import { useHeaderSlot } from './header-slot-context.ts';
  * Where the person is, as one line of the header.
  *
  * The workspace, then the folders of the open note, then the name of the note
- * or the page (decision 0064). Every part but the last one is a link, and the
- * last one is the name of the route, so it is the one part that never moves
- * anywhere. `lib/breadcrumb.ts` decides which parts a route yields.
+ * or the page. Every part but the last one is a link, and the last one is the
+ * name of the route, so it is the one part that never moves anywhere.
+ * `lib/breadcrumb.ts` decides which parts a route yields.
  *
  * Below the medium width only the last part stays. A phone header holds the
  * drawer toggle, the actions of the route and the account, and the whole
@@ -19,7 +19,7 @@ import { useHeaderSlot } from './header-slot-context.ts';
  *
  * The last part is a slot. A route that writes that part itself, such as the
  * note route with its name field, claims it through `HeaderLeafSlot` and the
- * word below is not drawn (decision 0069).
+ * word below is not drawn.
  */
 export function Breadcrumb({
   parts,
@@ -61,8 +61,7 @@ export function Breadcrumb({
             </Inline>
           ) : (
             // A separator stands between two parts and never after the
-            // last one, which a page that is not the note ends on
-            // (record 0139).
+            // last one, which a page that is not the note ends on.
             <Inline
               gap={1}
               align="center"

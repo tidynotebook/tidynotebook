@@ -1,5 +1,5 @@
 /**
- * The proof of work of a sign-up (record 0115).
+ * The proof of work of a sign-up.
  *
  * The server issues a challenge: a random value, a difficulty and an expiry,
  * signed with a key of the server. The browser finds a solution whose digest

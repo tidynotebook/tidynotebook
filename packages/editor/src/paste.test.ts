@@ -129,8 +129,8 @@ await test('Markdown characters in pasted text are escaped', () => {
 });
 
 await test('a dollar of pasted text stays a dollar', () => {
-  // One dollar opens math (record 0171), so the text of a web page that
-  // names a price range or a variable keeps each dollar as text.
+  // One dollar opens math, so the text of a web page that names a price range
+  // or a variable keeps each dollar as text.
   assert.equal(htmlToMarkdown('<p>from $a$ to $5</p>'), 'from \\$a\\$ to \\$5');
 });
 
@@ -198,8 +198,7 @@ await test('a plain paste in a paragraph links the notes that are there', () => 
 });
 
 await test('a plain paste inside code, math, HTML or a link keeps its brackets', () => {
-  // Review of record 0172: only a fence kept the text, and every other
-  // literal place took a link.
+  // Only a fence kept the text, and every other literal place took a link.
   for (const text of [
     'Code `a ‸ b` here.',
     'Math $a ‸ b$ here.',
@@ -227,9 +226,9 @@ await test('a rich paste keeps the brackets of the page that it came from', () =
 });
 
 await test('a rich paste inside code, math, HTML or a link writes the plain text', () => {
-  // Review of record 0172: the comment said that a paste inside code stays
-  // as it is, but rich text still became Markdown there, so its marks and
-  // escapes showed inside a code span.
+  // The comment said that a paste inside code stays as it is, but rich text
+  // still became Markdown there, so its marks and escapes showed inside a code
+  // span.
   for (const text of [
     'Code `a ‸ b` here.',
     'Math $a ‸ b$ here.',

@@ -1,5 +1,5 @@
 /**
- * The keys of the object store (record 0192).
+ * The keys of the object store.
  *
  * Every key comes from a function here, so no caller can name a key outside
  * the store or a key of another kind. A finished attachment keeps the
@@ -40,9 +40,9 @@ export function stagingKey(objectId: string): string {
 }
 
 /**
- * The key where the file store kept the bytes of an upload before record
- * 0192. An upload that was in flight across the upgrade still finalizes
- * from it.
+ * The key where the file store kept the bytes of an upload in an earlier
+ * release. An upload that was in flight across the upgrade still finalizes from
+ * it.
  */
 export function legacyStagingKey(objectId: string): string {
   return `tmp/${uuid(objectId)}.tmp`;

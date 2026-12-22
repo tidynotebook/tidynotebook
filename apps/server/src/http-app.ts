@@ -85,7 +85,7 @@ export async function createAppWithHandlers(
   await openStreams(app, protocols, options.noticeBounds);
 
   // The gate runs before a handler, and the last hook of each route counts
-  // the bytes that leave (record 0193).
+  // the bytes that leave.
   const { usage, attempts, analytics } = options;
   const hosted = config.accounts.planLimits != null;
   if (usage !== undefined) gateMonthlyUsage(app, usage, hosted);

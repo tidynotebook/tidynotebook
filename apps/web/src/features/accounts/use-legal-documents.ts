@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 
 /**
  * The terms and the privacy notice of the installation, or `null` while they
- * load and when the installation names none (record 0120).
+ * load and when the installation names none.
  */
 export function useLegalDocuments(
   supplied?: LegalDocuments | null,

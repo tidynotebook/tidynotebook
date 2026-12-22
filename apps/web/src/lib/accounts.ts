@@ -1,5 +1,5 @@
 /**
- * What the account screens show and offer (records 0108 to 0112).
+ * What the account screens show and offer.
  *
  * The accounts page of an administrator, the page that accepts an
  * invitation, and the account section of Settings read every word, every
@@ -7,8 +7,7 @@
  * what a person sees has one unit test and no screen repeats it.
  *
  * The interface hides an action that would fail. That is a courtesy and not
- * the guarantee: the server and the database refuse the same change
- * (record 0110).
+ * the guarantee: the server and the database refuse the same change.
  */
 import type {
   AccountSummary,
@@ -52,9 +51,9 @@ export function invitationTokenOf(hash: string): string | null {
 }
 
 /**
- * The words of each part that open registration needs (records 0114 and
- * 0191). The type of the core holds the keys, so a part that the core adds or
- * drops fails the type check here.
+ * The words of each part that open registration needs. The type of the core
+ * holds the keys, so a part that the core adds or drops fails the type check
+ * here.
  */
 const words: Readonly<Record<OpenRegistrationPart, string>> = {
   mail: 'a mail server',
@@ -88,7 +87,7 @@ export function openRegistrationMissingText(
       ? (named[0] ?? '')
       : `${named.slice(0, -1).join(', ')} and ${named.at(-1) ?? ''}`;
   // An administrator sets the mail server and the legal documents on the
-  // accounts page (record 0148).
+  // accounts page.
   const here = [
     missing.includes('mail') ? 'the mail server' : '',
     missing.includes('legal-documents') ? 'the legal documents' : '',
@@ -101,7 +100,7 @@ export function openRegistrationMissingText(
   ].join(' ');
 }
 
-/** The page of a sign-up under open registration (record 0114). */
+/** The page of a sign-up under open registration. */
 export const signUpRoute = '/signup';
 
 /** The page that a verification link opens. The server writes this path. */
@@ -116,7 +115,7 @@ export function verificationTokenOf(hash: string): string | null {
   return verificationTokenPattern.test(token) ? token : null;
 }
 
-/** The page that asks for a password reset message (record 0141). */
+/** The page that asks for a password reset message. */
 export const forgotPasswordRoute = '/forgot-password';
 
 /**
@@ -239,7 +238,7 @@ export function accountFacts(account: AccountSummary, now: number): string[] {
   if (account.self) facts.push('You');
   facts.push(roleWord(account.installationRole));
   if (account.state === 'disabled') facts.push('Disabled');
-  // A locked account keeps only the way to unlock it (record 0201).
+  // A locked account keeps only the way to unlock it.
   if (account.controls.standing === 'locked') facts.push('Locked');
   facts.push(
     // The last activity is the last use of a session that still exists, so
@@ -283,9 +282,8 @@ export type AccountAction =
  * The actions that one account row offers.
  *
  * The last enabled administrator offers no change that would leave the
- * installation without one (record 0110). The account of the reader offers
- * no removal here, because an own account is removed from Settings with the
- * password (record 0111).
+ * installation without one. The account of the reader offers no removal here,
+ * because an own account is removed from Settings with the password.
  */
 export function accountActions(
   account: AccountSummary,
@@ -352,8 +350,7 @@ export function invitationFacts(invitation: Invitation, now: number): string[] {
 
 /**
  * The sentences of a registration policy. A policy that the server
- * environment names is locked, so the page says where it changes (record
- * 0206).
+ * environment names is locked, so the page says where it changes.
  */
 export function registrationPolicyText(
   policy: 'invitation' | 'open',
@@ -368,7 +365,7 @@ export function registrationPolicyText(
     : rule;
 }
 
-/** Whether the page can change the registration policy (record 0206). */
+/** Whether the page can change the registration policy. */
 export function registrationPolicyLocked(source: SettingSource): boolean {
   return source === 'environment';
 }

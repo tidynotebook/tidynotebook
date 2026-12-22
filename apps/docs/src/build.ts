@@ -5,8 +5,7 @@
  * guide, renders each page through the one renderer, writes each page, its
  * Markdown copy and the files for agents, copies the built stylesheet and the
  * fonts of `apps/web`, compiles the client script, and indexes the pages with
- * Pagefind (records 0152 and 0153). Every decision it carries out is made by a
- * pure module beside it.
+ * Pagefind. Every decision it carries out is made by a pure module beside it.
  *
  * Run it with `pnpm docs:build` after `pnpm build`. `TIDYNOTEBOOK_DOCS_BASE` and
  * `TIDYNOTEBOOK_DOCS_ORIGIN` name the address the site is served from.

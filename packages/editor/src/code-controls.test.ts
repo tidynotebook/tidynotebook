@@ -1,6 +1,6 @@
 /**
- * The bar of a code block (record 0174): which blocks carry one, their
- * labels, and the code that a copy takes.
+ * The bar of a code block: which blocks carry one, their labels, and the code
+ * that a copy takes.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -77,7 +77,7 @@ await test('a copy takes the code of the block as the renderer reads it', () => 
 });
 
 await test('a fence that is a diagram by its first word carries no bar', () => {
-  // Review of record 0174: one rule decides a diagram on every surface.
+  // One rule decides a diagram on every surface.
   assert.deepEqual(
     codeBlockBars(stateOf('```mermaid title\ngraph TD;\n```\n')),
     [],
@@ -85,8 +85,8 @@ await test('a fence that is a diagram by its first word carries no bar', () => {
 });
 
 await test('a refused copy selects the code of its block and no fence', () => {
-  // Review of record 0174: a copy that the browser refused did nothing, and
-  // its rejection went unhandled. The one failure path selects the code.
+  // A copy that the browser refused did nothing, and its rejection went
+  // unhandled. The one failure path selects the code.
   const state = stateOf(note);
   const text = state.doc.toString();
   assert.deepEqual(

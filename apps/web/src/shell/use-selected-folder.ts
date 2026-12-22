@@ -23,10 +23,10 @@ export function useSelectedFolder({
   useEffect(() => {
     select('');
   }, [workspaceId]);
-  // Opening a note selects the folder of that note (record 0034). The rule
-  // runs on the address of the screen and not only on the path value, because
-  // a person who selects another folder and then opens the same note again
-  // has opened a note: that act moves the selection back to its folder.
+  // Opening a note selects the folder of that note. The rule runs on the
+  // address of the screen and not only on the path value, because a person who
+  // selects another folder and then opens the same note again has opened a
+  // note: that act moves the selection back to its folder.
   useEffect(() => {
     select((current) => selectionForOpenNote(current, openNotePath));
   }, [openNotePath, navigation]);

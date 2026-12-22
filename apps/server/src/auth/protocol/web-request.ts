@@ -24,8 +24,7 @@ function isForwardedHeader(name: string): boolean {
  * it is the peer address of the socket, or the address that a configured proxy
  * forwarded. Without this step the library would believe the header of any
  * caller, and the attempt limit of the identity routes would count a new
- * client for each forged address. See
- * [decision 0043](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0043-one-decider-of-the-client-address.md).
+ * client for each forged address.
  */
 export function toRequestHeaders(request: FastifyRequest): Headers {
   const headers = new Headers();

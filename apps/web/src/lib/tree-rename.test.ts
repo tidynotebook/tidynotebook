@@ -140,7 +140,7 @@ await test('the field starts with the name the row shows', () => {
 
 await test('a note name that the server still holds for another note is refused', () => {
   // Budget took a new name on this device, and its save of that name is
-  // parked, so the server still holds Work/Budget.md for it (record 0184).
+  // parked, so the server still holds Work/Budget.md for it.
   const renamed = [note('a', 'Work/Plan.md'), note('b', 'Work/Costs.md')];
   const outcome = renamePlan(
     { kind: 'note', fileId: 'a', path: 'Work/Plan.md' },

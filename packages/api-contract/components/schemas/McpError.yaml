@@ -1,4 +1,4 @@
-description: A JSON-RPC error of the maintained MCP library (record 0225).
+description: A JSON-RPC error of the maintained MCP library.
 type: object
 additionalProperties: false
 required: [jsonrpc, id, error]

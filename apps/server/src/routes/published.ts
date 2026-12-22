@@ -2,20 +2,20 @@ import type { PublicFooterOptions } from '@tidynotebook/ui/public-footer';
 /**
  * The reader path of a published link.
  *
- * This file is the second refusal of decision 0031. It imports no actor
- * helper, so it holds no `Actor` and no write use case compiles in it. Every
- * operation it serves declares an empty security requirement, so the identity
- * hook of `plugins/register.ts` never runs for one.
+ * This file imports no actor helper, so it holds no `Actor` and no write use
+ * case compiles in it. Every operation it serves declares an empty security
+ * requirement, so the identity hook of `plugins/register.ts` never runs for
+ * one.
  *
  * Three addresses live here, and the reader carries its credentials in each of
- * them, as decision 0046 states. The token is a path segment, the reading
- * ticket is a query value, and the note of a folder link is another. Nothing
- * of the reader is a header and nothing of the reader is a cookie.
+ * them. The token is a path segment, the reading ticket is a query value, and
+ * the note of a folder link is another. Nothing of the reader is a header and
+ * nothing of the reader is a cookie.
  *
- * **The page always answers a page.** Decision 0047 gives `getPublishedPage`
- * one answer for every state of a link: the note, the list of a folder, the
- * password form, or the one sentence. `routes/published-document.ts` writes
- * that document and this file decides which state it shows.
+ * **The page always answers a page.** `getPublishedPage` gives one answer for
+ * every state of a link: the note, the list of a folder, the password form, or
+ * the one sentence. `routes/published-document.ts` writes that document and
+ * this file decides which state it shows.
  *
  * **The two subresources keep the one refusal.** A picture cannot show a
  * sentence and the unlock answers a program, so both take
@@ -25,20 +25,20 @@ import type { PublicFooterOptions } from '@tidynotebook/ui/public-footer';
  * `resolvePublishedAttachment` of `packages/core` hold every rule about what a
  * link opens. This file digests the secrets of the address, renders the note
  * through the one sanitized renderer, builds the addresses of the page, and
- * writes the headers of decision 0047.
+ * writes the headers of the page.
  *
  * **A month has a limit.** Past the published transfer limit of the owner of
  * the workspace, or past the cap of the installation, a link answers the
  * one document of a link that opens nothing, and its pictures the one
  * refusal, until the next month in UTC. Past the object read cap, a page
- * shows each picture as its words and a picture answers the refusal (record
- * 0193). Each answer names the owner whose bytes it sends.
+ * shows each picture as its words and a picture answers the refusal. Each
+ * answer names the owner whose bytes it sends.
  *
  * **One file is the one script.** A note that holds a diagram, a code block,
  * or inline math names the script of a published page. Its content policy names
  * that file, and for a diagram the frame document, by their exact address on
- * the host of the request (records 0158 and 0174). Every other page keeps the
- * policy that refuses every script.
+ * the host of the request. Every other page keeps the policy that refuses every
+ * script.
  */
 import type { FastifyRequest } from 'fastify';
 import {
@@ -97,17 +97,17 @@ import { newPublishedSecret } from '../auth/publication-secrets.ts';
 
 /** What the reader path needs from the composition. */
 export type PublishedDependencies = {
-  /** The read-only store of the reader path, which is the port of 0031. */
+  /** The read-only store of the reader path. */
   readonly store: PublicationStore;
   /** The first write of the boundary: a password becomes a reading ticket. */
   readonly unlock: (
     attempt: PublicationUnlockAttempt,
   ) => Promise<PublicationUnlockResult>;
-  /** The second write of the boundary: one report (record 0119). */
+  /** The second write of the boundary: one report. */
   readonly report: (report: PublicationReport) => Promise<void>;
   /**
    * The sealed full address of the link of one token, which a report keeps
-   * so that an administrator can open the link (record 0123).
+   * so that an administrator can open the link.
    */
   readonly sealLink: (token: string) => string;
   /** The bytes of an attachment revision. */
@@ -121,13 +121,13 @@ export type PublishedDependencies = {
   readonly footer?: () => Promise<PublicFooterOptions>;
   /**
    * The script of a published page and the diagram frame document of the
-   * build, or `null` when the build holds none (records 0158 and 0174). It is
-   * read only for a note that holds a diagram, a code block, or inline math.
+   * build, or `null` when the build holds none. It is read only for a note that
+   * holds a diagram, a code block, or inline math.
    */
   readonly pageScript: () => PublishedPageAssets | null;
   /**
    * The link preview of the installation, or `null` when the build holds no
-   * card (design 028). It is the same for every view.
+   * card. It is the same for every view.
    */
   readonly linkPreview?: string | null;
   /**
@@ -139,7 +139,7 @@ export type PublishedDependencies = {
   readonly clock: () => number;
   /** Where the cause of a refusal goes, for the operator only. */
   readonly recordRefusal: (cause: ReaderRefusalCause) => void;
-  /** The limits of each month of the owner of a link (record 0193). */
+  /** The limits of each month of the owner of a link. */
   readonly usage: {
     /** The owner of a workspace and what its limits close now. */
     readonly state: (workspaceId: string) => Promise<PublishedUsage>;
@@ -154,7 +154,7 @@ export type PublishedDependencies = {
 /** The placeholder of a diagram, as `renderMarkdown` writes it. */
 const diagramPlaceholder = /<pre data-diagram="mermaid"[\s>]/;
 
-/** The figure of a code block, as `renderMarkdown` writes it (record 0174). */
+/** The figure of a code block, as `renderMarkdown` writes it. */
 const codeBlockFigure = `<figure class="${codeBlockClass}">`;
 const inlineMathSpan = '<span class="notes-math notes-math-inline"';
 
@@ -401,9 +401,9 @@ export function createPublishedHandlers(
   };
 
   /**
-   * The page as the limits of the month of its owner let it show (record
-   * 0193). A link past the published transfer limit opens nothing, and a
-   * note past the object read cap shows each picture as its words.
+   * The page as the limits of the month of its owner let it show. A link past
+   * the published transfer limit opens nothing, and a note past the object read
+   * cap shows each picture as its words.
    */
   const limitPage = async (
     request: FastifyRequest,

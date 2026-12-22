@@ -1,5 +1,5 @@
 /**
- * The one template engine of the product (records 0102 and 0149).
+ * The one template engine of the product.
  *
  * A template is the text of a note. When a device makes a daily note, or
  * inserts a template into an open note, each placeholder of that text is
@@ -81,7 +81,7 @@ function valueOf(expression: string, context: TemplateContext): string | null {
       return variable(context, named[2] === undefined ? null : named[2].trim());
   }
   // A bare format reads the date tokens alone, so a short word such as
-  // `{{had}}` never becomes a time (record 0149).
+  // `{{had}}` never becomes a time.
   return isDateFormat(trimmed) ? formatDate(context.date, trimmed) : null;
 }
 

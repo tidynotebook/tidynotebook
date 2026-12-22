@@ -1,4 +1,4 @@
-/** Checks of the addresses that a browser reads itself (record 0178). */
+/** Checks of the addresses that a browser reads itself. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {

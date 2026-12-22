@@ -33,8 +33,8 @@ await test('a reload guard blocks and allows a reload while its screen is open',
 });
 
 await test('a late answer after the screen closed sets no reload guard', () => {
-  // Record 0175. A draft write that ended after the note closed set the
-  // guard again, and every later reload of the tab asked for a confirmation.
+  // A draft write that ended after the note closed set the guard again, and
+  // every later reload of the tab asked for a confirmation.
   const target = fakeWindow();
   const guard = createReloadGuard(target, () => {});
   guard.open();
@@ -50,8 +50,7 @@ await test('a late answer after the screen closed sets no reload guard', () => {
 });
 
 await test('a late answer after the screen closed states no save facts', () => {
-  // Record 0175. The facts of a closed note reached the frame of the next
-  // screen.
+  // The facts of a closed note reached the frame of the next screen.
   const written: (string | null)[] = [];
   const writer = createScreenWriter<string | null>((value) => {
     written.push(value);

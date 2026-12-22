@@ -11,8 +11,8 @@ import {
 import { SettingsDialog } from './settings-dialog.tsx';
 /**
  * The dialog that removes the account of the person, which Settings and the
- * consent page both open (record 0111). It is a module of its own, so the
- * consent page loads it without the Settings page (record 0177).
+ * consent page both open. It is a module of its own, so the consent page loads
+ * it without the Settings page.
  */
 import { useState, type ReactNode } from 'react';
 
@@ -23,7 +23,7 @@ import { problemMessage } from '../../app/problem-message.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 
 /**
- * The dialog that removes the account of the person (record 0111).
+ * The dialog that removes the account of the person.
  *
  * The person gives the password again, so a session that somebody else holds
  * cannot remove the account. After the removal this device keeps nothing of

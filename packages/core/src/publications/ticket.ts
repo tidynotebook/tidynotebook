@@ -2,8 +2,7 @@
  * The ticket rule: how long an unlocked link stays open.
  *
  * A reading ticket is what the unlock answer gives to a reader that gave the
- * password of a link. Decision 0030 states three facts about it, and this file
- * holds all three:
+ * password of a link. This file holds three facts about it:
  *
  * - The ticket belongs to one link. A ticket of another link opens nothing,
  *   so one password never opens a second link.

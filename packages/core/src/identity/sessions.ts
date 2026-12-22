@@ -1,5 +1,5 @@
 /**
- * The sessions of an account (record 0122).
+ * The sessions of an account.
  *
  * A person lists the sessions of their own account and ends one of them, or
  * every one but the current one. Each use case runs in one transaction bound

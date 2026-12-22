@@ -1,5 +1,5 @@
 /**
- * The notice coordinator of one account in a tab (records 0124, 0130).
+ * The notice coordinator of one account in a tab.
  *
  * The coordinator holds the notice stream while the server offers it.
  * A caller can limit the stream to the tab that holds the lease. It sends the whole
@@ -90,7 +90,7 @@ export type CoordinatorPorts = {
   readonly sessionEnded: () => void;
   /**
    * The state or the controls of the account changed, so the tab reads the
-   * account again (records 0189 and 0201).
+   * account again.
    */
   readonly accountChanged: () => void;
   readonly liveMessage?: (message: SyncNoticesServerMessage | null) => void;
@@ -347,9 +347,9 @@ export function createNoticeCoordinator(
         const wasHealthy = accepted.healthy();
         accepted.lose();
         // The engines rest on the long safety interval while a set is
-        // accepted. Without the stream they read soon (record 0176). Every
-        // device loses its stream when the server restarts, so the wake waits
-        // a random time and the devices do not read at one moment.
+        // accepted. Without the stream they read soon. Every device loses its
+        // stream when the server restarts, so the wake waits a random time and
+        // the devices do not read at one moment.
         if (wasHealthy && !closeWake.waits())
           closeWake.start(Math.round(closeWakeSpreadMs * random()), () => {
             if (running) ports.wakeAll();

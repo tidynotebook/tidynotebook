@@ -105,8 +105,7 @@ export async function main(
   let legalTexts;
   try {
     // Every secret, from its variable or from its file, is read here, so a
-    // secret that cannot be used stops the start before any connection
-    // (record 0207).
+    // secret that cannot be used stops the start before any connection.
     config = loadServerConfig(await loadProtectedEnvironment(process.env));
     // The legal documents are part of the configuration: a file that cannot
     // be read, or a template with a blank left, stops the start here.
@@ -130,12 +129,12 @@ export async function main(
     app = await createApp(config, { ...options, lifecycle, legalTexts });
   } catch (error) {
     // The composition finds some configuration errors itself, such as the
-    // start check of the registration policy (record 0206), and each one
-    // names its variable. Any other failure here is a database that refuses
-    // a connection, a storage directory that cannot be written, or a mail
-    // transport that will not build. Each one arrives as the message of a
-    // driver, which carries a code and sometimes a stack, so the operator
-    // reads the one sentence that states where to look instead.
+    // start check of the registration policy, and each one names its variable.
+    // Any other failure here is a database that refuses a connection, a storage
+    // directory that cannot be written, or a mail transport that will not
+    // build. Each one arrives as the message of a driver, which carries a code
+    // and sometimes a stack, so the operator reads the one sentence that states
+    // where to look instead.
     process.stderr.write(
       startFailureMessage(
         error,

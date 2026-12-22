@@ -1,5 +1,5 @@
 /**
- * The one link preview of the installation (design 028).
+ * The one link preview of the installation.
  */
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';

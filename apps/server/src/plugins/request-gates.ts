@@ -84,7 +84,7 @@ export function checkEdge(
  * write check and by the identity routes, which both read the same served
  * origin list. An operation that a caller outside the served origins asks
  * for, such as a probe of the platform, answers any host, and
- * `answersAnyHost` is the one rule that names it (records 0190 and 0199).
+ * `answersAnyHost` is the one rule that names it.
  */
 export function checkHost(app: FastifyInstance, config: ServerConfig): void {
   const servedHosts = servedHostNames(config.servedOrigins);
@@ -102,9 +102,9 @@ export function checkHost(app: FastifyInstance, config: ServerConfig): void {
  * Keeps the published origin apart from the application origin.
  *
  * The published origin serves the reader path and nothing else, and the
- * application origin sends a reader address there (record 0118). A request
- * that the published origin does not serve gets the not-found answer of any
- * other unknown address, so the origin names no operation of the product.
+ * application origin sends a reader address there. A request that the published
+ * origin does not serve gets the not-found answer of any other unknown address,
+ * so the origin names no operation of the product.
  */
 export function separatePublishedOrigin(
   app: FastifyInstance,

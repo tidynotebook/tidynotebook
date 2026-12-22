@@ -1,13 +1,13 @@
 /**
- * Insert from template on the open note (record 0149).
+ * Insert from template on the open note.
  *
  * The palette lists the templates, and the open note does the rest, because
  * it owns the one editor view of its working copy. The text comes from this
  * device first and from the server second. The placeholders take the date
  * and the time of now and the name of this note, once, through the one
  * engine of `@tidynotebook/core`, and the result is one edit of the editor view
- * over the selection, so one undo takes it back and the save model of record
- * 0022 holds.
+ * over the selection, so one undo takes it back and the save model stays the
+ * same.
  */
 import { useCallback, type RefObject } from 'react';
 import { fillTemplate } from '@tidynotebook/core';
@@ -51,7 +51,7 @@ export function useInsertTemplate({
         );
         const view = viewRef.current;
         // The note can stop taking input while the template is read, for
-        // example when a check of the local copy starts (record 0265).
+        // example when a check of the local copy starts.
         if (view === null || view.state.readOnly) return;
         if (text === null) {
           setNotice(() => templateProblems.text);

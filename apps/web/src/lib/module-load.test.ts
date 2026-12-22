@@ -3,8 +3,8 @@ import test from 'node:test';
 import { createModuleLoad } from './module-load.ts';
 
 await test('a module that did not arrive answers a failure and loads again later', async () => {
-  // Record 0177. The keyboard shortcuts loaded as a lazy component, and a
-  // chunk that did not arrive replaced the whole screen with the error page.
+  // The keyboard shortcuts loaded as a lazy component, and a chunk that did not
+  // arrive replaced the whole screen with the error page.
   let calls = 0;
   let fail = true;
   const load = createModuleLoad(() => {

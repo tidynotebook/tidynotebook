@@ -65,7 +65,7 @@ export function useEditorView({
 }: EditorViewInput) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   // The page margin beside the text. A tap on it beside a task box is a tap at
-  // the start of that line, so the editor takes it (record 0132).
+  // the start of that line, so the editor takes it.
   const marginRef = useRef<HTMLDivElement | null>(null);
   const { resolved: theme } = useTheme();
   const spellCheck = useSpellCheck();
@@ -103,8 +103,7 @@ export function useEditorView({
         slashCommands: toolSlashCommands,
         // A toggle of a task box is a whole action, so it saves at once and
         // another device reads it before the person reaches that device. Two
-        // toggles of one box that cross still merge to one state on the server
-        // (record 0134).
+        // toggles of one box that cross still merge to one state on the server.
         onTaskToggle: session.versions.flush,
         onRemoteChange: (readText) => {
           changed();

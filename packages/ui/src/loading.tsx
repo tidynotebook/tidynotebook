@@ -11,7 +11,7 @@
  * carries `aria-busy`, so a screen reader knows the screen is not ready yet.
  *
  * Every bar takes one radius, `rounded-md`, the radius of a control and a
- * row, because a placeholder stands for a control or a row (decision 0065).
+ * row, because a placeholder stands for a control or a row.
  *
  * The pulse runs only when the device accepts motion.
  */

@@ -19,10 +19,10 @@
  *   whole construct, so a cursor inside a bold word shows both `**` runs.
  * - A bullet and a task box are drawn at every caret. Their source comes back
  *   only while a range selection covers the marker, and no caret rests in
- *   them. See decision records 0033 and 0132, and `./list-marker.ts`.
+ *   them. See `./list-marker.ts`.
  * - An ordered marker keeps its rendered label while the selection touches
  *   the item text. Its numeric source returns only when the selection touches
- *   the marker itself. See decision record 0092.
+ *   the marker itself.
  *
  * Cost. Only the visible ranges are walked, and only the tree is read: no
  * `doc.toString()` and no regular expression over the document. The walk

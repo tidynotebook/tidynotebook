@@ -7,19 +7,18 @@
  * of the largest import.
  *
  * A proxy in front of the server refuses a large request body, so the archive
- * comes in parts (record 0192). The start opens an upload in the object store
- * of the installation, each part goes to that upload, and the completion
- * joins the parts. Any server instance takes each of these requests, because
- * the upload lives in the store and its key names the workspace, the account
- * and the import. The upload keeps the size that its start declared, and
- * each part and the completion keep to it, by `importPartSize` and
- * `importPartsProblem` of `@tidynotebook/core`, so the parts never hold more
- * than the start checked.
+ * comes in parts. The start opens an upload in the object store of the
+ * installation, each part goes to that upload, and the completion joins the
+ * parts. Any server instance takes each of these requests, because the upload
+ * lives in the store and its key names the workspace, the account and the
+ * import. The upload keeps the size that its start declared, and each part and
+ * the completion keep to it, by `importPartSize` and `importPartsProblem` of
+ * `@tidynotebook/core`, so the parts never hold more than the start checked.
  *
  * Such an archive does not fit in memory, so the completion keeps it in a file
  * of the server while it reads it. The file is removed from its folder as soon
  * as it is open, so it leaves nothing behind when the import ends, fails, or
- * the process stops. Record 0170 bounds the rest:
+ * the process stops. The rest is bounded too:
  *
  * - An account has one open import: a start removes every earlier import of
  *   the account, and a client that fails removes its own with the abort.
@@ -42,12 +41,11 @@
  * `maxFilesPerChangeset` and `noteBatchBytes` bound, so the memory of an
  * import is one batch of notes or one image.
  *
- * An Obsidian vault imports as well (record 0172). `import-layout.ts` leaves
- * out the settings of a tool and every file that is neither a note nor a
- * picture, and the answer names them. It moves a picture beside a note into
- * `attachments/`, and turns each wiki link whose target is in the archive
- * into a standard link. The check parses each note, and counts its size, as
- * the commit writes it.
+ * An Obsidian vault imports as well. `import-layout.ts` leaves out the settings
+ * of a tool and every file that is neither a note nor a picture, and the answer
+ * names them. It moves a picture beside a note into `attachments/`, and turns
+ * each wiki link whose target is in the archive into a standard link. The check
+ * parses each note, and counts its size, as the commit writes it.
  */
 import type { WorkspaceStore } from '@tidynotebook/core';
 import type { AttachmentStore } from '@tidynotebook/storage-server';

@@ -1,6 +1,5 @@
 /**
- * The Lezer parse of the editor grows with the size of a paragraph (record
- * 0185).
+ * The Lezer parse of the editor grows with the size of a paragraph.
  *
  * The inline parse of a paragraph keeps a list of its parts. Each web address
  * asked whether a link was open with a scan of the whole list, so a paragraph

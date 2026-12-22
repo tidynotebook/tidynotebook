@@ -148,7 +148,7 @@ await test('the root address opens the note list of the workspace', () => {
 });
 
 await test('an address with no workspace opens the same page under one', () => {
-  // A link to Settings from before record 0091 names no workspace. It opens
+  // A link to Settings from an earlier release names no workspace. It opens
   // Settings inside the frame, not a page that stands outside it.
   assert.equal(
     addressInWorkspace('ws-work', at('/settings')),

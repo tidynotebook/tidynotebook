@@ -3,9 +3,9 @@
  *
  * An installation needs one way to make its first account without a browser.
  * The command makes it through the one registration path with the first-run
- * ground (record 0108), so it makes an administrator, and it refuses to run
- * when an account exists. Every later account comes in through an invitation,
- * which `pnpm account:invite` makes.
+ * ground, so it makes an administrator, and it refuses to run when an account
+ * exists. Every later account comes in through an invitation, which `pnpm
+ * account:invite` makes.
  *
  * The password comes from a protected file or from a hidden prompt. It never
  * travels in a command argument and it is never written to standard output.

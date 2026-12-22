@@ -1,5 +1,5 @@
 /**
- * The searchable text of one note (record 0167).
+ * The searchable text of one note.
  *
  * The body of a row of `search_index` is the readable text of the note, and
  * `text_rule` names the version of the rule that made it. Every writer of a
@@ -33,7 +33,7 @@ export function searchableNote(
   path: string,
 ): { readonly links: readonly NoteLink[]; readonly body: string } {
   // The excerpt is shown under the name of the note, so a first block that
-  // repeats the name is no part of the text (record 0162).
+  // repeats the name is no part of the text.
   const indexed = indexNote(text, path, { title: noteTitle(path) });
   return { links: indexed.links, body: indexed.text };
 }

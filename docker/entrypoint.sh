@@ -1,5 +1,5 @@
 #!/bin/sh
-# Container entry point. It takes one optional command (record 0202):
+# Container entry point. It takes one optional command:
 #
 #   migrate  applies the database migrations with the migration role and exits.
 #   serve    starts the server with the restricted runtime role. It reads no
@@ -16,14 +16,13 @@
 # The migration runs with the migration role and its own three secrets:
 # TIDYNOTEBOOK_MIGRATION_DATABASE_URL, TIDYNOTEBOOK_RUNTIME_PASSWORD and
 # TIDYNOTEBOOK_AUTH_PASSWORD. Each one comes from its variable or from the file
-# that its _FILE variable names, never both (record 0207). A secret with
-# neither form reads its default file under /run/secrets, where Compose puts
-# it. The migration checks the forms and never prints a value. When a
-# migration fails, this script exits with a nonzero status and the container
-# stops. The Compose restart policy starts it again, so the container repeats
-# the attempt until the cause is fixed. The readiness probe checks the schema
-# version, so a container that serves without its migrations never reports
-# ready.
+# that its _FILE variable names, never both. A secret with neither form reads
+# its default file under /run/secrets, where Compose puts it. The migration
+# checks the forms and never prints a value. When a migration fails, this script
+# exits with a nonzero status and the container stops. The Compose restart
+# policy starts it again, so the container repeats the attempt until the cause
+# is fixed. The readiness probe checks the schema version, so a container that
+# serves without its migrations never reports ready.
 #
 # The migration entry point comes from the public package entry of
 # @tidynotebook/storage-server, which Node resolves from the server directory. No

@@ -21,7 +21,7 @@ export type NoteOrderControl = {
 };
 
 /**
- * Keeps the order of the notes in the tree across reloads (decision 0093).
+ * Keeps the order of the notes in the tree across reloads.
  *
  * The order is a choice of this person on this device, like the open folders
  * and the width of the sidebar, so it lives in browser settings and never

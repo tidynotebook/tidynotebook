@@ -1,6 +1,5 @@
 /**
- * The mail transport and the legal documents that an administrator sets
- * (record 0148).
+ * The mail transport and the legal documents that an administrator sets.
  *
  * The one row of the installation settings holds both. The server
  * environment can set either group too, and a group that it sets wins and is
@@ -85,8 +84,7 @@ export const emptyInstallationSettings: StoredInstallationSettings = {
 /**
  * What the server environment sets, and what the server can use. A group
  * that the environment sets is locked. `registrationPolicy` is true when the
- * environment names the registration policy, which locks it too (record
- * 0206).
+ * environment names the registration policy, which locks it too.
  *
  * `mailUsable` answers whether the server can send with a stored transport.
  * The password of a transport is sealed with a key of the server, so a stored
@@ -314,7 +312,7 @@ export type LegalDocumentProblem =
  * The legal document of a valid input, or why it is refused.
  *
  * A text that still holds a blank of the template is refused, so a person
- * never reads a document that the operator did not finish (record 0140).
+ * never reads a document that the operator did not finish.
  */
 export function readLegalDocument(
   input: LegalDocumentInput,
@@ -375,8 +373,8 @@ export function readInstallationSettings(
 }
 
 /**
- * Whether a removal leaves open registration without a part it needs
- * (record 0114). The check reads the row in the transaction of the change.
+ * Whether a removal leaves open registration without a part it needs. The check
+ * reads the row in the transaction of the change.
  */
 async function removalBreaksOpen(
   tx: InstallationTransaction,

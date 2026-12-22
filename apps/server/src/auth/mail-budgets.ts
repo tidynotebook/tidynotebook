@@ -20,7 +20,7 @@ export function createMailBudgets(input: {
   const { mail, attempts, config, logger } = input;
   // Every message that a person with no session can cause goes through this
   // one transport, so each counts against the budget of its address. The count
-  // is shared by every server process (records 0121 and 0141).
+  // is shared by every server process.
   const strangerMail = budgetedTransport(
     mail,
     async (address) =>

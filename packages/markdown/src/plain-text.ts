@@ -2,21 +2,21 @@
  * The readable text of a note: the words a reader sees, with no Markdown.
  *
  * This is the one plain text rule of Markdown. The server search index holds
- * this text (record 0167), so its headline is plain text already, and the
- * device search reads the same text of its Markdown (record 0162). Both
- * excerpts are therefore cut from one text. It parses with the one grammar of
- * `./parse.ts`, so no second parser decides what a mark of Markdown is.
+ * this text, so its headline is plain text already, and the device search reads
+ * the same text of its Markdown. Both excerpts are therefore cut from one text.
+ * It parses with the one grammar of `./parse.ts`, so no second parser decides
+ * what a mark of Markdown is.
  *
  * - Text, the label of a link, the text of an image, code and math stay.
  * - A link address, an image address, emphasis marks, the marks of a
  *   heading, a list, a quote and a table, front matter, a link definition and
  *   a footnote mark go. A bare address is text, so it stays.
  * - HTML that the author wrote keeps the text that a reader sees, by the rule
- *   of record 0157 in `./html-elements.ts`: every element keeps the words
- *   between its tags, and an element of `authorStrippedElements` leaves with
- *   them. The tags go, and a block element such as `<details>` ends a block.
- *   A tag of `neutralAuthorTags` is no tag, as in the renderer, so its words
- *   stay and the words after it stay too.
+ *   in `./html-elements.ts`: every element keeps the words between its tags,
+ *   and an element of `authorStrippedElements` leaves with them. The tags go,
+ *   and a block element such as `<details>` ends a block. A tag of
+ *   `neutralAuthorTags` is no tag, as in the renderer, so its words stay and
+ *   the words after it stay too.
  * - An alert leaves its title, as the renderer writes it, in place of its
  *   marker.
  * - A line break, also a `<br>`, reads as one space, and a run of white space
@@ -119,7 +119,7 @@ const htmlBlockElements = new Set<string>([
  * never reads as text and an entity reads as its character. A tag of
  * `neutralAuthorTags` is text before the parse, as the renderer writes it, so
  * an unclosed `<script>` or `<textarea>` keeps the words after it and shows
- * itself as the reader sees it (record 0157).
+ * itself as the reader sees it.
  *
  * The walk recurses, and it is bounded: `parseMarkdown` refused every note
  * whose HTML nests deeper than the limit (`assertAuthorHtmlDepth` of

@@ -1,5 +1,5 @@
 /**
- * The debug IDs of the built scripts (record 0264).
+ * The debug IDs of the built scripts.
  *
  * Sentry resolves a browser stack trace by the debug ID of each script. The
  * build writes the ID into the hidden source map of the script and into a

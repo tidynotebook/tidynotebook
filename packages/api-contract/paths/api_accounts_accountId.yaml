@@ -5,7 +5,7 @@ patch:
     Only an administrator changes an account. A change that would leave the
     installation with no enabled administrator is refused. A change of the
     controls names the revision that the administrator read, and an old
-    revision answers 409 with the code controls_changed (record 0189).
+    revision answers 409 with the code controls_changed.
   tags:
     - administration
   parameters:

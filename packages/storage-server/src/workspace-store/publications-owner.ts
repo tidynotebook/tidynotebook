@@ -1,13 +1,12 @@
 /**
  * The owner side of published links, and the retention run.
  *
- * The reader path of `publications-repository.ts` reads and never writes,
- * which is refusal 3 of decision 0031. The owner path is the other side: it
- * runs inside the workspace transaction of `transaction.ts`, so it holds a
- * verified `Actor`, it takes the workspace lock, and the row policies bind
- * every statement to the account of that actor.
+ * The reader path of `publications-repository.ts` reads and never writes. The
+ * owner path is the other side: it runs inside the workspace transaction of
+ * `transaction.ts`, so it holds a verified `Actor`, it takes the workspace
+ * lock, and the row policies bind every statement to the account of that actor.
  *
- * Two rules of decision 0030 live here.
+ * Two rules live here.
  *
  * - **The count and the insert are one transaction.** The lock of the unit of
  *   work orders them, so two creates at one instant cannot both read the same
@@ -43,7 +42,7 @@ import { isSecretDigest, storedScope } from './publication-row.ts';
 
 /**
  * One link as its owner reads it: the domain record, and whether an
- * administrator took it down after a report (record 0119).
+ * administrator took it down after a report.
  */
 export type OwnedPublishedLink = PublishedLink & {
   readonly takenDown: boolean;
@@ -70,12 +69,11 @@ export type PublicationOwner = {
    * A revoked link is not a link of this workspace any more. It opens
    * nothing from the instant of the revocation, and the retention run takes
    * its row away, so the list of the owner drops it at once: the screen
-   * answers what is open right now (decision 0048) and it has no words for a
-   * link that is not. A link that reached its expiry stays, because the
-   * screen does say that one stopped and the owner can revoke it. A link that
-   * an administrator took down stays too, marked, until the retention run
-   * takes it away after 30 days, so the owner learns why it stopped (record
-   * 0123).
+   * answers what is open right now and it has no words for a link that is not.
+   * A link that reached its expiry stays, because the screen does say that one
+   * stopped and the owner can revoke it. A link that an administrator took down
+   * stays too, marked, until the retention run takes it away after 30 days, so
+   * the owner learns why it stopped.
    */
   list(): Promise<readonly OwnedPublishedLink[]>;
   /** Stops one link at `at`. A link that is already revoked keeps its instant. */

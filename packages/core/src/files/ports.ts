@@ -35,8 +35,8 @@ import type { TextSlot } from './task-boxes.ts';
  * The document of one note, as the workspace holds it now.
  *
  * `bytes` is the whole document and `epoch` its generation. A note that has
- * no document yet reads as `null`, which happens only before the migration of
- * record 0084 reaches it.
+ * no document yet reads as `null`, which happens only before the document
+ * migration reaches it.
  */
 export type StoredDocument = {
   readonly bytes: Uint8Array;
@@ -61,7 +61,7 @@ export type DocumentRangeEdit = {
 };
 
 /**
- * The document service of the workspace (records 0081, 0082).
+ * The document service of the workspace.
  *
  * `packages/core` states this port and never implements it: the server
  * composition root supplies the adapter over the document package, so no Yjs
@@ -83,7 +83,7 @@ export type DocumentService = {
    *
    * The workspace uses it where it authors text itself: a restore from
    * History or Trash, an import into a note that exists, and the link
-   * rewrites that follow a move (record 0081).
+   * rewrites that follow a move.
    */
   replaceText(document: Uint8Array, text: string): Result<AppliedDocument>;
   /** Edits exact character identities in bounded, disjoint original ranges. */
@@ -92,8 +92,7 @@ export type DocumentService = {
     edits: readonly DocumentRangeEdit[],
   ): Result<AppliedDocument>;
   /**
-   * Leaves one character in each slot that two editors wrote into (record
-   * 0134).
+   * Leaves one character in each slot that two editors wrote into.
    *
    * `before` is the document before the save and `after` holds the save. In
    * a slot that the save wrote into and whose characters come from more than
@@ -264,7 +263,7 @@ export type RevisionRecord = {
    *
    * A reader starts from it and stays able to merge later work. An older
    * revision and an attachment carry none: the text of an older revision is
-   * history, and only the head has a live document (record 0081).
+   * history, and only the head has a live document.
    */
   readonly document: Uint8Array | null;
   /** True when this save joined work that its device had not seen. */
@@ -385,14 +384,14 @@ export type WorkspaceTransaction = {
   file(fileId: string): Promise<FileRecord | null>;
   /**
    * The daily note settings that the actor of this transaction keeps in this
-   * workspace, or `null` when the actor stored none (record 0099).
+   * workspace, or `null` when the actor stored none.
    */
   dailyNoteSettings(): Promise<DailyNoteSettings | null>;
   /** Replaces the daily note settings of the actor of this transaction. */
   saveDailyNoteSettings(settings: DailyNoteSettings): Promise<void>;
   /**
    * The template settings that the actor of this transaction keeps in this
-   * workspace, or `null` when the actor stored none (record 0149).
+   * workspace, or `null` when the actor stored none.
    */
   templateSettings(): Promise<TemplateSettings | null>;
   /** Replaces the template settings of the actor of this transaction. */
@@ -500,10 +499,9 @@ export type WorkspaceTransaction = {
    *
    * The rows hold whole commits only: every row of one cursor, or none of
    * them. The rows stop before a commit that would pass `limit`, and hold the
-   * first commit whole when it alone passes `limit` (record 0127). The answer
-   * also carries the current high-water cursor and the oldest retained
-   * cursor, so the caller can tell an empty poll from a cursor that predates
-   * the retained window.
+   * first commit whole when it alone passes `limit`. The answer also carries
+   * the current high-water cursor and the oldest retained cursor, so the caller
+   * can tell an empty poll from a cursor that predates the retained window.
    */
   syncChanges(
     afterCursor: string,
@@ -541,7 +539,7 @@ export type HistoryRevision = {
   readonly restoredFrom: string | null;
   readonly text: string | null;
   readonly objectId: string | null;
-  /** True when the save joined work that its device had not seen (0087). */
+  /** True when the save joined work that its device had not seen. */
   readonly merged: boolean;
 };
 
@@ -650,11 +648,11 @@ export type SnapshotPage = {
  * One commit ordered incremental change record.
  *
  * The feed states everything a reader needs, so no reader fetches a revision
- * to learn what changed (record 0081). A save of a note carries the work that
- * follows the state the reader already holds. A note whose generation changed
- * carries the whole document, because identities of one generation say
- * nothing about another. A purge names the note alone, because its revisions
- * are gone. A membership record only moves the cursor.
+ * to learn what changed. A save of a note carries the work that follows the
+ * state the reader already holds. A note whose generation changed carries the
+ * whole document, because identities of one generation say nothing about
+ * another. A purge names the note alone, because its revisions are gone. A
+ * membership record only moves the cursor.
  */
 export type TaskFeedRecord =
   | { readonly kind: 'task'; readonly task: Task }
@@ -831,7 +829,7 @@ export type TransactOptions = {
 /** Opens one workspace transaction for a verified actor. */
 export type WorkspaceStore = {
   /**
-   * The document service of this deployment (records 0081, 0082).
+   * The document service of this deployment.
    *
    * The composition root supplies it, so the domain reads and writes the
    * document of a note without importing the library that implements it.

@@ -11,14 +11,14 @@
  * - Inline math uses `\(...\)` or `$...$` on one line, or a run of two or
  *   more dollars, which remark-math reads like a code span: it closes on a
  *   run of its own size and can span the lines of its paragraph.
- * - One dollar opens math by the rule of Pandoc (record 0171), so a note that
- *   says "It costs $5 and $10 today" holds prices and not a formula. The
- *   opening dollar has no dollar before it, and the character after it is
- *   not a space and not a dollar. The closing dollar has a character before
- *   it that is not a space, and no digit after it. Inside the formula a
- *   backslash escapes the next character. `opensDollarMath`,
- *   `closesDollarMath` and `dollarMathEnd` state it, and an escaped `\$` is
- *   a dollar because each engine reads the escape first.
+ * - One dollar opens math by the rule of Pandoc, so a note that says "It costs
+ *   $5 and $10 today" holds prices and not a formula. The opening dollar has no
+ *   dollar before it, and the character after it is not a space and not a
+ *   dollar. The closing dollar has a character before it that is not a space,
+ *   and no digit after it. Inside the formula a backslash escapes the next
+ *   character. `opensDollarMath`, `closesDollarMath` and `dollarMathEnd` state
+ *   it, and an escaped `\$` is a dollar because each engine reads the escape
+ *   first.
  * - Display math uses a `$$` fence on its own line, with an optional info
  *   string that holds no dollar sign, and closes on a later line whose only
  *   content is a run of at least as many dollars.

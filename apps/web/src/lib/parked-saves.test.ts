@@ -53,7 +53,7 @@ await test('a known refusal code reads as one sentence', () => {
     managed.reason,
     'This workspace is out of storage. Free space or ask the owner to change plans, then retry.',
   );
-  // Work of release 0.4 that the upgrade could not place (record 0088).
+  // Work of release 0.4 that the upgrade could not place.
   assert.equal(
     parkedSaveReason('save_refused', 'unplaced_work'),
     'An earlier version of the app kept this text. The note changed after that, so the text does not fit it.',
@@ -233,17 +233,17 @@ await test('an over the limit rename names its own cause', () => {
 });
 
 await test('a save of a note over a limit of the grammar names the cause and the action', () => {
-  // Record 0182. A note over a limit of the grammar is refused with its own
-  // problem code, and the list read the general sentence, so the person did
-  // not learn what to change.
+  // A note over a limit of the grammar is refused with its own problem code,
+  // and the list read the general sentence, so the person did not learn what to
+  // change.
   const sentence = parkedSaveReason('save_refused', 'unrenderable_note');
   assert.notEqual(sentence, parkedSaveReason('save_refused', null));
   assert.match(sentence, /Divide a long paragraph or table/);
 });
 
 await test('each limit of the grammar that refused a note has its own sentence', () => {
-  // Record 0182. Every limit answered the one code unrenderable_note, so the
-  // list read one sentence for four causes and named no change that helps.
+  // Every limit answered the one code unrenderable_note, so the list read one
+  // sentence for four causes and named no change that helps.
   const sentences = noteRefusals.map((refusal) =>
     parkedSaveReason('save_refused', 'unrenderable_note', refusal),
   );

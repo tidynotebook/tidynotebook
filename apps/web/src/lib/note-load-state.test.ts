@@ -108,7 +108,7 @@ await test('a note the device cannot open yet shows the loading state', () => {
   };
 
   // Only the server read can open it, or the read of the device outlasted
-  // the hold. Neither is an empty note (decision 0038).
+  // the hold. Neither is an empty note.
   assert.deepEqual(noteLoadStatusFor(previous, current, 'server'), {
     kind: 'loading',
   });
@@ -132,7 +132,7 @@ await test('a loader result wins over the read that opened the note', () => {
 await test('a note of the server opens from the device only with its document', () => {
   // A device that upgraded from release 0.4 holds its notes without their
   // documents until the first snapshot. Such a note opens from the server
-  // read, so no editor starts it from Markdown (records 0084, 0088).
+  // read, so no editor starts it from Markdown.
   const bytes = new Uint8Array([1, 2, 3]);
   assert.equal(opensFromDevice(bytes, 'revision-1'), true);
   assert.equal(opensFromDevice(null, 'revision-1'), false);

@@ -17,7 +17,7 @@ import {
 } from '@tidynotebook/ui';
 
 /**
- * The pages of open registration (record 0114).
+ * The pages of open registration.
  *
  * The sign-up page asks for an address only, and then says to open the link
  * in the message. It says the same for every address, because the server
@@ -82,16 +82,16 @@ function SignUpForm({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<'checking' | 'sending' | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
-  // The terms and the privacy notice, when the installation names them
-  // (record 0120). The frame links both. The person accepts them at the link,
-  // where the account is made.
+  // The terms and the privacy notice, when the installation names them. The
+  // frame links both. The person accepts them at the link, where the account is
+  // made.
   const {
     legalDocuments: documents,
     newAccountTrialSeconds: trialSeconds,
     turnstileSiteKey,
   } = status;
-  // The token of the Turnstile widget works once (record 0261), so each
-  // sign-up that the form sends asks the widget for a new one.
+  // The token of the Turnstile widget works once, so each sign-up that the form
+  // sends asks the widget for a new one.
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileRound, setTurnstileRound] = useState(0);
 
@@ -103,7 +103,7 @@ function SignUpForm({
     setBusy('checking');
     setError('');
     // The browser pays a short proof of work that this server issued, so a
-    // script cannot make accounts for free (record 0115).
+    // script cannot make accounts for free.
     const challenge = await getSignUpChallenge();
     if (challenge.data === undefined) {
       setBusy(null);
@@ -261,7 +261,7 @@ type VerifyState =
       readonly kind: 'password';
       readonly token: string;
       readonly email: string;
-      /** The terms and the privacy notice, or `null` (record 0120). */
+      /** The terms and the privacy notice, or `null`. */
       readonly documents: LegalDocuments | null;
     }
   | { readonly kind: 'verified'; readonly email: string };

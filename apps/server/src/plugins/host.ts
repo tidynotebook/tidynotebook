@@ -21,19 +21,19 @@ export function hostName(host: string | undefined): string {
 }
 
 /**
- * The operations that the Host allowlist of record 0039 does not check.
+ * The operations that the Host allowlist does not check.
  *
  * A platform checks a replica with a host of its own, for example Railway
- * with `healthcheck.railway.app` (record 0199), so the probe operations of
- * record 0040 answer any host. A probe answer holds no address that the host
- * decides and no cookie, so a forged host can poison no cache through it.
- * Another kind of operation that a caller outside the served origins asks for
- * joins this set, and the allowlist reads only `answersAnyHost`.
+ * with `healthcheck.railway.app`, so the probe operations answer any host. A
+ * probe answer holds no address that the host decides and no cookie, so a
+ * forged host can poison no cache through it. Another kind of operation that a
+ * caller outside the served origins asks for joins this set, and the allowlist
+ * reads only `answersAnyHost`.
  */
 // The operator API takes the operator token and no session, sets no cookie
 // and answers no page, and a service on a private network names the core by
-// an internal host (record 0190). The contract decides which operations they
-// are, by their security scheme, so a new one needs no change here.
+// an internal host. The contract decides which operations they are, by their
+// security scheme, so a new one needs no change here.
 const operatorOperations: ReadonlySet<string> = new Set<string>(
   operations
     .filter((operation) =>

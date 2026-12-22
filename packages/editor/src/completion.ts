@@ -1,9 +1,9 @@
 /**
  * Completion of links to other notes, and the wiki form at the border.
  *
- * Notes link with standard Markdown links (records 0004 and 0172). This
- * module offers the note list when the person types `](`, and it accepts the
- * familiar `[[` trigger as well. Both insert the same standard link.
+ * Notes link with standard Markdown links. This module offers the note list
+ * when the person types `](`, and it accepts the familiar `[[` trigger as well.
+ * Both insert the same standard link.
  *
  * A person who types a whole `[[Note]]` instead of choosing from the list
  * gets the same link when they type its closing brackets and the note is
@@ -122,8 +122,8 @@ export function noteResolverOf(source: NoteLinkSource): WikiResolver {
 /**
  * The text of a paste or of typed brackets with its wiki links converted.
  *
- * Only a target that is a note of the list becomes a link (record 0172), so
- * text that names no note reaches the document as the person wrote it.
+ * Only a target that is a note of the list becomes a link, so text that names
+ * no note reaches the document as the person wrote it.
  */
 export function withNoteLinks(state: EditorState, text: string): string {
   const source = state.facet(noteLinkSourceFacet);
@@ -252,9 +252,8 @@ const openWikiLink = /(?:!)?\[\[[^[\]\n]+\]$/;
  * The change that one typed `]` makes at `pos`, or `null` for none.
  *
  * When the bracket closes a `[[Note]]` and the note is there, the wiki form
- * becomes a standard link (record 0172). A backslash before the brackets
- * escapes them, and inside code, math, HTML or an address the bracket is
- * text.
+ * becomes a standard link. A backslash before the brackets escapes them, and
+ * inside code, math, HTML or an address the bracket is text.
  */
 export function typedWikiLink(
   state: EditorState,
@@ -278,7 +277,7 @@ export function typedWikiLink(
 
 /**
  * Turns a typed `[[Note]]` into a standard link when its last bracket is
- * typed and the note is there (record 0172).
+ * typed and the note is there.
  *
  * The change replaces the wiki form in the same transaction as the bracket,
  * so one undo brings the typed text back.

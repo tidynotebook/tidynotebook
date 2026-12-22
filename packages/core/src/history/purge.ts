@@ -59,8 +59,7 @@ export async function purgeFiles(
     return fail('invalid_graph', []);
   }
   // One purge writes one commit of the sync feed, and a feed page holds a
-  // whole commit, so the changeset bound is also the bound of a page
-  // (record 0127).
+  // whole commit, so the changeset bound is also the bound of a page.
   if (fileIds.length > maxFilesPerChangeset)
     return fail('too_many_files', fileIds);
 

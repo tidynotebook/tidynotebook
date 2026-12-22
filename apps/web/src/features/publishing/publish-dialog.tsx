@@ -28,11 +28,11 @@ import {
  *
  * The one time link is the hardest moment of the feature, so the dialog
  * protects it. The server keeps a digest of the token and can never show it
- * again, as decision 0030 states. A person who closes this dialog without the
- * link therefore has to revoke the link and publish again, so the dialog says
- * that before it closes and asks once. Escape still closes, as every dialog
- * of this application does: the first press raises the question and the second
- * press answers it, which is the ordinary shape of a guard over unsaved work.
+ * again. A person who closes this dialog without the link therefore has to
+ * revoke the link and publish again, so the dialog says that before it closes
+ * and asks once. Escape still closes, as every dialog of this application does:
+ * the first press raises the question and the second press answers it, which is
+ * the ordinary shape of a guard over unsaved work.
  *
  * A browser that serves this page over plain HTTP has no clipboard, which a
  * deployment on a local network commonly is. The dialog says so and leaves the

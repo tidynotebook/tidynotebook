@@ -9,7 +9,7 @@ import {
   LinkIcon,
 } from '@tidynotebook/ui';
 /**
- * The view bar of the sidebar (record 0105).
+ * The view bar of the sidebar.
  *
  * A thin column at the left edge of the sidebar with one icon-only button for
  * each view. The button of the view that shows is pressed, and a press on

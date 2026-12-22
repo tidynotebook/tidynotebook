@@ -1,5 +1,5 @@
 /**
- * Loads the static search index of the site (record 0153).
+ * Loads the static search index of the site.
  *
  * Pagefind writes its script beside the pages, under `pagefind/` of the base
  * path, at the end of the build. It is not a module of this source, so its

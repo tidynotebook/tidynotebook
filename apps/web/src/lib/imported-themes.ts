@@ -1,6 +1,5 @@
 /**
- * The themes that an account imported, as families a person can choose
- * (record 0143).
+ * The themes that an account imported, as families a person can choose.
  *
  * The account answers its themes with its settings. The server checks the
  * shape of each colour but not its contrast, so every stored theme goes

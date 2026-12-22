@@ -10,8 +10,7 @@
  * Only the names below are public. The verified actor marker stays internal,
  * so an actor can be built only through `verifyActor`. The publications
  * context exports no name that builds an actor and no name that opens a link
- * record without its four checks, so the reader path of decision 0031 stays
- * closed.
+ * record without its four checks, so the reader path stays closed.
  */
 export {
   productName,

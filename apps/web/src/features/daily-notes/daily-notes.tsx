@@ -1,5 +1,5 @@
 /**
- * The daily notes of the open workspace (record 0099).
+ * The daily notes of the open workspace.
  *
  * One provider in the frame holds the settings of the member and the one way
  * to open the note of a date, so the Daily notes page, the command palette,
@@ -9,11 +9,11 @@
  *
  * The note of a date is the live note at its path. When there is none, the
  * device makes the note at that path with the text of the template, as New
- * note makes an empty one, and its create waits in the queue at once (record
- * 0104). The settings come from the server, and this device keeps the last
- * answer in browser settings through the one hook of member settings, so a
- * start with no connection still knows them. The template fills through the
- * one engine of `@tidynotebook/core` (record 0149).
+ * note makes an empty one, and its create waits in the queue at once. The
+ * settings come from the server, and this device keeps the last answer in
+ * browser settings through the one hook of member settings, so a start with no
+ * connection still knows them. The template fills through the one engine of
+ * `@tidynotebook/core`.
  */
 import {
   useCallback,
@@ -144,9 +144,8 @@ export function DailyNotesProvider({
         setOpenProblem(dailyNoteProblems.storage);
         return;
       }
-      // The path of a date comes from the layout of the member (record
-      // 0101), so an open waits for the settings, and it cannot happen
-      // without them.
+      // The path of a date comes from the layout of the member, so an open
+      // waits for the settings, and it cannot happen without them.
       if (current.settings.status === 'loading') {
         pendingOpen.current = { date, replace };
         return;
@@ -199,7 +198,7 @@ export function DailyNotesProvider({
           }
           // The placeholders of the template take the date and the name of
           // this note and the time of now, once, and the note stores the
-          // result (records 0102 and 0149).
+          // result.
           const path = dailyNotePath(date, settings);
           try {
             const { writeNewNote } =

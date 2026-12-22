@@ -41,9 +41,9 @@ function page(controller: unknown): {
 }
 
 await test('the shell writes no preload link of its own', () => {
-  // Record 0180. On a load that the worker controlled, a preload and the
-  // module script of one module both reached the worker, and the browser
-  // aborted one of them: the entry failed and the page stayed white.
+  // On a load that the worker controlled, a preload and the module script of
+  // one module both reached the worker, and the browser aborted one of them:
+  // the entry failed and the page stayed white.
   const html = preloadOnlyUncontrolled(shell);
   assert.doesNotMatch(html, /<link rel="modulepreload"/);
   assert.match(

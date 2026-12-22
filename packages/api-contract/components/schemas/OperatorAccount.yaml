@@ -1,7 +1,7 @@
 type: object
 description: >-
-  One account as a service of the operator reads it (record 0190). It holds
-  no note, no workspace and no published link.
+  One account as a service of the operator reads it. It holds no note, no
+  workspace and no published link.
 additionalProperties: false
 required:
   - accountId

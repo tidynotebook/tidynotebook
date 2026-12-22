@@ -1,5 +1,5 @@
 /**
- * Checks which earlier staging plan a new staging takes over (record 0176).
+ * Checks which earlier staging plan a new staging takes over.
  *
  * A plan of another engine can still fill, for example in a handover of the
  * lease during a pass. A new staging that removed it made that engine fail

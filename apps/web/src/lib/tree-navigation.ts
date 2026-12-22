@@ -1,6 +1,5 @@
 /**
- * What a key does to the tree, from the row that has the focus (record
- * 0164).
+ * What a key does to the tree, from the row that has the focus.
  *
  * `tree-keys.ts` turns a key press into an intent. This module turns an
  * intent and the row it starts from into one action of the tree, so the

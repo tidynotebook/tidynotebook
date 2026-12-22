@@ -11,9 +11,8 @@
  * The widths come from `./frame-size.ts`.
  *
  * The panel is the chrome plane, and its right edge is the hairline of a
- * group that already differs in fill (decision 0063). Its text is the ink of
- * the page, because every row inside it reads the one row recipe and states
- * its own colour.
+ * group that already differs in fill. Its text is the ink of the page, because
+ * every row inside it reads the one row recipe and states its own colour.
  *
  * The rule lives here so a unit test can hold it: a closed overlay must leave
  * the tab order and the accessibility tree, not only move off the screen.

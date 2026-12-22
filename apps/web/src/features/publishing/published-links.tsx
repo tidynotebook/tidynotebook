@@ -25,7 +25,7 @@ import {
  * No entry of this screen holds a token. The create answer is the one answer
  * of the whole interface that carries one. A row can open the original inside
  * the workspace. The screen reports no reader count, because
- * the reader path counts nothing, as decision 0031 states.
+ * the reader path counts nothing.
  *
  * Revoke acts at once and asks nothing. A person revokes a link because it
  * reached somebody it should not have reached, and a confirmation step would

@@ -53,7 +53,7 @@ await test('a reported height is clamped into the applied bounds', () => {
 await test('a short colour of the stylesheet reaches the frame in six digits', () => {
   // The light palette of a published page comes from the built stylesheet,
   // which writes `#ffffff` as `#fff`. The frame refused that request, so a
-  // published diagram drew in dark and never in light (record 0158).
+  // published diagram drew in dark and never in light.
   assert.equal(longHexColour('#fff'), '#ffffff');
   assert.equal(longHexColour('#1A6'), '#11AA66');
   assert.equal(longHexColour('#f7f7f5'), '#f7f7f5');
@@ -146,9 +146,9 @@ await test('the frame takes a request from its parent and from no one else', () 
 
 await test('a diagram is set in the face that the stylesheet declares', () => {
   // The frame set its text in a system face of its own, and Mermaid set each
-  // label in its own default family, while the page around it is Geist
-  // (record 0061). The frame now reads the family of the page from the one
-  // stylesheet and gives it to Mermaid in both places that Mermaid reads.
+  // label in its own default family, while the page around it is Geist. The
+  // frame now reads the family of the page from the one stylesheet and gives it
+  // to Mermaid in both places that Mermaid reads.
   assert.equal(diagramFontVariable, '--font-sans');
   const family = 'Face of the page';
   const options = diagramThemeOptions(

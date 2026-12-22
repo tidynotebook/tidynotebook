@@ -2,9 +2,9 @@
  * The one way to make a note on this device.
  *
  * To make a note is a natural boundary, so the first draft and its checkpoint
- * go together and the create waits in the queue at once (record 0104). The
- * queue change wakes the sync engine, so the note reaches the server with no
- * edit. No surface writes the first draft of a note alone.
+ * go together and the create waits in the queue at once. The queue change wakes
+ * the sync engine, so the note reaches the server with no edit. No surface
+ * writes the first draft of a note alone.
  */
 import { saveCheckpointMessage } from './checkpoints.ts';
 import type { Draft, LocalStore } from './local-port.ts';

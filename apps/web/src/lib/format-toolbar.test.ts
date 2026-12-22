@@ -155,8 +155,8 @@ await test('the toolbar fades into the note background at both scroll edges', ()
 });
 
 await test('the table actions are palette rows and not tools of the row', () => {
-  // Record 0096. A table carries its own controls for a row and a column, so
-  // the row keeps the tools that format text.
+  // A table carries its own controls for a row and a column, so the row keeps
+  // the tools that format text.
   const tools = formatToolbar.flat().map((tool) => tool.id);
   for (const action of tableActions) assert.ok(!tools.includes(action.id));
   assert.deepEqual(
@@ -227,8 +227,8 @@ await test('the header row and the last column are never offered for removal', (
 });
 
 await test('the move tools apply only where the list item can go', () => {
-  // Record 0106. A tool that cannot move the item stays in its place in the
-  // row, disabled, and leaves the palette.
+  // A tool that cannot move the item stays in its place in the row, disabled,
+  // and leaves the palette.
   const ids = (context: Context): readonly string[] =>
     formatPaletteRows(context).map((row) => row.action);
   assert.ok(!ids(outside).includes('move-item-up'));

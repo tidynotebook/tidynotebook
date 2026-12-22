@@ -60,7 +60,7 @@ export function downloadRefusalMessage(error: unknown): string {
   if (code === 'not_found') return 'This note is not on the server any more.';
   if (code === 'unauthenticated')
     return 'Sign in again to download your notes.';
-  // Record 0193. The limit holds until the next month in UTC.
+  // The limit holds until the next month in UTC.
   if (code === 'download_limit')
     return 'The download limit of this month is used. Downloads start again next month. You can still write and save notes.';
   // Issue 243. The export refuses a workspace past the bounds that the import
@@ -101,15 +101,15 @@ const importRefusals: Readonly<Record<string, string>> = {
     'The server storage is temporarily unavailable. Try the import again.',
   import_commit_unknown:
     'The server could not confirm which files were saved. Check the workspace before you import again.',
-  // Record 0193. The cap holds until the next month in UTC.
+  // The cap holds until the next month in UTC.
   storage_busy:
     'The file storage of this server is busy this month. Imports start again next month. You can still write and save notes.',
   quota_exceeded:
     'Your account has no room for these files. Delete some notes or images, then import again.',
   unrenderable_note:
     'A note in the zip file cannot be read as Markdown. Change the note, then import again.',
-  // The zip file goes up in parts (record 0192). A part that stops, and an
-  // import that the server no longer holds, both ask for the whole file.
+  // The zip file goes up in parts. A part that stops, and an import that the
+  // server no longer holds, both ask for the whole file.
   request_timeout:
     'The zip file stopped on its way to the server. Check the connection, then import again.',
   not_found:
@@ -236,7 +236,7 @@ export async function downloadNote(
  * The message of an export that its check refused, by the status alone.
  *
  * The check is a HEAD, whose answer has no body, so the status names the
- * cause (record 0178).
+ * cause.
  */
 export function exportCheckMessage(status: number): string {
   if (status === 401) return 'Sign in again to download your notes.';
@@ -263,10 +263,10 @@ export async function downloadOwnedWorkspaces(): Promise<void> {
  * Saves every live note of the workspace as one zip archive.
  *
  * The browser reads the export address itself, so it saves the archive to
- * the disk of the device as it arrives, in every browser and at any size
- * (record 0178). The address comes from the generated builder, so no code
- * here writes it. The check plans the archive without streaming it, so a
- * refusal reaches the person as a sentence instead of a failed download.
+ * the disk of the device as it arrives, in every browser and at any size. The
+ * address comes from the generated builder, so no code here writes it. The
+ * check plans the archive without streaming it, so a refusal reaches the person
+ * as a sentence instead of a failed download.
  */
 export async function downloadAll(
   workspaceId: string,
@@ -302,18 +302,18 @@ export async function downloadAll(
   return checked.response?.headers.get('notesapp-next-export-part') ?? null;
 }
 
-/** The header that names the limit of the month of a refusal (record 0193). */
+/** The header that names the limit of the month of a refusal. */
 export const usageLimitHeader = 'notesapp-limit';
 
 /**
  * What a refused check of an export says about its cause.
  *
- * A 429 is an archive job that runs or the download limit of the month
- * (record 0193). The answer of a check is a HEAD with no body, so the server
- * names the limit in a header: `downloads` is the download limit, and no
- * header is a job that runs. A server that names no limit, for example
- * behind a proxy that drops the header, answers `ask`, and the account then
- * states whether its downloads wait.
+ * A 429 is an archive job that runs or the download limit of the month. The
+ * answer of a check is a HEAD with no body, so the server names the limit in a
+ * header: `downloads` is the download limit, and no header is a job that runs.
+ * A server that names no limit, for example behind a proxy that drops the
+ * header, answers `ask`, and the account then states whether its downloads
+ * wait.
  */
 export function exportCheckCause(
   status: number,
@@ -584,14 +584,14 @@ export async function resumeImport(
 /**
  * Imports one portable workspace archive. The server moves a picture into
  * the attachments folder and turns a wiki link into a standard link, and
- * names the files that it left out (record 0172).
+ * names the files that it left out.
  *
  * The archive goes up in parts of the size that the server states, because
- * a proxy in front of the server refuses a large body (record 0192). Each
- * part is a slice of the file, so the browser never holds the whole archive
- * in memory, and the completion reads it on the server. A completion that a
- * busy server refused tries again. A temporary part failure keeps the upload
- * so a retry can continue from that part.
+ * a proxy in front of the server refuses a large body. Each part is a slice of
+ * the file, so the browser never holds the whole archive in memory, and the
+ * completion reads it on the server. A completion that a busy server refused
+ * tries again. A temporary part failure keeps the upload so a retry can
+ * continue from that part.
  */
 export async function importAll(
   workspaceId: string,

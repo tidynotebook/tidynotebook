@@ -1,5 +1,5 @@
 /**
- * The token, the link and the mail of one invitation (record 0108).
+ * The token, the link and the mail of one invitation.
  *
  * The administrator operation and the operator command `pnpm account:invite`
  * both issue an invitation here, so the two make the same token, keep the

@@ -10,7 +10,7 @@ const archiveJobReleaseBudgetMs = 5_000;
 export type ArchiveJobs = {
   /**
    * Reserves one archive job of an account, and answers `reserved`, or the
-   * limit that refused it: `account` or `installation` (record 0170).
+   * limit that refused it: `account` or `installation`.
    *
    * @param diskBytes the most bytes that the job may write to the storage
    *   volume. A reserved job answers the sum of this value over every other
@@ -92,7 +92,6 @@ async function finishArchiveDeleteOn(
   ]);
 }
 
-/** The archive jobs that run (record 0170). */
 export function archiveJobs(
   pool: pg.Pool,
   query: CoordinationQuery,

@@ -1,5 +1,5 @@
 /**
- * What the Sessions section of Settings says about one session (record 0122).
+ * What the Sessions section of Settings says about one session.
  *
  * A person reads a device and a time, and not an identifier or a user agent
  * string. The name comes from the user agent that the browser sent at sign

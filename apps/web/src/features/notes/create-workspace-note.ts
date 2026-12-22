@@ -47,7 +47,7 @@ export async function createWorkspaceNote(input: {
   | { readonly error: string }
 > {
   const { store, accountId, workspaceId, folder, exactPath } = input;
-  // Queued changes and kept text can also reserve a note's name (record 0184).
+  // Queued changes and kept text can also reserve a note's name.
   const held = await store
     .listHeldPaths(accountId, workspaceId)
     .catch(() => []);

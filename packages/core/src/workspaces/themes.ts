@@ -1,5 +1,5 @@
 /**
- * The themes that an account imports (record 0143).
+ * The themes that an account imports.
  *
  * A theme is data of the account. The contract checks the shape of each
  * colour, and these rules check what one account may keep: a name, one or two
@@ -46,7 +46,7 @@ export function importedFamilyOf(themeId: string): string {
  * A family of the registry is an opaque slug that the client resolves, so it
  * always passes. A family of an imported theme passes only while the account
  * holds that theme, so a device that missed a delete cannot name the removed
- * theme again (record 0143). The caller holds the settings lock.
+ * theme again. The caller holds the settings lock.
  */
 export async function holdsFamily(
   tx: AccountTransaction,

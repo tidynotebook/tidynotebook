@@ -1,5 +1,5 @@
 /**
- * Which rows of a long list are in the document (record 0165).
+ * Which rows of a long list are in the document.
  *
  * A list of a thousand notes is ten thousand elements, and a person sees
  * twenty-five rows of it. A list therefore renders the rows in view and a few
@@ -8,11 +8,11 @@
  * every row stay what they would be with every row in the document.
  *
  * The rows of one list share one stride, the distance from the top of a row
- * to the top of the next, because every row of the product is one recipe
- * (record 0065). The rule is arithmetic over that stride, the place of the
- * list in its scroller and the height of the scroller. It is pure, so
- * `row-window.test.ts` states every edge. `shell/row-window.ts` is the one
- * hook that measures the numbers and writes the two paddings.
+ * to the top of the next, because every row of the product is one recipe. The
+ * rule is arithmetic over that stride, the place of the list in its scroller
+ * and the height of the scroller. It is pure, so `row-window.test.ts` states
+ * every edge. `shell/row-window.ts` is the one hook that measures the numbers
+ * and writes the two paddings.
  */
 
 /** What the rule reads about one list and the box that scrolls it. */
@@ -179,10 +179,10 @@ export type PinnedWindow = {
  *
  * The row that has the focus stays in the document when a person scrolls it
  * out of the window, because a focused element that leaves the document
- * sends the focus to the page (record 0165). The kept row stands next to the
- * window, on the side of its place, and one stride of space less stands for
- * the rows on that side, so the height of the list stays the same. It is out
- * of view there, by the overscan, until the window reaches its place.
+ * sends the focus to the page. The kept row stands next to the window, on the
+ * side of its place, and one stride of space less stands for the rows on that
+ * side, so the height of the list stays the same. It is out of view there, by
+ * the overscan, until the window reaches its place.
  */
 export function pinRow(
   window: RowWindow,

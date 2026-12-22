@@ -6,7 +6,7 @@
  * the visual viewport. An overlay placed in the layout viewport therefore
  * opens under the keyboard. Every overlay, a menu of `./menu.tsx` and a list
  * of the editor alike, reads this one area, so each opens where a person can
- * see it (record 0058).
+ * see it.
  *
  * {@link visibleArea} is pure, so `./visible-area.test.ts` holds the rule
  * without a browser. {@link readVisibleArea} reads it from the window.

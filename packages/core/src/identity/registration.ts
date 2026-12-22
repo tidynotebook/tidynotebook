@@ -1,5 +1,5 @@
 /**
- * The rules of registration and of an invitation (record 0108).
+ * The rules of registration and of an invitation.
  *
  * An account comes in through one registration path. This module holds the
  * checks that the transport and the operator commands share before they call
@@ -107,7 +107,7 @@ export type ExistingIdentity = {
 };
 
 /**
- * What an open sign-up does for one address (record 0114).
+ * What an open sign-up does for one address.
  *
  * A new address gets a pending account. An identity user that no account
  * links is a pending account or a failed attempt, and a new sign-up replaces
@@ -136,17 +136,17 @@ export async function readInvitation(
 /**
  * What the installation has of the parts that open registration needs.
  *
- * A published origin is not one of them (record 0191). With none, the
- * application origin serves the reader path (record 0118).
+ * A published origin is not one of them. With none, the application origin
+ * serves the reader path.
  */
 export type OpenRegistrationReadiness = {
   /** A mail transport, so a verification link can reach an address. */
   readonly mail: boolean;
-  /** The terms and the privacy notice (record 0120). */
+  /** The terms and the privacy notice. */
   readonly legalDocuments: boolean;
 };
 
-/** One part that open registration needs (records 0114 and 0191). */
+/** One part that open registration needs. */
 export type OpenRegistrationPart = 'mail' | 'legal-documents';
 
 /** The parts that the installation lacks for open registration. */

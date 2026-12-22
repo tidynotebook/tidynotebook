@@ -2,8 +2,8 @@
  * API reference pages from the merged OpenAPI document of the client.
  *
  * This module reads data and returns Markdown. It has no endpoint list, no
- * credential matrix, no transport, and no renderer (record 0209). Reference
- * objects stay in schema code, while links lead to their complete definitions.
+ * credential matrix, no transport, and no renderer. Reference objects stay in
+ * schema code, while links lead to their complete definitions.
  */
 import { headingSlug } from '@tidynotebook/markdown';
 import { readGuidePage, type GuideGroup, type GuidePage } from './guide.ts';

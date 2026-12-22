@@ -1,5 +1,5 @@
 /**
- * What an open note does when the head of its file moved (record 0179).
+ * What an open note does when the head of its file moved.
  *
  * The rule may adopt a new head only when nothing of this device is at stake,
  * so each test below takes one fact away and proves that the answer turns to
@@ -94,9 +94,9 @@ await test('a note in Trash or one the server never held changes nothing', () =>
 });
 
 await test('a document of the same generation joins the one editor', () => {
-  // Record 0179. A version of another device, a restore from History and a
-  // restore from Trash are work of the same generation. The screen mounted
-  // a new editor for them and the person lost the caret and the scroll.
+  // A version of another device, a restore from History and a restore from
+  // Trash are work of the same generation. The screen mounted a new editor for
+  // them and the person lost the caret and the scroll.
   assert.equal(
     storedDocumentStep({ openedEpoch: 1, storedEpoch: 1, typed: false }),
     'join',
@@ -104,10 +104,10 @@ await test('a document of the same generation joins the one editor', () => {
 });
 
 await test('the editor holds the generation that the loader read', () => {
-  // Record 0181. The editor took its generation from its first read of the
-  // store, and not from the read that the loader opened it from. A new
-  // generation that arrived between the two joined the bytes of one
-  // generation into another, and the text showed twice.
+  // The editor took its generation from its first read of the store, and not
+  // from the read that the loader opened it from. A new generation that arrived
+  // between the two joined the bytes of one generation into another, and the
+  // text showed twice.
   const loaded = { bytes: new Uint8Array([1]), epoch: 1 };
   assert.equal(openedGeneration(loaded), 1);
   assert.equal(

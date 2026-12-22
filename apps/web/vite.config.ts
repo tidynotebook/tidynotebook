@@ -51,9 +51,8 @@ import {
 // skip waiting on its own, so old assets stay installed while old clients
 // remain active and the update applies only after local persistence succeeds.
 // The worker itself claims no client either, and it registers after the
-// `load` event, so it never competes with the document that installs it; see
-// decision 0044. Background Sync is never used; the foreground tab drives
-// sync.
+// `load` event, so it never competes with the document that installs it.
+// Background Sync is never used; the foreground tab drives sync.
 //
 // After the build, `tools/release/precompress-assets.mjs` writes a `.br` and a `.gz`
 // neighbour for every compressible emitted file. The Fastify static handler
@@ -166,7 +165,7 @@ const iconLinkPlaceholder = '__TIDYNOTEBOOK_ICON_LINKS__';
 
 /**
  * The placeholders of the two screens of a start that failed before the
- * first render (record 0161, `src/start-failure.ts`).
+ * first render (`src/start-failure.ts`).
  */
 const startFailurePlaceholders = {
   load: '__TIDYNOTEBOOK_FAILURE_LOAD__',
@@ -243,9 +242,9 @@ const applicationStylesheet = resolve(import.meta.dirname, 'src/tailwind.css');
  *
  * A published page and a legal page load this stylesheet and hold no script,
  * so the stylesheet itself states the Default palette of each preference of
- * the device (record 0151). The text comes from the registry at the build,
- * so `src/tailwind.css` holds no colour value for it. It runs before the
- * Tailwind compiler, which then treats it as any other rule.
+ * the device. The text comes from the registry at the build, so
+ * `src/tailwind.css` holds no colour value for it. It runs before the Tailwind
+ * compiler, which then treats it as any other rule.
  */
 function devicePalette(): Plugin {
   return {
@@ -260,8 +259,8 @@ function devicePalette(): Plugin {
 
 /**
  * Moves the preload links of the entry into a script that adds them only on
- * a load that no service worker controls (record 0180). It runs after Vite
- * wrote the links into the shell.
+ * a load that no service worker controls. It runs after Vite wrote the links
+ * into the shell.
  */
 function entryPreload(): Plugin {
   return {
@@ -281,7 +280,7 @@ function entryPreload(): Plugin {
  * exactly one place: adding a theme changes one data file and nothing here
  * (audit UI-48). The icon addresses are generated from `appIcons`, so the
  * shell document and the manifest cannot name an icon the build does not
- * write, and a new drawing reaches every browser at once (0074).
+ * write, and a new drawing reaches every browser at once.
  *
  * The development server holds no build, so it answers the source address of
  * each icon and the manifest that names those addresses.
@@ -408,10 +407,9 @@ function themeAssets(directory: string): Plugin {
  *
  * The frame entry imports `src/tailwind.css` as the application does, and
  * the nested build compiles it with the same Tailwind plugin, so the frame
- * sets its text in the face of the product and holds no style of its own
- * (record 0061). A face file of `public/fonts` would be a cross origin
- * request as well, so each one travels inside the stylesheet
- * (`src/diagram/frame-document.ts`).
+ * sets its text in the face of the product and holds no style of its own. A
+ * face file of `public/fonts` would be a cross origin request as well, so each
+ * one travels inside the stylesheet (`src/diagram/frame-document.ts`).
  *
  * The nested build sets `configFile: false`, so it never loads this
  * configuration again and cannot recurse.
@@ -483,8 +481,8 @@ function diagramFrame(directory: string): Plugin {
 export const publishedPageScriptName = 'published-page';
 
 /**
- * Emits the one script of a published page as one file (records 0158 and
- * 0174), which draws its diagrams and copies its code blocks.
+ * Emits the one script of a published page as one file, which draws its
+ * diagrams and copies its code blocks.
  *
  * The content policy of a published page names this one file by its address,
  * so the script cannot load a chunk of its own. This plugin builds the entry

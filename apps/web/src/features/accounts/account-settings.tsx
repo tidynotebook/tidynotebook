@@ -83,12 +83,12 @@ import { UsageAnalyticsSettings } from './usage-analytics-settings.tsx';
  * Each section is compact: a title, one short scope line, then rows with the
  * label and one line of help on the left and the control on the right. Sign
  * out is not a section; the account menu holds it. When the installation
- * names an account portal, Plan and billing opens it for any standing
- * (record 0211). Theme changes apply locally first and sync in the
- * background through the provider in `app.tsx`.
+ * names an account portal, Plan and billing opens it for any standing. Theme
+ * changes apply locally first and sync in the background through the provider
+ * in `app.tsx`.
  *
  * The body loads when the modal first opens, so the first screen of the
- * frame reads none of it (record 0177).
+ * frame reads none of it.
  */
 import {
   lazy,
@@ -194,8 +194,8 @@ const pageIcons: Readonly<Record<SettingsPagePath, ReactNode>> = {
 };
 
 /**
- * The spell check of the editor (record 0103), in the Editor group of
- * Appearance and editor (issue 517, item 7).
+ * The spell check of the editor, in the Editor group of Appearance and editor
+ * (issue 517, item 7).
  *
  * The switch shows the choice at once and the account stores it in the
  * background. The editor reads the stored value, so a write that fails puts
@@ -259,7 +259,7 @@ type SessionsState =
   | { readonly kind: 'ready'; readonly sessions: readonly AccountSession[] };
 
 /**
- * The devices that are signed in to this account (record 0122).
+ * The devices that are signed in to this account.
  *
  * The current device is first and has no action here, because the account
  * menu signs it out (issue 517). Each other device has its own Sign out, for a lost phone,
@@ -794,7 +794,7 @@ export function SettingsModal({
   const workspaceName = currentWorkspace?.name ?? '';
   const portal = useOpenPortal();
   // The limits of the month change with no notice to this device, so the
-  // modal reads the account again when it opens (record 0193).
+  // modal reads the account again when it opens.
   const recheckAccount = session.recheck;
   useEffect(() => {
     recheckAccount();
@@ -933,7 +933,7 @@ export function SettingsModal({
     account.name && account.name !== account.email ? account.name : null;
 
   // Each section renders in the order of the page, and the type holds one
-  // body for each name of the list (decision 0137).
+  // body for each name of the list.
   const sectionBodies: Record<SettingsSectionKey, ReactNode> = {
     'start-view': <GeneralSettings />,
     'task-time-zone': null,
@@ -1086,9 +1086,9 @@ export function SettingsModal({
       account.hostedPlan !== undefined ? (
         <HostedPlanSettings key={account.accountId} />
       ) : (
-        // The account portal of the operator, for any standing (records 0190
-        // and 0211). `visibleSettingsPages` shows the page only when the
-        // installation names a portal.
+        // The account portal of the operator, for any standing.
+        // `visibleSettingsPages` shows the page only when the installation
+        // names a portal.
         <SettingsSection
           section={settingsSection('billing')}
           description="See and change your plan, your payment method and your invoices."

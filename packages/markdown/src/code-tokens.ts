@@ -1,5 +1,5 @@
 /**
- * The tokens of code inside a fence (record 0159).
+ * The tokens of code inside a fence.
  *
  * The parsers of `./code-languages.ts` mark each piece of code with Lezer
  * highlight tags. This module is the one map from those tags to the names of
@@ -61,7 +61,7 @@ export const codeTokenTags: readonly CodeTokenTags[] = [
   {
     token: 'string',
     // An inserted line of a diff takes the colour of a string, as the green
-    // of a diff reads in most palettes (record 0173).
+    // of a diff reads in most palettes.
     tags: [tags.string, tags.special(tags.string), tags.regexp, tags.inserted],
   },
   {
@@ -93,7 +93,7 @@ export const codeTokenTags: readonly CodeTokenTags[] = [
 /** The class of the figure that holds one code block in rendered HTML. */
 export const codeBlockClass = 'notes-code';
 
-/** The class of the label of one code block in rendered HTML (record 0174). */
+/** The class of the label of one code block in rendered HTML. */
 export const codeLabelClass = 'notes-code-label';
 
 /** The class of one code token in rendered HTML. */

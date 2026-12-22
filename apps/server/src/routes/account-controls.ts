@@ -1,5 +1,5 @@
 /**
- * The controls of an account at the boundary (record 0189).
+ * The controls of an account at the boundary.
  *
  * The account of a person, the accounts page of an administrator and the
  * operator API answer the controls in one shape, and an administrator and
@@ -50,7 +50,7 @@ export function controlsBody(
   };
 }
 
-/** The public shape of the month of one account (record 0193). */
+/** The public shape of the month of one account. */
 export function accountMonthBody(
   view: AccountMonthView,
 ): Record<string, unknown> {

@@ -4,7 +4,7 @@
  * One read takes the references of the text, finds the revision of each,
  * loads the ones that are not shown yet and frees the ones that left the
  * note. A text whose references were all shown reads nothing again, so the
- * quiet time after typing costs no load (record 0175).
+ * quiet time after typing costs no load.
  *
  * A read that left a picture out, because its file is not on this device yet
  * or its bytes did not arrive, is not complete. The next read of the same

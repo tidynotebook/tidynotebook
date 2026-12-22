@@ -55,9 +55,8 @@ export type NoteLoadStatus =
       readonly recovery?: NoteRecovery | undefined;
       /**
        * The document of the note on this device with its generation, or
-       * `null` when this device holds none yet (record 0081). The editor
-       * binds to it, and each of its writes names the generation (record
-       * 0181).
+       * `null` when this device holds none yet. The editor binds to it, and
+       * each of its writes names the generation.
        */
       readonly document?: NoteDocument | null | undefined;
       /**
@@ -129,9 +128,9 @@ export function noteLoadStatusFor(
  * The editor binds to the document of the note. A note that the server holds
  * and whose document this device lacks opens from the server read instead,
  * which brings the document, because an editor bound to a document of its own
- * would start that note from Markdown on this device (records 0084, 0088). A
- * note with no accepted head is one that only this device holds, even when it
- * has a local version, and it starts its own document.
+ * would start that note from Markdown on this device. A note with no accepted
+ * head is one that only this device holds, even when it has a local version,
+ * and it starts its own document.
  */
 export function opensFromDevice(
   document: Uint8Array | null,

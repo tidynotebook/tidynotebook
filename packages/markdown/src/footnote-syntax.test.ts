@@ -1,5 +1,5 @@
 /**
- * The footnote label rule agrees with the renderer (record 0156).
+ * The footnote label rule agrees with the renderer.
  *
  * The editor reads labels through `footnoteLabelEnd`, and remark reads them
  * through `micromark-extension-gfm-footnote`. Each case writes a reference

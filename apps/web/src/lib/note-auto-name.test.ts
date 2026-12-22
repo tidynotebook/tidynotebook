@@ -171,7 +171,7 @@ await test('a boundary after input gives the note the name of its heading', () =
 await test('a note that only opened keeps its name', () => {
   // The review of the merged branch: a note named New note with a heading,
   // from an import or an older client, was renamed when it opened and wrote
-  // a version with no input (record 0133).
+  // a version with no input.
   assert.deepEqual(headingStep({ ...moment, edited: false }), {
     path: null,
     lastHeading: null,
@@ -197,7 +197,7 @@ await test('a daily note keeps the name of its date', () => {
 
 await test('the rule holds with no answer of the daily note settings', () => {
   // The review of the merged branch: a fresh device with no connection has
-  // no daily note settings, and the rule never ran (record 0163).
+  // no daily note settings, and the rule never ran.
   assert.equal(
     headingStep({ ...moment, dailyLayout: null }).path,
     'Trips/Trip to Porto.md',

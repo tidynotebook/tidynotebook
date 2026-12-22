@@ -1,9 +1,9 @@
 /**
- * List item move checks (record 0106).
+ * List item move checks.
  *
  * Each test builds a real `EditorState` with the note language, the numbering
- * filter of record 0089 and the CodeMirror history, then applies the move as
- * its command dispatches it. The notation marks the cursor with `‸`.
+ * filter and the CodeMirror history, then applies the move as its command
+ * dispatches it. The notation marks the cursor with `‸`.
  */
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
@@ -44,7 +44,7 @@ function stateOf(source: string): EditorState {
         noteMarkdown(),
         orderedListNumbering(),
         // The table filter keeps the structure of a table from an edit of a
-        // person (record 0095), so a move must pass it whole.
+        // person, so a move must pass it whole.
         tableGridEditing(),
         history({ newGroupDelay: 0 }),
       ],

@@ -201,7 +201,7 @@ await test('the code style still paints the code constructs', () => {
 });
 
 await test('the fence languages are the one list of the renderer', () => {
-  // Record 0159. The published page highlights a fence with the list of
+  // The published page highlights a fence with the list of
   // `@tidynotebook/markdown`, so the editor builds its languages from the same
   // entries, in the same order, and a new entry reaches both surfaces.
   assert.deepEqual(
@@ -316,9 +316,9 @@ async function afterCommand(
 }
 
 await test('a fence indents and comments in the way of its language', async () => {
-  // Record 0173. A fence took a bare parser and lost the editing of its
-  // language, so Enter after a block opener kept the indentation of the line
-  // above and the comment key wrote nothing.
+  // A fence took a bare parser and lost the editing of its language, so Enter
+  // after a block opener kept the indentation of the line above and the comment
+  // key wrote nothing.
   assert.equal(
     await afterCommand('```python\ndef f(x):‸\n```\n', insertNewlineAndIndent),
     '```python\ndef f(x):\n  \n```\n',

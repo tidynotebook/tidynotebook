@@ -2,11 +2,10 @@
  * Copy this note as Markdown, from the command palette.
  *
  * The action copies the whole text of the open editor, with no selection.
- * The document of the editor is the Markdown source of the note (record
- * 0133), and that source is portable at rest (record 0021), so the copy is
- * the text a person sees, with every edit that is not saved yet. Export as
- * Markdown reads the saved version from the server instead, so the two
- * actions answer two different needs.
+ * The document of the editor is the Markdown source of the note, and that
+ * source is portable at rest, so the copy is the text a person sees, with every
+ * edit that is not saved yet. Export as Markdown reads the saved version from
+ * the server instead, so the two actions answer two different needs.
  *
  * The palette closes before the action runs, so nothing on the screen shows
  * that the copy happened. The editor shows the one sentence of the result in

@@ -17,8 +17,7 @@ const receiptOverheadBytes = 512n;
  * rename, or a restore of content that the workspace already holds. Such an
  * operation may use the whole limit of the owner account, so a full account
  * stays manageable. A changeset that adds content must fit below the limit
- * minus this reserve, so the headroom cannot be consumed by new content
- * (record 0112).
+ * minus this reserve, so the headroom cannot be consumed by new content.
  */
 export const contentWriteReserveBytes = 1n << 20n;
 
@@ -26,7 +25,7 @@ export const contentWriteReserveBytes = 1n << 20n;
  * The bytes that `changesets` changesets of `revisions` new revisions and
  * `contentBytes` new content charge to the owner, by the rule of the write
  * below. An import reads it to check the room of the owner before its first
- * commit (record 0170).
+ * commit.
  */
 export function writeChargeBytes(
   contentBytes: bigint,

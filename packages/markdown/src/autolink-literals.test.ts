@@ -1,6 +1,6 @@
 /**
  * The literal links of GFM are the links of the step of remark-gfm, found in
- * time that grows with the note (record 0185).
+ * time that grows with the note.
  */
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';

@@ -1,10 +1,10 @@
 /**
  * The rules of the single sync worker lease.
  *
- * The lease is one row for the browser profile. Record 0050 lets one tab run
- * several sync engines at once, one for the open workspace and one for every
- * workspace that still holds queued work, so the sharing rule of that row is
- * load bearing and is proved here.
+ * The lease is one row for the browser profile. One tab can run several sync
+ * engines at once, one for the open workspace and one for every workspace that
+ * still holds queued work, so the sharing rule of that row is load bearing and
+ * is proved here.
  *
  * The double below is the same compare-and-set that
  * `packages/storage-browser/src/local-store/preferences.ts` performs inside an
@@ -45,9 +45,8 @@ function leaseStore(now: () => number): LeaseStore {
 }
 
 await test('every engine of one tab shares the one lease row', async () => {
-  // This is the rule that record 0050 depends on. The open workspace and a
-  // workspace that still holds queued work each run an engine in this tab,
-  // and both are given the owner identifier of the tab.
+  // The open workspace and a workspace that still holds queued work each run an
+  // engine in this tab, and both are given the owner identifier of the tab.
   const clock = (): number => 1_000;
   const store = leaseStore(clock);
   const tab = 'tab-a';

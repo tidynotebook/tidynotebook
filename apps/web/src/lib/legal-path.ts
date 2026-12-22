@@ -1,5 +1,5 @@
 /**
- * The one path under which the server shows a legal document (record 0140).
+ * The one path under which the server shows a legal document.
  *
  * The page of the terms and of the privacy notice is a document that the
  * server builds, not a screen of this application. The installed worker must

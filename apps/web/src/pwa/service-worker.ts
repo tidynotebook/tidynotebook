@@ -27,8 +27,7 @@
  * of its own, so the document that installs it stays on the network for its
  * whole load and the worker controls the next navigation instead. Its precache
  * takes at most half of the connections that a browser opens to one host, so
- * the page keeps a share of them for its own modules. See
- * [decision 0044](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0044-the-worker-stays-out-of-the-first-load.md).
+ * the page keeps a share of them for its own modules.
  */
 import {
   showPushMessage,
@@ -224,8 +223,8 @@ async function serveAsset(request: Request): Promise<Response> {
  * With preload the browser starts both at the same time and the navigate
  * branch of `handleFetch` takes the answer that is already on its way.
  *
- * Record 0044 keeps the worker out of the first load, so this affects the
- * second visit and every visit after it.
+ * The worker stays out of the first load, so this affects the second visit and
+ * every visit after it.
  */
 async function enableNavigationPreload(): Promise<void> {
   const preload = self.registration.navigationPreload;
@@ -342,7 +341,7 @@ self.addEventListener('activate', (event) => {
       // and gives it nothing: a cache that misses ends the module in a worker
       // error rather than the plain answer the page was about to receive. The
       // next navigation is controlled from its first byte, which is where an
-      // offline launch starts anyway (decision 0044).
+      // offline launch starts anyway.
     })(),
   );
 });

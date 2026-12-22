@@ -1,6 +1,6 @@
 /**
  * The state of the sidebar tree between two gestures: the selection, the place
- * of the keys, the open menu and the one line under the rows (record 0164).
+ * of the keys, the open menu and the one line under the rows.
  *
  * The rows themselves come from the notes of the workspace, so each event that
  * needs their order carries it.

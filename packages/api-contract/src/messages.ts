@@ -2,9 +2,9 @@
  * The frame boundary of every WebSocket channel of `asyncapi.yaml`.
  *
  * An HTTP response hook cannot see a frame after an upgrade, so the server
- * reads every received frame and checks every sent message here (record
- * 0126). Both directions use the validators that `src/validators.ts` compiles
- * from the same schema components that Hey API types for the client.
+ * reads every received frame and checks every sent message here. Both
+ * directions use the validators that `src/validators.ts` compiles from the same
+ * schema components that Hey API types for the client.
  *
  * A refusal names its reason and the failed members by JSON Pointer. It never
  * copies a value of the frame, so a log line cannot carry a workspace or a

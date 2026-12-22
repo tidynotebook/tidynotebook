@@ -1,5 +1,5 @@
 /**
- * GFM footnotes in the editor grammar (record 0156).
+ * GFM footnotes in the editor grammar.
  *
  * Each case parses a note with the note language and reads the footnote
  * nodes and the blocks around them, and the same note through remark, so the
@@ -91,7 +91,7 @@ await test('a definition stands in a quote and in a list item', () => {
 
 await test('a definition covers the blank lines that it holds', () => {
   // A later parse reuses a block only when the line after it was read, so
-  // the range of a definition must reach its last blank line (record 0155).
+  // the range of a definition must reach its last blank line.
   const doc = '[^n]: First\n\n    Second\n\nAfter\n';
   assert.deepEqual(named(doc, 'FootnoteDefinition'), [
     'FootnoteDefinition:[^n]: First\n\n    Second\n',

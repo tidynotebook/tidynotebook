@@ -53,7 +53,7 @@ await test('a state outside the list is refused', () => {
 });
 
 await test('the name of an image states one accepted media type', () => {
-  // One list for the import and the wiki links (review of record 0172).
+  // One list for the import and the wiki links.
   assert.equal(attachmentMediaTypeOf('attachments/a.PNG'), 'image/png');
   assert.equal(attachmentMediaTypeOf('a/b.jpeg'), 'image/jpeg');
   assert.equal(attachmentMediaTypeOf('a/b.jpg'), 'image/jpeg');

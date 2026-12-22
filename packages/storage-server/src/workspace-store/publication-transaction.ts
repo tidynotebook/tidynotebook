@@ -1,9 +1,9 @@
 /**
  * The unit of work of the reader path.
  *
- * This is refusal 4 of decision 0031. One call opens one transaction and marks
- * it `READ ONLY`, so PostgreSQL itself refuses a write when every layer above
- * has failed. The three differences from `transaction.ts` are deliberate:
+ * One call opens one transaction and marks it `READ ONLY`, so PostgreSQL itself
+ * refuses a write when every layer above has failed. The three differences from
+ * `transaction.ts` are deliberate:
  *
  * - It takes no `Actor`. A reader has no account, and an `Actor` is the value
  *   that every write use case needs, so this path never holds one.
@@ -112,8 +112,8 @@ export async function runPublicationRead<Built, T>(
  * Attempts one genuine write inside the read-only transaction and answers the
  * SQLSTATE of the refusal.
  *
- * A guarantee that no test can see is a comment, so this call makes refusal 4
- * of decision 0031 observable, as `readPooledIdentity` makes the absence of an
+ * A guarantee that no test can see is a comment, so this call makes the read
+ * only transaction observable, as `readPooledIdentity` makes the absence of an
  * identity leak observable.
  *
  * The statement can never leave a row behind. PostgreSQL refuses a write in a

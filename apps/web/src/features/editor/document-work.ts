@@ -2,10 +2,10 @@
  * Coalesces work that reads a complete Markdown document.
  *
  * The editor change callback sends the newest value here and returns: the
- * reader of the text, so a key copies no text (record 0175). The attachment
- * scan, outline walk, and word count run after input is quiet, so none of
- * them extend the keystroke path. A later change replaces the pending one
- * because only the newest document can be useful to those readers.
+ * reader of the text, so a key copies no text. The attachment scan, outline
+ * walk, and word count run after input is quiet, so none of them extend the
+ * keystroke path. A later change replaces the pending one because only the
+ * newest document can be useful to those readers.
  */
 
 /** One deferred document-work queue. */

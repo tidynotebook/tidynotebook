@@ -127,8 +127,8 @@ await test('a refused note of an import names the note and its own cause', () =>
 });
 
 await test('a refused note names its limit in the problem, and no other problem does', () => {
-  // Record 0182. Every limit answered the one code unrenderable_note, so a
-  // device that kept the refused save could not tell the person the cause.
+  // Every limit answered the one code unrenderable_note, so a device that kept
+  // the refused save could not tell the person the cause.
   for (const code of [
     'note_too_large',
     'note_too_deep',
@@ -229,9 +229,9 @@ await test('a problem carries its issues only when there are some', () => {
 });
 
 await test('the one reader refusal names no cause', () => {
-  // Decision 0030. A missing link, a revoked link, an expired link and a
-  // wrong password all raise this failure, and it takes no message, so no
-  // caller can put a word in the answer that tells the four apart.
+  // A missing link, a revoked link, an expired link and a wrong password all
+  // raise this failure, and it takes no message, so no caller can put a word in
+  // the answer that tells the four apart.
   const classified = classifyError(new PublishedLinkUnavailableError());
   assert.equal(classified.status, 404);
   assert.equal(classified.code, 'published_link_unavailable');
@@ -254,7 +254,7 @@ await test('the one reader refusal names no cause', () => {
 
 await test('a write that the database refuses for a locked owner answers account_locked', () => {
   // The refusal of the database itself, as the driver reports it, and as the
-  // store keeps it in the cause of an operational failure (record 0201).
+  // store keeps it in the cause of an operational failure.
   const driver = Object.assign(new Error('the owner account is locked'), {
     code: 'NA004',
   });
@@ -275,7 +275,7 @@ await test('a write that the database refuses for a locked owner answers account
   );
 });
 
-await test('a closure of the month answers its own code and status (record 0193)', () => {
+await test('a closure of the month answers its own code and status', () => {
   const downloads = classifyError(
     new UsageRefusedError({ code: 'download_limit', limit: 'downloads' }),
   );

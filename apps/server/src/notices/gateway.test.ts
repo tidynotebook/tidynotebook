@@ -301,7 +301,7 @@ await test('an account hint rechecks every stream of the account', async () => {
 
 await test('an account hint that keeps the access tells the stream that the account changed', async () => {
   // A lock or an unlock of the account sends the hint, and the open
-  // application reads the account again (records 0189 and 0201).
+  // application reads the account again.
   const { gateway: target, listener } = gateway();
   await settle();
   const socket = await openStream(target);

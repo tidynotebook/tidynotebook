@@ -1,6 +1,6 @@
 /**
- * The object store of an installation (record 0192): the port, its two
- * adapters, the keys, and the cleanup of what nobody finished.
+ * The object store of an installation: the port, its two adapters, the keys,
+ * and the cleanup of what nobody finished.
  */
 import { openFileObjectStore } from './file-store.ts';
 import type { ObjectCallCounter } from './calls.ts';
@@ -67,8 +67,8 @@ export type ObjectStoreSettings =
 /**
  * Opens the store that the settings name.
  *
- * @param count told the kind of each call that an S3 store makes (record
- *   0193). The file store makes no call to a service and tells nothing.
+ * @param count told the kind of each call that an S3 store makes. The file
+ *   store makes no call to a service and tells nothing.
  */
 export function openObjectStore(
   settings: ObjectStoreSettings,

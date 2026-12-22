@@ -1,6 +1,5 @@
 /**
- * What one open editor reads back from the store of this device (records
- * 0081, 0176, 0179).
+ * What one open editor reads back from the store of this device.
  *
  * The engine writes accepted work into the document row of the note, and
  * another tab or the sidebar can move or delete it. The editor takes the work
@@ -58,12 +57,12 @@ export function createNoteStoreReads({
    *
    * The open document takes only the part it lacks, through the gate, so the
    * work reaches the screen as one transaction that keeps the selection, and
-   * an IME composition keeps its characters (records 0081, 0082).
+   * an IME composition keeps its characters.
    */
   const joinStoredWork = async (current: NoteSource): Promise<void> => {
     const bound = documentNow();
     // The changes that the store took before this read, which the stored
-    // document must hold (record 0181).
+    // document must hold.
     const mark = work.takenMark();
     try {
       const stored = await current.store.readNoteDocument(
@@ -85,7 +84,7 @@ export function createNoteStoreReads({
         return;
       }
       // A new generation holds none of the work of this editor. The store
-      // refuses each write of it, and the draft keeps its text (record 0181).
+      // refuses each write of it, and the draft keeps its text.
       if (step === 'keep') work.storeLacksWork();
       if (step === 'reopen' && !note.reopening) {
         note.reopening = true;
@@ -112,7 +111,7 @@ export function createNoteStoreReads({
         if (name.adopt(snapshot.path)) moved();
         // Another device moved the head and nothing of this device waits. The
         // join above brought the new text, so the next save of this editor
-        // descends from the new head (record 0179).
+        // descends from the new head.
         const adopted = headToAdopt({
           snapshot,
           base: note.base,
@@ -134,8 +133,8 @@ export function createNoteStoreReads({
     }
   };
 
-  // A burst of store changes costs one read at a time (record 0176). A draft
-  // never touches the document, so a draft write asks for no join.
+  // A burst of store changes costs one read at a time. A draft never touches
+  // the document, so a draft write asks for no join.
   let joinWanted = false;
   const read = createMountedRead(async (): Promise<void> => {
     const join = joinWanted;

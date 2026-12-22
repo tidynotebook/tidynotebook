@@ -35,9 +35,8 @@ class BulletWidget extends WidgetType {
  * The source keeps a numeric CommonMark marker at every depth, and a reader
  * numbers a list from its first item, so the written number of a later item
  * can say something that no reader shows. The label is what a reader shows:
- * the value of the item in the style of its depth (record 0089). It stays
- * readable to a screen reader, because the number is part of what the list
- * says.
+ * the value of the item in the style of its depth. It stays readable to a
+ * screen reader, because the number is part of what the list says.
  */
 class OrderedMarkerWidget extends WidgetType {
   readonly label: string;
@@ -228,9 +227,8 @@ function drawListMark(
     // The item keeps the final label while its text is edited. The numeric
     // source returns only when the selection touches the marker itself,
     // so it stays directly editable without making the hierarchy change
-    // during ordinary typing (record 0092). The stack holds the list of
-    // this item, so the ordered lists around it are one fewer than the
-    // stack counts.
+    // during ordinary typing. The stack holds the list of this item, so the
+    // ordered lists around it are one fewer than the stack counts.
     if (item === null || draw.touches(node.from, node.to)) {
       draw.mark(node.from, node.to, 'cm-np-list-number');
       return false;
@@ -247,8 +245,8 @@ function drawListMark(
     return false;
   }
   // A bullet is drawn at every caret once a space follows it, and its
-  // source comes back only while a range covers the marker (record
-  // 0132). Until the space arrives it is the `-` the person typed.
+  // source comes back only while a range covers the marker. Until the space
+  // arrives it is the `-` the person typed.
   if (marker === null || !drawnAtEveryCaret(marker)) return false;
   if (selectionShowsMarker(marker, draw.selection)) {
     draw.dim(node.from, node.to);
@@ -267,8 +265,8 @@ function drawTaskMarker(draw: PreviewCanvas, node: SyntaxNodeRef): boolean {
   const checked = /[xX]/.test(draw.doc.sliceString(node.from + 1, node.to - 1));
   // A task box is a control and not a marker: a person opens the line to
   // write the item and ticks the box in the same moment, so the box stays
-  // a box under the caret (record 0033). A range that covers it shows the
-  // source that a copy takes (record 0132).
+  // a box under the caret. A range that covers it shows the source that a copy
+  // takes.
   if (drawnSource(draw, node.node.parent?.parent ?? null)) {
     draw.dim(node.from, node.to);
     return false;

@@ -1,4 +1,4 @@
-/** A consent is an account credential control (record 0226). */
+/** A consent is an account credential control. */
 import { fail, ok, type Result } from '../files/model.ts';
 import type { OAuthAreaScope } from './oauth.ts';
 import type { Actor } from './actor.ts';

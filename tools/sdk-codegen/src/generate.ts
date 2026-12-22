@@ -255,7 +255,7 @@ async function generateFrom(
     mergedFile,
     resolve(directories.client, 'operator'),
   );
-  // The addresses that a browser reads itself (record 0178).
+  // The addresses that a browser reads itself.
   await writeFile(
     resolve(directories.client, 'addresses.gen.ts'),
     emitAddressModule(readBrowserAddresses(flat)),

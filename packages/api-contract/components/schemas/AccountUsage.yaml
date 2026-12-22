@@ -1,7 +1,7 @@
 type: object
 description: >-
   What one account uses: the stored bytes, the part of them that is text and
-  history, and the transfer of the current month in UTC (record 0193).
+  history, and the transfer of the current month in UTC.
 additionalProperties: false
 required:
   - usedBytes

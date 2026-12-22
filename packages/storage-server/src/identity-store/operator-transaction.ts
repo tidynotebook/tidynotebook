@@ -33,7 +33,6 @@ function asEventKind(value: string): AccountEventKind {
   return known;
 }
 
-/** The reads and writes of the operator API (record 0190). */
 export function operatorTransaction(
   client: pg.PoolClient,
 ): OperatorTransaction {

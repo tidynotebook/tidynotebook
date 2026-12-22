@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 import { placeAfterChange } from '../lib/tree-navigation.ts';
 
-/** The focus of the tree, which stays in it when a row leaves (record 0164). */
+/** The focus of the tree, which stays in it when a row leaves. */
 export function useTreeFocus({
   order,
   indexByKey,
@@ -56,7 +56,7 @@ export function useTreeFocus({
   // and that row takes the focus when the focus fell to the page with the row
   // that left. Every way a row leaves runs through here: a move to Trash from
   // the keys or from a menu, a move, a rename of a folder, a drag and a change
-  // from another device (record 0164).
+  // from another device.
   useLayoutEffect(() => {
     const previous = previousOrder.current;
     previousOrder.current = order;

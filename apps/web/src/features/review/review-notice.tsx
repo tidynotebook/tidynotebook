@@ -1,6 +1,6 @@
 import { Inset, Button, Notice } from '@tidynotebook/ui';
 /**
- * The notice that one open note shows while a Review waits (record 0087).
+ * The notice that one open note shows while a Review waits.
  *
  * The note reads the Reviews of this device from the store and reads them
  * again when a Review of the note is recorded or cleared, so an answer that

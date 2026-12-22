@@ -1,5 +1,5 @@
 /**
- * The HTML that an author may write in a note (record 0157).
+ * The HTML that an author may write in a note.
  *
  * A note is Markdown, and CommonMark keeps HTML inside it. The GitHub renderer
  * keeps a safe subset of that HTML, and a note that comes from GitHub, from
@@ -277,7 +277,7 @@ export function authorNestingDepth(values: readonly string[]): number {
  * Each one changes how its words look and nothing else, so a mark decoration
  * over the text between the two tags draws it, and the source stays editable
  * at every position. A block element and `<br>` stay source in the editor,
- * because the closed widget set of record 0002 has no widget for them.
+ * because the closed widget set has no widget for them.
  */
 export const previewHtmlElements: readonly string[] = [
   'abbr',

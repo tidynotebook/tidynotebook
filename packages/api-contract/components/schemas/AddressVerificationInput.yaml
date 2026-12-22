@@ -24,5 +24,4 @@ properties:
       - $ref: './ConsentInput.yaml'
     description: >-
       The versions of the legal documents that the person accepts. The first
-      use of a link must give it when the installation names its documents
-      (record 0120).
+      use of a link must give it when the installation names its documents.

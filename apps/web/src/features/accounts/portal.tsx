@@ -6,8 +6,7 @@ import {
   Notice,
 } from '@tidynotebook/ui';
 /**
- * The route `/portal`, the way back to the account portal of the operator
- * (records 0190 and 0201).
+ * The route `/portal`, the way back to the account portal of the operator.
  *
  * A page or a message of the portal links this route, with the portal path
  * in its query. The route needs a session of any standing, so it sits

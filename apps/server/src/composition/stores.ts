@@ -62,10 +62,10 @@ export async function openStores({
     createDocumentService(),
   );
   opened.push(() => content.close());
-  // The counts of each month and their limits (record 0193). The sums live
-  // in the memory of this process and reach the monthly table, which every
-  // process shares, at each write. A check keeps the limits of an account
-  // for one interval of the writes.
+  // The counts of each month and their limits. The sums live in the memory of
+  // this process and reach the monthly table, which every process shares, at
+  // each write. A check keeps the limits of an account for one interval of the
+  // writes.
   const usageIntervalMs = options.usageWriteIntervalMs ?? usageWriteIntervalMs;
   const usage = createUsageMeter({
     store: coordination,
@@ -74,8 +74,8 @@ export async function openStores({
     subjectTtlMs: usageIntervalMs,
   });
   // Every byte that a later request reads lives in the object store, so any
-  // process of the installation answers that request (record 0192). An S3
-  // store tells the meter each call that it makes.
+  // process of the installation answers that request. An S3 store tells the
+  // meter each call that it makes.
   const objects = openObjectStore(
     options.objectStore ?? objectStoreSettings(config),
     (kind) => {

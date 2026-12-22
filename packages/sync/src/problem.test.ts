@@ -5,8 +5,8 @@ import { toProblem } from './problem.ts';
 import { transportFailedCode } from './queue.ts';
 
 await test('a refused note keeps the limit that the server names', () => {
-  // Record 0182. Every limit of the grammar answers one code, so the device
-  // reads the limit from its own member to keep the cause of a parked save.
+  // Every limit of the grammar answers one code, so the device reads the limit
+  // from its own member to keep the cause of a parked save.
   const problem = toProblem(
     {
       status: 422,

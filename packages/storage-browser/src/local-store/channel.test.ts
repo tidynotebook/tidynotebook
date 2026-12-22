@@ -117,8 +117,8 @@ await test('an inherited member cannot pass the check', () => {
 });
 
 await test('a document change keeps the working copy that wrote it', () => {
-  // Record 0175. The editor of that working copy skips its own work, and an
-  // editor of the same note in this tab or another joins it.
+  // The editor of that working copy skips its own work, and an editor of the
+  // same note in this tab or another joins it.
   const change = {
     accountId: 'account-1',
     workspaceId: 'workspace-1',

@@ -1,5 +1,5 @@
 /**
- * The controls that a table carries (records 0097, 0098 and 0147).
+ * The controls that a table carries.
  *
  * A grip stands on the edge of the table for the active row and the active
  * column: the row and the column of the cell under the pointer, or of the
@@ -15,12 +15,12 @@
  * is in it. A press adds a row or a column at the end.
  *
  * The controls stand in one layer over the text, inside the scroller of the
- * editor, so they replace no text and the set of widget kinds of record 0002
- * stays closed. The layer is the way CodeMirror draws its own selection and
- * its tooltips: an element beside the content, placed from what the view
- * measures. A move and an add are edits of `table-grid.ts`. The menu is a
- * control of `packages/ui`, which the editor does not render, so a grip asks
- * the application for it through `tableMenuOpener`.
+ * editor, so they replace no text and the set of widget kinds stays closed. The
+ * layer is the way CodeMirror draws its own selection and its tooltips: an
+ * element beside the content, placed from what the view measures. A move and an
+ * add are edits of `table-grid.ts`. The menu is a control of `packages/ui`,
+ * which the editor does not render, so a grip asks the application for it
+ * through `tableMenuOpener`.
  *
  * A control takes no focus from the editor. The keyboard reaches every action
  * of the menu, moves included, from the command palette, and Tab and Enter add
@@ -638,7 +638,7 @@ class TableControls {
     this.schedule();
   }
 
-  /** Follows one drag on the whole window until it ends (record 0098). */
+  /** Follows one drag on the whole window until it ends. */
   private listen(target: Window): void {
     this.stopListening?.();
     const stop = followPointer(target, (input) => {
@@ -1005,7 +1005,6 @@ function dropIndex(
   return to;
 }
 
-/** The controls of every table (records 0097, 0098 and 0147). */
 export function tableControls(): Extension {
   return ViewPlugin.fromClass(TableControls);
 }

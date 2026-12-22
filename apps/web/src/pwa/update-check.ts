@@ -7,7 +7,7 @@
  * and the update notice never showed. This check asks again when the
  * application becomes visible, when the device is online again, and on a
  * timer while it is visible. The new worker still waits until the person
- * accepts it (record 0086).
+ * accepts it.
  */
 
 /** The shortest time between two checks. */

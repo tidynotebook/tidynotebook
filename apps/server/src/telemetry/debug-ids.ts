@@ -1,5 +1,5 @@
 /**
- * The debug IDs of the browser scripts that this server serves (record 0264).
+ * The debug IDs of the browser scripts that this server serves.
  *
  * The web build writes them into `debug-ids.json` beside the served
  * directory, so they belong to the build of this image and its release. The

@@ -52,7 +52,7 @@ export async function recoverAccount(
 ): Promise<RecoveryResult> {
   assertNewPassword(input.password);
   // The command sets the password without the library, so it runs the same
-  // breach check itself (record 0116). No answer accepts the password.
+  // breach check itself. No answer accepts the password.
   if (
     input.config.breachCheck &&
     (await checkBreach(input.password, pwnedRangeQuery)) === 'breached'

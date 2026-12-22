@@ -1,5 +1,5 @@
 /**
- * The keeper of the sender lease of one tab (record 0130).
+ * The keeper of the sender lease of one tab.
  *
  * The lease names the one tab that sends and reads for the browser profile.
  * An engine that took and released the lease itself released it for its

@@ -5,7 +5,6 @@ import { storedUsageOf, usageArrays, usageSubjectOf } from '../usage-rows.ts';
 import { operational } from '../workspace-store/errors.ts';
 import type { CoordinationQuery } from './queries.ts';
 
-/** The counts of each month (record 0193). */
 export function monthlyUsage(
   pool: pg.Pool,
   query: CoordinationQuery,

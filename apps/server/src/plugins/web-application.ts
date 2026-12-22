@@ -33,8 +33,8 @@ const defaultWebDist = resolve(import.meta.dirname, '../../../web/dist/web');
  * The directory of the built browser assets.
  *
  * One decider, because two parts of the composition read it: the static
- * handler serves from it, and the published page of decision 0031 reads the
- * stylesheet of the shell document in it.
+ * handler serves from it, and the published page reads the stylesheet of the
+ * shell document in it.
  */
 export function webAssetsDirectory(
   configured: string | null | undefined,
@@ -45,7 +45,7 @@ export function webAssetsDirectory(
 
 /**
  * The link preview of this configuration and this build, or `null` when the
- * build holds no card (design 028).
+ * build holds no card.
  *
  * It reads the canonical origin of the configuration and never a request, so
  * a forged Host header cannot change it.
@@ -148,9 +148,9 @@ function answerFromBuild(
     (decodedPath !== null && !servesBrowserAssets(decodedPath))
   )
     return null;
-  // Decision 0013: source maps are not served. A `.map` request is never
-  // a web asset and never falls back to the application shell, so the
-  // built image serves no source map even though the build writes one.
+  // Source maps are not served. A `.map` request is never a web asset and never
+  // falls back to the application shell, so the built image serves no source
+  // map even though the build writes one.
   if (
     [rawPath, decodedPath ?? ''].some((p) => p.toLowerCase().endsWith('.map'))
   )

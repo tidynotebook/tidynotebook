@@ -1,5 +1,5 @@
 /**
- * The one port of every byte that outlives one request (record 0192).
+ * The one port of every byte that outlives one request.
  *
  * A finished attachment, the staged bytes of an upload that a second request
  * finalizes, and the parts of an import all live behind this port, so any

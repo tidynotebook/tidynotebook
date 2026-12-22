@@ -3,9 +3,9 @@ import { rowPadding, contentEdgeRowClassName } from './control-classes.ts';
 /**
  * One row of a list of things.
  *
- * The row reads `rowClassName`, the one recipe of a row (decision 0065), so a
- * list row, a tree row and a menu row are one size, one radius and one focus
- * treatment. Rows separate by space and by fill and never by a rule.
+ * The row reads `rowClassName`, the one recipe of a row, so a list row, a tree
+ * row and a menu row are one size, one radius and one focus treatment. Rows
+ * separate by space and by fill and never by a rule.
  *
  * A row is a container by default: the caller puts a link or a button inside
  * it, the interactive element stays native and keeps its own accessible name,

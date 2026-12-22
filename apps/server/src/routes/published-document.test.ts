@@ -2,9 +2,9 @@ import { publicLayout } from './public-layout.ts';
 /**
  * The document that a published link answers, in every state.
  *
- * Decision 0047 gives the page one answer for every state of a link, so each
- * of the four states is a case here. The module reads no store, so the checks
- * are direct: one view goes in and one document comes out.
+ * The page has one answer for every state of a link, so each of the four states
+ * is a case here. The module reads no store, so the checks are direct: one view
+ * goes in and one document comes out.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -222,8 +222,7 @@ await test('an address that holds a quote cannot start an attribute', () => {
 
 await test('the page follows the light or dark preference of the reader', () => {
   // Issue 210: the page stated a dark appearance for every reader. A root
-  // with no appearance takes the palette of the device from the stylesheet
-  // (record 0151).
+  // with no appearance takes the palette of the device from the stylesheet.
   for (const page of [
     documentOf({ kind: 'unavailable' }),
     documentOf({ kind: 'locked' }),
@@ -315,8 +314,8 @@ await test('the answer after a report says one sentence', () => {
 });
 
 await test('a note with a diagram names the one diagram script and no inline one', () => {
-  // Record 0158. The script is a file of the build that waits for the
-  // document, and only the page of a note carries it.
+  // The script is a file of the build that waits for the document, and only the
+  // page of a note carries it.
   const view: PublishedPageView = {
     kind: 'note',
     body: '<pre data-diagram="mermaid">graph TD;</pre>',

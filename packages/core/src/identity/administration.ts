@@ -1,6 +1,6 @@
 /**
  * The use cases of an administrator and of a person who removes their own
- * account (records 0109 to 0112).
+ * account.
  *
  * Each use case runs in one installation transaction. It reads the standing
  * of the caller and of the target inside that transaction, because a role or
@@ -83,7 +83,7 @@ export type AccountChange = {
   readonly role?: string | undefined;
   readonly state?: string | undefined;
   readonly limitBytes?: bigint | undefined;
-  /** A change of the controls with the revision that was read (0189). */
+  /** A change of the controls with the revision that was read. */
   readonly controls?: ControlsChange | undefined;
 };
 
@@ -163,7 +163,7 @@ export async function updateAccount(
         controls = next.value;
       }
       // An administrator is never locked, so a locked account becomes one only
-      // once it is active (record 0201).
+      // once it is active.
       if (!controlsFitRole(after.role, controls))
         return fail<AccountRecord>('forbidden');
       // The database holds that an administrator is active at every write, so
@@ -218,7 +218,7 @@ async function removeTarget(
 }
 
 /**
- * Removes another account, for an administrator (record 0111).
+ * Removes another account, for an administrator.
  *
  * An administrator does not remove their own account here. That path asks
  * for the password again, so it is `removeOwnAccount`.
@@ -239,7 +239,7 @@ export function removeAccount(
 }
 
 /**
- * Removes the account of the caller (record 0111).
+ * Removes the account of the caller.
  *
  * The transport checks the password before it calls this. Any enabled
  * account may remove itself, except the last enabled administrator.
@@ -319,7 +319,7 @@ export function revokeInvitation(
   });
 }
 
-/** Every open report of a published link, for an administrator (0119). */
+/** Every open report of a published link, for an administrator. */
 export function listReports(
   store: InstallationStore,
   actor: Actor,
@@ -347,7 +347,7 @@ export function dismissReport(
 }
 
 /**
- * Takes down the link of one open report, for an administrator (0119).
+ * Takes down the link of one open report, for an administrator.
  *
  * The takedown revokes the link and adds no membership, so the administrator
  * still reads no note of the workspace. The owner cannot make it live again.
@@ -381,12 +381,11 @@ export function readRegistrationPolicy(
 /**
  * Changes the registration policy, for an administrator.
  *
- * The open policy needs every part that records 0114 and 0191 name. The
- * transport states what the installation has, and the answer is
- * `open_registration_unavailable` while one part is missing, so no
- * installation opens to strangers before it can verify an address. A policy
- * that the server environment names is locked, and the answer is
- * `setting_locked` (record 0206).
+ * The open policy needs every part that this function checks. The transport
+ * states what the installation has, and the answer is
+ * `open_registration_unavailable` while one part is missing, so no installation
+ * opens to strangers before it can verify an address. A policy that the server
+ * environment names is locked, and the answer is `setting_locked`.
  */
 export function setRegistrationPolicy(
   store: InstallationStore,
@@ -413,12 +412,12 @@ export function setRegistrationPolicy(
 
 /**
  * Stores the registration policy that the server environment names, at the
- * start of the server (record 0206).
+ * start of the server.
  *
- * The open policy needs the parts that records 0114 and 0191 name, from the
- * environment too, so the whole open set has one source and no change in the
- * application can remove a part of it. The configuration refuses such an
- * environment first, and this check holds the rule where the rule lives.
+ * The open policy needs the same parts from the environment too, so the whole
+ * open set has one source and no change in the application can remove a part of
+ * it. The configuration refuses such an environment first, and this check holds
+ * the rule where the rule lives.
  */
 export async function applyEnvironmentPolicy(
   store: EnvironmentPolicyStore,

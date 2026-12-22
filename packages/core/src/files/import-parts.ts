@@ -1,5 +1,5 @@
 /**
- * The parts of a workspace archive that an import sends (record 0192).
+ * The parts of a workspace archive that an import sends.
  *
  * A proxy in front of the server refuses a large request body, so an import
  * sends its archive in parts and then completes it. The browser cuts the

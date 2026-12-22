@@ -154,15 +154,15 @@ function paletteOf(body: unknown, key: string): ImportedPalette | null {
 export function createAccountHandlers(
   store: WorkspaceAdminStore,
   /**
-   * The legal documents that apply now (records 0120, 0148). An accept gives
-   * the settings that its own transaction read.
+   * The legal documents that apply now. An accept gives the settings that its
+   * own transaction read.
    */
   legalDocuments: (
     stored?: StoredInstallationSettings,
   ) => Promise<LegalDocuments | null>,
-  /** The account portal of the operator, or `null` (record 0190). */
+  /** The account portal of the operator, or `null`. */
   accountPortal: string | null,
-  /** The counts and the closures of the month (record 0193). */
+  /** The counts and the closures of the month. */
   usage: Pick<UsageMeter, 'accountMonth'>,
   mcpAuthorization = false,
   hostedPlans?: HostedPlanStore,
@@ -247,7 +247,7 @@ export function createAccountHandlers(
     openAccountPortal: async (request): Promise<HandlerResult> => {
       const resolved = requireActor(request);
       // The token travels once, in the address, and only its digest is at
-      // rest, as the secret of a published link (record 0030).
+      // rest, as the secret of a published link.
       const token = newPublishedSecret();
       const url = unwrap(
         await openAccountPortal(store, resolved.actor, {
@@ -322,13 +322,13 @@ export function createAccountHandlers(
           },
           preferences: preferencesBody(settings),
           // The application opens only after consent to the current legal
-          // documents (record 0120).
+          // documents.
           consentRequired: consentRequired(await legalDocuments(), consent),
           // A locked account opens one screen, and the portal is its one
-          // action when the installation names one (record 0201).
+          // action when the installation names one.
           controls: controlsBody(standing.controls),
           // What the account sent this month, and each closure that holds
-          // it until the next month (record 0193).
+          // it until the next month.
           month: accountMonthBody(month),
           accountPortal: accountPortal !== null,
           ...(showPlan ? { hostedPlan: planLabel } : {}),
@@ -364,7 +364,7 @@ export function createAccountHandlers(
         mediaType: jsonMediaType,
         body: {
           // Each member is named, so no member of the store, and never a
-          // token, reaches the answer (record 0122).
+          // token, reaches the answer.
           sessions: sessions.map((session) => ({
             sessionId: session.sessionId,
             current: session.current,

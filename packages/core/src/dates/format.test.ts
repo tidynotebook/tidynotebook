@@ -174,7 +174,7 @@ await test('midnight and noon are twelve on a clock of twelve hours', () => {
 
 await test('a date format reads no time token, so a path keeps its letters', () => {
   // The name format of a daily note must not change from one minute to the
-  // next, so a time letter in it stays text (record 0149).
+  // next, so a time letter in it stays text.
   assert.equal(formatDate(day, 'YYYY-MM-DD HH'), '2026-09-25 HH');
   assert.equal(formatDate(day, 'YYYY [at] Hamburg'), '2026 at Hamburg');
   assert.equal(isDateFormat('HH:mm'), false);

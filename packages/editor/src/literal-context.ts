@@ -1,5 +1,5 @@
 /**
- * Where the text of a note is literal (records 0172 and issue 259).
+ * Where the text of a note is literal (issue 259).
  *
  * Inside code, math, HTML, a link and an address, the characters of a note
  * mean what they are: a `[[` there is no wiki link, and a `/` there opens no

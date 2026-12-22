@@ -20,16 +20,16 @@ await test('the corpus renders no script element and no unsafe HTML', () => {
   // GFM tagfilter: the script reads as the text that the author typed.
   assert.ok(html.includes("&#x3C;script>alert('raw block')&#x3C;/script>"));
   assert.ok(!html.includes('onclick'));
-  // Record 0157. A safe element keeps its tags and loses every attribute that
-  // the author list does not name.
+  // A safe element keeps its tags and loses every attribute that the author
+  // list does not name.
   assert.ok(
     html.includes('Inline raw <b>bold text</b> and <span>span text</span>.'),
   );
 });
 
 await test('the corpus keeps the safe HTML elements and their words', () => {
-  // Record 0157 and issue 235: each of these lost its meaning, and a line
-  // break joined two words, when every HTML node was dropped.
+  // Issue 235: each of these lost its meaning, and a line break joined two
+  // words, when every HTML node was dropped.
   for (const kept of [
     '<kbd>Ctrl</kbd> + <kbd>S</kbd>',
     'H<sub>2</sub>O',
@@ -77,8 +77,8 @@ await test('an attachment image and an external image both render', () => {
       '<img src="/attachments/0a1b2c3d-4e5f-4a6b-8c9d-0e1f2a3b4c5d" alt="diagram attachment">',
     ),
   );
-  // Decision 0067: an external picture keeps its address, sends no referrer,
-  // and loads when the reader reaches it.
+  // An external picture keeps its address, sends no referrer, and loads when
+  // the reader reaches it.
   assert.ok(
     html.includes(
       '<img src="https://example.com/photo.png" alt="external picture" loading="lazy" referrerpolicy="no-referrer">',
@@ -109,8 +109,8 @@ const taskMark =
   '<svg class="notes-task-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
 
 await test('task items render as disabled checkboxes with the check mark', () => {
-  // Record 0033. The page draws the box from the theme and shows the mark
-  // only while the box is checked, so every task carries the same mark.
+  // The page draws the box from the theme and shows the mark only while the box
+  // is checked, so every task carries the same mark.
   assert.ok(
     html.includes(
       `<li class="task-list-item"><input type="checkbox" checked disabled>${taskMark} finished task</li>`,
@@ -170,8 +170,8 @@ await test('math renders to sanitized KaTeX and diagrams stay source', () => {
   // The three inline forms of the delimiter rule reach the math stage, so
   // the corpus holds four inline math spans, one in a run of dollars, and no
   // leftover parenthesis pair. The one dollar form opens by the rule of
-  // Pandoc (record 0171), so the prices and the escaped dollar of the corpus
-  // stay text, and a run of dollars closes on a run of its own size.
+  // Pandoc, so the prices and the escaped dollar of the corpus stay text, and a
+  // run of dollars closes on a run of its own size.
   assert.equal(
     html.split('class="notes-math notes-math-inline"').length - 1,
     4,
@@ -231,8 +231,8 @@ await test('a hard line break renders as a break element', () => {
 });
 
 await test('a soft line break draws a break inside its paragraph', () => {
-  // Decision 0107. The two source lines of the first paragraph of the corpus
-  // stay one paragraph, on two lines, like the hard break above.
+  // The two source lines of the first paragraph of the corpus stay one
+  // paragraph, on two lines, like the hard break above.
   assert.ok(html.includes('escaped *star*.<br>\nUnicode: caf\u00e9'));
 });
 

@@ -72,11 +72,10 @@ export type Draft = {
    * The state vector of the document that `text` was read from, or absent.
    *
    * The open of a note takes the text of its document when that document
-   * covers this vector, so a draft that lags its document never becomes work
-   * (records 0133, 0175). The editor states it only after the document took
-   * every change that it names, because a state vector does not count a
-   * deletion. A writer with no document, and an editor whose local write
-   * failed, leave it out.
+   * covers this vector, so a draft that lags its document never becomes work.
+   * The editor states it only after the document took every change that it
+   * names, because a state vector does not count a deletion. A writer with no
+   * document, and an editor whose local write failed, leave it out.
    */
   readonly documentVector?: Uint8Array | null | undefined;
 };
@@ -106,7 +105,7 @@ export type QueueEntry = {
 };
 
 /**
- * A queued save of release 0.4 that waits for placement (record 0088).
+ * A queued save of release 0.4 that waits for placement.
  *
  * It holds text rather than work on a document, so it cannot be sent as it
  * is. `sending` means release 0.4 froze `digest` and may have sent it, so the
@@ -134,11 +133,11 @@ export type LegacyReceipt =
  * refused for good, or a recovery copy that was kept or removed. `review`
  * names a Review of the note that was recorded or cleared. `document` names
  * local work that an open editor wrote into the document of a note, and
- * nothing else: no path, no head and no file list changed (record 0175).
+ * nothing else: no path, no head and no file list changed.
  *
  * `fileId` is `null` when the change can concern any file of the workspace,
  * such as a snapshot or a feed page that wrote many files in one
- * transaction (record 0176).
+ * transaction.
  */
 export type LocalChange = {
   readonly accountId: string;
@@ -158,7 +157,7 @@ export type LocalChange = {
   /**
    * The working copy whose document work a `document` change carries, or
    * absent. An open editor skips the change it wrote itself and joins every
-   * other, of this tab or of another (record 0175).
+   * other, of this tab or of another.
    */
   readonly writer?: string | undefined;
   readonly accessReset?: 'viewer' | 'removed';
@@ -313,7 +312,7 @@ export type LocalAcceptedFile = {
    * The live path that the server holds for the file: the path of the
    * accepted head, or `null` when there is no accepted head or it is a
    * tombstone. `path` is the newest path of this device, which an unsent or a
-   * parked save can hold apart from it (record 0184).
+   * parked save can hold apart from it.
    */
   readonly acceptedPath: string | null;
   /** The newest local checkpoint, or `null` when none exists. */
@@ -332,7 +331,7 @@ export type LocalAcceptedFile = {
  * One path that the server holds or may hold, with the file that holds it.
  *
  * A file can hold more than one: its path on this device, its accepted path,
- * the path of a queued save, and the path of a kept text (record 0184).
+ * the path of a queued save, and the path of a kept text.
  */
 export type HeldPath = {
   readonly fileId: string;
@@ -376,10 +375,9 @@ export type LocalCachedNote = {
    *
    * An editor opens from this pair. A document read apart from its text can
    * hold work that arrived between the two reads, and the open would then
-   * write that difference as new work (record 0133). A note that no draft
-   * leads, and a draft whose document holds every change that the draft saw,
-   * give the text of that document: the editor writes each key to the
-   * document before any draft (record 0175).
+   * write that difference as new work. A note that no draft leads, and a draft
+   * whose document holds every change that the draft saw, give the text of that
+   * document: the editor writes each key to the document before any draft.
    */
   readonly document: NoteDocument | null;
   /**
@@ -430,7 +428,7 @@ export type LocalCursor = {
   readonly updatedAt: string;
   /**
    * When a read of the feed last came back empty, which proves that this
-   * device held every change of the server at that time (record 0265).
+   * device held every change of the server at that time.
    */
   readonly currentAt?: string;
 };
@@ -456,7 +454,7 @@ export type StagedSnapshot = {
   /**
    * The engine that staged the plan, or `null` for a plan of an earlier
    * release. Only its owner, or anyone for a plan with none, takes over the
-   * revisions of a plan that never activated (record 0176).
+   * revisions of a plan that never activated.
    */
   readonly owner?: string | null | undefined;
   /** The stored cursor before the server made the snapshot, or `null`. */
@@ -505,7 +503,7 @@ export type SnapshotRevision = {
    *
    * A device that joins by snapshot needs the document itself, not only the
    * text: without it the first save of that device would carry a document of
-   * its own and merge as two texts rather than one (record 0081).
+   * its own and merge as two texts rather than one.
    */
   readonly document: Uint8Array | null;
   /** The generation of that document, or `null` for an attachment. */
@@ -525,7 +523,7 @@ export type NoteDocument = {
 };
 
 /**
- * Where the text work of one checkpoint comes from (record 0133).
+ * Where the text work of one checkpoint comes from.
  *
  * `document`: an open editor wrote every change into the document of the
  * note already. The checkpoint freezes that document and takes its text, and
@@ -533,7 +531,7 @@ export type NoteDocument = {
  * document, and a diff of it would write a revert or a second copy of remote
  * work as work of this device. `epoch` is the generation of the document
  * that the editor holds. A stored document of another generation holds none
- * of its work, so the checkpoint is refused as `stale` (record 0181).
+ * of its work, so the checkpoint is refused as `stale`.
  *
  * `text`: a writer with no open document, such as a new note or a text that
  * a person places, so the checkpoint writes the text into the document.
@@ -561,7 +559,7 @@ export type ServerNote = {
    *
    * The device keeps it, so the editor it opens next starts from the document
    * of the workspace. A device that started a document of its own would hold
-   * characters that the server never saw (records 0081, 0084).
+   * characters that the server never saw.
    */
   readonly document?: Uint8Array | null | undefined;
   /** The generation of that document, or `null`. */
@@ -583,9 +581,9 @@ export type RemoteFileChange = {
   readonly digest: string;
   /**
    * The accepted work of a note, which the device applies to the document it
-   * holds (record 0085). `update` carries the work that follows the state the
-   * device already had, and `document` carries a whole document, which a new
-   * generation and a snapshot both send. A record of an attachment has none.
+   * holds. `update` carries the work that follows the state the device already
+   * had, and `document` carries a whole document, which a new generation and a
+   * snapshot both send. A record of an attachment has none.
    */
   readonly document: ServerDocumentWork | null;
   /** The text of an attachment change, which is always null. */
@@ -662,9 +660,9 @@ export type RecoveryRecord = {
   /** The server answer code that refused the save, or `null`. */
   readonly code: string | null;
   /**
-   * The limit of the Markdown grammar that refused the note (record 0182),
-   * or `null`: for another refusal, another reason, and a record kept
-   * before the device stored the cause.
+   * The limit of the Markdown grammar that refused the note, or `null`: for
+   * another refusal, another reason, and a record kept before the device stored
+   * the cause.
    */
   readonly noteRefusal: NoteRefusal | null;
   /** The parked queue entry this text came from, or `null`. */
@@ -673,7 +671,7 @@ export type RecoveryRecord = {
 };
 
 /**
- * The event that makes one note offer Review on this device (record 0087).
+ * The event that makes one note offer Review on this device.
  *
  * `merge` is a save of this device that joined work the device had not seen.
  * `revisionId` names the exact checkpoint of that save, so a later draft or a
@@ -792,7 +790,7 @@ export type LocalStore = {
    *
    * A save carries work and not text, so the text of a refused save comes
    * from the checkpoint that froze it. The Needs attention list and a
-   * recovered note both read it (records 0081, 0085).
+   * recovered note both read it.
    */
   readRevisionText(
     accountId: string,
@@ -863,7 +861,7 @@ export type LocalStore = {
    *
    * `source` states where the text work comes from. An open editor passes
    * `document`: the version then holds the text of the stored document, and
-   * the text of the draft becomes no work (record 0133).
+   * the text of the draft becomes no work.
    */
   checkpoint(
     draft: Draft,
@@ -880,8 +878,7 @@ export type LocalStore = {
    * with right now and carries the new path, and every stored draft of that
    * file takes the new path as well, keeping its text, its sequence, and its
    * parent. No working copy of a moved file can hold the old path, so a later
-   * save of an open editor cannot write the move back. See decision record
-   * 0032.
+   * save of an open editor cannot write the move back.
    *
    * Either every named file moves or none does. A file that already carries
    * its target path is skipped and produces no checkpoint. The answer holds
@@ -903,7 +900,7 @@ export type LocalStore = {
    * the deletion state of a note lives on every working copy of that note.
    * Each file gets one tombstone checkpoint, which carries no text, and every
    * stored draft of that file is marked deleted as well, so no open editor can
-   * bring the note back with its next save. See decision record 0032.
+   * bring the note back with its next save.
    *
    * Either every named file reaches Trash or none does. A file that is
    * already deleted is skipped and produces no checkpoint. The answer holds
@@ -944,9 +941,8 @@ export type LocalStore = {
    * A save is durable when it reaches this store and it reaches the server
    * when the sync engine of its workspace sends it. A person who switches to
    * another workspace must not leave a save behind, so the application runs an
-   * engine for the open workspace and for every workspace this call names
-   * (record 0050). The answer holds no duplicate and its order is not
-   * meaningful.
+   * engine for the open workspace and for every workspace this call names. The
+   * answer holds no duplicate and its order is not meaningful.
    */
   queuedWorkspaces(accountId: string): Promise<readonly string[]>;
 
@@ -973,7 +969,7 @@ export type LocalStore = {
    * parked mutation as its parent takes the parent of that revision, so no
    * later save builds on a revision that the server does not hold, and each
    * earlier parked mutation that this one supersedes leaves with its
-   * checkpoints and its kept text (record 0183).
+   * checkpoints and its kept text.
    */
   markConflict(
     accountId: string,
@@ -995,8 +991,7 @@ export type LocalStore = {
    * that the discarded mutation set is cleared as well, because the accepted
    * head that the server kept is not a tombstone. Each checkpoint, unsent
    * save and draft that names a removed checkpoint moves to its first kept
-   * ancestor, so the next save names a revision that the server holds
-   * (record 0183).
+   * ancestor, so the next save names a revision that the server holds.
    *
    * Discarding an unknown mutation does nothing.
    */
@@ -1004,7 +999,7 @@ export type LocalStore = {
 
   /**
    * The generation of the document of one note when it holds the work of one
-   * parked save of that note, or `null` (record 0183).
+   * parked save of that note, or `null`.
    *
    * The document holds that work when it observed every insertion and
    * deletion of each revision of the save for the note. A Retry then saves
@@ -1057,7 +1052,7 @@ export type LocalStore = {
    * Review for a note and its base is the last checkpoint of the batch.
    *
    * Each parked mutation that the accepted one supersedes leaves in the same
-   * transaction, with its checkpoints and its kept text (record 0183).
+   * transaction, with its checkpoints and its kept text.
    */
   acknowledge(
     accountId: string,
@@ -1148,7 +1143,7 @@ export type LocalStore = {
    * `acknowledge` writes a merge event in the transaction that applies the
    * answer, and the placement of earlier work writes a recovery event in the
    * transaction that keeps the text, so an event exists exactly when its
-   * cause does (record 0087).
+   * cause does.
    */
   listReviews(
     accountId: string,
@@ -1188,7 +1183,7 @@ export type LocalStore = {
    * note is in Trash, the accepted path, the path of each live queued save
    * in any state, and the path of each kept text. A free name avoids all of
    * them, so a note never takes a name that an unsent or a parked save left
-   * on the server (record 0184).
+   * on the server.
    */
   listHeldPaths(
     accountId: string,
@@ -1224,7 +1219,7 @@ export type LocalStore = {
   ): Promise<LocalCachedNote | null>;
 
   /**
-   * The live document of one note, as this device holds it (record 0081).
+   * The live document of one note, as this device holds it.
    *
    * The open editor binds to this document, so the text a person edits and
    * the text of the note are one value. A note this device has not received
@@ -1240,17 +1235,16 @@ export type LocalStore = {
    * Appends work of the open editor to the pending updates of a note.
    *
    * One small write with no decode of the document, so the editor writes the
-   * work of each frame at once and a closed tab loses no key (record 0175).
-   * Every read of the document returns it with its updates, and the store
-   * folds them in when their count passes a bound, at a checkpoint and on a
-   * write of the document. The write announces a `document` change marked
-   * with `writer`, the working copy that wrote it. Work for a note whose
-   * document this device lacks is refused as `stale`, so a key in one tab
-   * brings back no note after a sign-out in another (record 0084). `epoch`
-   * is the generation of the document that the work builds on, and work for a
-   * stored document of another generation is refused as `stale` too, so it
-   * never names items that the stored document lacks (record 0181). A note
-   * that this device starts is generation 1.
+   * work of each frame at once and a closed tab loses no key. Every read of the
+   * document returns it with its updates, and the store folds them in when
+   * their count passes a bound, at a checkpoint and on a write of the document.
+   * The write announces a `document` change marked with `writer`, the working
+   * copy that wrote it. Work for a note whose document this device lacks is
+   * refused as `stale`, so a key in one tab brings back no note after a
+   * sign-out in another. `epoch` is the generation of the document that the
+   * work builds on, and work for a stored document of another generation is
+   * refused as `stale` too, so it never names items that the stored document
+   * lacks. A note that this device starts is generation 1.
    */
   appendNoteWork(
     accountId: string,
@@ -1292,11 +1286,11 @@ export type LocalStore = {
    *
    * Every write reads the stored row again inside the same transaction and
    * merges into it, so two tabs that write before either reads the other
-   * cannot lose work (record 0085). The answer is the document after the
-   * merge. The open of a note writes its start work here, and an editor whose
-   * append failed writes its whole document here before a checkpoint. Work
-   * of another generation than the stored document is refused as `stale`,
-   * as `appendNoteWork` refuses it (record 0181).
+   * cannot lose work. The answer is the document after the merge. The open of a
+   * note writes its start work here, and an editor whose append failed writes
+   * its whole document here before a checkpoint. Work of another generation
+   * than the stored document is refused as `stale`, as `appendNoteWork` refuses
+   * it.
    */
   mergeNoteWork(
     accountId: string,
@@ -1396,9 +1390,9 @@ export type LocalStore = {
 
   /**
    * Deletes the private data of every other account of this origin that
-   * holds no work, when one account signs in (record 0113). After a sign-out
-   * no account is signed in, and `null` names that: the private data of every
-   * account of the origin that holds no work goes.
+   * holds no work, when one account signs in. After a sign-out no account is
+   * signed in, and `null` names that: the private data of every account of the
+   * origin that holds no work goes.
    *
    * A partition holds work when it has a queued save in any state, a
    * recovery record, a save or a draft of release 0.4 that waits for
@@ -1454,8 +1448,7 @@ export type LocalStore = {
    * An earlier plan of the same `owner` that never activated gives this plan
    * the revisions that it already stored, because a revision is immutable,
    * and goes. A plan of another owner, such as another tab that still fills
-   * it, stays. The answer names the revisions that still need a read (record
-   * 0176).
+   * it, stays. The answer names the revisions that still need a read.
    *
    * `baseCursor` is the stored cursor that the caller read before it asked the
    * server for the snapshot. The plan rejects with an `aborted` failure, here
@@ -1528,7 +1521,7 @@ export type LocalStore = {
 
   /**
    * When this device last read the feed of the workspace to its end, or
-   * `null` when it never did (record 0265).
+   * `null` when it never did.
    */
   readCurrentAt(accountId: string, workspaceId: string): Promise<string | null>;
 
@@ -1558,7 +1551,7 @@ export type LocalStore = {
     taskAnswers?: readonly import('./task-queue.ts').TaskQueueEntry[],
     /**
      * When the read of this page started. An empty page proves the device
-     * current as of that time, not as of its arrival (record 0265).
+     * current as of that time, not as of its arrival.
      */
     readStartedAt?: string,
   ): Promise<boolean>;

@@ -1,6 +1,5 @@
 /**
- * The literal links of GFM, found in time that grows with the note (record
- * 0185).
+ * The literal links of GFM, found in time that grows with the note.
  *
  * The GFM step searches the sibling list for each replacement and passes
  * all parts of a text to splice in one call. A large note can cost quadratic

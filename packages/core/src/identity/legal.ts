@@ -1,5 +1,5 @@
 /**
- * The legal documents that an account accepts (record 0120).
+ * The legal documents that an account accepts.
  *
  * The operator names the address and the version of the terms and of the
  * privacy notice. An installation with no documents asks for nothing. An
@@ -65,8 +65,7 @@ export function consentRequired(
 }
 
 /**
- * The operations that a session keeps while its account needs consent
- * (record 0120).
+ * The operations that a session keeps while its account needs consent.
  *
  * A person who does not accept a new version can still read the documents,
  * accept them, take the notes out, end the access of keys and agents, close

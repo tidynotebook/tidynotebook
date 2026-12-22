@@ -3,18 +3,16 @@ post:
   summary: Start the upload of a portable workspace zip archive in parts.
   description: >-
     An import sends its archive in parts, because a proxy in front of the
-    server refuses a large request body (record 0192). This operation
-    starts the upload and answers its identifier and the size of each
-    part. The client then sends every part with sendWorkspaceImportPart
-    and ends with completeWorkspaceImport. The stated size is checked
-    against the bound of one archive, up to 4 GiB without ZIP64, so a
-    zip file that is too large is refused before a part is sent. An account
-    has one open import: a start removes every earlier import of the
-    account that is still open. An active archive job for the account causes
-    the start to return 429 with Retry-After. When the server keeps the parts on its own
-    disk, a size that its free space cannot hold answers 507 storage_full.
-    Any server instance of the installation takes the next request of the
-    upload. An upload that nobody completes is removed after one day.
+    server refuses a large request body. This operation starts the upload and answers
+    its identifier and the size of each part. The client then sends every part with
+    sendWorkspaceImportPart and ends with completeWorkspaceImport. The stated size is
+    checked against the bound of one archive, up to 4 GiB without ZIP64, so a zip file
+    that is too large is refused before a part is sent. An account has one open import:
+    a start removes every earlier import of the account that is still open. An active
+    archive job for the account causes the start to return 429 with Retry-After. When
+    the server keeps the parts on its own disk, a size that its free space cannot hold
+    answers 507 storage_full. Any server instance of the installation takes the next
+    request of the upload. An upload that nobody completes is removed after one day.
   tags:
     - files
   parameters:

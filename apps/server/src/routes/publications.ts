@@ -9,9 +9,9 @@
  * Two secrets pass through this file and neither is ever stored here.
  *
  * - **The token.** `newPublishedSecret` draws it, the answer of the create
- *   carries it once, and the store receives its digest. Decision 0030 states
- *   that the server can never show it again, so no later answer of this file
- *   holds it and no log line names it.
+ *   carries it once, and the store receives its digest. The server can never
+ *   show it again, so no later answer of this file holds it and no log line
+ *   names it.
  * - **The password.** It reaches the hasher of the account path and the store
  *   receives the slow salted hash. It is never read back: the unlock of
  *   `published.ts` compares inside the storage package.

@@ -1,5 +1,5 @@
 /**
- * The one password policy of the product (record 0116).
+ * The one password policy of the product.
  *
  * NIST SP 800-63B revision 4 sets the rule for a password that is the only
  * factor: a minimum of 15 characters, a maximum that allows a passphrase, no

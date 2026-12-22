@@ -15,7 +15,7 @@ import { fixedRegionClasses } from './scroll-classes.ts';
  *
  * The title and the action row take the card fill, so the text that scrolls
  * under them is covered. They separate by that fill and not by a rule, as the
- * three parts of a dialog always do (decision 0063).
+ * three parts of a dialog always do.
  *
  * A reading panel has a 24 px inset and one 16 px gap between its title, body
  * and action row. The panel gap is the only space between the parts, so the
@@ -31,8 +31,8 @@ import { fixedRegionClasses } from './scroll-classes.ts';
  *
  * `screen` is no panel at all: the content fills the screen over a deeper
  * scrim, with no fill, edge or radius of its own. It is for content that a
- * person looks at rather than reads, such as a picture in the image viewer
- * (record 0145), and that content draws its own raised controls.
+ * person looks at rather than reads, such as a picture in the image viewer, and
+ * that content draws its own raised controls.
  *
  * `settings` is the modal of Settings (issue 517): a full-screen sheet on a
  * phone, and from the large width a panel of 940 by 620 px whose columns

@@ -1,8 +1,8 @@
 type: object
 description: >-
-  The controls of one account and their revision (record 0189). With no
-  setting of the operator, an account is active, has every feature, and has
-  no text, transfer or download limit.
+  The controls of one account and their revision. With no setting of the
+  operator, an account is active, has every feature, and has no text, transfer
+  or download limit.
 additionalProperties: false
 required:
   - revision
@@ -36,14 +36,13 @@ properties:
     readOnly: true
     description: >-
       The instant after which the daily run removes a locked account, or
-      null. Only a locked account has one (record 0201).
+      null. Only a locked account has one.
   limitBytes:
     allOf:
       - $ref: './ByteCount.yaml'
     readOnly: true
     description: >-
-      The most bytes that the workspaces of the account can use (record
-      0112).
+      The most bytes that the workspaces of the account can use.
   textLimitBytes:
     allOf:
       - $ref: './ByteLimit.yaml'
@@ -57,14 +56,14 @@ properties:
     readOnly: true
     description: >-
       The most bytes that the published pages of the account send in one
-      calendar month in UTC, or null for no limit (record 0193).
+      calendar month in UTC, or null for no limit.
   downloadLimitBytes:
     allOf:
       - $ref: './ByteLimit.yaml'
     readOnly: true
     description: >-
       The most bytes that the account downloads in one calendar month in UTC,
-      or null for no limit (record 0193).
+      or null for no limit.
   memberLimit:
     allOf:
       - $ref: './MemberLimit.yaml'

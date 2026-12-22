@@ -34,7 +34,7 @@ export function protocolsOf(
     }),
     // A locked account, and an account that needs consent, keep the
     // identity operations of the library and not the change of the profile
-    // or a new agent grant (records 0120, 0201).
+    // or a new agent grant.
     createAuthProtocol(
       config,
       access.auth.auth,

@@ -17,9 +17,9 @@
  * - Inline math is `\(...\)` or `$...$` on one line, or a run of two or
  *   more dollars that closes on a run of its own size and can span the lines
  *   of its paragraph, as remark-math reads it. One dollar
- *   opens by the rule of Pandoc (record 0171), so a price stays text: no
- *   space after the opening dollar, no space before the closing dollar, and
- *   no digit after it. `dollarMathEnd` of `@tidynotebook/markdown` is the scan.
+ *   opens by the rule of Pandoc, so a price stays text: no space after the
+ *   opening dollar, no space before the closing dollar, and no digit after it.
+ *   `dollarMathEnd` of `@tidynotebook/markdown` is the scan.
  *
  * The `\(...\)` parser is declared before `Escape`, because CommonMark reads
  * `\(` as an escaped parenthesis. Inside the delimiters a backslash escapes
@@ -141,9 +141,8 @@ const formulaEnds = new WeakMap<InlineContext, number>();
  * This is the rule of the dollar pair of remark-math, which reads it like a
  * code span: a run of dollars that no dollar stands before opens, the next
  * run of exactly as many dollars closes, and every other run and every
- * backslash inside is part of the formula (record 0001). So `$$a$$$b$` holds
- * no formula, `$$$x$$$` holds one, and `\\` before a closing run does not
- * escape it.
+ * backslash inside is part of the formula. So `$$a$$$b$` holds no formula,
+ * `$$$x$$$` holds one, and `\\` before a closing run does not escape it.
  *
  * A run that finds no closing run leaves its first dollar as text, and the
  * rest of the run tries again, as remark-math does: `$$$x$$` holds `$$x$$`.

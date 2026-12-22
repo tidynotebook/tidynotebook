@@ -1,5 +1,5 @@
 /**
- * One month of the calendar of the sidebar, as data (records 0099 and 0100).
+ * One month of the calendar of the sidebar, as data.
  *
  * The calendar shows the days of one month in weeks, moves between months, and
  * moves the selected day with the keys of a date grid. Every rule of that is
@@ -8,8 +8,8 @@
  * `features/daily-notes/calendar.tsx` draws what these functions decide.
  *
  * The day arithmetic belongs to `@tidynotebook/core`, because the name format of
- * a daily note writes the weekday of a date with the same count (record
- * 0101). This module adds what the grid needs on top of it.
+ * a daily note writes the weekday of a date with the same count. This module
+ * adds what the grid needs on top of it.
  */
 import {
   addDays,

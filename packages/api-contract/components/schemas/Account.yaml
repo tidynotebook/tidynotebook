@@ -54,26 +54,26 @@ properties:
     readOnly: true
     description: >-
       Whether the account must accept the current legal documents before the
-      application opens (record 0120).
+      application opens.
   controls:
     allOf:
       - $ref: './AccountControls.yaml'
     readOnly: true
     description: >-
-      The controls of the account (record 0189). A locked account opens one
-      screen, which names the way to unlock it (record 0201).
+      The controls of the account. A locked account opens one screen, which
+      names the way to unlock it.
   month:
     allOf:
       - $ref: './AccountMonth.yaml'
     readOnly: true
     description: >-
       The transfer of the current month and each limit that holds the
-      account now (record 0193).
+      account now.
   accountPortal:
     type: boolean
     readOnly: true
     description: >-
       Whether the installation names an account portal, which
-      openAccountPortal opens (record 0190).
+      openAccountPortal opens.
   hostedPlan:
     $ref: './HostedPlanLabel.yaml'

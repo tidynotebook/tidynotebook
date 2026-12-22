@@ -1,15 +1,13 @@
 /**
  * What the published origin serves, and where a reader address goes.
  *
- * Record 0118 gives a public installation a second origin for published
- * pages, so a block list that names a page of a stranger never blocks the
- * application. That origin serves the reader path of a link, its attachments
- * and its report page (record 0119), the stylesheet and font files that the
- * page names (record 0123), and the one script of a published page with the
- * diagram frame (records 0158 and 0174). It serves no other operation, no
- * cookie, and no application shell. The application origin answers a reader address with
- * a temporary redirect, because a browser keeps a permanent one forever and
- * an operator can move the published origin later.
+ * A public installation has a second origin for published pages, so a block list that
+ * names a page of a stranger never blocks the application. That origin serves the reader
+ * path of a link, its attachments and its report page, the stylesheet and font files
+ * that the page names, and the one script of a published page with the diagram frame. It
+ * serves no other operation, no cookie, and no application shell. The application origin
+ * answers a reader address with a temporary redirect, because a browser keeps a
+ * permanent one forever and an operator can move the published origin later.
  *
  * `request-gates.ts` runs these rules in one request hook. They are pure, so
  * a unit test states every case.
@@ -38,9 +36,9 @@ const pageFile = /^\/assets\/[A-Za-z0-9._-]+\.(?:css|woff2)$/;
  *
  * A stylesheet or a font under `/assets/` qualifies, because the page of a
  * link names those. The one script that qualifies is the script of a
- * published page (records 0158 and 0174), with the frame document that it
- * loads for a diagram. No other script of the
- * build does, so the origin of a stranger never serves the application.
+ * published page, with the frame document that it loads for a diagram. No other
+ * script of the build does, so the origin of a stranger never serves the
+ * application.
  */
 export function publishedOriginServesFile(path: string): boolean {
   if (path.includes('..')) return false;

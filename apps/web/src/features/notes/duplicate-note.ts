@@ -2,10 +2,10 @@
  * Duplicate: one note copied into a new note beside it.
  *
  * The note menu of the header copies the text of its open editor, and the
- * menu of a tree row copies the text that this device holds (record 0164).
- * Both make the copy here, through `createNote`, so a copy is a version when
- * it is made (record 0104) and takes the first free name `Plan copy`,
- * `Plan copy 2` and so on in the folder of the note.
+ * menu of a tree row copies the text that this device holds. Both make the copy
+ * here, through `createNote`, so a copy is a version when it is made and takes
+ * the first free name `Plan copy`, `Plan copy 2` and so on in the folder of the
+ * note.
  */
 import { generateUUID } from '@tidynotebook/core';
 import { createNote, type LocalStore } from '@tidynotebook/sync';

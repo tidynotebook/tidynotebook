@@ -1,17 +1,16 @@
 /**
- * The removal run of locked accounts (record 0201).
+ * The removal run of locked accounts.
  *
  * It removes each locked account whose removal time has passed, through the
- * removal of record 0111, and sends the mail of `messages.ts` 30 days and 7
+ * one removal of an account, and sends the mail of `messages.ts` 30 days and 7
  * days before. The rule of each step is `runRemovals` of `@tidynotebook/core`, and
- * the database reads the standing and the time again before it removes, so
- * an active account is never removed.
+ * the database reads the standing and the time again before it removes, so an
+ * active account is never removed.
  *
  * The job is daily, as the record names it. The hourly run of
- * `composition/maintenance.ts` asks it each hour under its advisory lock
- * (record 0121), and the job runs only when it claims the day in UTC, which
- * one process of the installation does once a day. A mail is claimed before it goes, so no mail
- * goes twice.
+ * `composition/maintenance.ts` asks it each hour under its advisory lock, and the job runs only
+ * when it claims the day in UTC, which one process of the installation does once a day. A mail
+ * is claimed before it goes, so no mail goes twice.
  */
 import {
   runRemovals,
@@ -28,7 +27,7 @@ export type AccountRemovalDependencies = {
   readonly mailer: Mailer;
   /** The canonical origin, which a mail names. */
   readonly origin: string;
-  /** Whether the installation names an account portal (record 0190). */
+  /** Whether the installation names an account portal. */
   readonly portal: boolean;
   /**
    * Claims the run of one day in UTC, as `YYYY-MM-DD`, and answers whether

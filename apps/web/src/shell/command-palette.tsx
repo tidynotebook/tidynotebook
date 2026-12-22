@@ -53,13 +53,12 @@ import {
  * weight, so the mark that follows the pointer never moves the rows. Every
  * action
  * carries the glyph it carries in the sidebar and in the menus, from
- * `./action-icons.tsx` (decision 0065). The folder path distinguishes notes
- * with the same name.
+ * `./action-icons.tsx`. The folder path distinguishes notes with the same name.
  *
  * An action with a second step, such as Insert from template, does not
  * close the palette: the one list turns into the choices of that action,
- * with the same search field and the same keys (record 0149). Backspace in
- * an empty field goes back to the actions, and Escape closes the palette.
+ * with the same search field and the same keys. Backspace in an empty field
+ * goes back to the actions, and Escape closes the palette.
  */
 import {
   Fragment,
@@ -107,7 +106,7 @@ import { track } from '../lib/product-analytics.ts';
 /**
  * The search of the device reads the plain text of each note through the
  * Markdown parser, which the first screen does not need, so it loads with
- * the first open of the palette (record 0177).
+ * the first open of the palette.
  */
 let deviceSearch: Promise<typeof import('./device-search.ts')> | null = null;
 function loadDeviceSearch(): Promise<typeof import('./device-search.ts')> {

@@ -1,5 +1,5 @@
 /**
- * Keeps the one character that a save wrote into a slot (record 0134).
+ * Keeps the one character that a save wrote into a slot.
  *
  * Two devices that replace one character before either sees the other each
  * insert a character, and the document keeps both. A slot is a range of text

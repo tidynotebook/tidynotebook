@@ -35,45 +35,43 @@ import { RequireCurrentWorkspace } from './workspaces.tsx';
 /**
  * The application shell: one frame for every signed in screen.
  *
- * The header is one row of 44 px and it is the context of the route
- * (decision 0064). Left: the drawer toggle below `md`, the sidebar toggle
- * from `md` up, then the breadcrumb of `lib/breadcrumb.ts`. Then the actions
- * of the route, through the one `HeaderSlot` of `./header-slot.tsx`, which
- * the screen below fills. Right: Search, which opens the command palette at
- * every width, and the account avatar. The wordmark is not here: it belongs
- * to the sign in and setup screens, and the workspace name is the identity a
- * person works under. Every distance in that row comes from the layout scale
- * of `packages/ui/src/theme.css`.
+ * The header is one row of 44 px and it is the context of the route. Left: the
+ * drawer toggle below `md`, the sidebar toggle from `md` up, then the
+ * breadcrumb of `lib/breadcrumb.ts`. Then the actions of the route, through the
+ * one `HeaderSlot` of `./header-slot.tsx`, which the screen below fills. Right:
+ * Search, which opens the command palette at every width, and the account
+ * avatar. The wordmark is not here: it belongs to the sign in and setup
+ * screens, and the workspace name is the identity a person works under. Every
+ * distance in that row comes from the layout scale of
+ * `packages/ui/src/theme.css`.
  *
  * The last part of the breadcrumb is a slot as well. A route that writes that
  * part itself claims `HeaderLeafSlot`, which is how the note route makes its
- * name the one editable name of the screen (decision 0069). A phone carries
- * five controls where it carried seven, and the gap is one step below the
- * medium width, which is what leaves the name its room.
+ * name the one editable name of the screen. A phone carries five controls where
+ * it carried seven, and the gap is one step below the medium width, which is
+ * what leaves the name its room.
  *
  * The sidebar is a column of rows: the workspace switcher, one row of icon
  * actions for the tree (New note, New folder, Sort notes, and Expand or
- * Collapse all folders), the tree and the footer (decision 0093). Search is
- * not one of them: the header carries it at every width and `Cmd or Ctrl + P`
- * opens it from the keyboard, so the row it held is space the tree has now
- * (decision 0069). No row of it is a filled button, because the one
- * action of a screen lives in the screen (decision 0062). Its width and its
- * collapse state belong to the person and live in browser settings, where
- * `./frame-size.ts` reads the width and `./drawer.ts` turns one state into
- * classes. Every route below owns exactly one `main` landmark.
+ * Collapse all folders), the tree and the footer. Search is not one of them:
+ * the header carries it at every width and `Cmd or Ctrl + P` opens it from the
+ * keyboard, so the row it held is space the tree has now. No row of it is a
+ * filled button, because the one action of a screen lives in the screen. Its
+ * width and its collapse state belong to the person and live in browser
+ * settings, where `./frame-size.ts` reads the width and `./drawer.ts` turns one
+ * state into classes. Every route below owns exactly one `main` landmark.
  *
  * The tree marks two things at once: the note the screen shows, and the
  * folder that a create action uses as its parent. `lib/tree-row.ts` holds
  * which mark each one takes, and `lib/folder-selection.ts` holds which folder
  * is the parent. Both marks are fills and neither is an edge. The tree itself
  * is `./tree.tsx`: one list of rows with the tree role, a selection of many
- * rows, one menu for a row and a rename in place (record 0164).
+ * rows, one menu for a row and a rename in place.
  *
  * The workspace is an explicit container that the person chooses. The
  * switcher is the first row of the sidebar, so it reads as the container of
  * everything below it, and the workspace stays in the address so a note keeps
- * a stable link. `./workspaces.tsx` owns it and record 0049 states why it is
- * there.
+ * a stable link. `./workspaces.tsx` owns it.
  */
 export function Shell(): ReactNode {
   const params = useParams();
@@ -84,7 +82,7 @@ export function Shell(): ReactNode {
   // the Outlet below the frame and writes into these scopes; the frame reads
   // them to build the command palette and to time the persistence prompt.
   // HeaderSlotProvider wraps both the header and the routes under it, so the
-  // actions a route places reach the one slot of the frame (record 0064).
+  // actions a route places reach the one slot of the frame.
   return (
     <RequireCurrentWorkspace workspaceId={workspaceId}>
       <FilesProvider workspaceId={workspaceId}>
@@ -160,7 +158,7 @@ function ShellFrame({
             <ApplicationNotices frame={frame} sync={sync} />
             {/*
               Every page header of the frame draws the one back control, to
-              the page above it (record 0138).
+              the page above it.
             */}
             <PageBackProvider value={<BackLink />}>
               <FrameSideTarget.Provider value={side.context}>

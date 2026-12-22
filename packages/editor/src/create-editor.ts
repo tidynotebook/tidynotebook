@@ -66,9 +66,9 @@ export type CreateEditorOptions = {
   /** Read-only rendering, for a preview that must not be edited. */
   readonly readOnly?: boolean | undefined;
   /**
-   * Asks the browser to check the spelling of the prose (record 0103). Off
-   * when absent, so History and a diff show no marks. Later changes use
-   * `setEditorSpellCheck` without rebuild.
+   * Asks the browser to check the spelling of the prose. Off when absent, so
+   * History and a diff show no marks. Later changes use `setEditorSpellCheck`
+   * without rebuild.
    */
   readonly spellCheck?: boolean | undefined;
   /** Starting palette. Later changes use `setEditorTheme` without rebuild. */
@@ -83,7 +83,7 @@ export type CreateEditorOptions = {
    */
   readonly rich?: RichWidgetResolvers | undefined;
   /**
-   * The live document of the open note, bound to this view (record 0082).
+   * The live document of the open note, bound to this view.
    *
    * A bound editor holds no document of its own: the text of the view and the
    * text of the note are one value, and Yjs holds the local undo. A plain
@@ -97,30 +97,29 @@ export type CreateEditorOptions = {
    * A remote change and a repair reach a bound editor as a transaction of the
    * binding. They are not input of this device, so they never schedule a save
    * and never enter local undo. The screen reads the new text through the
-   * reader it receives, when it needs it (record 0175).
+   * reader it receives, when it needs it.
    */
   readonly onRemoteChange?: ((readText: () => string) => void) | undefined;
   /**
    * Hears a toggle of a task box, after the change of the toggle.
    *
    * A toggle is a whole action, so the screen saves it at once rather than
-   * after a pause, and another device reads it in time (record 0134).
+   * after a pause, and another device reads it in time.
    */
   readonly onTaskToggle?: (() => void) | undefined;
   /**
    * Hears where the caret stands for the formatting row: in a table or not.
    *
    * It runs once when the editor starts and again each time the answer
-   * changes, so the row can show the tools that apply (record 0095).
+   * changes, so the row can show the tools that apply.
    */
   readonly onFormatContext?: ((context: FormatContext) => void) | undefined;
   /** Supplies the selected text on demand, or null when the selection clears. */
   readonly onSelectedTextChange?:
     ((read: (() => string) | null) => void) | undefined;
   /**
-   * Opens the menu of a row or a column of a table, for its handle (record
-   * 0097). The application renders the menu, and runs its actions with
-   * `runTableAction`.
+   * Opens the menu of a row or a column of a table, for its handle. The
+   * application renders the menu, and runs its actions with `runTableAction`.
    */
   readonly onTableMenu?: TableMenuOpener | undefined;
   /**
@@ -167,9 +166,9 @@ const spellCheckCompartment = new Compartment();
  * completion, paste) is added next to this call, never inside it.
  *
  * The language reads only a note within the limits of the one grammar
- * (`./grammar-gate.ts`, record 0182). `within` is the answer for the first
- * document, and every later layer reads the syntax tree, so a note over a
- * limit shows as plain text.
+ * (`./grammar-gate.ts`). `within` is the answer for the first document, and
+ * every later layer reads the syntax tree, so a note over a limit shows as
+ * plain text.
  */
 export function livePreviewExtensions(
   resolvers: RichWidgetResolvers,
@@ -197,9 +196,9 @@ export const emptyNoteHint = 'Start writing. Markdown works here.';
  * `onChange` receives a reader of the full text after every document change;
  * all other updates (selection, viewport, decorations, theme) stay silent. The
  * reader copies the text only when it is called, so a key on a long note costs
- * no copy of the note (record 0175). The caller
- * destroys the view when the working copy closes and never writes the text
- * back into the document, so undo and composition stay intact.
+ * no copy of the note. The caller destroys the view when the working copy
+ * closes and never writes the text back into the document, so undo and
+ * composition stay intact.
  */
 export function createEditor(
   parent: HTMLElement,

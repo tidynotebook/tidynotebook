@@ -1,5 +1,5 @@
 /**
- * What a key does in the tree (record 0164).
+ * What a key does in the tree.
  *
  * The keys follow the tree pattern of WAI-ARIA and the file tree of a
  * desktop: the arrows, Home and End move the focus, Right and Left open and

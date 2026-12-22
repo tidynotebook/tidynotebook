@@ -138,15 +138,15 @@ export type Problem = {
   readonly issues?: readonly ValidationIssue[];
   /** Files that a content failure refers to. Identifiers only. */
   readonly fileIds?: readonly string[];
-  /** The parts that open registration lacks (record 0114). */
+  /** The parts that open registration lacks. */
   readonly missing?: readonly string[];
-  /** The blanks of a template that a legal text still holds (record 0148). */
+  /** The blanks of a template that a legal text still holds. */
   readonly blanks?: readonly string[];
-  /** The kind of a failed test message (record 0148). */
+  /** The kind of a failed test message. */
   readonly reason?: string;
-  /** The limit of the grammar that a refused note is over (record 0182). */
+  /** The limit of the grammar that a refused note is over. */
   readonly noteRefusal?: NoteRefusal;
-  /** The limit of the month that refused the request (record 0193). */
+  /** The limit of the month that refused the request. */
   readonly limit?: UsageLimit;
   readonly freePlaces?: number;
 };
@@ -446,7 +446,7 @@ export class ArchiveRefusedError extends Error {
 export type ArchiveJobRefusal = 'archive_job_running' | 'archive_jobs_busy';
 
 /**
- * An import or an export that waits for another one (record 0170).
+ * An import or an export that waits for another one.
  *
  * The account runs its limit of archive jobs, which answers 429, or the
  * installation runs its limit, which answers 503. Both answers carry
@@ -471,7 +471,7 @@ export class ArchiveJobLeaseLostError extends Error {
   }
 }
 
-/** A file that the storage volume has no room for now (record 0170). */
+/** A file that the storage volume has no room for now. */
 export class StorageFullError extends Error {
   constructor(detail: string) {
     super(detail);
@@ -480,8 +480,8 @@ export class StorageFullError extends Error {
 }
 
 /**
- * An import that a failure of the service stopped after its first commit
- * (record 0170). The detail states how many files came in.
+ * An import that a failure of the service stopped after its first commit. The
+ * detail states how many files came in.
  */
 export class ImportIncompleteError extends Error {
   readonly code: 'import_incomplete' | 'storage_unavailable';
@@ -548,8 +548,8 @@ export class ImportNoteRefusedError extends Error {
  * A workspace that one export archive cannot hold (issue 243).
  *
  * The export plans the archive from the live heads before its first byte, and
- * only then streams it (record 0170), so this refusal is an answer of its own
- * and never a download that stops in the middle.
+ * only then streams it, so this refusal is an answer of its own and never a
+ * download that stops in the middle.
  */
 export class ExportTooLargeError extends Error {
   constructor(detail: string) {
@@ -662,20 +662,19 @@ const domainStatus: Readonly<
   },
   // One refusal for a forged, an expired, a reused and a weak proof.
   proof_invalid: { status: 403, code: 'proof_invalid' },
-  // One refusal for an absent, a used, a forged and an unchecked token
-  // (record 0261).
+  // One refusal for an absent, a used, a forged and an unchecked token.
   human_check_failed: { status: 403, code: 'human_check_failed' },
   // The daily budget of sign-up messages is used. It is the same for every
   // address, so the answer states nothing about one.
   sign_ups_paused: { status: 429, code: 'sign_ups_paused' },
   // The versions that the person saw are not the current ones, or the
-  // sign-up gave no consent (record 0120).
+  // sign-up gave no consent.
   consent_required: { status: 409, code: 'consent_required' },
-  // The account keeps as many imported themes as it may (record 0143).
+  // The account keeps as many imported themes as it may.
   api_key_limit: { status: 409, code: 'api_key_limit' },
   theme_limit: { status: 409, code: 'theme_limit' },
   // A group that the environment sets, and a part that open registration
-  // needs, do not change in the application (record 0148).
+  // needs, do not change in the application.
   setting_locked: { status: 409, code: 'setting_locked' },
   setting_required: { status: 409, code: 'setting_required' },
   legal_document_unfinished: {
@@ -683,9 +682,9 @@ const domainStatus: Readonly<
     code: 'legal_document_unfinished',
   },
   mail_password_required: { status: 400, code: 'mail_password_required' },
-  // A locked account keeps a fixed list of operations (record 0201).
+  // A locked account keeps a fixed list of operations.
   account_locked: { status: 423, code: 'account_locked' },
-  // A write of the controls named an old revision (record 0189).
+  // A write of the controls named an old revision.
   controls_changed: { status: 409, code: 'controls_changed' },
   hosted_plan_writer_fenced: { status: 409, code: 'hosted_plan_writer_fenced' },
   scheduled_removal_disabled: {
@@ -730,7 +729,7 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
   too_many_files:
     'The change rewrites more files than one request may hold. Move fewer files at a time.',
   // The web names the same causes in the same words when it keeps a refused
-  // save (`apps/web/src/lib/parked-saves.ts`, record 0182).
+  // save (`apps/web/src/lib/parked-saves.ts`).
   note_too_large:
     'This note is too large. Move some of its text to another note.',
   note_too_deep:
@@ -788,9 +787,9 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
 };
 
 /**
- * The refusal of the open policy, with the parts that the installation lacks
- * (record 0114). The answer names each missing part, so the administrator
- * knows what to configure.
+ * The refusal of the open policy, with the parts that the installation lacks.
+ * The answer names each missing part, so the administrator knows what to
+ * configure.
  */
 export class OpenRegistrationUnavailableError extends Error {
   readonly missing: readonly string[];
@@ -803,8 +802,8 @@ export class OpenRegistrationUnavailableError extends Error {
 }
 
 /**
- * A legal text that still holds a blank of the template (record 0148). The
- * answer names each blank, so the page can show the fields that are left.
+ * A legal text that still holds a blank of the template. The answer names each
+ * blank, so the page can show the fields that are left.
  */
 export class LegalDocumentUnfinishedError extends Error {
   readonly blanks: readonly string[];
@@ -817,9 +816,8 @@ export class LegalDocumentUnfinishedError extends Error {
 }
 
 /**
- * A test message that did not go (record 0148). The answer names the kind of
- * the failure and never the answer of the mail server, which can name a host
- * or an address.
+ * A test message that did not go. The answer names the kind of the failure and
+ * never the answer of the mail server, which can name a host or an address.
  */
 export class MailFailedError extends Error {
   readonly reason: string;
@@ -836,10 +834,10 @@ export class MailFailedError extends Error {
  *
  * A link that never existed, a revoked link, an expired link, a wrong
  * password, a note outside the scope and a picture that no note in scope
- * names all raise this one failure, as decision 0030 requires. The
- * constructor takes nothing, so no caller can put a word in the answer that
- * tells the causes apart, and `PublishedRefusal` in the contract fixes every
- * member of the body, so the boundary refuses an answer that carries one.
+ * names all raise this one failure. The constructor takes nothing, so no caller
+ * can put a word in the answer that tells the causes apart, and
+ * `PublishedRefusal` in the contract fixes every member of the body, so the
+ * boundary refuses an answer that carries one.
  */
 export class PublishedLinkUnavailableError extends Error {
   constructor() {
@@ -850,7 +848,7 @@ export class PublishedLinkUnavailableError extends Error {
 
 /**
  * The account of the session is locked, and the operation is not one that a
- * locked account keeps (record 0201). The list of `packages/core` decides.
+ * locked account keeps. The list of `packages/core` decides.
  */
 export class AccountLockedError extends Error {
   constructor() {
@@ -863,9 +861,9 @@ export class AccountLockedError extends Error {
 
 /**
  * The account of the session has not accepted the current legal documents,
- * and the operation is not one that it keeps until it does (record 0120).
- * The list of `packages/core` decides. A refused consent of a sign-up is the
- * domain code at 409, and this is the session refusal at 403.
+ * and the operation is not one that it keeps until it does. The list of
+ * `packages/core` decides. A refused consent of a sign-up is the domain code at
+ * 409, and this is the session refusal at 403.
  */
 export class ConsentRequiredError extends Error {
   constructor() {
@@ -887,12 +885,12 @@ const usageDetails: Readonly<Record<UsageLimit, string>> = {
 };
 
 /**
- * A request past a limit of the month (record 0193). An export, an
- * attachment or a sync snapshot past the download limit, and an attachment
- * past the object read cap, answer `download_limit` with 429. An upload or
- * an import past the object write cap answers `storage_busy` with 503. The
- * problem and the `notesapp-limit` header name the limit, so a client names
- * the cause, and `retry-after` names the start of the next month in UTC.
+ * A request past a limit of the month. An export, an attachment or a sync
+ * snapshot past the download limit, and an attachment past the object read cap,
+ * answer `download_limit` with 429. An upload or an import past the object
+ * write cap answers `storage_busy` with 503. The problem and the
+ * `notesapp-limit` header name the limit, so a client names the cause, and
+ * `retry-after` names the start of the next month in UTC.
  */
 export class UsageRefusedError extends Error {
   readonly refusal: UsageRefusal;
@@ -905,9 +903,8 @@ export class UsageRefusedError extends Error {
 }
 
 /**
- * The installation names no operator token, so the operator API is off
- * (record 0190). The answer is the not-found answer of the operation, with
- * its own code.
+ * The installation names no operator token, so the operator API is off. The
+ * answer is the not-found answer of the operation, with its own code.
  */
 export class OperatorOffError extends Error {
   constructor() {
@@ -931,7 +928,7 @@ export class SetupCodeInvalidError extends Error {
 
 /**
  * A caller that failed a credential too often in one window of the attempt
- * counter (record 0121). The answer is the one of the attempt limit.
+ * counter. The answer is the one of the attempt limit.
  */
 export class AttemptsExceededError extends Error {
   readonly statusCode = 429;
@@ -1126,7 +1123,7 @@ export function classifyError(error: unknown): {
       issues: [],
     };
   // The database refused a write to a workspace whose owner is locked, for
-  // example the write of a member (records 0189 and 0201).
+  // example the write of a member.
   const refusal = writeRefusalCode(error);
   const planRefusal =
     error instanceof AccountPlanError

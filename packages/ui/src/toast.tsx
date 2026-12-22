@@ -6,9 +6,9 @@
  * notice belongs to the screen it sits on, and a toast stands over every
  * screen at the foot of the window until the person answers it or it goes.
  *
- * It is a raised surface: the card fill, the subtle edge and the overlay step
- * (decisions 0052 and 0063). It arrives with the named raise of the motion
- * scale (decision 0054), so it fades in and nothing moves under the pointer.
+ * It is a raised surface: the card fill, the subtle edge and the overlay step.
+ * It arrives with the named raise of the motion scale, so it fades in and
+ * nothing moves under the pointer.
  *
  * The region is polite and it is not a dialog, so it never takes focus. A
  * person who is typing keeps typing, and the action is reachable by the

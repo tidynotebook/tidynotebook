@@ -1,13 +1,13 @@
 /**
- * Which parked saves a later save of the same notes supersedes (record 0183).
+ * Which parked saves a later save of the same notes supersedes.
  *
  * A parked save is a queue entry that the server refused for good. A save
- * carries the work of the device since the state the server has (record
- * 0085), so a later save of the same note carries the work of the parked save
- * as well, unless the document of the note changed under it. When the later
- * save observed every insertion and deletion of the parked save, the parked
- * save holds nothing that the later one does not, and the person needs no
- * row in Needs attention for it.
+ * carries the work of the device since the state the server has, so a later
+ * save of the same note carries the work of the parked save as well, unless the
+ * document of the note changed under it. When the later save observed every
+ * insertion and deletion of the parked save, the parked save holds nothing that
+ * the later one does not, and the person needs no row in Needs attention for
+ * it.
  *
  * The rule is pure. The caller supplies the coverage of two observed states,
  * because only the document package reads them, and applies the answer in

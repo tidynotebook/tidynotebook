@@ -76,8 +76,8 @@ export function createInstance(
     // It records no client address. It used to read a `remoteAddress` member
     // that a request does not carry, so the field was always empty and the
     // record claimed something it never held. `./request-log.ts` is the one
-    // request log of this server (record 0020) and it records no address
-    // either, so nothing here decides a privacy question by accident.
+    // request log of this server and it records no address either, so nothing
+    // here decides a privacy question by accident.
     logger:
       config.logLevel === 'silent'
         ? false
@@ -102,7 +102,7 @@ export function createInstance(
     // and the default of every deployment: the client address is then the peer
     // address of the socket and a forwarded header changes nothing. The list
     // makes `request.ip` the one answer to "who is the caller", and the
-    // attempt limit keys on it. See decision 0043.
+    // attempt limit keys on it.
     trustProxy:
       config.trustedProxies.length === 0 ? false : [...config.trustedProxies],
     bodyLimit: config.limits.bodyBytes,
@@ -112,7 +112,7 @@ export function createInstance(
     // address gets. That answer was the framework's own 414 notice: it names
     // an engine code, it repeats the whole address, and it passes neither the
     // problem handler nor the one document of the reader path. A long token of
-    // a published link now reads exactly like an unknown one (decision 0047).
+    // a published link now reads exactly like an unknown one.
     routerOptions: { maxParamLength: config.limits.headerBytes },
     requestTimeout: config.limits.requestTimeoutMs,
     // Fastify's own header limit is a server option, so it is applied here

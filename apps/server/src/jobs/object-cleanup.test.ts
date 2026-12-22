@@ -1,4 +1,3 @@
-/** Checks the daily cleanup of the object store (record 0192). */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -506,10 +505,10 @@ await test(
 );
 
 await test('the cleanup removes the files that a stopped request left behind', async () => {
-  // Review of record 0192. The file store writes a file of tmp/ before it
-  // moves it into place, a request inspects an upload there, and the file
-  // store staged an upload there before the record. A process that stopped
-  // in the middle left such a file for ever.
+  // The file store writes a file of tmp/ before it moves it into place, a
+  // request inspects an upload there, and the file store staged an upload there
+  // in an earlier release. A process that stopped in the middle left such a
+  // file for ever.
   const scratch = await mkdtemp(join(tmpdir(), 'tidynotebook-scratch-'));
   try {
     const now = new Date();

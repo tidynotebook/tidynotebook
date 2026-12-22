@@ -26,12 +26,12 @@ import {
  * The history of one note: a timeline of versions, with one way back.
  *
  * The versions group by day, and every row says when the version was saved
- * and how many lines it added and removed (record 0166). A row shows the
- * seconds when another row of its day falls in the same minute, so two rows
- * never read the same. Restore is available for older versions. On a phone,
- * open the row to reach it. Opening a row shows two views of the version: the
- * lines that changed between it and the current text, and a preview of the
- * version as the note surface draws it.
+ * and how many lines it added and removed. A row shows the seconds when another
+ * row of its day falls in the same minute, so two rows never read the same.
+ * Restore is available for older versions. On a phone, open the row to reach
+ * it. Opening a row shows two views of the version: the lines that changed
+ * between it and the current text, and a preview of the version as the note
+ * surface draws it.
  *
  * Opening the history never changes the text on this device. Restore writes
  * one new version on top of the newest one and records where it came from;
@@ -111,7 +111,7 @@ const historyPageSize = 50;
  */
 const VersionPreview = lazy(() => import('./version-preview.tsx'));
 
-/** The two views of one opened version (record 0166). */
+/** The two views of one opened version. */
 type RevisionView = 'changes' | 'preview';
 
 /** The words of each view, as its tab reads. */
@@ -257,7 +257,7 @@ function HistoryDetail({
 
   /** Reads the head of the file as the server holds it now. */
   const readHead = useCallback(async (): Promise<FileHead> => {
-    // History shows the text of the head and no document (record 0168).
+    // History shows the text of the head and no document.
     const result = await getFile({
       path: { workspaceId, fileId },
       query: { content: 'text' },
@@ -469,8 +469,8 @@ function HistoryDetail({
           url: loaded.url,
         });
       } catch {
-        // A read that failed is not a version without a picture. Decision
-        // 0038 refuses the shape where the two read the same.
+        // A read that failed is not a version without a picture. The two must
+        // not read the same.
         if (generation === generationRef.current)
           setPreview({ status: 'failed', revisionId: item.revisionId });
       }

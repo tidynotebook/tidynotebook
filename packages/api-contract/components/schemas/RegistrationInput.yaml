@@ -25,5 +25,4 @@ properties:
       - $ref: './ConsentInput.yaml'
     description: >-
       The versions of the terms and of the privacy notice that the person
-      accepted. It is required when the installation names both documents
-      (record 0120).
+      accepted. It is required when the installation names both documents.

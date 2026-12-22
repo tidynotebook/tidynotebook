@@ -1,5 +1,5 @@
 /**
- * What a move to Trash of rows of the tree moves (record 0164).
+ * What a move to Trash of rows of the tree moves.
  *
  * A note row moves its note, and a folder row moves every note under it. A
  * selection can hold both, and a note inside a selected folder is one note,

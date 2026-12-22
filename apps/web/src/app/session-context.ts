@@ -13,8 +13,7 @@ export type SessionValue = {
   readonly refresh: (accountId?: string) => void;
   /**
    * Reads the account again with no loading screen, so a lock or an unlock
-   * changes the screen in place, and a gone session goes to sign-in (record
-   * 0201).
+   * changes the screen in place, and a gone session goes to sign-in.
    */
   readonly recheck: () => void;
   readonly signOut: () => void;

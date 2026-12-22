@@ -267,7 +267,7 @@ await test('a protocol operation outside the adapter path list stops startup', (
  *
  * A document reaches a person, so its size, the policy that decides what it
  * may load, and the caches that may keep it are all checked at the boundary
- * rather than in one handler. Decision 0031 asks for a private cache directive
+ * rather than in one handler. A published page needs a private cache directive
  * and no shared cache.
  */
 const document = {

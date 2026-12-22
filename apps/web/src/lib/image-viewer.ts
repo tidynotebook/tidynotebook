@@ -1,5 +1,5 @@
 /**
- * What the image viewer of a note shows and does (record 0145).
+ * What the image viewer of a note shows and does.
  *
  * A click on a picture of the note opens it in one dialog. The dialog fits the
  * picture to the screen, zooms it in fixed steps, and offers the actions that

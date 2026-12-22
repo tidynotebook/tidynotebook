@@ -5,8 +5,8 @@ import { join, relative } from 'node:path';
 import test from 'node:test';
 import { readJson, root, workspaces } from '../workspace.mjs';
 
-// Record 0188: the repository is under AGPL-3.0-only. `LICENSE` holds the
-// text, and every manifest and contract states the same license.
+// The repository is under AGPL-3.0-only. `LICENSE` holds the text, and every
+// manifest and contract states the same license.
 
 /** The SPDX identifier of the license of this repository. */
 const license = 'AGPL-3.0-only';

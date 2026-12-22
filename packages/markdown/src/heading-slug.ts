@@ -2,9 +2,9 @@
  * The fragment of a heading.
  *
  * `renderMarkdown` gives each heading an identifier from this slug, and a link
- * that names a heading, such as the fragment of a converted wiki link
- * (record 0172), writes the same slug. It lives apart from the renderer, so a
- * module that needs the slug loads no part of the HTML pipeline.
+ * that names a heading, such as the fragment of a converted wiki link, writes
+ * the same slug. It lives apart from the renderer, so a module that needs the
+ * slug loads no part of the HTML pipeline.
  */
 
 /** One safe fragment identifier derived from heading text. */

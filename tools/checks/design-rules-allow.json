@@ -4,22 +4,22 @@
     {
       "file": "apps/web/src/diagram/frame-main.ts",
       "rule": "inner-html",
-      "reason": "The sandboxed diagram frame writes the SVG that the isolated Mermaid renderer produced. The frame runs on a sandboxed origin, so the markup never reaches the application origin. Decision record 0013."
+      "reason": "The sandboxed diagram frame writes the SVG that the isolated Mermaid renderer produced. The frame runs on a sandboxed origin, so the markup never reaches the application origin."
     },
     {
       "file": "apps/web/src/diagram/frame-document.ts",
       "rule": "inline-style",
-      "reason": "The build writes the one built stylesheet of the application into the sandboxed diagram frame, because the frame has an opaque origin and cannot load a file of the origin. The element holds the output of apps/web/src/tailwind.css and no style of its own. Records 0061 and 0158."
+      "reason": "The build writes the one built stylesheet of the application into the sandboxed diagram frame, because the frame has an opaque origin and cannot load a file of the origin. The element holds the output of apps/web/src/tailwind.css and no style of its own."
     },
     {
       "file": "packages/ui/src/control-classes.ts",
       "rule": "stateful-edge",
-      "reason": "The checkbox box and switch track recipes are two of the five controls that decision 0063 reserves the component edge for. A person reads the state of a checkbox from its shape alone, so its edge must meet the 3 to 1 non text minimum that theme.test.ts holds `border` to."
+      "reason": "The checkbox box and switch track recipes are two of the five controls that the component edge is reserved for. A person reads the state of a checkbox from its shape alone, so its edge must meet the 3 to 1 non text minimum that theme.test.ts holds `border` to."
     },
     {
       "file": "apps/web/src/lib/tree-row.ts",
       "rule": "stateful-edge",
-      "reason": "The drop target of the folder tree is named by decision 0063. While a row is dragged over a folder, the edge is the whole message, so it must meet the 3 to 1 non text minimum."
+      "reason": "The drop target of the folder tree is one of the five controls that the component edge is reserved for. While a row is dragged over a folder, the edge is the whole message, so it must meet the 3 to 1 non text minimum."
     },
     {
       "file": "packages/editor/src/widgets.ts",

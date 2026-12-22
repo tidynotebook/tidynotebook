@@ -73,7 +73,7 @@ export function authProblemCode(
   libraryCode: string | null = null,
 ): ProblemCode {
   // The one refusal of the library whose cause the person can act on: the new
-  // password is in a list of leaked passwords (record 0116).
+  // password is in a list of leaked passwords.
   if (libraryCode === breachedPasswordCode) return 'password_breached';
   // Two refusals of a sign-in that come after the password matched, so the
   // person who reads them already holds the password. Each one names what the

@@ -1,6 +1,6 @@
 /**
- * The browser error reporter (record 0264), which loads after the first
- * paint only when the server says that the reports are on.
+ * The browser error reporter, which loads after the first paint only when the
+ * server says that the reports are on.
  *
  * It uses the Sentry browser client with an explicit list of integrations:
  * the global error handlers, the causes of an error, the drop of a repeat,

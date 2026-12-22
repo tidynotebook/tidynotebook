@@ -2,11 +2,10 @@
  * Attachment persistence and cleanup.
  *
  * The metadata of each attachment lives in PostgreSQL, and its bytes live in
- * the object store of the installation (record 0192), partitioned by
- * workspace and addressed by their verified SHA-256 digest. Deduplication
- * stays strictly inside one workspace. An upload stages its checked bytes
- * under a key of its own, and a finalize on any server instance promotes
- * them to the key of the digest.
+ * the object store of the installation, partitioned by workspace and addressed
+ * by their verified SHA-256 digest. Deduplication stays strictly inside one
+ * workspace. An upload stages its checked bytes under a key of its own, and a
+ * finalize on any server instance promotes them to the key of the digest.
  */
 import { attachmentReclaim } from './attachments/reclaim.ts';
 import { attachmentRevisions } from './attachments/revisions.ts';

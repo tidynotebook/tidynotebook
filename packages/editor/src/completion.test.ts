@@ -76,7 +76,7 @@ await test('the display name drops the folder and the suffix', () => {
 
 await test('a link holds a name that a link would end', () => {
   // A `#` ended the destination at a fragment, and a bracket ended the label,
-  // so the link reached no note (record 0172).
+  // so the link reached no note.
   assert.equal(
     noteLinkText(source, 'projects/C# [draft] (v2).md'),
     '[C# \\[draft\\] (v2)](C%23%20[draft]%20%28v2%29.md)',
@@ -186,8 +186,8 @@ await test('headless wiki link fixtures keep code text after the first parse bud
 });
 
 await test('a typed last bracket turns a wiki link into a standard link', () => {
-  // Record 0172. The note is there, so the wiki form becomes the link that
-  // the list writes, and the typed text is replaced in one change.
+  // The note is there, so the wiki form becomes the link that the list writes,
+  // and the typed text is replaced in one change.
   const typed = noteState('See [[beta plan]‸ now');
   assert.deepEqual(typedWikiLink(typed.state, typed.at), {
     from: 4,
@@ -228,8 +228,8 @@ await test('a paste of wiki links links the notes that are there', () => {
 });
 
 await test('a note name with a colon gives a link and never an address', () => {
-  // Review of record 0172: `Meeting: Q3` gave a blocked link, and a note
-  // named `https:evil.com` gave a link to another site.
+  // `Meeting: Q3` gave a blocked link, and a note named `https:evil.com` gave a
+  // link to another site.
   const colon: NoteLinkSource = {
     currentPath: 'a.md',
     notes: [

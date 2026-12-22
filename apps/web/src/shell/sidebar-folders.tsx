@@ -32,7 +32,7 @@ const NoteTree = lazy(async () => ({
  * It is a link and not a button, because the workspace screen is the list of
  * all notes and this row names it. It also becomes the parent of the next
  * create action and takes a drop, and the selection follows the note that
- * opens (record 0034).
+ * opens.
  */
 function AllNotesRow({
   frame: { workspaceId, readOnly, folders, sidebar, newNote, newFolder },

@@ -1,5 +1,5 @@
 /**
- * The rule of one drag of a handle (records 0098 and 0106).
+ * The rule of one drag of a handle.
  *
  * The handles of a table (`table-controls.ts`) and the grip of a list item
  * (`list-controls.ts`) both drag through this module. {@link followPointer}

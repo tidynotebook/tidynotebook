@@ -11,9 +11,9 @@ import {
  * The read that puts one note on the screen, and the states that are not one.
  *
  * Unknown, purged, deleted and unavailable each read as themselves, so an
- * empty note is never the answer to a failed read (decision 0038). The local
- * store answers first, and the generated `getFile` operation answers for a
- * note this device has not received yet.
+ * empty note is never the answer to a failed read. The local store answers
+ * first, and the generated `getFile` operation answers for a note this device
+ * has not received yet.
  *
  * A note that this device holds opens in the commit that leaves the last one.
  * The router makes each navigation a transition, and the loader suspends on
@@ -22,10 +22,10 @@ import {
  * then change together, and no placeholder shows between two notes.
  *
  * The screen follows the store. A restore brings a deleted note back, and a
- * version of another device replaces the note an idle editor holds (record
- * 0073). Both make the loader read the note again and mount the editor on what
- * the store now holds. An editor with a working copy of its own is never
- * remounted, so no text of this device can be lost to a read.
+ * version of another device replaces the note an idle editor holds. Both make
+ * the loader read the note again and mount the editor on what the store now
+ * holds. An editor with a working copy of its own is never remounted, so no
+ * text of this device can be lost to a read.
  */
 import {
   use,
@@ -120,7 +120,7 @@ function bytesOfBase64(value: string): Uint8Array {
 /**
  * The document that a server read opens. A document of this device wins, and
  * its generation goes with it, so the editor names the one that it opened from
- * in each write (record 0181).
+ * in each write.
  */
 function openedDocument(
   kept: LocalCachedNote | null,
@@ -227,7 +227,7 @@ export function NoteEditorLoader({
   // A restore brings a deleted note back, and a new generation of a document
   // cannot join the open editor. The loader then reads the note once more,
   // so the screen follows the store without a page reload. A version of
-  // another device joins the open editor instead (record 0179).
+  // another device joins the open editor instead.
   const [reloadToken, setReloadToken] = useState(0);
   // A refresh keeps a ready editor on screen. Recovery from deletion shows
   // loading while its content is read, so an old deletion notice cannot
@@ -239,7 +239,7 @@ export function NoteEditorLoader({
   }, []);
   // A new generation of the document of the open note cannot join its
   // editor, so the screen reads the note again and mounts one new editor
-  // for it. Every other move of the head joins the one editor (record 0179).
+  // for it. Every other move of the head joins the one editor.
   const [generation, setGeneration] = useState(0);
   const reopen = useCallback((): void => {
     setGeneration((count) => count + 1);
@@ -333,7 +333,7 @@ export function NoteEditorLoader({
         }
       }
       // The editor starts from the document of the server, so it reads the
-      // text and the document together (records 0084, 0168).
+      // text and the document together.
       const result = await getFile({
         path: { workspaceId, fileId },
         query: { content: 'full' },
@@ -418,10 +418,10 @@ export function NoteEditorLoader({
       // The document of the note comes from this device when it holds one,
       // and from the read otherwise. A device that started a document of its
       // own here would hold characters that the server never saw, and joining
-      // the two would show the note twice (records 0081, 0084).
-      // The kept read gives the text and the document from one moment, as the
-      // cached open does, so work that the feed wrote after the server answer
-      // never becomes a difference that the open writes back (record 0133).
+      // the two would show the note twice. The kept read gives the text and the
+      // document from one moment, as the cached open does, so work that the
+      // feed wrote after the server answer never becomes a difference that the
+      // open writes back.
       const kept =
         store === null
           ? null

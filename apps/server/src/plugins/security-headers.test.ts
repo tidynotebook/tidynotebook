@@ -149,15 +149,15 @@ await test('a module script and a type attribute are hashed as well', () => {
 /**
  * The content policy of the published page, which plan 007 item 27 asks for.
  *
- * Decision 0031 refuses a script on the reader path, and decision 0046 makes
- * the address itself a credential, so the referrer must name no origin.
+ * The reader path holds no script, and its address is itself a credential, so
+ * the referrer must name no origin.
  */
 await test('the published page denies framing and every script', () => {
   const policy = publishedDocumentContentPolicy;
   assert.ok(policy.includes("frame-ancestors 'none'"));
   assert.ok(policy.includes("script-src 'none'"));
-  // Decision 0142. The one inline allowance is the style attribute of a
-  // formula. No script, no style element and no other directive takes it.
+  // The one inline allowance is the style attribute of a formula. No script, no
+  // style element and no other directive takes it.
   const inline = policy
     .split('; ')
     .filter((directive) => directive.includes('unsafe-inline'));
@@ -197,8 +197,8 @@ const diagramAssets = {
 };
 
 await test('a page with a diagram names one script and one frame and nothing more', () => {
-  // Record 0158. The policy of a note that holds a diagram is the policy of
-  // every other page with two exact sources, on the host of the request.
+  // The policy of a note that holds a diagram is the policy of every other page
+  // with two exact sources, on the host of the request.
   const policy = publishedScriptContentPolicy(
     'pages.example.net',
     diagramAssets,
@@ -242,8 +242,8 @@ await test('a page with a diagram names one script and one frame and nothing mor
 });
 
 await test('a page with code and no diagram names the script and no frame', () => {
-  // Record 0174. The copy action of a code block needs the script, and only a
-  // diagram needs the frame, so a page of code frames nothing.
+  // The copy action of a code block needs the script, and only a diagram needs
+  // the frame, so a page of code frames nothing.
   const policy = publishedScriptContentPolicy(
     'pages.example.net',
     diagramAssets,

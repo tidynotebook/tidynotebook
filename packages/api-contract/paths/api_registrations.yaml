@@ -11,7 +11,7 @@ post:
     applied. Two requests with one invitation make one account. When the
     installation names its terms and its privacy notice, the request names
     the versions that the person accepted, and a missing or an older version
-    makes nothing (record 0120).
+    makes nothing.
   tags:
     - auth
   security: []

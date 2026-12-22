@@ -20,7 +20,7 @@ export type LocalQueryState<T> =
  *
  * One query runs at a time, and the changes that arrive while it runs ask for
  * one more run after it (`lib/coalesced-read.ts`), so a burst of changes reads
- * twice and not once per change (record 0176).
+ * twice and not once per change.
  */
 export function useLocalQuery<T>(
   store: LocalStore | null,

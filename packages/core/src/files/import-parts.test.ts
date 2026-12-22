@@ -1,4 +1,3 @@
-/** Checks the rule of the parts of an import (record 0192). */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { maxArchiveBytes } from './archive.ts';

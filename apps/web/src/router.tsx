@@ -8,16 +8,15 @@
  * the account portal needs a session of any standing and checks it itself.
  *
  * Every page a signed in person opens is a child of the workspace frame, so
- * each has the sidebar and the breadcrumb (record 0091). Each child names its
- * page in its `handle`, which is how the frame names the last breadcrumb part.
- * An address that names no workspace, the root address among them, opens the
- * same path under the chosen workspace, and that step has no sidebar.
+ * each has the sidebar and the breadcrumb. Each child names its page in its
+ * `handle`, which is how the frame names the last breadcrumb part. An address
+ * that names no workspace, the root address among them, opens the same path
+ * under the chosen workspace, and that step has no sidebar.
  *
- * Two boundaries hold a render failure (record 0161). The application
- * boundary is the pathless route above every route. The page boundary is the
- * pathless route that holds every page of the frame, so a failure in a page,
- * the note among them, leaves the sidebar and the header. A new route goes
- * under one of them.
+ * Two boundaries hold a render failure. The application boundary is the
+ * pathless route above every route. The page boundary is the pathless route
+ * that holds every page of the frame, so a failure in a page, the note among
+ * them, leaves the sidebar and the header. A new route goes under one of them.
  */
 import { lazy, Suspense, useMemo, type ReactNode } from 'react';
 import {
@@ -131,7 +130,7 @@ const NotFoundView = lazy(async () => ({
   default: (await import('./shell/not-found.tsx')).NotFoundView,
 }));
 
-/** The routes whose modules the first address starts at once (record 0177). */
+/** The routes whose modules the first address starts at once. */
 const early = createEarlyStart();
 const startsEarly = early.mark;
 
@@ -179,19 +178,18 @@ const routes: RouteObject[] = [
       // server writes the same path into every link.
       { path: invitationRoute, element: deferred(<InvitationPage />) },
       { path: '/join', element: deferred(<JoinWorkspacePage />) },
-      // Open registration (record 0114). The server writes the verification path
-      // into every link.
+      // Open registration. The server writes the verification path into every
+      // link.
       { path: signUpRoute, element: deferred(<SignUpPage />) },
       { path: verificationRoute, element: deferred(<VerifyPage />) },
-      // A password reset (record 0141). The server writes the reset path into
-      // every reset message.
+      // A password reset. The server writes the reset path into every reset
+      // message.
       { path: forgotPasswordRoute, element: deferred(<ForgotPasswordPage />) },
       { path: resetPasswordRoute, element: deferred(<ResetPasswordPage />) },
-      // The way back to the account portal (record 0190). A page or a
-      // message of the portal links it with a portal path. It takes a
-      // session of any standing, so it stays outside the session guard,
-      // which shows the locked screen, and it sends a person with no
-      // session to sign-in itself.
+      // The way back to the account portal. A page or a message of the portal
+      // links it with a portal path. It takes a session of any standing, so it
+      // stays outside the session guard, which shows the locked screen, and it
+      // sends a person with no session to sign-in itself.
       { path: portalRoute, element: deferred(<PortalPage />) },
       startsEarly(
         {

@@ -1,5 +1,5 @@
 /**
- * What the daily notes of a workspace are on this device (record 0099).
+ * What the daily notes of a workspace are on this device.
  *
  * A daily note is the note at the dated path of `@tidynotebook/core`, so every
  * rule here reads the note list that the frame already holds: which note is
@@ -236,7 +236,7 @@ export function parseCachedSettings(
   if (typeof openOnStart !== 'boolean') return null;
   if (templateFileId !== null && typeof templateFileId !== 'string')
     return null;
-  // A copy from before record 0101 holds no layout, and a layout that the
+  // A copy from an earlier release holds no layout, and a layout that the
   // server would not store is no copy of an answer.
   if (typeof folder !== 'string' || typeof format !== 'string') return null;
   return { templateFileId, openOnStart, folder, format };
@@ -285,7 +285,7 @@ export const layoutProblemSentences: Readonly<
 
 /**
  * The name of the note of one date as the layout writes it, for the preview
- * under the settings. The storage suffix stays hidden (record 0099).
+ * under the settings. The storage suffix stays hidden.
  */
 export function dailyNotePreview(
   date: CalendarDate,

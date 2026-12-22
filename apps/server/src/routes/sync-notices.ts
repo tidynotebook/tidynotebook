@@ -1,5 +1,5 @@
 /**
- * The upgrade route of the sync notice stream (records 0124, 0126, 0129).
+ * The upgrade route of the sync notice stream.
  *
  * The contract names the upgrade operation with a protocol marker, so the
  * startup check proves that this server serves the address of the channel.

@@ -1,4 +1,4 @@
-/** The MCP authorization policy of record 0226. */
+/** The MCP authorization policy. */
 export const oauthAreas = ['notes', 'tasks'] as const;
 export const oauthAreaScopes = [
   'notes:read',
@@ -54,7 +54,7 @@ export function oauthConsentScopeAllowed(
   );
 }
 
-/** A client name and its claimed links cannot establish its identity (0226). */
+/** A client name and its claimed links cannot establish its identity. */
 export type OAuthClientIdentity =
   | { readonly kind: 'cimd'; readonly host: string }
   | { readonly kind: 'unverified' }

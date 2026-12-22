@@ -1,5 +1,5 @@
 /**
- * HTTP adapter for the template settings of a member (record 0149).
+ * HTTP adapter for the template settings of a member.
  *
  * The settings belong to the account of the session, so no operation here
  * reads an account from the request. The use cases of `packages/core` hold

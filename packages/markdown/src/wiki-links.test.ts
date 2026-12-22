@@ -1,5 +1,5 @@
 /**
- * The converter of wiki links (record 0172).
+ * The converter of wiki links.
  *
  * Each form of Obsidian becomes the standard link that a note stores, a
  * target that does not resolve keeps its text, and a `[[` in code, in math,

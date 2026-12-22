@@ -1,5 +1,5 @@
 /**
- * Date and time formats (records 0101 and 0149).
+ * Date and time formats.
  *
  * A format is a text of tokens, the subset of moment.js that Obsidian uses,
  * for example `YYYY/MM/YYYY-MM-DD dddd`. Text inside square brackets is
@@ -338,7 +338,7 @@ function isFormatOf(text: string, vocabulary: readonly Token[]): boolean {
 
 /**
  * Whether a text is a format of date tokens alone, as a bare template
- * placeholder such as `{{YYYY-MM-DD}}` is (records 0102 and 0149).
+ * placeholder such as `{{YYYY-MM-DD}}` is.
  */
 export function isDateFormat(text: string): boolean {
   return isFormatOf(text, dateTokens);
@@ -346,7 +346,7 @@ export function isDateFormat(text: string): boolean {
 
 /**
  * Whether a text is a format of date and time tokens, as the argument of
- * `{{date:...}}` and `{{time:...}}` is (record 0149).
+ * `{{date:...}}` and `{{time:...}}` is.
  */
 export function isDateTimeFormat(text: string): boolean {
   return isFormatOf(text, dateTimeTokens);

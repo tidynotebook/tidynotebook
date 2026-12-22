@@ -238,7 +238,7 @@ export type ProtocolAdapter = {
    */
   readonly handle: (request: FastifyRequest) => Promise<ProtocolResult>;
   /**
-   * The upgrade side of a WebSocket operation (record 0129), or undefined.
+   * The upgrade side of a WebSocket operation, or undefined.
    *
    * An upgrade request passes the identity hook and the request check first.
    * `admit` then accepts it and names what takes the socket, or refuses it
@@ -560,18 +560,18 @@ function throttleGroup(id: OperationId): string | null {
   if (id === 'readInvitation' || id === 'registerAccount') return 'invitation';
   // The removal of an own account takes the password again, like a sign-in.
   if (id === 'removeOwnAccount') return 'password';
-  // An import and an export share one bucket of the account (record 0170).
-  // The parts of an import do not count: an import sends many, and only
-  // the start and the completion of one begin work of their own.
+  // An import and an export share one bucket of the account. The parts of an
+  // import do not count: an import sends many, and only the start and the
+  // completion of one begin work of their own.
   if (
     id === 'startWorkspaceImport' ||
     id === 'completeWorkspaceImport' ||
     id === 'exportWorkspace'
   )
     return 'archive';
-  // A report counts per client address and per /64 prefix (record 0119).
+  // A report counts per client address and per /64 prefix.
   if (id === 'reportPublishedLink') return 'report';
-  // A sign-up and its verification count the same way (record 0115).
+  // A sign-up and its verification count the same way.
   if (
     id === 'signUpAccount' ||
     id === 'readVerification' ||
@@ -594,14 +594,14 @@ function groupLimit(
 
 /**
  * The groups that count an IPv6 caller by its /64 prefix, because one host
- * of IPv6 can draw a new address for each attempt (records 0115 and 0119).
+ * of IPv6 can draw a new address for each attempt.
  */
 const prefixGroups: ReadonlySet<string> = new Set(['report', 'signup']);
 
 /**
  * The `onSend` hook that runs last on every contract route, after the
  * compression of a large read, so it reads the bytes that leave the server.
- * The meter of record 0193 counts there.
+ * The meter of the monthly usage counts there.
  */
 export type AnswerHook = (
   request: FastifyRequest,
@@ -700,9 +700,9 @@ export function registerOperations(
     );
   }
 
-  // A part of an import is the bytes alone (record 0192). The handler reads
-  // the stream itself against the length that the request states, so the
-  // part never waits whole in memory.
+  // A part of an import is the bytes alone. The handler reads the stream itself
+  // against the length that the request states, so the part never waits whole
+  // in memory.
   if (!app.hasContentTypeParser('application/octet-stream')) {
     app.addContentTypeParser(
       'application/octet-stream',
@@ -901,8 +901,8 @@ export function registerOperations(
             }),
       },
       ...(bodyLimit === null ? {} : { bodyLimit }),
-      // A large JSON read leaves compressed (record 0169), and the last hook
-      // reads the bytes that leave (record 0193).
+      // A large JSON read leaves compressed, and the last hook reads the bytes
+      // that leave.
       onSend: [
         ...(operation.method === 'get' ? [compressAnswer] : []),
         ...(answered === undefined ? [] : [answered]),
@@ -1102,7 +1102,7 @@ async function sendProtocolResult(
 }
 
 /**
- * Mounts one WebSocket operation (record 0129).
+ * Mounts one WebSocket operation.
  *
  * The identity hook has run when the pre-handler starts, and the pre-handler
  * checks the declared request slots before `admit`, so a refused request never

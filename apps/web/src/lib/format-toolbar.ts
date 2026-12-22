@@ -1,11 +1,10 @@
 /**
  * The row of formatting tools above the note text, and its palette rows.
  *
- * A person who does not know Markdown formats a note from this row (record
- * 0094). Each tool names a format action of `@tidynotebook/editor`, and the
- * command of that action is the one its key runs, so a tool never holds a
- * formatting rule of its own. The label and the key of a tool come from the
- * same action.
+ * A person who does not know Markdown formats a note from this row. Each tool
+ * names a format action of `@tidynotebook/editor`, and the command of that
+ * action is the one its key runs, so a tool never holds a formatting rule of
+ * its own. The label and the key of a tool come from the same action.
  *
  * The command palette offers every tool of this row as well, and
  * {@link formatPaletteRows} derives those rows from {@link formatToolbar}. A
@@ -13,10 +12,10 @@
  * the same change, and no second list can drift from the first.
  *
  * The row holds five groups: the headings, the marks of
- * a word, the shapes of a block, the table, and the move of a list item
- * (record 0106). Every tool is a button of the
- * row at every width. A row wider than the screen scrolls sideways, so a new
- * tool is one more entry here and never a menu that covers the text.
+ * a word, the shapes of a block, the table, and the move of a list item. Every
+ * tool is a button of the row at every width. A row wider than the screen
+ * scrolls sideways, so a new tool is one more entry here and never a menu that
+ * covers the text.
  *
  * This module is pure, so a unit test holds the row, the palette rows, the
  * titles and the keyboard rule.
@@ -47,8 +46,8 @@ function tool(id: FormatActionId, icon: ActionIconName): FormatTool {
  * The groups of the row, in the order a person reads them.
  *
  * Every tool is a button of the row, and no tool is a menu, so no list opens
- * over the text that a person selected (record 0094). The keys still reach
- * the heading levels four to six.
+ * over the text that a person selected. The keys still reach the heading levels
+ * four to six.
  */
 export const formatToolbar: readonly (readonly FormatTool[])[] = [
   [
@@ -76,8 +75,8 @@ export const formatToolbar: readonly (readonly FormatTool[])[] = [
 /**
  * The actions of a table, which the command palette offers while the caret is
  * in a table. They come from the one list of `./table-menu.ts`, which the menu
- * of a row or a column reads as well (record 0097), and they are not tools of
- * the row: a table carries its own controls.
+ * of a row or a column reads as well, and they are not tools of the row: a
+ * table carries its own controls.
  */
 export const tableActions: readonly FormatTool[] = tableActionRows.map((row) =>
   tool(row.id, row.icon),
@@ -270,10 +269,10 @@ export function pressKeepsTextFocus(press: ToolbarPress): boolean {
  * The band draws `edge-line` under itself, because the note text below is a
  * region a person scrolls. Its inline padding aligns the row with the text.
  *
- * The row stands above the text at every width (record 0094). A row at the
- * foot of a phone screen stood in the place where a swipe starts the gestures
- * of the system, so a finger that scrolled the row left the application, and
- * with the keyboard closed the row was out of reach.
+ * The row stands above the text at every width. A row at the foot of a phone
+ * screen stood in the place where a swipe starts the gestures of the system, so
+ * a finger that scrolled the row left the application, and with the keyboard
+ * closed the row was out of reach.
  */
 export { formatToolbarFrameClassName } from '@tidynotebook/ui';
 

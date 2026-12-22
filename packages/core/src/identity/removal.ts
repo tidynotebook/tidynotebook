@@ -1,11 +1,11 @@
 /**
- * The removal of a locked account after its time (record 0201).
+ * The removal of a locked account after its time.
  *
  * A locked account can carry a removal time. A mail goes out 30 days and 7
  * days before it, and a daily run removes the account once the time has
- * passed, through the removal of record 0111. Setting the standing to active
- * clears the removal time, so an active account is never a candidate, and
- * the database reads the standing and the time again before it removes.
+ * passed, through the one removal of an account. Setting the standing to active
+ * clears the removal time, so an active account is never a candidate, and the
+ * database reads the standing and the time again before it removes.
  *
  * The rule of each run is pure here, so a test states the instant and the
  * account and reads the step.
@@ -106,7 +106,7 @@ export type RemovalNotifier = (
 ) => Promise<void>;
 
 /**
- * One run of the removal (record 0201).
+ * One run of the removal.
  *
  * Each candidate takes its step. A mail is claimed before it goes, so two
  * runs never send it twice, and a mail that cannot go gives its claim back,

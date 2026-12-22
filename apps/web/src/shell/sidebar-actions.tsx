@@ -19,7 +19,7 @@ import { actionIcon } from './action-icons.tsx';
 import type { ShellFrameModel } from './use-shell-frame.ts';
 import type { SidebarTree } from './use-sidebar-tree.ts';
 
-/** The row of icon actions above the note tree (decision 0093). */
+/** The row of icon actions above the note tree. */
 export function SidebarActions({
   frame: { readOnly, folders, newNote, newFolder },
   noteOrder,

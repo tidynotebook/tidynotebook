@@ -5,7 +5,7 @@ import {
   observeHorizontalScrollEdges,
 } from '@tidynotebook/ui';
 /**
- * The row of formatting tools above the note text (record 0094).
+ * The row of formatting tools above the note text.
  *
  * `lib/format-toolbar.ts` decides the tools, their order, their groups and
  * the classes of the row. This file turns one
@@ -22,7 +22,7 @@ import {
  *
  * Where the caret stands decides which tools apply. In a table a block tool
  * is disabled, because a table line is a row. A table carries its own
- * controls for rows and columns, so the row never changes (record 0096).
+ * controls for rows and columns, so the row never changes.
  *
  * A press of a mouse gives a tool the focus. That ends an IME composition in
  * the editor before the action runs, and the action then gives the focus back

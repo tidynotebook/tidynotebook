@@ -10,7 +10,7 @@
  *
  * The frame imports the one stylesheet of the application, as `main.tsx`
  * does, and the build writes it into the frame document with its faces, so
- * the frame sets its text in the face of the page (record 0061).
+ * the frame sets its text in the face of the page.
  *
  * The frame renders one source request. Later numeric scale messages resize
  * that drawing. Every message carries its request identifier.

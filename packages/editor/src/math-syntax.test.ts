@@ -109,8 +109,8 @@ function rendererFormulas(doc: string): readonly string[] {
 }
 
 await test('one dollar opens math where the renderer opens it', () => {
-  // Record 0171. The two grammars read one rule, so a formula, a price and an
-  // escaped dollar mean the same thing in the note and on the published page.
+  // The two grammars read one rule, so a formula, a price and an escaped dollar
+  // mean the same thing in the note and on the published page.
   for (const doc of [
     'A formula $x^2$ in a sentence.',
     'Two $a$ and $b$ formulas.',
@@ -130,8 +130,8 @@ await test('one dollar opens math where the renderer opens it', () => {
     '| A | B |\n| - | - |\n| $c$ | $5 |\n',
     'A link [a $b](c) d$ swallows its end.',
     'Two lines $a\nb$ hold no formula.',
-    // Review of record 0171: a run of dollars closes on a run of its own
-    // size, as remark-math reads it.
+    // A run of dollars closes on a run of its own size, as remark-math reads
+    // it.
     '$a$$b$$',
     '$$a$$$b$',
     '$$$x$$$',

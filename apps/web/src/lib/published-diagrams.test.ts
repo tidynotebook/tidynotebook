@@ -1,4 +1,3 @@
-/** The rules of the diagram script of a published page (record 0158). */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { diagramLimits } from '../diagram/frame.ts';

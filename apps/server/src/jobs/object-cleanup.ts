@@ -1,5 +1,5 @@
 /**
- * The cleanup of the object store (record 0192).
+ * The cleanup of the object store.
  *
  * The hourly run of `composition/maintenance.ts` scans a page of archive
  * intakes and drains the archive outbox. Once a day it removes other staged objects and scratch

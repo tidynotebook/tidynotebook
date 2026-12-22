@@ -4,19 +4,19 @@
  * One run of the engine repeats the revision exchange of the design:
  *
  * 1. Hold the single worker lease, renewing it every cycle, or read the gate
- *    of the lease keeper that holds it for the tab (record 0130). Another tab
- *    with a live lease keeps this run from starting; an expired lease is
- *    taken over. Tab messages only announce these states.
+ *    of the lease keeper that holds it for the tab. Another tab with a live
+ *    lease keeps this run from starting; an expired lease is taken over. Tab
+ *    messages only announce these states.
  * 2. Verify the session and the workspace membership before touching data.
  *    An expired session pauses the run with drafts kept. A session of
  *    another account pauses the run too, because one browser profile holds
  *    one session cookie and the queue of this account must not go up with
- *    the cookie of another (record 0113). A lost membership stops reads and
- *    writes. A downgrade to viewer suspends writes while permitted reads
- *    continue, and resumes them when the role is restored.
+ *    the cookie of another. A lost membership stops reads and writes. A
+ *    downgrade to viewer suspends writes while permitted reads continue, and
+ *    resumes them when the role is restored.
  * 3. Read the sync protocol versions that the server serves. A client that
  *    does not fit sends nothing and pulls nothing, keeps every draft and
- *    queued save, and announces the misfit once (record 0086).
+ *    queued save, and announces the misfit once.
  * 4. Submit the queued mutations in parent order through `pushQueue`, which
  *    freezes each mutation on first send, batches unsent chains atomically,
  *    branches on stale heads, and preserves anything the server refuses.
@@ -115,7 +115,7 @@ function toRevisionBody(revision: ChangesetInput['revisions'][number]): {
  *
  * A note carries the work of its save, its generation, and the complete state
  * that this device had seen. The server derives the text, so no save carries
- * text (record 0081). An attachment names finalized bytes as before.
+ * text. An attachment names finalized bytes as before.
  */
 function toContentBody(content: ContentRef):
   | {
@@ -220,7 +220,7 @@ export type EngineOptions = {
   /**
    * The lease of the tab. By default the engine takes, renews and releases
    * the lease itself. The notice coordinator passes the gate of its lease
-   * keeper instead, so an engine that stops releases nothing (record 0130).
+   * keeper instead, so an engine that stops releases nothing.
    */
   readonly lease?: LeaseGate;
   /**
@@ -319,7 +319,7 @@ export function createSyncEngine(
    *
    * A session of another account is not a failure of the server. The person
    * of this engine signs in again and the queue goes up then, so the queue
-   * stays where it is and nothing goes to recovery (record 0113).
+   * stays where it is and nothing goes to recovery.
    */
   async function verifyOnce(signal: AbortSignal): Promise<SessionCheck> {
     let outcome: ServiceOutcome<{ readonly accountId: string }> | null;
@@ -545,8 +545,7 @@ export function createSyncEngine(
           lost = true;
           // Another tab took a lease that this engine took itself, so the run
           // ends as it always did. The keeper of a gate can take the lease
-          // back for the tab, so an engine on a gate waits for it (record
-          // 0130).
+          // back for the tab, so an engine on a gate waits for it.
           if (options.lease === undefined) return;
           if (!(await rest(Math.min(interval(), leaseTtlMs), signal))) return;
           continue;
@@ -571,10 +570,9 @@ export function createSyncEngine(
             watchReturn: options.watchReturn,
           };
           // The session and the protocol are read at the same time, which
-          // saves one round trip before a save (record 0176). Nothing is
-          // sent before both answered, so a session of another account and
-          // a client that does not fit still send nothing (records 0086,
-          // 0113).
+          // saves one round trip before a save. Nothing is sent before both
+          // answered, so a session of another account and a client that does
+          // not fit still send nothing.
           const protocolRead = readProtocolFit(ctx).then(
             (fit) => ({ read: true as const, fit }),
             (error: unknown) => ({ read: false as const, error }),
@@ -936,7 +934,7 @@ function createOperations(
           // The feed states everything a reader needs: the accepted work of a
           // note, a whole document at a new generation, a note that the
           // workspace removed for good, or a membership change that only
-          // moves the cursor (record 0081).
+          // moves the cursor.
           changes: sent.data.changes.map((change) => {
             const at = change.cursor;
             if (change.kind === 'purge')

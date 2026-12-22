@@ -53,9 +53,8 @@ export function rowChangeText(change: RowChange): string {
  * The reading of one row, with the mark of a merged save.
  *
  * A save that joined work its device had not seen holds the work of another
- * device as well, and History says so on every device (record 0087). A
- * deletion and a first version never join anything, so they keep their one
- * message.
+ * device as well, and History says so on every device. A deletion and a first
+ * version never join anything, so they keep their one message.
  */
 export function rowReading(change: RowChange, merged: boolean): string {
   const text = rowChangeText(change);

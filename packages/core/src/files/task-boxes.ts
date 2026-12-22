@@ -1,5 +1,5 @@
 /**
- * The task boxes that a merge left with more than one state (record 0134).
+ * The task boxes that a merge left with more than one state.
  *
  * A toggle replaces the one character between the brackets of a task box.
  * Two devices that toggle one box before either sees the other each insert a

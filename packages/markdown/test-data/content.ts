@@ -32,16 +32,14 @@ export const attachmentIdA = '0a1b2c3d-4e5f-4a6b-8c9d-0e1f2a3b4c5d';
  * text in four forms, a note link, a reference link, a
  * malformed note identifier, blocked URL schemes, an attachment image, an
  * external image, a blocked image, raw HTML including a script element and an
- * `onerror` attribute, the safe HTML elements of record 0157 with a raw link
- * and an unknown element whose words stay, a folded `details` block, both
- * inline math pairs, display math, a Mermaid fence,
- * a hard line break, six ATX heading levels, both setext heading levels, an
- * ordered list with a start number, an ordered list nested three deep with a
- * lazy number and a bullet list inside it, inline math on one dollar beside
- * money and an escaped dollar, an alert quote, both thematic break
- * forms, an indented code block,
- * pointy, bare, and email autolinks, a nested block quote, and an unclosed
- * code fence at the end.
+ * `onerror` attribute, the safe HTML elements with a raw link and an unknown
+ * element whose words stay, a folded `details` block, both inline math pairs,
+ * display math, a Mermaid fence, a hard line break, six ATX heading levels,
+ * both setext heading levels, an ordered list with a start number, an ordered
+ * list nested three deep with a lazy number and a bullet list inside it, inline
+ * math on one dollar beside money and an escaped dollar, an alert quote, both
+ * thematic break forms, an indented code block, pointy, bare, and email
+ * autolinks, a nested block quote, and an unclosed code fence at the end.
  */
 export const corpusMarkdown = `---
 title: Corpus example
@@ -187,19 +185,17 @@ const unclosed = true;
  * The note of block syntax.
  *
  * A view parses a note in slices and a later parse reuses the partial tree,
- * so every block syntax must parse the same however the parse was cut
- * (record 0155). This note holds each block that the editor grammar knows,
- * at the top level, inside a quote and inside a list item, next to the
- * blocks it can be confused with: display math beside fences, a fence and a
- * `$$` line inside each other, fences of JavaScript, CSS and HTML whose
- * languages parse inside them, a table and an alert in a quote, footnote
- * definitions in a quote, in a list item and near the end, HTML blocks and
- * inline HTML of record 0157 beside a fence and in a quote, inline math on
- * one dollar of record 0171 beside money and in a quote, fences of a Lezer
- * language, a stream language and a mixed language of record 0173, and an
- * unclosed
- * display math block at the end. The corpus above holds one of each, and this
- * note holds the edges between them.
+ * so every block syntax must parse the same however the parse was cut. This
+ * note holds each block that the editor grammar knows, at the top level, inside
+ * a quote and inside a list item, next to the blocks it can be confused with:
+ * display math beside fences, a fence and a `$$` line inside each other, fences
+ * of JavaScript, CSS and HTML whose languages parse inside them, a table and an
+ * alert in a quote, footnote definitions in a quote, in a list item and near
+ * the end, HTML blocks and inline HTML beside a fence and in a quote, inline
+ * math on one dollar beside money and in a quote, fences of a Lezer language, a
+ * stream language and a mixed language, and an unclosed display math block at
+ * the end. The corpus above holds one of each, and this note holds the edges
+ * between them.
  */
 export const blockSyntaxMarkdown = `---
 title: Block syntax

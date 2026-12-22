@@ -44,13 +44,13 @@ export type NoteEditorProps = {
   readonly linkNotice?: ReactNode;
   /**
    * The document of the note as this device holds it, with its generation,
-   * or `null` for a note it has not received yet (record 0081).
+   * or `null` for a note it has not received yet.
    *
    * The editor binds to this document, so the text a person edits and the
    * text of the note are one value. Work from another device joins the open
    * editor instead of waiting for a reload, and a save carries only the work
    * of this device. Every write of the editor names the generation, so its
-   * work never enters a document of another one (record 0181).
+   * work never enters a document of another one.
    */
   readonly initialDocument?: NoteDocument | null | undefined;
   /** The document holds work that no version of this device holds. */
@@ -58,7 +58,7 @@ export type NoteEditorProps = {
   readonly initialPath: string;
   readonly initialWorkingCopyId?: string | undefined;
   readonly initialSequence?: number | undefined;
-  /** A new note: the caret goes into its text (record 0163). */
+  /** A new note: the caret goes into its text. */
   readonly focusText?: boolean | undefined;
   /** Selects a new name on first focus; by default it follows focusText. */
   readonly selectNameOnFirstFocus?: boolean | undefined;

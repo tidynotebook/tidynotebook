@@ -381,8 +381,8 @@ await test('a lost connection says that there is no connection', () => {
 });
 
 await test('a first sync past the download limit names its cause, not the connection', () => {
-  // Record 0193. A new device whose snapshot waits for the next month read
-  // that it had no connection, which was not the cause.
+  // A new device whose snapshot waits for the next month read that it had no
+  // connection, which was not the cause.
   const state = syncStateOfNotice({
     kind: 'cycle-error',
     code: downloadLimitCode,
@@ -447,7 +447,7 @@ await test('every dot is one size and one token of the palette', () => {
 await test('a save that passed a newer head is not a message of its own', () => {
   // The save joined the work of that head, so the text of the other device
   // is in the note and not only in History. A merge offers Review on the
-  // note, and that is the one message of the cause (record 0087).
+  // note, and that is the one message of the cause.
   assert.equal(
     syncStateOfNotice({
       kind: 'superseded',

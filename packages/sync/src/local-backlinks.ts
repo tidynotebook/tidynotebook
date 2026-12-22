@@ -6,7 +6,7 @@
  * authority; this module adds nothing at rest. It reads the rows that
  * `listSearchFiles` already gives the command palette, which hold every
  * accepted note body with the current draft on top, and it reports the notes
- * whose text holds a link that resolves to the open note. See decision 0037.
+ * whose text holds a link that resolves to the open note.
  *
  * A full parse of every note is not affordable, so the derivation filters
  * before it parses. A link that resolves to a target path holds the last

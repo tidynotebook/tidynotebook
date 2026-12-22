@@ -6,7 +6,7 @@
  * acknowledgment marks the accepted checkpoints, advances the accepted head,
  * rebases the next pending child, removes the parked saves that it carried,
  * and writes the receipt. Parking a save moves its unsent children to its
- * parent (record 0183, `parked.ts`).
+ * parent (`parked.ts`).
  */
 import type { AcceptedChangeset } from '@tidynotebook/core';
 import {
@@ -63,7 +63,7 @@ export type QueueSlice = Pick<
  * The live path that the server holds after it accepted one checkpoint.
  *
  * The answer names the path the server stored, which can differ from the
- * submitted one when it placed the save after a newer head (record 0184).
+ * submitted one when it placed the save after a newer head.
  */
 function acceptedPathOf(
   result: AcceptedChangeset,
@@ -146,7 +146,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
     // the document keeps what the server acknowledged. It comes from
     // the updates that the server accepted, never from the document,
     // which can hold work typed since. It does not move the applied
-    // state, and no save is shaped by it (record 0085).
+    // state, and no save is shaped by it.
     const sent = entry.input.revisions.filter((revision) =>
       accepted.has(revision.id),
     );
@@ -173,8 +173,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
     }
     for (const [fileId, checkpoint] of newest) {
       // A save that joined work this device had not seen keeps its
-      // own checkpoint for Review, in the transaction that accepts it
-      // (record 0087).
+      // own checkpoint for Review, in the transaction that accepts it.
       const merged = result.revisions.some(
         (revision) =>
           revision.revisionId === checkpoint.revisionId && revision.merged,
@@ -281,7 +280,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
     }
     for (const row of rebasedQueue.values()) await tables.queue.put(row);
     // A parked save whose work this save carried is done: the
-    // server holds every word of it now (record 0183).
+    // server holds every word of it now.
     changes.push(...(await dropSupersededSaves(ctx, entry)));
     // A receipt confirms this write. Only applying feed records can
     // advance the read cursor, or this device can miss intervening edits.
@@ -334,7 +333,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
           ],
           async () => {
             // The account wide index of the queue table answers this without a
-            // second index and without a scan of the whole store. Record 0050
+            // second index and without a scan of the whole store. The caller
             // asks only which workspaces hold work, so the rows are reduced to
             // their distinct workspace.
             const range = accountRange(serverOrigin, accountId);
@@ -352,7 +351,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
             for (const row of rows)
               found.add(validateQueueRow(row).workspaceId);
             // Work of release 0.4 that waits for placement is a save as well,
-            // and only the engine of its workspace places it (record 0088).
+            // and only the engine of its workspace places it.
             for (const workspaceId of await legacyWorkspaces(ctx, accountId))
               found.add(workspaceId);
             return [...found];
@@ -431,8 +430,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
               kind: 'queue',
             });
             // No later save builds on the parked one, and the newest
-            // refused text of a note stands for the ones it carries
-            // (record 0183).
+            // refused text of a note stands for the ones it carries.
             changes.push(...(await moveChildrenOffParked(ctx, parked)));
             changes.push(...(await dropSupersededSaves(ctx, parked)));
           },

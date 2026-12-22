@@ -1,5 +1,5 @@
 /**
- * The table grid checks (record 0095).
+ * The table grid checks.
  *
  * The model, the writer, the commands and the three filters are functions of
  * `EditorState`, so every rule is proved here without a view. The notation
@@ -396,7 +396,7 @@ function backspaces(source: string, times: number): string {
 
 await test('Backspace through a cell empties it and never removes it', () => {
   // The fault the owner met: the padding went after the text, the cell was
-  // left with no width, and the row lost it (record 0096).
+  // left with no width, and the row lost it.
   const start = '| ab‸  | c   |\n| --- | --- |\n| 1   | 2   |';
   assert.equal(
     backspaces(start, 8),
@@ -773,9 +773,9 @@ await test('a column takes the alignment a person sets', () => {
 });
 
 await test('an add bar adds a row or a column at the end, from any cell', () => {
-  // Record 0147. The bar under the table and the bar at its right edge act
-  // on the table and not on the cell of the caret, so a press from the
-  // header adds at the end all the same.
+  // The bar under the table and the bar at its right edge act on the table and
+  // not on the cell of the caret, so a press from the header adds at the end
+  // all the same.
   const inHeader = stateOf(aligned.replace('| a   ', '| a‸   '));
   assert.equal(
     applied(inHeader, tableEditSpec(inHeader, appendRowEdit)),

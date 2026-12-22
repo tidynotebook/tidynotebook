@@ -98,8 +98,8 @@ export function configurationProbe(config: ServerConfig): ReadinessProbe {
 
 /**
  * Checks the storage of the server: the directory of the files of one
- * request, and the object store that holds every byte a later request reads
- * (record 0192). With the file store the two are one directory.
+ * request, and the object store that holds every byte a later request reads.
+ * With the file store the two are one directory.
  */
 export function storageProbe(
   storageRoot: string,
@@ -116,7 +116,7 @@ export function storageProbe(
       };
     }
     // A store that never answers must not hold the readiness answer, as a
-    // database that drops every packet does not (record 0192).
+    // database that drops every packet does not.
     const [available, multipart] = await Promise.all([
       withDeadline(() => objects.probe(), storeReadTimeoutMs, false),
       withDeadline(
@@ -418,11 +418,11 @@ function untrustedReadiness(
 }
 
 /**
- * The four probe operations of record 0040: liveness and readiness, each at
- * its API address and at its root address.
+ * The four probe operations: liveness and readiness, each at its API address
+ * and at its root address.
  *
  * A platform probes a replica with a host of its own, so these operations
- * answer any host (record 0199). `src/plugins/host.ts` reads this list.
+ * answer any host. `src/plugins/host.ts` reads this list.
  */
 export const probeOperations = [
   'getHealth',

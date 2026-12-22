@@ -59,7 +59,7 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
             // deleted. The text is kept, because a draft is recovery data,
             // but the tombstone stays until a restore clears it. The file row
             // is read here for that one reason; the write still touches one
-            // record (record 0032).
+            // record.
             const storedFile: unknown = await tables.acceptedFiles.get([
               serverOrigin,
               draft.accountId,

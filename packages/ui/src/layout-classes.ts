@@ -117,7 +117,7 @@ export function sectionScrollTop(
  * A row keeps its own inset, so its text sits inside its fill. The list takes
  * that inset back, so the text of a row, its buttons and the label of its
  * group line up with the page title and the page actions, and the fill of a
- * hovered row reaches into the gutter (record 0138).
+ * hovered row reaches into the gutter.
  *
  * Rows separate by space and never by a rule. Under touch a row and a button
  * are both 44 px, so the buttons of two rows would touch: the rows stand the

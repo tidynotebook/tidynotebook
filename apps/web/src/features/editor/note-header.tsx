@@ -2,9 +2,9 @@
  * The name of the open note, in the frame header.
  *
  * The name is the last part of the breadcrumb, and it is the field a person
- * types the name into (decision 0069). The note route claims that part with
- * `HeaderLeaf`, so the frame draws no word of its own and the note surface
- * below keeps its whole height for the text.
+ * types the name into. The note route claims that part with `HeaderLeaf`, so
+ * the frame draws no word of its own and the note surface below keeps its whole
+ * height for the text.
  *
  * A keystroke changes the words in the field and nothing else. Enter or a
  * move out of the field keeps the name, and Enter then moves the caret into

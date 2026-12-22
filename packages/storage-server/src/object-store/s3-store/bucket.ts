@@ -70,8 +70,8 @@ export function checkedPrefix(prefix: string): string {
 /**
  * Opens the client of one bucket.
  *
- * @param count told the kind of each call that the store makes (record
- *   0193). A call that is free tells nothing.
+ * @param count told the kind of each call that the store makes. A call that is
+ *   free tells nothing.
  */
 export function openS3Bucket(
   settings: S3StoreSettings,
@@ -92,7 +92,7 @@ export function openS3Bucket(
     // The client writes a warning of its own to the console when a body
     // stops, which a stopped part does on purpose. The answer of the route
     // already states that failure, and the server logs through its one
-    // module (record 0020), so the client logs nothing.
+    // module, so the client logs nothing.
     logger: silentLogger,
     requestHandler: {
       connectionTimeout: timeouts.connectionMs,

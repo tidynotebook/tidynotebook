@@ -1,9 +1,8 @@
 /**
  * The two secret rules of a published link, as this deployment implements them.
  *
- * Decision 0030 states both and `packages/core` declares both as ports, so the
- * domain names no library and no parameter of one. This file is where the
- * platform answers.
+ * `packages/core` declares both as ports, so the domain names no library and no
+ * parameter of one. This file is where the platform answers.
  *
  * **The token and the ticket are drawn, not derived.** `newPublishedSecret`
  * takes 32 bytes from the system source and writes them in the URL safe

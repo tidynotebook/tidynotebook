@@ -1,8 +1,7 @@
 /**
- * The decider of the mail transport and of the legal documents (record
- * 0148): the environment wins, the stored row applies otherwise, and the
- * password stays sealed until a message goes. A registration policy that the
- * environment names is locked (record 0206).
+ * The decider of the mail transport and of the legal documents: the environment
+ * wins, the stored row applies otherwise, and the password stays sealed until a
+ * message goes. A registration policy that the environment names is locked.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -265,7 +264,7 @@ await test('documents that the environment names win', async () => {
 });
 
 await test('a registration policy that the environment names is locked', () => {
-  // Record 0206. With no variable an administrator sets the policy.
+  // With no variable an administrator sets the policy.
   assert.equal(
     decider(emptyInstallationSettings).settings.environment.registrationPolicy,
     false,

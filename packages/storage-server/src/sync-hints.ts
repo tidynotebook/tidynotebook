@@ -1,6 +1,5 @@
 /**
- * The feed hints of the unit of work of the store, sent after its commit
- * (record 0144).
+ * The feed hints of the unit of work of the store, sent after its commit.
  *
  * PostgreSQL serializes every transaction that queued a notification with one
  * lock that it holds until the commit record is flushed, so saves of
@@ -9,8 +8,8 @@
  * the changed workspaces in `syncHintsSetting` instead of queueing a
  * notification. `commitWithHints` reads the mark and commits in one round
  * trip, then sends the hints in a transaction of its own that does not wait
- * for its flush. A hint is not data (record 0124), so a hint lost in a stop
- * between the two costs a later read and never a save.
+ * for its flush. A hint is not data, so a hint lost in a stop between the two
+ * costs a later read and never a save.
  */
 import type pg from 'pg';
 import { queryBatch } from './pool.ts';

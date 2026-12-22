@@ -1,13 +1,13 @@
 /**
- * The object store on a directory of the server (record 0192).
+ * The object store on a directory of the server.
  *
  * It is the store of an installation that names no other, and the store that
- * every installation used before record 0192. An object lives at its key
+ * every installation used in an earlier release. An object lives at its key
  * under the root. A write goes to a file of `tmp/` first and moves into place
  * whole, so a reader never sees half an object. An upload in parts keeps one
- * folder under `uploads/`, named by the digest of its key, with the key in
- * the file `key` and one file for each part. Only `startUpload` makes that
- * folder, so a part that arrives after an abort has nowhere to go.
+ * folder under `uploads/`, named by the digest of its key, with the key in the
+ * file `key` and one file for each part. Only `startUpload` makes that folder,
+ * so a part that arrives after an abort has nowhere to go.
  *
  * A file of `tmp/` that a stopped process left behind goes with the daily
  * cleanup of `apps/server/src/jobs/object-cleanup.ts`.

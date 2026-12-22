@@ -1,11 +1,11 @@
 /**
  * The assets that the site takes from the build of the application.
  *
- * Record 0152 gives the site the one built stylesheet of `apps/web`, as the
- * published page of record 0060 has it, so the site cannot drift from the
- * theme, the face or the scales. This module reads which stylesheet and which
- * icon the built shell document names, and moves the font addresses of that
- * stylesheet under the base path of the site. It reads text and answers text.
+ * The site has the one built stylesheet of `apps/web`, as the published page
+ * has it, so the site cannot drift from the theme, the face or the scales. This
+ * module reads which stylesheet and which icon the built shell document names,
+ * and moves the font addresses of that stylesheet under the base path of the
+ * site. It reads text and answers text.
  */
 
 /** One element and its attributes, for the few elements read here. */

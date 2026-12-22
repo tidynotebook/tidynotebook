@@ -1,5 +1,5 @@
 /**
- * The sums of one process that are not stored yet (record 0193).
+ * The sums of one process that are not stored yet.
  *
  * A database write for each answer would make each answer cost a write, so
  * each process adds its counts to a sum in memory for each account and for
@@ -12,8 +12,8 @@
  * it happened, so a write after the end of a month still adds it to that
  * month.
  *
- * Two errors of one interval are accepted, as record 0193 accepts that
- * processes pass a limit by the traffic of one interval:
+ * Two errors of one interval are accepted, because processes can pass a limit
+ * by the traffic of one interval in any case:
  *
  * - A check whose stored read starts after a write commits, and ends before
  *   this process reads the answer of that write, counts the sums of the

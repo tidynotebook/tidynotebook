@@ -1,9 +1,8 @@
 type: object
 description: >-
   What the account sent in the current calendar month in UTC, and each
-  limit of record 0193 that holds it now. A state is true past the limit of
-  the account or past the cap of the installation, and it holds until
-  endsAt.
+  limit that holds it now. A state is true past the limit of the account or past
+  the cap of the installation, and it holds until endsAt.
 additionalProperties: false
 required:
   - month

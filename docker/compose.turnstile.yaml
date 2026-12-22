@@ -1,7 +1,6 @@
-# The optional Cloudflare Turnstile check of a sign-up (record 0261). Add this
-# file to COMPOSE_FILE with TIDYNOTEBOOK_SIGNUP_TURNSTILE=on and the site key in
-# .env. The secret key is the file turnstile_secret_key in
-# TIDYNOTEBOOK_SECRETS_DIR.
+# The optional Cloudflare Turnstile check of a sign-up. Add this file to
+# COMPOSE_FILE with TIDYNOTEBOOK_SIGNUP_TURNSTILE=on and the site key in .env.
+# The secret key is the file turnstile_secret_key in TIDYNOTEBOOK_SECRETS_DIR.
 services:
   app:
     environment:

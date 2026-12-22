@@ -85,7 +85,7 @@ export async function updateAcceptedIndexes(
   // One parse of each note gives its links and its readable text. The parse
   // runs under the limits of the one grammar, so a note that the renderer
   // refuses fails here, before any row is written, and no second parse
-  // repeats the check (issue 207, record 0167).
+  // repeats the check (issue 207).
   const linked = searchable.map((tip) => {
     const text = tip.content.kind === 'markdown' ? tip.content.text : '';
     const indexed = searchableNote(text, tip.path);
@@ -201,7 +201,7 @@ export async function expandMovedReferences(
       continue;
     }
     // The rewrite is a document edit, so the note keeps its identities and
-    // every device merges it like any other work (record 0083).
+    // every device merges it like any other work.
     const current = documents.get(revision.fileId);
     if (current === undefined) {
       rewritten.push(revision);

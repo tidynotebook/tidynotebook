@@ -58,8 +58,8 @@ import {
  * sidebar shows a folder tree, so it asks for the path order.
  *
  * The loop reads every page, because the tree and All notes render a window
- * of their rows (record 0165). `loadNoteList` holds the one bound, which only
- * stops a server that never ends its pages.
+ * of their rows. `loadNoteList` holds the one bound, which only stops a server
+ * that never ends its pages.
  */
 function loadFiles(
   workspaceId: string,

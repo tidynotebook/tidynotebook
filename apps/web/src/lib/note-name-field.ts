@@ -3,10 +3,10 @@
  *
  * The name is the last part of the breadcrumb, so the field stands where the
  * word of the route stands and reads exactly like it: the body step of the
- * chrome, the medium weight and the strong ink (decision 0069). It is a name
- * a person writes. Its border is transparent at rest and takes the focus
- * colour while the name is edited. The pointer gets the hover fill. Keyboard
- * focus also gets the shared outline. Neither treatment moves the name.
+ * chrome, the medium weight and the strong ink. It is a name a person writes.
+ * Its border is transparent at rest and takes the focus colour while the name
+ * is edited. The pointer gets the hover fill. Keyboard focus also gets the
+ * shared outline. Neither treatment moves the name.
  *
  * The field is as wide as the name and no wider. A field that took the free
  * width of the header drew its hover fill across a thousand pixels of empty

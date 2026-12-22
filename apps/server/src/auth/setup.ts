@@ -1,15 +1,14 @@
 /**
- * The public operations that make an account (record 0108).
+ * The public operations that make an account.
  *
  * First-run setup makes the first account, an administrator, while no account
  * exists. The registration of an invited person makes a member for the
  * address of the invitation. Both go through `registerIdentity`, the one
  * registration path, and both start the session of the new account after it
- * exists. An open sign-up and its verification (record 0114) live in
- * `open-registration.ts`. The person chooses the password of an open sign-up
- * at its link, and the session of the new account starts there.
- * None of these operations declares a security scheme, so each applies the
- * origin rule itself.
+ * exists. An open sign-up and its verification live in `open-registration.ts`.
+ * The person chooses the password of an open sign-up at its link, and the
+ * session of the new account starts there. None of these operations declares a
+ * security scheme, so each applies the origin rule itself.
  */
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
@@ -89,9 +88,8 @@ export type SetupDependencies = {
   readonly content: WelcomeNoteStore;
   /** The served origins of the deployment, from `config.servedOrigins`. */
   readonly servedOrigins: readonly ServedOrigin[];
-  /** The controls that a new account starts with (record 0189). */
   readonly newAccount: NewAccountSettings;
-  /** What an open sign-up and its verification need (record 0114). */
+  /** What an open sign-up and its verification need. */
   readonly open: Omit<
     OpenRegistrationDependencies,
     'users' | 'identity' | 'recordConsent' | 'newAccount'
@@ -100,7 +98,7 @@ export type SetupDependencies = {
   readonly analytics?: Analytics;
   /**
    * The site key of the Turnstile widget, or `null` when the installation
-   * has no Turnstile check (record 0261).
+   * has no Turnstile check.
    */
   readonly turnstileSiteKey: () => string | null;
   /** Whether the installation names a Google OAuth client. */
@@ -180,8 +178,7 @@ export function createSetupHandlers(
           setupCodeRequired: !initialized && dependencies.setupCode !== null,
           newAccountTrialSeconds: dependencies.newAccount.trialSeconds ?? null,
           openRegistration: await openRegistration(identity, open.mail),
-          // A reset link goes by mail, so a reset needs a transport (record
-          // 0141).
+          // A reset link goes by mail, so a reset needs a transport.
           passwordReset: await dependencies.open.mail.available(),
           legalDocuments: await dependencies.open.documents(),
           turnstileSiteKey: dependencies.turnstileSiteKey(),
@@ -204,10 +201,8 @@ export function createSetupHandlers(
       reply: FastifyReply,
     ): Promise<HandlerResult> => {
       // This is a write that a stranger can reach, and it answers with a
-      // session cookie. It reads the one served origin list of
-      // [decision 0039](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0039-one-list-of-served-origins.md),
-      // the same list that every guarded write reads, so no page of another
-      // origin can start the installation on behalf of the person who runs it.
+      // session cookie. It reads the one served origin list, the same list that every guarded write reads, so no page of another origin can start the installation on
+      // behalf of the person who runs it.
       requireWriteOrigin(servedOrigins, request);
       if (await identity.hasAccount())
         throw new ForbiddenError('The first account already exists.');
@@ -279,7 +274,7 @@ export function createSetupHandlers(
       const address = await readInvitation(identity, digest);
       if (!address.ok) throw invitationRefused();
       // An invited person accepts the current terms and privacy notice when
-      // the installation names them, as a sign-up does (record 0120).
+      // the installation names them, as a sign-up does.
       const documents = await dependencies.open.documents();
       const consent = consentOf(request.body);
       if (documents !== null && !consentMatches(documents, consent))

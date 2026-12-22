@@ -1,5 +1,5 @@
 /**
- * The rules of the copy action of a published code block (record 0174).
+ * The rules of the copy action of a published code block.
  *
  * `renderMarkdown` writes each code block as a `figure` of the class of
  * `codeBlockClass`, with its language as its caption and its code in a `pre`.

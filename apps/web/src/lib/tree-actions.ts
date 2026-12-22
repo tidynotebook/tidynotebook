@@ -1,5 +1,5 @@
 /**
- * The menu of a row of the tree and of a selection (record 0164).
+ * The menu of a row of the tree and of a selection.
  *
  * The action button of a row, a right click, Shift + F10 and the Menu key
  * open one menu, and this module decides its rows. A note row reads the rows
@@ -11,9 +11,8 @@
  * reaches for by mistake.
  *
  * Each row is an operation that exists: a move and a move to Trash are one
- * operation of the local store (record 0032), Duplicate makes a note
- * (record 0104), and Copy link writes to the clipboard. The module is pure,
- * so `tree-actions.test.ts` holds every row.
+ * operation of the local store, Duplicate makes a note, and Copy link writes to
+ * the clipboard. The module is pure, so `tree-actions.test.ts` holds every row.
  */
 import type { DragItem } from './folder-moves.ts';
 import { displayNoteName } from './note-name.ts';

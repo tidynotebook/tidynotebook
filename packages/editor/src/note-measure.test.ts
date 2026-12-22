@@ -1,6 +1,6 @@
 /**
  * The reading of the lines of an open note follows its changes, and a change
- * reads only the parts that it touches (record 0182).
+ * reads only the parts that it touches.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

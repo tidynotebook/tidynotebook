@@ -1,6 +1,6 @@
 /**
  * The live document of the note screen and its life over the mounts of the
- * screen (records 0081, 0082).
+ * screen.
  *
  * The note is built once for the working copy. The editor binds to it, so
  * the text on the screen and the text of the note are one value. A stored
@@ -10,8 +10,7 @@
  *
  * The clean up of the effects of the screen releases the note. React mounts
  * the effects twice in development, so each mount takes the note through
- * `holdNote`, which opens it again with every change after a release
- * (record 0181).
+ * `holdNote`, which opens it again with every change after a release.
  *
  * A render opens nothing. The note opens at the first use by a mount or an
  * effect, so a render that React throws away, and a later render after the

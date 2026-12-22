@@ -1,5 +1,5 @@
 /**
- * How the workspace accepts the text work of a save (record 0081).
+ * How the workspace accepts the text work of a save.
  *
  * Every accepted text of a note comes through here: a save from a device, an
  * import, a restore from History or Trash, and the link rewrites that follow
@@ -14,12 +14,11 @@
  * 2. The complete observed state decides two questions: whether this save
  *    joins work that the device had not seen, which marks the revision as
  *    merged, and whether a deletion would hide such work, which refuses the
- *    deletion (record 0083).
+ *    deletion.
  * 3. The update applies to a trial document. A refusal leaves the stored
  *    document exactly as it was.
  * 4. A save keeps one state in each task box that it and another editor
- *    wrote into, so two toggles of one box never leave it with two states
- *    (record 0134).
+ *    wrote into, so two toggles of one box never leave it with two states.
  * 5. The workspace derives the text of the revision from the result, so the
  *    stored text and the document can never disagree.
  */
@@ -63,10 +62,9 @@ export function sameBytes(one: Uint8Array, other: Uint8Array): boolean {
  * Two devices that toggle one box before either sees the other each write a
  * state, and the document keeps both, so the box is no task box any more.
  * The two can meet here or on a device before it saves, so every save of
- * text work asks. The save that the workspace accepts last sets the box
- * (record 0134). The document service changes a box only when its states
- * come from more than one editor, so a text that one person wrote stays as
- * they wrote it.
+ * text work asks. The save that the workspace accepts last sets the box. The
+ * document service changes a box only when its states come from more than one
+ * editor, so a text that one person wrote stays as they wrote it.
  */
 function settleTaskBoxes(
   service: DocumentService,
@@ -164,7 +162,7 @@ export async function acceptDocumentWork(
     // The text work of a device brings a note back from Trash, and a save
     // with no work leaves it there. A restore and an import state what they
     // want, and the workspace writes their text into the document rather than
-    // deciding from it (records 0083, 0084).
+    // deciding from it.
     const deleted =
       work.kind !== 'text' && head?.deleted === true && !revision.deleted
         ? !newWork
@@ -221,11 +219,11 @@ export async function acceptDocumentWork(
 /**
  * Accepts one changeset with the text work of its notes.
  *
- * This is the one door of an accepted text (record 0081). Every writer calls
- * it: the changeset operation, a restore from History or Trash, an import,
- * and the link rewrites of a move. It reads the documents of the changed
- * notes, applies their work, and writes the revisions and the documents in
- * the one savepoint of `accept`.
+ * This is the one door of an accepted text. Every writer calls it: the
+ * changeset operation, a restore from History or Trash, an import, and the link
+ * rewrites of a move. It reads the documents of the changed notes, applies
+ * their work, and writes the revisions and the documents in the one savepoint
+ * of `accept`.
  */
 export async function acceptWithDocuments(
   service: DocumentService,

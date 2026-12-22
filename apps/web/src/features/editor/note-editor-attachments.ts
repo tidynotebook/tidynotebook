@@ -60,7 +60,7 @@ export type AttachmentUrls = {
   /**
    * Reads the references of a new text of the note. The editor calls it after
    * a quiet time, never for each key, and an unchanged set of references
-   * reads nothing (record 0175).
+   * reads nothing.
    */
   readonly scan: (text: string) => void;
 };

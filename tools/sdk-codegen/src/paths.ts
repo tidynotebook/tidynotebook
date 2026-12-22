@@ -22,7 +22,7 @@ export const contractDirectory = resolve(
 /** Root document of the contract. Redocly bundles its files into one. */
 export const contractFile = resolve(contractDirectory, 'openapi.yaml');
 
-/** Root document of the message contract (record 0126). */
+/** Root document of the message contract. */
 export const messageContractFile = resolve(contractDirectory, 'asyncapi.yaml');
 
 /** Redocly rule configuration for the contract. */

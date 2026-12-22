@@ -12,7 +12,7 @@ import type {
 
 /**
  * The notes of the device stay in the worker between queries, so a query
- * posts only its text and not every note (record 0177).
+ * posts only its text and not every note.
  */
 const files = new Map<string, LocalSearchFile>();
 let capacity = readableCacheSize;

@@ -674,8 +674,8 @@ await test('a retained storage failure reports the saved-file count', () => {
 });
 
 await test('a part that stops and a lost import ask for the zip file again', () => {
-  // Record 0192. The zip file goes up in parts, so a part can stop on its
-  // way and the server can lose an import that waited for a day.
+  // The zip file goes up in parts, so a part can stop on its way and the server
+  // can lose an import that waited for a day.
   assert.equal(
     importRefusalMessage({ code: 'request_timeout' }),
     'The zip file stopped on its way to the server. Check the connection, then import again.',
@@ -741,8 +741,8 @@ await test('an export past the bounds of one zip file says what to do', () => {
 });
 
 await test('an archive job that waits says when to try again', () => {
-  // Record 0170. One import or export of an account runs at once, and a few
-  // of the installation.
+  // One import or export of an account runs at once, and a few of the
+  // installation.
   assert.equal(
     importRefusalMessage({ code: 'archive_job_running' }),
     'An import or an export of your account runs now. Wait until it ends, then try again.',
@@ -766,8 +766,8 @@ await test('an archive job that waits says when to try again', () => {
 });
 
 await test('the check of an export names its cause by the status of its answer', () => {
-  // Record 0178. The browser reads the export address itself, so the check
-  // before it is the one place where a refusal can reach the person.
+  // The browser reads the export address itself, so the check before it is the
+  // one place where a refusal can reach the person.
   assert.equal(
     exportCheckMessage(401),
     'Sign in again to download your notes.',
@@ -881,8 +881,8 @@ function readCode(error: unknown): unknown {
 }
 
 await test('a limit of the month names its own cause and when it ends', () => {
-  // Record 0193. An export past the download limit, and an import past the
-  // object write cap, each have a sentence of their own.
+  // An export past the download limit, and an import past the object write cap,
+  // each have a sentence of their own.
   assert.equal(
     downloadRefusalMessage({ code: 'download_limit' }),
     'The download limit of this month is used. Downloads start again next month. You can still write and save notes.',

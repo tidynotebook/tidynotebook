@@ -54,9 +54,9 @@ export function archiveBytesAllowed(bytes: number): boolean {
  * The most bytes of the names of the files of one archive, together.
  *
  * The reader of an import keeps the name of each file of an archive until it
- * has checked them all, and two imports can run at once (record 0170), so
- * the names need a bound of their own: the count and the length of each name
- * alone allow gigabytes.
+ * has checked them all, and two imports can run at once, so the names need a
+ * bound of their own: the count and the length of each name alone allow
+ * gigabytes.
  *
  * The bound is the full count of files, `maxArchiveEntries`, with the longest
  * name of one file, `maxSegmentBytes`, and one separator for each. A path of

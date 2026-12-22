@@ -2,13 +2,13 @@
  * The operator invitation command, `pnpm account:invite`.
  *
  * An operator invites one address from a shell, as an administrator does in
- * the application (record 0108). The command makes the same invitation: the
- * link goes by mail when the installation has a mail transport, from the
- * environment or from the settings of the application (record 0148), and the
- * command prints it otherwise. The invited person opens the link, chooses a
- * password, and the account exists. With `--print-link`, the command sends no
- * mail and prints the link also on an installation with mail, so an operator
- * can set up an account whose mailbox the operator cannot read.
+ * the application. The command makes the same invitation: the link goes by mail
+ * when the installation has a mail transport, from the environment or from the
+ * settings of the application, and the command prints it otherwise. The invited
+ * person opens the link, chooses a password, and the account exists. With
+ * `--print-link`, the command sends no mail and prints the link also on an
+ * installation with mail, so an operator can set up an account whose mailbox
+ * the operator cannot read.
  */
 import process from 'node:process';
 import { adoptLegacyEnvironment, normalizeEmail } from '@tidynotebook/core';

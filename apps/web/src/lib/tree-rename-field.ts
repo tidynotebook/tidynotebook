@@ -1,6 +1,5 @@
 /**
- * The field of a rename in place in the tree, as a state machine (record
- * 0164).
+ * The field of a rename in place in the tree, as a state machine.
  *
  * F2 turns the name of a row into a field. Enter and a move away keep the
  * name, and Escape gives the old name back. The three can follow each other

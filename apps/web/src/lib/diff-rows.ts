@@ -2,13 +2,13 @@
  * The rows that a line comparison shows a person.
  *
  * History compares a version with the current text and Review compares the
- * text of a save with the note now (records 0087 and 0166). Both read the
- * hunks of `@tidynotebook/editor`, which keep the terminator of every line, so a
- * line whose only change is its line ending, such as the last line of a note
- * that gained a line after it, came out as removed and added with the same
- * words. A person cannot see a line ending, so this module compares the words
- * of a line and nothing else. The row of a version counts its changes from
- * the same rows, so the row and its comparison never disagree.
+ * text of a save with the note now. Both read the hunks of
+ * `@tidynotebook/editor`, which keep the terminator of every line, so a line
+ * whose only change is its line ending, such as the last line of a note that
+ * gained a line after it, came out as removed and added with the same words. A
+ * person cannot see a line ending, so this module compares the words of a line
+ * and nothing else. The row of a version counts its changes from the same rows,
+ * so the row and its comparison never disagree.
  *
  * The module is pure, so `diff-rows.test.ts` states every rule.
  */

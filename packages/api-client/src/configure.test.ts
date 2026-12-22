@@ -1,4 +1,4 @@
-/** The closed OAuth exception to problem normalization (0226). */
+/** The closed OAuth exception to problem normalization. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { normalizeProtocolError } from './configure.ts';

@@ -1,5 +1,5 @@
 /**
- * The save facts of the open note, which change no render (record 0175).
+ * The save facts of the open note, which change no render.
  *
  * They decide three things that the screen writes when one of them changes:
  * the save state on the root of the note, for automation; the facts of the

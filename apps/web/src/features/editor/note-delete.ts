@@ -5,7 +5,7 @@
  * this function, so one deletion path writes the same tombstone for one note
  * and for many. The write itself is one operation of the local store: it marks
  * every working copy of each note deleted in one transaction, so no open editor
- * can bring the note back with its next save. See decision record 0032.
+ * can bring the note back with its next save.
  */
 import { isLocalStorageError, type LocalStore } from '@tidynotebook/sync';
 

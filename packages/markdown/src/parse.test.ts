@@ -1,6 +1,6 @@
 /**
  * The parse of the blocks alone, and the reading of the lines that decides
- * when it runs (record 0182).
+ * when it runs.
  *
  * The limit of the marks of one inline block rests on two facts. The parse
  * with every inline construct off finds exactly the inline blocks of the
@@ -13,9 +13,9 @@
  * reads the same notes each time.
  *
  * The parse of every shape of note grows with its size, or a count before
- * the parse refuses the note (records 0182 and 0185). That is held with a
- * count of work, not of time: the elements that the array splices move and
- * the array searches read, and the code units that the parse reads.
+ * the parse refuses the note. That is held with a count of work, not of time:
+ * the elements that the array splices move and the array searches read, and the
+ * code units that the parse reads.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

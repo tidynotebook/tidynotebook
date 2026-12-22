@@ -1,5 +1,5 @@
 /**
- * The footnote label rule of the product, in one place (record 0156).
+ * The footnote label rule of the product, in one place.
  *
  * remark reads GFM footnotes through `micromark-extension-gfm-footnote`, and
  * the Lezer grammar of `@tidynotebook/editor` reads them through its own

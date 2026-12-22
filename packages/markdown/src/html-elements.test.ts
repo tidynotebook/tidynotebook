@@ -1,5 +1,5 @@
 /**
- * The HTML that an author may write (record 0157).
+ * The HTML that an author may write.
  *
  * The renderer trusts this list, so each rule of its shape is proved here
  * rather than read from rendered HTML.

@@ -9,16 +9,16 @@
  *
  * What this renderer never does:
  *
- * - It never emits HTML that the author list does not name (record 0157). The
- *   HTML of a note goes through parse5, the parser of the HTML standard, and
- *   an element outside the list leaves its tags and keeps its text. A
- *   `<script>` block leaves with its content, and an `onerror` attribute and a
- *   `style` attribute leave. The elements of the renderer carry a mark of one
- *   render through that parse, so an author cannot forge one.
+ * - It never emits HTML that the author list does not name. The HTML of a note
+ *   goes through parse5, the parser of the HTML standard, and an element
+ *   outside the list leaves its tags and keeps its text. A `<script>` block
+ *   leaves with its content, and an `onerror` attribute and a `style` attribute
+ *   leave. The elements of the renderer carry a mark of one render through that
+ *   parse, so an author cannot forge one.
  * - It never fetches anything itself. An internal reference stays a path that
  *   the caller resolves through the generated API operations. An external
  *   image over HTTPS keeps its address, so the browser of the reader loads it
- *   and the host of that image learns of the reader (decision 0067).
+ *   and the host of that image learns of the reader.
  * - It never evaluates front matter. The parser keeps the YAML text in its
  *   own syntax node, and the Markdown to HTML stage emits it as escaped text
  *   in one metadata block.
@@ -26,8 +26,8 @@
  *   parser sees it and bounds the parsed tree afterwards.
  *
  * A new line inside a paragraph is a line break, the way Obsidian and Notion
- * show it (decision 0107). CommonMark would join the two lines with a space;
- * this renderer writes a `br` element, and the live preview keeps the line.
+ * show it. CommonMark would join the two lines with a space; this renderer
+ * writes a `br` element, and the live preview keeps the line.
  *
  * A block quote that opens with an alert marker, for example `[!NOTE]`,
  * becomes an alert: the marker leaves the text and the quote states its tone.
@@ -35,16 +35,15 @@
  *
  * Code in a fence of a known language is highlighted with the parsers of
  * `./code-languages.ts` and the token map of `./code-tokens.ts`, which the
- * editor reads as well (record 0159), so a token has one colour on both
- * surfaces.
+ * editor reads as well, so a token has one colour on both surfaces.
  *
  * Math and Mermaid are handled differently. Math sources render through
  * `./math.ts` into sanitized KaTeX after the main sanitizer ran, so KaTeX
  * styles survive without reopening the main schema. A Mermaid fence stays a
  * `data-diagram` placeholder in HTML; the editor and the published page draw
- * it inside an isolated frame (record 0158). In both cases a failure keeps the
- * source verbatim inside the placeholder, so no content is lost and the
- * editor can still show the region as text.
+ * it inside an isolated frame. In both cases a failure keeps the source
+ * verbatim inside the placeholder, so no content is lost and the editor can
+ * still show the region as text.
  */
 import type {
   Element,
@@ -180,8 +179,7 @@ function codeText(node: Code, value: string): ElementContent[] {
  * Renders a fenced or indented code block.
  *
  * Every block other than a diagram is a `figure` of the class
- * `notes-code`, with its label in a `figcaption` when it has one (record
- * 0174).
+ * `notes-code`, with its label in a `figcaption` when it has one.
  *
  * A `mermaid` fence stays a diagram placeholder that keeps its source. The
  * editor and the published page draw it inside an isolated frame; HTML never
@@ -207,9 +205,9 @@ function codeBlock(node: Code): Element {
     properties: {},
     children: [code],
   };
-  // A block is a figure with its language as its caption (record 0174), so a
-  // reader reads the language with no script, and the script of a published
-  // page puts the copy action on the figure.
+  // A block is a figure with its language as its caption, so a reader reads the
+  // language with no script, and the script of a published page puts the copy
+  // action on the figure.
   const label = codeBlockLabel(node.lang ?? '');
   return {
     type: 'element',
@@ -295,7 +293,7 @@ export type RenderMarkdownOptions = {
    *
    * A surface that opens every note of the workspace leaves it out, and a link
    * between notes then keeps the address of the workspace itself. The
-   * published page of decision 0031 is the surface that passes one.
+   * published page is the surface that passes one.
    */
   readonly noteHref?: (target: NoteTarget) => string | null;
 };
@@ -395,10 +393,10 @@ function applyUrlPolicy(options: RenderMarkdownOptions = {}) {
         node.properties = title === null ? { src, alt } : { src, alt, title };
         return;
       }
-      // An external picture is content, so it renders as a picture (decision
-      // 0067). The sanitizer keeps `http` and `https` on an image source and
-      // nothing else, and an image element runs no script, so the cost is the
-      // request that the reader makes to the host of the picture.
+      // An external picture is content, so it renders as a picture. The
+      // sanitizer keeps `http` and `https` on an image source and nothing else,
+      // and an image element runs no script, so the cost is the request that
+      // the reader makes to the host of the picture.
       if (target.kind === 'external' && allowsExternalImage(target.href)) {
         const title = stringProperty(node, 'title');
         // The referrer never leaves with the request, so the host of the
@@ -424,7 +422,7 @@ function applyUrlPolicy(options: RenderMarkdownOptions = {}) {
 const lineEnding = /[ \t]*(?:\r?\n|\r)[ \t]*/;
 
 /**
- * Turns each soft line break into a hard break (decision 0107).
+ * Turns each soft line break into a hard break.
  *
  * The parser keeps a soft break as a line ending inside a text node. This step
  * splits that node, so the break reaches the HTML as the same `br` element a
@@ -491,8 +489,8 @@ function applyAlerts() {
       // The marker owns the line it stands on, so the break that ends that
       // line leaves with it, and the alert text starts on the first line.
       // The line ending after the break is the start of the next text node,
-      // which holds the alert text itself when the HTML parse of record 0157
-      // joined the two, so only the line ending leaves.
+      // which holds the alert text itself when the HTML parse joined the two,
+      // so only the line ending leaves.
       if (opening.value === '') {
         const next = first.children[1];
         if (next?.type === 'element' && next.tagName === 'br') {
@@ -624,7 +622,7 @@ function keepAuthorElements(
 }
 
 /**
- * Parses the HTML that the author wrote and keeps its safe set (record 0157).
+ * Parses the HTML that the author wrote and keeps its safe set.
  *
  * The Markdown to HTML stage keeps each HTML node of the note as a raw node.
  * `hast-util-raw` gives the tree to parse5, the parser of the HTML standard,
@@ -656,7 +654,7 @@ function keepAuthorHtml() {
 }
 
 /**
- * Draws the check mark beside the box of each task (record 0033).
+ * Draws the check mark beside the box of each task.
  *
  * The box is a disabled checkbox, and the page draws it from the theme. An
  * input holds no child, so the mark is the element after it: the line of the
@@ -873,7 +871,7 @@ function buildRenderProcessor(options: RenderMarkdownOptions = {}) {
     .use(keepOuterLinks)
     .use(remarkRehype, {
       // The HTML of the author stays as raw nodes here, and `keepAuthorHtml`
-      // parses it and keeps the safe set of record 0157 right after.
+      // parses it and keeps the safe set right after.
       allowDangerousHtml: true,
       // Footnote identifiers are namespaced here, so the sanitizer does not have
       // to namespace them a second time. See `sanitizeSchema`.

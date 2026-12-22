@@ -14,9 +14,9 @@ const recordObservers = new Set<(record: LogRecord) => void>();
  * Adds one reader of every complete record, and returns its removal.
  *
  * The telemetry export reads the same catalogued records that the log holds,
- * so it can carry no field that the log does not (record 0020). A reader
- * sees each record before the Pino level filter, so a metric that counts a
- * debug event still counts at the `info` level.
+ * so it can carry no field that the log does not. A reader sees each record
+ * before the Pino level filter, so a metric that counts a debug event still
+ * counts at the `info` level.
  */
 export function observeRecords(
   observer: (record: LogRecord) => void,

@@ -6,13 +6,12 @@ post:
     chooses. The first use of a valid token sets the password, marks the
     address verified, makes the account and starts its session. When the
     installation names its legal documents, the first use must also give the
-    consent of the person (record 0120). A first use without a password is
-    refused with verification_password_required, and without consent with
-    consent_required. A later use of a valid token answers the address of
-    the account, ignores a password, and starts no session. A link stays
-    valid until it expires. An expired, a replaced and an unknown token all
-    take one refusal. The token travels in the body, so it reaches no address
-    log.
+    consent of the person. A first use without a password is refused with
+    verification_password_required, and without consent with consent_required. A
+    later use of a valid token answers the address of the account, ignores a
+    password, and starts no session. A link stays valid until it expires. An
+    expired, a replaced and an unknown token all take one refusal. The token
+    travels in the body, so it reaches no address log.
   tags:
     - auth
   security: []

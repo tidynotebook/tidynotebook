@@ -1,9 +1,8 @@
 /**
- * What every server process of one installation shares besides the data
- * (record 0121): the attempt counters of the limited routes, the right to
- * run one maintenance job, the reservations of the open notice streams
- * (record 0129), the archive jobs that run (record 0170), and the counts of
- * each month (record 0193).
+ * What every server process of one installation shares besides the data: the
+ * attempt counters of the limited routes, the right to run one maintenance job,
+ * the reservations of the open notice streams, the archive jobs that run, and
+ * the counts of each month.
  *
  * PostgreSQL already holds every other shared fact of the product, so it
  * holds these too. The counters live in `attempt_counters` and change through
@@ -44,7 +43,7 @@ import { defaultConnectionTimeoutMs } from './workspace-store/index.ts';
  *
  * It is the store of the monthly counts as well: each process adds the sums
  * of its memory to the one monthly table, and a check reads the totals that
- * every process wrote (record 0193).
+ * every process wrote.
  */
 export type CoordinationHandle = MonthlyUsageStore &
   AttemptCounters &

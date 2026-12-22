@@ -1,5 +1,5 @@
 /**
- * GFM footnotes for the Lezer Markdown parser (record 0156).
+ * GFM footnotes for the Lezer Markdown parser.
  *
  * The parser that CodeMirror runs knows CommonMark and, with the GFM bundle,
  * tables, task items, strikethrough and autolinks, but no footnote. remark
@@ -88,11 +88,11 @@ function parseDefinition(cx: BlockContext, line: Line): boolean | null {
  * A blank line that the definition holds becomes a node of the definition,
  * so the range of the definition covers it, as the range of a quote covers
  * its quoted blank lines. A later parse reuses a block of an earlier one
- * only when the line after the block was read too (record 0155). The parser
- * keeps that rule for its own list items with a list of their types, and a
- * definition with a blank line at its end looked complete without it: a
- * parse that stopped on the blank line kept the definition without the
- * indented paragraph after it, which then read as code.
+ * only when the line after the block was read too. The parser keeps that rule
+ * for its own list items with a list of their types, and a definition with a
+ * blank line at its end looked complete without it: a parse that stopped on the
+ * blank line kept the definition without the indented paragraph after it, which
+ * then read as code.
  */
 function continuesDefinition(
   cx: BlockContext,

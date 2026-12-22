@@ -1,4 +1,4 @@
-/** Making a note queues its create at once (record 0104). */
+/** Making a note queues its create at once. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createNote, type NoteCreationStore } from './create-note.ts';

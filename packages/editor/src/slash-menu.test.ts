@@ -137,7 +137,7 @@ await test('a choice of a block is one transaction and one step of undo', () => 
 
 await test('a choice waits while the view composes', () => {
   // Review of issue 259: the choice ran inside an IME composition, which
-  // loses the composed characters (record 0082).
+  // loses the composed characters.
   const sent: unknown[] = [];
   const view = {
     composing: true,

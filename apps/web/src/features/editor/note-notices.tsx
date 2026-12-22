@@ -52,7 +52,7 @@ export function NoteNotices({
         )}
         {/*
         A save of this device that joined work of another device offers
-        Review here, on the note it belongs to (record 0087).
+        Review here, on the note it belongs to.
       */}
         <ReviewNoticeBar
           store={store}

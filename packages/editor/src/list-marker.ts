@@ -1,6 +1,6 @@
 /**
  * The marker of one list line, from the syntax tree, and the caret rule of
- * the markers that are drawn at every caret (record 0132).
+ * the markers that are drawn at every caret.
  *
  * A bullet and a task box are drawn on the line whatever the caret does, the
  * way Notion and Obsidian draw them. The source before the item text is
@@ -101,13 +101,13 @@ export function listMarkerOnLine(
 }
 
 /**
- * Whether the live preview draws a marker at every caret (record 0132).
+ * Whether the live preview draws a marker at every caret.
  *
  * A task box always is, whatever list holds it. A bullet is once a space
  * follows it: CommonMark already reads a lone `-` as an empty item, but a
  * person who has typed only the `-` has not asked for a list yet, so it stays
  * the character they typed until the space arrives. An ordered number is text
- * a person edits, so it keeps record 0092 and a caret reaches it.
+ * a person edits, so it stays text and a caret reaches it.
  */
 export function drawnAtEveryCaret(marker: ListMarker): boolean {
   if (marker.task !== null) return true;
@@ -298,7 +298,7 @@ const markerTap = ViewPlugin.define((view) => ({
 }));
 
 /**
- * Takes the taps on the page margin to the left of the editor (record 0132).
+ * Takes the taps on the page margin to the left of the editor.
  *
  * The page that holds the editor keeps a margin between the edge of the
  * screen and the text, and that margin is outside the editor, so a tap on it
@@ -391,11 +391,10 @@ export function lineTextStart(state: EditorState, pos: number): number | null {
  * first press goes to the start of the text after the markers, and a second
  * press goes to the start of the line. On a line that wraps, a press first
  * goes to the start of the visual line, `wrapStart`, as the Home of
- * CodeMirror does. A drawn bullet or task box holds no caret (record 0132),
- * so a caret at the start of its text stays there. Shift and Home still
- * reach the start of the line, because a range may end in the marker, so a
- * person can select the marker as text with a second press and never with
- * the first one.
+ * CodeMirror does. A drawn bullet or task box holds no caret, so a caret at the
+ * start of its text stays there. Shift and Home still reach the start of the
+ * line, because a range may end in the marker, so a person can select the
+ * marker as text with a second press and never with the first one.
  */
 export function homeTarget(
   state: EditorState,
@@ -450,7 +449,7 @@ function smartHome(extend: boolean): Command {
   };
 }
 
-/** The caret rule of the drawn list markers (record 0132). */
+/** The caret rule of the drawn list markers. */
 export function listMarkerCaret(): Extension {
   return [
     EditorState.transactionFilter.of(markerCaretFilter),

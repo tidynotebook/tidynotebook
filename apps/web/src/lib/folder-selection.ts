@@ -1,10 +1,10 @@
 /**
  * Pure rules for the folder that receives a new item.
  *
- * One selected folder is the parent of New note and of New folder (record
- * 0029). The selection follows the note that is open, so a create action puts
- * its result next to the note a person is reading (record 0034), and the tree
- * marks that folder so the parent is never a guess.
+ * One selected folder is the parent of New note and of New folder. The
+ * selection follows the note that is open, so a create action puts its result
+ * next to the note a person is reading, and the tree marks that folder so the
+ * parent is never a guess.
  */
 
 import { folderOf, folderPaths, joinNotePath } from './note-name.ts';

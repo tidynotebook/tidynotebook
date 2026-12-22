@@ -86,7 +86,7 @@ await test('a failed run of a job names the job and nothing of an account', () =
   const logger = createLogger(memory.sink, {
     now: () => '2026-10-04T10:00:00.000Z',
   });
-  // The removal of locked accounts is a job of the hourly run (record 0201).
+  // The removal of locked accounts is a job of the hourly run.
   logger.emit('maintenance.failed', { job: 'removals' });
   logger.emit('maintenance.failed', { job: 'trials' });
   assert.deepEqual(memory.records, [

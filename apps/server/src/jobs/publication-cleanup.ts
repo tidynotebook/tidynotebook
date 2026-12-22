@@ -2,10 +2,9 @@
  * Composition-bound retention run of published links.
  *
  * It takes away the record of a link that stopped and the record of a reading
- * ticket that expired. It does not take access away: decision 0030 makes a
- * revoked link and an expired link stop at the next request, because the
- * resolve rule reads the record on every call. This run only removes the dead
- * row.
+ * ticket that expired. It does not take access away: a revoked link and an
+ * expired link stop at the next request, because the resolve rule reads the
+ * record on every call. This run only removes the dead row.
  *
  * The hourly run of `composition/maintenance.ts` calls it beside the sync run
  * and the attachment run, so this deployment gains no second scheduler and no

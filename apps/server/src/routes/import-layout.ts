@@ -3,10 +3,10 @@
  *
  * An archive of an export holds notes at their folder paths and pictures in
  * `attachments/`. An Obsidian vault holds the same Markdown with three
- * differences (record 0172): pictures beside the notes, the settings of the
- * tool and of a file system, and wiki links. This module states what the
- * import does with each, as pure functions, so a unit test holds every case
- * and the handler of `import.ts` only reads the archive and commits.
+ * differences: pictures beside the notes, the settings of the tool and of a
+ * file system, and wiki links. This module states what the import does with
+ * each, as pure functions, so a unit test holds every case and the handler of
+ * `import.ts` only reads the archive and commits.
  *
  * - The settings of a tool are not notes: the folders `.obsidian`, `.trash`
  *   and `.git`, the `__MACOSX` folder of a macOS archive, `.DS_Store`, and a

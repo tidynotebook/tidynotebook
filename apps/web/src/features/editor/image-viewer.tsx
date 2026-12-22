@@ -20,7 +20,7 @@ import {
 } from '@tidynotebook/ui';
 
 /**
- * The image viewer of a note (record 0145).
+ * The image viewer of a note.
  *
  * A press on a picture of the note opens it here, in the one dialog of
  * `@tidynotebook/ui`. The picture stands on the viewer background,

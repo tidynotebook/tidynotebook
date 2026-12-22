@@ -1,11 +1,11 @@
 /**
  * The update of the installed application across every open tab.
  *
- * Record 0086 asks a client to persist its working text before a waiting
- * worker takes over, to coordinate every open tab, and to keep the text when
- * any step fails. This module holds that order. Every effect is a port, so
- * a test drives each failure, and the browser adapters at the end are the
- * only code that reads a browser interface.
+ * A client must persist its working text before a waiting worker takes over, to
+ * coordinate every open tab, and to keep the text when any step fails. This
+ * module holds that order. Every effect is a port, so a test drives each
+ * failure, and the browser adapters at the end are the only code that reads a
+ * browser interface.
  *
  * One tab leads an update. Each open tab holds a shared tab lock for its
  * whole life. The leader asks the other tabs to close, and a tab closes only
@@ -306,8 +306,8 @@ export type TabLockOptions = {
  *
  * A browser without the Web Locks API cannot state which tabs are open, so
  * the claim falls back to the sync lease: it refuses while another tab holds
- * a live lease, which is the check that this application made before record
- * 0086. The lock ends by itself when the tab unloads.
+ * a live lease, which is the check that this application made in an earlier
+ * release. The lock ends by itself when the tab unloads.
  */
 export function holdTabLock(
   store: LocalStore | null,

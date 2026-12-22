@@ -1,5 +1,5 @@
 type: string
-description: What happened to an account (record 0190).
+description: What happened to an account.
 enum:
   - made
   - verified

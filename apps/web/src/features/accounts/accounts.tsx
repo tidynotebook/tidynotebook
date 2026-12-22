@@ -21,20 +21,18 @@ import {
  * Account screens: first-run setup, login, and settings.
  *
  * The sign in screen and the setup screen are the two screens that carry the
- * wordmark, which is a monochrome mark and the product name (decisions 0062
- * and 0064). Both are one centred column on the chrome plane with one raised
- * panel, so a first run meets a neutral surface and the one filled control on
- * it is the one action.
+ * wordmark, which is a monochrome mark and the product name. Both are one
+ * centred column on the chrome plane with one raised panel, so a first run
+ * meets a neutral surface and the one filled control on it is the one action.
  *
  * Settings is the one place for the profile, the palette, the spell check,
- * offline availability, and sign-out. It is a page of the workspace frame (record
- * 0091), so the breadcrumb and the sidebar are the way back, and the
- * sections that act on one workspace act on the workspace of the address.
- * It reads as sections and not as a stack of cards: each section states its
- * name and its sentence in a column of its own and holds its controls beside
- * them, and a hairline separates one from the next. Theme changes apply
- * locally first and sync in the background through the provider in
- * `app.tsx`.
+ * offline availability, and sign-out. It is a page of the workspace frame, so the
+ * breadcrumb and the sidebar are the way back, and the sections that act on one
+ * workspace act on the workspace of the address. It reads as sections and not as
+ * a stack of cards: each section states its name and its sentence in a column of
+ * its own and holds its controls beside them, and a hairline separates one from
+ * the next. Theme changes apply locally first and sync in the background through
+ * the provider in `app.tsx`.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
@@ -122,7 +120,7 @@ function SignedInFooter({
 }
 
 /**
- * The one screen of a locked account (record 0201).
+ * The one screen of a locked account.
  *
  * When the installation names an account portal, the one filled action opens
  * it, and the portal unlocks the account. The person can also export the
@@ -258,7 +256,7 @@ type DocumentsState =
 
 /**
  * The step that asks for consent again after the operator raised a version
- * of the terms or of the privacy notice (record 0120).
+ * of the terms or of the privacy notice.
  *
  * The one filled action accepts. A person who does not accept can export
  * their notes, delete their account, or sign out, and the application stays
@@ -418,11 +416,11 @@ type SetupStatus =
       readonly initialized: boolean;
       /** Whether setup asks for the code from the log of the server. */
       readonly setupCodeRequired: boolean;
-      /** Whether a person can ask for an account (record 0114). */
+      /** Whether a person can ask for an account. */
       readonly openRegistration: boolean;
-      /** Whether a person can reset a password by mail (record 0141). */
+      /** Whether a person can reset a password by mail. */
       readonly passwordReset: boolean;
-      /** The terms and the privacy notice, or `null` (record 0120). */
+      /** The terms and the privacy notice, or `null`. */
       readonly legalDocuments: LegalDocuments | null;
       /** Whether the page offers **Continue with Google**. */
       readonly googleSignIn: boolean;

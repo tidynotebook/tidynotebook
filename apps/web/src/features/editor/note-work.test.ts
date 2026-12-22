@@ -142,8 +142,8 @@ class Editor {
 }
 
 await test('the keys of one frame reach the store in one append', async () => {
-  // Record 0175. The editor held its keys in memory for up to a second, so
-  // a closed tab, a killed phone browser or a crash lost them.
+  // The editor held its keys in memory for up to a second, so a closed tab, a
+  // killed phone browser or a crash lost them.
   const editor = new Editor();
   editor.type('a');
   editor.type('b');
@@ -212,9 +212,9 @@ await test('a version after a lost append writes the whole document first', asyn
 });
 
 await test('a draft states its vector only when the store holds its keys', async () => {
-  // Record 0175. The open of a note takes the text of the document when
-  // the document covers the vector of the draft, so a vector for a key that
-  // no write took would drop that key.
+  // The open of a note takes the text of the document when the document covers
+  // the vector of the draft, so a vector for a key that no write took would
+  // drop that key.
   const editor = new Editor();
   editor.type('a');
   const written = await editor.work.writeDraft(false);
@@ -240,8 +240,8 @@ await test('a flush appends at once, with no frame', async () => {
 });
 
 await test('only the editor that wrote a document change skips it', () => {
-  // Record 0175. A mark of the tab made a second editor of the same note in
-  // this tab skip the work of the first.
+  // A mark of the tab made a second editor of the same note in this tab skip
+  // the work of the first.
   const change: LocalChange = {
     accountId: 'account-1',
     workspaceId: 'workspace-1',
@@ -261,9 +261,9 @@ await test('only the editor that wrote a document change skips it', () => {
 });
 
 await test('no append runs once an append failed', async () => {
-  // Record 0181. Every frame appended its work after an append had failed,
-  // and that work built on the work that the store lacked. The store could
-  // not apply it, and every read of the note failed.
+  // Every frame appended its work after an append had failed, and that work
+  // built on the work that the store lacked. The store could not apply it, and
+  // every read of the note failed.
   const editor = new Editor();
   editor.appendFails = true;
   editor.type('a');
@@ -333,9 +333,9 @@ await test('a loss that begins while the whole document is written stays', async
 });
 
 await test('a stored document that lacks the work of the editor gets it again', async () => {
-  // Record 0181. A snapshot writes the whole document of the server over
-  // the row, which can lack work that this editor appended. The editor did
-  // not know, so later keys built on work that the store no longer held.
+  // A snapshot writes the whole document of the server over the row, which can
+  // lack work that this editor appended. The editor did not know, so later keys
+  // built on work that the store no longer held.
   const editor = new Editor();
   editor.type('a');
   editor.type('b');
@@ -355,9 +355,9 @@ await test('a stored document that lacks the work of the editor gets it again', 
 });
 
 await test('work of an old generation waits in the editor and the draft', async () => {
-  // Record 0181. A new generation holds none of the work of this editor.
-  // The store refuses each write of it, so the version fails and the draft
-  // keeps the text for the next open of the note.
+  // A new generation holds none of the work of this editor. The store refuses
+  // each write of it, so the version fails and the draft keeps the text for the
+  // next open of the note.
   const editor = new Editor();
   editor.type('a');
   await editor.work.flush();

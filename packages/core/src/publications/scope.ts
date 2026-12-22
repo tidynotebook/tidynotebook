@@ -3,7 +3,7 @@
  *
  * A note link opens one note by its identifier, so a rename keeps the link. A
  * folder link opens every note below one folder, because a folder is a part of
- * a note path under decision 0005.
+ * a note path.
  *
  * The comparison of a folder runs over path segments, never over characters.
  * `isBelowFolder` in `../files/path.ts` holds that rule, and the rename of a
@@ -14,10 +14,10 @@
  * link opens a note and never an attachment. A path that the rule refuses is
  * out of scope, so the rule fails closed.
  *
- * A note in the Trash is out of scope, as decision 0030 states. The Trash is
- * the set of files whose head is a tombstone, so the rule reads the `deleted`
- * member of the note and refuses it there. A caller cannot forget the Trash,
- * because it does not state it.
+ * A note in the Trash is out of scope. The Trash is the set of files whose head
+ * is a tombstone, so the rule reads the `deleted` member of the note and
+ * refuses it there. A caller cannot forget the Trash, because it does not state
+ * it.
  */
 import { fail, ok, type Result } from '../files/model.ts';
 import { isBelowFolder, normalizePath } from '../files/path.ts';

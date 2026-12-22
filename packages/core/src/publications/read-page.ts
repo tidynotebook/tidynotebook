@@ -1,10 +1,9 @@
 /**
  * The page use case: everything that one published address shows.
  *
- * Decision 0031 makes the published page one document that the server builds,
- * and decision 0047 makes it the answer for every state of a link. That one
- * document needs four facts at once, so this use case answers all four from
- * one read:
+ * The published page is one document that the server builds, and it is the
+ * answer for every state of a link. That one document needs four facts at once,
+ * so this use case answers all four from one read:
  *
  * ```text
  * whether the link opens, or waits for a password, or opens nothing
@@ -25,7 +24,7 @@
  * `locked` is the one state that a caller can tell apart from a refusal, and
  * it exists because a password form cannot be shown without it. Every other
  * failure, including a note outside the scope, answers `unavailable`, so the
- * four causes of decision 0030 still read alike.
+ * four causes of a refusal still read alike.
  */
 import { maxListedFiles } from '../files/read.ts';
 import type {

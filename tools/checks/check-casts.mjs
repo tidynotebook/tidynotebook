@@ -1,14 +1,13 @@
 /**
  * Type assertion check for the JavaScript files.
  *
- * Decision record 0019 allows no type assertion except `as const`. oxlint
- * refuses `as` and the angle bracket form in a TypeScript file, but a
- * JavaScript file that `tsc` checks asserts a type with a JSDoc cast: a block
- * comment with a `@type` tag right before a parenthesized expression. No lint
- * rule reads that form, so this check refuses it in every tracked `.mjs`,
- * `.js` and `.cjs` file. `@type {const}` is the JSDoc form of `as const`, so
- * it passes. A `@type` tag on a declaration is an annotation and not a cast,
- * so it passes too.
+ * The code holds no type assertion except `as const`. oxlint refuses `as` and
+ * the angle bracket form in a TypeScript file, but a JavaScript file that `tsc`
+ * checks asserts a type with a JSDoc cast: a block comment with a `@type` tag
+ * right before a parenthesized expression. No lint rule reads that form, so
+ * this check refuses it in every tracked `.mjs`, `.js` and `.cjs` file. `@type
+ * {const}` is the JSDoc form of `as const`, so it passes. A `@type` tag on a
+ * declaration is an annotation and not a cast, so it passes too.
  *
  * A separate root permits a disposable negative check without the real tree,
  * in the same shape as `tools/checks/check-docs.mjs`. The tree is a git work tree,

@@ -1,12 +1,11 @@
 /**
- * The name that the open note takes from its first heading (record 0163).
+ * The name that the open note takes from its first heading.
  *
  * `headingStep` of `lib/note-auto-name.ts` decides each boundary. This module
  * holds what the rule needs across versions: the heading that the note had
  * when the editor last read its name. The daily note layout of the member
- * keeps the date of a daily note (record 0099). The editor asks for a new path
- * at the boundary of a version, so one version holds the new heading and the
- * new name.
+ * keeps the date of a daily note. The editor asks for a new path at the
+ * boundary of a version, so one version holds the new heading and the new name.
  */
 import {
   headingNameOf,

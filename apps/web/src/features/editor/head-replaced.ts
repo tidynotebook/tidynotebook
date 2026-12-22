@@ -1,16 +1,15 @@
 /**
- * What an open note does when the head of its file moved (record 0179).
+ * What an open note does when the head of its file moved.
  *
  * The ordered feed brings the version another device wrote, a restore, or a
  * snapshot, and the local store drops a working copy that held nothing of its
- * own (record 0073). The open editor is bound to the document of the note,
- * and every change of the store joins the stored document into it, so the
- * text on the screen is the new text and the one editor stays. The editor
- * only takes the new head as the base of its next save, when nothing of this
- * device is at stake.
+ * own. The open editor is bound to the document of the note, and every change
+ * of the store joins the stored document into it, so the text on the screen is
+ * the new text and the one editor stays. The editor only takes the new head as
+ * the base of its next save, when nothing of this device is at stake.
  *
- * A new generation of the document cannot join (record 0084). That case
- * alone reads the note again, with a new editor.
+ * A new generation of the document cannot join. That case alone reads the note
+ * again, with a new editor.
  *
  * The rules are here and not in the screen, because a rule the screen writes
  * is a rule no test can read.
@@ -57,7 +56,7 @@ export function headToAdopt(open: OpenNote): string | null {
 }
 
 /**
- * The generation of the document that an editor opens from (record 0181).
+ * The generation of the document that an editor opens from.
  *
  * It is the generation that the loader read with the text, never the one of
  * a later read: a new generation that arrives between the two would join the
@@ -79,7 +78,7 @@ export function openedGeneration(
  * generation and an editor with no key of this session. `keep` leaves the
  * editor as it is: a new generation under typed work. The store refuses each
  * write of that work, and the draft keeps its text for the next open of the
- * note (record 0181).
+ * note.
  */
 export function storedDocumentStep(input: {
   /**

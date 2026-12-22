@@ -1,5 +1,5 @@
 /**
- * The one link preview of every address of the installation (design 028).
+ * The one link preview of every address of the installation.
  *
  * A chat service that reads a shared address shows the tags of its answer.
  * A private address of the application names a workspace and a note, and a
@@ -35,8 +35,7 @@ export const linkPreviewImageSize = { width: 1200, height: 630 } as const;
  * The name of the card that the build emits, with its hash.
  *
  * `apps/web/src/pwa/icons.ts` emits the file under a name that follows its
- * bytes (decision 0074). No test holds the two together, so change them
- * together.
+ * bytes. No test holds the two together, so change them together.
  */
 export const linkPreviewCardFile = /^social-card-[A-Za-z0-9_-]{8}\.png$/;
 

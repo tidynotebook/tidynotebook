@@ -4,7 +4,7 @@ import {
   type SyncNoticesServerMessage,
 } from '@tidynotebook/api-client';
 /**
- * The sync notices of one tab and one account (records 0124, 0130).
+ * The sync notices of one tab and one account.
  *
  * This module joins the parts of `@tidynotebook/sync` for the browser. The lease
  * keeper holds the sender lease for the tab. Tabs share their open workspace
@@ -81,8 +81,8 @@ export type TabNotices = {
   readonly open: (workspaceId: string | null) => void;
   /**
    * Asks the tab that holds the lease for a pass of one workspace now. A
-   * check of the open copy waits for that pass (record 0265), and the lease
-   * tab can otherwise rest for minutes on a healthy stream.
+   * check of the open copy waits for that pass, and the lease tab can otherwise
+   * rest for minutes on a healthy stream.
    */
   readonly requestPull: (workspaceId: string) => void;
   /** States every workspace of the account with queued work. */
@@ -98,7 +98,7 @@ export type TabNotices = {
   readonly suspend: () => Promise<void>;
   /**
    * Hears each change of the account that the stream of any tab of the
-   * account reports, and answers the function that stops it (record 0201).
+   * account reports, and answers the function that stops it.
    */
   readonly onAccountChanged: (listener: () => void) => () => void;
   /** Stops the stream and the channel, and gives the lease back. */

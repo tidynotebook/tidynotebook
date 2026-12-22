@@ -26,7 +26,7 @@ const dragMediaType = 'application/x-tidynotebook-tree';
 export type TreeDrag = {
   /**
    * The rows that are being dragged, or `null` when no drag is running. A row
-   * of a selection drags the whole selection (record 0164).
+   * of a selection drags the whole selection.
    */
   readonly items: readonly DragItem[] | null;
   /** The folder under the pointer, where the empty string is the root. */
@@ -60,7 +60,7 @@ export function useTreeDrag({
   readonly store: LocalStore | null;
   readonly accountId: string | null;
   readonly workspaceId: string;
-  /** The notes and the names in use of the area (record 0184). */
+  /** The notes and the names in use of the area. */
   readonly area: MoveArea;
   readonly emptyFolders: readonly string[];
   readonly moveEmptyFolders: (fromFolder: string, toFolder: string) => void;

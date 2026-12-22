@@ -1,5 +1,5 @@
 /**
- * The resource limits of Markdown work (record 0182).
+ * The resource limits of Markdown work.
  *
  * A workspace has members, sign-up can be open, and a note can be published,
  * so the person who writes a note is not always the person whose server or
@@ -691,11 +691,10 @@ export function assertNestingDepth(tree: TreeNode): void {
  * with `hast-util-raw` and recurses on the result: the renderer of
  * `./render.ts` and the plain text of `./plain-text.ts`. The depth is
  * measured here, once, over the HTML of the whole note in document order and
- * with each neutral tag written as text, which is how both readers read it
- * (record 0157). `parseMarkdown` runs this check, so every entry point
- * refuses the same notes with the same error, and no reader recurses deeper
- * than the limit. The walk is iterative for the reason that
- * `assertNestingDepth` states.
+ * with each neutral tag written as text, which is how both readers read it.
+ * `parseMarkdown` runs this check, so every entry point refuses the same notes
+ * with the same error, and no reader recurses deeper than the limit. The walk
+ * is iterative for the reason that `assertNestingDepth` states.
  */
 export function assertAuthorHtmlDepth(tree: TreeNode): void {
   const values: string[] = [];
