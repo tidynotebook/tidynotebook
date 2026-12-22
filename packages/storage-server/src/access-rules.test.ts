@@ -11,6 +11,8 @@ import { after, before, test } from 'node:test';
 import pg from 'pg';
 import { addMember, signUp } from '../testing/accounts.ts';
 import { openTestDatabase, type TestDatabase } from '../testing/database.ts';
+import { functionChanges, readFunctionSources } from '../testing/functions.ts';
+import { requiredSchemaVersion } from './migrate.ts';
 
 type Access = Readonly<Record<string, string>>;
 
@@ -460,10 +462,65 @@ void test('no runtime role reads a view, which would pass the row policies', asy
   assert.deepEqual(rows, []);
 });
 
+void test('the migrations give each function the definition of its source file', async () => {
+  const { statements } = await functionChanges(
+    database.admin,
+    await readFunctionSources(),
+  );
+  assert.deepEqual(statements, [], 'Run pnpm db:functions.');
+  const { rows } = await database.admin.query(
+    'select notesapp_schema_version() as version',
+  );
+  assert.deepEqual(rows, [{ version: requiredSchemaVersion }]);
+});
+
+void test('a changed source file gives the statements of its migration', async () => {
+  const sources = new Map<string, { readonly text: string }>(
+    await readFunctionSources(),
+  );
+  const define = (signature: string, body: string, grant = '') =>
+    `create or replace function public.${signature} language sql
+     set search_path = pg_catalog as $$ ${body} $$;${grant}`;
+  // The first name needs the second one, and the third gets a new result type.
+  sources.set('a_caller', {
+    text: define('a_caller() returns integer', 'select public.b_new(1)'),
+  });
+  sources.set('b_new', {
+    text: define(
+      'b_new(value integer) returns integer',
+      'select value',
+      'grant execute on function public.b_new to notesapp_auth;',
+    ),
+  });
+  sources.set('notesapp_schema_version', {
+    text: define('notesapp_schema_version() returns text', "select '1'"),
+  });
+  sources.delete('notesapp_discard_account');
+  const { statements } = await functionChanges(database.admin, sources);
+  const roles = 'PUBLIC, notesapp_app, notesapp_auth, notesapp_worker';
+  assert.deepEqual(
+    statements.map((statement) =>
+      statement.replace(/^(CREATE OR REPLACE FUNCTION \S+\().*/s, '$1'),
+    ),
+    [
+      'DROP FUNCTION public.notesapp_schema_version();',
+      'CREATE OR REPLACE FUNCTION public.notesapp_schema_version(',
+      `REVOKE ALL ON FUNCTION public.notesapp_schema_version() FROM ${roles};`,
+      'CREATE OR REPLACE FUNCTION public.b_new(',
+      `REVOKE ALL ON FUNCTION public.b_new(integer) FROM ${roles};`,
+      'GRANT EXECUTE ON FUNCTION public.b_new(integer) TO notesapp_auth;',
+      'CREATE OR REPLACE FUNCTION public.a_caller(',
+      `REVOKE ALL ON FUNCTION public.a_caller() FROM ${roles};`,
+      'DROP FUNCTION public.notesapp_discard_account(text);',
+    ],
+  );
+});
+
 void test('no function gives a role more than its own rights', async () => {
   const { rows } = await database.admin.query<{
     name: string;
     everyone: boolean;
+    foreign: boolean;
     unpinned: boolean;
     auth: boolean;
     worker: boolean;
@@ -472,6 +529,7 @@ void test('no function gives a role more than its own rights', async () => {
             p.prorettype <> 'trigger'::regtype and exists (
               select from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner)))
                where grantee = 0) as everyone,
+            p.proowner <> 'schema_owner'::regrole as foreign,
             p.prosecdef and not coalesce(p.proconfig::text ~ 'search_path=pg_catalog', false)
               as unpinned,
             has_function_privilege('notesapp_auth', p.oid, 'EXECUTE') as auth,
@@ -483,12 +541,15 @@ void test('no function gives a role more than its own rights', async () => {
                          where d.objid = p.oid and d.deptype = 'e')
       order by 1`,
   );
-  const named = (key: 'everyone' | 'unpinned' | 'auth' | 'worker') => [
+  const named = (
+    key: 'everyone' | 'foreign' | 'unpinned' | 'auth' | 'worker',
+  ) => [
     ...new Set(
       rows.filter((row) => row[key]).map(({ name }) => name.split('(')[0]),
     ),
   ];
   assert.deepEqual(named('everyone'), []);
+  assert.deepEqual(named('foreign'), []);
   assert.deepEqual(named('unpinned'), []);
   assert.deepEqual(named('auth'), [
     'notesapp_claim_daily_run',
