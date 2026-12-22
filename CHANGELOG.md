@@ -14,6 +14,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - A footnote of a published note now links back to each reference, also to a reference inside another footnote. ([PR 1130](https://github.com/tidynotebook/tidynotebook/pull/1130))
 - The editor now shows a web address that is the label of a link, such as `[https://example.com](https://example.com/page)`. Before, the link showed no text. A click on such a link always opens its target, a heading keeps its addresses in the outline, and an image with an address in its label loads its own picture. ([PR 1134](https://github.com/tidynotebook/tidynotebook/pull/1134))
 - The editor now colours the whole code block when a long or slow edit is stopped inside it, in a note with front matter. Before, the rest of the block could stay without colours. ([PR 1145](https://github.com/tidynotebook/tidynotebook/pull/1145))
+- The first sync and a later sync start a read again after 5 seconds when the connection gives no answer. Before, one such read could hold the sync for 15 seconds or more. ([PR 1148](https://github.com/tidynotebook/tidynotebook/pull/1148))
+- A change from another device now arrives in about 5 seconds while the live connection comes back. Before, it could take 15 seconds or more. ([PR 1149](https://github.com/tidynotebook/tidynotebook/pull/1149))
 
 ### Operator changes
 
