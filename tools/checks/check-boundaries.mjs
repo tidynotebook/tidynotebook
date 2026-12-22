@@ -20,6 +20,7 @@ const allowed = {
     'storage-server',
     'markdown',
     'logging',
+    'mail',
     'ui',
   ],
   'api-contract': [],
@@ -40,6 +41,7 @@ const allowed = {
   sync: ['core', 'api-client', 'markdown'],
   markdown: ['core'],
   logging: [],
+  mail: ['core'],
   // The editor binds one live note document to its view (record 0082).
   editor: ['core', 'markdown', 'ui', 'note-document'],
   // The document package owns Yjs behind a byte API and imports no workspace
@@ -64,6 +66,7 @@ const browser = new Set([
   'editor',
   'ui',
   'logging',
+  'mail',
   'note-document',
 ]);
 const nodeOnly = [

@@ -11,11 +11,8 @@ import { emptyInstallationSettings } from '@tidynotebook/core';
 import { loadServerConfig } from './config.ts';
 import { createInstallationSettings } from './installation-settings.ts';
 import { createMailPasswordSeal } from './auth/seal.ts';
-import {
-  MailUnavailableError,
-  type ApplicationMail,
-  type MailMessage,
-} from './auth/mail.ts';
+import type { MailMessage } from '@tidynotebook/mail';
+import { MailUnavailableError, type ApplicationMail } from './auth/mail.ts';
 
 const secret = 'installation-settings-test-secret-0123456789';
 const base = {

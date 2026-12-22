@@ -7,6 +7,7 @@
   "packages/core": 95.2,
   "packages/editor": 79.5,
   "packages/logging": 100,
+  "packages/mail": 100,
   "packages/markdown": 99.6,
   "packages/note-document": 91.9,
   "packages/storage-browser": 61.3,

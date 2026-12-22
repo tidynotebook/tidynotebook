@@ -1,0 +1,29 @@
+{
+  "name": "@tidynotebook/mail",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -b tsconfig.build.json && tsc -p tsconfig.json",
+    "build": "tsc -b tsconfig.build.json",
+    "test:unit": "node ../../tools/ci/run-tests.mjs unit ."
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:toolchain"
+  },
+  "dependencies": {
+    "@tidynotebook/core": "workspace:*"
+  }
+}

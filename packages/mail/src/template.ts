@@ -1,6 +1,6 @@
 /** Shared HTML and plain text email layout (design 028, record 0232). */
 import { productName } from '@tidynotebook/core';
-import { emailLogoCids } from './email-logo.ts';
+import { emailLogoCids } from './logo.ts';
 
 /** Default theme colors used in email. */
 export const emailPalettes = {

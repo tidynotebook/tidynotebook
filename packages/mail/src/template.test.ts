@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  escapeEmail,
-  renderEmail,
-  type EmailContent,
-} from './email-template.ts';
+import { escapeEmail, renderEmail, type EmailContent } from './template.ts';
 
 const origin = 'https://notes.example.test';
 const hostile = `A <script>alert("x")</script> & 'value'`;

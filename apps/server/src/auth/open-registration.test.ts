@@ -7,7 +7,8 @@ import type {
   RegistrationPolicy,
   RegistrationRequest,
 } from '@tidynotebook/core';
-import type { Mailer, MailMessage } from './mail.ts';
+import type { MailMessage } from '@tidynotebook/mail';
+import type { Mailer } from './mail.ts';
 import {
   readVerification,
   sendAfterAnswer,

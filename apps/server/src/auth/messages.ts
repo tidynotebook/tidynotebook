@@ -1,8 +1,11 @@
 /** Every server email, from one content value for both parts (record 0232). */
 import { productName, removalNoticeDays } from '@tidynotebook/core';
-import { renderEmail, type EmailContent } from './email-template.ts';
-import { emailLogoImages } from './email-logo.ts';
-import type { MailMessage } from './mail.ts';
+import {
+  emailMessage,
+  utcDate,
+  type EmailInput,
+  type MailMessage,
+} from '@tidynotebook/mail';
 
 /** A time in hours, using whole days where possible. */
 export function lifetimeWords(hours: number): string {
@@ -13,37 +16,10 @@ export function lifetimeWords(hours: number): string {
   return hours === 1 ? '1 hour' : `${String(hours)} hours`;
 }
 
-type MessageInput = {
-  readonly to: string;
-  readonly origin: string;
-  readonly supportUrl?: string | null;
-};
-type LinkInput = MessageInput & {
+type LinkInput = EmailInput & {
   readonly link: string;
   readonly lifetimeHours: number;
 };
-
-function utcDate(instant: string | Date, includeYear = true): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    ...(includeYear ? { year: 'numeric' } : {}),
-    timeZone: 'UTC',
-  }).format(new Date(instant));
-}
-
-function message(
-  input: MessageInput,
-  subject: string,
-  content: EmailContent,
-): MailMessage {
-  return {
-    to: input.to,
-    subject,
-    inlineImages: emailLogoImages,
-    ...renderEmail({ ...input, subject, content }),
-  };
-}
 
 /** A new invitation, with a sender name only when the sender already has it. */
 export function invitationMessage(
@@ -51,7 +27,7 @@ export function invitationMessage(
 ): MailMessage {
   const inviter = input.inviterName?.trim() || 'An installation administrator';
   const heading = `You are invited to ${productName}`;
-  return message(input, heading, {
+  return emailMessage(input, heading, {
     heading,
     preview: 'Create an account on your installation.',
     paragraphs: [
@@ -68,7 +44,7 @@ export function verificationMessage(input: LinkInput): MailMessage {
     input.lifetimeHours === 24
       ? '24 hours'
       : lifetimeWords(input.lifetimeHours);
-  return message(input, `Confirm your email for ${productName}`, {
+  return emailMessage(input, `Confirm your email for ${productName}`, {
     heading: 'Confirm your email address',
     preview: `Finish creating your account. The link expires in ${lifetime}.`,
     paragraphs: [
@@ -80,24 +56,28 @@ export function verificationMessage(input: LinkInput): MailMessage {
 }
 
 /** A sign-up attempt with an address that already has an account. */
-export function signUpAttemptMessage(input: MessageInput): MailMessage {
-  return message(input, `A sign-up used your ${productName} email address`, {
-    heading: 'You already have an account',
-    preview: 'Your existing account did not change.',
-    paragraphs: [
-      `Someone tried to sign up with this email address. Your existing ${productName} account did not change.`,
-    ],
-    guidance:
-      'To use your account, sign in. If you forgot your password, select Forgot password on the sign-in page.',
-    action: { label: 'Sign in', url: `${input.origin}/login` },
-    note: 'If you did not try to sign up, ignore this email.',
-  });
+export function signUpAttemptMessage(input: EmailInput): MailMessage {
+  return emailMessage(
+    input,
+    `A sign-up used your ${productName} email address`,
+    {
+      heading: 'You already have an account',
+      preview: 'Your existing account did not change.',
+      paragraphs: [
+        `Someone tried to sign up with this email address. Your existing ${productName} account did not change.`,
+      ],
+      guidance:
+        'To use your account, sign in. If you forgot your password, select Forgot password on the sign-in page.',
+      action: { label: 'Sign in', url: `${input.origin}/login` },
+      note: 'If you did not try to sign up, ignore this email.',
+    },
+  );
 }
 
 /** A password reset link. */
 export function passwordResetMessage(input: LinkInput): MailMessage {
   const lifetime = lifetimeWords(input.lifetimeHours);
-  return message(input, `Reset your ${productName} password`, {
+  return emailMessage(input, `Reset your ${productName} password`, {
     heading: 'Reset your password',
     preview: `The reset link expires in ${lifetime}.`,
     paragraphs: [
@@ -110,7 +90,7 @@ export function passwordResetMessage(input: LinkInput): MailMessage {
 
 /** Confirmation with the time recorded by the password reset callback. */
 export function passwordChangedMessage(
-  input: MessageInput & { readonly changedAt: string },
+  input: EmailInput & { readonly changedAt: string },
 ): MailMessage {
   const date = utcDate(input.changedAt);
   const time = new Intl.DateTimeFormat('en-GB', {
@@ -119,7 +99,7 @@ export function passwordChangedMessage(
     hourCycle: 'h23',
     timeZone: 'UTC',
   }).format(new Date(input.changedAt));
-  return message(input, `Your ${productName} password changed`, {
+  return emailMessage(input, `Your ${productName} password changed`, {
     heading: 'Your password changed',
     preview: 'If you did not reset your password, reset it now.',
     paragraphs: [
@@ -133,8 +113,8 @@ export function passwordChangedMessage(
 }
 
 /** An administrator checks mail delivery and both message parts. */
-export function testMessage(input: MessageInput): MailMessage {
-  return message(input, `${productName} test email`, {
+export function testMessage(input: EmailInput): MailMessage {
+  return emailMessage(input, `${productName} test email`, {
     heading: 'Your test email arrived',
     preview: 'The installation sent this test message.',
     paragraphs: [
@@ -146,7 +126,7 @@ export function testMessage(input: MessageInput): MailMessage {
 
 /** A warning that uses the actual scheduled removal instant, in UTC. */
 export function removalNoticeMessage(
-  input: MessageInput & {
+  input: EmailInput & {
     readonly days: number;
     readonly removalAt: string;
     readonly portal: boolean;
@@ -162,7 +142,7 @@ export function removalNoticeMessage(
   const keepAccount = input.portal
     ? 'To keep your account, sign in and start or renew a plan in Billing.'
     : 'To keep your account, ask your installation administrator to unlock it.';
-  return message(input, subject, {
+  return emailMessage(input, subject, {
     heading: 'Your account is set for deletion',
     preview: input.portal
       ? 'Start or renew a plan, or export your notes before deletion.'
@@ -189,7 +169,7 @@ export function workspaceInvitationMessage(
   },
 ): MailMessage {
   const inviter = input.inviterName?.trim();
-  return message(input, `You have a ${productName} workspace invitation`, {
+  return emailMessage(input, `You have a ${productName} workspace invitation`, {
     heading: 'You are invited to a workspace',
     preview: inviter
       ? `${inviter} invited you to join a workspace.`

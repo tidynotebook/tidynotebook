@@ -2,15 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTransport } from 'nodemailer';
 import { loadServerConfig } from '../config.ts';
+import { envelopeOf, smtpOptions, type MailMessage } from '@tidynotebook/mail';
 import {
   budgetedTransport,
-  envelopeOf,
   mailFailureReason,
   MailUnavailableError,
   noMailer,
-  transportOptions,
   type Mailer,
-  type MailMessage,
 } from './mail.ts';
 
 const message: MailMessage = {
@@ -110,7 +108,7 @@ await test('each security mode of the settings reaches the transport', () => {
     password: 'secret',
     sender: 'a@example.com',
   };
-  assert.deepEqual(transportOptions(mail), {
+  assert.deepEqual(smtpOptions(mail), {
     host: 'smtp.example.com',
     port: 587,
     secure: false,
@@ -121,10 +119,10 @@ await test('each security mode of the settings reaches the transport', () => {
     greetingTimeout: 10_000,
     socketTimeout: 30_000,
   });
-  const tls = transportOptions({ ...mail, security: 'tls', port: 465 });
+  const tls = smtpOptions({ ...mail, security: 'tls', port: 465 });
   assert.equal(tls.secure, true);
   assert.equal(tls.requireTLS, false);
-  const plain = transportOptions({
+  const plain = smtpOptions({
     ...mail,
     security: 'none',
     username: null,
@@ -184,7 +182,7 @@ await test('the mail fields of the environment build the transport of its URL', 
   });
   assert.equal(config.mail?.kind, 'fields');
   if (config.mail?.kind !== 'fields') return;
-  const options = transportOptions(config.mail.fields);
+  const options = smtpOptions(config.mail.fields);
   assert.equal(options.host, 'smtp.example.com');
   assert.equal(options.port, 465);
   assert.equal(options.secure, true);
