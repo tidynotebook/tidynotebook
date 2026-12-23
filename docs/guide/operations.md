@@ -192,8 +192,8 @@ this itself:
 - If the app answers again before that, the outcome is `recovered`.
 - If `recovered` follows `stopped`, the app answered again before its end and continues.
 - If the app cannot end itself, the outcome is `stop_failed`, and the app tries again
-  and writes the line again, at least every 5 minutes. Restart the container. This can occur only when Node is
-  the first process of the container.
+  and writes the line again, at least every 5 minutes. Restart the container. This can
+  occur only when Node is the first process of the container.
 
 You can set a shorter time with `TIDYNOTEBOOK_STALL_LIMIT_MS`. Before you do this, look in
 the log for `process.stall_ended` lines with the outcome `recovered`. Each one is a
