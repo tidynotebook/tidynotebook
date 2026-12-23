@@ -39,9 +39,13 @@ import {
   takeDownReportedLink,
   updateAccount,
 } from '@tidynotebook/core';
-import { requireActor } from '../auth/actor.ts';
-import { issueInvitation, mailInvitation } from '../auth/invitations.ts';
-import { mailFailureReason } from '../auth/mail.ts';
+import { requireActor, type ResolvedActor } from '../auth/actor.ts';
+import {
+  issueInvitation,
+  mailInvitation,
+  type IssuedInvitation,
+} from '../auth/invitations.ts';
+import { mailFailureReason, type MailTransport } from '../auth/mail.ts';
 import { testMessage } from '../auth/messages.ts';
 import type { Seal } from '../auth/seal.ts';
 import type { InstallationSettings } from '../installation-settings.ts';
@@ -137,6 +141,41 @@ function invitationBody(
     state: invitationState(record, now),
     mailed: record.mailed,
   };
+}
+
+/**
+ * Mails the link of a stored invitation. When the message does not go, nobody
+ * has the link, so the invitation is revoked. The answer cannot give the link
+ * to the administrator, because the record says that the link proves the
+ * address of the person.
+ */
+export async function deliverInvitation(
+  dependencies: Pick<
+    AdministrationDependencies,
+    'store' | 'origin' | 'invitationLifetimeHours'
+  >,
+  inviter: Pick<ResolvedActor, 'actor' | 'name'>,
+  transport: MailTransport,
+  { record, link }: IssuedInvitation,
+): Promise<void> {
+  try {
+    await mailInvitation(transport, {
+      inviterName: inviter.name,
+      origin: dependencies.origin,
+      email: record.email,
+      link,
+      lifetimeHours: dependencies.invitationLifetimeHours,
+    });
+  } catch (error) {
+    unwrapDomain(
+      await revokeInvitation(
+        dependencies.store,
+        inviter.actor,
+        record.invitationId,
+      ),
+    );
+    throw new MailFailedError(mailFailureReason(error));
+  }
 }
 
 /** Builds the administration handlers. */
@@ -424,13 +463,7 @@ export function createAdministrationHandlers(
         await createInvitation(store, resolved.actor, issued.record),
       );
       if (transport !== null)
-        await mailInvitation(transport, {
-          inviterName: resolved.name,
-          origin: dependencies.origin,
-          email,
-          link: issued.link,
-          lifetimeHours: dependencies.invitationLifetimeHours,
-        });
+        await deliverInvitation(dependencies, resolved, transport, issued);
       return {
         status: 201,
         mediaType: jsonMediaType,

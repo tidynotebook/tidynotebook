@@ -32,7 +32,7 @@ import {
 import { setupCodeMatches } from './setup-code.ts';
 import { readProperty } from '../values.ts';
 import { requireWriteOrigin } from './actor.ts';
-import { createServerLogger } from '../logging.ts';
+import { createServerLogger, errorName } from '../logging.ts';
 import { requestLogContext } from '../log-context.ts';
 import type { TidyNotebookAuth } from './better-auth.ts';
 import { secretDigest } from './publication-secrets.ts';
@@ -42,10 +42,11 @@ import {
   identityUsers,
   openRegistration,
   readVerification,
-  sendAfterAnswer,
+  sendSignUpMessage,
   signUpOpen,
   verifyOpen,
   type OpenRegistrationDependencies,
+  type SignUpLetter,
 } from './open-registration.ts';
 import type { ServedOrigin } from '../served-origins.ts';
 import { analyticsOffRecorder, type Analytics } from '../analytics/recorder.ts';
@@ -114,6 +115,28 @@ export type SetupDependencies = {
    */
   readonly setupCode: string | null;
 };
+
+/** Sends the message of a sign-up, or refuses the sign-up. */
+async function mailSignUp(
+  request: FastifyRequest,
+  open: OpenRegistrationDependencies,
+  letter: SignUpLetter,
+): Promise<void> {
+  const logger = createServerLogger(request.log).bind(
+    requestLogContext(request),
+  );
+  const sent = await sendSignUpMessage(open, letter, {
+    mailFailed: () => {
+      logger.emit('auth.sign_up_mail_failed', {});
+    },
+    removalFailed: (error) => {
+      logger.emit('auth.sign_up_removal_failed', {
+        errorName: errorName(error),
+      });
+    },
+  });
+  if (!sent.ok) throw new DomainProblemError(sent.error);
+}
 
 /** Builds the public operations that make an account. */
 export function createSetupHandlers(
@@ -328,7 +351,7 @@ export function createSetupHandlers(
       };
     },
 
-    signUpAccount: async (request, reply): Promise<HandlerResult> => {
+    signUpAccount: async (request): Promise<HandlerResult> => {
       requireWriteOrigin(servedOrigins, request);
       const name = readProperty(request.body, 'name');
       const proof = readProperty(request.body, 'proof');
@@ -349,12 +372,7 @@ export function createSetupHandlers(
         ref: readSignUpRef(readProperty(request.body, 'ref')),
       });
       if (!taken.ok) throw new DomainProblemError(taken.error);
-      if (taken.value !== null)
-        sendAfterAnswer(reply.raw, open.mail, taken.value, () => {
-          createServerLogger(request.log)
-            .bind(requestLogContext(request))
-            .emit('auth.sign_up_mail_failed', {});
-        });
+      if (taken.value !== null) await mailSignUp(request, open, taken.value);
       return {
         status: 202,
         mediaType: jsonMediaType,

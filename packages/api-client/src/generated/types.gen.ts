@@ -6056,7 +6056,7 @@ export type GetRootMcpMetadataErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -6113,7 +6113,7 @@ export type GetMcpMetadataErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -7174,7 +7174,7 @@ export type RemoveOwnAccountErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -8696,7 +8696,7 @@ export type IngestClientBatchErrors = {
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -9178,7 +9178,7 @@ export type SendTestMessageErrors = {
      */
     403: ProblemDetails;
     /**
-     * The test message did not go. The code is mail_failed, and the reason member names the kind of the failure.
+     * The message did not go, and an invitation of the message does not exist. The code is mail_failed, and the reason member names the kind of the failure.
      */
     422: ProblemDetails;
     /**
@@ -9299,6 +9299,10 @@ export type CreateInvitationErrors = {
      */
     415: ProblemDetails;
     /**
+     * The message did not go, and an invitation of the message does not exist. The code is mail_failed, and the reason member names the kind of the failure.
+     */
+    422: ProblemDetails;
+    /**
      * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;
@@ -9409,7 +9413,7 @@ export type RecordNotificationReceiptErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -9465,7 +9469,7 @@ export type FindOperatorAccountErrors = {
      */
     404: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -9525,7 +9529,7 @@ export type RemoveOperatorAccountErrors = {
      */
     409: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -9581,7 +9585,7 @@ export type ReadOperatorAccountErrors = {
      */
     404: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -9664,7 +9668,7 @@ export type RecordOperatorAnalyticsEventErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -9739,7 +9743,7 @@ export type SetOperatorAccountControlsErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -9814,7 +9818,7 @@ export type SetOperatorHostedPlanErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -9870,7 +9874,7 @@ export type ReadOperatorAccountSeatsErrors = {
      */
     404: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -9930,7 +9934,7 @@ export type ListOperatorAccountEventsErrors = {
      */
     404: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -9992,7 +9996,7 @@ export type RedeemAccountHandoffErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -10043,7 +10047,7 @@ export type ReadOperatorHostedPlanWriterCapabilityErrors = {
      */
     404: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -10109,7 +10113,7 @@ export type ClaimOperatorHostedPlanWriterErrors = {
      */
     404: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -10183,7 +10187,7 @@ export type ReleaseOperatorHostedPlanWriterErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -10239,7 +10243,7 @@ export type ReadOperatorTotalsErrors = {
      */
     404: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -10339,7 +10343,7 @@ export type RegisterAccountErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -10380,7 +10384,7 @@ export type GetSignUpChallengeErrors = {
      */
     403: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -10432,7 +10436,7 @@ export type ReadInvitationErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -10488,7 +10492,7 @@ export type SignUpAccountErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -10544,7 +10548,7 @@ export type VerifyAddressErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -10596,7 +10600,7 @@ export type ReadVerificationErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -10654,7 +10658,7 @@ export type ReadWorkspaceInviteErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -10862,7 +10866,7 @@ export type GetSetupStatusErrors = {
      */
     400: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -10963,7 +10967,7 @@ export type CreateOwnerErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -11383,7 +11387,7 @@ export type UploadAttachmentErrors = {
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -11550,7 +11554,7 @@ export type GetAttachmentRevisionErrors = {
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -11949,7 +11953,7 @@ export type ExportWorkspaceErrors = {
      */
     422: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -12022,7 +12026,7 @@ export type InspectWorkspaceExportErrors = {
      */
     422: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -12612,7 +12616,7 @@ export type ExportNoteErrors = {
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -12926,7 +12930,7 @@ export type StartWorkspaceImportErrors = {
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -12994,7 +12998,7 @@ export type AbortWorkspaceImportErrors = {
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -13074,7 +13078,7 @@ export type CompleteWorkspaceImportErrors = {
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -13300,7 +13304,7 @@ export type CreateWorkspaceInvitesErrors = {
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -14551,7 +14555,7 @@ export type StartSnapshotErrors = {
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -14632,7 +14636,7 @@ export type GetSnapshotPageErrors = {
      */
     423: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -16438,7 +16442,7 @@ export type OpenPublishedPageErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -16602,7 +16606,7 @@ export type ReportPublishedLinkErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**
@@ -16665,7 +16669,7 @@ export type UnlockPublishedLinkErrors = {
      */
     415: ProblemDetails;
     /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or a hosted installation sent its daily budget of sign-up messages. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
      */
     429: ProblemDetails;
     /**

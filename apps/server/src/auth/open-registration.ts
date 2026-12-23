@@ -20,9 +20,8 @@
  * address that already signs in all end in the same success, so a stranger
  * learns nothing about an address. A pending address is replaced, so every
  * link of the earlier sign-up opens nothing. An address that already signs in
- * gets a message to its owner. Each branch sends one message after the
- * answer, so neither the status nor the time of the answer depends on the
- * mail server.
+ * gets a message to its owner. Each branch sends one message, and the answer
+ * of each waits for the mail service in the same way.
  *
  * **One account for each mailbox.** Some providers deliver many spellings of
  * one address to one mailbox (`canonicalEmail` of `@tidynotebook/core`). A
@@ -53,16 +52,17 @@
  * the target address and a sign-up cannot flood the mailbox of another
  * person. Over the limit the sign-up still answers the same and sends nothing.
  *
- * **A daily budget of sign-up messages.** A hosted installation can send
- * only so many messages in a day. Each accepted sign-up takes one message of
- * that budget before the address is read, so the budget is the same for
- * every address. When the budget is used, the sign-up is refused with
- * `sign_ups_paused` and makes no identity user, because its verification
- * message could not leave.
+ * **A sign-up says when its message cannot go.** The answer waits for the
+ * mail service. When the mail quota has no room, or the mail service does not
+ * take the message in time, the sign-up is refused with `sign_ups_paused` and
+ * its pending identity user is removed. A pending user with no message would
+ * stop a sign-in with Google, because a Google identity never joins an
+ * address that nobody proved. Every address gets one message, whether it has
+ * an account or not, so the refusal states nothing about an address.
  */
 import { randomUUID } from 'node:crypto';
-import type { EventEmitter } from 'node:events';
 import { runWithTransaction } from '@better-auth/core/context';
+import type { Auth, BetterAuthOptions } from 'better-auth';
 import type {
   ConsentVersions,
   LegalDocuments,
@@ -81,7 +81,6 @@ import {
   personalWorkspaceName,
   registerAccount,
 } from '@tidynotebook/core';
-import { type TidyNotebookAuth } from './better-auth.ts';
 import { rethrowAuthError } from './storage-failure.ts';
 import type { MailMessage } from '@tidynotebook/mail';
 import type { Mailer } from './mail.ts';
@@ -128,6 +127,8 @@ export type IdentityUsers = {
     name: string,
     replaced: string | null,
   ): Promise<string>;
+  /** Removes a pending user. */
+  removePending(authUserId: string): Promise<void>;
   /** Sets the password hash of a user, with or without a password before. */
   setPassword(authUserId: string, hash: string): Promise<void>;
   markVerified(authUserId: string): Promise<void>;
@@ -135,7 +136,9 @@ export type IdentityUsers = {
 };
 
 /** The identity users of the Better Auth instance of this server. */
-export function identityUsers(auth: TidyNotebookAuth): IdentityUsers {
+export function identityUsers<Options extends BetterAuthOptions>(
+  auth: Pick<Auth<Options>, '$context'>,
+): IdentityUsers {
   const context = auth.$context;
   const userOf = (
     user: { id: string; email: string; emailVerified: boolean } | null,
@@ -175,6 +178,13 @@ export function identityUsers(auth: TidyNotebookAuth): IdentityUsers {
         );
       }).catch(rethrowAuthError);
       return user.id;
+    },
+    removePending: async (authUserId) => {
+      await (
+        await context
+      ).internalAdapter
+        .deleteUser(authUserId)
+        .catch(rethrowAuthError);
     },
     setPassword: async (authUserId, hash) => {
       const { internalAdapter } = await context;
@@ -248,11 +258,6 @@ export type OpenRegistrationDependencies = {
    */
   readonly humanCheck:
     ((token: string | null, clientAddress: string) => Promise<boolean>) | null;
-  /**
-   * Takes one message of the daily sign-up budget, and answers `false` when
-   * the budget is used, or `null` when the installation has no such budget.
-   */
-  readonly signUpBudget: (() => Promise<boolean>) | null;
   /** Marks one challenge used, and answers whether this was the first use. */
   readonly useChallenge: (digest: string, expiresAt: Date) => Promise<boolean>;
   readonly newAccount: NewAccountSettings;
@@ -287,19 +292,25 @@ export function verificationLink(
   return `${origin}/verify${ref === null ? '' : `?ref=${ref}`}#${token}`;
 }
 
+/** The one message of a sign-up. */
+export type SignUpLetter = {
+  readonly message: MailMessage;
+  /** The pending user that the message proves, or `null` for a notice. */
+  readonly pending: { readonly id: string; readonly email: string } | null;
+};
+
 /**
  * Takes one sign-up. The answer is the same success for every address, and
- * a refusal only for a closed policy, a Turnstile token that fails, a used
- * proof of work or a used daily message budget.
+ * a refusal only for a closed policy, a Turnstile token that fails or a used
+ * proof of work.
  *
  * The success holds the one message of the sign-up, or `null`. The caller
- * sends it after the answer, so neither the status nor the time of the
- * answer depends on the mail server.
+ * sends it with `sendSignUpMessage` before the answer.
  */
 export async function signUpOpen(
   dependencies: OpenRegistrationDependencies,
   input: SignUpInput,
-): Promise<Result<MailMessage | null>> {
+): Promise<Result<SignUpLetter | null>> {
   if (!(await openRegistration(dependencies.identity, dependencies.mail)))
     return fail('registration_closed');
   if (
@@ -313,13 +324,6 @@ export async function signUpOpen(
     dependencies.useChallenge,
   );
   if (refusal !== null) return fail('proof_invalid');
-  // After every refusal that a script can cause, so a refused sign-up never
-  // takes a message of the budget.
-  if (
-    dependencies.signUpBudget !== null &&
-    !(await dependencies.signUpBudget())
-  )
-    return fail('sign_ups_paused');
   const { users, identity } = dependencies;
   const email = signUpEmail(input.email);
   if (email === null) return ok(null);
@@ -350,62 +354,93 @@ export async function signUpOpen(
     },
   );
   if (outcome.kind === 'notify')
-    return ok(
-      signUpAttemptMessage({
+    return ok({
+      message: signUpAttemptMessage({
         to: outcome.to,
         origin: dependencies.origin,
         supportUrl: dependencies.mail.supportUrl ?? null,
       }),
-    );
+      pending: null,
+    });
   const authUserId = outcome.id;
   const expiresAt = new Date(
     dependencies.clock().getTime() + dependencies.pendingHours * 3_600_000,
   );
   const token = dependencies.tokens.issue(authUserId, expiresAt, input.ref);
-  return ok(
-    verificationMessage({
+  return ok({
+    message: verificationMessage({
       supportUrl: dependencies.mail.supportUrl ?? null,
       to: email,
       origin: dependencies.origin,
       link: verificationLink(dependencies.origin, token, input.ref),
       lifetimeHours: dependencies.pendingHours,
     }),
-  );
+    pending: { id: authUserId, email },
+  });
 }
 
-/** The response of a request, which says when it is sent or closed. */
-export type SentResponse = Pick<EventEmitter, 'once'> & {
-  readonly writableFinished: boolean;
-  readonly destroyed: boolean;
-};
+/** How long the answer of a sign-up waits for the mail service. */
+const signUpMailWaitMs = 10_000;
 
-/**
- * Sends the message of a sign-up once its answer is sent, or once the
- * connection closes. Both can happen before this call, while the sign-up
- * runs, and then the message starts at once. A failure reaches only `failed`, because the person who
- * signed up already has the common answer.
- */
-export function sendAfterAnswer(
-  response: SentResponse,
+/** Whether the mail service takes a message within `waitMs`. */
+async function takenInTime(
   mail: Mailer,
   message: MailMessage,
-  failed: (error: unknown) => void,
-): void {
-  let started = false;
-  const start = (): void => {
-    if (started) return;
-    started = true;
-    void (async () => {
-      const transport = await mail.current();
-      await transport?.send(message);
-    })().catch(failed);
-  };
-  if (response.writableFinished || response.destroyed) {
-    start();
-    return;
+  waitMs: number,
+): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(false);
+    }, waitMs);
+  });
+  const sent = mail.send(message).then(
+    () => true,
+    () => false,
+  );
+  try {
+    return await Promise.race([sent, late]);
+  } finally {
+    clearTimeout(timer);
   }
-  response.once('finish', start);
-  response.once('close', start);
+}
+
+/**
+ * Sends the message of a sign-up. When the mail service does not confirm it
+ * within `waitMs`, this removes the pending user and refuses with
+ * `sign_ups_paused`. A removal that fails does not change the answer.
+ *
+ * The mail service can still deliver a message that it confirms too late. Its
+ * link then opens nothing, as the link of a replaced sign-up.
+ */
+export async function sendSignUpMessage(
+  dependencies: Pick<
+    OpenRegistrationDependencies,
+    'mail' | 'users' | 'serialize'
+  > & {
+    readonly identity: Pick<RegistrationIdentity, 'accountOf'>;
+  },
+  { message, pending }: SignUpLetter,
+  report: {
+    /** The message did not go in time. */
+    readonly mailFailed: () => void;
+    /** The pending user stays, so it can stop a sign-in with Google. */
+    readonly removalFailed: (error: unknown) => void;
+  },
+  waitMs = signUpMailWaitMs,
+): Promise<Result<null>> {
+  if (await takenInTime(dependencies.mail, message, waitMs)) return ok(null);
+  report.mailFailed();
+  // The lock of the address keeps a verification out, so a user that gets its
+  // account at this moment stays.
+  if (pending !== null)
+    await dependencies
+      .serialize(registrationKey(pending.email), async () => {
+        if ((await dependencies.identity.accountOf(pending.id)) === null)
+          await dependencies.users.removePending(pending.id);
+      })
+      .catch(report.removalFailed);
+  return fail('sign_ups_paused');
 }
 
 /** What the person gives at the link besides the token. */

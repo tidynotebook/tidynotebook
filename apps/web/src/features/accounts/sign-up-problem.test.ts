@@ -1,18 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { signUpProblemSentence } from './sign-up-problem.ts';
+import {
+  signUpMailPaused,
+  signUpMailPausedSentence,
+} from './sign-up-problem.ts';
 
-await test('a paused sign-up says when to try again', () => {
+await test('only a sign-up whose message cannot go is paused', () => {
   assert.equal(
-    signUpProblemSentence({ status: 429, code: 'sign_ups_paused' }),
-    'Sign-ups are paused for today. Try again tomorrow.',
+    signUpMailPaused({ status: 429, code: 'sign_ups_paused' }),
+    true,
   );
+  assert.equal(signUpMailPaused({ status: 429, code: 'rate_limited' }), false);
+  assert.equal(signUpMailPaused(undefined), false);
 });
 
-await test('another refusal keeps the common problem sentence', () => {
-  assert.equal(
-    signUpProblemSentence({ status: 429, code: 'rate_limited' }),
-    null,
-  );
-  assert.equal(signUpProblemSentence(undefined), null);
+await test('a paused sign-up names Google only when the page offers it', () => {
+  assert.match(signUpMailPausedSentence(true), /Continue with Google/);
+  assert.doesNotMatch(signUpMailPausedSentence(false), /Google/);
 });

@@ -448,6 +448,14 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: { document: Buffer; head: string | null; epoch: number; role: string; writable: boolean; color_slot: number; };
   };
+  "select day_sent, month_sent from notesapp_count_mail() /* not null: day_sent, month_sent */": {
+    values: readonly [];
+    row: { day_sent: number; month_sent: number; };
+  };
+  "select day_sent, month_sent from notesapp_mail_sent() /* not null: day_sent, month_sent */": {
+    values: readonly [];
+    row: { day_sent: number; month_sent: number; };
+  };
   "select distinct client_id, user_id from auth_oauth_refresh_token\n    where rotation_replay_response is not null and rotation_replay_expires_at <= $1": {
     values: readonly [Date | string | null];
     row: { client_id: string; user_id: string; };
@@ -639,6 +647,10 @@ export type Queries = {
   "select notesapp_finish_archive_import_delete($1, $2)": {
     values: readonly [string | null, string | null];
     row: { notesapp_finish_archive_import_delete: string | null; };
+  };
+  "select notesapp_give_back_attempt($1)": {
+    values: readonly [string | null];
+    row: { notesapp_give_back_attempt: string | null; };
   };
   "select notesapp_has_account() as present /* not null: present */": {
     values: readonly [];

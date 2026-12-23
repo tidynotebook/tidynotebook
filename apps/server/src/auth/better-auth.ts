@@ -692,7 +692,7 @@ export function buildAuth(
       // sign-in page offers no reset then, so nobody waits for the message.
       const transport = await mail.current();
       if (transport === null) return;
-      await transport.send(message());
+      await transport.send(message(), 'recovery');
     })()
       .catch(() => {
         options.log?.({

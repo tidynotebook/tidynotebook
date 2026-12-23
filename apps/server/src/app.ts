@@ -25,6 +25,7 @@ import { openRealtime } from './composition/realtime.ts';
 import { startReminders } from './composition/reminders.ts';
 import { resolverWithWelcomeNote } from './composition/request-identity.ts';
 import { openSettings } from './composition/settings.ts';
+import { createMailGate, hostedMailQuota } from './auth/mail-quota.ts';
 import { shutDown } from './composition/shutdown.ts';
 import { openStores } from './composition/stores.ts';
 import type { ServerConfig } from './config.ts';
@@ -106,7 +107,12 @@ async function composeApp(
   };
 
   const stores = await openStores(context);
-  const settings = await openSettings(context, stores);
+  const mailGate = createMailGate({
+    quota: config.accounts.planLimits == null ? null : hostedMailQuota,
+    counter: stores.coordination,
+    logger: context.log,
+  });
+  const settings = await openSettings(context, stores, mailGate);
   const webDist = webAssetsDirectory(options.webDist);
   const pages = publishedPagesOf(config, webDist);
   const access = await openAuthentication(context, stores, settings);
@@ -174,7 +180,15 @@ async function composeApp(
     ),
   );
   app.addHook('onClose', () =>
-    shutDown({ stores, access, realtime, maintenance, usageWrites, reminders }),
+    shutDown({
+      stores,
+      access,
+      realtime,
+      mailGate,
+      maintenance,
+      usageWrites,
+      reminders,
+    }),
   );
   return app;
 }

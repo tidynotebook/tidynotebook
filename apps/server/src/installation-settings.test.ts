@@ -324,3 +324,38 @@ await test('stored transports keep prototype methods and their receiver', async 
   await settings.mailer.send(message);
   assert.deepEqual(connected.sent, [message, message]);
 });
+
+await test('no message skips the guard, whatever its transport is', async () => {
+  const row: StoredInstallationSettings = {
+    ...emptyInstallationSettings,
+    mail: {
+      host: 'smtp.example.com',
+      port: 587,
+      security: 'starttls',
+      username: null,
+      passwordSealed: null,
+      sender: 'a@example.com',
+    },
+  };
+  const send = (): Promise<void> => Promise.resolve();
+  for (const environmentMail of [null, { send }]) {
+    const guarded: unknown[] = [];
+    const { mailer } = createInstallationSettings({
+      config: loadServerConfig(base),
+      reader: { installationSettings: () => Promise.resolve(row) },
+      environmentMail,
+      environmentTexts: { terms: null, privacy: null },
+      passwordSeal: seal,
+      connect: () => ({ send }),
+      guardMail: (transport) => ({
+        send: (next, priority) => {
+          guarded.push(priority);
+          return transport.send(next, priority);
+        },
+      }),
+    });
+    await mailer.send(message, 'recovery');
+    await (await mailer.current())?.send(message);
+    assert.deepEqual(guarded, ['recovery', undefined]);
+  }
+});

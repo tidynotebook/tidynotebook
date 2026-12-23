@@ -30,14 +30,22 @@ export type RunningParts = {
     readonly authPool: { end(): Promise<unknown> };
   };
   readonly realtime: Closing;
+  readonly mailGate: Closing;
   readonly maintenance: Stopping;
   readonly usageWrites: UsageWrites;
   readonly reminders: Stopping;
 };
 
 export async function shutDown(running: RunningParts): Promise<void> {
-  const { stores, access, realtime, maintenance, usageWrites, reminders } =
-    running;
+  const {
+    stores,
+    access,
+    realtime,
+    mailGate,
+    maintenance,
+    usageWrites,
+    reminders,
+  } = running;
   await closeWithLastWrite(
     async () => {
       access.consentWatch.close();
@@ -61,6 +69,7 @@ export async function shutDown(running: RunningParts): Promise<void> {
     },
     usageWrites,
     async () => {
+      await mailGate.close();
       await stores.coordination.close();
       await stores.identity.close();
     },

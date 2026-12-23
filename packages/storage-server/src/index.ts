@@ -173,6 +173,7 @@ export {
   type AttemptCount,
 } from './coordination/attempts.ts';
 export { CoordinationLockTimeoutError } from './coordination/locks.ts';
+export type { MailCount, MailCounter } from './coordination/mail-count.ts';
 export type {
   ArchiveCleanupDeadline,
   ArchiveDeleteClaim,
