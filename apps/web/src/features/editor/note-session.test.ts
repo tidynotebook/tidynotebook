@@ -209,8 +209,6 @@ function openNote({
     },
     trashFiles: async () => [],
     dropDraft: async (_account, _area, copy) => void log.push(`drop ${copy}`),
-    discardQueueEntry: async (_account, mutation) =>
-      void log.push(`discard ${mutation}`),
     readDraft: async () => held.draft,
     ...storeChange,
   };
@@ -475,13 +473,38 @@ async function closeDuringVersion() {
   return { ...note, taken };
 }
 
-await test('a version that ends after the note left is removed again', async () => {
+await test('a version that ends after the note left stays, without its draft', async () => {
   const { log, held, tell, taken } = await closeDuringVersion();
   await tell('reset');
   held.draft = draftOf('Text a', 1);
   taken.resolve(entryOf('late'));
   await settle();
-  assert.deepEqual(log, ['discard late', 'drop copy']);
+  // The version can hold work of another editor, which only it would send.
+  assert.deepEqual(log, ['drop copy']);
+});
+
+await test('a version that waits when the note leaves repairs nothing', async () => {
+  const appended = Promise.withResolvers<void>();
+  let merges = 0;
+  const { type, leave, log, tell, session } = openNote({
+    store: {
+      appendNoteWork: () => appended.promise,
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes) => {
+        merges += 1;
+        return { bytes, epoch };
+      },
+    },
+  });
+  type('Text a');
+  void session.versions.checkpoint();
+  await settle();
+  leave();
+  log.length = 0;
+  await tell('reset');
+  appended.reject(new LocalStorageError('quota', 'full'));
+  await settle();
+  assert.equal(merges, 0);
+  assert.deepEqual(log, []);
 });
 
 await test('the draft of another editor stays after the note left', async () => {

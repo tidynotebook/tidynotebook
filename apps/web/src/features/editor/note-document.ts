@@ -14,7 +14,6 @@ import {
   LocalStorageError,
   saveCheckpointMessage,
   type Draft,
-  type QueueEntry,
 } from '@tidynotebook/sync';
 import { endClosedNote } from './closing-notes.ts';
 import { createNoteWork, type NoteWork } from './note-work.ts';
@@ -79,19 +78,16 @@ const stating = (draft: Draft, vector: Uint8Array | undefined): Draft =>
   vector === undefined ? draft : { ...draft, documentVector: vector };
 
 /**
- * Removes what one write of this editor put in the store after the note left.
- * A draft that another editor wrote in the meantime stays, and so does the
- * document, because work of another writer can be in it.
+ * Removes the draft that this editor put in the store after the note left. A
+ * draft that another editor wrote in the meantime stays. The document and a
+ * queued save stay too, because work of another writer can be in them.
  */
-async function removeLateRows(
+async function removeLateDraft(
   store: NoteSource['store'],
   draft: Draft,
-  entry: QueueEntry | null,
 ): Promise<void> {
   const { accountId, workspaceId, workingCopyId, sequence, text } = draft;
   try {
-    if (entry !== null)
-      await store.discardQueueEntry(accountId, entry.input.mutationId);
     const held = await store.readDraft(accountId, workspaceId, workingCopyId);
     if (held?.sequence === sequence && held.text === text)
       await store.dropDraft(accountId, workspaceId, workingCopyId);
@@ -190,7 +186,7 @@ export function createNoteDocument({
     stored: () => stored,
     merge,
     saveDraft: (draft) => source().store.saveDraft(draft),
-    remove: (draft, entry) => removeLateRows(source().store, draft, entry),
+    remove: (draft) => removeLateDraft(source().store, draft),
     checkpoint: (draft) =>
       source().readOnly
         ? Promise.reject(

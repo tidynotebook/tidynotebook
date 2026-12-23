@@ -51,8 +51,8 @@ export type NoteWorkPorts = {
   readonly merge: (work: Uint8Array) => Promise<void>;
   readonly saveDraft: (draft: Draft) => Promise<void>;
   readonly checkpoint: (draft: Draft) => Promise<QueueEntry | null>;
-  /** Removes the rows of a write that ended after the note left. */
-  readonly remove: (draft: Draft, entry: QueueEntry | null) => Promise<void>;
+  /** Removes the draft of a write that ended after the note left. */
+  readonly remove: (draft: Draft) => Promise<void>;
   /** Asks for a draft write now, outside a version. */
   readonly draftOwed: () => void;
   /** Runs `run` on the next frame and answers how to cancel it. */
@@ -173,13 +173,13 @@ const undoingLateWrites = (
   save: async (draft: Draft): Promise<Draft | null> => {
     await ports.saveDraft(draft);
     if (!left()) return draft;
-    await ports.remove(draft, null);
+    await ports.remove(draft);
     return null;
   },
   checkpoint: async (draft: Draft): Promise<QueueEntry | null | 'late'> => {
     const entry = await ports.checkpoint(draft);
     if (!left()) return entry;
-    await ports.remove(draft, entry);
+    await ports.remove(draft);
     return 'late';
   },
 });

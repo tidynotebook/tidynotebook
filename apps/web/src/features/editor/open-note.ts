@@ -6,7 +6,6 @@ export type EditorStore = Pick<
   LocalStore,
   | 'appendNoteWork'
   | 'checkpoint'
-  | 'discardQueueEntry'
   | 'dropDraft'
   | 'keepNoteWork'
   | 'listCheckpoints'
