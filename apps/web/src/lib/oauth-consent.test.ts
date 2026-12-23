@@ -6,6 +6,7 @@ import {
   oauthInvalidMessage,
 } from './oauth-entry.ts';
 import {
+  footerSignInAddress,
   oauthAcceptedScope,
   initialOAuthAccess,
   oauthConsentFacts,
@@ -271,4 +272,10 @@ await test('consent keeps each previous area choice and limits both rows to the 
     oauthAcceptedScope(request, { notes: 'none', tasks: 'none' }),
     '',
   );
+});
+
+await test('the footer has no sign-in link that loses the request of an app', () => {
+  assert.equal(footerSignInAddress(search()), null);
+  assert.equal(footerSignInAddress(''), '/login');
+  assert.equal(footerSignInAddress('?ref=hn'), '/login?ref=hn');
 });

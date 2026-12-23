@@ -66,6 +66,7 @@ import {
 } from './google.ts';
 import {
   oauthConsentPage,
+  oauthPostLogin,
   oauthProviderReturns,
   oauthSignInPage,
 } from './oauth-provider-return.ts';
@@ -273,13 +274,14 @@ export type AuthOptions = {
    */
   readonly providerSignIn?: ProviderSignIn;
   /**
-   * Whether the account of an identity user has not accepted the current
-   * legal documents. The authorization of an OAuth client then sends the
-   * browser to the consent page, which asks for them first, and issues no
-   * code. It runs inside the provider on the session that the provider reads,
-   * also when a sign-in or a continue resumes the request.
+   * Whether the account of an identity user can give no app access now
+   * (`oauthAccessHeld`). The authorization of an OAuth client then sends the
+   * browser to the consent page, which says why or asks for the legal
+   * documents first, and issues no code. It runs inside the provider on the
+   * session that the provider reads, also when a sign-in or a continue
+   * resumes the request.
    */
-  readonly consentPending?: (authUserId: string) => Promise<boolean>;
+  readonly oauthAccessHeld?: (authUserId: string) => Promise<boolean>;
   /**
    * Hears each session that a person started with a request of their own.
    * A session that a server operation starts, such as the one after a
@@ -790,17 +792,9 @@ export function buildAuth(
                   ]),
                 ),
                 storeTokens: { hash: (token) => secretDigest.digest(token) },
-                ...(options.consentPending === undefined
+                ...(options.oauthAccessHeld === undefined
                   ? {}
-                  : {
-                      postLogin: {
-                        page: oauthConsentPage,
-                        // Consent is stored with no reference, as before.
-                        consentReferenceId: () => undefined,
-                        shouldRedirect: ({ user }) =>
-                          options.consentPending?.(user.id) ?? false,
-                      },
-                    }),
+                  : { postLogin: oauthPostLogin(options.oauthAccessHeld) }),
                 // A token request reads persisted CIMD metadata. It performs no fetch.
                 ...(tokenRequest
                   ? {

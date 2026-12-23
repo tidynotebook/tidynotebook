@@ -9,6 +9,8 @@ import {
 import { oauthInvalidMessage, oauthSignInAddress } from './oauth-entry.ts';
 import { queryValue, queryValues } from './address-query.ts';
 import { waitsForConsent } from './legal.ts';
+import { signInRoute } from './sign-in-return.ts';
+import { signUpRefOf, withSignUpRef } from './sign-up-ref.ts';
 
 export type AreaAccess = 'none' | 'read' | 'write';
 export type OAuthAccess = Readonly<
@@ -78,6 +80,17 @@ export function oauthRequest(search: string): OAuthRequest | null {
     scopes: scope.split(' '),
     requested: oauthAreaAccess(scope.split(' ')),
   };
+}
+
+/**
+ * The sign-in address of the footer, or `null` for none. The link opens the
+ * usual sign-in, so a page with the request of an app shows none: the request
+ * would be lost there.
+ */
+export function footerSignInAddress(search: string): string | null {
+  return oauthRequest(search) === null
+    ? withSignUpRef(signInRoute, signUpRefOf(search))
+    : null;
 }
 
 export type OAuthConsentFacts = {

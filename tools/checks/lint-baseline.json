@@ -23,13 +23,13 @@
       "rule": "max-lines",
       "file": "apps/server/src/auth/better-auth.ts",
       "match": "File",
-      "size": 964
+      "size": 958
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/auth/better-auth.ts",
       "match": "function `buildAuth`",
-      "size": 266
+      "size": 259
     },
     {
       "rule": "max-lines-per-function",
