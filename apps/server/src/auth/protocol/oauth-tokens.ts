@@ -19,6 +19,7 @@ import { authStorageFailure } from '../storage-failure.ts';
 import { secretDigest } from '../publication-secrets.ts';
 import { parseJson } from './json.ts';
 import { oauthErrorResponse } from './oauth-answers.ts';
+import { addressRefusal } from './oauth-limits.ts';
 import {
   basicClientId,
   oauthRequestCredential,
@@ -209,8 +210,8 @@ export async function answerTokenRequest(
           ...(hint === null ? {} : { hint }),
         },
     async (pair) => {
-      // The library limits a revocation by its address.
-      if (path.endsWith('/revoke')) return null;
+      if (path.endsWith('/revoke'))
+        return addressRefusal(config, options, 'oauth-revoke', request.ip);
       const attempt = await options.oauth?.attempts.count(
         tokenLimitKey(request.ip, pair),
         config.rateLimit.windowSeconds * 1000,
