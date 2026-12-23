@@ -242,22 +242,30 @@ export function startStallWatch(options: {
   };
   beat();
   setInterval(beat, beatMs).unref();
+  const failed = (): void => {
+    process.stderr.write(
+      'Tidy Notebook: the watch over the main thread stopped. The server continues without it.\n',
+    );
+  };
   const start = (): void => {
-    const worker = new Worker(new URL(import.meta.url), {
-      workerData: { ...options, stallBeats } satisfies WatchSettings,
-      // The worker must not run the telemetry preload of the main thread.
-      execArgv: process.execArgv.filter(
-        (argument) =>
-          argument.startsWith('--conditions=') ||
-          argument === '--enable-source-maps',
-      ),
-    });
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL(import.meta.url), {
+        workerData: { ...options, stallBeats } satisfies WatchSettings,
+        // The worker must not run the telemetry preload of the main thread.
+        execArgv: process.execArgv.filter(
+          (argument) =>
+            argument.startsWith('--conditions=') ||
+            argument === '--enable-source-maps',
+        ),
+      });
+    } catch {
+      // At a limit of threads or memory the server is worth more than its watch.
+      failed();
+      return;
+    }
     worker.unref();
-    worker.once('error', () => {
-      process.stderr.write(
-        'Tidy Notebook: the watch over the main thread stopped. The server continues without it.\n',
-      );
-    });
+    worker.once('error', failed);
     worker.once('exit', (code) => {
       if (code === 0) start();
     });

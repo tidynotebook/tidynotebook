@@ -144,15 +144,19 @@ await test('a main thread that answers in the last steps is not ended', async ()
 
 await test('reports keep their order, and a slow or failed one holds nothing past its deadline', async () => {
   const done: string[] = [];
-  const enqueue = createReportQueue(10_000, () => done.push('failed'));
-  const slow = enqueue(async () => {
+  const complete = Promise.withResolvers<void>();
+  const enqueue = createReportQueue(10_000, () => {
+    done.push('failed');
+    complete.resolve();
+  });
+  void enqueue(async () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     done.push('slow');
   });
-  const refused = enqueue(async () => {
+  void enqueue(async () => {
     throw new Error('refused');
   });
-  await Promise.all([slow, refused]);
+  await complete.promise;
   assert.deepEqual(done, ['slow', 'failed']);
   const short = createReportQueue(20, () => done.push('late'));
   await short(() => new Promise(() => {}));
