@@ -159,21 +159,31 @@ export function interestChannelName(accountId: string): string {
   return `notesapp-sync-interest:${accountId}`;
 }
 
+/** The functions that hear one event, each until it stops. */
+function createListeners<Event extends readonly unknown[] = []>(): {
+  readonly hear: (listener: (...event: Event) => void) => () => void;
+  readonly tell: (...event: Event) => void;
+} {
+  const listeners = new Set<(...event: Event) => void>();
+  return {
+    hear: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    tell: (...event) => {
+      for (const listener of [...listeners]) listener(...event);
+    },
+  };
+}
+
 /** Starts the notices of one tab. */
 export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
   const wakes = new Map<string, Set<() => void>>();
-  const liveListeners = new Set<
-    (message: SyncNoticesServerMessage | null) => void
-  >();
-  function deliverLive(message: SyncNoticesServerMessage | null): void {
-    for (const listener of [...liveListeners]) listener(message);
-  }
-
-  const servedListeners = new Set<() => void>();
-  const accountListeners = new Set<() => void>();
-  const accountChanged = (): void => {
-    for (const listener of [...accountListeners]) listener();
-  };
+  const live = createListeners<[SyncNoticesServerMessage | null]>();
+  const servedChange = createListeners();
+  const accountChange = createListeners();
   const table = createInterestTable();
   let own: string | null = null;
   let queuedIds: readonly string[] = [];
@@ -202,11 +212,11 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       // Each engine checks the session before its next pass.
       sessionEnded: wakeAll,
       accountChanged: () => {
-        accountChanged();
+        accountChange.tell();
         if (keeper.held()) channel.post({ kind: 'account', tabId: deps.tabId });
       },
       liveMessage: (message) => {
-        deliverLive(message);
+        live.tell(message);
         if (message?.kind === 'ready') watchPresence();
       },
       schedule: deps.schedule,
@@ -265,7 +275,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       : [];
     if (next.join(' ') !== served.join(' ')) {
       served = next;
-      for (const listener of [...servedListeners]) listener();
+      servedChange.tell();
     }
     coordinator?.want(
       subscriptionSet(own, served, queuedIds, maxSubscribedWorkspaces),
@@ -282,11 +292,11 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     const message = readTabMessage(value);
     if (message === null || message.tabId === deps.tabId) return;
     if (message.kind === 'account') {
-      if (!coordinator?.healthy()) accountChanged();
+      if (!coordinator?.healthy()) accountChange.tell();
       return;
     }
     if (message.kind === 'consent') {
-      accountChanged();
+      accountChange.tell();
       return;
     }
     if (message.kind === 'pull') {
@@ -326,12 +336,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       if (stopped) return;
       coordinator?.sendLive(encodeSyncNoticesMessage(message));
     },
-    onLive: (listener) => {
-      liveListeners.add(listener);
-      return () => {
-        liveListeners.delete(listener);
-      };
-    },
+    onLive: live.hear,
     interval: () =>
       engineInterval(
         coordinator?.state() ?? 'absent',
@@ -366,18 +371,8 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       recompute();
     },
     served: () => served,
-    onServed: (listener) => {
-      servedListeners.add(listener);
-      return () => {
-        servedListeners.delete(listener);
-      };
-    },
-    onAccountChanged: (listener) => {
-      accountListeners.add(listener);
-      return () => {
-        accountListeners.delete(listener);
-      };
-    },
+    onServed: servedChange.hear,
+    onAccountChanged: accountChange.hear,
     consentChanged: () => {
       if (!stopped) channel.post({ kind: 'consent', tabId: deps.tabId });
     },

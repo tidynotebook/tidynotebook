@@ -47,6 +47,7 @@ import {
   SyncRequestContext,
   FreshnessContext,
 } from './app/sync-context.ts';
+import { useAccountNotices } from './app/account-notices.ts';
 import { useTabNotices } from './app/tab-notices.ts';
 import { useBackgroundSync } from './app/background-sync.ts';
 
@@ -128,6 +129,12 @@ export function AppProviders({
     earlyList,
   );
 
+  // Stable, because a caller reads it in an effect. A new function on every
+  // render would make that effect run on every render.
+  const reloadWorkspaces = useCallback(() => {
+    setWorkspaceGeneration((current) => current + 1);
+  }, []);
+
   // The drain sits here and not in the shell, so a workspace that still holds
   // queued work keeps sending while the person reads another workspace, and
   // while they are on a screen that has no shell at all. A locked account and
@@ -148,27 +155,10 @@ export function AppProviders({
   );
   useEffect(() => {
     if (syncAccountId === null) return;
-    return startBrowserWorkspaceRefresh(() =>
-      setWorkspaceGeneration((current) => current + 1),
-    );
-  }, [syncAccountId]);
+    return startBrowserWorkspaceRefresh(reloadWorkspaces);
+  }, [syncAccountId, reloadWorkspaces]);
   const recheckAccount = session.recheck;
-  const toldConsentWaits = useRef(false);
-  useEffect(() => {
-    if (notices === null || toldConsentWaits.current === consentWaits) return;
-    toldConsentWaits.current = consentWaits;
-    notices.consentChanged();
-  }, [notices, consentWaits]);
-  useEffect(
-    () =>
-      notices === null
-        ? undefined
-        : notices.onAccountChanged(() => {
-            recheckAccount();
-            setWorkspaceGeneration((current) => current + 1);
-          }),
-    [notices, recheckAccount],
-  );
+  useAccountNotices(notices, consentWaits, recheckAccount, reloadWorkspaces);
   useBackgroundSync(
     storeValue.store,
     syncAccountId,
@@ -190,12 +180,6 @@ export function AppProviders({
       readWorkspaceList,
     );
     setGeneration((current) => current + 1);
-  }, []);
-
-  // Stable, because a caller reads it in an effect. A new function on every
-  // render would make that effect run on every render.
-  const reloadWorkspaces = useCallback(() => {
-    setWorkspaceGeneration((current) => current + 1);
   }, []);
 
   const signedOutStore = storeValue.store;

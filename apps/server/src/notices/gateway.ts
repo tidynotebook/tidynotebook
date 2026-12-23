@@ -186,6 +186,24 @@ function readSubscribe(
     : null;
 }
 
+/** Counts one live message of a stream, or refuses one above its bounds. */
+function takeLiveMessage(stream: Stream): boolean {
+  const now = Date.now();
+  stream.liveTokens = Math.min(
+    liveBounds.messageBurst,
+    stream.liveTokens +
+      ((now - stream.liveAt) * liveBounds.messagesPerSecond) / 1000,
+  );
+  stream.liveAt = now;
+  if (
+    stream.liveTokens < 1 ||
+    stream.livePending >= liveBounds.pendingPerConnection
+  )
+    return false;
+  stream.liveTokens -= 1;
+  return true;
+}
+
 /** Builds the gateway of one process. */
 export function createNoticeGateway(options: {
   readonly stores: GatewayStores;
@@ -213,21 +231,10 @@ export function createNoticeGateway(options: {
     (kind: string) =>
     (stream: Stream, message: Readonly<Record<string, unknown>>): void => {
       if (options.live === undefined) return;
-      const now = Date.now();
-      stream.liveTokens = Math.min(
-        liveBounds.messageBurst,
-        stream.liveTokens +
-          ((now - stream.liveAt) * liveBounds.messagesPerSecond) / 1000,
-      );
-      stream.liveAt = now;
-      if (
-        stream.liveTokens < 1 ||
-        stream.livePending >= liveBounds.pendingPerConnection
-      ) {
+      if (!takeLiveMessage(stream)) {
         stop(stream, 'overloaded');
         return;
       }
-      stream.liveTokens -= 1;
       stream.livePending += 1;
       enqueue(stream, async () => {
         try {

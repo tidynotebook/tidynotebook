@@ -113,7 +113,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/notices/gateway.ts",
       "match": "function `createNoticeGateway`",
-      "size": 462
+      "size": 455
     },
     {
       "rule": "max-lines-per-function",
@@ -287,7 +287,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app.tsx",
       "match": "function `AppProviders`",
-      "size": 166
+      "size": 158
     },
     {
       "rule": "complexity",
@@ -311,13 +311,13 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app/workspace-sync.ts",
       "match": "function",
-      "size": 162
+      "size": 152
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app/workspace-sync.ts",
       "match": "function `useWorkspaceSync`",
-      "size": 241
+      "size": 186
     },
     {
       "rule": "max-lines-per-function",
@@ -811,7 +811,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/pwa/notices.ts",
       "match": "function `startTabNotices`",
-      "size": 226
+      "size": 210
     },
     {
       "rule": "complexity",
@@ -1231,13 +1231,13 @@
       "rule": "max-lines",
       "file": "packages/sync/src/engine.ts",
       "match": "File",
-      "size": 845
+      "size": 834
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "async function `loop`",
-      "size": 213
+      "size": 209
     },
     {
       "rule": "max-lines-per-function",
@@ -1249,7 +1249,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "function `createSyncEngine`",
-      "size": 395
+      "size": 383
     },
     {
       "rule": "max-lines-per-function",

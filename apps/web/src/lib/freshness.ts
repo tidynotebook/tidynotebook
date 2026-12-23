@@ -109,6 +109,37 @@ export function resumeStartsCheck(hiddenForMs: number): boolean {
   return hiddenForMs >= resumeCheckAfterMs;
 }
 
+/** One local copy that a screen opens. */
+export type OpenCopy = {
+  readonly store: object;
+  readonly accountId: string;
+  readonly workspaceId: string;
+};
+
+/** A copy that was current, and when its screen last followed the server. */
+export type CopyProof = { readonly copy: OpenCopy; readonly servedAt: number };
+
+/**
+ * Whether a copy that opens again is still current without a check.
+ *
+ * The application rests while the person reads new terms. A short rest is no
+ * longer than a short time in a hidden tab, and a check would stop a person
+ * who types at once.
+ */
+export function keepsProof(
+  proof: CopyProof | null,
+  copy: OpenCopy,
+  now: number,
+): boolean {
+  return (
+    proof !== null &&
+    proof.copy.store === copy.store &&
+    proof.copy.accountId === copy.accountId &&
+    proof.copy.workspaceId === copy.workspaceId &&
+    !resumeStartsCheck(now - proof.servedAt)
+  );
+}
+
 /**
  * The words of the header for one freshness, or `null` for none.
  *

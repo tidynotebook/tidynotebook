@@ -13,15 +13,7 @@ import {
 } from '@tidynotebook/sync';
 import { createFocusPass } from '../lib/focus-pass.ts';
 import { onPageReturn } from '../lib/page-return.ts';
-import {
-  checkEnded,
-  checkNoticeDelayMs,
-  checkStaleAfterMs,
-  currentFreshness,
-  freshnessOf,
-  resumeStartsCheck,
-  type Freshness,
-} from '../lib/freshness.ts';
+import { resumeStartsCheck } from '../lib/freshness.ts';
 import { displayNoteName } from '../lib/note-name.ts';
 import {
   noticeNeedsConsent,
@@ -35,6 +27,7 @@ import {
   type SyncQueue,
   type SyncState,
 } from '../lib/sync-state.ts';
+import { useCopyCheck } from './copy-check.ts';
 import { SessionContext } from './session-context.ts';
 import { type SyncValue, NoticesContext } from './sync-context.ts';
 import { useSyncSession } from './sync.ts';
@@ -56,14 +49,10 @@ export function useWorkspaceSync(
 ): SyncValue {
   const [state, setState] = useState<SyncState>(startingSyncState);
   const [noteName, setNoteName] = useState<string | null>(null);
-  const [checkingSince, setCheckingSince] = useState<number | null>(null);
-  const [checkShown, setCheckShown] = useState(false);
-  const [checkTimedOut, setCheckTimedOut] = useState(false);
-  const [currentAt, setCurrentAt] = useState<string | null>(null);
   const [online, setOnline] = useState(
     () => typeof navigator === 'undefined' || navigator.onLine,
   );
-  const readCurrent = useRef<() => void>(() => {});
+  const { check, freshness } = useCopyCheck(online, state);
   const syncSession = useSyncSession();
   const notices = useContext(NoticesContext);
   const { recheck: recheckAccount, error: accountProblem } =
@@ -81,30 +70,16 @@ export function useWorkspaceSync(
     ) {
       setState(startingSyncState);
       setNoteName(null);
-      setCheckingSince(null);
-      setCurrentAt(null);
+      check.clear();
       return;
     }
     const activeStore = store;
     const activeAccount = accountId;
     const activeWorkspace = workspaceId;
     const controller = new AbortController();
-    // A cold open and a new workspace show the local copy at once, and they
-    // check it against the server before it counts as current.
-    setCheckingSince(Date.now());
-    setCurrentAt(null);
-    const readCurrentAt = (): void => {
-      void activeStore
-        .readCurrentAt(activeAccount, activeWorkspace)
-        .then((at) => {
-          if (!controller.signal.aborted) setCurrentAt(at);
-        })
-        .catch(() => {
-          // The check stays open, and the engine reports a storage failure.
-        });
-    };
-    readCurrent.current = readCurrentAt;
-    readCurrentAt();
+    check.open({ store, accountId, workspaceId }, () =>
+      activeStore.readCurrentAt(activeAccount, activeWorkspace),
+    );
     // The tab that holds the lease reads the feed for this one, and it can
     // rest for minutes on a healthy stream, so the check asks it for a pass.
     notices.requestPull(activeWorkspace);
@@ -141,7 +116,7 @@ export function useWorkspaceSync(
       // each change the queue or prove the connection, and nothing else may
       // announce for a while, so the queue states where the work stands.
       if (noticeReadsQueue(notice)) readQueue();
-      if (notice.kind === 'current') readCurrentAt();
+      if (notice.kind === 'current') check.read();
     };
     const engine = createSyncEngine(store, accountId, workspaceId, {
       announce: onNotice,
@@ -237,7 +212,7 @@ export function useWorkspaceSync(
       }
       // A browser can freeze a hidden tab for days. The return checks the
       // copy before it counts as current, whatever the focus bound says.
-      setCheckingSince(now);
+      check.restart();
       focusPass.ask(now);
       requestSync();
       notices.requestPull(activeWorkspace);
@@ -270,64 +245,17 @@ export function useWorkspaceSync(
       controller.abort();
       engine.stop();
       wake.current = () => {};
-      readCurrent.current = () => {};
+      check.close(hiddenAt ?? Date.now());
     };
-  }, [store, accountId, workspaceId, syncSession, notices, recheckAccount]);
-
-  // Another tab can hold the lease and read the feed for this one, so the
-  // proof comes from the store and not only from the engine of this tab.
-  useEffect(() => {
-    if (checkingSince === null) {
-      setCheckShown(false);
-      setCheckTimedOut(false);
-      return;
-    }
-    if (checkEnded(checkingSince, currentAt)) {
-      setCheckingSince(null);
-      return;
-    }
-    const since = Date.now() - checkingSince;
-    const shown = setTimeout(
-      () => setCheckShown(true),
-      Math.max(0, checkNoticeDelayMs - since),
-    );
-    const timedOut = setTimeout(
-      () => setCheckTimedOut(true),
-      Math.max(0, checkStaleAfterMs - since),
-    );
-    const poll = setInterval(() => readCurrent.current(), 1000);
-    return () => {
-      clearTimeout(shown);
-      clearTimeout(timedOut);
-      clearInterval(poll);
-    };
-  }, [checkingSince, currentAt]);
-
-  // A new check starts its own deadline.
-  useEffect(() => {
-    setCheckTimedOut(false);
-  }, [checkingSince]);
-
-  const latest = checkShown
-    ? freshnessOf({
-        checkingSince,
-        currentAt,
-        online,
-        state,
-        timedOut: checkTimedOut,
-      })
-    : currentFreshness;
-  const { kind } = latest;
-  const syncing = kind === 'stale' && latest.syncing;
-  const freshness = useMemo<Freshness>(
-    () =>
-      kind === 'stale'
-        ? { kind, currentAt, syncing }
-        : kind === 'checking'
-          ? { kind }
-          : currentFreshness,
-    [kind, currentAt, syncing],
-  );
+  }, [
+    store,
+    accountId,
+    workspaceId,
+    syncSession,
+    notices,
+    recheckAccount,
+    check,
+  ]);
 
   const requestSync = useCallback((): void => {
     wake.current();

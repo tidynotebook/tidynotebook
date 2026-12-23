@@ -67,6 +67,15 @@ import {
   type SyncNotice,
 } from './queue.ts';
 import {
+  isPausedSession,
+  sessionCheckOf,
+  sessionNotice,
+  type PausedSession,
+  type SessionCheck,
+  type SessionNetwork,
+  type SessionState,
+} from './session-check.ts';
+import {
   pagesPerTurn,
   pullNew,
   pullPages,
@@ -150,23 +159,6 @@ function toContentBody(content: ContentRef):
 }
 
 /**
- * What the engine needs from the network besides queue and snapshot reads.
- *
- * The session check runs before every cycle. A failed write followed by a
- * working read means a viewer downgrade; a failed read means lost access.
- */
-export type SessionNetwork = {
-  verifySession(signal: AbortSignal): Promise<ServiceOutcome<VerifiedSession>>;
-};
-
-/** What the session check reads of the account. */
-type VerifiedSession = {
-  readonly accountId: string;
-  /** Whether the account must first accept the current legal documents. */
-  readonly consentRequired?: boolean;
-};
-
-/**
  * The capability read that runs before every push and pull.
  *
  * A failed read keeps its problem, because a legacy server is recognized by
@@ -186,26 +178,6 @@ export type EngineOperations = QueueNetwork &
   SnapshotNetwork &
   SessionNetwork &
   ProtocolNetwork & { readonly sendTask?: TaskSender };
-
-/**
- * What one session check found.
- *
- * `other-account` means that the session of this browser belongs to another
- * account than the engine serves. `deferred` means that the check did not
- * reach an answer, and a later cycle asks again.
- */
-type SessionCheck =
-  'ok' | 'paused' | 'other-account' | 'consent' | 'access-lost' | 'deferred';
-
-/** The session state that the engine announces when it changes. */
-type SessionState = Exclude<SessionCheck, 'deferred'>;
-
-/** The states in which sync waits for the person of this engine. */
-type PausedSession = 'paused' | 'other-account' | 'consent';
-
-function isPausedSession(check: SessionCheck): check is PausedSession {
-  return check === 'paused' || check === 'other-account' || check === 'consent';
-}
 
 /** Options of one engine. Everything except the store has a default. */
 export type EngineOptions = {
@@ -334,9 +306,8 @@ export function createSyncEngine(
    * stays where it is and nothing goes to recovery.
    */
   async function verifyOnce(signal: AbortSignal): Promise<SessionCheck> {
-    let outcome: ServiceOutcome<VerifiedSession> | null;
     try {
-      outcome = await readWithRetry(
+      const outcome = await readWithRetry(
         {
           signal,
           sleep,
@@ -348,23 +319,11 @@ export function createSyncEngine(
         },
         (attempt) => operations.verifySession(attempt),
       );
+      return outcome === null ? 'deferred' : sessionCheckOf(outcome, accountId);
     } catch (error: unknown) {
       if (signal.aborted) throw error;
       return 'deferred';
     }
-    if (outcome === null) return 'deferred';
-    if (outcome.ok) {
-      if (outcome.value.accountId !== accountId) return 'other-account';
-      return outcome.value.consentRequired === true ? 'consent' : 'ok';
-    }
-    if (outcome.problem.status === 401) return 'paused';
-    if (
-      outcome.problem.status === 408 ||
-      outcome.problem.status === 429 ||
-      outcome.problem.status >= 500
-    )
-      return 'deferred';
-    return 'access-lost';
   }
 
   /**
@@ -538,11 +497,7 @@ export function createSyncEngine(
           announce({ kind: 'resumed' });
           return;
         }
-        announce(
-          isPausedSession(state)
-            ? { kind: 'paused', reason: state === 'paused' ? 'session' : state }
-            : { kind: 'access-lost' },
-        );
+        announce(sessionNotice(state));
       };
       let lastFit: ProtocolFit = 'compatible';
       const noteFit = (fit: ProtocolFit): void => {
@@ -1029,8 +984,7 @@ function createOperations(
           ok: false as const,
           problem: toProblem(sent.error, sent.response),
         };
-      const { accountId, consentRequired } = sent.data;
-      return { ok: true as const, value: { accountId, consentRequired } };
+      return { ok: true as const, value: sent.data };
     },
   };
 }
