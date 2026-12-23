@@ -649,11 +649,13 @@ export const draftBase = (draft: DraftRow): string | null =>
   draft.lastCheckpointId ?? draft.baseRevisionId;
 
 /**
- * The path that the server holds for the version that the local head names, or
- * `null` when the server holds no version of this device there.
+ * The path of the version that the local head names, or `null` when this
+ * device does not hold that version.
  *
- * The row of an accepted version keeps this path, because the feed can move
- * the accepted head while work on that version still waits.
+ * For an accepted version, this is the path that the server holds. Its row
+ * keeps the path, because the feed can move the accepted head while work on
+ * that version still waits. A version that is not accepted has the path of its
+ * file row, so `pathOnBase` changes nothing for it.
  */
 export const placedPath = (
   ctx: LocalStoreContext,
@@ -662,9 +664,7 @@ export const placedPath = (
   if (file === null) return Dexie.Promise.resolve(null);
   if (file.localHeadRevisionId === file.acceptedHeadRevisionId)
     return Dexie.Promise.resolve(file.acceptedPath);
-  return localVersion(ctx, file).then((local) =>
-    local?.accepted === true ? local.path : null,
-  );
+  return localVersion(ctx, file).then((local) => local?.path ?? null);
 };
 
 /**

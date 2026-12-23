@@ -359,12 +359,26 @@ await test('a rename elsewhere stays when the person types on', async (t) => {
   assert.equal(await store.checkpoint(same, null, version), null);
   const saved = await store.readFileSaveSnapshot(...note);
   assert.equal(saved.hasUncheckpointedDraft, false);
+  // The older name with the same words is no unsaved work.
+  await store.saveDraft(draft('Text a', 2));
+  const older = await store.readFileSaveSnapshot(...note);
+  assert.equal(older.hasUncheckpointedDraft, false);
   await store.appendNoteWork(...note, 1, change('Text ab'), 'copy');
   await store.saveDraft(draft('Text ab', 3));
   assert.equal((await store.readFileSaveSnapshot(...note)).path, path);
   assert.equal((await store.readCachedNote(...note))?.path, path);
   const next = await store.checkpoint(draft('Text ab', 3), null, version);
   assert.equal(next?.input.revisions[0]?.path, path);
+});
+
+await test('a save on an earlier version keeps the name that it had there', async (t) => {
+  const { store, change, draft } = await placedElsewhere(t);
+  await store.appendNoteWork(...note, 1, change('Text abc'), 'other');
+  const early = { ...draft('Text abc', 1), workingCopyId: 'other' };
+  // The server finds `Plan.md` on this head and sees that it was only carried.
+  const entry = await store.checkpoint(early, null, version);
+  assert.equal(entry?.input.revisions[0]?.path, 'Plan.md');
+  assert.equal(entry.input.expectedHeads.note, 'head');
 });
 
 /** A placed version, words that follow it, and a newer head elsewhere. */
@@ -448,6 +462,17 @@ await test('a discarded name leaves the draft, and a retry keeps it', async (t) 
   await later.store.saveDraft({ ...later.taken, sequence: 2, path: 'New.md' });
   await later.store.discardQueueEntry('me', later.mutationId, 'drop');
   assert.deepEqual(await names(later.store), ['New.md', 'New.md', 'New.md']);
+  // A later save still sends the name, so the draft agrees with it.
+  const waits = await refused();
+  await waits.store.appendNoteWork(...note, 1, waits.change('Text ab'), 'copy');
+  const typed = { ...waits.taken, text: 'Text ab', sequence: 2 };
+  assert.ok(await waits.store.checkpoint(typed, null, version));
+  await waits.store.discardQueueEntry('me', waits.mutationId, 'drop');
+  assert.deepEqual(await names(waits.store), [
+    'Taken.md',
+    'Taken.md',
+    'Taken.md',
+  ]);
   const kept = await refused();
   await kept.store.discardQueueEntry('me', kept.mutationId);
   assert.equal((await kept.store.readCachedNote(...note))?.path, 'Taken.md');
