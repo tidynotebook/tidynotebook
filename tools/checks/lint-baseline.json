@@ -1021,13 +1021,13 @@
       "rule": "complexity",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "async function",
-      "size": 32
+      "size": 30
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "function `createQueueSlice`",
-      "size": 460
+      "size": 455
     },
     {
       "rule": "complexity",

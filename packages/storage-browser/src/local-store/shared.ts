@@ -575,6 +575,23 @@ export const draftsOfFile = (
         }),
     );
 
+/** Removes each draft of one file that records its deletion. */
+export const dropDeletedDrafts = async (
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  fileId: string,
+): Promise<void> => {
+  for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
+    if (draft.deleted)
+      await ctx.tables.drafts.delete([
+        ctx.serverOrigin,
+        accountId,
+        workspaceId,
+        draft.workingCopyId,
+      ]);
+};
+
 /**
  * The next submission order number of one partition.
  *
@@ -940,20 +957,7 @@ export const forgetMutationWork = async (
     // deletion is stale now, and a leftover would shadow the live
     // note, so it goes with the deletion it recorded.
     if (wasDeletion)
-      for (const draft of await draftsOfFile(
-        ctx,
-        accountId,
-        workspaceId,
-        fileId,
-      )) {
-        if (!draft.deleted) continue;
-        await tables.drafts.delete([
-          serverOrigin,
-          accountId,
-          workspaceId,
-          draft.workingCopyId,
-        ]);
-      }
+      await dropDeletedDrafts(ctx, accountId, workspaceId, fileId);
     changes.push({
       accountId,
       workspaceId,
