@@ -119,7 +119,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/notices/live-cluster.ts",
       "match": "function `createLiveCluster`",
-      "size": 399
+      "size": 394
     },
     {
       "rule": "complexity",

@@ -9,6 +9,7 @@ import { createRoomLocks } from './room-locks.ts';
 import {
   noteOf,
   roomKey,
+  stop,
   type LiveConnection,
   type LiveRooms,
   type OpenNotePresence,
@@ -393,16 +394,12 @@ export function createLiveCluster(
           return;
         }
         const key = roomKey(note);
-        if (!relay.listening()) {
-          connection.emit({
-            kind: 'noteStopped',
-            roomId,
-            reason: 'unavailable',
-          });
-          return;
-        }
+        if (!relay.listening()) return stop(connection, roomId, 'unavailable');
         await locks.whileJoining(key, async () => {
-          const owned = await relay.acquire(key);
+          const owned = await relay.acquire(key).catch(() => null);
+          // The stream also carries the other notes, so only this one stops.
+          if (owned === null)
+            return stop(local.connection, roomId, 'unavailable');
           if (!physical.has(connection)) return;
           const route: Route = {
             key,

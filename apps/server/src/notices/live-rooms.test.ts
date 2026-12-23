@@ -5,6 +5,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { CollaborationStore } from '@tidynotebook/core';
+import {
+  createDocumentService,
+  decodeNoteSync,
+  encodeNoteSync,
+} from '@tidynotebook/storage-server';
 import { createLiveRooms } from './live-rooms.ts';
 import { roomKey, type LiveConnection } from './live-rooms/state.ts';
 
@@ -16,35 +21,45 @@ function unused(): never {
   throw new Error('This operation is unused.');
 }
 
+function turn(): Promise<void> {
+  return new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+}
+
+const documents = createDocumentService();
+
 function openRooms() {
   let wait: Promise<void> = Promise.resolve();
+  let answerWait: Promise<void> = Promise.resolve();
   let accessReads = 0;
+  const saved = { head: 'head', bytes: documents.start('') };
+  const binding = { answer: true, member: true, onBind: () => {} };
+  const access = () => ({
+    head: saved.head,
+    epoch: 1,
+    role: 'owner' as const,
+    writable: true,
+    colorSlot: 0,
+  });
   const store: CollaborationStore = {
     collaboration: async (_actor, _workspace, run, options) => {
       assert.equal(options?.workspaceLock, false);
       await wait;
+      const answers = { access: access(), bytes: saved.bytes };
+      await answerWait;
       return run({
         role: unused,
         invitationEnabled: unused,
         seatPreview: unused,
         liveNoteAccess: () =>
-          Promise.resolve({
-            head: 'head',
-            epoch: 1,
-            role: 'owner',
-            writable: true,
-            colorSlot: 0,
-          }),
+          Promise.resolve(binding.member ? answers.access : null),
         liveNote: () =>
-          Promise.resolve({
-            head: 'head',
-            epoch: 1,
-            role: 'owner',
-            writable: true,
-            colorSlot: 0,
-            bytes: new Uint8Array([0, 0]),
-          }),
-        bindNoteClient: () => Promise.resolve(true),
+          Promise.resolve({ ...answers.access, bytes: answers.bytes }),
+        bindNoteClient: () => {
+          binding.onBind();
+          return Promise.resolve(binding.answer);
+        },
         memberOverview: unused,
         members: unused,
         changeMember: unused,
@@ -67,12 +82,19 @@ function openRooms() {
   });
   const connect = (accountId = 'account') => {
     const sent: string[] = [];
+    let text = '';
     const connection: LiveConnection = {
       accountId,
       sessionId: 'session',
       name: 'Member',
-      emit: ({ kind, reason }) =>
-        sent.push([kind, reason].filter(Boolean).join(' ')),
+      emit: ({ kind, reason, payload }) => {
+        if (kind === 'noteSync' && typeof payload === 'string') {
+          const frame = decodeNoteSync(Buffer.from(payload, 'base64'));
+          if (frame?.kind === 'state') text = documents.readText(frame.bytes);
+          return;
+        }
+        sent.push([kind, reason].filter(Boolean).join(' '));
+      },
     };
     return {
       sent,
@@ -83,6 +105,19 @@ function openRooms() {
           clientId,
           roomId: accountId,
         }),
+      /** The text that the room gives to a member that holds nothing. */
+      roomText: async () => {
+        await rooms.handle(connection, 'sendNoteSync', {
+          roomId: accountId,
+          payload: Buffer.from(
+            encodeNoteSync({
+              kind: 'vector',
+              bytes: documents.stateVector(documents.start('')),
+            }),
+          ).toString('base64'),
+        });
+        return text;
+      },
       watch: () =>
         rooms.handle(connection, 'watchWorkspacePresence', {
           generation: 1,
@@ -95,11 +130,27 @@ function openRooms() {
     connect,
     hasRoom: () => rooms.hasRoom?.(roomKey({ ...note, roomId: '' })),
     accessReads: () => accessReads,
+    saved,
+    binding,
     /** Holds every read of the store until the answer runs. */
     hold: () => {
       const { promise, resolve } = Promise.withResolvers<void>();
       wait = promise;
       return resolve;
+    },
+    /** Holds each answer about a note after the store read it. */
+    holdAnswers: () => {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      answerWait = promise;
+      return resolve;
+    },
+    /** Ends every read of the store with a failure until the next hold. */
+    fail: () => {
+      wait = Promise.reject(new Error('The store does not answer.'));
+      wait.catch(() => {});
+    },
+    heal: () => {
+      wait = Promise.resolve();
     },
   };
 }
@@ -176,4 +227,49 @@ await test('a connection that ends while it starts a watch is not read again', a
   await rooms.refreshPresence?.(workspaceId);
   assert.equal(accessReads(), before);
   assert.deepEqual(closed.sent, []);
+});
+
+await test('a save that commits while a room opens reaches the room', async () => {
+  const { rooms, connect, holdAnswers, saved } = openRooms();
+  saved.bytes = documents.start('Old');
+  const tab = connect();
+  const answer = holdAnswers();
+  const joining = tab.join();
+  await turn();
+  saved.head = 'next';
+  saved.bytes = documents.start('New');
+  rooms.refreshWorkspace?.(workspaceId);
+  answer();
+  await joining;
+  assert.deepEqual(tab.sent, ['noteJoined']);
+  assert.match(await tab.roomText(), /New/);
+});
+
+await test('a join that the store cannot answer stops only its note', async () => {
+  const { connect, fail, heal, hasRoom } = openRooms();
+  const tab = connect();
+  fail();
+  await tab.join();
+  assert.deepEqual(tab.sent, ['noteStopped unavailable']);
+  assert.equal(hasRoom(), false);
+
+  heal();
+  await tab.join();
+  fail();
+  await tab.join();
+  assert.equal(tab.sent.at(-1), 'noteStopped unavailable');
+  assert.equal(hasRoom(), false);
+});
+
+await test('a refused binding tells a lost access from a used client', async () => {
+  const { connect, binding } = openRooms();
+  binding.answer = false;
+  const used = connect();
+  await used.join();
+  assert.deepEqual(used.sent, ['noteStopped client_id_conflict']);
+
+  binding.onBind = () => (binding.member = false);
+  const removed = connect('removed');
+  await removed.join();
+  assert.deepEqual(removed.sent, ['noteStopped forbidden']);
 });

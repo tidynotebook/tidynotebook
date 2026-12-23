@@ -293,17 +293,38 @@ void test('an account always keeps one workspace', async () => {
   assert.equal(await roleOf(owner, owner.workspaceId), 'owner');
 });
 
+/** The statements that the transactions of `run` send. */
+async function statementsOf(
+  t: TestContext,
+  run: () => Promise<unknown>,
+): Promise<readonly string[]> {
+  const query = t.mock.method(pg.Client.prototype, 'query');
+  await run();
+  const sent = query.mock.calls.map((call) =>
+    JSON.stringify(call.arguments, (_key, value: unknown) =>
+      typeof value === 'bigint' ? value.toString() : value,
+    ),
+  );
+  query.mock.restore();
+  assert.ok(sent.length > 0);
+  return sent;
+}
+
 /** The advisory locks that the transactions of `run` ask for. */
 async function advisoryLocksOf(
   t: TestContext,
   run: () => Promise<unknown>,
 ): Promise<number> {
-  const query = t.mock.method(pg.Client.prototype, 'query');
-  await run();
-  const sent = query.mock.calls.map((call) => JSON.stringify(call.arguments));
-  query.mock.restore();
-  assert.ok(sent.length > 0);
+  const sent = await statementsOf(t, run);
   return sent.filter((text) => text.includes('pg_advisory')).length;
+}
+
+async function bodyOf(name: string): Promise<string> {
+  const { rows } = await database.admin.query<{ body: string }>(
+    'select prosrc as body from pg_proc where proname = $1',
+    [name],
+  );
+  return rows[0]?.body ?? assert.fail();
 }
 
 void test('a live-note check and the list of links take no workspace lock', async (t) => {
@@ -348,10 +369,7 @@ void test('a client binding takes no workspace lock and ends with its note', asy
       { workspaceLock: false },
     );
   assert.equal(await bind(7), true);
-  const { rows } = await database.admin.query<{ body: string }>(
-    `select prosrc as body from pg_proc where proname = 'notesapp_bind_note_client'`,
-  );
-  assert.doesNotMatch(rows[0]?.body ?? assert.fail(), /pg_advisory/);
+  assert.doesNotMatch(await bodyOf('notesapp_bind_note_client'), /pg_advisory/);
   assert.equal(
     (await rowsOf(database, workspaceId))['note_client_bindings'],
     1,
@@ -372,5 +390,28 @@ void test('a client binding takes no workspace lock and ends with its note', asy
   assert.equal(
     (await rowsOf(database, workspaceId))['note_client_bindings'] ?? 0,
     0,
+  );
+});
+
+// The database of these tests has one session, so no test can hold two locks
+// at the same time. These checks keep the two halves of the lock rule.
+void test('a client binding can pass a save and cannot pass a permanent deletion', async (t) => {
+  const owner = await signUp(database, 'signe');
+  const { workspaceId } = owner;
+  const actor = actorOf(owner, workspaceId, 'owner');
+  const saved = await statementsOf(t, () =>
+    writeNote(store, actor, workspaceId, 'saved.md', 'Text'),
+  );
+  const locks = saved.filter((text) => / for (no key )?update/i.test(text));
+  assert.equal(locks.length, 1);
+  assert.match(locks[0] ?? '', /from \\"files\\".* for no key update/i);
+
+  assert.match(
+    await bodyOf('notesapp_bind_note_client'),
+    /FROM public\.files[^;]*FOR KEY SHARE;/,
+  );
+  assert.match(
+    await bodyOf('notesapp_purge_files'),
+    /DELETE FROM public\.files\b[^]*DELETE FROM public\.note_client_bindings\b/,
   );
 });

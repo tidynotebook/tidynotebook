@@ -24,6 +24,7 @@ function turn(): Promise<void> {
 function openProcess(locks: Map<string, symbol>) {
   const self = Symbol('process');
   const reads: (() => void)[] = [];
+  const relay = { fails: false };
   let receive = (_message: unknown): void => {};
   const access = {
     head: 'head',
@@ -69,6 +70,7 @@ function openProcess(locks: Map<string, symbol>) {
         owns: (room) => locks.get(room) === self,
         acquire: async (room) => {
           await Promise.resolve();
+          if (relay.fails) throw new Error('The lock did not answer.');
           if (!locks.has(room)) locks.set(room, self);
           return locks.get(room) === self;
         },
@@ -110,6 +112,7 @@ function openProcess(locks: Map<string, symbol>) {
   };
   return {
     connect,
+    relay,
     /** Ends the oldest read of the store that waits. */
     answer: () => reads.shift()?.(),
     receive: (message: unknown) => receive(message),
@@ -217,4 +220,20 @@ await test('a join from another process keeps the lock when the last member leav
   });
   await turn();
   assert.equal(locks.size, 0);
+});
+
+await test('a room lock that does not answer stops only its note', async () => {
+  const locks = new Map<string, symbol>();
+  const server = openProcess(locks);
+  const tab = server.connect('tab', 7);
+  server.relay.fails = true;
+  await tab.join();
+  assert.deepEqual(tab.sent, ['noteStopped']);
+
+  server.relay.fails = false;
+  const again = tab.join();
+  await turn();
+  server.answer();
+  await again;
+  assert.deepEqual(tab.sent, ['noteStopped', 'noteJoined']);
 });
