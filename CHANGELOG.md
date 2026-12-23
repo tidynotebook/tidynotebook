@@ -29,7 +29,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - A large change of a note by an AI app, a restore, an import or a move now has a limited cost. A full change of a typical note of 1 MB takes about 2 seconds. The saved text is always exact. When almost all of a very large note changes, an edit made at the same time on another device can move to the edge of the changed part. ([PR 1171](https://github.com/tidynotebook/tidynotebook/pull/1171))
 - An AI app that you connected, such as Claude or ChatGPT, now stays connected until you remove it, or until nobody uses it for one year. Before, a lost answer, two copies of one app, a month without use or many people behind one address could end the connection. An app that is connected now can need one more sign-in. See [Connect an AI agent](docs/guide/mcp.md#disconnect-an-agent). ([PR 1168](https://github.com/tidynotebook/tidynotebook/pull/1168))
 - An import of a workspace with many links between its notes now works. Before, an import with more than about 13,000 links in one group of up to 1,000 notes failed, and a retry failed too. ([PR 1174](https://github.com/tidynotebook/tidynotebook/pull/1174))
-- The server now reads a large note for the search and the backlinks in a worker thread. The results are the same as before.
+- The server now reads a large note for the search and the backlinks in a worker thread. The results are the same as before. ([PR 1177](https://github.com/tidynotebook/tidynotebook/pull/1177))
 
 ### Operator changes
 
