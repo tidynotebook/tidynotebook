@@ -52,6 +52,13 @@ import {
 import { readSiteSettings, socialPreview, type SiteSettings } from './site.ts';
 import { apiDocumentFile, apiDownload, apiReference } from './api-reference.ts';
 import { movedHeadings, movedProblems } from './moved.ts';
+import {
+  headersFile,
+  movedPages,
+  redirectProblems,
+  redirectsFile,
+  servedPages,
+} from './redirects.ts';
 
 /** The folder of this package. */
 const packageDirectory = resolve(fileURLToPath(import.meta.url), '../..');
@@ -182,7 +189,10 @@ export async function buildSite(input: BuildInput): Promise<BuildResult> {
   );
   const pages = readingOrder(groups).flatMap((file) => byFile.get(file) ?? []);
   const files = new Set(pages.map((page) => page.file));
-  const moves = movedProblems(movedHeadings, byFile);
+  const moves = [
+    ...movedProblems(movedHeadings, byFile),
+    ...redirectProblems(servedPages, movedPages, byFile),
+  ];
   if (moves.length > 0) throw new Error(moves.join('\n'));
   const groupOf = new Map(
     groups.flatMap((group) =>
@@ -281,6 +291,12 @@ export async function buildSite(input: BuildInput): Promise<BuildResult> {
     llmsFull(settings, files, pages),
   );
   await write(join(input.output, 'robots.txt'), robots(settings));
+  await write(
+    join(input.output, '_redirects'),
+    redirectsFile(settings, movedPages),
+  );
+  const headers = headersFile(settings);
+  if (headers !== null) await write(join(input.output, '_headers'), headers);
   const map = sitemap(settings, pages);
   if (map !== null) await write(join(input.output, 'sitemap.xml'), map);
   return { pages, indexed };
