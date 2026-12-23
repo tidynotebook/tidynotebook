@@ -22,6 +22,7 @@ import {
   draftsOfFile,
   localVersion,
   pathOnBase,
+  placedPath,
   type LocalStoreContext,
 } from '../shared.ts';
 
@@ -182,10 +183,12 @@ function readNoteSnapshot(
                   acceptedRevision,
                 ]),
             headNote(ctx, accountId, workspaceId, fileId, file),
-          ]).then(([text, acceptedCheckpoint, head]) => ({
+            placedPath(ctx, file),
+          ]).then(([text, acceptedCheckpoint, head, placed]) => ({
             draft,
             file,
             head,
+            placed,
             row,
             updates,
             accepted: {
@@ -212,20 +215,22 @@ type AcceptedHead = Awaited<ReturnType<typeof readNoteSnapshot>>['accepted'];
  * device. A pending rename or deletion is never treated as equal.
  */
 async function acceptedHolds(
-  { accepted, file, head }: Awaited<ReturnType<typeof readNoteSnapshot>>,
+  {
+    accepted,
+    file,
+    head,
+    placed,
+  }: Awaited<ReturnType<typeof readNoteSnapshot>>,
   draft: DraftRow,
 ): Promise<boolean> {
   const base = draftBase(draft);
+  const onBase = (path: string): string => pathOnBase(file, path, base, placed);
   // A draft of an earlier head names the path that the file had there.
   const path =
     base === accepted.revisionId
       ? (head?.path ?? accepted.path)
-      : accepted.path;
-  if (
-    accepted.digest === null ||
-    draft.deleted ||
-    pathOnBase(file, draft.path, base) !== path
-  )
+      : accepted.path && onBase(accepted.path);
+  if (accepted.digest === null || draft.deleted || onBase(draft.path) !== path)
     return false;
   if (accepted.text !== null) return accepted.text === draft.text;
   return (
@@ -350,7 +355,12 @@ export async function readCachedNote(
     fileId,
     path:
       leads || stale
-        ? pathOnBase(snapshot.file, draft.path, draftBase(draft))
+        ? pathOnBase(
+            snapshot.file,
+            draft.path,
+            draftBase(draft),
+            snapshot.placed,
+          )
         : (accepted.path ?? draft.path),
     text: covered === null ? draft.text : readDocumentText(covered.bytes),
     deleted: draft.deleted,

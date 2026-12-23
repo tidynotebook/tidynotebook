@@ -63,7 +63,7 @@ import {
   nextQueueSequence,
   parentOfNextSave,
   pathOfFile,
-  pathOnBase,
+  pathOfWork,
   type LocalStoreContext,
 } from './shared.ts';
 
@@ -82,16 +82,6 @@ type PreviousVersion = Pick<
   CheckpointRow,
   'revisionId' | 'digest' | 'path' | 'deleted'
 >;
-
-/** The version before this one, at the path that work on `base` takes. */
-const previousOnBase = (
-  file: FileRow | null,
-  previous: PreviousVersion | null,
-  base: string | null,
-): PreviousVersion | null =>
-  previous === null
-    ? null
-    : { ...previous, path: pathOnBase(file, previous.path, base) };
 
 /** How often a checkpoint reads a document that moved under it again. */
 const frozenTextAttempts = 3;
@@ -348,10 +338,10 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
               deleted: file.deleted,
             };
 
-          const path = pathOnBase(file, draft.path, anchor);
+          const path = await pathOfWork(ctx, file, draft.path, anchor);
           if (
             !shouldCheckpoint(
-              previousOnBase(file, previous, anchor),
+              previous,
               { digest, path, deleted: draft.deleted },
               message,
             ) &&

@@ -28,11 +28,10 @@ import {
   validateRecovery,
 } from '../migrations.ts';
 import {
-  draftBase,
   draftHoldsWork,
   draftLeads,
+  pathOfDraft,
   pathOfFile,
-  pathOnBase,
   type LocalStoreContext,
 } from './shared.ts';
 
@@ -63,20 +62,34 @@ function newestDrafts(rows: readonly unknown[]): Iterable<DraftRow> {
 }
 
 /**
- * The path of each file whose row still names an earlier one. A wait for every
- * file would end a large transaction, so the other files make no wait.
+ * The path of each file whose row still names an earlier one, and of its newest
+ * draft. A wait for every file would end a large transaction, so the other
+ * files make no wait.
  */
 async function movedPaths(
   ctx: LocalStoreContext,
-  rows: readonly unknown[],
-): Promise<ReadonlyMap<string, string>> {
-  const moved = new Map<string, string>();
-  for (const raw of rows) {
+  fileRows: readonly unknown[],
+  draftRows: readonly unknown[],
+): Promise<{
+  readonly files: ReadonlyMap<string, string>;
+  readonly drafts: ReadonlyMap<string, string>;
+}> {
+  const moved = new Map<string, FileRow>();
+  const files = new Map<string, string>();
+  for (const raw of fileRows) {
     const file = validateAcceptedFile(raw);
-    if (file.acceptedPath !== null && file.acceptedPath !== file.path)
-      moved.set(file.fileId, await pathOfFile(ctx, file));
+    if (file.acceptedPath === null || file.acceptedPath === file.path) continue;
+    moved.set(file.fileId, file);
+    files.set(file.fileId, await pathOfFile(ctx, file));
   }
-  return moved;
+  const drafts = new Map<string, string>();
+  if (moved.size > 0)
+    for (const draft of newestDrafts(draftRows)) {
+      const file = moved.get(draft.fileId);
+      if (file !== undefined)
+        drafts.set(draft.fileId, await pathOfDraft(ctx, file, draft));
+    }
+  return { files, drafts };
 }
 
 /** The path that an open editor takes from the store. */
@@ -85,8 +98,7 @@ async function savedPath(
   file: FileRow | null,
   leading: DraftRow | null,
 ): Promise<string | null> {
-  if (leading !== null)
-    return pathOnBase(file, leading.path, draftBase(leading));
+  if (leading !== null) return pathOfDraft(ctx, file, leading);
   return file === null ? null : pathOfFile(ctx, file);
 }
 
@@ -118,13 +130,13 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
       .toArray();
     const result = new Map<string, LocalFileSummary>();
     const accepted = new Map<string, FileRow>();
-    const moved = await movedPaths(ctx, acceptedRows);
+    const moved = await movedPaths(ctx, acceptedRows, draftRows);
     for (const raw of acceptedRows) {
       const file = validateAcceptedFile(raw);
       accepted.set(file.fileId, file);
       result.set(file.fileId, {
         fileId: file.fileId,
-        path: moved.get(file.fileId) ?? file.path,
+        path: moved.files.get(file.fileId) ?? file.path,
         kind: file.kind,
         deleted: file.deleted,
         updatedAt: file.updatedAt,
@@ -138,7 +150,7 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
       if (!draftLeads(accepted.get(draft.fileId), draft)) continue;
       result.set(draft.fileId, {
         fileId: draft.fileId,
-        path: draft.path,
+        path: moved.drafts.get(draft.fileId) ?? draft.path,
         kind: known?.kind ?? 'note',
         deleted: draft.deleted,
         updatedAt: draft.savedAt,
