@@ -44,6 +44,7 @@ import {
   type ContractCall,
   type McpTool,
 } from './registry.ts';
+import { withWriteRetries } from './retry.ts';
 
 const metadataPaths = [
   '/.well-known/oauth-protected-resource/mcp',
@@ -222,7 +223,7 @@ export function createMcpProtocol(
   const tools = dependencies.tools ?? createMcpTools();
   checkToolRegistry(tools);
   const callFor = (doNotTrack: boolean): ContractCall =>
-    contractCall(dependencies.app, config.origin, doNotTrack);
+    withWriteRetries(contractCall(dependencies.app, config.origin, doNotTrack));
   return {
     protocol: 'mcp',
     routes: mcpRoutes,

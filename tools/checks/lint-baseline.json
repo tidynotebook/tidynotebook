@@ -131,7 +131,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/notices/live-relay.ts",
       "match": "function `openLiveRelay`",
-      "size": 216
+      "size": 215
     },
     {
       "rule": "complexity",
