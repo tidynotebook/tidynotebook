@@ -293,17 +293,39 @@ await test('a newer draft of a new note wins when the document lacks its text', 
   assert.equal(await text(), 'First words');
 });
 
-await test('the first draft of a new note stays when another document replaces its own', async (t) => {
-  const { store, text } = await newNote(t, '# Plan\n');
-  await store.cacheServerNote('me', 'area', {
-    fileId: 'note',
-    path: 'New note.md',
-    kind: 'note',
-    revisionId: 'other',
-    digest: await contentDigest('Other'),
-    text: 'Other',
-    document: startDocument('Other'),
-    epoch: 2,
+for (const [name, start, shown] of [
+  ['a template draft stays', '# Plan\n', '# Plan\n'],
+  ['an empty draft gives way', '', 'Other'],
+] as const)
+  await test(`${name} when another document replaces that of a new note`, async (t) => {
+    const { store, text } = await newNote(t, start);
+    const applied = await store.applyRemoteChanges(
+      'me',
+      'area',
+      [
+        {
+          file: {
+            fileId: 'note',
+            path: 'New note.md',
+            fileKind: 'note',
+            deleted: false,
+            revisionId: 'other',
+            digest: await contentDigest('Other'),
+            text: 'Other',
+            document: {
+              kind: 'document',
+              bytes: startDocument('Other'),
+              epoch: 2,
+            },
+          },
+          purgedFileId: null,
+        },
+      ],
+      '1',
+      await store.readCursor('me', 'area'),
+    );
+    assert.ok(applied);
+    const held = await store.readNoteDocument(...note);
+    assert.equal(held && readDocumentText(held.bytes), 'Other');
+    assert.equal(await text(), shown);
   });
-  assert.equal(await text(), '# Plan\n');
-});
