@@ -64,7 +64,13 @@ export interface NotificationHealth {
   readonly unknownReceiptGaps: number;
   readonly monitoredReceipts: number;
   readonly monitoredReceiptGaps: number;
+  /** The people that the gaps belong to. */
+  readonly receiptGapRecipients: number;
   readonly lateReceipts: number;
+  /** The people that the late receipts belong to. */
+  readonly lateReceiptRecipients: number;
+  /** The people who use the product but got no reminder for a day or more. */
+  readonly silentRecipients: number;
   readonly receiptResends: number;
   readonly maxDispatchLagSeconds: number;
 }

@@ -14,7 +14,10 @@ const healthy = {
   unknownReceiptGaps: 0,
   monitoredReceipts: 0,
   monitoredReceiptGaps: 0,
+  receiptGapRecipients: 0,
   lateReceipts: 0,
+  lateReceiptRecipients: 0,
+  silentRecipients: 0,
   receiptResends: 0,
   maxDispatchLagSeconds: 0,
 };
@@ -26,6 +29,7 @@ await test('the notice monitor answers with status only and reports metrics to t
     acceptedWithoutReceipt: 5,
     monitoredReceipts: 6,
     monitoredReceiptGaps: 3,
+    receiptGapRecipients: 2,
   };
   const reported: unknown[] = [];
   const stop = startNotificationHealth(
@@ -68,6 +72,7 @@ await test('the notice monitor answers with status only and reports metrics to t
       ...healthy,
       monitoredReceipts: 7,
       monitoredReceiptGaps: 3,
+      receiptGapRecipients: 3,
     }),
     true,
   );
@@ -76,6 +81,7 @@ await test('the notice monitor answers with status only and reports metrics to t
       ...healthy,
       monitoredReceipts: 6,
       monitoredReceiptGaps: 3,
+      receiptGapRecipients: 2,
     }),
     false,
   );
@@ -84,6 +90,7 @@ await test('the notice monitor answers with status only and reports metrics to t
       ...healthy,
       monitoredReceipts: 10,
       lateReceipts: 4,
+      lateReceiptRecipients: 4,
     }),
     true,
   );
@@ -92,11 +99,26 @@ await test('the notice monitor answers with status only and reports metrics to t
       ...healthy,
       monitoredReceipts: 6,
       lateReceipts: 3,
+      lateReceiptRecipients: 2,
     }),
     false,
   );
-  assert.equal(reminderDeliveryHealthy({ ...healthy, lateReceipts: 3 }), false);
-  assert.equal(reminderDeliveryHealthy({ ...healthy, lateReceipts: 2 }), true);
+  assert.equal(
+    reminderDeliveryHealthy({
+      ...healthy,
+      lateReceipts: 3,
+      lateReceiptRecipients: 3,
+    }),
+    false,
+  );
+  assert.equal(
+    reminderDeliveryHealthy({
+      ...healthy,
+      lateReceipts: 2,
+      lateReceiptRecipients: 2,
+    }),
+    true,
+  );
   assert.equal(reminderDeliveryHealthy({ ...healthy, deadLetters: 1 }), false);
   assert.equal(
     reminderDeliveryHealthy({ ...healthy, failedAttempts: 3 }),
@@ -140,5 +162,33 @@ await test('one unconfirmed push of one device keeps the monitor healthy', async
       lateReceipts: 1,
     }),
     true,
+  );
+});
+
+await test('the devices of one person do not fail the monitor at once', () => {
+  assert.equal(
+    reminderDeliveryHealthy({
+      ...healthy,
+      acceptedWithoutReceipt: 3,
+      monitoredReceipts: 3,
+      monitoredReceiptGaps: 3,
+      receiptGapRecipients: 1,
+    }),
+    true,
+  );
+  assert.equal(
+    reminderDeliveryHealthy({
+      ...healthy,
+      lateReceipts: 5,
+      lateReceiptRecipients: 1,
+    }),
+    true,
+  );
+});
+
+await test('one active person without reminders for a day fails the monitor', () => {
+  assert.equal(
+    reminderDeliveryHealthy({ ...healthy, silentRecipients: 1 }),
+    false,
   );
 });
