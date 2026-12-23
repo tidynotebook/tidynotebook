@@ -26,6 +26,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - An installation that limits new accounts no longer stops email sign-ups after 60 messages in 24 hours. When the mail service refuses a message, the sign-up page now says so and puts **Continue with Google** first. The same address can then use Google at once. Before, the page could say that a message was on its way when it was not, and Google then refused the address for up to a day. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
 - An invitation that the mail service refuses no longer stays in the list without a link that works. The administrator sees the reason and can invite the person again. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
 - The MCP tool `complete_task` now says how it works: it finds the task by its occurrence or its completion, accepts an older revision, and answers `unchanged` when it completed nothing. Before, its description said that it reports a stale revision, which it never did. The API guide has the same correction. ([PR 1170](https://github.com/tidynotebook/tidynotebook/pull/1170))
+- A large change of a note by an AI app, a restore, an import or a move now has a limited cost, and a note of 1 MB saves in about 2 seconds. The saved text is always exact. When almost all of a very large note changes, an edit made at the same time on another device can move to the edge of the changed part. ([PR 1171](https://github.com/tidynotebook/tidynotebook/pull/1171))
 
 ### Operator changes
 
