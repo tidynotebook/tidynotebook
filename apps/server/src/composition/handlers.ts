@@ -154,7 +154,6 @@ function setupHandlers(
     setupCode: config.setupCode,
     open: {
       mail: access.strangerMail,
-      signUpBudget: access.signUpBudget,
       origin: config.origin,
       pendingHours: config.accounts.pendingHours,
       tokens: createVerificationTokens(config.authSecret),

@@ -1,8 +1,8 @@
 /**
  * What every server process of one installation shares besides the data: the
  * attempt counters of the limited routes, the right to run one maintenance job,
- * the reservations of the open notice streams, the archive jobs that run, and
- * the counts of each month.
+ * the reservations of the open notice streams, the archive jobs that run, the
+ * messages of the mail quota, and the counts of each month.
  *
  * PostgreSQL already holds every other shared fact of the product, so it
  * holds these too. The counters live in `attempt_counters` and change through
@@ -29,6 +29,7 @@ import {
   coordinationLocks,
   type CoordinationLocks,
 } from './coordination/locks.ts';
+import { mailCounter, type MailCounter } from './coordination/mail-count.ts';
 import { monthlyUsage } from './coordination/monthly-usage.ts';
 import { coordinationQueries } from './coordination/queries.ts';
 import {
@@ -48,6 +49,7 @@ import { defaultConnectionTimeoutMs } from './workspace-store/index.ts';
 export type CoordinationHandle = MonthlyUsageStore &
   AttemptCounters &
   CoordinationLocks &
+  MailCounter &
   StreamReservations &
   ArchiveJobs &
   ArchiveDeletes & {
@@ -93,6 +95,7 @@ export function openCoordination(
       { jobs: pool, imports: importLocks, registrations: registrationLocks },
       query,
     ),
+    ...mailCounter(query),
     ...streamReservations(query),
     ...archiveJobs(pool, query),
     ...archiveDeletes(

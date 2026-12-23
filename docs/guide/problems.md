@@ -403,9 +403,9 @@ Ask the administrator for an invite.
 
 ### `sign_ups_paused`
 
-The sign-up messages of this day are used.
+The server cannot send sign-up messages now.
 
-Try again tomorrow.
+Continue with Google if the sign-up page offers it, or try again later.
 
 ### `human_check_failed`
 

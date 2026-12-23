@@ -227,7 +227,7 @@ const titles: Readonly<Record<ProblemCode, string>> = {
   verification_password_required: 'Choose a password to finish the account.',
   proof_invalid: 'The proof of work of this sign-up does not count.',
   human_check_failed: 'The Turnstile check of this sign-up did not pass.',
-  sign_ups_paused: 'The sign-up messages of this day are used.',
+  sign_ups_paused: 'The server cannot send sign-up messages now.',
   consent_required: 'The current legal documents need consent.',
   address_unverified: 'The address of this account is not proved yet.',
   account_unavailable: 'This account cannot sign in.',
@@ -764,7 +764,7 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
   proof_invalid: 'The check of this browser did not finish. Try again.',
   human_check_failed:
     'The security check did not pass. Wait until the check above the button shows a tick, then try again.',
-  sign_ups_paused: 'Sign-ups are paused for today. Try again tomorrow.',
+  sign_ups_paused: 'The server cannot send email now. Try again later.',
   consent_required:
     'The terms or the privacy notice changed. Read them again and accept them.',
   theme_limit:
@@ -816,14 +816,14 @@ export class LegalDocumentUnfinishedError extends Error {
 }
 
 /**
- * A test message that did not go. The answer names the kind of the failure and
+ * A test message or an invitation that did not go. The answer names the kind of the failure and
  * never the answer of the mail server, which can name a host or an address.
  */
 export class MailFailedError extends Error {
   readonly reason: string;
 
   constructor(reason: string) {
-    super('The mail server did not take the test message.');
+    super('The mail server did not take the message.');
     this.name = 'MailFailedError';
     this.reason = reason;
   }

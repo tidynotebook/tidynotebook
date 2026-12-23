@@ -1,6 +1,7 @@
 /** The mail transport, the legal documents and the registration policy. */
 import { applyEnvironmentPolicy } from '@tidynotebook/core';
 import { createMailTransport } from '../auth/mail.ts';
+import type { MailGate } from '../auth/mail-quota.ts';
 import { createMailPasswordSeal } from '../auth/seal.ts';
 import { ConfigError, loadLegalTexts } from '../config.ts';
 import {
@@ -22,6 +23,7 @@ import type { Stores } from './stores.ts';
 export async function openSettings(
   { config, options }: CompositionContext,
   { identity }: Stores,
+  mailGate: MailGate,
 ): Promise<InstallationSettings> {
   const settings = createInstallationSettings({
     config,
@@ -32,6 +34,7 @@ export async function openSettings(
         : options.mail,
     environmentTexts: options.legalTexts ?? (await loadLegalTexts(config)),
     passwordSeal: createMailPasswordSeal(config.authSecret),
+    guardMail: (transport) => mailGate.guard(transport),
     ...(options.connectMail === undefined
       ? {}
       : { connect: options.connectMail }),

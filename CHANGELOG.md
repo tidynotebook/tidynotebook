@@ -23,6 +23,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The MCP tools now say which priority is the highest, how to give a reminder before the deadline, how to name a heading, and that an insert into a note adds no line break. Before, an AI app could set the wrong priority or damage a table. ([PR 1152](https://github.com/tidynotebook/tidynotebook/pull/1152))
 - OpenAI plugin package 0.2.7 now covers tasks and recent changes in its listing and its skill, and it names its developer. Before, it described notes only. One command builds and checks the ZIP for the OpenAI portal, with one plugin folder in the Codex format. ([PR 1165](https://github.com/tidynotebook/tidynotebook/pull/1165))
 - The hourly cleanup jobs now run one minute after the server starts, and then each hour. Before, the first run came one hour after the start, so an installation that restarted the server more often than that ran no hourly job at all. ([PR 1163](https://github.com/tidynotebook/tidynotebook/pull/1163))
+- An installation that limits new accounts no longer stops email sign-ups after 60 messages in 24 hours. When the mail service refuses a message, the sign-up page now says so and puts **Continue with Google** first. The same address can then use Google at once. Before, the page could say that a message was on its way when it was not, and Google then refused the address for up to a day. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
+- An invitation that the mail service refuses no longer stays in the list without a link that works. The administrator sees the reason and can invite the person again. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
 
 ### Operator changes
 
@@ -30,6 +32,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The container image is about 19 % smaller, 119 MB in place of 148 MB. An upgrade with the same Node release, base image and dependencies downloads about 17 MB in place of 62 MB. The image holds the Node program only, without npm. ([PR 1104](https://github.com/tidynotebook/tidynotebook/pull/1104))
 - The container command `/app/entrypoint.sh features` turns a feature off without a restart: open sign-up, the Turnstile check of a sign-up, product analytics, the archive intake or the archive cleanup. Each server process obeys a change in about 5 seconds. See [Operations](docs/guide/operations.md#turn-a-feature-off-without-a-restart). ([PR 1107](https://github.com/tidynotebook/tidynotebook/pull/1107))
 - The server can answer Prometheus metrics of its requests, database connections, live connections and reminder queue. Set `TIDYNOTEBOOK_OPERATOR_PORT` and read `GET /metrics` on that private port. The main port does not answer it. See [Operations](docs/guide/operations.md#metrics). ([PR 1151](https://github.com/tidynotebook/tidynotebook/pull/1151))
+- The server log has the new events `mail.failed`, for each message that the mail service refuses, and `mail.quota_near`, when the sent messages of an installation that limits new accounts come near the quota of its mail service. The value `signup_day` of `mail.budget_exhausted` is gone. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
+- `TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_MAX` now counts all spellings of one mailbox together, such as `a.b@gmail.com` and `ab@gmail.com`. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
 
 ## 0.38.40 - 2026-12-22
 

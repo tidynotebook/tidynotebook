@@ -21,7 +21,7 @@ import {
   type AuthOptions,
 } from '../auth/better-auth.ts';
 import { openConsentWatch } from '../auth/consent-watch.ts';
-import { createMailBudgets } from '../auth/mail-budgets.ts';
+import { createStrangerMail } from '../auth/mail-budgets.ts';
 import { providerSignIn } from '../auth/provider-sign-in.ts';
 import { sessionAllowedBy } from '../auth/registration.ts';
 import type { InstallationSettings } from '../installation-settings.ts';
@@ -42,10 +42,11 @@ export async function openAuthentication(
   // The Sentry adapter starts before the database, so it counts alone until
   // here. From now on every replica counts the errors in one budget.
   shareErrorBudget(attempts);
-  const { strangerMail, signUpBudget } = createMailBudgets({
+  const strangerMail = createStrangerMail({
     mail: settings.mailer,
     attempts,
-    config,
+    giveBack: (key) => coordination.giveBackAttempt(key),
+    limit: config.rateLimit.routes.addressMail,
     logger: log,
   });
   const authPool = createAuthPool(config);
@@ -114,7 +115,6 @@ export async function openAuthentication(
   return {
     attempts,
     strangerMail,
-    signUpBudget,
     authPool,
     analytics,
     consent,

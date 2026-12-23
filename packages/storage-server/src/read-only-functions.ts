@@ -34,6 +34,7 @@ export const readOnlyFunctions: ReadonlySet<string> = new Set([
   'notesapp_list_accounts',
   'notesapp_list_invitations',
   'notesapp_list_reports',
+  'notesapp_mail_sent',
   'notesapp_member_role',
   'notesapp_next_archive_multipart_scan',
   'notesapp_notice_access',

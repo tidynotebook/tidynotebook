@@ -448,6 +448,14 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: { document: Buffer; head: string | null; epoch: number; role: string; writable: boolean; color_slot: number; };
   };
+  "select day_sent, month_sent from notesapp_count_mail() /* not null: day_sent, month_sent */": {
+    values: readonly [];
+    row: { day_sent: number; month_sent: number; };
+  };
+  "select day_sent, month_sent from notesapp_mail_sent() /* not null: day_sent, month_sent */": {
+    values: readonly [];
+    row: { day_sent: number; month_sent: number; };
+  };
   "select distinct t.user_id, notesapp_oauth_account(t.user_id) as account_id\n      from (select client_id, user_id from auth_oauth_access_token union select client_id, user_id from auth_oauth_refresh_token\n        union select client_id, user_id from auth_oauth_consent) t where client_id = any($1::text[]) order by account_id": {
     values: readonly [readonly (string | null)[] | null];
     row: { user_id: string | null; account_id: string | null; };
@@ -631,6 +639,10 @@ export type Queries = {
   "select notesapp_finish_archive_import_delete($1, $2)": {
     values: readonly [string | null, string | null];
     row: { notesapp_finish_archive_import_delete: string | null; };
+  };
+  "select notesapp_give_back_attempt($1)": {
+    values: readonly [string | null];
+    row: { notesapp_give_back_attempt: string | null; };
   };
   "select notesapp_has_account() as present /* not null: present */": {
     values: readonly [];

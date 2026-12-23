@@ -151,6 +151,8 @@ export function mailFailureText(reason: string | null): string {
       return 'The secure connection failed. Check the security setting and the port.';
     case 'sender':
       return 'The mail server refused the sender. Use an address that the mail server lets you send from.';
+    case 'quota':
+      return 'The mail server reached its sending limit. Wait for the next period or raise the limit.';
     default:
       return 'The mail server did not take the message. Check the settings and try again.';
   }

@@ -29,6 +29,7 @@ function partsThatRecord(steps: string[], failing?: string): RunningParts {
       authPool: { end: step('auth pool') },
     },
     realtime: { close: step('realtime') },
+    mailGate: { close: step('mail counts') },
     maintenance: { stop: step('maintenance') },
     usageWrites: { stop: step('last usage write') },
     reminders: { stop: step('reminders') },
@@ -52,6 +53,7 @@ await test('work stops before the stores that it uses close', async () => {
     'objects',
     'content',
     'last usage write',
+    'mail counts',
     'coordination',
     'identity',
   ]);
@@ -60,9 +62,10 @@ await test('work stops before the stores that it uses close', async () => {
 await test('a failed step still writes the last usage and closes its store', async () => {
   const steps: string[] = [];
   await assert.rejects(shutDown(partsThatRecord(steps, 'auth')), /auth/);
-  assert.deepEqual(steps.slice(-4), [
+  assert.deepEqual(steps.slice(-5), [
     'auth',
     'last usage write',
+    'mail counts',
     'coordination',
     'identity',
   ]);

@@ -32,8 +32,19 @@ import {
 } from './better-auth.ts';
 import { authProblemCode } from './protocol/answers.ts';
 import type { GoogleConfig } from './google.ts';
-import { providerSignIn } from './provider-sign-in.ts';
+import {
+  identityUsers,
+  sendSignUpMessage,
+  signUpOpen,
+  type OpenRegistrationDependencies,
+} from './open-registration.ts';
+import { createSignUpChallenges } from './proof-of-work.ts';
+import {
+  providerSignIn,
+  type ProviderSignInDependencies,
+} from './provider-sign-in.ts';
 import { registrationKey } from './registration.ts';
+import { createVerificationTokens } from './verification.ts';
 
 const origin = 'https://notes.example';
 const clientId = '1234-abcd.apps.googleusercontent.com';
@@ -116,7 +127,7 @@ function installation(google: Partial<GoogleConfig> = {}) {
   const locks: string[] = [];
   const taken = new Set<string>();
   let policy: RegistrationPolicy = 'open';
-  const rules = providerSignIn({
+  const registration = {
     identity: {
       register: (request: RegistrationRequest) => {
         if (policy !== 'open') return Promise.resolve(null);
@@ -138,6 +149,9 @@ function installation(google: Partial<GoogleConfig> = {}) {
       locks.push(key);
       return run();
     },
+  } satisfies ProviderSignInDependencies;
+  const rules = providerSignIn({
+    ...registration,
     onAccountMade: (accountId, { ref }) => {
       made.push(accountId);
       refs.push(ref);
@@ -262,9 +276,53 @@ function installation(google: Partial<GoogleConfig> = {}) {
     return { google, response };
   };
 
+  /** Signs up the address by email, with this mail service. */
+  const signUpByEmail = async (
+    email: string,
+    send: () => Promise<void>,
+  ): Promise<string> => {
+    const dependencies: OpenRegistrationDependencies = {
+      users: identityUsers(auth),
+      ...registration,
+      recordConsent: () => Promise.resolve(),
+      documents: () => Promise.resolve(null),
+      mail: {
+        available: () => Promise.resolve(true),
+        current: () => Promise.resolve({ send }),
+        send,
+      },
+      origin,
+      pendingHours: 24,
+      tokens: createVerificationTokens('a-test-secret-for-the-links'),
+      breached: () => Promise.resolve(false),
+      challenges: {
+        ...createSignUpChallenges('a-test-secret-for-the-proof', 8),
+        check: () => Promise.resolve(null),
+      },
+      humanCheck: null,
+      useChallenge: () => Promise.resolve(true),
+      clock: () => new Date(),
+    };
+    const taken = await signUpOpen(dependencies, {
+      email,
+      name: null,
+      proof: { challenge: 'challenge', solution: 'solution' },
+      turnstileToken: null,
+      clientAddress: '192.0.2.1',
+      ref: null,
+    });
+    assert.ok(taken.ok && taken.value !== null);
+    const sent = await sendSignUpMessage(dependencies, taken.value, {
+      mailFailed: () => {},
+      removalFailed: () => assert.fail('the removal failed'),
+    });
+    return sent.ok ? 'accepted' : sent.error.code;
+  };
+
   return {
     signIn,
     redirectSignIn,
+    signUpByEmail,
     addLocal,
     tables,
     accounts,
@@ -415,6 +473,27 @@ await test('a Google identity never joins an account whose own address is not ve
   assert.equal(result.problem, 'provider_account_not_linked');
   assert.equal(googleRows(site.tables).length, 0);
   assert.equal(site.tables.session?.length, 0);
+});
+
+await test('a person whose sign-up message was refused gets an account with Google', async () => {
+  const site = installation();
+  assert.equal(
+    await site.signUpByEmail('a.person@example.com', () =>
+      Promise.reject(
+        new Error('You have exceeded your daily email sending quota.'),
+      ),
+    ),
+    'sign_ups_paused',
+  );
+  assert.equal(site.tables.user?.length, 0);
+  const result = await site.signIn(idToken(), 'page-nonce');
+  assert.equal(result.status, 200);
+  assert.equal(site.made.length, 1);
+  assert.equal(site.tables.user?.length, 1);
+  assert.equal(
+    googleRows(site.tables)[0]?.userId,
+    site.tables.session?.[0]?.userId,
+  );
 });
 
 await test('a Google identity that Google did not verify never joins an account', async () => {

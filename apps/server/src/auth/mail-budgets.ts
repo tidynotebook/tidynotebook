@@ -1,55 +1,47 @@
-/** The budgets of the mail that a person with no session can cause. */
+/** The budget of the mail that a person with no session can cause. */
+import { canonicalEmail } from '@tidynotebook/core';
 import type { Logger } from '@tidynotebook/logging';
 import type { ServerConfig } from '../config.ts';
 import type { AttemptCounter } from '../plugins/attempt-store.ts';
 import { budgetedTransport, type Mailer } from './mail.ts';
 
 /**
- * The sign-up messages that a hosted installation sends in one day. The
- * daily plan of its mail service holds 100 messages, and the other messages
- * of strangers, such as password resets, need the rest.
+ * The mailer of every message that a person with no session can cause.
+ *
+ * Each message goes through this one transport, so each counts against the
+ * budget of its mailbox. The count is shared by every server process.
+ *
+ * Every spelling of one mailbox shares one budget. A sign-up with another
+ * spelling of the address of an account sends its message to that account, so
+ * a budget for each spelling would answer whether the account exists.
  */
-const hostedSignUpMailPerDay = 60;
-
-export function createMailBudgets(input: {
+export function createStrangerMail(input: {
   readonly mail: Mailer;
   readonly attempts: Pick<AttemptCounter, 'count'>;
-  readonly config: Pick<ServerConfig, 'rateLimit' | 'accounts'>;
+  readonly giveBack: (key: string) => Promise<void>;
+  readonly limit: ServerConfig['rateLimit']['routes']['addressMail'];
   readonly logger: Logger;
-}) {
-  const { mail, attempts, config, logger } = input;
-  // Every message that a person with no session can cause goes through this
-  // one transport, so each counts against the budget of its address. The count
-  // is shared by every server process.
-  const strangerMail = budgetedTransport(
+}): Mailer {
+  const { mail, attempts, giveBack, logger } = input;
+  const { windowSeconds, max } = input.limit;
+  const windowMs = windowSeconds * 1000;
+  return budgetedTransport(
     mail,
-    async (address) =>
-      (
-        await attempts.count(
-          `stranger-mail:${address}`,
-          config.rateLimit.routes.addressMail.windowSeconds * 1000,
-          Date.now(),
-        )
-      ).current <= config.rateLimit.routes.addressMail.max,
+    {
+      take: async (address) => {
+        const key = `stranger-mail:${canonicalEmail(address) ?? address}`;
+        const takenAt = Date.now();
+        const { current, ttl } = await attempts.count(key, windowMs, takenAt);
+        if (current > max) return null;
+        return {
+          // A later window does not hold this message, so it gets nothing
+          // back.
+          giveBack: async () => {
+            if (Date.now() < takenAt + ttl) await giveBack(key);
+          },
+        };
+      },
+    },
     () => logger.emit('mail.budget_exhausted', { scope: 'address' }),
   );
-  // A hosted installation sends at most this many sign-up messages in a day.
-  // A sign-up over it is refused before it makes an identity user, so no
-  // account waits for a verification message that cannot leave.
-  const signUpBudget =
-    config.accounts.planLimits == null
-      ? null
-      : async (): Promise<boolean> => {
-          const { current } = await attempts.count(
-            'hosted-signup-mail',
-            86_400_000,
-            Date.now(),
-          );
-          if (current <= hostedSignUpMailPerDay) return true;
-          logger.emit('mail.budget_exhausted', {
-            scope: 'signup_day',
-          });
-          return false;
-        };
-  return { strangerMail, signUpBudget };
 }
