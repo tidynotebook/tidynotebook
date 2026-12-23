@@ -1,5 +1,6 @@
 /** Accepted path link indexing and atomic move rewrites. */
 import { createHash, randomUUID } from 'node:crypto';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
@@ -13,11 +14,11 @@ import {
 } from '@tidynotebook/core';
 import {
   MarkdownLimitError,
-  rewriteRelativeReferences,
   type ReferenceRewrite,
 } from '@tidynotebook/markdown';
 import { portableLinkSources } from '../key-lookup-queries.ts';
-import { noteTitle, searchableNote, searchTextRule } from '../search-text.ts';
+import { parseSearchableNote, rewriteMovedReferences } from '../note-parser.ts';
+import { noteTitle, searchTextRule } from '../search-text.ts';
 import { files, noteDocuments, noteLinks, searchIndex } from '../schema.ts';
 
 function markdownDigest(text: string): string {
@@ -38,16 +39,16 @@ function tips(input: AcceptedInput): ReadonlyMap<string, StoredRevisionInput> {
  * can be over that limit now. The person did not send it in this changeset,
  * so it must not refuse the move of another note. The grammar cannot read its
  * links, so it keeps its text as it is. A note that the changeset sends is
- * read by `rewriteRelativeReferences` alone, so its refusal refuses the
+ * read by `rewriteMovedReferences` alone, so its refusal refuses the
  * changeset with the typed limit failure.
  */
-function storedRewrite(
+async function storedRewrite(
   text: string,
   path: string,
   movedPaths: ReadonlyMap<string, string>,
-): ReferenceRewrite | null {
+): Promise<ReferenceRewrite | null> {
   try {
-    return rewriteRelativeReferences(text, path, movedPaths);
+    return await rewriteMovedReferences(text, path, movedPaths);
   } catch (error) {
     if (error instanceof MarkdownLimitError) return null;
     throw error;
@@ -94,16 +95,23 @@ export async function updateAcceptedIndexes(
   // runs under the limits of the one grammar, so a note that the renderer
   // refuses fails here, before any row is written, and no second parse
   // repeats the check (issue 207).
-  const linked = searchable.map((tip) => {
+  const linked: {
+    readonly tip: StoredRevisionInput;
+    readonly body: string;
+    readonly targets: ReadonlySet<string>;
+  }[] = [];
+  for (const tip of searchable) {
+    // A turn between two notes lets the server answer other requests.
+    if (linked.length > 0) await nextTurn();
     const text = tip.content.kind === 'markdown' ? tip.content.text : '';
-    const indexed = searchableNote(text, tip.path);
+    const indexed = await parseSearchableNote(text, tip.path);
     const targets = new Set(
       indexed.links.flatMap((link) =>
         link.targetPath === null ? [] : [link.targetPath],
       ),
     );
-    return { tip, body: indexed.body, targets };
-  });
+    linked.push({ tip, body: indexed.body, targets });
+  }
   await db.insert(searchIndex).values(
     linked.map(({ tip, body }) => ({
       workspaceId,
@@ -200,6 +208,7 @@ export async function expandMovedReferences(
     ]),
   );
   for (const revision of input.revisions) {
+    await nextTurn();
     if (submittedTips.get(revision.fileId)?.id !== revision.id) {
       rewritten.push(revision);
       continue;
@@ -209,7 +218,7 @@ export async function expandMovedReferences(
       continue;
     }
     const sourcePath = currentById.get(revision.fileId)?.path ?? revision.path;
-    const changed = rewriteRelativeReferences(
+    const changed = await rewriteMovedReferences(
       revision.content.text,
       sourcePath,
       movedPaths,
@@ -253,7 +262,7 @@ export async function expandMovedReferences(
       source.text === null
     )
       continue;
-    const changed = storedRewrite(source.text, source.path, movedPaths);
+    const changed = await storedRewrite(source.text, source.path, movedPaths);
     if (changed === null || changed.count === 0) continue;
     const stored = await readDocument(db, workspaceId, source.fileId);
     if (stored === null) continue;
