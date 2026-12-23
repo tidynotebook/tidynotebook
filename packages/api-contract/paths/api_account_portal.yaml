@@ -7,9 +7,12 @@ post:
     only the digest of the token, and the portal redeems it through the operator
     API to learn the account. A locked account keeps this operation, because the
     portal is the way to unlock it. An installation that names no portal answers
-    404 with the code not_found.
+    404 with the code not_found. Only a browser session opens the portal, not
+    an API key.
   tags:
     - accounts
+  security:
+    - sessionCookie: []
   parameters:
     - $ref: '../components/parameters/RequestId.yaml'
   requestBody:

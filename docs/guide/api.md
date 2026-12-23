@@ -14,8 +14,9 @@ To connect an AI agent, you do not need a key. See
 4. Select **Copy key**, and put the key in a safe place. The app shows it only one
    time.
 
-A key can do everything that you can do, and it can also delete notes
-permanently. Keep it like a password. Do not put it in your source code.
+A key can do almost everything that you can do, and it can also delete notes
+permanently. A key cannot open **Billing**. Keep it like a password. Do not put
+it in your source code.
 
 You can have up to 25 keys.
 
