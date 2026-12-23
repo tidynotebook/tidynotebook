@@ -289,6 +289,49 @@ export const expectedHeadOfParent = async (
 };
 
 /**
+ * The accepted revision that a new save on `parentId` names.
+ *
+ * A parent that still waits in the queue is sent first, so the new save names
+ * the same head. That head can be older than the last accepted version of this
+ * chain: `acknowledge` keeps it for a save that states an older name.
+ *
+ * The caller runs inside a transaction that covers the checkpoints and the
+ * queue.
+ */
+export const expectedHeadOfNextSave = async (
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  parentId: string | null,
+): Promise<string | null> => {
+  const { serverOrigin, tables } = ctx;
+  const stored: unknown =
+    parentId === null
+      ? undefined
+      : await tables.checkpoints.get([
+          serverOrigin,
+          accountId,
+          workspaceId,
+          parentId,
+        ]);
+  if (stored !== undefined) {
+    const parent = validateCheckpoint(stored);
+    const queued: unknown = await tables.queue.get([
+      serverOrigin,
+      accountId,
+      workspaceId,
+      parent.mutationId,
+    ]);
+    const head =
+      queued === undefined
+        ? undefined
+        : validateQueueRow(queued).input.expectedHeads[parent.fileId];
+    if (head !== undefined) return head;
+  }
+  return expectedHeadOfParent(ctx, accountId, workspaceId, parentId);
+};
+
+/**
  * The revision that the next save of one working copy builds on.
  *
  * It is the last checkpoint of the working copy, or the revision that the

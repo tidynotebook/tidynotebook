@@ -30,7 +30,7 @@ import {
   draftBase,
   draftLeads,
   draftsOfFile,
-  expectedHeadOfParent,
+  expectedHeadOfNextSave,
   localVersion,
   nextCheckpointSequence,
   nextQueueSequence,
@@ -370,7 +370,7 @@ export function createFileActionsSlice(
               // a deletion state it from the parent chain, as a save does, so
               // no write of this store takes its precondition from the mirror.
               expectedHeads: {
-                [state.fileId]: await expectedHeadOfParent(
+                [state.fileId]: await expectedHeadOfNextSave(
                   ctx,
                   accountId,
                   workspaceId,

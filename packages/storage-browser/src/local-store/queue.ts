@@ -4,8 +4,8 @@
  * The queue orders the mutations of one partition and records their state as
  * they are sent, acknowledged, conflicted, discarded, or reparented. An
  * acknowledgment marks the accepted checkpoints, advances the accepted head,
- * rebases the next pending child, removes the parked saves that it carried,
- * and writes the receipt. Parking a save moves its unsent children to its
+ * rebases the pending saves that follow, removes the parked saves that it
+ * carried, and writes the receipt. Parking a save moves its unsent children to its
  * parent (`parked.ts`).
  */
 import type { AcceptedChangeset } from '@tidynotebook/core';
@@ -74,6 +74,66 @@ function acceptedPathOf(
   );
   if (revision?.deleted ?? checkpoint.deleted) return null;
   return revision?.path ?? checkpoint.path;
+}
+
+/**
+ * The unsent saves that follow an accepted one, with the head that they name
+ * from now on.
+ *
+ * A save can be queued while the request of its parent is in flight. Its body
+ * is still mutable only while it is pending and has no frozen digest. Its
+ * precondition moves with the accepted parent, so the file does not conflict
+ * with its own ordered checkpoints. The feed can move the accepted head first.
+ * An attachment then keeps the older head, so its deletion cannot remove
+ * content that this device never saw. The document of a note protects its
+ * text, and the head of a note only decides its name.
+ *
+ * The server can place the accepted save at the name of another device. The
+ * saves after it still state the older name, which the server would read as a
+ * new rename on top of that save. So they name the head that the accepted save
+ * named. The server finds the older name there and sees that this device only
+ * carried it.
+ */
+function advanceFollowers(
+  entry: QueueRow,
+  checkpoint: CheckpointRow,
+  acceptedPath: string | null,
+  previousAcceptedHead: string | null,
+  laterQueue: readonly QueueRow[],
+): readonly QueueRow[] {
+  const { fileId, revisionId } = checkpoint;
+  const named = entry.input.expectedHeads[fileId] ?? null;
+  const isPlaced = acceptedPath !== null && acceptedPath !== checkpoint.path;
+  const head = isPlaced && named !== null ? named : revisionId;
+  const chain = new Set([revisionId]);
+  const advanced: QueueRow[] = [];
+  for (const row of laterQueue) {
+    const followers = row.input.revisions.filter(
+      (revision) =>
+        revision.fileId === fileId &&
+        revision.parents.some((parent) => chain.has(parent)),
+    );
+    if (followers.length === 0) continue;
+    for (const { id } of followers) chain.add(id);
+    const expected = row.input.expectedHeads[fileId];
+    const isNote = followers.every(
+      ({ content }) => content.kind === 'markdown',
+    );
+    if (
+      row.state !== 'pending' ||
+      row.digest !== null ||
+      (expected !== previousAcceptedHead && !(isNote && expected === named))
+    )
+      continue;
+    advanced.push({
+      ...row,
+      input: {
+        ...row.input,
+        expectedHeads: { ...row.input.expectedHeads, [fileId]: head },
+      },
+    });
+  }
+  return advanced;
 }
 
 export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
@@ -209,6 +269,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
         file !== null && file.localHeadRevisionId !== checkpoint.revisionId
           ? file
           : null;
+      const acceptedPath = acceptedPathOf(result, checkpoint);
       await tables.acceptedFiles.put({
         serverOrigin,
         accountId,
@@ -219,7 +280,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
         deleted: later?.deleted ?? checkpoint.deleted,
         acceptedHeadRevisionId: checkpoint.revisionId,
         acceptedHeadDigest: checkpoint.digest,
-        acceptedPath: acceptedPathOf(result, checkpoint),
+        acceptedPath,
         localHeadRevisionId: file?.localHeadRevisionId ?? checkpoint.revisionId,
         updatedAt: nowIso(),
       });
@@ -244,39 +305,14 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
           ]);
         }
 
-      // The first later mutation of this file can be a child that was
-      // queued while this request was in flight. Its body is still
-      // mutable only while it is pending and has no frozen digest.
-      // Advance that child's precondition with its accepted parent so
-      // the file does not conflict with its own ordered checkpoints.
-      const storedSuccessor = laterQueue.find((row) =>
-        row.input.revisions.some((revision) => revision.fileId === fileId),
-      );
-      if (storedSuccessor === undefined) continue;
-      const successor =
-        rebasedQueue.get(storedSuccessor.mutationId) ?? storedSuccessor;
-      const directlyFollows = successor.input.revisions.some(
-        (revision) =>
-          revision.fileId === fileId &&
-          revision.parents.includes(checkpoint.revisionId),
-      );
-      if (
-        successor.state !== 'pending' ||
-        successor.digest !== null ||
-        successor.input.expectedHeads[fileId] !== previousAcceptedHead ||
-        !directlyFollows
-      )
-        continue;
-      rebasedQueue.set(successor.mutationId, {
-        ...successor,
-        input: {
-          ...successor.input,
-          expectedHeads: {
-            ...successor.input.expectedHeads,
-            [fileId]: checkpoint.revisionId,
-          },
-        },
-      });
+      for (const row of advanceFollowers(
+        entry,
+        checkpoint,
+        acceptedPath,
+        previousAcceptedHead,
+        laterQueue.map((later) => rebasedQueue.get(later.mutationId) ?? later),
+      ))
+        rebasedQueue.set(row.mutationId, row);
     }
     for (const row of rebasedQueue.values()) await tables.queue.put(row);
     // A parked save whose work this save carried is done: the
