@@ -22,7 +22,6 @@ import {
   readSignUpRef,
   verifyActor,
 } from '@tidynotebook/core';
-import type { MailMessage } from '@tidynotebook/mail';
 import type { IdentityStoreHandle } from '@tidynotebook/storage-server';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import {
@@ -36,7 +35,6 @@ import { requireWriteOrigin } from './actor.ts';
 import { createServerLogger } from '../logging.ts';
 import { requestLogContext } from '../log-context.ts';
 import type { TidyNotebookAuth } from './better-auth.ts';
-import type { Mailer } from './mail.ts';
 import { secretDigest } from './publication-secrets.ts';
 import { registerIdentity, startSession } from './registration.ts';
 import { seedWelcomeNote } from './welcome-note.ts';
@@ -48,6 +46,7 @@ import {
   signUpOpen,
   verifyOpen,
   type OpenRegistrationDependencies,
+  type SignUpLetter,
 } from './open-registration.ts';
 import type { ServedOrigin } from '../served-origins.ts';
 import { analyticsOffRecorder, type Analytics } from '../analytics/recorder.ts';
@@ -120,10 +119,10 @@ export type SetupDependencies = {
 /** Sends the message of a sign-up, or refuses the sign-up. */
 async function mailSignUp(
   request: FastifyRequest,
-  mail: Mailer,
-  message: MailMessage,
+  open: OpenRegistrationDependencies,
+  letter: SignUpLetter,
 ): Promise<void> {
-  const sent = await sendSignUpMessage(mail, message, () => {
+  const sent = await sendSignUpMessage(open, letter, () => {
     createServerLogger(request.log)
       .bind(requestLogContext(request))
       .emit('auth.sign_up_mail_failed', {});
@@ -365,8 +364,7 @@ export function createSetupHandlers(
         ref: readSignUpRef(readProperty(request.body, 'ref')),
       });
       if (!taken.ok) throw new DomainProblemError(taken.error);
-      if (taken.value !== null)
-        await mailSignUp(request, open.mail, taken.value);
+      if (taken.value !== null) await mailSignUp(request, open, taken.value);
       return {
         status: 202,
         mediaType: jsonMediaType,

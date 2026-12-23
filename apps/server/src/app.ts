@@ -129,7 +129,6 @@ async function composeApp(
     handlers: handlersOf(context, {
       stores,
       settings,
-      mailGate,
       access,
       realtime,
       pages,

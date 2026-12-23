@@ -13,8 +13,8 @@ post:
     the installation has a Turnstile check, a sign-up without a token that
     passes is refused with the problem code human_check_failed. When the
     message cannot go, because the mail quota is used or the mail service does
-    not take the message, a sign-up is refused with 429 and the problem code
-    sign_ups_paused.
+    not take the message in time, no pending account stays, and the sign-up is
+    refused with 429 and the problem code sign_ups_paused.
   tags:
     - auth
   security: []

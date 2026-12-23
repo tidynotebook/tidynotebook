@@ -7,7 +7,6 @@ import type {
   RegistrationRequest,
 } from '@tidynotebook/core';
 import type { MailMessage } from '@tidynotebook/mail';
-import type { Mailer } from './mail.ts';
 import {
   readVerification,
   sendSignUpMessage,
@@ -16,69 +15,11 @@ import {
   type IdentityUser,
   type IdentityUsers,
   type OpenRegistrationDependencies,
+  type SignUpLetter,
 } from './open-registration.ts';
 import { createSignUpChallenges } from './proof-of-work.ts';
+import { registrationKey } from './registration.ts';
 import { createVerificationTokens } from './verification.ts';
-
-const message: MailMessage = {
-  to: 'person@notes.invalid',
-  subject: 'Confirm your address',
-  text: 'Open the link.',
-  html: '<p>Open the link.</p>',
-};
-
-function mailer(send: (message: MailMessage) => Promise<void>): Mailer {
-  return {
-    supportUrl: null,
-    available: () => Promise.resolve(true),
-    current: () => Promise.resolve({ supportUrl: null, send }),
-    send,
-  };
-}
-
-await test('a sign-up answers after the mail service took its message', async () => {
-  const sent: MailMessage[] = [];
-  const answer = await sendSignUpMessage(
-    mailer((given) => {
-      sent.push(given);
-      return Promise.resolve();
-    }),
-    message,
-    () => assert.fail('the message failed'),
-  );
-  assert.deepEqual(answer, { ok: true, value: null });
-  assert.deepEqual(sent, [message]);
-});
-
-await test('a sign-up whose message the mail service refuses says so', async () => {
-  const failures: unknown[] = [];
-  const refused = new Error(
-    'You have exceeded your daily email sending quota.',
-  );
-  const answer = await sendSignUpMessage(
-    mailer(() => Promise.reject(refused)),
-    message,
-    (error) => failures.push(error),
-  );
-  assert.equal(!answer.ok && answer.error.code, 'sign_ups_paused');
-  assert.deepEqual(failures, [refused]);
-});
-
-await test('a slow mail service does not hold the answer, and its failure is still told', async () => {
-  const failures: unknown[] = [];
-  const slow = Promise.withResolvers<void>();
-  const answer = await sendSignUpMessage(
-    mailer(() => slow.promise),
-    message,
-    (error) => failures.push(error),
-    1,
-  );
-  assert.equal(answer.ok, true);
-  assert.equal(failures.length, 0);
-  slow.reject(new Error('timeout'));
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(failures.length, 1);
-});
 
 const secret = 'open-registration-test-secret-0123456789';
 const documents: LegalDocuments = {
@@ -117,6 +58,10 @@ function installation(options?: {
       const id = `user-${String(next)}`;
       users.set(id, { id, email, emailVerified: false, password: null });
       return Promise.resolve(id);
+    },
+    removePending: (id) => {
+      users.delete(id);
+      return Promise.resolve();
     },
     setPassword: (id, hash) => {
       const user = users.get(id);
@@ -167,7 +112,6 @@ function installation(options?: {
       check: () => Promise.resolve(null),
     },
     humanCheck: null,
-    mailRoom: () => Promise.resolve(true),
     useChallenge: () => Promise.resolve(true),
     newAccount: {
       limitBytes: 1_000_000n,
@@ -194,7 +138,11 @@ async function signUp(
   dependencies: OpenRegistrationDependencies,
   email: string,
   ref: string | null = null,
-): Promise<{ readonly message: MailMessage | null; readonly token: string }> {
+): Promise<{
+  readonly letter: SignUpLetter | null;
+  readonly message: MailMessage | null;
+  readonly token: string;
+}> {
   const taken = await signUpOpen(dependencies, {
     email,
     name: null,
@@ -204,11 +152,12 @@ async function signUp(
     ref,
   });
   assert.equal(taken.ok, true);
-  const message = taken.ok ? taken.value : null;
+  const letter = taken.ok ? taken.value : null;
+  const message = letter?.message ?? null;
   const token = /\/verify(?:\?ref=[a-z0-9-]+)?#([A-Za-z0-9_.-]+)/.exec(
     message?.text ?? '',
   )?.[1];
-  return { message, token: token ?? '' };
+  return { letter, message, token: token ?? '' };
 }
 
 await test('a sign-up takes an address only and makes a pending user with no password', async () => {
@@ -225,20 +174,116 @@ await test('a sign-up takes an address only and makes a pending user with no pas
   assert.equal(setup.accounts.size, 0);
 });
 
-await test('a sign-up with no room in the mail quota makes no user', async () => {
-  const setup = installation();
-  const taken = await signUpOpen(
-    { ...setup.dependencies, mailRoom: () => Promise.resolve(false) },
-    {
-      email: 'owner@notes.invalid',
-      name: null,
-      proof: { challenge: 'challenge', solution: 'solution' },
-      turnstileToken: null,
-      clientAddress: '192.0.2.1',
-      ref: null,
-    },
+/** Signs up an address and sends its message, as the route does. */
+async function signUpAndSend(
+  setup: ReturnType<typeof installation>,
+  send: (message: MailMessage) => Promise<void>,
+  waitMs?: number,
+) {
+  let failures = 0;
+  const { letter, token } = await signUp(
+    setup.dependencies,
+    'owner@notes.invalid',
   );
-  assert.equal(!taken.ok && taken.error.code, 'sign_ups_paused');
+  assert.ok(letter !== null);
+  const answer = await sendSignUpMessage(
+    { ...setup.dependencies, mail: { ...setup.dependencies.mail, send } },
+    letter,
+    () => {
+      failures += 1;
+    },
+    waitMs,
+  );
+  return { answer, token, failures: () => failures };
+}
+
+const paused = {
+  ok: false,
+  error: { code: 'sign_ups_paused', fileIds: [] },
+};
+
+await test('a sign-up answers after the mail service took its message, and its pending user stays', async () => {
+  const setup = installation();
+  const { answer, failures } = await signUpAndSend(setup, (message) =>
+    setup.dependencies.mail.send(message),
+  );
+  assert.deepEqual(answer, { ok: true, value: null });
+  assert.equal(setup.sent.length, 1);
+  assert.equal(failures(), 0);
+  assert.equal(setup.users.size, 1);
+});
+
+await test('a sign-up whose message the mail service refuses says so and leaves no pending user', async () => {
+  const setup = installation();
+  const { answer, failures } = await signUpAndSend(setup, () =>
+    Promise.reject(
+      new Error('You have exceeded your daily email sending quota.'),
+    ),
+  );
+  assert.deepEqual(answer, paused);
+  assert.equal(failures(), 1);
+  assert.equal(setup.users.size, 0);
+});
+
+await test('a mail service that does not confirm the message in time counts as a refusal', async () => {
+  for (const settle of ['resolve', 'reject'] as const) {
+    const setup = installation();
+    const slow = Promise.withResolvers<void>();
+    const { answer, failures, token } = await signUpAndSend(
+      setup,
+      () => slow.promise,
+      1,
+    );
+    assert.deepEqual(answer, paused);
+    assert.equal(setup.users.size, 0);
+    if (settle === 'resolve') slow.resolve();
+    else slow.reject(new Error('timeout'));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(failures(), 1);
+    const read = await readVerification(setup.dependencies, token);
+    assert.equal(!read.ok && read.error.code, 'verification_invalid');
+  }
+});
+
+await test('a refused message removes no user that an account links or that a later sign-up made', async () => {
+  const linked = installation();
+  const { answer } = await signUpAndSend(linked, () => {
+    linked.accounts.set('user-1', 'account');
+    return Promise.reject(new Error('refused'));
+  });
+  assert.deepEqual(answer, paused);
+  assert.equal(linked.users.size, 1);
+
+  const replaced = installation();
+  await signUpAndSend(replaced, async () => {
+    await signUp(replaced.dependencies, 'owner@notes.invalid');
+    throw new Error('refused');
+  });
+  assert.deepEqual([...replaced.users.keys()], ['user-2']);
+});
+
+await test('the removal of a pending user waits for the lock of its address', async () => {
+  const setup = installation();
+  const { letter } = await signUp(setup.dependencies, 'owner@notes.invalid');
+  assert.ok(letter !== null);
+  const locks: string[] = [];
+  await sendSignUpMessage(
+    {
+      ...setup.dependencies,
+      mail: {
+        ...setup.dependencies.mail,
+        send: () => Promise.reject(new Error('refused')),
+      },
+      serialize: (key, run) => {
+        locks.push(key);
+        assert.equal(setup.users.size, 1);
+        return run();
+      },
+    },
+    letter,
+    () => {},
+  );
+  assert.deepEqual(locks, [registrationKey('owner@notes.invalid')]);
   assert.equal(setup.users.size, 0);
 });
 

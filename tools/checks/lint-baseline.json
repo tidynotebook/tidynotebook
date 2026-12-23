@@ -35,7 +35,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/auth/setup.ts",
       "match": "function `createSetupHandlers`",
-      "size": 260
+      "size": 259
     },
     {
       "rule": "complexity",

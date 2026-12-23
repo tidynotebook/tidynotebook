@@ -52,7 +52,6 @@ function installation(
     },
   });
   return {
-    gate,
     count,
     state,
     delivered: () => delivered,
@@ -105,19 +104,13 @@ await test('the month warns at half and at 80 percent of its budget', async () =
 await test('a password reset uses the part that other messages leave', async () => {
   const setup = installation(hostedMailQuota, { day: 1, month: 44_999 });
   await setup.send();
-  assert.equal(await setup.gate.hasRoom(), false);
   await assert.rejects(setup.send(), MailQuotaError);
-  assert.equal(await setup.gate.hasRoom('recovery'), true);
   await setup.send('recovery');
   assert.equal(setup.delivered(), 2);
   setup.count.month = 50_000;
   await assert.rejects(setup.send('recovery'), MailQuotaError);
   assert.equal(setup.delivered(), 2);
-  assert.deepEqual(setup.events(), [
-    budgetRefusal,
-    budgetRefusal,
-    budgetRefusal,
-  ]);
+  assert.deepEqual(setup.events(), [budgetRefusal, budgetRefusal]);
 });
 
 await test('a daily limit keeps the same part for a password reset', async () => {

@@ -48,11 +48,6 @@ export const hostedMailQuota: MailQuota = {
 };
 
 export type MailGate = {
-  /**
-   * Whether the quota has room for one more message. A count that cannot be
-   * read gives room, because the mail service still decides.
-   */
-  hasRoom(priority?: MailPriority): Promise<boolean>;
   /** The transport that keeps the quota and reports each failed message. */
   guard(transport: MailTransport): MailTransport;
 };
@@ -87,9 +82,9 @@ export function createMailGate(input: {
     return null;
   };
 
-  const hasRoom = async (
-    priority: MailPriority = 'normal',
-  ): Promise<boolean> => {
+  // A count that cannot be read gives room, because the mail service still
+  // decides.
+  const hasRoom = async (priority: MailPriority): Promise<boolean> => {
     if (quota === null) return true;
     const count = await counter.mailSent().catch(countFailed);
     if (count === null || roomIn(quota, count, priority)) return true;
@@ -114,10 +109,9 @@ export function createMailGate(input: {
   };
 
   return {
-    hasRoom,
     guard: (transport) => ({
       supportUrl: transport.supportUrl ?? null,
-      async send(message, priority) {
+      async send(message, priority = 'normal') {
         if (!(await hasRoom(priority))) throw new MailQuotaError();
         try {
           await transport.send(message, priority);
