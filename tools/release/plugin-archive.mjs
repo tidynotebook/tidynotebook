@@ -106,10 +106,14 @@ export function readArchive(archive) {
       stored,
       `${path} is compressed.`,
     );
-    const start =
-      archive.readUInt32LE(at + 42) +
-      localLength +
-      Buffer.byteLength(path, 'utf8');
+    const local = archive.readUInt32LE(at + 42);
+    assert.equal(archive.readUInt32LE(local), localSignature);
+    const start = local + localLength + archive.readUInt16LE(local + 26);
+    assert.equal(
+      archive.toString('utf8', local + localLength, start),
+      path,
+      `${path} has a different name in its local header.`,
+    );
     const content = archive.subarray(
       start,
       start + archive.readUInt32LE(at + 24),

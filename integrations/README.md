@@ -58,6 +58,11 @@ OpenAI has no field for the tools in the manifest. The portal reads them from
 the MCP server. The skill names each tool, and a unit test compares those names
 with the server.
 
+An upload does not change the MCP connection of the approved app. If the OAuth
+scopes in `mcp.json` differ from that app, also stage and publish the MCP
+update in the portal. The app that OpenAI approved with 0.2.6 has only the note
+scopes. So 0.2.7 needs this update, with `tasks:read` and `tasks:write`.
+
 The [OpenAI submission guide](https://developers.openai.com/plugins/deploy/submission)
 covers identity verification, domain verification, scans and review. Enter
 reviewer credentials in the portal. The source package includes five positive

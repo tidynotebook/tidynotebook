@@ -72,7 +72,9 @@ Use `list_tasks` to find tasks. Without a list or filters, it reads the Inbox
 of the Personal workspace. Set `list` to `today`, `upcoming`, `open` or
 `completed`, or filter by text, date or priority. The completed list takes no
 filters. Set `scope` to `all` for the open, today or upcoming tasks of all
-workspaces. Priority 1 is the highest and 4 is the lowest.
+workspaces. Priority 1 is the highest and 4 is the lowest. To get the next
+page, pass `nextCursor` as `cursor` with the same workspace, list, scope,
+filters and sort.
 
 - `create_task` adds a task. Use the Personal workspace unless the user names
   another one. Give `due.date` as YYYY-MM-DD and `due.time` as HH:mm in local
@@ -81,9 +83,14 @@ workspaces. Priority 1 is the highest and 4 is the lowest.
   user wants to change.
 - `complete_task` completes the current occurrence. Supply `seenRevision` and
   `occurrenceId` from the task just read. To reopen a task, set `action` to
-  `reopen` and supply the `completionId` from the completed list.
+  `reopen` and supply the `completionId` from the completed list. The server
+  matches the occurrence or the completion, and it does not refuse an older
+  revision. So read the task just before this call. The outcome `unchanged`
+  means that this call completed nothing. Read the task again, and do not
+  complete its next occurrence unless the user asks.
 - `delete_task` moves a task to recoverable Trash. Set `action` to `restore`
-  to bring it back. Supply the current revision as `seenRevision`.
+  to bring it back, and find the task with `list` set to `trash`. Supply the
+  current revision as `seenRevision`.
 
 Reminders can send task details to the Slack or Discord channels that the
 user configured. After a stale revision, read the task again before retrying.

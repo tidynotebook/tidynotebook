@@ -171,6 +171,16 @@ await test('the archive check refuses a package that OpenAI cannot read', () => 
   const directory = link.readUInt32LE(link.length - 6);
   link.writeUInt32LE((0o120777 << 16) >>> 0, directory + 38);
   assert.throws(() => checkPluginArchive(link), /is not a regular file/);
+
+  const renamed = archive(files());
+  renamed.write(
+    'demo/../outside_.png',
+    renamed.indexOf('demo/assets/icon.png'),
+  );
+  assert.throws(
+    () => checkPluginArchive(renamed),
+    /a different name in its local header/,
+  );
 });
 
 await test('both local clients use the requested address and the same skill and icons', async () => {
