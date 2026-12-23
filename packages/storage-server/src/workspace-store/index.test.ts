@@ -123,6 +123,30 @@ void test('a rename also changes the links of other notes', async () => {
   );
 });
 
+void test('a note with more links than one statement takes keeps all of them', async () => {
+  const { actor, workspaceId } = await owner();
+  const count = 14_000;
+  const text = Array.from(
+    { length: count },
+    (_, index) => `- [${String(index)}](n${String(index)}.md)`,
+  ).join('\n');
+  const note = await writeNote(store, actor, workspaceId, 'index.md', text);
+  const stored = await database.admin.query(
+    'select count(*)::int as links from note_links where source_file_id = $1',
+    [note.fileId],
+  );
+  assert.deepEqual(stored.rows, [{ links: count }]);
+  for (const target of ['n0.md', `n${String(count - 1)}.md`])
+    assert.deepEqual(
+      (
+        await store.transact(actor, workspaceId, (tx) =>
+          tx.backlinks(target, 10),
+        )
+      ).map(({ path }) => path),
+      ['index.md'],
+    );
+});
+
 void test('a save above the storage limit writes nothing', async () => {
   const { accountId, actor, workspaceId } = await owner();
   await database.admin.query(
