@@ -10,6 +10,7 @@ import {
   multipartAbortDelay,
 } from '../jobs/object-cleanup.ts';
 import { createPublicationCleanup } from '../jobs/publication-cleanup.ts';
+import { repeat, repeatHourly } from '../jobs/repeat.ts';
 import { createSyncCleanup } from '../jobs/sync-cleanup.ts';
 import { createTrialExpiry } from '../jobs/trials.ts';
 import {
@@ -80,7 +81,7 @@ export function startMaintenance(
       telemetry().checkIn('core-maintenance', failed ? 'error' : 'ok', runId);
     }
   };
-  const cleanup = repeat(runHourly, hourMs, () => stopped);
+  const cleanup = repeatHourly(runHourly, () => stopped);
   // A deleted workspace is hidden at once and erased soon after, so this
   // job runs more often than the hourly cleanup.
   const erase = repeat(
@@ -99,28 +100,6 @@ export function startMaintenance(
       await erase.running();
       await coordination.waitForArchiveDeletes();
     },
-  };
-}
-
-/** Runs `work` at each interval, and never two times at once. */
-function repeat(
-  work: () => Promise<void>,
-  intervalMs: number,
-  stopped: () => boolean,
-) {
-  let running: Promise<void> | undefined;
-  const timer = setInterval(() => {
-    if (stopped() || running) return;
-    running = work().finally(() => {
-      running = undefined;
-    });
-  }, intervalMs);
-  timer.unref();
-  return {
-    cancel: () => {
-      clearInterval(timer);
-    },
-    running: () => running,
   };
 }
 
