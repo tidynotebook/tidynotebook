@@ -231,9 +231,9 @@ export function oauthRevocationAuthenticationSucceeded(
   );
 }
 
-/** An exact loopback address of RFC 8252, with any port. */
+/** An exact loopback address of RFC 8252, with any port and no control character. */
 const loopbackCallback =
-  /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?(?:[/?]|$)/;
+  /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?(?:[/?]\P{Cc}*)?$/u;
 
 /**
  * Whether a registration names no application type and can only be an app on

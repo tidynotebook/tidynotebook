@@ -233,6 +233,29 @@ await test('a client that names its scopes registers with lasting access', async
   });
 });
 
+await test('the registration of Gemini CLI keeps each field that it sends', async () => {
+  const registration = {
+    client_name: 'Gemini CLI MCP Client',
+    redirect_uris: ['http://localhost:38939/oauth/callback'],
+    grant_types: ['authorization_code', 'refresh_token'],
+    response_types: ['code'],
+    token_endpoint_auth_method: 'none',
+    scope: 'notes:read notes:write tasks:read tasks:write',
+  };
+  const adapted = await publicOAuthRegistrationRequest(
+    new Request('https://notes.example/api/auth/oauth2/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(registration),
+    }),
+  );
+  assert.deepEqual(await adapted.json(), {
+    ...registration,
+    scope: `${registration.scope} offline_access`,
+    application_type: 'native',
+  });
+});
+
 await test('only a client without a type and with exact loopback callbacks registers as native', async () => {
   const typeOf = async (registration: Record<string, unknown>) => {
     const adapted = await publicOAuthRegistrationRequest(
@@ -277,6 +300,8 @@ await test('only a client without a type and with exact loopback callbacks regis
     ['http://127.0.0.1.client.example/callback'],
     ['http://127.0.0.2:7777/callback'],
     ['http://client.example/http://localhost:7777/callback'],
+    ['http://localhost/\u0000'],
+    ['http://localhost:7777/callback\n'],
   ])
     assert.equal(
       await typeOf({ redirect_uris }),
