@@ -95,6 +95,27 @@ function currentDocument(
 }
 
 /**
+ * The state vector that the feed update of each note starts from.
+ *
+ * It is the vector before the changeset. A device that synced while a note was
+ * in Trash holds no document of it, so the update of a note that comes back
+ * starts from the empty document.
+ */
+function updateStarts(
+  service: DocumentService,
+  heads: ReadonlyMap<string, HeadState>,
+  accepted: readonly StoredRevisionInput[],
+  vectorsBefore: ReadonlyMap<string, Uint8Array>,
+): ReadonlyMap<string, Uint8Array> {
+  const starts = new Map(vectorsBefore);
+  const tips = new Map(accepted.map((tip) => [tip.fileId, tip]));
+  for (const { fileId, deleted } of tips.values())
+    if (!deleted && heads.get(fileId)?.deleted === true)
+      starts.set(fileId, service.stateVector(service.start('')));
+  return starts;
+}
+
+/**
  * Applies the document work of every revision of one changeset.
  *
  * The revisions of one file apply in submission order, so two saves of one
@@ -207,11 +228,12 @@ export async function acceptDocumentWork(
     });
   }
 
+  const starts = updateStarts(service, heads, accepted, vectorsBefore);
   const documents: DocumentWrite[] = [];
   for (const [fileId, document] of working) {
     const state = states.get(fileId);
     if (state === undefined) continue;
-    const vectorBefore = vectorsBefore.get(fileId) ?? new Uint8Array();
+    const vectorBefore = starts.get(fileId) ?? new Uint8Array();
     documents.push({
       fileId,
       bytes: document.bytes,

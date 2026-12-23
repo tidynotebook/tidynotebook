@@ -132,11 +132,12 @@ export type DocumentWrite = {
   /**
    * The work that this changeset added to the document, as the feed sends it.
    * It is the delta from the state before this changeset, so a reader that
-   * holds that state needs nothing else.
+   * holds that state needs nothing else. For a note that comes back from
+   * Trash it is the whole document, because a reader can hold no state of it.
    */
   readonly update: Uint8Array;
   /**
-   * The state vector before this changeset. A step that adds work to `bytes`
+   * The state vector that `update` starts from. A step that adds work to `bytes`
    * writes `update` again from here, so `update` keeps the earlier work.
    */
   readonly vectorBefore: Uint8Array;
