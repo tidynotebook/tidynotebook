@@ -238,7 +238,9 @@ await test('an authorization asks for lasting access when the client can have it
     const query = new URLSearchParams({ client_id: 'client', resource });
     if (scope !== null) query.set('scope', scope);
     const request = await oauthAuthorizationRequest(
-      new Request(`https://notes.example/api/auth/oauth2/authorize?${query}`),
+      new Request(
+        `https://notes.example/api/auth/oauth2/authorize?${query.toString()}`,
+      ),
       resource,
       (clientId, wanted) =>
         Promise.resolve(
@@ -247,7 +249,10 @@ await test('an authorization asks for lasting access when the client can have it
     );
     return new URL(request.url).searchParams.get('scope');
   };
-  assert.equal(await forwarded('notes:read', true), 'notes:read offline_access');
+  assert.equal(
+    await forwarded('notes:read', true),
+    'notes:read offline_access',
+  );
   assert.equal(
     await forwarded('notes:read offline_access', true),
     'notes:read offline_access',

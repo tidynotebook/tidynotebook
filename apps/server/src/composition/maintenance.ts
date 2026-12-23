@@ -1,5 +1,8 @@
 /** The archive, cleanup and erase jobs of the installation. */
-import { clearOAuthRepeats, expireOAuthClients } from '@tidynotebook/storage-server';
+import {
+  clearOAuthRepeats,
+  expireOAuthClients,
+} from '@tidynotebook/storage-server';
 import type { Logger, MaintenanceJob } from '@tidynotebook/logging';
 import type { FastifyInstance } from 'fastify';
 import { createAccountRemoval } from '../jobs/account-removal.ts';
@@ -48,7 +51,10 @@ export function startMaintenance(
 ) {
   const { logger } = parts;
   const { coordination } = parts.stores;
-  const { hourly, erasure, repeats, closeObjects } = maintenanceJobs(context, parts);
+  const { hourly, erasure, repeats, closeObjects } = maintenanceJobs(
+    context,
+    parts,
+  );
   let stopped = false;
   // Each job runs under a lock that one process takes, so two processes of
   // one installation never run one job at once. A process that finds a job
@@ -94,7 +100,11 @@ export function startMaintenance(
   const clearRepeats =
     repeats === null
       ? null
-      : repeat(() => run(repeats), oauthRepeatsIntervalMs, () => stopped);
+      : repeat(
+          () => run(repeats),
+          oauthRepeatsIntervalMs,
+          () => stopped,
+        );
   return {
     /** Starts no other job, and waits for the ones that run. */
     stop: async (): Promise<void> => {

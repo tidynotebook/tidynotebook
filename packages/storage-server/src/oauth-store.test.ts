@@ -94,7 +94,10 @@ async function rotate(
   at: Date,
 ): Promise<{ readonly refresh: string; readonly access: string } | null> {
   const second = new Date(Math.floor(at.getTime() / 1000) * 1000);
-  const replaced = await client.query(
+  const replaced = await client.query<{
+    client_id: string;
+    authorization_code_id: string;
+  }>(
     `update auth_oauth_refresh_token set revoked = $2, rotated_at = $2,
       rotation_replay_response = 'encrypted', rotation_replay_expires_at = $3
     where token = $1 and revoked is null returning client_id, authorization_code_id`,
