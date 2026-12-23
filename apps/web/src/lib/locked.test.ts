@@ -115,12 +115,19 @@ function recheckHarness(): {
   readonly adopted: Standing[];
   readonly signOuts: number[];
   readonly epoch: { value: number };
+  readonly expire: (index: number) => Promise<void>;
 } {
   const reads: ((answer: Standing | 'gone' | Error) => Promise<void>)[] = [];
   const adopted: Standing[] = [];
   const signOuts: number[] = [];
   const epoch = { value: 1 };
+  const limits: AbortController[] = [];
   const ask = createAccountRecheck<Standing>({
+    limit: () => {
+      const limit = new AbortController();
+      limits.push(limit);
+      return limit.signal;
+    },
     read: () =>
       new Promise((resolve, reject) => {
         reads.push(async (answer) => {
@@ -136,7 +143,12 @@ function recheckHarness(): {
     adopt: (account) => adopted.push(account),
     signOut: () => signOuts.push(epoch.value),
   });
-  return { ask, reads, adopted, signOuts, epoch };
+  /** Ends the time of the read `index`. */
+  const expire = async (index: number): Promise<void> => {
+    limits[index]?.abort();
+    await new Promise((settled) => setImmediate(settled));
+  };
+  return { ask, reads, adopted, signOuts, epoch, expire };
 }
 
 await test('a notice that comes while a read runs reads the account once more', async () => {
@@ -166,6 +178,24 @@ await test('a failed read still lets the next notice read the account', async ()
   assert.deepEqual(recheck.signOuts, [1]);
   recheck.ask();
   assert.equal(recheck.reads.length, 3);
+});
+
+await test('a read that never answers does not hold the reads after it', async () => {
+  const recheck = recheckHarness();
+  recheck.ask();
+  recheck.ask();
+  assert.equal(recheck.reads.length, 1);
+  await recheck.expire(0);
+  assert.equal(recheck.reads.length, 2);
+  await recheck.reads[1]?.('active');
+  assert.deepEqual(recheck.adopted, ['active']);
+  // An answer after the limit is too old to use.
+  await recheck.reads[0]?.('locked');
+  assert.deepEqual(recheck.adopted, ['active']);
+  recheck.ask();
+  await recheck.expire(2);
+  recheck.ask();
+  assert.equal(recheck.reads.length, 4);
 });
 
 await test('a sign-out drops the read that runs and the read that waits', async () => {

@@ -99,6 +99,7 @@ export function useNoteSession(
 export function useNoteSaving(
   session: NoteSession,
   workingCopyId: string,
+  readOnly: boolean,
 ): void {
   useRegisterNoteDraftFlush({
     flushDraft: session.keepDraft,
@@ -116,6 +117,10 @@ export function useNoteSaving(
   }, [session, workingCopyId]);
 
   useEffect(() => session.open(), [session, workingCopyId]);
+
+  useEffect(() => {
+    if (!readOnly) session.versions.resume();
+  }, [session, readOnly]);
 
   // The window shortcut also saves when the note name field has focus.
   useEffect(() => {

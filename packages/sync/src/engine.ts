@@ -67,6 +67,14 @@ import {
   type SyncNotice,
 } from './queue.ts';
 import {
+  isPausedSession,
+  sessionCheckOf,
+  sessionNotice,
+  type SessionCheck,
+  type SessionNetwork,
+  type SessionState,
+} from './session-check.ts';
+import {
   pagesPerTurn,
   pullNew,
   pullPages,
@@ -150,18 +158,6 @@ function toContentBody(content: ContentRef):
 }
 
 /**
- * What the engine needs from the network besides queue and snapshot reads.
- *
- * The session check runs before every cycle. A failed write followed by a
- * working read means a viewer downgrade; a failed read means lost access.
- */
-export type SessionNetwork = {
-  verifySession(
-    signal: AbortSignal,
-  ): Promise<ServiceOutcome<{ readonly accountId: string }>>;
-};
-
-/**
  * The capability read that runs before every push and pull.
  *
  * A failed read keeps its problem, because a legacy server is recognized by
@@ -181,19 +177,6 @@ export type EngineOperations = QueueNetwork &
   SnapshotNetwork &
   SessionNetwork &
   ProtocolNetwork & { readonly sendTask?: TaskSender };
-
-/**
- * What one session check found.
- *
- * `other-account` means that the session of this browser belongs to another
- * account than the engine serves. `deferred` means that the check did not
- * reach an answer, and a later cycle asks again.
- */
-type SessionCheck =
-  'ok' | 'paused' | 'other-account' | 'access-lost' | 'deferred';
-
-/** The session state that the engine announces when it changes. */
-type SessionState = Exclude<SessionCheck, 'deferred'>;
 
 /** Options of one engine. Everything except the store has a default. */
 export type EngineOptions = {
@@ -322,9 +305,8 @@ export function createSyncEngine(
    * stays where it is and nothing goes to recovery.
    */
   async function verifyOnce(signal: AbortSignal): Promise<SessionCheck> {
-    let outcome: ServiceOutcome<{ readonly accountId: string }> | null;
     try {
-      outcome = await readWithRetry(
+      const outcome = await readWithRetry(
         {
           signal,
           sleep,
@@ -336,36 +318,11 @@ export function createSyncEngine(
         },
         (attempt) => operations.verifySession(attempt),
       );
+      return outcome === null ? 'deferred' : sessionCheckOf(outcome, accountId);
     } catch (error: unknown) {
       if (signal.aborted) throw error;
       return 'deferred';
     }
-    if (outcome === null) return 'deferred';
-    if (outcome.ok)
-      return outcome.value.accountId === accountId ? 'ok' : 'other-account';
-    if (outcome.problem.status === 401) return 'paused';
-    if (
-      outcome.problem.status === 408 ||
-      outcome.problem.status === 429 ||
-      outcome.problem.status >= 500
-    )
-      return 'deferred';
-    return 'access-lost';
-  }
-
-  /**
-   * Why the server refused a read or a write of this workspace.
-   *
-   * Another account can sign in on this browser between the session check and
-   * the request, and the refusal then names the other account and not a lost
-   * membership. The session is read again, so the person reads that cause at
-   * once and not after the next pass.
-   */
-  async function refusalCause(signal: AbortSignal): Promise<SessionState> {
-    const check = await verifyOnce(signal);
-    return check === 'paused' || check === 'other-account'
-      ? check
-      : 'access-lost';
   }
 
   /**
@@ -448,6 +405,38 @@ export function createSyncEngine(
   }
 
   /**
+   * The rest of a session that serves no sync. The application must read a
+   * missing consent, so the engine says it again soon.
+   */
+  function sessionRest(
+    check: SessionState,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    return check === 'consent' ? retryRest(signal) : rest(interval(), signal);
+  }
+
+  /**
+   * States why the server refused a read or a write of this workspace, then
+   * rests.
+   *
+   * Another account can sign in on this browser between the session check and
+   * the request, and the refusal then names the other account and not a lost
+   * membership. New legal documents can start to apply in the same moment. The
+   * session is read again, so the person reads that cause at once and not
+   * after the next pass.
+   */
+  async function refusedRest(
+    refusal: 'paused' | 'access-lost',
+    noteSession: (state: SessionState) => void,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    const check = refusal === 'paused' ? refusal : await verifyOnce(signal);
+    const cause = isPausedSession(check) ? check : 'access-lost';
+    noteSession(cause);
+    return sessionRest(cause, signal);
+  }
+
+  /**
    * Whether a save waits while a pull runs: a wake came, and the queue of
    * this workspace holds work. A wake for a notice alone lets the pull read
    * on, so a backlog still drains in long turns.
@@ -506,7 +495,7 @@ export function createSyncEngine(
     try {
       let lastSession: SessionState = 'ok';
       const noteSession = (state: SessionState): void => {
-        if (state === lastSession) return;
+        if (state === lastSession && state !== 'consent') return;
         lastSession = state;
         // A session that serves this engine again is news too. The person
         // read that sync waits, and nothing else may announce for a while.
@@ -514,13 +503,7 @@ export function createSyncEngine(
           announce({ kind: 'resumed' });
           return;
         }
-        announce(
-          state === 'paused'
-            ? { kind: 'paused', reason: 'session' }
-            : state === 'other-account'
-              ? { kind: 'paused', reason: 'other-account' }
-              : { kind: 'access-lost' },
-        );
+        announce(sessionNotice(state));
       };
       let lastFit: ProtocolFit = 'compatible';
       const noteFit = (fit: ProtocolFit): void => {
@@ -578,10 +561,10 @@ export function createSyncEngine(
             (error: unknown) => ({ read: false as const, error }),
           );
           const check = await verifyOnce(signal);
-          if (check === 'paused' || check === 'other-account') {
+          if (isPausedSession(check)) {
             endPass();
             noteSession(check);
-            if (!(await rest(interval(), signal))) return;
+            if (!(await sessionRest(check, signal))) return;
             continue;
           }
           if (check !== 'ok') {
@@ -642,19 +625,14 @@ export function createSyncEngine(
                   ctx,
                   async () => {
                     const session = await verifyOnce(signal);
-                    if (session === 'other-account') return 'access-lost';
+                    if (session === 'other-account' || session === 'consent')
+                      return 'access-lost';
                     return session === 'ok' ? pull() : session;
                   },
                 )
               : notePush;
-          if (pushed === 'paused') {
-            noteSession('paused');
-            if (!(await rest(interval(), signal))) return;
-            continue;
-          }
-          if (pushed === 'access-lost') {
-            noteSession(await refusalCause(signal));
-            if (!(await rest(interval(), signal))) return;
+          if (pushed === 'paused' || pushed === 'access-lost') {
+            if (!(await refusedRest(pushed, noteSession, signal))) return;
             continue;
           }
           if (pushed === 'deferred') {
@@ -687,11 +665,11 @@ export function createSyncEngine(
             if ((waiting === null || stuck) && wakes === wakesAtRead)
               wakeRequested = false;
           }
-          if (pulled === 'paused') {
-            noteSession('paused');
-          } else if (pulled === 'access-lost') {
-            noteSession(await refusalCause(signal));
-          } else if (pulled === 'done') {
+          if (pulled === 'paused' || pulled === 'access-lost') {
+            if (!(await refusedRest(pulled, noteSession, signal))) return;
+            continue;
+          }
+          if (pulled === 'done') {
             lastCycleError = '';
             if (!read.more) announce({ kind: 'current' });
             // An empty feed proves recovery too. It changes no file, so the
@@ -1006,7 +984,7 @@ function createOperations(
           ok: false as const,
           problem: toProblem(sent.error, sent.response),
         };
-      return { ok: true as const, value: { accountId: sent.data.accountId } };
+      return { ok: true as const, value: sent.data };
     },
   };
 }

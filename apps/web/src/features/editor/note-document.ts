@@ -39,10 +39,10 @@ export type OpenNoteDocument = {
   /** Whether the document closed. A late write reads nothing of it. */
   readonly released: () => boolean;
   /**
-   * Opens the document for writes. The answer closes it, after `last` writes
-   * what still waits.
+   * Opens the document for writes and runs `first`. The answer closes it, after
+   * `last` writes what still waits.
    */
-  readonly open: (last: () => void) => () => void;
+  readonly open: (first: () => void, last: () => void) => () => void;
 };
 
 export function createNoteDocument({
@@ -138,7 +138,7 @@ export function createNoteDocument({
   return {
     work,
     released: () => released,
-    open: (last) => {
+    open: (first, last) => {
       const { note: bound, release } = screen.holdNote();
       released = false;
       if (bound.startWork !== null)
@@ -153,6 +153,7 @@ export function createNoteDocument({
           },
         );
       const stopListening = bound.onLocalWork(work.changed);
+      first();
       return () => {
         stopListening();
         work.stop();

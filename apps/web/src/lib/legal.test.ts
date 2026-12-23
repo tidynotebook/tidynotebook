@@ -4,6 +4,7 @@ import {
   consentParts,
   consentTo,
   legalLinks,
+  openAfterConsent,
   waitsForConsent,
 } from './legal.ts';
 
@@ -58,4 +59,22 @@ await test('the consent sentence links each document in its own words', () => {
     parts.map((part) => part.text).join(''),
     'I accept the terms and the privacy notice',
   );
+});
+
+await test('an accepted consent reads the account again before it reports a failure', () => {
+  const calls: string[] = [];
+  const waiting = new Map<number, () => void>();
+  const stop = openAfterConsent({
+    read: () => calls.push('read'),
+    failed: () => calls.push('failed'),
+    defer: (run, delayMs) => {
+      waiting.set(delayMs, run);
+      return () => waiting.delete(delayMs);
+    },
+  });
+  for (const at of [...waiting.keys()].sort((a, b) => a - b))
+    waiting.get(at)?.();
+  assert.deepEqual(calls, ['read', 'read', 'read', 'read', 'failed']);
+  stop();
+  assert.equal(waiting.size, 0);
 });

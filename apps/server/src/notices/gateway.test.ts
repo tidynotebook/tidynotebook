@@ -316,6 +316,18 @@ await test('an account hint that keeps the access tells the stream that the acco
   await target.close();
 });
 
+await test('new legal documents tell every stream to read its account again', async () => {
+  const { gateway: target } = gateway();
+  await settle();
+  const first = await openStream(target);
+  const second = await openStream(target);
+  target.accountsChanged();
+  await settle();
+  assert.deepEqual(first.sent.at(-1), { kind: 'account' });
+  assert.deepEqual(second.sent.at(-1), { kind: 'account' });
+  await target.close();
+});
+
 await test('a frame outside the contract stops the stream', async () => {
   for (const frame of [null, 'not json', '{"kind":"changed"}']) {
     const { gateway: target } = gateway();

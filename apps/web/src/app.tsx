@@ -20,6 +20,7 @@ import {
 import { getAccount } from '@tidynotebook/api-client';
 import { askEarly } from './lib/early-list.ts';
 import { startBrowserWorkspaceRefresh } from './lib/workspace-refresh.ts';
+import { waitsForConsent } from './lib/legal.ts';
 import { isLocked } from './lib/locked.ts';
 import { createSyncSession } from './pwa/sync-session.ts';
 import { keptAccountId, rememberAccount } from './app/kept-account.ts';
@@ -46,6 +47,7 @@ import {
   SyncRequestContext,
   FreshnessContext,
 } from './app/sync-context.ts';
+import { useAccountNotices } from './app/account-notices.ts';
 import { useTabNotices } from './app/tab-notices.ts';
 import { useBackgroundSync } from './app/background-sync.ts';
 
@@ -127,14 +129,22 @@ export function AppProviders({
     earlyList,
   );
 
+  // Stable, because a caller reads it in an effect. A new function on every
+  // render would make that effect run on every render.
+  const reloadWorkspaces = useCallback(() => {
+    setWorkspaceGeneration((current) => current + 1);
+  }, []);
+
   // The drain sits here and not in the shell, so a workspace that still holds
   // queued work keeps sending while the person reads another workspace, and
-  // while they are on a screen that has no shell at all. A locked account runs
-  // no engine, and its queue waits until it is active again. Its notices still
-  // run, so the stream says when the account changes and the screen follows
-  // with no reload.
+  // while they are on a screen that has no shell at all. A locked account and
+  // an account that waits for consent run no engine, and their queue waits.
+  // Their notices still run, so the stream or another tab says when the
+  // account changes and the screen follows with no reload.
+  const consentWaits =
+    session.account !== null && waitsForConsent(session.account);
   const syncAccountId =
-    session.account === null || isLocked(session.account)
+    session.account === null || isLocked(session.account) || consentWaits
       ? null
       : session.account.accountId;
   const notices = useTabNotices(
@@ -145,27 +155,17 @@ export function AppProviders({
   );
   useEffect(() => {
     if (syncAccountId === null) return;
-    return startBrowserWorkspaceRefresh(() =>
-      setWorkspaceGeneration((current) => current + 1),
-    );
-  }, [syncAccountId]);
+    return startBrowserWorkspaceRefresh(reloadWorkspaces);
+  }, [syncAccountId, reloadWorkspaces]);
   const recheckAccount = session.recheck;
-  useEffect(
-    () =>
-      notices === null
-        ? undefined
-        : notices.onAccountChanged(() => {
-            recheckAccount();
-            setWorkspaceGeneration((current) => current + 1);
-          }),
-    [notices, recheckAccount],
-  );
+  useAccountNotices(notices, consentWaits, recheckAccount, reloadWorkspaces);
   useBackgroundSync(
     storeValue.store,
     syncAccountId,
     workspaceState.status === 'ready' ? workspaceState.workspaceId : null,
     syncSession,
     notices,
+    recheckAccount,
   );
   useIdleAccountReset(
     storeValue.store,
@@ -180,12 +180,6 @@ export function AppProviders({
       readWorkspaceList,
     );
     setGeneration((current) => current + 1);
-  }, []);
-
-  // Stable, because a caller reads it in an effect. A new function on every
-  // render would make that effect run on every render.
-  const reloadWorkspaces = useCallback(() => {
-    setWorkspaceGeneration((current) => current + 1);
   }, []);
 
   const signedOutStore = storeValue.store;
@@ -250,9 +244,7 @@ export function AppProviders({
                 <SessionScope
                   accountKey={session.account?.accountId ?? 'signed-out'}
                 >
-                  <Suspense fallback={null}>
-                    <TaskNotifications />
-                  </Suspense>
+                  <AccountNotifications waits={consentWaits} />
                   {children}
                 </SessionScope>
               </NoticesContext.Provider>
@@ -261,6 +253,23 @@ export function AppProviders({
         </SessionContext.Provider>
       </StoreContext.Provider>
     </ThemeContext.Provider>
+  );
+}
+
+/**
+ * The task notifications of the account, which end while it waits for consent:
+ * the server refuses their requests then. The app badge and the push channel
+ * stay as they are.
+ */
+function AccountNotifications({
+  waits,
+}: {
+  readonly waits: boolean;
+}): ReactNode {
+  return waits ? null : (
+    <Suspense fallback={null}>
+      <TaskNotifications />
+    </Suspense>
   );
 }
 

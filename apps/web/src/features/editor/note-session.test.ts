@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { Writable } from 'type-fest';
 import {
   LocalStorageError,
   type Draft,
@@ -145,7 +146,7 @@ function openNote({
     trashFiles: async () => [],
     ...storeChange,
   };
-  const latest: NoteSessionInput = {
+  const latest: Writable<NoteSessionInput> = {
     store,
     accountId: 'me',
     workspaceId: 'area',
@@ -195,6 +196,7 @@ function openNote({
   const leave = session.open();
   return {
     session,
+    latest,
     log,
     versions,
     held,
@@ -239,6 +241,46 @@ await test('leaving the note writes the work before the document closes', async 
     'version Text a',
   ]);
   await assert.rejects(session.keepDraftForHandoff());
+});
+
+await test('text typed before the access went gets one version when it is back', async () => {
+  const note = openNote();
+  const { session, latest, clock, log, versions, leave, type } = note;
+  type('Text a');
+  await clock.pass(300);
+  // The live room can refuse the note before the screen closes.
+  latest.readOnly = true;
+  leave();
+  await settle();
+  assert.equal(versions.length, 0);
+  latest.readOnly = false;
+  const leaveAgain = session.open();
+  await clock.pass(2500);
+  assert.deepEqual(
+    versions.map((draft) => draft.text),
+    ['Text a'],
+  );
+  assert.equal(log.at(-1), 'version Text a');
+  await clock.pass(10_000);
+  leaveAgain();
+  await settle();
+  session.open();
+  await clock.pass(10_000);
+  assert.equal(versions.length, 1);
+});
+
+await test('an editor that takes input again after it opened sends its text', async () => {
+  const { session, latest, clock, versions, leave, type } = openNote();
+  type('Text a');
+  latest.readOnly = true;
+  leave();
+  session.open();
+  await clock.pass(10_000);
+  assert.deepEqual(versions, []);
+  latest.readOnly = false;
+  session.versions.resume();
+  await clock.pass(2500);
+  assert.equal(versions.length, 1);
 });
 
 await test('a change during a version gets one more version', async () => {

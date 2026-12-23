@@ -30,6 +30,39 @@ export function waitsForConsent(
   return account.consentRequired === true;
 }
 
+/**
+ * When the application reads the account again after an accepted consent. A
+ * person who accepted waits here with nothing to do, so one lost answer must
+ * not hold them.
+ */
+const accountReadsAtMs = [0, 1000, 3000, 6000] as const;
+
+/** When the consent page says that the account did not answer. */
+const accountReadLimitMs = 10_000;
+
+/**
+ * Reads the account until the page goes, and tells `failed` when it is still
+ * there. The answer stops both.
+ */
+export function openAfterConsent({
+  read,
+  failed,
+  defer,
+}: {
+  readonly read: () => void;
+  readonly failed: () => void;
+  /** Runs `run` later and answers how to cancel it. */
+  readonly defer: (run: () => void, delayMs: number) => () => void;
+}): () => void {
+  const stops = [
+    ...accountReadsAtMs.map((delayMs) => defer(read, delayMs)),
+    defer(failed, accountReadLimitMs),
+  ];
+  return () => {
+    for (const stop of stops) stop();
+  };
+}
+
 /** One link to a legal document, as a screen shows it. */
 export type LegalLink = {
   readonly label: string;

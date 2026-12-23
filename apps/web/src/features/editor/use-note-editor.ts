@@ -175,7 +175,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
   });
   useFocusNewNote(viewRef, focusText);
   useNoteLinkSource(workingCopyId, viewRef, pathRef);
-  useNoteSaving(session, workingCopyId);
+  useNoteSaving(session, workingCopyId, readOnly);
 
   const commands = useNoteCommands({
     source,

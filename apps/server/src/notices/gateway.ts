@@ -131,8 +131,11 @@ export type NoticeGateway = {
   readonly close: () => Promise<void>;
   /** The number of open streams. */
   readonly streamCount: () => number;
-  /** Checks the access of every open stream now. */
-  readonly recheckAll: () => void;
+  /**
+   * Checks the access of every stream and tells each client to read its
+   * account again, for a change that concerns every account.
+   */
+  readonly accountsChanged: () => void;
 };
 
 /** One open stream. */
@@ -183,6 +186,24 @@ function readSubscribe(
     : null;
 }
 
+/** Counts one live message of a stream, or refuses one above its bounds. */
+function takeLiveMessage(stream: Stream): boolean {
+  const now = Date.now();
+  stream.liveTokens = Math.min(
+    liveBounds.messageBurst,
+    stream.liveTokens +
+      ((now - stream.liveAt) * liveBounds.messagesPerSecond) / 1000,
+  );
+  stream.liveAt = now;
+  if (
+    stream.liveTokens < 1 ||
+    stream.livePending >= liveBounds.pendingPerConnection
+  )
+    return false;
+  stream.liveTokens -= 1;
+  return true;
+}
+
 /** Builds the gateway of one process. */
 export function createNoticeGateway(options: {
   readonly stores: GatewayStores;
@@ -210,21 +231,10 @@ export function createNoticeGateway(options: {
     (kind: string) =>
     (stream: Stream, message: Readonly<Record<string, unknown>>): void => {
       if (options.live === undefined) return;
-      const now = Date.now();
-      stream.liveTokens = Math.min(
-        liveBounds.messageBurst,
-        stream.liveTokens +
-          ((now - stream.liveAt) * liveBounds.messagesPerSecond) / 1000,
-      );
-      stream.liveAt = now;
-      if (
-        stream.liveTokens < 1 ||
-        stream.livePending >= liveBounds.pendingPerConnection
-      ) {
+      if (!takeLiveMessage(stream)) {
         stop(stream, 'overloaded');
         return;
       }
-      stream.liveTokens -= 1;
       stream.livePending += 1;
       enqueue(stream, async () => {
         try {
@@ -514,6 +524,11 @@ export function createNoticeGateway(options: {
     }
   };
 
+  const accountsChanged = (): void => {
+    for (const stream of streams) stream.accountChanged = true;
+    recheckAll();
+  };
+
   const onHint = (hint: GatewayHint): void => {
     if (hint.kind === 'workspace') {
       options.live?.refreshWorkspace?.(hint.workspaceId);
@@ -685,7 +700,7 @@ export function createNoticeGateway(options: {
 
     drain,
 
-    recheckAll,
+    accountsChanged,
 
     close: async () => {
       await drain();
