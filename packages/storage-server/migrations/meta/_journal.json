@@ -610,6 +610,13 @@
       "when": 1798035196627,
       "tag": "0086_reminder_receipt_people",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798039312350,
+      "tag": "0087_reminder_gone_channel",
+      "breakpoints": true
     }
   ]
 }

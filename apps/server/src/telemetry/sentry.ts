@@ -42,9 +42,9 @@ const apiRequests = createRequestWindow(minimumWindowRequests);
 
 /**
  * The paths whose request trace is never kept: the probes, the sync poll and
- * stream, the session read, the event intake and the static files. Each
- * comes often and alone, so its trace costs span quota and shows nothing
- * that its request metric does not show.
+ * stream, the session read, the event intake, the operator's read of the
+ * events and the static files. Each comes often and alone, so its trace costs
+ * span quota and shows nothing that its request metric does not show.
  */
 const untracedPaths: readonly RegExp[] = [
   /^\/(api\/)?(health|ready)(\/|$)/,
@@ -52,6 +52,7 @@ const untracedPaths: readonly RegExp[] = [
   /^\/api\/sync\/(notices|protocol)\/?$/,
   /^\/api\/auth\/get-session\/?$/,
   /^\/api\/ingest\/?$/,
+  /^\/api\/operator\/events\/?$/,
   /^\/assets\//,
   /^\/[^/]+\.[A-Za-z0-9]+$/,
 ];

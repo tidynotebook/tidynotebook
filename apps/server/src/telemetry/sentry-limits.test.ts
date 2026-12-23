@@ -46,6 +46,7 @@ await test('the high-volume paths with no trace value are never traced', () => {
     '/api/sync/protocol',
     '/api/auth/get-session',
     '/api/ingest',
+    '/api/operator/events',
     '/assets/index-abc123.js',
     '/sw.js',
     '/favicon.ico',
@@ -68,6 +69,7 @@ await test('the high-volume paths with no trace value are never traced', () => {
     '/api/workspaces/ws_1/changes',
     '/api/auth/sign-in/email',
     '/api/registrations/open',
+    '/api/operator/accounts',
     '/mcp',
     '/published/token',
   ])
