@@ -22,7 +22,7 @@ import { liveBounds } from './notices/live-bounds.ts';
 import { AttemptCounters, attemptStoreFor } from './plugins/attempt-store.ts';
 import { answerFailures } from './plugins/error-handler.ts';
 import { createInstance } from './plugins/instance.ts';
-import { recordParserFaults } from './plugins/parser-records.ts';
+import { runNoteParser } from './plugins/note-parser.ts';
 import { recordPoolFaults } from './plugins/pool-records.ts';
 import {
   registerOperations,
@@ -72,7 +72,7 @@ export async function createAppWithHandlers(
   attachLogContext(app);
   attachRequestLogging(app, options.metrics);
   recordPoolFaults(app, logger);
-  recordParserFaults(app, logger);
+  runNoteParser(app, logger);
   writeCommonHeaders(app, config);
 
   // The edge gate runs before the Host check, so a request that skipped the

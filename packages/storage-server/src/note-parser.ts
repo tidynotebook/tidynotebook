@@ -29,7 +29,11 @@ export const workerNoteLength = 16 * 1024;
  */
 const parseDeadlineMs = 10 * 60_000;
 
-/** An idle worker holds the memory of its notes, so it ends after this time. */
+/**
+ * An idle worker holds the memory of its notes, so it ends after this time. A
+ * server then starts a new worker at once, because the start takes longer than
+ * the parse of an ordinary note.
+ */
 const idleMs = 30_000;
 
 const workerName = 'note-parser';
@@ -63,7 +67,8 @@ type NoteAnswer =
   | { readonly failure: NoteParserFault };
 
 /** Why the worker gave no result for a note. */
-export type NoteParserFault = 'exit' | 'deadline' | 'memory' | 'error';
+export type NoteParserFault =
+  'start' | 'exit' | 'deadline' | 'memory' | 'error';
 
 let report: ((fault: NoteParserFault) => void) | null = null;
 
@@ -118,6 +123,7 @@ let worker: Worker | null = null;
 let idle: NodeJS.Timeout | undefined;
 let queue: Promise<unknown> = Promise.resolve();
 let waiting = 0;
+let keepReady = false;
 
 function startWorker(): Worker {
   const started = new Worker(new URL(import.meta.url), {
@@ -134,6 +140,8 @@ function startWorker(): Worker {
   });
   // The listener keeps a fault between two notes from ending the process.
   started.on('error', () => undefined);
+  // Only a note holds the process open, not the worker that waits for one.
+  started.unref();
   return started;
 }
 
@@ -144,8 +152,52 @@ function endWorker(): void {
   void ended?.terminate();
 }
 
+/**
+ * Starts a worker before a note needs it. A computer at its limit of threads
+ * can refuse the start, also because the last worker still ends. The next note
+ * then tries again.
+ */
+function prepareWorker(): void {
+  try {
+    worker ??= startWorker();
+  } catch {
+    report?.('start');
+  }
+}
+
+/** Starts the worker, and keeps one ready between the notes. */
+export function startNoteParser(): void {
+  keepReady = true;
+  prepareWorker();
+}
+
+/** Ends the worker. A note that still arrives starts one for itself. */
+export function stopNoteParser(): void {
+  keepReady = false;
+  clearTimeout(idle);
+  if (waiting === 0) endWorker();
+}
+
+function endIdleWorker(): void {
+  endWorker();
+  if (keepReady) prepareWorker();
+}
+
+function unavailable(fault: NoteParserFault): OperationalError {
+  report?.(fault);
+  return new OperationalError(
+    'unavailable',
+    `Tidy Notebook: the note parser failed (${fault}).`,
+  );
+}
+
 async function askWorker(request: NoteRequest): Promise<NoteResult> {
-  const asked = (worker ??= startWorker());
+  let asked: Worker;
+  try {
+    asked = worker ??= startWorker();
+  } catch {
+    throw unavailable('start');
+  }
   const answer = Promise.withResolvers<NoteAnswer>();
   let fault: NoteParserFault = 'exit';
   const faulted = (error: unknown) => {
@@ -174,11 +226,7 @@ async function askWorker(request: NoteRequest): Promise<NoteResult> {
       const { reason, limit, actual } = settled.refusal;
       throw new MarkdownLimitError(reason, limit, actual);
     }
-    report?.(settled.failure);
-    throw new OperationalError(
-      'unavailable',
-      `Tidy Notebook: the note parser failed (${settled.failure}).`,
-    );
+    throw unavailable(settled.failure);
   } finally {
     clearTimeout(deadline);
     asked.off('message', answer.resolve);
@@ -199,7 +247,7 @@ async function parseNote(request: NoteRequest): Promise<NoteResult> {
     return await turn;
   } finally {
     waiting -= 1;
-    if (waiting === 0) idle = setTimeout(endWorker, idleMs).unref();
+    if (waiting === 0) idle = setTimeout(endIdleWorker, idleMs).unref();
   }
 }
 
