@@ -5,9 +5,16 @@ type StallStep = 'none' | 'report' | 'recover' | 'stop';
 
 /**
  * How a stall ended. `stop_failed` is a process that took no end from inside,
- * so the stall continues and the next limit tries again.
+ * so the stall continues and the watch tries again.
  */
 export type StallOutcome = 'recovered' | 'stopped' | 'stop_failed';
+
+/**
+ * The most ticks between two tries to end one process. Each failed try writes
+ * its record, and an alert that counts the records of 10 minutes must not
+ * close while the process still hangs.
+ */
+const maxRetryTicks = 240;
 
 /**
  * Decides from the beats that the watch reads, one for each of its ticks.
@@ -29,7 +36,11 @@ function createStallJudge(
       return { step: ticks >= reportTicks ? 'recover' : 'none', ticks };
     }
     still += 1;
-    if (stopTicks !== null && still % stopTicks === 0)
+    if (
+      stopTicks !== null &&
+      still >= stopTicks &&
+      (still - stopTicks) % Math.min(stopTicks, maxRetryTicks) === 0
+    )
       return { step: 'stop', ticks: still };
     return { step: still === reportTicks ? 'report' : 'none', ticks: still };
   };
@@ -53,8 +64,8 @@ export type StallEffects = {
 /**
  * Watches until the main thread answers again after a reported stall.
  *
- * Each further limit tries the end again, because the main thread can reach a
- * place where it takes one.
+ * An end that failed is tried again, because the main thread can reach a place
+ * where it takes one.
  *
  * The main thread can answer during the last steps before the end. The beat
  * is therefore read again before the record and before the end, and the next

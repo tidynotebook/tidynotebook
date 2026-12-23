@@ -93,6 +93,15 @@ await test('an end that failed is tried again at the next limit', async () => {
   ]);
 });
 
+await test('a long limit does not make the time between two tries longer', async () => {
+  assert.deepEqual(await run(still(1100), { canEnd: async () => false }, 600), [
+    'stalled 3',
+    'stop_failed 600',
+    'stop_failed 840',
+    'stop_failed 1080',
+  ]);
+});
+
 await test('a process that is still there after its end says so', async () => {
   assert.deepEqual(await run([...still(10), 5], { end: async () => {} }), [
     'stalled 3',
