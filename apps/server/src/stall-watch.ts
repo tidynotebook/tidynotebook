@@ -187,7 +187,7 @@ async function watch(settings: WatchSettings): Promise<never> {
       });
     },
   });
-  await watchBeats(
+  return watchBeats(
     {
       tick: () => delay(beatMs),
       beat: () => Atomics.load(stallBeats, 0),
