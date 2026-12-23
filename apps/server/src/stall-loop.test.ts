@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  createLineWriter,
   createReportQueue,
   type StallEffects,
   watchBeats,
@@ -55,10 +56,24 @@ await test('a stall gives its report, then its outcome, then the end', async () 
 });
 
 await test('a stall that ends before the limit gives its length', async () => {
-  assert.deepEqual(await run([...still(5), 5, 5, 5, 5, 5]), [
+  assert.deepEqual(await run([...still(5), 5, 6, 7, 8]), [
     'stalled 3',
     'recovered 4',
   ]);
+});
+
+await test('a stall after one that ended also ends the process, also when the first record never settles', async () => {
+  const done: string[] = [];
+  const ended: StallEffects['ended'] = (_ticks, outcome) => {
+    done.push(outcome);
+    return outcome === 'recovered' ? new Promise(() => {}) : Promise.resolve();
+  };
+  assert.deepEqual(await run([...still(5), ...Array(8).fill(5)], { ended }), [
+    'stalled 3',
+    'stalled 3',
+    'end',
+  ]);
+  assert.deepEqual(done, ['recovered', 'stopped']);
 });
 
 await test('a limit that is off never ends the process', async () => {
@@ -119,9 +134,12 @@ await test('a main thread that answers in the last steps is not ended', async ()
     const done: string[] = [];
     let beat = 4;
     let ticks = 0;
-    await watchBeats(
+    const watch = watchBeats(
       {
-        tick: async () => void (ticks += 1),
+        tick: async () => {
+          ticks += 1;
+          if (ticks > 8) throw new Ended();
+        },
         beat: () => beat,
         debuggerOpen: () => false,
         stalled: async () => {},
@@ -137,8 +155,8 @@ await test('a main thread that answers in the last steps is not ended', async ()
       },
       { reportTicks: 3, stopTicks: 6 },
     );
+    await assert.rejects(watch, Ended);
     assert.deepEqual(done, [...record, 'recovered']);
-    assert.equal(ticks, 8);
   }
 });
 
@@ -161,4 +179,25 @@ await test('reports keep their order, and a slow or failed one holds nothing pas
   const short = createReportQueue(20, () => done.push('late'));
   await short(() => new Promise(() => {}));
   assert.deepEqual(done, ['slow', 'failed']);
+  await short(async () => void done.push('after'));
+  assert.deepEqual(done, ['slow', 'failed', 'after']);
+});
+
+await test('one write waits at most, and a line that comes in the meantime is dropped', async () => {
+  const lines: string[] = [];
+  let pipe = Promise.withResolvers<void>();
+  const writeLine = createLineWriter((line) => {
+    lines.push(line);
+    return pipe.promise;
+  });
+  const waiting = writeLine('first');
+  await writeLine('dropped');
+  await writeLine('dropped');
+  pipe.resolve();
+  await waiting;
+  pipe = Promise.withResolvers();
+  pipe.reject(new Error('EPIPE'));
+  await writeLine('second');
+  await writeLine('third');
+  assert.deepEqual(lines, ['first\n', 'second\n', 'third\n']);
 });

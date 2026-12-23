@@ -62,7 +62,10 @@ export type StallEffects = {
 };
 
 /**
- * Watches until the main thread answers again after a reported stall.
+ * Watches the main thread for as long as the process runs.
+ *
+ * A record of a stall that ended holds nothing here, because the next stall
+ * can already start.
  *
  * An end that failed is tried again, because the main thread can reach a place
  * where it takes one.
@@ -74,7 +77,7 @@ export type StallEffects = {
 export async function watchBeats(
   effects: StallEffects,
   limits: { readonly reportTicks: number; readonly stopTicks: number | null },
-): Promise<void> {
+): Promise<never> {
   const judge = createStallJudge(limits.reportTicks, limits.stopTicks);
   for (;;) {
     await effects.tick();
@@ -82,7 +85,7 @@ export async function watchBeats(
     const { step, ticks } = judge(beat);
     if (step === 'none' || effects.debuggerOpen()) continue;
     if (step === 'report') void effects.stalled(ticks);
-    if (step === 'recover') return effects.ended(ticks, 'recovered');
+    if (step === 'recover') void effects.ended(ticks, 'recovered');
     if (step === 'stop') {
       const sure = await effects.canEnd();
       if (effects.beat() !== beat) continue;
@@ -98,7 +101,7 @@ export async function watchBeats(
 /**
  * Runs the reports in their order. Each call settles after its report, or
  * after the deadline, and never fails, because the end of the process matters
- * more than its report.
+ * more than its report. A report past its deadline does not hold the next one.
  */
 export function createReportQueue(
   deadlineMs: number,
@@ -106,14 +109,36 @@ export function createReportQueue(
 ): (report: () => Promise<void>) => Promise<void> {
   let queue: Promise<void> = Promise.resolve();
   return (report) => {
-    queue = queue.then(report).catch(failed);
-    const settled = queue;
-    return new Promise((resolve) => {
+    const reported = queue.then(report).catch(failed);
+    queue = new Promise((resolve) => {
       const timer = setTimeout(resolve, deadlineMs);
-      void settled.then(() => {
+      void reported.then(() => {
         clearTimeout(timer);
         resolve();
       });
     });
+    return queue;
+  };
+}
+
+/**
+ * Writes one line at a time and never fails. A write to a full pipe waits in a
+ * thread of the pool that the whole process shares, so a line that comes in
+ * the meantime is dropped.
+ */
+export function createLineWriter(
+  write: (line: string) => Promise<unknown>,
+): (text: string) => Promise<void> {
+  let waiting = false;
+  return async (text) => {
+    if (waiting) return;
+    waiting = true;
+    try {
+      await write(`${text}\n`);
+    } catch {
+      // A log that takes no more output must not stop the watch.
+    } finally {
+      waiting = false;
+    }
   };
 }

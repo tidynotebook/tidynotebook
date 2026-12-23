@@ -16,7 +16,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { Worker, workerData } from 'node:worker_threads';
 import { createLogger, type LogRecord } from '@tidynotebook/logging';
-import { createReportQueue, watchBeats } from './stall-loop.ts';
+import {
+  createLineWriter,
+  createReportQueue,
+  watchBeats,
+} from './stall-loop.ts';
 import { stallReportMs } from './stop-settings.ts';
 
 const beatMs = 1_000;
@@ -130,17 +134,11 @@ const writeTo = promisify(write);
  * thread. The write is not synchronous: a full pipe would otherwise hold the
  * watch, and with it the end of the process.
  */
-async function writeLine(descriptor: 1 | 2, text: string): Promise<void> {
-  try {
-    await writeTo(descriptor, `${text}\n`);
-  } catch {
-    // A log that takes no more output must not stop the watch.
-  }
-}
+const writeLog = createLineWriter((line) => writeTo(1, line));
+const writeError = createLineWriter((line) => writeTo(2, line));
 
 function writeRecord({ level, ...record }: LogRecord): Promise<void> {
-  return writeLine(
-    1,
+  return writeLog(
     JSON.stringify({
       level: levels[level],
       pid: process.pid,
@@ -168,13 +166,11 @@ type WatchSettings = {
   readonly silent: boolean;
 };
 
-/** Watches until one stall ends. The main thread then starts a new watch. */
-async function watch(settings: WatchSettings): Promise<void> {
+async function watch(settings: WatchSettings): Promise<never> {
   const { stallBeats, limitMs, silent } = settings;
   const inOrder = createReportQueue(reportDeadlineMs, () => {});
   const exportInOrder = createReportQueue(reportDeadlineMs, () => {
-    void writeLine(
-      2,
+    void writeError(
       'Tidy Notebook: the main thread does not answer, and the export of its report failed.',
     );
   });
@@ -247,28 +243,20 @@ export function startStallWatch(options: {
       'Tidy Notebook: the watch over the main thread stopped. The server continues without it.\n',
     );
   };
-  const start = (): void => {
-    let worker: Worker;
-    try {
-      worker = new Worker(new URL(import.meta.url), {
-        workerData: { ...options, stallBeats } satisfies WatchSettings,
-        // The worker must not run the telemetry preload of the main thread.
-        execArgv: process.execArgv.filter(
-          (argument) =>
-            argument.startsWith('--conditions=') ||
-            argument === '--enable-source-maps',
-        ),
-      });
-    } catch {
-      // At a limit of threads or memory the server is worth more than its watch.
-      failed();
-      return;
-    }
+  try {
+    const worker = new Worker(new URL(import.meta.url), {
+      workerData: { ...options, stallBeats } satisfies WatchSettings,
+      // The worker must not run the telemetry preload of the main thread.
+      execArgv: process.execArgv.filter(
+        (argument) =>
+          argument.startsWith('--conditions=') ||
+          argument === '--enable-source-maps',
+      ),
+    });
     worker.unref();
     worker.once('error', failed);
-    worker.once('exit', (code) => {
-      if (code === 0) start();
-    });
-  };
-  start();
+  } catch {
+    // At a limit of threads or memory the server is worth more than its watch.
+    failed();
+  }
 }

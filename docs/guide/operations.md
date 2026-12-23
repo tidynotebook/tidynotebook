@@ -221,8 +221,11 @@ this itself:
 You can set a shorter time with `TIDYNOTEBOOK_STALL_LIMIT_MS`. Before you do this, look in
 the log for `process.stall_ended` lines with the outcome `recovered`. Each one is a
 correct step that held the app, and `durationMs` is its length. Keep the limit well above
-the longest one. If the app ends itself during such a step, a client can send the same
-work again, and the app can end itself again. With a small share of a processor, a correct
-step takes much longer.
+the longest one. If the limit is too short, the app can end itself again and again during
+correct work. With a small share of a processor, a correct step takes much longer.
+
+Set the limit to `0` before you examine an app that does not answer with a debugger. A
+debugger that you open before the app stops answering also stops the watch. A debugger
+that you open later does not.
 
 To turn off the restart, set `0`. See [Stop the server](configuration.md#stop-the-server).
