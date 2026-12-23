@@ -89,10 +89,21 @@ await test('the answer to a batch applies to every save or to none', async (t) =
   );
 });
 
+const answerOf = <T>(request: IDBRequest<T>): Promise<T> =>
+  new Promise((resolve, reject) => {
+    request.onsuccess = () => {
+      resolve(request.result);
+    };
+    request.onerror = () => {
+      reject(request.error ?? new Error('The request failed.'));
+    };
+  });
+
 /** A note that the server holds, and the saves that this device made of it. */
 async function savedNote(t: TestContext) {
+  const indexedDB = new IDBFactory();
   const store = await openLocalStore('https://notes.example.test', {
-    indexedDB: new IDBFactory(),
+    indexedDB,
     IDBKeyRange,
   });
   t.after(() => store.close());
@@ -115,6 +126,7 @@ async function savedNote(t: TestContext) {
   };
   return {
     store,
+    indexedDB,
     /** Makes one version and answers its identity. */
     save: async (path = 'old.md', workingCopyId = 'copy-1') => {
       sequence += 1;
@@ -220,4 +232,71 @@ await test('a save of another working copy keeps the head that it names', async 
     ['head', 'old.md'],
     [first, 'old.md'],
   ]);
+});
+
+await test('a move and a deletion after a placed save name the older head', async (t) => {
+  const { store, save, accept, waiting } = await savedNote(t);
+  await save();
+  await save();
+  await accept('renamed.md');
+  const toPath = 'mine.md';
+  await store.moveFiles(accountId, workspaceId, [{ fileId, toPath }]);
+  await store.trashFiles(accountId, workspaceId, [fileId]);
+  assert.deepEqual(await waiting(), [
+    ['head', 'old.md'],
+    ['head', 'mine.md'],
+    ['head', 'mine.md'],
+  ]);
+});
+
+/** Makes each waiting save one of an attachment, as an older release did. */
+async function holdAttachments(indexedDB: IDBFactory): Promise<void> {
+  const [known] = await indexedDB.databases();
+  assert.ok(known?.name);
+  const database = await answerOf(indexedDB.open(known.name));
+  const transaction = database.transaction('queue', 'readwrite');
+  const queue = transaction.objectStore('queue');
+  const rows: QueueEntry[] = await answerOf(queue.getAll());
+  for (const row of rows)
+    for (const revision of row.input.revisions) {
+      const content = { kind: 'attachment', digest: 'digest', objectId: 'one' };
+      Object.assign(revision, { content });
+      await answerOf(queue.put(row));
+    }
+  database.close();
+}
+
+await test('only a note follows its saves past a head that the feed brought', async (t) => {
+  const follow = async (attachment: boolean) => {
+    const { store, indexedDB, save, accept, waiting } = await savedNote(t);
+    const first = await save();
+    await save();
+    if (attachment) await holdAttachments(indexedDB);
+    const file = {
+      fileId,
+      path: 'old.md',
+      fileKind: 'note',
+      deleted: false,
+      revisionId: 'elsewhere',
+      digest: 'newer',
+      text: 'newer',
+      document: null,
+    } as const;
+    const change = { file, purgedFileId: null };
+    const from = await store.readCursor(accountId, workspaceId);
+    assert.ok(
+      await store.applyRemoteChanges(
+        accountId,
+        workspaceId,
+        [change],
+        '1',
+        from,
+      ),
+    );
+    await accept();
+    return { first, heads: (await waiting()).map(([head]) => head) };
+  };
+  const note = await follow(false);
+  assert.deepEqual(note.heads, [note.first]);
+  assert.deepEqual((await follow(true)).heads, ['head']);
 });
