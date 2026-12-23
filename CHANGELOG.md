@@ -30,7 +30,6 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - An AI app that you connected, such as Claude or ChatGPT, now stays connected until you remove it, or until nobody uses it for one year. Before, a lost answer, two copies of one app, a month without use or many people behind one address could end the connection. An app that is connected now can need one more sign-in. See [Connect an AI agent](docs/guide/mcp.md#disconnect-an-agent). ([PR 1168](https://github.com/tidynotebook/tidynotebook/pull/1168))
 - An import of a workspace with many links between its notes now works. Before, an import with more than about 13,000 links in one group of up to 1,000 notes failed, and a retry failed too. ([PR 1174](https://github.com/tidynotebook/tidynotebook/pull/1174))
 - An open app now asks at once when new terms or a new privacy policy apply, and it keeps the text that you typed. After you accept them, each open tab goes back to the same place and saves again. Before, the app stopped its saves and showed a note as **View only** until you loaded the page again. ([PR PRNUM](https://github.com/tidynotebook/tidynotebook/pull/PRNUM))
-||||||| 29b1d6b42
 
 ### Operator changes
 
@@ -43,7 +42,6 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The log has the new record `oauth.refresh_repeated` when an AI app uses an old refresh token again. It holds the result and the age of the token, and no token, app or account. The limit of 1000 registered AI apps now counts only the apps that nobody connected. ([PR 1168](https://github.com/tidynotebook/tidynotebook/pull/1168))
 - `/health/reminders` no longer fails when only one person gives no receipt or a late one, for example with a computer that is off. A receipt that comes more than one hour late counts no more. The log event `notifications.health` has the new number `receiptFailureRecipients`, and its `lateReceipts` counts only the notifications of the last hour. ([PR 1172](https://github.com/tidynotebook/tidynotebook/pull/1172))
 - The log record `http.request.completed` of a refused request has the new field `problemCode`, such as `consent_required`. It holds the code only, and no text of the request. A change of the legal documents by an administrator now reaches each open app at once. ([PR PRNUM](https://github.com/tidynotebook/tidynotebook/pull/PRNUM))
-||||||| 29b1d6b42
 
 ## 0.38.40 - 2026-12-22
 
