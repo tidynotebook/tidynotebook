@@ -210,6 +210,12 @@ export type LogEventFields = {
   readonly 'auth.failed': { readonly source: 'better-auth' };
   readonly 'auth.sign_up_mail_failed': Record<string, never>;
   /**
+   * The message of a sign-up did not go, and its pending user stays, because
+   * the database did not remove it. Google refuses the address until the
+   * pending user expires or a new sign-up replaces it.
+   */
+  readonly 'auth.sign_up_removal_failed': { readonly errorName: string };
+  /**
    * This process obeys a changed switch of the operator. `off` turns the
    * feature off for the reason that the operator gave, and `removed` lets the
    * environment decide again.
@@ -367,6 +373,7 @@ export const logEventCatalog = {
   'auth.breach_check_unavailable': { level: 'warn', fields: [] },
   'auth.failed': { level: 'error', fields: ['source'] },
   'auth.sign_up_mail_failed': { level: 'error', fields: [] },
+  'auth.sign_up_removal_failed': { level: 'error', fields: ['errorName'] },
   'feature.switched': {
     level: 'warn',
     fields: ['feature', 'switch', 'reason'],

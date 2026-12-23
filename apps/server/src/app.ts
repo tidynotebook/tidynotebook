@@ -180,7 +180,15 @@ async function composeApp(
     ),
   );
   app.addHook('onClose', () =>
-    shutDown({ stores, access, realtime, maintenance, usageWrites, reminders }),
+    shutDown({
+      stores,
+      access,
+      realtime,
+      mailGate,
+      maintenance,
+      usageWrites,
+      reminders,
+    }),
   );
   return app;
 }

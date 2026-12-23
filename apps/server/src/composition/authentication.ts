@@ -46,7 +46,7 @@ export async function openAuthentication(
     mail: settings.mailer,
     attempts,
     giveBack: (key) => coordination.giveBackAttempt(key),
-    config,
+    limit: config.rateLimit.routes.addressMail,
     logger: log,
   });
   const authPool = createAuthPool(config);

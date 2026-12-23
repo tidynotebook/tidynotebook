@@ -312,7 +312,10 @@ function installation(google: Partial<GoogleConfig> = {}) {
       ref: null,
     });
     assert.ok(taken.ok && taken.value !== null);
-    const sent = await sendSignUpMessage(dependencies, taken.value, () => {});
+    const sent = await sendSignUpMessage(dependencies, taken.value, {
+      mailFailed: () => {},
+      removalFailed: () => assert.fail('the removal failed'),
+    });
     return sent.ok ? 'accepted' : sent.error.code;
   };
 

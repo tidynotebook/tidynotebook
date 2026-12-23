@@ -32,6 +32,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The container command `/app/entrypoint.sh features` turns a feature off without a restart: open sign-up, the Turnstile check of a sign-up, product analytics, the archive intake or the archive cleanup. Each server process obeys a change in about 5 seconds. See [Operations](docs/guide/operations.md#turn-a-feature-off-without-a-restart). ([PR 1107](https://github.com/tidynotebook/tidynotebook/pull/1107))
 - The server can answer Prometheus metrics of its requests, database connections, live connections and reminder queue. Set `TIDYNOTEBOOK_OPERATOR_PORT` and read `GET /metrics` on that private port. The main port does not answer it. See [Operations](docs/guide/operations.md#metrics). ([PR 1151](https://github.com/tidynotebook/tidynotebook/pull/1151))
 - The server log has the new events `mail.failed`, for each message that the mail service refuses, and `mail.quota_near`, when the sent messages of an installation that limits new accounts come near the quota of its mail service. The value `signup_day` of `mail.budget_exhausted` is gone. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
+- `TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_MAX` now counts all spellings of one mailbox together, such as `a.b@gmail.com` and `ab@gmail.com`. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
 
 ## 0.38.40 - 2026-12-22
 

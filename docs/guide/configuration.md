@@ -238,18 +238,18 @@ The app counts the attempts of each IP address. If there are too many, it answer
 A public server can use lower limits for single actions. An empty setting uses the
 limit above.
 
-| Setting                                           | What it does                                                                                                        | Default                   |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `TIDYNOTEBOOK_SIGNUP_RATE_LIMIT_MAX`              | Sign-ups, sign-up checks and sign-up links from one IP address, or from one IPv6 `/64` network.                     | the limit above           |
-| `TIDYNOTEBOOK_SIGNUP_RATE_LIMIT_WINDOW_S`         | In how many seconds.                                                                                                | the time above            |
-| `TIDYNOTEBOOK_SIGNIN_RATE_LIMIT_MAX`              | Sign-ins from one IP address.                                                                                       | the limit above           |
-| `TIDYNOTEBOOK_SIGNIN_RATE_LIMIT_WINDOW_S`         | In how many seconds.                                                                                                | the time above            |
-| `TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_MAX`      | Sign-ins to one account, from all IP addresses together.                                                            | no limit                  |
-| `TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S` | In how many seconds. It needs the setting before it.                                                                | the time above            |
-| `TIDYNOTEBOOK_PASSWORD_RESET_RATE_LIMIT_MAX`      | Requests for a new password from one IP address.                                                                    | the limit above           |
-| `TIDYNOTEBOOK_PASSWORD_RESET_RATE_LIMIT_WINDOW_S` | In how many seconds.                                                                                                | the time above            |
-| `TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_MAX`             | Messages to one email address that a person can cause without a sign-in, such as sign-up links and password resets. | `3`                       |
-| `TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_WINDOW_S`        | In how many seconds.                                                                                                | `3600`, which is one hour |
+| Setting                                           | What it does                                                                                                                                                                                                   | Default                   |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `TIDYNOTEBOOK_SIGNUP_RATE_LIMIT_MAX`              | Sign-ups, sign-up checks and sign-up links from one IP address, or from one IPv6 `/64` network.                                                                                                                | the limit above           |
+| `TIDYNOTEBOOK_SIGNUP_RATE_LIMIT_WINDOW_S`         | In how many seconds.                                                                                                                                                                                           | the time above            |
+| `TIDYNOTEBOOK_SIGNIN_RATE_LIMIT_MAX`              | Sign-ins from one IP address.                                                                                                                                                                                  | the limit above           |
+| `TIDYNOTEBOOK_SIGNIN_RATE_LIMIT_WINDOW_S`         | In how many seconds.                                                                                                                                                                                           | the time above            |
+| `TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_MAX`      | Sign-ins to one account, from all IP addresses together.                                                                                                                                                       | no limit                  |
+| `TIDYNOTEBOOK_SIGNIN_ACCOUNT_RATE_LIMIT_WINDOW_S` | In how many seconds. It needs the setting before it.                                                                                                                                                           | the time above            |
+| `TIDYNOTEBOOK_PASSWORD_RESET_RATE_LIMIT_MAX`      | Requests for a new password from one IP address.                                                                                                                                                               | the limit above           |
+| `TIDYNOTEBOOK_PASSWORD_RESET_RATE_LIMIT_WINDOW_S` | In how many seconds.                                                                                                                                                                                           | the time above            |
+| `TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_MAX`             | Messages to one email address that a person can cause without a sign-in, such as sign-up links and password resets. All spellings of one mailbox, such as `a.b@gmail.com` and `ab@gmail.com`, share one count. | `3`                       |
+| `TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_WINDOW_S`        | In how many seconds.                                                                                                                                                                                           | `3600`, which is one hour |
 
 ## Sign-up check
 

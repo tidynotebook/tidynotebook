@@ -32,7 +32,7 @@ import {
 import { setupCodeMatches } from './setup-code.ts';
 import { readProperty } from '../values.ts';
 import { requireWriteOrigin } from './actor.ts';
-import { createServerLogger } from '../logging.ts';
+import { createServerLogger, errorName } from '../logging.ts';
 import { requestLogContext } from '../log-context.ts';
 import type { TidyNotebookAuth } from './better-auth.ts';
 import { secretDigest } from './publication-secrets.ts';
@@ -122,10 +122,18 @@ async function mailSignUp(
   open: OpenRegistrationDependencies,
   letter: SignUpLetter,
 ): Promise<void> {
-  const sent = await sendSignUpMessage(open, letter, () => {
-    createServerLogger(request.log)
-      .bind(requestLogContext(request))
-      .emit('auth.sign_up_mail_failed', {});
+  const logger = createServerLogger(request.log).bind(
+    requestLogContext(request),
+  );
+  const sent = await sendSignUpMessage(open, letter, {
+    mailFailed: () => {
+      logger.emit('auth.sign_up_mail_failed', {});
+    },
+    removalFailed: (error) => {
+      logger.emit('auth.sign_up_removal_failed', {
+        errorName: errorName(error),
+      });
+    },
   });
   if (!sent.ok) throw new DomainProblemError(sent.error);
 }

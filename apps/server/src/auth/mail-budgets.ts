@@ -1,4 +1,5 @@
 /** The budget of the mail that a person with no session can cause. */
+import { canonicalEmail } from '@tidynotebook/core';
 import type { Logger } from '@tidynotebook/logging';
 import type { ServerConfig } from '../config.ts';
 import type { AttemptCounter } from '../plugins/attempt-store.ts';
@@ -8,25 +9,38 @@ import { budgetedTransport, type Mailer } from './mail.ts';
  * The mailer of every message that a person with no session can cause.
  *
  * Each message goes through this one transport, so each counts against the
- * budget of its address. The count is shared by every server process.
+ * budget of its mailbox. The count is shared by every server process.
+ *
+ * Every spelling of one mailbox shares one budget. A sign-up with another
+ * spelling of the address of an account sends its message to that account, so
+ * a budget for each spelling would answer whether the account exists.
  */
 export function createStrangerMail(input: {
   readonly mail: Mailer;
   readonly attempts: Pick<AttemptCounter, 'count'>;
   readonly giveBack: (key: string) => Promise<void>;
-  readonly config: Pick<ServerConfig, 'rateLimit'>;
+  readonly limit: ServerConfig['rateLimit']['routes']['addressMail'];
   readonly logger: Logger;
 }): Mailer {
   const { mail, attempts, giveBack, logger } = input;
-  const { windowSeconds, max } = input.config.rateLimit.routes.addressMail;
-  const key = (address: string): string => `stranger-mail:${address}`;
+  const { windowSeconds, max } = input.limit;
+  const windowMs = windowSeconds * 1000;
   return budgetedTransport(
     mail,
     {
-      take: async (address) =>
-        (await attempts.count(key(address), windowSeconds * 1000, Date.now()))
-          .current <= max,
-      giveBack: (address) => giveBack(key(address)),
+      take: async (address) => {
+        const key = `stranger-mail:${canonicalEmail(address) ?? address}`;
+        const takenAt = Date.now();
+        const { current, ttl } = await attempts.count(key, windowMs, takenAt);
+        if (current > max) return null;
+        return {
+          // A later window does not hold this message, so it gets nothing
+          // back.
+          giveBack: async () => {
+            if (Date.now() < takenAt + ttl) await giveBack(key);
+          },
+        };
+      },
     },
     () => logger.emit('mail.budget_exhausted', { scope: 'address' }),
   );

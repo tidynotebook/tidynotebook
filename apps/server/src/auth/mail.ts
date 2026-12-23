@@ -188,10 +188,11 @@ export function createMailTransport(
 
 /** The messages that each address can still get. */
 export type AddressBudget = {
-  /** Takes one message, and answers `false` when the budget is used. */
-  take(address: string): Promise<boolean>;
-  /** Returns a taken message that did not go. */
-  giveBack(address: string): Promise<void>;
+  /** Takes one message, and answers `null` when the budget is used. */
+  take(address: string): Promise<{
+    /** Returns the message to the budget, because it did not go. */
+    giveBack(): Promise<void>;
+  } | null>;
 };
 
 /**
@@ -214,7 +215,8 @@ export function budgetedTransport(
   const budgeted = (transport: MailTransport): MailTransport => ({
     supportUrl: transport.supportUrl ?? null,
     async send(message: MailMessage, priority?: MailPriority): Promise<void> {
-      if (!(await budget.take(message.to))) {
+      const taken = await budget.take(message.to);
+      if (taken === null) {
         dropped();
         return;
       }
@@ -222,7 +224,7 @@ export function budgetedTransport(
         await transport.send(message, priority);
       } catch (error) {
         // The failed message is the news, so a failure here does not hide it.
-        await budget.giveBack(message.to).catch(() => undefined);
+        await taken.giveBack().catch(() => undefined);
         throw error;
       }
     },

@@ -50,6 +50,8 @@ export const hostedMailQuota: MailQuota = {
 export type MailGate = {
   /** The transport that keeps the quota and reports each failed message. */
   guard(transport: MailTransport): MailTransport;
+  /** Writes the counts that still wait, before the database closes. */
+  close(): Promise<void>;
 };
 
 /** Whether `count` leaves room for one more message of this priority. */
@@ -82,30 +84,52 @@ export function createMailGate(input: {
     return null;
   };
 
+  // The accepted messages that the database does not hold yet.
+  let uncounted = 0;
+  let writing: Promise<void> | null = null;
+
   // A count that cannot be read gives room, because the mail service still
   // decides.
   const hasRoom = async (priority: MailPriority): Promise<boolean> => {
     if (quota === null) return true;
     const count = await counter.mailSent().catch(countFailed);
-    if (count === null || roomIn(quota, count, priority)) return true;
+    if (count === null) return true;
+    const sent = { day: count.day + uncounted, month: count.month + uncounted };
+    if (roomIn(quota, sent, priority)) return true;
     logger.emit('mail.failed', { source: 'budget', reason: 'quota' });
     return false;
   };
 
   // The database answers each count once, so one process sends each warning,
   // and it sends it once in a period.
-  const recordAccepted = async (): Promise<void> => {
-    if (quota === null) return;
-    const count = await counter.countMail().catch(countFailed);
-    if (count === null) return;
-    if (quota.dayWarnings.includes(count.day))
+  const warnNear = (limits: MailQuota, count: MailCount): void => {
+    if (limits.dayWarnings.includes(count.day))
       logger.emit('mail.quota_near', { period: 'day', sent: count.day });
     if (
-      quota.monthWarnings.some(
-        (part) => Math.ceil(quota.monthLimit * part) === count.month,
+      limits.monthWarnings.some(
+        (part) => Math.ceil(limits.monthLimit * part) === count.month,
       )
     )
       logger.emit('mail.quota_near', { period: 'month', sent: count.month });
+  };
+
+  const writeCounts = async (limits: MailQuota): Promise<void> => {
+    try {
+      while (uncounted > 0) {
+        const count = await counter.countMail().catch(countFailed);
+        // The next accepted message, or the stop, writes the rest.
+        if (count === null) return;
+        uncounted -= 1;
+        warnNear(limits, count);
+      }
+    } finally {
+      writing = null;
+    }
+  };
+  const flush = (): Promise<void> => {
+    if (quota === null || uncounted === 0) return Promise.resolve();
+    writing ??= writeCounts(quota);
+    return writing;
   };
 
   return {
@@ -122,8 +146,15 @@ export function createMailGate(input: {
           });
           throw error;
         }
-        await recordAccepted();
+        // The mail service has the message, so its sender does not wait for
+        // the database.
+        if (quota !== null) uncounted += 1;
+        void flush();
       },
     }),
+    close: async () => {
+      await writing;
+      await flush();
+    },
   };
 }

@@ -189,8 +189,11 @@ async function signUpAndSend(
   const answer = await sendSignUpMessage(
     { ...setup.dependencies, mail: { ...setup.dependencies.mail, send } },
     letter,
-    () => {
-      failures += 1;
+    {
+      mailFailed: () => {
+        failures += 1;
+      },
+      removalFailed: () => assert.fail('the removal failed'),
     },
     waitMs,
   );
@@ -281,10 +284,45 @@ await test('the removal of a pending user waits for the lock of its address', as
       },
     },
     letter,
-    () => {},
+    {
+      mailFailed: () => {},
+      removalFailed: () => assert.fail('the removal failed'),
+    },
   );
   assert.deepEqual(locks, [registrationKey('owner@notes.invalid')]);
   assert.equal(setup.users.size, 0);
+});
+
+await test('a removal that fails keeps the answer of the refused message and is told', async () => {
+  const setup = installation();
+  const { letter } = await signUp(setup.dependencies, 'owner@notes.invalid');
+  assert.ok(letter !== null);
+  const refusing = {
+    ...setup.dependencies,
+    mail: {
+      ...setup.dependencies.mail,
+      send: () => Promise.reject(new Error('refused')),
+    },
+  };
+  const broken = new Error('database');
+  for (const dependencies of [
+    {
+      ...refusing,
+      users: {
+        ...refusing.users,
+        removePending: () => Promise.reject(broken),
+      },
+    },
+    { ...refusing, serialize: () => Promise.reject(broken) },
+  ]) {
+    const told: unknown[] = [];
+    const answer = await sendSignUpMessage(dependencies, letter, {
+      mailFailed: () => told.push('mail'),
+      removalFailed: (error) => told.push(error),
+    });
+    assert.deepEqual(answer, paused);
+    assert.deepEqual(told, ['mail', broken]);
+  }
 });
 
 await test('a stranger who signs up with the address of another person can never set its password', async () => {

@@ -77,9 +77,12 @@ await test('a budgeted transport sends while the address has budget', async () =
       take: (address) => {
         asked.push(address);
         left -= 1;
-        return Promise.resolve(left >= 0);
+        return Promise.resolve(
+          left < 0
+            ? null
+            : { giveBack: () => assert.fail('every message went') },
+        );
       },
-      giveBack: () => assert.fail('every message went'),
     },
     () => {
       dropped += 1;
@@ -98,8 +101,7 @@ await test('a budgeted transport sends while the address has budget', async () =
   assert.equal(sent.length, 2);
   assert.equal(dropped, 2);
   const none = budgetedTransport(noMailer, {
-    take: () => Promise.resolve(true),
-    giveBack: () => Promise.resolve(),
+    take: () => Promise.resolve({ giveBack: () => Promise.resolve() }),
   });
   assert.equal(await none.current(), null);
   assert.equal(await none.available(), false);
@@ -119,11 +121,13 @@ await test('a refused message does not use the budget of its address', async () 
     {
       take: () => {
         left -= 1;
-        return Promise.resolve(left >= 0);
-      },
-      giveBack: () => {
-        left += 1;
-        return Promise.reject(new Error('database'));
+        if (left < 0) return Promise.resolve(null);
+        return Promise.resolve({
+          giveBack: () => {
+            left += 1;
+            return Promise.reject(new Error('database'));
+          },
+        });
       },
     },
     () => assert.fail('a refusal became a silence'),
@@ -147,8 +151,7 @@ await test('the priority of a message reaches the transport', async () => {
       send,
     },
     {
-      take: () => Promise.resolve(true),
-      giveBack: () => Promise.resolve(),
+      take: () => Promise.resolve({ giveBack: () => Promise.resolve() }),
     },
   );
   await transport.send(message);

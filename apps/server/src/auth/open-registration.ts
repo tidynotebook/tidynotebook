@@ -407,8 +407,8 @@ async function takenInTime(
 
 /**
  * Sends the message of a sign-up. When the mail service does not confirm it
- * within `waitMs`, this calls `failed`, removes the pending user and refuses
- * with `sign_ups_paused`.
+ * within `waitMs`, this removes the pending user and refuses with
+ * `sign_ups_paused`. A removal that fails does not change the answer.
  *
  * The mail service can still deliver a message that it confirms too late. Its
  * link then opens nothing, as the link of a replaced sign-up.
@@ -421,18 +421,25 @@ export async function sendSignUpMessage(
     readonly identity: Pick<RegistrationIdentity, 'accountOf'>;
   },
   { message, pending }: SignUpLetter,
-  failed: () => void,
+  report: {
+    /** The message did not go in time. */
+    readonly mailFailed: () => void;
+    /** The pending user stays, so it can stop a sign-in with Google. */
+    readonly removalFailed: (error: unknown) => void;
+  },
   waitMs = signUpMailWaitMs,
 ): Promise<Result<null>> {
   if (await takenInTime(dependencies.mail, message, waitMs)) return ok(null);
-  failed();
+  report.mailFailed();
   // The lock of the address keeps a verification out, so a user that gets its
   // account at this moment stays.
   if (pending !== null)
-    await dependencies.serialize(registrationKey(pending.email), async () => {
-      if ((await dependencies.identity.accountOf(pending.id)) === null)
-        await dependencies.users.removePending(pending.id);
-    });
+    await dependencies
+      .serialize(registrationKey(pending.email), async () => {
+        if ((await dependencies.identity.accountOf(pending.id)) === null)
+          await dependencies.users.removePending(pending.id);
+      })
+      .catch(report.removalFailed);
   return fail('sign_ups_paused');
 }
 

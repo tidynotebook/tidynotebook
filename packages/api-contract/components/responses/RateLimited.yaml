@@ -4,7 +4,9 @@ description: >-
   installation downloaded the most bytes or read the most objects that one
   calendar month in UTC allows, or the installation cannot send sign-up
   messages now. The code names the cause: rate_limited,
-  archive_job_running, download_limit or sign_ups_paused. Nothing changed.
+  archive_job_running, download_limit or sign_ups_paused. Nothing changed,
+  except that sign_ups_paused can end an earlier sign-up of the address that
+  nobody finished, so its link opens nothing.
 headers:
   retry-after:
     description: The seconds after which the caller may try again.
