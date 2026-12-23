@@ -319,17 +319,13 @@ export const getHostedPlan = <ThrowOnError extends boolean = false>(options?: Op
 /**
  * Open the account portal of the operator for the signed in account.
  *
- * Makes a single-use token that works for 60 seconds and answers the named path of the account portal with the token in the query. The server stores only the digest of the token, and the portal redeems it through the operator API to learn the account. A locked account keeps this operation, because the portal is the way to unlock it. An installation that names no portal answers 404 with the code not_found.
+ * Makes a single-use token that works for 60 seconds and answers the named path of the account portal with the token in the query. The server stores only the digest of the token, and the portal redeems it through the operator API to learn the account. A locked account keeps this operation, because the portal is the way to unlock it. An installation that names no portal answers 404 with the code not_found. Only a browser session opens the portal, not an API key.
  */
 export const openAccountPortal = <ThrowOnError extends boolean = false>(options: Options<OpenAccountPortalData, ThrowOnError>): RequestResult<OpenAccountPortalResponses, OpenAccountPortalErrors, ThrowOnError> => (options.client ?? client).post<OpenAccountPortalResponses, OpenAccountPortalErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
             name: 'notesapp_session',
             type: 'apiKey'
-        }, {
-            key: 'personalApiKey',
-            scheme: 'bearer',
-            type: 'http'
         }],
     url: '/api/account/portal',
     ...options,
@@ -717,7 +713,7 @@ export const signInWithPassword = <ThrowOnError extends boolean = false>(options
 /**
  * Start a sign-in with a provider.
  *
- * Without idToken, answers the authorization address of the provider, which the browser opens. The provider then sends the browser to the callback of the server, which signs the person in and opens callbackURL, or opens errorCallbackURL with the code of a refusal. With idToken, the server verifies the ID token that the Google account button gave, signs the person in, sets the Secure HttpOnly session cookie and answers the user, or answers a problem with the code of the refusal. A Google identity joins the account of the same address only when Google reports the address as verified. A new Google identity makes an account only when the installation takes open sign-ups. The route exists only when the installation names a Google OAuth client, and it takes an ID token only when the account button is on.
+ * Without idToken, answers the authorization address of the provider, which the browser opens. The provider then sends the browser to the callback of the server, which signs the person in and opens callbackURL, or opens errorCallbackURL with the code of a refusal. With idToken, the server verifies the ID token that the Google account button gave, signs the person in, sets the Secure HttpOnly session cookie and answers the user, or answers a problem with the code of the refusal. A Google identity joins the account of the same address only when Google reports the address as verified. A new Google identity makes an account only when the installation takes open sign-ups. The route exists only when the installation names a Google OAuth client, and it takes an ID token only when the account button is on. With oauth_query, the server checks the signed OAuth request before the sign-in and continues it after.
  */
 export const signInWithProvider = <ThrowOnError extends boolean = false>(options: Options<SignInWithProviderData, ThrowOnError>): RequestResult<SignInWithProviderResponses, SignInWithProviderErrors, ThrowOnError> => (options.client ?? client).post<SignInWithProviderResponses, SignInWithProviderErrors, ThrowOnError>({
     url: '/api/auth/sign-in/social',

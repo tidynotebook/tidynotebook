@@ -11,6 +11,7 @@ import { adoptLegacyEnvironment } from '@tidynotebook/core';
 import { processConnectionLimit } from '@tidynotebook/storage-server';
 import { createApp, type AppOptions } from './app.ts';
 import { listenOperator } from './operator-listener.ts';
+import { startStallWatch } from './stall-watch.ts';
 import { telemetry } from './telemetry.ts';
 import {
   loadLegalTexts,
@@ -184,6 +185,11 @@ export async function main(
     close: closeAll,
     report: (event) => {
       reportStart(event, config.listen, config.origin, config.operatorListen);
+      if (event.step === 'listening')
+        startStallWatch({
+          limitMs: config.stallLimitMs,
+          silent: config.logLevel === 'silent',
+        });
     },
     exit: (code) => process.exit(code),
   });

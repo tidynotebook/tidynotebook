@@ -529,6 +529,26 @@ await test('the stop deadline must be longer than the grace period', () => {
   );
 });
 
+await test('the stall limit is off, or longer than the time to its report', () => {
+  const limitOf = (value?: string): number =>
+    loadServerConfig(
+      environment(
+        value === undefined ? {} : { TIDYNOTEBOOK_STALL_LIMIT_MS: value },
+      ),
+    ).stallLimitMs;
+  assert.equal(limitOf(), 120_000);
+  assert.equal(limitOf('0'), 0);
+  assert.equal(limitOf('20000'), 20_000);
+  assert.throws(
+    () => limitOf('10000'),
+    (error: unknown) =>
+      error instanceof ConfigError &&
+      error.issues.some((issue) =>
+        issue.includes('TIDYNOTEBOOK_STALL_LIMIT_MS'),
+      ),
+  );
+});
+
 await test('the upload idle bound takes the configured value', () => {
   assert.equal(
     loadServerConfig(

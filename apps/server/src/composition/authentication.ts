@@ -9,11 +9,7 @@ import {
   assistantConnectedReporter,
   signInReporter,
 } from '../analytics/observer.ts';
-import {
-  accountNeedsConsent,
-  createIdentityAdapter,
-  type ConsentAccess,
-} from '../auth/actor.ts';
+import { createIdentityAdapter, type ConsentAccess } from '../auth/actor.ts';
 import {
   createAuth,
   createAuthPool,
@@ -22,6 +18,7 @@ import {
 } from '../auth/better-auth.ts';
 import { openConsentWatch } from '../auth/consent-watch.ts';
 import { createStrangerMail } from '../auth/mail-budgets.ts';
+import { oauthAccessHeld } from '../auth/oauth-provider-return.ts';
 import { providerSignIn } from '../auth/provider-sign-in.ts';
 import { sessionAllowedBy } from '../auth/registration.ts';
 import type { InstallationSettings } from '../installation-settings.ts';
@@ -83,10 +80,7 @@ export async function openAuthentication(
     mail: strangerMail,
     allowSignUp: true,
     sessionAllowed: sessionAllowedBy(identity),
-    consentPending: async (authUserId) => {
-      const served = await identity.sessionStanding(authUserId);
-      return served === null || accountNeedsConsent(consent, served.accountId);
-    },
+    oauthAccessHeld: oauthAccessHeld(identity, consent),
     providerSignIn: providerSignIn({
       identity: switched.signUpStore,
       canonicalOwner,

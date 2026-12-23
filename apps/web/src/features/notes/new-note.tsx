@@ -65,6 +65,7 @@ export function useCreateNote(
         return;
       }
       void (async (): Promise<void> => {
+        const madeAt = Date.now();
         try {
           const { createWorkspaceNote } =
             await import('./create-workspace-note.ts');
@@ -87,6 +88,7 @@ export function useCreateNote(
               ? {
                   state: {
                     focusNoteText: true,
+                    noteMadeAt: madeAt,
                     noteName: displayNoteName(result.path),
                   },
                 }

@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Changed
+
+- An API key no longer opens **Billing**. Only a browser session opens it. ([PR 1186](https://github.com/tidynotebook/tidynotebook/pull/1186))
+
 ### Fixed
 
 - A task list request of the API or the MCP server with the sort `added-asc` or `added-desc` now gives the tasks by the date they were added. Before, each such request failed. ([PR 1101](https://github.com/tidynotebook/tidynotebook/pull/1101))
@@ -32,7 +36,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - An import of a workspace with many links between its notes now works. Before, an import with more than about 13,000 links in one group of up to 1,000 notes failed, and a retry failed too. ([PR 1174](https://github.com/tidynotebook/tidynotebook/pull/1174))
 - An open app now asks at once when new terms or a new privacy policy apply, and it keeps the text that you typed. After you accept them, each open tab goes back to the same place and sends the text. If your device could not save the text, the page tells you before you close it or sign out. Before, the app stopped its saves and showed a note as **View only** until you loaded the page again. ([PR 1176](https://github.com/tidynotebook/tidynotebook/pull/1176))
 - The server now reads a large note for the search and the backlinks in a worker thread. The results are the same as before. ([PR 1177](https://github.com/tidynotebook/tidynotebook/pull/1177))
+- A person who connects an AI app and is not signed in can now use **Continue with Google** on that page, and then chooses the access of the app. Before, a person with only a Google login could not continue there. A new person accepts the terms and then comes back to the same request, also after a sign-in with a password. Before, the request was lost at that step. See [Sign in with Google](docs/guide/google-sign-in.md). ([PR 1181](https://github.com/tidynotebook/tidynotebook/pull/1181))
+- A person with a locked account who connects an AI app again now sees that the account is locked. Before, an error page showed. ([PR 1181](https://github.com/tidynotebook/tidynotebook/pull/1181))
 - The first save of a large note after a pause no longer waits for the start of that worker thread. ([PR 1179](https://github.com/tidynotebook/tidynotebook/pull/1179))
+- A new note or a new daily note now takes your text at once while the app still checks for changes at its start. Before, mostly on a slow device, the first words could be lost, and each space could make one more empty note. ([PR 1182](https://github.com/tidynotebook/tidynotebook/pull/1182))
+- The first words of a new note now stay when the page ends directly after you type them, for example in a crash of the tab. Before, the next open could show the note without these words and remove them. ([PR 1184](https://github.com/tidynotebook/tidynotebook/pull/1184))
+- A tab whose connection closes while it opens a note now goes back to live editing in a few seconds. Before, it could show **Reconnecting** until you loaded the page again. ([PR 1183](https://github.com/tidynotebook/tidynotebook/pull/1183))
 
 ### Operator changes
 
@@ -43,6 +52,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The server log has the new events `mail.failed`, for each message that the mail service refuses, and `mail.quota_near`, when the sent messages of an installation that limits new accounts come near the quota of its mail service. The value `signup_day` of `mail.budget_exhausted` is gone. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
 - `TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_MAX` now counts all spellings of one mailbox together, such as `a.b@gmail.com` and `ab@gmail.com`. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
 - The log has the new record `oauth.refresh_repeated` when an AI app uses an old refresh token again. It holds the result and the age of the token, and no token, app or account. The limit of 1000 registered AI apps now counts only the apps that nobody connected. ([PR 1168](https://github.com/tidynotebook/tidynotebook/pull/1168))
+- A server process that answers nothing for 120 seconds now ends itself, so that the container platform starts a new one. The exit code is 137. After 10 seconds, the log names the place in the code with `process.stalled`, and `process.stall_ended` gives the outcome. The new setting `TIDYNOTEBOOK_STALL_LIMIT_MS` changes the time, and `0` turns the restart off. The image now holds the init process `tini`, which starts the server. See [Operations](docs/guide/operations.md#when-the-server-stops-answering). ([PR 1173](https://github.com/tidynotebook/tidynotebook/pull/1173))
 - `/health/reminders` no longer fails when only one person gives no receipt or a late one, for example with a computer that is off. A receipt that comes more than one hour late counts no more. The log event `notifications.health` has the new number `receiptFailureRecipients`, and its `lateReceipts` counts only the notifications of the last hour. Lost and late receipts count together, and late receipts count only for devices that confirmed a push before. ([PR 1172](https://github.com/tidynotebook/tidynotebook/pull/1172))
 - `/health/reminders` no longer fails when a push subscription or a different channel of one or two people does not exist any more, which is the answer 404 or 410 of its service. It fails when at least 3 people have this answer in one hour and they are at least half of all people with a delivery in that hour. A different refusal, such as 401 or 403 for a wrong VAPID key, still fails it. The numbers `failedAttempts` and `deadLetters` of the log event `notifications.health` do not count this answer. The new number `goneRecipients` counts the people with this answer, and `finishedRecipients` counts all people with a delivery. ([PR 1175](https://github.com/tidynotebook/tidynotebook/pull/1175))
 - The server sends no trace of `GET /api/operator/events` to Sentry. ([PR 1175](https://github.com/tidynotebook/tidynotebook/pull/1175))

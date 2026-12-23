@@ -1129,9 +1129,14 @@
       "post": {
         "operationId": "openAccountPortal",
         "summary": "Open the account portal of the operator for the signed in account.",
-        "description": "Makes a single-use token that works for 60 seconds and answers the named path of the account portal with the token in the query. The server stores only the digest of the token, and the portal redeems it through the operator API to learn the account. A locked account keeps this operation, because the portal is the way to unlock it. An installation that names no portal answers 404 with the code not_found.",
+        "description": "Makes a single-use token that works for 60 seconds and answers the named path of the account portal with the token in the query. The server stores only the digest of the token, and the portal redeems it through the operator API to learn the account. A locked account keeps this operation, because the portal is the way to unlock it. An installation that names no portal answers 404 with the code not_found. Only a browser session opens the portal, not an API key.",
         "tags": [
           "accounts"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
         ],
         "parameters": [
           {
@@ -2943,7 +2948,7 @@
       "post": {
         "operationId": "signInWithProvider",
         "summary": "Start a sign-in with a provider.",
-        "description": "Without idToken, answers the authorization address of the provider, which the browser opens. The provider then sends the browser to the callback of the server, which signs the person in and opens callbackURL, or opens errorCallbackURL with the code of a refusal. With idToken, the server verifies the ID token that the Google account button gave, signs the person in, sets the Secure HttpOnly session cookie and answers the user, or answers a problem with the code of the refusal. A Google identity joins the account of the same address only when Google reports the address as verified. A new Google identity makes an account only when the installation takes open sign-ups. The route exists only when the installation names a Google OAuth client, and it takes an ID token only when the account button is on.",
+        "description": "Without idToken, answers the authorization address of the provider, which the browser opens. The provider then sends the browser to the callback of the server, which signs the person in and opens callbackURL, or opens errorCallbackURL with the code of a refusal. With idToken, the server verifies the ID token that the Google account button gave, signs the person in, sets the Secure HttpOnly session cookie and answers the user, or answers a problem with the code of the refusal. A Google identity joins the account of the same address only when Google reports the address as verified. A new Google identity makes an account only when the installation takes open sign-ups. The route exists only when the installation names a Google OAuth client, and it takes an ID token only when the account button is on. With oauth_query, the server checks the signed OAuth request before the sign-in and continues it after.",
         "tags": [
           "auth"
         ],
@@ -14596,7 +14601,7 @@
       },
       "AuthProviderRedirect": {
         "type": "object",
-        "description": "The address of the provider that the browser opens.",
+        "description": "The address that the browser opens: the provider, or the continuation of the OAuth request after a sign-in with idToken and oauth_query.",
         "additionalProperties": true,
         "required": [
           "url"
@@ -14604,9 +14609,9 @@
         "properties": {
           "url": {
             "type": "string",
-            "format": "uri",
-            "maxLength": 4096,
-            "description": "The authorization address of the provider."
+            "format": "uri-reference",
+            "maxLength": 16384,
+            "description": "The authorization address of the provider, or the OAuth continuation address."
           },
           "redirect": {
             "type": "boolean",
@@ -14694,6 +14699,12 @@
                 "$ref": "#/components/schemas/SignUpRef"
               }
             }
+          },
+          "oauth_query": {
+            "type": "string",
+            "description": "The signed OAuth request of the explicit OAuth sign-in page. With it, the server ignores callbackURL, newUserCallbackURL and errorCallbackURL. A sign-in continues the request, and a refused one opens the OAuth sign-in page of the same request.",
+            "maxLength": 4096,
+            "writeOnly": true
           }
         }
       },

@@ -22,11 +22,12 @@ import {
 } from '../../lib/oauth-consent.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import {
-  oauthConsentRoute,
   oauthInvalidMessage,
+  oauthSignInQuery,
 } from '../../lib/oauth-entry.ts';
 import { OAuthConsentView } from './consent-view.tsx';
 import { AuthFrame, LoginPage } from '../accounts/accounts.tsx';
+import ConsentPage from '../accounts/consent-page.tsx';
 
 function OAuthMessage({ message }: { readonly message: string }): ReactNode {
   return (
@@ -53,6 +54,7 @@ function beforeRequest(
 ): ReactNode {
   if (step.kind === 'sign-in') return <Navigate to={step.address} replace />;
   if (step.kind === 'wait') return <OAuthLoading />;
+  if (step.kind === 'terms') return <ConsentPage connects />;
   return (
     <OAuthMessage
       message={step.kind === 'locked' ? step.message : oauthInvalidMessage}
@@ -60,9 +62,9 @@ function beforeRequest(
   );
 }
 
-/** The provider sends every request that needs a fresh password sign-in here. */
+/** The provider sends every request that needs a fresh sign-in here. */
 export function OAuthSignInPage(): ReactNode {
-  const request = oauthRequest(useLocation().search);
+  const request = oauthRequest(oauthSignInQuery(useLocation().search).request);
   useDocumentTitle('Sign in');
   return request === null ? (
     <OAuthMessage message={oauthInvalidMessage} />
@@ -72,11 +74,7 @@ export function OAuthSignInPage(): ReactNode {
 }
 
 export function OAuthConsentPage(): ReactNode {
-  const step = oauthPageStep(
-    useSession(),
-    oauthConsentRoute,
-    useLocation().search,
-  );
+  const step = oauthPageStep(useSession(), useLocation().search);
   useDocumentTitle('Allow account access');
   return step.kind === 'ready' ? (
     <OAuthConsentRequest key={step.request.query} request={step.request} />
