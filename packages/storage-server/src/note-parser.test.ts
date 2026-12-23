@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { mock } from 'node:test';
+import { setImmediate as nextTurn } from 'node:timers/promises';
+import { OperationalError } from '@tidynotebook/core';
 import {
   MarkdownLimitError,
   markdownLimits,
@@ -9,6 +11,7 @@ import {
   checkNote,
   parseSearchableNote,
   rewriteMovedReferences,
+  setNoteParserObserver,
   workerNoteLength,
 } from './note-parser.ts';
 import { searchableNote } from './search-text.ts';
@@ -54,4 +57,47 @@ await test('the main thread continues while the worker parses', async () => {
   await checkNote(line.repeat(Math.floor(500_000 / line.length)));
   clearInterval(timer);
   assert.ok(turns >= 5);
+});
+
+await test('a note that arrives at the idle end of the worker gets its result', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    for (const turns of [0, 1, 20]) {
+      await checkNote(large);
+      mock.timers.tick(30_000);
+      for (let turn = 0; turn < turns; turn += 1) await nextTurn();
+      assert.deepEqual(
+        await parseSearchableNote(large, 'Launch.md'),
+        searchableNote(large, 'Launch.md'),
+      );
+    }
+  } finally {
+    // The idle timer of the last note ends here, before the real timers return.
+    mock.timers.tick(30_000);
+    mock.timers.reset();
+  }
+});
+
+await test('a parse past its deadline is unavailable and reported, and the worker takes the next note', async () => {
+  const faults: string[] = [];
+  setNoteParserObserver((fault) => faults.push(fault));
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const slow = checkNote(line.repeat(Math.floor(900_000 / line.length)));
+    const next = parseSearchableNote(large, 'Launch.md');
+    await nextTurn();
+    mock.timers.tick(10 * 60_000);
+    await assert.rejects(
+      slow,
+      (error: unknown) =>
+        error instanceof OperationalError && error.kind === 'unavailable',
+    );
+    assert.deepEqual(await next, searchableNote(large, 'Launch.md'));
+    assert.deepEqual(faults, ['deadline']);
+  } finally {
+    // The idle timer of the last note ends here, before the real timers return.
+    mock.timers.tick(30_000);
+    mock.timers.reset();
+    setNoteParserObserver(null);
+  }
 });

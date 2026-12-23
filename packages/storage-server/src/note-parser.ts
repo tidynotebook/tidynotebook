@@ -10,6 +10,7 @@
  */
 import process from 'node:process';
 import { parentPort, Worker, workerData } from 'node:worker_threads';
+import { OperationalError } from '@tidynotebook/core';
 import {
   MarkdownLimitError,
   type MarkdownLimitReason,
@@ -22,8 +23,11 @@ import { searchableNote } from './search-text.ts';
 /** The length from which the worker parses a note. */
 export const workerNoteLength = 16 * 1024;
 
-/** A parse past this time ends its worker, and the save fails. */
-const parseDeadlineMs = 60_000;
+/**
+ * A parse past this time ends its worker, and the save fails. A computer with
+ * a small share of a processor can need minutes for a correct note.
+ */
+const parseDeadlineMs = 10 * 60_000;
 
 /** An idle worker holds the memory of its notes, so it ends after this time. */
 const idleMs = 30_000;
@@ -56,7 +60,22 @@ type NoteAnswer =
         readonly actual: number;
       };
     }
-  | { readonly failure: string };
+  | { readonly failure: NoteParserFault };
+
+/** Why the worker gave no result for a note. */
+export type NoteParserFault = 'exit' | 'deadline' | 'memory' | 'error';
+
+let report: ((fault: NoteParserFault) => void) | null = null;
+
+/**
+ * Sets the one observer of the faults of the worker, or `null` for none. A
+ * fault never carries the text or the path of a note.
+ */
+export function setNoteParserObserver(
+  observer: ((fault: NoteParserFault) => void) | null,
+): void {
+  report = observer;
+}
 
 function parse(request: NoteRequest): NoteResult {
   switch (request.kind) {
@@ -85,7 +104,7 @@ function answerOf(request: NoteRequest): NoteAnswer {
       const { reason, limit, actual } = error;
       return { refusal: { reason, limit, actual } };
     }
-    return { failure: error instanceof Error ? error.name : 'unknown' };
+    return { failure: 'error' };
   }
 }
 
@@ -118,16 +137,35 @@ function startWorker(): Worker {
   return started;
 }
 
+/** Ends the worker. The next note starts a new one and never waits for the end. */
+function endWorker(): void {
+  const ended = worker;
+  worker = null;
+  void ended?.terminate();
+}
+
 async function askWorker(request: NoteRequest): Promise<NoteResult> {
   const asked = (worker ??= startWorker());
   const answer = Promise.withResolvers<NoteAnswer>();
-  const failed = () => {
-    answer.reject(new Error('Tidy Notebook: the note parser stopped.'));
+  let fault: NoteParserFault = 'exit';
+  const faulted = (error: unknown) => {
+    const memory =
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'ERR_WORKER_OUT_OF_MEMORY';
+    fault = memory ? 'memory' : 'error';
+  };
+  const exited = () => {
+    answer.resolve({ failure: fault });
   };
   asked.ref();
   asked.once('message', answer.resolve);
-  asked.once('exit', failed);
-  const deadline = setTimeout(() => void asked.terminate(), parseDeadlineMs);
+  asked.once('error', faulted);
+  asked.once('exit', exited);
+  const deadline = setTimeout(() => {
+    fault = 'deadline';
+    endWorker();
+  }, parseDeadlineMs);
   try {
     asked.postMessage(request);
     const settled = await answer.promise;
@@ -136,13 +174,16 @@ async function askWorker(request: NoteRequest): Promise<NoteResult> {
       const { reason, limit, actual } = settled.refusal;
       throw new MarkdownLimitError(reason, limit, actual);
     }
-    throw new Error(
-      `Tidy Notebook: the note parser failed with ${settled.failure}.`,
+    report?.(settled.failure);
+    throw new OperationalError(
+      'unavailable',
+      `Tidy Notebook: the note parser failed (${settled.failure}).`,
     );
   } finally {
     clearTimeout(deadline);
     asked.off('message', answer.resolve);
-    asked.off('exit', failed);
+    asked.off('error', faulted);
+    asked.off('exit', exited);
     asked.unref();
   }
 }
@@ -158,8 +199,7 @@ async function parseNote(request: NoteRequest): Promise<NoteResult> {
     return await turn;
   } finally {
     waiting -= 1;
-    if (waiting === 0)
-      idle = setTimeout(() => void worker?.terminate(), idleMs).unref();
+    if (waiting === 0) idle = setTimeout(endWorker, idleMs).unref();
   }
 }
 
