@@ -2,9 +2,16 @@
  * Turns successful contract operations into analytics events. It runs after
  * the handler of each operation and never changes or delays the answer.
  */
+import type { IncomingHttpHeaders } from 'node:http';
 import type { FastifyRequest } from 'fastify';
 import type { OperationId } from '@tidynotebook/api-contract';
-import { analyticsToolNames, type AssistantProvider } from '@tidynotebook/core';
+import {
+  analyticsToolNames,
+  noSignUpRef,
+  type AnalyticsProperties,
+  type AssistantProvider,
+  type NewAccountSettings,
+} from '@tidynotebook/core';
 import { requestActor, type ResolvedActor } from '../auth/actor.ts';
 import type { HandlerResult, OperationObserver } from '../plugins/register.ts';
 import type { ToolCallListener } from '../mcp/protocol.ts';
@@ -147,6 +154,34 @@ export function signInReporter(
       },
       () => undefined,
     );
+  };
+}
+
+/** How a new account came in, and the request that made it. */
+export type AccountMade = {
+  readonly method: AnalyticsProperties<'account.signed_up'>['method'];
+  /** The channel tag of the sign-up, or `null` for none. */
+  readonly ref: string | null;
+  /** The headers of the request, when the caller has them. */
+  readonly headers: IncomingHttpHeaders | Headers | undefined;
+};
+
+/** Reports a new account, and its trial when new accounts get one. */
+export function accountMadeReporter(
+  analytics: Analytics,
+  newAccount: Pick<NewAccountSettings, 'trialSeconds'>,
+): (accountId: string, made: AccountMade) => void {
+  const trial = (newAccount.trialSeconds ?? 0) > 0;
+  return (accountId, { method, ref, headers }) => {
+    const context = {
+      accountId,
+      doNotTrack: headers !== undefined && asksNotToTrack(headers),
+    };
+    analytics.capture(context, 'account.signed_up', {
+      method,
+      ref: ref ?? noSignUpRef,
+    });
+    if (trial) analytics.capture(context, 'trial.started', {});
   };
 }
 

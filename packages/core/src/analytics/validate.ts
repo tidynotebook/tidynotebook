@@ -7,12 +7,13 @@ import {
   isAnalyticsEventName,
   type AnalyticsEventName,
 } from './catalog.ts';
-import type {
-  AnalyticsFeature,
-  AnalyticsPriority,
-  AnalyticsSource,
-  AnalyticsValue,
-  PropertySpec,
+import {
+  analyticsTagPattern,
+  type AnalyticsFeature,
+  type AnalyticsPriority,
+  type AnalyticsSource,
+  type AnalyticsValue,
+  type PropertySpec,
 } from './model.ts';
 
 /** One event that passed the check, with the facts of its catalog entry. */
@@ -55,6 +56,8 @@ function accepts(spec: PropertySpec, value: unknown): value is AnalyticsValue {
         typeof value === 'string' &&
         spec.values.some((entry) => entry === value)
       );
+    case 'tag':
+      return typeof value === 'string' && analyticsTagPattern.test(value);
   }
 }
 

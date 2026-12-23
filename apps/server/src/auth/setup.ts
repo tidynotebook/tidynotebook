@@ -19,6 +19,7 @@ import type {
 import {
   consentMatches,
   readInvitation,
+  readSignUpRef,
   verifyActor,
 } from '@tidynotebook/core';
 import type { MailMessage } from '@tidynotebook/mail';
@@ -50,7 +51,7 @@ import {
 } from './open-registration.ts';
 import type { ServedOrigin } from '../served-origins.ts';
 import { analyticsOffRecorder, type Analytics } from '../analytics/recorder.ts';
-import { asksNotToTrack } from '../analytics/privacy.ts';
+import { accountMadeReporter } from '../analytics/observer.ts';
 
 const jsonMediaType = 'application/json';
 
@@ -148,17 +149,7 @@ export function createSetupHandlers(
   };
 
   const analytics = dependencies.analytics ?? analyticsOffRecorder;
-  const trial = (dependencies.newAccount.trialSeconds ?? 0) > 0;
-  /** Reports a new account, and its trial when new accounts get one. */
-  const reportMade = (
-    accountId: string,
-    method: 'open' | 'invitation',
-    request: FastifyRequest,
-  ): void => {
-    const context = { accountId, doNotTrack: asksNotToTrack(request.headers) };
-    analytics.capture(context, 'account.signed_up', { method });
-    if (trial) analytics.capture(context, 'trial.started', {});
-  };
+  const reportMade = accountMadeReporter(analytics, dependencies.newAccount);
 
   /** Writes the welcome note into the personal workspace of an account. */
   const welcome = async (
@@ -324,7 +315,11 @@ export function createSetupHandlers(
       if (documents !== null && consent !== null && actor.ok)
         await identity.account(actor.value, (tx) => tx.recordConsent(consent));
       await welcome(made.value.accountId, request);
-      reportMade(made.value.accountId, 'invitation', request);
+      reportMade(made.value.accountId, {
+        method: 'invitation',
+        ref: null,
+        headers: request.headers,
+      });
       const cookies = await startSession(auth, made.value.email, password);
       if (cookies.length === 0)
         throw new Error('Tidy Notebook: the new account got no session.');
@@ -367,6 +362,7 @@ export function createSetupHandlers(
         turnstileToken:
           typeof turnstileToken === 'string' ? turnstileToken : null,
         clientAddress: request.ip,
+        ref: readSignUpRef(readProperty(request.body, 'ref')),
       });
       if (!taken.ok) throw new DomainProblemError(taken.error);
       if (taken.value !== null)
@@ -404,7 +400,11 @@ export function createSetupHandlers(
           body: { email: verified.value.email },
         };
       await welcome(verified.value.accountId, request);
-      reportMade(verified.value.accountId, 'open', request);
+      reportMade(verified.value.accountId, {
+        method: 'open',
+        ref: verified.value.ref,
+        headers: request.headers,
+      });
       // The person at the link proved the address and chose the password, so
       // the session of the new account starts here, in any browser.
       const cookies = await startSession(auth, verified.value.email, password);

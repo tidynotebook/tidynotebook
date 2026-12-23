@@ -836,6 +836,12 @@ export type AuthProviderSignIn = {
      */
     errorCallbackURL: AuthApplicationPath;
     idToken?: AuthProviderIdToken;
+    /**
+     * What the server keeps until the provider sends the browser back.
+     */
+    additionalData?: {
+        ref?: SignUpRef;
+    };
 };
 
 /**
@@ -3348,6 +3354,7 @@ export type SignUpInput = {
      * The token of the Cloudflare Turnstile widget. It is required when the setup state names a Turnstile site key, and the server ignores it when the installation has no Turnstile check.
      */
     turnstileToken?: string;
+    ref?: SignUpRef;
     /**
      * The server ignores it. The person accepts the legal documents at the verification link. It stays for clients of an earlier version.
      *
@@ -3369,6 +3376,11 @@ export type SignUpProof = {
      */
     solution: string;
 };
+
+/**
+ * The channel tag of the link that brought the person, such as hn. It is a label of the link and never of the person. Product analytics counts new accounts by it.
+ */
+export type SignUpRef = string;
 
 /**
  * One pinned file of a snapshot. The revision identifier is immutable, so a later commit cannot change what a page shows.
@@ -5197,6 +5209,7 @@ export type SignUpInputWritable = {
      * The token of the Cloudflare Turnstile widget. It is required when the setup state names a Turnstile site key, and the server ignores it when the installation has no Turnstile check.
      */
     turnstileToken?: string;
+    ref?: SignUpRef;
     /**
      * The server ignores it. The person accepts the legal documents at the verification link. It stays for clients of an earlier version.
      *

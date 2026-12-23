@@ -267,11 +267,21 @@ export type SignUpInput = {
   readonly turnstileToken: string | null;
   /** The client address that this server resolved for the request. */
   readonly clientAddress: string;
+  /** The channel tag of the link that brought the person, or `null`. */
+  readonly ref: string | null;
 };
 
-/** The address of the page that opens a verification link. */
-export function verificationLink(origin: string, token: string): string {
-  return `${origin}/verify#${token}`;
+/**
+ * The address of the page that opens a verification link. The page cannot
+ * read the token, so the address repeats the channel tag for a person who
+ * asks for a new link. The new account counts for the tag of the token.
+ */
+export function verificationLink(
+  origin: string,
+  token: string,
+  ref: string | null,
+): string {
+  return `${origin}/verify${ref === null ? '' : `?ref=${ref}`}#${token}`;
 }
 
 /**
@@ -341,13 +351,13 @@ export async function signUpOpen(
   const expiresAt = new Date(
     dependencies.clock().getTime() + dependencies.pendingHours * 3_600_000,
   );
-  const token = dependencies.tokens.issue(authUserId, expiresAt);
+  const token = dependencies.tokens.issue(authUserId, expiresAt, input.ref);
   return ok(
     verificationMessage({
       supportUrl: dependencies.mail.supportUrl ?? null,
       to: email,
       origin: dependencies.origin,
-      link: verificationLink(dependencies.origin, token),
+      link: verificationLink(dependencies.origin, token, input.ref),
       lifetimeHours: dependencies.pendingHours,
     }),
   );
@@ -408,6 +418,8 @@ export type Verified = {
    * its session starts with the password of this use.
    */
   readonly created: boolean;
+  /** The channel tag of the sign-up, or `null` for none. */
+  readonly ref: string | null;
 };
 
 /** What a valid link names before the person uses it. */
@@ -461,7 +473,7 @@ export async function verifyOpen(
 ): Promise<Result<Verified>> {
   const claim = dependencies.tokens.read(token, dependencies.clock());
   if (claim === null) return fail('verification_invalid');
-  const authUserId = claim.authUserId;
+  const { authUserId, ref } = claim;
   const { users } = dependencies;
   const found = await users.byId(authUserId);
   if (found === null) return fail('verification_invalid');
@@ -471,7 +483,7 @@ export async function verifyOpen(
     emailVerified: boolean,
   ): Promise<Result<Verified>> => {
     if (!emailVerified) await users.markVerified(authUserId);
-    return ok({ authUserId, accountId, email, created: false });
+    return ok({ authUserId, accountId, email, created: false, ref });
   };
   const linked = await dependencies.identity.accountOf(authUserId);
   if (linked !== null)
@@ -519,6 +531,7 @@ export async function verifyOpen(
       accountId: made.value,
       email: user.email,
       created: true,
+      ref,
     });
   });
 }

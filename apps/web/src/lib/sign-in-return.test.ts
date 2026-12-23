@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { queryValue } from './address-query.ts';
 import {
   returnAddress,
   returnOf,
@@ -89,4 +90,19 @@ await test('the sign-in address carries the return and reads it back', () => {
   assert.equal(returnOf('?next=%2F%2Fevil.example'), '/');
   assert.equal(returnOf('?next=https%3A%2F%2Fevil.example'), '/');
   assert.equal(returnOf(''), '/');
+});
+
+await test('the sign-in address keeps the channel tag of the page that sent the person', () => {
+  for (const [path, ref] of [
+    ['/?ref=hn', 'hn'],
+    ['/?utm_source=chatgpt.com', 'chatgpt-com'],
+    ['/w/1?ref=hn#heading', 'hn'],
+    ['/?ref=person%40example.com', null],
+    ['/w/1#a?ref=hn', null],
+    ['/w/1', null],
+  ] as const) {
+    const search = signInAddress(path).slice(signInRoute.length);
+    assert.equal(queryValue(search, 'ref'), ref, path);
+    assert.equal(returnOf(search), path);
+  }
 });

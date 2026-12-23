@@ -1144,6 +1144,8 @@ components:
       $ref: './components/schemas/SignUpChallenge.yaml'
     SignUpProof:
       $ref: './components/schemas/SignUpProof.yaml'
+    SignUpRef:
+      $ref: './components/schemas/SignUpRef.yaml'
     LegalDocument:
       $ref: './components/schemas/LegalDocument.yaml'
     LegalDocuments:

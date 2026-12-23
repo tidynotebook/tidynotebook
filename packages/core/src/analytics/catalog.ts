@@ -13,7 +13,7 @@ import {
   type PropertiesOf,
 } from './model.ts';
 
-export const analyticsCatalogVersion = 2;
+export const analyticsCatalogVersion = 3;
 
 const paidPlans = { kind: 'enum', values: ['standard', 'pro'] } as const;
 const intervals = { kind: 'enum', values: ['month', 'year'] } as const;
@@ -55,15 +55,25 @@ export const analyticsToolNames = [
 ] as const;
 
 export const analyticsCatalog = {
+  'site.visited': {
+    feature: 'account',
+    priority: 'p0',
+    source: 'site',
+    owner: 'site',
+    description:
+      'A browser arrived on the public site from a link with a tag. The event names no person, so it counts visits and not people.',
+    properties: { ref: { kind: 'tag' } },
+  },
   'account.signed_up': {
     feature: 'account',
     priority: 'p0',
     source: 'server',
     owner: 'core',
     description:
-      'A new account was made: an open sign-up proved its address, an invited person registered, or a person signed up with Google.',
+      'A new account was made: an open sign-up proved its address, an invited person registered, or a person signed up with Google. `ref` is the tag of the link that brought the person.',
     properties: {
       method: { kind: 'enum', values: ['open', 'invitation', 'google'] },
+      ref: { kind: 'tag' },
     },
   },
   'trial.started': {

@@ -4703,6 +4703,13 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The stored appearance choice of the account."
     },
+    "SignUpRef": {
+      "type": "string",
+      "description": "The channel tag of the link that brought the person, such as hn. It is a label of the link and never of the person. Product analytics counts new accounts by it.",
+      "minLength": 1,
+      "maxLength": 32,
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
     "StartView": {
       "type": "string",
       "description": "The page that opens when the app opens. The value tasks opens Today, daily-note opens the daily note of today, and notes opens All notes.",
@@ -27677,6 +27684,16 @@ export const operations: readonly OperationEntry[] = [
                 "description": "The nonce that the page gave Google for this token."
               }
             }
+          },
+          "additionalData": {
+            "type": "object",
+            "description": "What the server keeps until the provider sends the browser back.",
+            "additionalProperties": false,
+            "properties": {
+              "ref": {
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SignUpRef"
+              }
+            }
           }
         }
       },
@@ -28042,6 +28059,9 @@ export const operations: readonly OperationEntry[] = [
             "minLength": 1,
             "maxLength": 2048,
             "description": "The token of the Cloudflare Turnstile widget. It is required when the setup state names a Turnstile site key, and the server ignores it when the installation has no Turnstile check."
+          },
+          "ref": {
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SignUpRef"
           },
           "consent": {
             "allOf": [

@@ -10,9 +10,12 @@ import {
   Card,
 } from '@tidynotebook/ui';
 import type { ReactNode } from 'react';
+import { useLocation } from 'react-router';
 import type { LegalDocuments } from '@tidynotebook/api-client';
 
 import { productName } from '@tidynotebook/core';
+import { signInRoute } from '../../lib/sign-in-return.ts';
+import { signUpRefOf, withSignUpRef } from '../../lib/sign-up-ref.ts';
 import { useLegalDocuments } from './use-legal-documents.ts';
 /**
  * The frame of a screen before a session: the wordmark over one raised panel
@@ -36,6 +39,7 @@ export function AuthFrame({
   readonly showSignInLink?: boolean;
 }): ReactNode {
   const documents = useLegalDocuments(suppliedDocuments);
+  const signUpRef = signUpRefOf(useLocation().search);
   const columns = installationFooterColumns(
     documents === null
       ? []
@@ -43,7 +47,7 @@ export function AuthFrame({
           { label: 'Terms', href: documents.terms.url },
           { label: 'Privacy', href: documents.privacy.url },
         ],
-    { signIn: showSignInLink ? '/login' : null },
+    { signIn: showSignInLink ? withSignUpRef(signInRoute, signUpRef) : null },
   );
   return (
     <Viewport

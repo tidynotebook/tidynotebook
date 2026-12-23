@@ -3,6 +3,7 @@ import { signInWithProvider } from '@tidynotebook/api-client';
 import { Button, Notice, Stack } from '@tidynotebook/ui';
 import { problemMessage } from '../../app/problem-message.ts';
 import { signInRoute } from '../../lib/sign-in-return.ts';
+import { withSignUpRef } from '../../lib/sign-up-ref.ts';
 // The mark is a file of the build and not JSX, because its colours belong to
 // Google and stay out of the theme registry. The address is of this origin,
 // so no request goes to Google before the person selects the button.
@@ -23,9 +24,12 @@ import googleMark from './google-mark.svg';
  */
 export function GoogleSignIn({
   callbackURL,
+  signUpRef,
 }: {
   /** The path of this origin that a successful sign-in opens. */
   readonly callbackURL: string;
+  /** The channel tag of the page, or `null` for none. */
+  readonly signUpRef: string | null;
 }): ReactNode {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -38,7 +42,8 @@ export function GoogleSignIn({
       body: {
         provider: 'google',
         callbackURL,
-        errorCallbackURL: signInRoute,
+        errorCallbackURL: withSignUpRef(signInRoute, signUpRef),
+        ...(signUpRef === null ? {} : { additionalData: { ref: signUpRef } }),
       },
     });
     const address = result.data?.url;

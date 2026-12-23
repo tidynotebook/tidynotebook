@@ -43,7 +43,7 @@ await test('no property accepts free text', () => {
     for (const [key, spec] of Object.entries(analyticsSpec(name).properties)) {
       assert.match(key, /^[a-z_]+$/, `${name}.${key}`);
       assert.ok(
-        ['enum', 'boolean', 'integer'].includes(spec.kind),
+        ['enum', 'boolean', 'integer', 'tag'].includes(spec.kind),
         `${name}.${key}`,
       );
       if (spec.kind === 'enum') {
@@ -56,6 +56,15 @@ await test('no property accepts free text', () => {
         assert.ok(spec.max >= spec.min, `${name}.${key}`);
       }
     }
+});
+
+await test('only the tag of a link has values that the catalog does not list', () => {
+  const tags = analyticsEventNames.flatMap((name) =>
+    Object.entries(analyticsSpec(name).properties)
+      .filter(([, spec]) => spec.kind === 'tag')
+      .map(([key]) => `${name}.${key}`),
+  );
+  assert.deepEqual(tags, ['site.visited.ref', 'account.signed_up.ref']);
 });
 
 await test('the billing facts are p0, so no priority setting drops them', () => {

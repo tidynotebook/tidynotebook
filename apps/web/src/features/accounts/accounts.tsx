@@ -56,6 +56,7 @@ import { consentTo } from '../../lib/legal.ts';
 import { lockedSentences, signedInSentence } from '../../lib/locked.ts';
 import { portalHome } from '../../lib/portal.ts';
 import { returnOf } from '../../lib/sign-in-return.ts';
+import { signUpRefOf, withSignUpRef } from '../../lib/sign-up-ref.ts';
 import { readSetupStatus } from '../../lib/sign-in-start.ts';
 import { providerFailureOf } from '../../lib/provider-sign-in.ts';
 import { GoogleAccountSignIn } from './google-account-sign-in.tsx';
@@ -434,6 +435,42 @@ function PlainLoginTitle({ screen }: { readonly screen: string }): ReactNode {
   return null;
 }
 
+/** The other ways in, under the card of the sign-in screen. */
+function SignInFooter({
+  passwordReset,
+  openRegistration,
+  oauth,
+}: {
+  readonly passwordReset: boolean;
+  readonly openRegistration: boolean;
+  /** Whether the screen signs in for a connected app. */
+  readonly oauth: boolean;
+}): ReactNode {
+  const signUpRef = signUpRefOf(useLocation().search);
+  const linkClass = `inline-flex items-center coarse:h-touch-target text-secondary text-accent underline ${focusOutline}`;
+  return (
+    <Inline gap={4} wrap justify="center">
+      {passwordReset ? (
+        <>
+          <Link className={linkClass} to={forgotPasswordRoute}>
+            Forgot password
+          </Link>
+          {oauth ? (
+            <Inset as="p" className="text-secondary text-muted">
+              {oauthResetSentence}
+            </Inset>
+          ) : null}
+        </>
+      ) : null}
+      {openRegistration ? (
+        <Link className={linkClass} to={withSignUpRef(signUpRoute, signUpRef)}>
+          Create an account
+        </Link>
+      ) : null}
+    </Inline>
+  );
+}
+
 /**
  * First-run setup and email and password sign in.
  *
@@ -588,7 +625,6 @@ export function LoginPage({
 
   const title = setup ? 'Create your account' : 'Sign in';
   const documents = status.kind === 'ready' ? status.legalDocuments : null;
-  const footerLinkClass = `inline-flex items-center coarse:h-touch-target text-secondary text-accent underline ${focusOutline}`;
   return (
     <AuthFrame
       showSignInLink={false}
@@ -607,25 +643,11 @@ export function LoginPage({
         status.kind === 'ready' &&
         !setup &&
         (status.passwordReset || status.openRegistration) ? (
-          <Inline gap={4} wrap justify="center">
-            {status.passwordReset ? (
-              <>
-                <Link className={footerLinkClass} to={forgotPasswordRoute}>
-                  Forgot password
-                </Link>
-                {oauthQuery === undefined ? null : (
-                  <Inset as="p" className="text-secondary text-muted">
-                    {oauthResetSentence}
-                  </Inset>
-                )}
-              </>
-            ) : null}
-            {status.openRegistration ? (
-              <Link className={footerLinkClass} to={signUpRoute}>
-                Create an account
-              </Link>
-            ) : null}
-          </Inline>
+          <SignInFooter
+            passwordReset={status.passwordReset}
+            openRegistration={status.openRegistration}
+            oauth={oauthQuery !== undefined}
+          />
         ) : null
       }
     >
@@ -752,6 +774,7 @@ export function LoginPage({
             <GoogleAccountSignIn
               clientId={status.googleAccountButton}
               callbackURL={back}
+              signUpRef={signUpRefOf(location.search)}
             />
           ) : null}
         </>

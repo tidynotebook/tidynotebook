@@ -23,7 +23,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/auth/better-auth.ts",
       "match": "File",
-      "size": 988
+      "size": 978
     },
     {
       "rule": "max-lines-per-function",
@@ -409,13 +409,13 @@
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 42
+      "size": 39
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 310
+      "size": 296
     },
     {
       "rule": "complexity",
@@ -510,12 +510,6 @@
       "rule": "exhaustive-deps",
       "file": "apps/web/src/features/accounts/settings-action.tsx",
       "match": "React Hook useLayoutEffect has a missing dependency: 'title'"
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/accounts/sign-up.tsx",
-      "match": "function `SignUpForm`",
-      "size": 155
     },
     {
       "rule": "max-lines-per-function",
@@ -919,7 +913,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 931
+      "size": 884
     },
     {
       "rule": "complexity",
@@ -1422,7 +1416,7 @@
       "rule": "max-lines-per-function",
       "file": "tools/sdk-codegen/src/auth-contract.ts",
       "match": "function `authContractSchemas`",
-      "size": 280
+      "size": 249
     }
   ]
 }

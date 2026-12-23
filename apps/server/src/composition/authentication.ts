@@ -5,11 +5,10 @@ import { canonicalAddressUsers } from '@tidynotebook/storage-server';
 import type pg from 'pg';
 import { createAnalytics } from '../analytics/index.ts';
 import {
+  accountMadeReporter,
   assistantConnectedReporter,
   signInReporter,
 } from '../analytics/observer.ts';
-import { asksNotToTrack } from '../analytics/privacy.ts';
-import type { Analytics } from '../analytics/recorder.ts';
 import {
   accountNeedsConsent,
   createIdentityAdapter,
@@ -25,7 +24,6 @@ import { openConsentWatch } from '../auth/consent-watch.ts';
 import { createStrangerMail } from '../auth/mail-budgets.ts';
 import { providerSignIn } from '../auth/provider-sign-in.ts';
 import { sessionAllowedBy } from '../auth/registration.ts';
-import type { ServerConfig } from '../config.ts';
 import type { InstallationSettings } from '../installation-settings.ts';
 import { databaseAttemptCounter } from '../plugins/attempt-store.ts';
 import { unwrapDomain } from '../plugins/problem.ts';
@@ -76,6 +74,7 @@ export async function openAuthentication(
   opened.push(() => Promise.resolve(consentWatch.close()));
   const canonicalOwner = (email: string) =>
     canonicalOwnerOf(authPool, identity, email);
+  const reportAccountMade = accountMadeReporter(analytics, config.accounts);
   // Sign-up is enabled inside the protocol library, but its public route is
   // not mounted. The one registration path of `auth/registration.ts` calls
   // it. The session hook asks the account store before every new session, so
@@ -93,7 +92,9 @@ export async function openAuthentication(
       canonicalOwner,
       newAccount: config.accounts,
       serialize: (key, run) => coordination.runRegistrationSerialized(key, run),
-      onAccountMade: accountMadeReporter(analytics, config.accounts),
+      onAccountMade: (accountId, origin) => {
+        reportAccountMade(accountId, { method: 'google', ...origin });
+      },
     }),
     onSessionStarted: signInReporter(analytics, identity),
     onAssistantConnected: assistantConnectedReporter(analytics, identity),
@@ -163,22 +164,6 @@ async function canonicalOwnerOf(
     if ((await identity.accountOf(user.id)) !== null) return user.email;
   }
   return null;
-}
-
-/** Reports an account that a sign-in with Google made. */
-function accountMadeReporter(
-  analytics: Analytics,
-  accounts: ServerConfig['accounts'],
-) {
-  return (accountId: string, headers: Headers | undefined): void => {
-    const context = {
-      accountId,
-      doNotTrack: headers === undefined ? false : asksNotToTrack(headers),
-    };
-    analytics.capture(context, 'account.signed_up', { method: 'google' });
-    if ((accounts.trialSeconds ?? 0) > 0)
-      analytics.capture(context, 'trial.started', {});
-  };
 }
 
 /** Writes a record of the protocol library into the application log. */
