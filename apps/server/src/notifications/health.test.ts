@@ -10,9 +10,8 @@ const healthy = {
   missedSchedules: 0,
   failedAttempts: 0,
   deadLetters: 0,
-  goneDeliveries: 0,
   goneRecipients: 0,
-  finishedDeliveries: 0,
+  finishedRecipients: 0,
   acceptedWithoutReceipt: 0,
   unknownReceiptGaps: 0,
   monitoredReceipts: 0,
@@ -95,22 +94,21 @@ await test('the receipts fail the monitor only for many pushes of two or more pe
     );
 });
 
-await test('the answers that a channel is gone fail the monitor only for three people and half of the deliveries', () => {
-  for (const [people, gone, finished, expected] of [
-    [2, 4, 4, true],
-    [3, 3, 7, true],
-    [3, 3, 6, false],
-    [4, 4, 4, false],
+await test('the answers that a channel is gone fail the monitor only for three people and half of all people', () => {
+  for (const [gone, people, expected] of [
+    [2, 2, true],
+    [3, 7, true],
+    [3, 6, false],
+    [4, 4, false],
   ] as const)
     assert.equal(
       reminderDeliveryHealthy({
         ...healthy,
-        goneRecipients: people,
-        goneDeliveries: gone,
-        finishedDeliveries: finished,
+        goneRecipients: gone,
+        finishedRecipients: people,
       }),
       expected,
-      `${gone} of ${finished} deliveries, ${people} people`,
+      `${gone} of ${people} people`,
     );
 });
 

@@ -237,54 +237,79 @@ void test('a channel that does not exist any more has its own counts and is no f
     );
   };
 
-  /** The failures, the gone deliveries and people, and all deliveries. */
+  /** The failures, the people whose channel is gone, and all people. */
   const count = async () => {
     const health = await readHealth(database);
     await admin.query('delete from notification_deliveries');
     return [
       health?.failedAttempts,
       health?.deadLetters,
-      health?.goneDeliveries,
       health?.goneRecipients,
-      health?.finishedDeliveries,
+      health?.finishedRecipients,
     ];
   };
 
   for (const [result, status, expected] of [
-    ['gone', 404, [0, 0, 1, 1, 1]],
-    ['gone', 410, [0, 0, 1, 1, 1]],
-    ['gone', 403, [1, 1, 0, 0, 1]],
-    ['gone', null, [1, 1, 0, 0, 1]],
-    ['refused', 401, [1, 1, 0, 0, 1]],
-    ['refused', 403, [1, 1, 0, 0, 1]],
-    ['refused', 404, [1, 1, 0, 0, 1]],
+    ['gone', 404, [0, 0, 1, 1]],
+    ['gone', 410, [0, 0, 1, 1]],
+    ['gone', 403, [1, 1, 0, 1]],
+    ['gone', null, [1, 1, 0, 1]],
+    ['refused', 401, [1, 1, 0, 1]],
+    ['refused', 403, [1, 1, 0, 1]],
+    ['refused', 404, [1, 1, 0, 1]],
   ] as const) {
     await answer(one, result, status);
     assert.deepEqual(await count(), expected, `${result} ${status}`);
   }
 
   for (const person of [one, one, two]) await answer(person, 'gone', 410);
-  assert.deepEqual(await count(), [0, 0, 3, 2, 3], 'two people');
+  assert.deepEqual(await count(), [0, 0, 2, 2], 'two people');
 
-  for (const person of people) {
-    await answer(person, 'gone', 404);
+  for (const person of [one, two]) await answer(person, 'gone', 404);
+  for (const person of [one, three, three])
     await answer(person, 'accepted', 201);
-  }
-  await answer(three, 'accepted', 201);
-  assert.deepEqual(await count(), [0, 0, 3, 3, 7], 'three people');
+  assert.deepEqual(await count(), [0, 0, 2, 3], 'one person with no fault');
 
-  for (const person of people) await answer(person, 'gone', 404);
-  await answer(one, 'accepted', 201);
+  for (const person of [one, two]) await answer(person, 'gone', 404);
+  await answer(three, 'accepted', 201);
   await admin.query(
     "update notification_deliveries set state = 'cancelled' where state = 'accepted'",
   );
-  assert.deepEqual(await count(), [0, 0, 3, 3, 3], 'a cancelled delivery');
+  assert.deepEqual(await count(), [0, 0, 2, 2], 'a cancelled delivery');
+
+  for (const confirmed of [false, true]) {
+    await answer(one, 'accepted', 201);
+    // The spent reminder of the task is in 2030, so its schedule was cancelled.
+    await admin.query("update reminder_schedule set state = 'planned'");
+    await admin.query(
+      'update notification_deliveries set receipt_id = $1, receipt_retry_at = now()',
+      [randomUUID()],
+    );
+    const { rows } = await admin.query<{ token: string }>(
+      "select claim_deliveries(array['webpush'], true) as token",
+    );
+    const token = rows[0]?.token;
+    await admin.query('select start_receipt_resend($1)', [token]);
+    await admin.query(
+      "select record_delivery_result($1, 'gone', null, null, 410)",
+      [token],
+    );
+    if (confirmed)
+      await admin.query(
+        'update notification_deliveries set received_at = now()',
+      );
+    assert.deepEqual(
+      await count(),
+      [0, 0, confirmed ? 0 : 1, 1],
+      `a second send that finds no channel, receipt ${confirmed}`,
+    );
+  }
 
   await answer(one, 'gone', 404);
   await admin.query(
     "update notification_deliveries set finished_at = now() - interval '61 minutes'",
   );
-  assert.deepEqual(await count(), [0, 0, 0, 0, 0], 'more than an hour ago');
+  assert.deepEqual(await count(), [0, 0, 0, 0], 'more than an hour ago');
 
   await store.close();
 });

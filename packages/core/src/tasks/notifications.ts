@@ -60,12 +60,10 @@ export interface NotificationHealth {
   readonly missedSchedules: number;
   readonly failedAttempts: number;
   readonly deadLetters: number;
-  /** The deliveries of the last hour that a service refused with 404 or 410. */
-  readonly goneDeliveries: number;
-  /** The people that these deliveries belong to. */
+  /** The people with a delivery of the last hour that got the answer 404 or 410. */
   readonly goneRecipients: number;
-  /** All deliveries of the last hour that were not cancelled. */
-  readonly finishedDeliveries: number;
+  /** The people with a delivery of the last hour that was not cancelled. */
+  readonly finishedRecipients: number;
   readonly acceptedWithoutReceipt: number;
   readonly unknownReceiptGaps: number;
   readonly monitoredReceipts: number;

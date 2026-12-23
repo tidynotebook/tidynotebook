@@ -49,9 +49,13 @@ different channel, such as ntfy, Gotify or a webhook, says that it does not exis
 any more. The app turns that channel off.
 
 The check fails when at least 3 people have such an answer in the last hour, and
-these answers are at least half of all deliveries. Then the fault is probably not
-in the channels. A different refusal, such as 401 or 403 for a wrong VAPID key,
-fails the check for one delivery.
+they are at least half of all people with a delivery in that hour. Then the fault
+is probably not in the channels. The alarm ends at the latest one hour after the
+last such answers. A browser channel stays off until the person opens the app in
+that browser. A different channel stays off until the person saves it again.
+
+A different refusal, such as 401 or 403 for a wrong VAPID key, fails the check
+for one delivery.
 
 </details>
 
