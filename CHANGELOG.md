@@ -44,7 +44,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - A new note or a new daily note now takes your text at once while the app still checks for changes at its start. Before, mostly on a slow device, the first words could be lost, and each space could make one more empty note. ([PR 1182](https://github.com/tidynotebook/tidynotebook/pull/1182))
 - The first words of a new note now stay when the page ends directly after you type them, for example in a crash of the tab. Before, the next open could show the note without these words and remove them. ([PR 1184](https://github.com/tidynotebook/tidynotebook/pull/1184))
 - A tab whose connection closes while it opens a note now goes back to live editing in a few seconds. Before, it could show **Reconnecting** until you loaded the page again. ([PR 1183](https://github.com/tidynotebook/tidynotebook/pull/1183))
-- An app tab now syncs while another tab of the same browser shows a page with no notes, such as the page that connects an AI app or an invitation. Before, the app tab could show **Still syncing** and keep its changes on the device until the other tab closed. When a tab goes to another site, the next tab now sends at once and not after up to 30 seconds.
+- An app tab now syncs while another tab of the same browser shows a page with no notes, such as the page that connects an AI app or an invitation. Before, the app tab could show **Still syncing** and keep its changes on the device until the other tab closed. When a tab goes to another site, a second tab that is already open now sends at once and not after up to 30 seconds.
 
 ### Operator changes
 
