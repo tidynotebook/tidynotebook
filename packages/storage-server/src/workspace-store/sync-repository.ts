@@ -782,7 +782,7 @@ async function writeChangeset(
       });
   }
 
-  await updateAcceptedIndexes(db, workspaceId, heads);
+  await updateAcceptedIndexes(db, client, workspaceId, heads);
 
   // A note save uses the same feed columns before and after the task migration.
   const acceptedHeads = [...heads.values()];

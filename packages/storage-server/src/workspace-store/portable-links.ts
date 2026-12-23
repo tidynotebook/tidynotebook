@@ -54,9 +54,17 @@ function storedRewrite(
   }
 }
 
+/**
+ * The most links of one insert. No limit applies to the links of a changeset,
+ * and one statement takes at most 65,535 parameters, so the links go as
+ * arrays, in parts.
+ */
+const linksPerInsert = 10_000;
+
 /** Replaces search and link rows for every accepted head in one write. */
 export async function updateAcceptedIndexes(
   db: NodePgDatabase,
+  client: pg.PoolClient,
   workspaceId: string,
   acceptedHeads: ReadonlyMap<string, StoredRevisionInput>,
 ): Promise<void> {
@@ -108,15 +116,25 @@ export async function updateAcceptedIndexes(
     })),
   );
   const links = linked.flatMap(({ tip, targets }) =>
-    [...targets].map((targetPath) => ({
-      workspaceId,
-      sourceFileId: tip.fileId,
-      sourceRevisionId: tip.id,
-      sourcePath: tip.path,
-      targetPath,
-    })),
+    [...targets].map((targetPath) => ({ tip, targetPath })),
   );
-  if (links.length > 0) await db.insert(noteLinks).values(links);
+  for (let from = 0; from < links.length; from += linksPerInsert) {
+    const part = links.slice(from, from + linksPerInsert);
+    await client.query(
+      `insert into note_links
+         (workspace_id, source_file_id, source_revision_id, source_path, target_path)
+       select $1, link.file_id, link.revision_id, link.source_path, link.target_path
+       from unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[])
+         as link(file_id, revision_id, source_path, target_path)`,
+      [
+        workspaceId,
+        part.map(({ tip }) => tip.fileId),
+        part.map(({ tip }) => tip.id),
+        part.map(({ tip }) => tip.path),
+        part.map(({ targetPath }) => targetPath),
+      ],
+    );
+  }
 }
 
 /** Adds note revisions that keep portable links live after a path move. */
