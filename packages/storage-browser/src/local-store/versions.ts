@@ -79,19 +79,18 @@ const frozenTextAttempts = 3;
 /**
  * The recovery draft of one version, with the text that the version froze.
  *
- * The editor states no vector when a key arrived while the version ran. The
- * text is the text of the frozen document, so its vector is known here.
- * Without it, the next open shows this text in place of the document and
- * loses the keys that followed.
+ * The editor states no vector when a key arrived while the version ran, and a
+ * new note has no editor yet. The text is the text of the document that the
+ * version writes, so its vector is known here. Without it, the next open shows
+ * this text in place of the document and loses the keys that followed.
  */
 function versionedDraft(
   draft: Draft,
-  source: CheckpointSource,
   text: string,
   row: DocumentRow | null,
 ): Draft {
   if (draft.deleted) return draft;
-  if (source === 'text' || draft.documentVector !== undefined || row === null)
+  if (draft.documentVector !== undefined || row === null)
     return { ...draft, text };
   return { ...draft, text, documentVector: documentStateVector(row.bytes) };
 }
@@ -468,7 +467,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           await tables.drafts.put({
             ...draftRow(
               ctx,
-              versionedDraft(draft, source, revisionText, folded.row),
+              versionedDraft(draft, revisionText, folded.row),
               lastCheckpointId,
             ),
             lastCheckpointId: revisionId,

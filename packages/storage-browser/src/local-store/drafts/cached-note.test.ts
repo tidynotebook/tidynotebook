@@ -9,7 +9,7 @@ import {
   replaceDocumentText,
   startDocument,
 } from '@tidynotebook/note-document';
-import type { Draft } from '@tidynotebook/sync';
+import { createNote, type Draft } from '@tidynotebook/sync';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { openLocalStore } from '../index.ts';
 
@@ -239,3 +239,93 @@ await test('work with no draft stays after a sign-out and an end of access', asy
   const idle = await openNote(t);
   assert.deepEqual(await idle.store.clearIdleAccounts(null), []);
 });
+
+/** A note that this device made and the server does not hold yet. */
+async function newNote(t: TestContext, text: string) {
+  const store = await openLocalStore('https://notes.example.test', {
+    indexedDB: new IDBFactory(),
+    IDBKeyRange,
+  });
+  t.after(() => store.close());
+  const draft: Draft = {
+    accountId: 'me',
+    workspaceId: 'area',
+    workingCopyId: 'copy',
+    fileId: 'note',
+    baseRevisionId: null,
+    text,
+    path: 'New note.md',
+    deleted: false,
+    sequence: 1,
+  };
+  await createNote(store, draft);
+  return {
+    store,
+    draft,
+    /** Writes the keys of an editor that has written no draft yet. */
+    type: async (to: string) => {
+      const held = await store.readNoteDocument(...note);
+      assert.ok(held);
+      const { work } = changed(held.bytes, to);
+      await store.appendNoteWork(...note, held.epoch, work, 'copy');
+    },
+    text: async () => (await store.readCachedNote(...note))?.text,
+  };
+}
+
+for (const [name, start] of [
+  ['an empty new note', ''],
+  ['a new note from a template', '# Plan\n'],
+] as const)
+  await test(`${name} opens with the keys that no draft holds`, async (t) => {
+    const { type, text } = await newNote(t, start);
+    assert.equal(await text(), start);
+    await type(`${start}First words`);
+    assert.equal(await text(), `${start}First words`);
+    await type(`${start}First`);
+    assert.equal(await text(), `${start}First`);
+  });
+
+await test('a newer draft of a new note wins when the document lacks its text', async (t) => {
+  const { store, draft, type, text } = await newNote(t, '');
+  await type('First');
+  await store.saveDraft({ ...draft, text: 'First words', sequence: 2 });
+  assert.equal(await text(), 'First words');
+});
+
+for (const [name, start, shown] of [
+  ['a template draft stays', '# Plan\n', '# Plan\n'],
+  ['an empty draft gives way', '', 'Other'],
+] as const)
+  await test(`${name} when another document replaces that of a new note`, async (t) => {
+    const { store, text } = await newNote(t, start);
+    const applied = await store.applyRemoteChanges(
+      'me',
+      'area',
+      [
+        {
+          file: {
+            fileId: 'note',
+            path: 'New note.md',
+            fileKind: 'note',
+            deleted: false,
+            revisionId: 'other',
+            digest: await contentDigest('Other'),
+            text: 'Other',
+            document: {
+              kind: 'document',
+              bytes: startDocument('Other'),
+              epoch: 2,
+            },
+          },
+          purgedFileId: null,
+        },
+      ],
+      '1',
+      await store.readCursor('me', 'area'),
+    );
+    assert.ok(applied);
+    const held = await store.readNoteDocument(...note);
+    assert.equal(held && readDocumentText(held.bytes), 'Other');
+    assert.equal(await text(), shown);
+  });
