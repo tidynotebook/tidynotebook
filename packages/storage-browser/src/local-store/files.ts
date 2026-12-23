@@ -32,6 +32,7 @@ import {
   draftLeads,
   pathOfDraft,
   pathOfFile,
+  savedPath,
   type LocalStoreContext,
 } from './shared.ts';
 
@@ -90,16 +91,6 @@ async function movedPaths(
         drafts.set(draft.fileId, await pathOfDraft(ctx, file, draft));
     }
   return { files, drafts };
-}
-
-/** The path that an open editor takes from the store. */
-async function savedPath(
-  ctx: LocalStoreContext,
-  file: FileRow | null,
-  leading: DraftRow | null,
-): Promise<string | null> {
-  if (leading !== null) return pathOfDraft(ctx, file, leading);
-  return file === null ? null : pathOfFile(ctx, file);
 }
 
 export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {

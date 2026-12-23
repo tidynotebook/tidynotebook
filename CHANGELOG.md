@@ -46,6 +46,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - In rare cases, the last words before a page end could still be lost: in a new note that an older version of the app made, and after a retry of a refused save that stopped early. These words now stay. ([PR 1185](https://github.com/tidynotebook/tidynotebook/pull/1185))
 - A note that you rename on one device now keeps its new name when another device sends two or more saves that it made before it got the new name, for example offline. Before, the second save brought the old name back. When another note had taken the old name, that save went to **Needs attention**.
 - A tab whose connection closes while it opens a note now goes back to live editing in a few seconds. Before, it could show **Reconnecting** until you loaded the page again. ([PR 1183](https://github.com/tidynotebook/tidynotebook/pull/1183))
+- A note that you move or rename in the sidebar directly after you type now stays there. Before, the automatic save of the text could put the note back in its old folder or give it its old name.
 
 ### Operator changes
 

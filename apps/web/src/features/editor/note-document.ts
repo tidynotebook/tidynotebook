@@ -27,7 +27,7 @@ export type NoteDocumentPorts = {
   readonly source: () => NoteSource & { readonly readOnly: boolean };
   readonly screen: ScreenNote<SessionDocument>;
   readonly text: () => string;
-  readonly path: { readonly current: string };
+  readonly path: { readonly current: string; readonly known: string };
   /** Asks for a draft write now, outside a version. */
   readonly draftOwed: () => void;
   /** Runs `run` on the next frame and answers how to cancel it. */
@@ -90,6 +90,7 @@ export function createNoteDocument({
         baseRevisionId: note.base,
         text: text(),
         path: path.current,
+        knownPath: path.known,
         deleted,
         sequence: note.sequence.current,
       };

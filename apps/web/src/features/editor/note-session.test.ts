@@ -83,6 +83,7 @@ function openNote({
 } = {}) {
   const log: string[] = [];
   const versions: Draft[] = [];
+  const drafts: Draft[] = [];
   const clock = createClock();
   const held: {
     snapshot: FileSaveSnapshot;
@@ -115,6 +116,7 @@ function openNote({
     }),
     saveDraft: async (draft) => {
       log.push(`draft ${draft.text}`);
+      drafts.push(draft);
       held.snapshot = { ...held.snapshot, path: draft.path };
     },
     checkpoint: async (draft) => {
@@ -199,6 +201,7 @@ function openNote({
     latest,
     log,
     versions,
+    drafts,
     held,
     page,
     clock,
@@ -311,7 +314,7 @@ await test('a change during a version gets one more version', async () => {
 });
 
 await test('the note keeps its path until the person keeps a free name', async () => {
-  const { session, held, tell, clock, versions } = openNote();
+  const { session, held, tell, clock, versions, drafts } = openNote();
   const { name } = session;
   session.reads.mount();
   name.type('Taken');
@@ -333,6 +336,8 @@ await test('the note keeps its path until the person keeps a free name', async (
   assert.equal(name.path.current, 'Moved/Next.md');
   await clock.pass(2620);
   assert.equal(versions[0]?.path, 'Moved/Next.md');
+  assert.equal(drafts[0]?.path, 'Moved/Next.md');
+  assert.equal(drafts[0].knownPath, 'Moved/Plan.md');
 });
 
 await test('a note in Trash gets no version, and a refused move lifts that', async () => {

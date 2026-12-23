@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createNoteNameState } from './note-name-state.ts';
+
+/** The draft that an editor writes now. */
+const draftOf = ({ path }: ReturnType<typeof createNoteNameState>) => ({
+  path: path.current,
+  knownPath: path.known,
+});
+
+await test('a move that the store gives is no name of the editor', () => {
+  const name = createNoteNameState('Plan.md');
+  assert.equal(name.adopt('Deep/Plan.md'), true);
+  assert.deepEqual(draftOf(name), {
+    path: 'Deep/Plan.md',
+    knownPath: 'Deep/Plan.md',
+  });
+});
+
+await test('a new name waits until the store took it', () => {
+  const name = createNoteNameState('Plan.md');
+  name.rename('Heading.md');
+  assert.equal(name.path.known, 'Plan.md');
+  assert.equal(name.adopt('Plan.md'), false);
+  name.stored(draftOf(name));
+  assert.equal(name.path.known, 'Heading.md');
+  assert.equal(name.adopt('Deep/Heading.md'), true);
+});
+
+await test('a name that moved while a draft wrote stays', () => {
+  const name = createNoteNameState('Plan.md');
+  name.rename('First.md');
+  const written = draftOf(name);
+  name.rename('Second.md');
+  name.stored(written);
+  assert.equal(name.path.known, 'First.md');
+  assert.equal(name.adopt('First.md'), false);
+  assert.equal(name.path.current, 'Second.md');
+});
+
+await test('a move that arrives while a draft writes stays', () => {
+  const name = createNoteNameState('Plan.md');
+  const written = draftOf(name);
+  name.adopt('Deep/Plan.md');
+  name.stored(written);
+  assert.equal(name.path.known, 'Deep/Plan.md');
+  assert.equal(name.adopt('Later/Plan.md'), true);
+});

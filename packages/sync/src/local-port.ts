@@ -66,6 +66,13 @@ export type Draft = {
   readonly baseRevisionId: string | null;
   readonly text: string;
   readonly path: string;
+  /**
+   * The path that the editor last knew from the store. A move can reach the
+   * store before the editor, so `path` states only a name that differs from
+   * this one, and the store keeps the rest of its own path. A writer that means
+   * its whole path leaves this out.
+   */
+  readonly knownPath?: string | undefined;
   readonly deleted: boolean;
   readonly sequence: number;
   /**

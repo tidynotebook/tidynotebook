@@ -8,13 +8,11 @@
  * save snapshot. While the store is the older statement of the name, the editor
  * does not adopt it and the typed words survive.
  */
+import type { Draft } from '@tidynotebook/sync';
 import { createFactStore, sameMembers } from '../../lib/fact-store.ts';
 import type { FactStore } from '../../lib/fact-store.ts';
 import { baseNameOf, displayNoteName, folderOf } from '../../lib/note-name.ts';
-import {
-  commitNoteName,
-  nameStillPending,
-} from '../../lib/note-name-commit.ts';
+import { commitNoteName } from '../../lib/note-name-commit.ts';
 
 /** A note that can hold a name already. */
 export type NamedNote = { readonly fileId: string; readonly path: string };
@@ -28,7 +26,11 @@ export type NoteNameView = {
 
 export type NoteNameState = {
   readonly view: FactStore<NoteNameView>;
-  readonly path: { readonly current: string };
+  /**
+   * The path of the note here, and the path that the store last gave or took.
+   * They differ while a name that the editor chose waits for its write.
+   */
+  readonly path: { readonly current: string; readonly known: string };
   /** Whether the field holds words that are not the name of the note yet. */
   readonly typing: () => boolean;
   /** Changes the words in the field and nothing else. */
@@ -45,21 +47,21 @@ export type NoteNameState = {
   /** Takes a path that this editor chose, which the store lacks. */
   readonly rename: (path: string) => void;
   readonly refuse: (problem: string) => void;
-  /** States the path that a write of this editor put in the store. */
-  readonly stored: (path: string) => void;
+  /** States that the store took a draft of this editor. */
+  readonly stored: (draft: Pick<Draft, 'path' | 'knownPath'>) => void;
 };
 
 const shownName = (path: string): string => displayNoteName(baseNameOf(path));
 
 /** Holds the name of the note that opened with `initialPath`. */
 export function createNoteNameState(initialPath: string): NoteNameState {
-  const path = { current: initialPath };
+  const path = { current: initialPath, known: initialPath };
   const view = createFactStore<NoteNameView>(
     { name: shownName(initialPath), problem: '' },
     sameMembers,
   );
   let typing = false;
-  let pending = false;
+  const pending = (): boolean => path.current !== path.known;
   return {
     view,
     path,
@@ -90,27 +92,27 @@ export function createNoteNameState(initialPath: string): NoteNameState {
       view.set({ name: outcome.name, problem: '' });
       if (outcome.kind === 'unchanged') return 'kept';
       path.current = outcome.path;
-      pending = true;
       return 'renamed';
     },
     adopt: (next) => {
-      if (next === null || next === path.current || typing || pending)
+      if (next === null || next === path.current || typing || pending())
         return false;
       path.current = next;
+      path.known = next;
       view.set({ name: shownName(next), problem: '' });
       return true;
     },
     rename: (next) => {
       path.current = next;
-      pending = true;
       view.set({ ...view.get(), name: shownName(next) });
     },
     refuse: (problem) => view.set({ ...view.get(), problem }),
-    stored: (saved) => {
-      // A newer name, such as the name of a heading that a version gave while
-      // the write ran, stays pending, so a later read of the store cannot put
+    stored: (draft) => {
+      // A draft with no new name says nothing about the path of the store. A
+      // newer name, such as the name of a heading that a version gave while
+      // the write ran, still waits, so a later read of the store cannot put
       // the older path back.
-      pending = nameStillPending(saved, path);
+      if (draft.path !== draft.knownPath) path.known = draft.path;
     },
   };
 }
