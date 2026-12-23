@@ -31,6 +31,7 @@ async function openTab(
   t: TestContext,
   queued: readonly string[],
   holdsLease = false,
+  opened: string | null = null,
 ) {
   const listeners = new Set<(message: unknown) => void>();
   let owner: string | null = null;
@@ -90,6 +91,7 @@ async function openTab(
   };
   assert.ok(isStore(fake));
   const store = fake;
+  notices.open(opened);
   const session = createSyncSession('tab-a');
   const recheck = (): void => {};
   function Tab(): ReactNode {
@@ -133,11 +135,11 @@ async function openTab(
   };
 }
 
-await test('a tab with no shell serves the workspace that another tab has open', async (t) => {
-  const tab = await openTab(t, []);
-  assert.deepEqual(tab.engines(), []);
+await test('a tab with no shell and queued work serves the workspace of another tab', async (t) => {
+  const tab = await openTab(t, [other]);
+  assert.deepEqual(tab.engines(), [other]);
   await tab.otherTabOpens(notes);
-  assert.deepEqual(tab.engines(), [notes]);
+  assert.deepEqual(tab.engines(), [notes, other]);
 });
 
 await test('a tab with no shell sends the queue of every workspace', async (t) => {
@@ -174,11 +176,15 @@ await test('a save of another account or workspace wakes no engine', async (t) =
   assert.equal(tab.asks(), before);
 });
 
-await test('an engine whose session ended gives the lease back', async (t) => {
-  t.mock.method(globalThis, 'fetch', async () =>
-    Response.json({ code: 'unauthenticated', status: 401 }, { status: 401 }),
-  );
-  const tab = await openTab(t, [notes], true);
-  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-  assert.equal(tab.suspends(), 1);
-});
+for (const [page, opened, suspends] of [
+  ['no shell', null, 1],
+  ['a shell', other, 0],
+] as const)
+  await test(`an ended session suspends a tab with ${page}: ${suspends}`, async (t) => {
+    t.mock.method(globalThis, 'fetch', async () =>
+      Response.json({ code: 'unauthenticated', status: 401 }, { status: 401 }),
+    );
+    const tab = await openTab(t, [notes], true, opened);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    assert.equal(tab.suspends(), suspends);
+  });

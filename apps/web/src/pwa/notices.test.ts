@@ -256,6 +256,7 @@ await test('a change of the account reaches every tab of the account', async () 
   // A tab without an accepted subscription also hears the account change.
   const world = new World();
   const a = world.tab('tab-a');
+  a.open(w1);
   await world.advance(0);
   const b = world.tab('tab-b');
   await world.advance(0);
@@ -297,6 +298,7 @@ await test('a consent that one tab reads reaches every other tab', async () => {
 await test('a tab that leaves or goes silent leaves the set', async () => {
   const world = new World();
   const a = world.tab('tab-a');
+  a.open(w1);
   await world.advance(0);
   const b = world.tab('tab-b');
   b.open(w2);
@@ -322,6 +324,7 @@ await test('a tab that leaves or goes silent leaves the set', async () => {
 await test('a second tab keeps its own stream and takes the lease when the first stops', async () => {
   const world = new World();
   const a = world.tab('tab-a');
+  a.open(w1);
   await world.advance(0);
   const b = world.tab('tab-b');
   b.open(w2);
@@ -383,6 +386,7 @@ await test('a message of the channel is read only in its shape', () => {
 await test('a follower asks the lease tab for a pass of its workspace', async () => {
   const world = new World();
   const a = world.tab('tab-a');
+  a.open(w1);
   await world.advance(0);
   const b = world.tab('tab-b');
   await world.advance(0);
@@ -405,8 +409,10 @@ await test('a follower asks the lease tab for a pass of its workspace', async ()
 await test('a tab whose session serves no longer gives the lease back', async () => {
   const world = new World();
   const a = world.tab('tab-a');
+  a.open(w1);
   await world.advance(0);
   const b = world.tab('tab-b');
+  b.open(w1);
   await world.advance(0);
   assert.equal(await a.gate.hold(), true);
   // The session of tab A now serves another account, so it cannot send, and
@@ -428,65 +434,57 @@ await test('a tab whose session serves no longer gives the lease back', async ()
   await a.stop();
 });
 
-/** What the server sends to the stream of account A when its session is gone. */
-const sessionEnds = [
-  { kind: 'stop', reason: 'session_ended' },
-  { kind: 'ready', accountId: otherAccount, liveNotes: false },
-] as const;
+await test('a page with no shell and no queued work leaves the lease free', async () => {
+  const world = new World();
+  const page = world.tab('tab-page');
+  await world.advance(leaseTtlMs);
+  assert.equal(world.owner, null);
+  const app = world.tab('tab-app', otherAccount);
+  app.open(w2);
+  await settle();
+  assert.equal(await app.gate.hold(), true);
+  await page.stop();
+  await app.stop();
+});
 
-for (const message of sessionEnds)
-  await test(`a page with no shell gives the lease back after ${message.kind}`, async () => {
-    const world = new World();
-    const page = world.tab('tab-page');
-    await settle();
-    world.accept('tab-page');
-    assert.equal(await page.gate.hold(), true);
-    const app = world.tab('tab-app', otherAccount);
-    app.open(w2);
-    await settle();
-    assert.equal(await app.gate.hold(), false);
+await test('a page with no shell takes the lease only while it has work', async () => {
+  const world = new World();
+  const page = world.tab('tab-page');
+  page.queued([w1]);
+  await settle();
+  assert.equal(await page.gate.hold(), true);
+  const app = world.tab('tab-app');
+  app.open(w2);
+  await settle();
+  assert.deepEqual(page.served(), [w2]);
+  // It keeps the lease while another tab needs its engine.
+  page.queued([]);
+  await world.advance(leaseTtlMs);
+  assert.equal(await page.gate.hold(), true);
+  await app.stop();
+  await world.advance(leaseTtlMs);
+  assert.equal(world.owner, null);
+  await page.stop();
+});
 
-    world.streams.get('tab-page')?.handlers.onMessage(message);
-    await settle();
-    assert.equal(await page.gate.hold(), false);
-    await world.advance(leaseTtlMs / 3);
-    assert.equal(await app.gate.hold(), true);
-    // The page asks again later, and the tab of the other account keeps it.
-    await world.advance(suspendMs);
-    assert.equal(world.streams.has('tab-page'), true, 'a new stream');
-    assert.equal(await page.gate.hold(), false);
-    assert.equal(await app.gate.hold(), true);
-    await page.stop();
-    await app.stop();
-  });
-
-await test('a page that opens a shell asks for the lease again at once', async () => {
+await test('a suspended page waits, and a shell asks for the lease at once', async () => {
   const world = new World();
   const tab = world.tab('tab-a');
+  tab.queued([w1]);
   await settle();
-  world.accept('tab-a');
-  world.streams.get('tab-a')?.handlers.onMessage(sessionEnds[0]);
+  const before = world.timers.filter((entry) => entry.live).length;
+  void tab.suspend();
+  await tab.suspend();
+  // The renewal timer went, and the two calls left one timer for the return.
+  assert.equal(world.timers.filter((entry) => entry.live).length, before);
+  tab.queued([w1, w2]);
   await settle();
   assert.equal(await tab.gate.hold(), false);
   tab.open(w1);
   await settle();
   assert.equal(await tab.gate.hold(), true);
-  world.accept('tab-a');
+  assert.equal(world.streams.has('tab-a'), true);
   await tab.stop();
-});
-
-await test('the engine of an open workspace decides about an ended session', async () => {
-  const world = new World();
-  const tab = world.tab('tab-a');
-  tab.open(w1);
-  let passes = 0;
-  tab.register(w1, () => (passes += 1));
-  await settle();
-  world.accept('tab-a');
-  passes = 0;
-  world.streams.get('tab-a')?.handlers.onMessage(sessionEnds[0]);
-  await settle();
-  assert.ok(passes > 0);
-  assert.equal(await tab.gate.hold(), true);
-  await tab.stop();
+  await world.advance(suspendMs);
+  assert.equal(world.owner, null);
 });

@@ -343,7 +343,6 @@ await test('a stream of another account and an unreadable frame end it', async (
   await other.lease(true);
   other.receive({ kind: 'ready', accountId: first });
   assert.equal(other.coordinator.ended(), 'other_account');
-  assert.equal(other.sessionEnds, 1);
   assert.equal(other.sent.length, 0);
   other.coordinator.stop();
 

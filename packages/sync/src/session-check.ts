@@ -54,7 +54,33 @@ export function sessionCheckOf(
 }
 
 /** The notice of a session that does not serve the engine. */
-export function sessionNotice(state: Exclude<SessionState, 'ok'>): SyncNotice {
+function sessionNotice(state: Exclude<SessionState, 'ok'>): SyncNotice {
   if (!isPausedSession(state)) return { kind: 'access-lost' };
   return { kind: 'paused', reason: state === 'paused' ? 'session' : state };
+}
+
+/** Announces the session of one engine when its state changes. */
+export function createSessionNews(announce: (notice: SyncNotice) => void): {
+  readonly note: (state: SessionState) => void;
+  /** The tab gave its lease back, or lost it. */
+  readonly leaseLost: () => void;
+} {
+  let last: SessionState = 'ok';
+  let repeats = false;
+  return {
+    note: (state) => {
+      // The tab gives its lease back when it hears a pause, so an engine whose
+      // tab took the lease again says the pause again.
+      const again = repeats && isPausedSession(state);
+      repeats = false;
+      if (state === last && state !== 'consent' && !again) return;
+      last = state;
+      // A session that serves this engine again is news too. The person read
+      // that sync waits, and nothing else may announce for a while.
+      announce(state === 'ok' ? { kind: 'resumed' } : sessionNotice(state));
+    },
+    leaseLost: () => {
+      repeats = true;
+    },
+  };
 }

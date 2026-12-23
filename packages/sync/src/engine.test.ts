@@ -2733,6 +2733,50 @@ await test('an engine whose gate is closed sends and reads nothing', async () =>
   await running;
 });
 
+await test('a paused engine says it again after each new take of the lease', async () => {
+  const pauses: string[] = [];
+  let open = true;
+  let holds = 0;
+  const engine = createSyncEngine(new FakeStore(), accountId, workspaceId, {
+    ownerId: 'owner-paused',
+    operations: stubOperations({
+      verifySession: () =>
+        Promise.resolve({
+          ok: true as const,
+          value: { accountId: 'account-2' },
+        }),
+    }),
+    announce: (notice) => {
+      if (notice.kind === 'paused') pauses.push(notice.reason);
+    },
+    pollIntervalMs: 60_000,
+    leaseTtlMs: 120_000,
+    sleep: endlessSleep,
+    lease: {
+      hold: () => {
+        holds += 1;
+        return Promise.resolve(open);
+      },
+      release: () => Promise.resolve(),
+    },
+  });
+  const controller = new AbortController();
+  const running = engine.run(controller.signal);
+  await waitFor(() => pauses.length === 1);
+  // The tab gives the lease back, and takes it again later.
+  open = false;
+  const before = holds;
+  engine.requestSync();
+  await waitFor(() => holds > before);
+  open = true;
+  engine.requestSync();
+  await waitFor(() => pauses.length === 2);
+  controller.abort();
+  engine.stop();
+  await running;
+  assert.deepEqual(pauses, ['other-account', 'other-account']);
+});
+
 await test('a wake with no new page moves no cursor', async () => {
   const store = new FakeStore();
   store.cursors.set(`${accountId}/${workspaceId}`, '20');
