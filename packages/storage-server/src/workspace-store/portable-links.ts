@@ -55,9 +55,9 @@ function storedRewrite(
 }
 
 /**
- * The most links of one insert. No limit applies to the links of a changeset,
- * and one statement takes at most 65,535 parameters, so the links go as
- * arrays, in parts.
+ * The most links of one insert. Links go as arrays, because one statement
+ * takes at most 65,535 parameters. The parts keep each statement below the
+ * statement timeout.
  */
 const linksPerInsert = 10_000;
 
