@@ -1,4 +1,5 @@
 /** Accepted path link indexing and atomic move rewrites. */
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -86,7 +87,15 @@ export async function updateAcceptedIndexes(
   // runs under the limits of the one grammar, so a note that the renderer
   // refuses fails here, before any row is written, and no second parse
   // repeats the check (issue 207).
-  const linked = searchable.map((tip) => {
+  const linked: {
+    readonly tip: StoredRevisionInput;
+    readonly body: string;
+    readonly targets: ReadonlySet<string>;
+  }[] = [];
+  for (const tip of searchable) {
+    // A batch of an import can hold many large notes. A turn between two
+    // parses lets the server answer other requests.
+    if (linked.length > 0) await nextTurn();
     const text = tip.content.kind === 'markdown' ? tip.content.text : '';
     const indexed = searchableNote(text, tip.path);
     const targets = new Set(
@@ -94,8 +103,8 @@ export async function updateAcceptedIndexes(
         link.targetPath === null ? [] : [link.targetPath],
       ),
     );
-    return { tip, body: indexed.body, targets };
-  });
+    linked.push({ tip, body: indexed.body, targets });
+  }
   await db.insert(searchIndex).values(
     linked.map(({ tip, body }) => ({
       workspaceId,
