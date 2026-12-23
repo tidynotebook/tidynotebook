@@ -1,0 +1,253 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { contentDigest } from '@tidynotebook/core';
+import {
+  documentStateVector,
+  encodeDocumentDelta,
+  replaceDocumentText,
+  startDocument,
+} from '@tidynotebook/note-document';
+import type { Draft, QueueEntry } from '@tidynotebook/sync';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { openLocalStore } from './index.ts';
+
+const place = ['me', 'area'] as const;
+const note = [...place, 'note'] as const;
+const version = { kind: 'document', epoch: 1 } as const;
+
+/** Changes the text of a document and answers the result and the work. */
+function changed(document: Uint8Array, text: string) {
+  const next = replaceDocumentText(document, text);
+  assert.ok(next.ok);
+  const work = encodeDocumentDelta(
+    next.value.document,
+    documentStateVector(document),
+  );
+  return { document: next.value.document, work };
+}
+
+const answerOf = <T>(request: IDBRequest<T>): Promise<T> =>
+  new Promise((resolve, reject) => {
+    request.onsuccess = () => {
+      resolve(request.result);
+    };
+    request.onerror = () => {
+      reject(request.error ?? new Error('The request failed.'));
+    };
+  });
+
+/** The text that the device holds for the version whose exact text is `text`. */
+async function heldText(indexedDB: IDBFactory, text: string): Promise<unknown> {
+  const [found] = await indexedDB.databases();
+  const database = await answerOf(indexedDB.open(found?.name ?? ''));
+  const rows: Array<{ digest: string; text: string }> = await answerOf(
+    database.transaction('contents').objectStore('contents').getAll(),
+  );
+  database.close();
+  const digest = await contentDigest(text);
+  return rows.find((row) => row.digest === digest)?.text;
+}
+
+/** The note `Plan.md` that the server holds as `Text`, open on this device. */
+async function openNote(t: TestContext) {
+  const indexedDB = new IDBFactory();
+  const store = await openLocalStore('https://notes.example.test', {
+    indexedDB,
+    IDBKeyRange,
+  });
+  t.after(() => store.close());
+  const served = startDocument('Text');
+  let mine = served;
+  let sequence = 0;
+  await store.cacheServerNote(...place, {
+    fileId: 'note',
+    path: 'Plan.md',
+    kind: 'note',
+    revisionId: 'head',
+    digest: await contentDigest('Text'),
+    text: 'Text',
+    document: served,
+    epoch: 1,
+  });
+  const draft = (text: string): Draft => ({
+    accountId: 'me',
+    workspaceId: 'area',
+    workingCopyId: 'copy',
+    fileId: 'note',
+    baseRevisionId: 'head',
+    text,
+    path: 'Plan.md',
+    deleted: false,
+    sequence: (sequence += 1),
+  });
+  const type = async (text: string): Promise<Uint8Array> => {
+    const next = changed(mine, text);
+    mine = next.document;
+    await store.appendNoteWork(...note, 1, next.work, 'copy');
+    return next.work;
+  };
+  const save = async (text: string): Promise<QueueEntry> => {
+    const entry = await store.checkpoint(draft(text), null, version);
+    assert.ok(entry);
+    return entry;
+  };
+  return {
+    store,
+    held: (text: string) => heldText(indexedDB, text),
+    served,
+    draft,
+    type,
+    save,
+    /** Types `text` in a version that the server refuses. */
+    refused: async (text: string) => {
+      await type(text);
+      const entry = await save(text);
+      const { mutationId } = entry.input;
+      await store.markConflict('me', mutationId, { errorCode: 'quota' });
+      return mutationId;
+    },
+    /** Brings a version of the server through the feed. */
+    feed: async (
+      revisionId: string,
+      text: string,
+      work: Uint8Array,
+      path = 'Plan.md',
+    ) => {
+      const from = await store.readCursor(...place);
+      const file = {
+        fileId: 'note',
+        path,
+        fileKind: 'note' as const,
+        deleted: false,
+        revisionId,
+        digest: await contentDigest(text),
+        text: null,
+        document: { kind: 'update' as const, bytes: work, epoch: 1 },
+      };
+      assert.ok(
+        await store.applyRemoteChanges(
+          ...place,
+          [{ file, purgedFileId: null }],
+          revisionId,
+          from,
+        ),
+      );
+    },
+    unversioned: async () => (await store.readCachedNote(...note))?.unversioned,
+  };
+}
+
+await test('a version that comes back keeps its text, and later words stay unsent', async (t) => {
+  const { store, type, save, draft, feed } = await openNote(t);
+  const digest = await contentDigest('Text a');
+  const work = await type('Text a');
+  const { input } = await save('Text a');
+  const id = input.revisions[0]?.id ?? '';
+  await store.acknowledge('me', [
+    {
+      mutationId: input.mutationId,
+      revisionIds: [id],
+      cursor: '1',
+      superseded: [],
+      revisions: input.revisions.map((revision) => ({
+        revisionId: revision.id,
+        fileId: revision.fileId,
+        parents: revision.parents,
+        path: revision.path,
+        deleted: revision.deleted,
+        digest,
+        size: 6,
+        actorAccountId: 'me',
+        serverTime: revision.clientTime,
+        message: revision.message,
+        epoch: 1,
+        acceptedState: null,
+        merged: false,
+      })),
+    },
+  ]);
+  await type('Text ab');
+  await store.saveDraft(draft('Text ab'));
+  await feed(id, 'Text a', work);
+  assert.equal(await store.readRevisionText(...place, id), 'Text a');
+  assert.equal(
+    (await store.readFileSaveSnapshot(...note)).hasUncheckpointedDraft,
+    true,
+  );
+  const opened = await store.readCachedNote(...note);
+  assert.deepEqual([opened?.text, opened?.stale], ['Text ab', false]);
+});
+
+await test('an exact text replaces a wrong one of the same version', async (t) => {
+  const { held, served, type, feed } = await openNote(t);
+  await type('Text a');
+  // The device never held this text, so it stores what its document reads.
+  const { work } = changed(served, 'B Text');
+  await feed('other', 'B Text', work);
+  assert.equal(await held('B Text'), 'B Text a');
+  await type('Text');
+  await feed('again', 'B Text', work, 'Renamed.md');
+  assert.equal(await held('B Text'), 'B Text');
+});
+
+for (const [name, other] of [
+  ['no other change', null],
+  ['another text elsewhere', { text: 'B Text', path: 'Plan.md' }],
+  ['a rename elsewhere', { text: 'Text', path: 'Renamed.md' }],
+] as const)
+  for (const text of ['Text a', 'Te'])
+    await test(`the note sends "${text}" again after Discard: ${name}`, async (t) => {
+      const { store, served, refused, feed, unversioned } = await openNote(t);
+      const mutationId = await refused(text);
+      if (other !== null)
+        await feed(
+          'other',
+          other.text,
+          changed(served, other.text).work,
+          other.path,
+        );
+      assert.equal(await unversioned(), false);
+      await store.discardQueueEntry('me', mutationId, 'drop');
+      assert.equal(await unversioned(), true);
+    });
+
+await test('Discard marks nothing when a later save holds the words', async (t) => {
+  const { store, type, save, refused, unversioned } = await openNote(t);
+  const mutationId = await refused('Te');
+  await type('Te b');
+  await save('Te b');
+  await store.discardQueueEntry('me', mutationId, 'drop');
+  assert.equal(await unversioned(), false);
+});
+
+for (const name of ['an earlier save waits', 'a later move waits'] as const)
+  await test(`Discard marks the words when only ${name}`, async (t) => {
+    const { store, type, save, refused, unversioned } = await openNote(t);
+    if (name === 'an earlier save waits') {
+      await type('Text a');
+      await save('Text a');
+    }
+    const mutationId = await refused('Te');
+    if (name === 'a later move waits')
+      await store.moveFiles(...place, [{ fileId: 'note', toPath: 'New.md' }]);
+    await store.discardQueueEntry('me', mutationId, 'drop');
+    assert.equal(await unversioned(), true);
+  });
+
+await test('Discard of a refused name marks nothing', async (t) => {
+  const { store, draft, unversioned } = await openNote(t);
+  const taken = { ...draft('Text'), path: 'Taken.md' };
+  const entry = await store.checkpoint(taken, null, version);
+  assert.ok(entry);
+  const { mutationId } = entry.input;
+  await store.markConflict('me', mutationId, { errorCode: 'path_conflict' });
+  await store.discardQueueEntry('me', mutationId, 'drop');
+  assert.equal(await unversioned(), false);
+});
+
+await test('a caller that sends the change again gets no mark', async (t) => {
+  const { store, refused, unversioned } = await openNote(t);
+  const mutationId = await refused('Text a');
+  await store.discardQueueEntry('me', mutationId);
+  assert.equal(await unversioned(), false);
+});

@@ -31,7 +31,7 @@ import {
  * document of the note when that holds the work, and the kept text when it
  * does not (`parked-actions.ts`). Save as new note keeps the text in a separate
  * note. Copy text puts it on the clipboard. Discard needs a second click,
- * because it is the only action that ends with the text gone.
+ * because it removes the kept text. The note keeps its text.
  *
  * Recovery actions run through the local store (`parked-actions.ts`), and the sync engine sends the requeued save.
  */
@@ -57,6 +57,12 @@ import {
   type ParkedPlace,
 } from './parked-actions.ts';
 import { useNow } from '../../shell/now.ts';
+
+/** What Discard did. A kept text of no save can belong to a deleted note. */
+const discardedWords = ({ name, mutationId }: ParkedSave): string =>
+  mutationId === null
+    ? `The kept text of ${name} is discarded.`
+    : `The refused save of ${name} is discarded. The note keeps its text.`;
 
 /** One row of the list with its four actions. */
 function ParkedSaveRow({
@@ -160,6 +166,11 @@ function ParkedSaveRow({
         ) : null}
         {confirming ? (
           <>
+            {save.mutationId === null ? null : (
+              <span className="text-secondary text-muted">
+                The note keeps its text.
+              </span>
+            )}
             <Button
               variant="danger"
               size="compact"
@@ -275,7 +286,7 @@ export function AttentionRoute(): ReactNode {
   const onDiscard = (save: ParkedSave): void => {
     act(async () => {
       await discardParked(place, save);
-      return `The kept text of ${save.name} is discarded.`;
+      return discardedWords(save);
     }, 'The discard');
   };
 

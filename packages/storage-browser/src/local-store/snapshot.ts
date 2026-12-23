@@ -14,7 +14,11 @@ import { applyServerWork, writeDocumentRow } from './documents.ts';
 import type { LocalStore, RemoteChange, ServerNote } from '@tidynotebook/sync';
 import { guard } from '../database.ts';
 import { validateAcceptedFile } from '../migrations.ts';
-import { createRemoteHeads, workspaceChangeFile } from './remote-heads.ts';
+import {
+  createRemoteHeads,
+  storeServedText,
+  workspaceChangeFile,
+} from './remote-heads.ts';
 import {
   bodyOfDigest,
   byteLength,
@@ -283,17 +287,14 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 await writeDocumentRow(tables, applied.row);
                 acceptedText = applied.text;
               }
-              if (acceptedText !== null) {
-                await tables.contents.put({
-                  serverOrigin,
+              if (acceptedText !== null)
+                acceptedText = await storeServedText(
+                  ctx,
                   accountId,
                   workspaceId,
-                  digest: file.digest,
-                  text: acceptedText,
-                  bytes: null,
-                  size: byteLength(acceptedText),
-                });
-              }
+                  file.digest,
+                  acceptedText,
+                );
               const known: unknown = await tables.acceptedFiles.get([
                 serverOrigin,
                 accountId,

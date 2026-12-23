@@ -151,7 +151,7 @@ export async function keepParkedAsNote(
   return name;
 }
 
-/** Discard: the kept text leaves the device. */
+/** Discard: the refused save and its kept text go. The note keeps its text. */
 export async function discardParked(
   place: ParkedPlace,
   save: ParkedSave,
