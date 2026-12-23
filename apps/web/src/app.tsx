@@ -244,9 +244,7 @@ export function AppProviders({
                 <SessionScope
                   accountKey={session.account?.accountId ?? 'signed-out'}
                 >
-                  <Suspense fallback={null}>
-                    <TaskNotifications />
-                  </Suspense>
+                  <AccountNotifications waits={consentWaits} />
                   {children}
                 </SessionScope>
               </NoticesContext.Provider>
@@ -255,6 +253,23 @@ export function AppProviders({
         </SessionContext.Provider>
       </StoreContext.Provider>
     </ThemeContext.Provider>
+  );
+}
+
+/**
+ * The task notifications of the account, which end while it waits for consent:
+ * the server refuses their requests then. The app badge and the push channel
+ * stay as they are.
+ */
+function AccountNotifications({
+  waits,
+}: {
+  readonly waits: boolean;
+}): ReactNode {
+  return waits ? null : (
+    <Suspense fallback={null}>
+      <TaskNotifications />
+    </Suspense>
   );
 }
 
