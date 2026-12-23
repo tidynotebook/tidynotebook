@@ -67,7 +67,8 @@ type NoteAnswer =
   | { readonly failure: NoteParserFault };
 
 /** Why the worker gave no result for a note. */
-export type NoteParserFault = 'exit' | 'deadline' | 'memory' | 'error';
+export type NoteParserFault =
+  'start' | 'exit' | 'deadline' | 'memory' | 'error';
 
 let report: ((fault: NoteParserFault) => void) | null = null;
 
@@ -151,10 +152,23 @@ function endWorker(): void {
   void ended?.terminate();
 }
 
+/**
+ * Starts a worker before a note needs it. A computer at its limit of threads
+ * can refuse the start, also because the last worker still ends. The next note
+ * then tries again.
+ */
+function prepareWorker(): void {
+  try {
+    worker ??= startWorker();
+  } catch {
+    report?.('start');
+  }
+}
+
 /** Starts the worker, and keeps one ready between the notes. */
 export function startNoteParser(): void {
   keepReady = true;
-  worker ??= startWorker();
+  prepareWorker();
 }
 
 /** Ends the worker. A note that still arrives starts one for itself. */
@@ -166,11 +180,24 @@ export function stopNoteParser(): void {
 
 function endIdleWorker(): void {
   endWorker();
-  if (keepReady) worker = startWorker();
+  if (keepReady) prepareWorker();
+}
+
+function unavailable(fault: NoteParserFault): OperationalError {
+  report?.(fault);
+  return new OperationalError(
+    'unavailable',
+    `Tidy Notebook: the note parser failed (${fault}).`,
+  );
 }
 
 async function askWorker(request: NoteRequest): Promise<NoteResult> {
-  const asked = (worker ??= startWorker());
+  let asked: Worker;
+  try {
+    asked = worker ??= startWorker();
+  } catch {
+    throw unavailable('start');
+  }
   const answer = Promise.withResolvers<NoteAnswer>();
   let fault: NoteParserFault = 'exit';
   const faulted = (error: unknown) => {
@@ -199,11 +226,7 @@ async function askWorker(request: NoteRequest): Promise<NoteResult> {
       const { reason, limit, actual } = settled.refusal;
       throw new MarkdownLimitError(reason, limit, actual);
     }
-    report?.(settled.failure);
-    throw new OperationalError(
-      'unavailable',
-      `Tidy Notebook: the note parser failed (${settled.failure}).`,
-    );
+    throw unavailable(settled.failure);
   } finally {
     clearTimeout(deadline);
     asked.off('message', answer.resolve);
