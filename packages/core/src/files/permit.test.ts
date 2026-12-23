@@ -4,7 +4,6 @@ import { listHistory } from '../history/service.ts';
 import { previewPurge } from '../history/purge.ts';
 import { verifyActor, type Actor } from '../identity/actor.ts';
 import { listWorkspaceChanges } from './change-summary.ts';
-import { stableRead } from './permit.ts';
 import type { TransactOptions, WorkspaceStore } from './ports.ts';
 import {
   listFiles,
@@ -79,8 +78,8 @@ await test('a read of several statements holds one view and no workspace lock', 
   };
   for (const [name, read] of Object.entries(reads)) {
     const options = await optionsOf(read);
-    assert.equal(options?.readOnly, stableRead.readOnly, name);
-    assert.equal(options.isolation, stableRead.isolation, name);
+    assert.equal(options?.readOnly, true, name);
+    assert.equal(options.isolation, 'repeatable-read', name);
   }
 });
 
