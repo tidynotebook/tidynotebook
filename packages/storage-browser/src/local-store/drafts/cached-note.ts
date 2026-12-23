@@ -224,16 +224,13 @@ async function acceptedHolds(
   draft: DraftRow,
 ): Promise<boolean> {
   const base = draftBase(draft);
+  const onBase = (path: string): string => pathOnBase(file, path, base, placed);
   // A draft of an earlier head names the path that the file had there.
   const path =
     base === accepted.revisionId
       ? (head?.path ?? accepted.path)
-      : accepted.path;
-  if (
-    accepted.digest === null ||
-    draft.deleted ||
-    pathOnBase(file, draft.path, base, placed) !== path
-  )
+      : accepted.path && onBase(accepted.path);
+  if (accepted.digest === null || draft.deleted || onBase(draft.path) !== path)
     return false;
   if (accepted.text !== null) return accepted.text === draft.text;
   return (

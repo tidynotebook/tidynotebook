@@ -368,7 +368,7 @@ await test('a rename elsewhere stays when the person types on', async (t) => {
 });
 
 /** A placed version, words that follow it, and a newer head elsewhere. */
-async function placedUnderNewerHead(t: TestContext) {
+async function placedUnderNewerHead(t: TestContext, sameWords = false) {
   const { store, served, change, draft, feed } = await openNote(t);
   const path = 'Work/Renamed.md';
   await store.appendNoteWork(...note, 1, change('Text a'), 'copy');
@@ -380,7 +380,8 @@ async function placedUnderNewerHead(t: TestContext) {
   const documentVector = documentStateVector(held.bytes);
   await store.saveDraft({ ...draft('Text ab', 2), documentVector });
   await store.acknowledge('me', [acceptedAt(entry, path)]);
-  await feed('B Text a', changed(served, 'B Text').work, '1', path);
+  if (sameWords) await feed('Text ab', null, '1', path);
+  else await feed('B Text a', changed(served, 'B Text').work, '1', path);
   return { store, change, draft, path };
 }
 
@@ -401,11 +402,12 @@ await test('one rename elsewhere stays when the feed brings a newer head too', a
   const trashed = await placedUnderNewerHead(t);
   const [gone] = await trashed.store.trashFiles('me', 'area', ['note']);
   assert.equal(gone?.input.revisions[0]?.path, path);
-  // The file row alone still names the older path.
-  const alone = await placedUnderNewerHead(t);
-  await alone.store.dropDraft('me', 'area', 'copy');
-  assert.equal((await alone.store.readFileSaveSnapshot(...note)).path, path);
-  const [listed] = await alone.store.listLocalFiles('me', 'area');
+  // The other device wrote the same words, so no draft leads any more.
+  const same = await placedUnderNewerHead(t, true);
+  await same.store.readCachedNote(...note);
+  assert.equal(await same.store.readDraft('me', 'area', 'copy'), null);
+  assert.equal((await same.store.readFileSaveSnapshot(...note)).path, path);
+  const [listed] = await same.store.listLocalFiles('me', 'area');
   assert.equal(listed?.path, path);
 });
 
