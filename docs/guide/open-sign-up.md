@@ -76,9 +76,10 @@ Open **Settings**, then **Legal documents**, and select **Change**. To correct a
 typing error, keep the version. If all people must accept the document again,
 enter a new version.
 
-With a new version, each person must accept it at the next visit, before the
-notes open. A person who does not accept can still export the notes, delete the
-account, or sign out.
+With a new version, each person must accept it before the notes open. An app
+that is already open asks at once. It keeps the typed text on the device and
+sends it after the person accepts. A person who does not accept can still export
+the notes, delete the account, or sign out.
 
 <details>
 <summary>What happens to agents and API keys?</summary>

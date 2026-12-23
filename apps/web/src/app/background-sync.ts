@@ -155,12 +155,5 @@ export function useBackgroundSync(
       controller.abort();
       for (const run of runs) run.engine.stop();
     };
-  }, [
-    store,
-    accountId,
-    backgroundKey,
-    syncSession,
-    notices,
-    recheckAccount,
-  ]);
+  }, [store, accountId, backgroundKey, syncSession, notices, recheckAccount]);
 }

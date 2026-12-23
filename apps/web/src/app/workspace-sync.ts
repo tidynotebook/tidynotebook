@@ -117,7 +117,8 @@ export function useWorkspaceSync(
       // A paused session cannot send for this account. The lease goes to a
       // tab that can, so a tab of another account is not kept waiting. Consent
       // belongs to the account, so no other tab can send either.
-      if (notice.kind === 'paused' && !noticeNeedsConsent(notice)) void notices.suspend();
+      if (notice.kind === 'paused' && !noticeNeedsConsent(notice))
+        void notices.suspend();
       // A recovered connection clears the account banner of an offline
       // start. A locked refusal also reads the account. The first proof of an
       // engine is no recovery when the server already confirmed the account.
