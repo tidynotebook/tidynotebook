@@ -8,11 +8,12 @@
  * main thread is, and at the limit it ends the process, so that the container
  * platform starts a new one.
  */
-import { writeSync } from 'node:fs';
+import { write } from 'node:fs';
 import { Session, url as inspectorUrl } from 'node:inspector';
 import { hostname } from 'node:os';
 import process from 'node:process';
 import { setTimeout as delay } from 'node:timers/promises';
+import { promisify } from 'node:util';
 import { Worker, workerData } from 'node:worker_threads';
 import { createLogger, type LogRecord } from '@tidynotebook/logging';
 import { createReportQueue, watchBeats } from './stall-loop.ts';
@@ -101,9 +102,11 @@ async function canEndProcess(): Promise<boolean> {
   return hasInit || (await mainThreadStack()) !== null;
 }
 
+/** Settles only when the process is still there after its end. */
 async function endProcess(): Promise<void> {
   if (hasInit) {
     process.kill(process.pid, 'SIGKILL');
+    await delay(inspectorDeadlineMs);
     return;
   }
   const session = new Session();
@@ -120,17 +123,23 @@ async function endProcess(): Promise<void> {
 
 const levels = { debug: 20, info: 30, warn: 40, error: 50 } as const;
 
-/** Writes to the descriptor, because the streams of a worker need the main thread. */
-function writeLine(descriptor: 1 | 2, text: string): void {
+const writeTo = promisify(write);
+
+/**
+ * Writes to the descriptor, because the streams of a worker need the main
+ * thread. The write is not synchronous: a full pipe would otherwise hold the
+ * watch, and with it the end of the process.
+ */
+async function writeLine(descriptor: 1 | 2, text: string): Promise<void> {
   try {
-    writeSync(descriptor, `${text}\n`);
+    await writeTo(descriptor, `${text}\n`);
   } catch {
     // A log that takes no more output must not stop the watch.
   }
 }
 
-function writeRecord({ level, ...record }: LogRecord): void {
-  writeLine(
+function writeRecord({ level, ...record }: LogRecord): Promise<void> {
+  return writeLine(
     1,
     JSON.stringify({
       level: levels[level],
@@ -164,17 +173,18 @@ async function watch(settings: WatchSettings): Promise<void> {
   const { stallBeats, limitMs, silent } = settings;
   const inOrder = createReportQueue(reportDeadlineMs, () => {});
   const exportInOrder = createReportQueue(reportDeadlineMs, () => {
-    writeLine(
+    void writeLine(
       2,
       'Tidy Notebook: the main thread does not answer, and the export of its report failed.',
     );
   });
   let opened: ReturnType<typeof openExport> | undefined;
+  let written: Promise<void> = Promise.resolve();
   let exported: Promise<void> = Promise.resolve();
   // The log line never waits for the export.
   const logger = createLogger({
     write(record) {
-      if (!silent) writeRecord(record);
+      if (!silent) written = writeRecord(record);
       exported = exportInOrder(async () => {
         const send = await (opened ??= openExport());
         await send?.(record);
@@ -190,6 +200,7 @@ async function watch(settings: WatchSettings): Promise<void> {
         inOrder(async () => {
           const stack = (await mainThreadStack()) ?? 'unknown';
           logger.emit('process.stalled', { durationMs: ticks * beatMs, stack });
+          await written;
         }),
       ended: async (ticks, outcome) => {
         await inOrder(async () => {
@@ -197,6 +208,7 @@ async function watch(settings: WatchSettings): Promise<void> {
             durationMs: ticks * beatMs,
             outcome,
           });
+          await written;
         });
         await exported;
       },
@@ -224,10 +236,12 @@ export function startStallWatch(options: {
   const stallBeats = new Int32Array(
     new SharedArrayBuffer(2 * Int32Array.BYTES_PER_ELEMENT),
   );
-  setInterval(() => {
+  const beat = (): void => {
     Atomics.add(stallBeats, 0, 1);
     Atomics.store(stallBeats, 1, inspectorUrl() === undefined ? 0 : 1);
-  }, beatMs).unref();
+  };
+  beat();
+  setInterval(beat, beatMs).unref();
   const start = (): void => {
     const worker = new Worker(new URL(import.meta.url), {
       workerData: { ...options, stallBeats } satisfies WatchSettings,

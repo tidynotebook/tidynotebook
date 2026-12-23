@@ -189,6 +189,7 @@ this itself:
   itself. Docker then starts it again. The exit code is 137. It is 70 when you start Node
   as the first process of a container of your own.
 - If the app answers again before that, the outcome is `recovered`.
+- If `recovered` follows `stopped`, the app answered again before its end and continues.
 - If the app cannot end itself, the outcome is `stop_failed`. Restart the container. This
   can occur only when Node is the first process of the container.
 

@@ -45,6 +45,7 @@ export type StallEffects = {
   readonly ended: (ticks: number, outcome: StallOutcome) => Promise<void>;
   /** Whether `end` is sure to end the process. */
   readonly canEnd: () => Promise<boolean>;
+  /** Settles only when the process is still there after its end. */
   readonly end: () => Promise<void>;
 };
 
@@ -71,7 +72,10 @@ export async function watchBeats(
       const sure = await effects.canEnd();
       if (effects.beat() !== beat) continue;
       await effects.ended(ticks, sure ? 'stopped' : 'stop_failed');
-      if (sure && effects.beat() === beat) await effects.end();
+      if (sure && effects.beat() === beat) {
+        await effects.end();
+        await effects.ended(ticks, 'stop_failed');
+      }
     }
   }
 }

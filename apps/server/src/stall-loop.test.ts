@@ -76,6 +76,15 @@ await test('a process that takes no end says so once, and the watch continues', 
   );
 });
 
+await test('a process that is still there after its end says so', async () => {
+  assert.deepEqual(await run([...still(20), 5], { end: async () => {} }), [
+    'stalled 3',
+    'stopped 6',
+    'stop_failed 6',
+    'recovered 19',
+  ]);
+});
+
 await test('a main thread that answers in the last steps is not ended', async () => {
   for (const [late, record] of [
     ['canEnd', []],
@@ -109,7 +118,7 @@ await test('a main thread that answers in the last steps is not ended', async ()
 
 await test('reports keep their order, and a slow or failed one holds nothing past its deadline', async () => {
   const done: string[] = [];
-  const enqueue = createReportQueue(50, () => done.push('failed'));
+  const enqueue = createReportQueue(10_000, () => done.push('failed'));
   const slow = enqueue(async () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     done.push('slow');
@@ -119,6 +128,7 @@ await test('reports keep their order, and a slow or failed one holds nothing pas
   });
   await Promise.all([slow, refused]);
   assert.deepEqual(done, ['slow', 'failed']);
-  await enqueue(() => new Promise(() => {}));
+  const short = createReportQueue(20, () => done.push('late'));
+  await short(() => new Promise(() => {}));
   assert.deepEqual(done, ['slow', 'failed']);
 });
