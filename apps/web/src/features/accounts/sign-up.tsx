@@ -49,6 +49,8 @@ import {
 import { problemCode, problemSentence } from '../../lib/problem-text.ts';
 import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
 import { solveChallenge } from '../../lib/proof-of-work.ts';
+import { signInRoute } from '../../lib/sign-in-return.ts';
+import { signUpRefOf, withSignUpRef } from '../../lib/sign-up-ref.ts';
 import { consentTo } from '../../lib/legal.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { trialOffer } from '../../lib/trial.ts';
@@ -71,12 +73,56 @@ export function SignUpPage(): ReactNode {
   );
 }
 
+/** The answer to every sign-up, which is the same for every address. */
+function SignUpSent({
+  documents,
+  sentTo,
+  onBack,
+}: {
+  readonly documents: LegalDocuments | null;
+  readonly sentTo: string;
+  readonly onBack: () => void;
+}): ReactNode {
+  return (
+    <AuthFrame
+      documents={documents}
+      title="Open the link in your mail"
+      description={
+        <>
+          {' '}
+          A message goes to {sentTo}. Open the link in it to choose your
+          password and finish your account. The link works on any device.{' '}
+        </>
+      }
+    >
+      <Inset as="p" className="text-secondary text-muted">
+        Check your spam folder if the message does not arrive. To send another
+        link or use a different address, return to the form. Email limits can
+        delay another message.
+      </Inset>
+      <ActionGroup>
+        <Button variant="secondary" onClick={onBack}>
+          Change address or send another link
+        </Button>
+        <Link
+          className={buttonClassName({ variant: 'ghost' })}
+          to="/login"
+          state={{ email: sentTo }}
+        >
+          Go to sign in
+        </Link>
+      </ActionGroup>
+    </AuthFrame>
+  );
+}
+
 function SignUpForm({
   status,
 }: {
   readonly status: GetSetupStatusResponse;
 }): ReactNode {
   const focusInvalid = useAuthValidationFocus();
+  const signUpRef = signUpRefOf(useLocation().search);
   const [emailError, setEmailError] = useState('');
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
@@ -120,6 +166,7 @@ function SignUpForm({
         email: email.trim(),
         proof: { challenge: challenge.data.challenge, solution },
         ...(turnstileToken === null ? {} : { turnstileToken }),
+        ...(signUpRef === null ? {} : { ref: signUpRef }),
       },
     });
     setBusy(null);
@@ -139,40 +186,13 @@ function SignUpForm({
 
   if (sentTo !== null)
     return (
-      <AuthFrame
+      <SignUpSent
         documents={documents}
-        title="Open the link in your mail"
-        description={
-          <>
-            {' '}
-            A message goes to {sentTo}. Open the link in it to choose your
-            password and finish your account. The link works on any device.{' '}
-          </>
-        }
-      >
-        <Inset as="p" className="text-secondary text-muted">
-          Check your spam folder if the message does not arrive. To send another
-          link or use a different address, return to the form. Email limits can
-          delay another message.
-        </Inset>
-        <ActionGroup>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setSentTo(null);
-            }}
-          >
-            Change address or send another link
-          </Button>
-          <Link
-            className={buttonClassName({ variant: 'ghost' })}
-            to="/login"
-            state={{ email: sentTo }}
-          >
-            Go to sign in
-          </Link>
-        </ActionGroup>
-      </AuthFrame>
+        sentTo={sentTo}
+        onBack={() => {
+          setSentTo(null);
+        }}
+      />
     );
 
   return (
@@ -237,9 +257,13 @@ function SignUpForm({
             <GoogleAccountSignIn
               clientId={status.googleAccountButton}
               callbackURL="/"
+              signUpRef={signUpRef}
             />
           ) : null}
-          <Link className={buttonClassName({ variant: 'ghost' })} to="/login">
+          <Link
+            className={buttonClassName({ variant: 'ghost' })}
+            to={withSignUpRef(signInRoute, signUpRef)}
+          >
             I have an account
           </Link>
         </ActionGroup>

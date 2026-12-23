@@ -1,0 +1,8 @@
+type: string
+description: >-
+  The channel tag of the link that brought the person, such as hn. It is a
+  label of the link and never of the person. Product analytics counts new
+  accounts by it.
+minLength: 1
+maxLength: 32
+pattern: '^[a-z][a-z0-9-]*$'

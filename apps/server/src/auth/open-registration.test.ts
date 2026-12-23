@@ -212,6 +212,7 @@ function installation(options?: {
 async function signUp(
   dependencies: OpenRegistrationDependencies,
   email: string,
+  ref: string | null = null,
 ): Promise<{ readonly message: MailMessage | null; readonly token: string }> {
   const taken = await signUpOpen(dependencies, {
     email,
@@ -219,6 +220,7 @@ async function signUp(
     proof: { challenge: 'challenge', solution: 'solution' },
     turnstileToken: null,
     clientAddress: '192.0.2.1',
+    ref,
   });
   assert.equal(taken.ok, true);
   const message = taken.ok ? taken.value : null;
@@ -354,6 +356,34 @@ await test('a new sign-up of a pending address replaces it, so the earlier link 
     consent: null,
   });
   assert.equal(made.ok, true);
+});
+
+await test('the link alone brings the channel tag of the sign-up to the new account', async () => {
+  const setup = installation();
+  const owner = { password: ownerPassword, consent: null };
+  const tagged = await signUp(setup.dependencies, 'a@notes.invalid', 'hn');
+  const made = await verifyOpen(setup.dependencies, tagged.token, owner);
+  assert.equal(made.ok && made.value.created, true);
+  assert.equal(made.ok && made.value.ref, 'hn');
+  const plain = await signUp(setup.dependencies, 'b@notes.invalid');
+  const untagged = await verifyOpen(setup.dependencies, plain.token, owner);
+  assert.equal(untagged.ok && untagged.value.created, true);
+  assert.equal(untagged.ok && untagged.value.ref, null);
+});
+
+await test('a new sign-up of a pending address counts for its own channel tag', async () => {
+  const setup = installation();
+  await signUp(setup.dependencies, 'owner@notes.invalid', 'hn');
+  const later = await signUp(
+    setup.dependencies,
+    'owner@notes.invalid',
+    'reddit',
+  );
+  const made = await verifyOpen(setup.dependencies, later.token, {
+    password: ownerPassword,
+    consent: null,
+  });
+  assert.equal(made.ok && made.value.ref, 'reddit');
 });
 
 await test('a sign-up of an address with an account tells its owner and changes nothing', async () => {

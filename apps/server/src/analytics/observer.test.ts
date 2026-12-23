@@ -8,6 +8,7 @@ import {
 import { createMcpTools } from '../mcp/registry.ts';
 import type { ResolvedActor } from '../auth/actor.ts';
 import {
+  accountMadeReporter,
   analyticsObserver,
   assistantConnectedReporter,
   clientOf,
@@ -71,6 +72,50 @@ function request(
 ): ObservedRequest {
   return { headers, body, params };
 }
+
+await test('a new account reports how it came in and the channel tag of its link', () => {
+  const { analytics, calls } = fakeAnalytics();
+  const report = accountMadeReporter(analytics, { trialSeconds: null });
+  report(accountId, { method: 'open', ref: 'hn', headers: {} });
+  report(accountId, { method: 'google', ref: 'reddit', headers: undefined });
+  report(accountId, { method: 'invitation', ref: null, headers: {} });
+  assert.deepEqual(
+    calls.map((call) => call.value),
+    [
+      ['open', 'hn'],
+      ['google', 'reddit'],
+      ['invitation', 'none'],
+    ].map(([method, ref]) => ({
+      name: 'account.signed_up',
+      properties: { method, ref },
+    })),
+  );
+});
+
+await test('a new account with a trial reports both, and keeps the refusal of the browser', () => {
+  const { analytics, calls } = fakeAnalytics();
+  const report = accountMadeReporter(analytics, { trialSeconds: 60 });
+  report(accountId, { method: 'open', ref: 'hn', headers: { dnt: '1' } });
+  report(accountId, {
+    method: 'google',
+    ref: null,
+    headers: new Headers({ 'sec-gpc': '1' }),
+  });
+  assert.deepEqual(
+    calls.map((call) => call.value),
+    [
+      { name: 'account.signed_up', properties: { method: 'open', ref: 'hn' } },
+      { name: 'trial.started', properties: {} },
+      {
+        name: 'account.signed_up',
+        properties: { method: 'google', ref: 'none' },
+      },
+      { name: 'trial.started', properties: {} },
+    ],
+  );
+  for (const call of calls)
+    assert.deepEqual(call.context, { accountId, doNotTrack: true });
+});
 
 await test('the client comes from the credential of the actor', () => {
   assert.equal(clientOf(resolved()), 'web');

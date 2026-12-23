@@ -9,10 +9,25 @@ const later = new Date('2026-09-28T12:00:00.000Z');
 
 await test('a token names its identity user until it stops', () => {
   const tokens = createVerificationTokens(secret);
-  const token = tokens.issue('user-abc', later);
+  const token = tokens.issue('user-abc', later, null);
   assert.match(token, /^[A-Za-z0-9_.-]+$/);
-  assert.deepEqual(tokens.read(token, now), { authUserId: 'user-abc' });
+  assert.deepEqual(tokens.read(token, now), {
+    authUserId: 'user-abc',
+    ref: null,
+  });
   assert.equal(tokens.read(token, later), null);
+});
+
+await test('a token carries the channel tag of its sign-up under the signature', () => {
+  const tokens = createVerificationTokens(secret);
+  const token = tokens.issue('user-abc', later, 'hn');
+  assert.match(token, /^[A-Za-z0-9_.-]+$/);
+  assert.deepEqual(tokens.read(token, now), {
+    authUserId: 'user-abc',
+    ref: 'hn',
+  });
+  assert.equal(tokens.read(token.replace('.hn.', '.reddit.'), now), null);
+  assert.equal(tokens.read(token.replace('.hn.', '.-.'), now), null);
 });
 
 await test('a link of the earlier version with accepted documents still opens', () => {
@@ -26,13 +41,13 @@ await test('a link of the earlier version with accepted documents still opens', 
   const signature = createHmac('sha256', key).update(body).digest('base64url');
   assert.deepEqual(
     createVerificationTokens(secret).read(`${body}.${signature}`, now),
-    { authUserId: 'user-abc' },
+    { authUserId: 'user-abc', ref: null },
   );
 });
 
 await test('a forged, changed or foreign token names nobody', () => {
   const tokens = createVerificationTokens(secret);
-  const token = tokens.issue('user-abc', later);
+  const token = tokens.issue('user-abc', later, null);
   const [version, user, expiry, consent, signature] = token.split('.');
   const other = Buffer.from('user-xyz').toString('base64url');
   assert.equal(

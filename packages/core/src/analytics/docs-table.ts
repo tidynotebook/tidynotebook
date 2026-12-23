@@ -18,6 +18,8 @@ function describeProperty(name: string, spec: PropertySpec): string {
       return spec.values.length > longEnum
         ? `\`${name}\` (one of ${String(spec.values.length)} fixed values)`
         : `\`${name}\` (${spec.values.map((value) => `\`${value}\``).join(', ')})`;
+    case 'tag':
+      return `\`${name}\` (the tag of a link)`;
   }
 }
 
