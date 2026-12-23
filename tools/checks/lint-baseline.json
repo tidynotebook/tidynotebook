@@ -638,13 +638,13 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/editor/use-live-note.ts",
       "match": "function",
-      "size": 249
+      "size": 247
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/editor/use-live-note.ts",
       "match": "function `useLiveNote`",
-      "size": 292
+      "size": 290
     },
     {
       "rule": "complexity",

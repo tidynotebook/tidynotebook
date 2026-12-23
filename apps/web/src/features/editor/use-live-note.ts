@@ -318,11 +318,8 @@ export function useLiveNote(input: {
       reset();
       join.tryJoin();
     };
-    const offline = (): void => {
-      reset();
-    };
     window.addEventListener('online', online);
-    window.addEventListener('offline', offline);
+    window.addEventListener('offline', reset);
     const stopWatching = join.watchAcceptance();
     const retry = window.setInterval(join.tryJoin, liveRetryMs);
     join.tryJoin();
@@ -339,9 +336,12 @@ export function useLiveNote(input: {
       window.removeEventListener('keydown', markActive);
       if (sendTimer !== null) window.clearTimeout(sendTimer);
       window.removeEventListener('online', online);
-      window.removeEventListener('offline', offline);
+      window.removeEventListener('offline', reset);
       note.clearRemoteAwareness();
       release();
+      // The account can have its access back when the note starts again, so an
+      // older answer of the server does not hold the editor.
+      setState({ status: 'Reconnecting', others: [] });
     };
   }, [
     stream,
