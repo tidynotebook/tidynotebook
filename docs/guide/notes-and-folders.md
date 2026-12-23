@@ -1,6 +1,7 @@
 # Notes and folders
 
-Make notes, keep them in folders, and link them to each other.
+Make notes, keep them in folders, and link them to each other. You can also
+rename and move notes, sort them, and get a deleted note back from Trash.
 
 ## Make a note
 

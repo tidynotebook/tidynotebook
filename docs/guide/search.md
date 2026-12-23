@@ -1,6 +1,7 @@
 # Search
 
-Find a note, a to-do or an action from one place.
+Find a note, a to-do or an action from one place. Search works without a
+connection too, and you can find and replace words in the open note.
 
 ## Find something
 

@@ -1,7 +1,7 @@
 # All server settings
 
-You do not need any of these to start. Look here when you want to change
-something.
+See each setting of a Tidy Notebook server, what it does and its default value.
+You do not need any of these to start.
 
 ## How to change a setting
 
