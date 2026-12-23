@@ -40,6 +40,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The server log has the new events `mail.failed`, for each message that the mail service refuses, and `mail.quota_near`, when the sent messages of an installation that limits new accounts come near the quota of its mail service. The value `signup_day` of `mail.budget_exhausted` is gone. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
 - `TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_MAX` now counts all spellings of one mailbox together, such as `a.b@gmail.com` and `ab@gmail.com`. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
 - The log has the new record `oauth.refresh_repeated` when an AI app uses an old refresh token again. It holds the result and the age of the token, and no token, app or account. The limit of 1000 registered AI apps now counts only the apps that nobody connected. ([PR 1168](https://github.com/tidynotebook/tidynotebook/pull/1168))
+- `/health/reminders` no longer fails when only one person gives no receipt or a late one, for example with a computer that is off. A receipt that comes more than one hour late counts no more. The log event `notifications.health` has the new number `receiptFailureRecipients`, and its `lateReceipts` counts only the notifications of the last hour. ([PR 1172](https://github.com/tidynotebook/tidynotebook/pull/1172))
 
 ## 0.38.40 - 2026-12-22
 

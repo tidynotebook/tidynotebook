@@ -64,7 +64,10 @@ export interface NotificationHealth {
   readonly unknownReceiptGaps: number;
   readonly monitoredReceipts: number;
   readonly monitoredReceiptGaps: number;
+  /** The monitored pushes of the last hour whose receipt came after 5 minutes. */
   readonly lateReceipts: number;
+  /** The people that the gaps and the late receipts belong to. */
+  readonly receiptFailureRecipients: number;
   readonly receiptResends: number;
   readonly maxDispatchLagSeconds: number;
 }

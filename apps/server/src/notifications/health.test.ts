@@ -15,6 +15,7 @@ const healthy = {
   monitoredReceipts: 0,
   monitoredReceiptGaps: 0,
   lateReceipts: 0,
+  receiptFailureRecipients: 0,
   receiptResends: 0,
   maxDispatchLagSeconds: 0,
 };
@@ -26,6 +27,7 @@ await test('the notice monitor answers with status only and reports metrics to t
     acceptedWithoutReceipt: 5,
     monitoredReceipts: 6,
     monitoredReceiptGaps: 3,
+    receiptFailureRecipients: 2,
   };
   const reported: unknown[] = [];
   const stop = startNotificationHealth(
@@ -55,48 +57,6 @@ await test('the notice monitor answers with status only and reports metrics to t
     }),
     true,
   );
-  assert.equal(
-    reminderDeliveryHealthy({
-      ...healthy,
-      monitoredReceipts: 6,
-      monitoredReceiptGaps: 2,
-    }),
-    true,
-  );
-  assert.equal(
-    reminderDeliveryHealthy({
-      ...healthy,
-      monitoredReceipts: 7,
-      monitoredReceiptGaps: 3,
-    }),
-    true,
-  );
-  assert.equal(
-    reminderDeliveryHealthy({
-      ...healthy,
-      monitoredReceipts: 6,
-      monitoredReceiptGaps: 3,
-    }),
-    false,
-  );
-  assert.equal(
-    reminderDeliveryHealthy({
-      ...healthy,
-      monitoredReceipts: 10,
-      lateReceipts: 4,
-    }),
-    true,
-  );
-  assert.equal(
-    reminderDeliveryHealthy({
-      ...healthy,
-      monitoredReceipts: 6,
-      lateReceipts: 3,
-    }),
-    false,
-  );
-  assert.equal(reminderDeliveryHealthy({ ...healthy, lateReceipts: 3 }), false);
-  assert.equal(reminderDeliveryHealthy({ ...healthy, lateReceipts: 2 }), true);
   assert.equal(reminderDeliveryHealthy({ ...healthy, deadLetters: 1 }), false);
   assert.equal(
     reminderDeliveryHealthy({ ...healthy, failedAttempts: 3 }),
@@ -106,6 +66,30 @@ await test('the notice monitor answers with status only and reports metrics to t
     reminderDeliveryHealthy({ ...healthy, maxDispatchLagSeconds: 121 }),
     false,
   );
+});
+
+await test('the receipts fail the monitor only for many pushes of two or more people', () => {
+  for (const [gaps, late, people, monitored, expected] of [
+    [3, 0, 2, 6, false],
+    [0, 3, 2, 6, false],
+    [2, 3, 2, 5, false],
+    [2, 1, 2, 3, false],
+    [3, 0, 2, 7, true],
+    [2, 0, 2, 2, true],
+    [3, 0, 1, 3, true],
+    [2, 3, 1, 5, true],
+  ] as const)
+    assert.equal(
+      reminderDeliveryHealthy({
+        ...healthy,
+        monitoredReceiptGaps: gaps,
+        lateReceipts: late,
+        receiptFailureRecipients: people,
+        monitoredReceipts: monitored,
+      }),
+      expected,
+      `${gaps} gaps and ${late} late receipts of ${people} people`,
+    );
 });
 
 await test('one unconfirmed push of one device keeps the monitor healthy', async (t) => {
