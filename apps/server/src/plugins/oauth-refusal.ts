@@ -5,7 +5,7 @@
  * the answer is written.
  */
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { recordProblemCode } from '../request-log.ts';
+import { recordedProblemCode, recordProblemCode } from '../request-log.ts';
 import { readProperty } from '../values.ts';
 import { classifyError, storageRetryAfterSeconds } from './problem.ts';
 
@@ -81,7 +81,10 @@ export function answerOAuthFailure(
             ? 'access_denied'
             : 'invalid_request',
   };
-  recordOAuthRefusal(request, { status, body });
+  // The answer of a gate, such as `host_not_allowed`, does not match the OAuth
+  // contract and arrives here as a server error. Its own code is the cause.
+  if (recordedProblemCode(request) === undefined)
+    recordOAuthRefusal(request, { status, body });
   void reply
     .status(status)
     .header('content-type', 'application/json')

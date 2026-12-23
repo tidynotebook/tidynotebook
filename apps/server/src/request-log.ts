@@ -81,6 +81,13 @@ export function recordProblemCode(request: FastifyRequest, code: string): void {
   problemCodes.set(request, code);
 }
 
+/** The code that the log record of this request already has. */
+export function recordedProblemCode(
+  request: FastifyRequest,
+): string | undefined {
+  return problemCodes.get(request);
+}
+
 /** The code of a problem body. */
 function problemCodeOf(payload: unknown): string | undefined {
   const code = readProperty(payload, 'code');
@@ -127,7 +134,7 @@ export function attachRequestLogging(
         reply.statusCode,
         durationMs,
       );
-      const problemCode = problemCodes.get(request);
+      const problemCode = recordedProblemCode(request);
       logger.bind(requestLogContext(request)).emit('http.request.completed', {
         method: request.method,
         url: routeTemplate(request),
