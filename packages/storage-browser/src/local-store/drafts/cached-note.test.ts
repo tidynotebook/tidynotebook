@@ -367,6 +367,84 @@ await test('a rename elsewhere stays when the person types on', async (t) => {
   assert.equal(next?.input.revisions[0]?.path, path);
 });
 
+/** A placed version, words that follow it, and a newer head elsewhere. */
+async function placedUnderNewerHead(t: TestContext) {
+  const { store, served, change, draft, feed } = await openNote(t);
+  const path = 'Work/Renamed.md';
+  await store.appendNoteWork(...note, 1, change('Text a'), 'copy');
+  const entry = await store.checkpoint(draft('Text a', 1), null, version);
+  assert.ok(entry);
+  await store.appendNoteWork(...note, 1, change('Text ab'), 'copy');
+  const held = await store.readNoteDocument(...note);
+  assert.ok(held);
+  const documentVector = documentStateVector(held.bytes);
+  await store.saveDraft({ ...draft('Text ab', 2), documentVector });
+  await store.acknowledge('me', [acceptedAt(entry, path)]);
+  await feed('B Text a', changed(served, 'B Text').work, '1', path);
+  return { store, change, draft, path };
+}
+
+await test('one rename elsewhere stays when the feed brings a newer head too', async (t) => {
+  const typed = await placedUnderNewerHead(t);
+  const { store, path } = typed;
+  assert.equal((await store.readFileSaveSnapshot(...note)).path, path);
+  assert.equal((await store.listLocalFiles('me', 'area'))[0]?.path, path);
+  // The words of the draft wait after a crash of the tab.
+  const cached = await store.readCachedNote(...note);
+  assert.deepEqual([cached?.path, cached?.text], [path, 'B Text ab']);
+  const next = await store.checkpoint(typed.draft('Text ab', 2), null, version);
+  assert.equal(next?.input.revisions[0]?.path, path);
+  const own = await placedUnderNewerHead(t);
+  const mine = { ...own.draft('Text ab', 3), path: 'Mine.md' };
+  const renamed = await own.store.checkpoint(mine, null, version);
+  assert.equal(renamed?.input.revisions[0]?.path, 'Mine.md');
+  const trashed = await placedUnderNewerHead(t);
+  const [gone] = await trashed.store.trashFiles('me', 'area', ['note']);
+  assert.equal(gone?.input.revisions[0]?.path, path);
+});
+
+await test('the file list has the name that the editor has', async (t) => {
+  const { store, change, draft, path } = await placedElsewhere(t);
+  await store.appendNoteWork(...note, 1, change('Text ab'), 'copy');
+  await store.saveDraft(draft('Text ab', 2));
+  assert.equal((await store.listLocalFiles('me', 'area'))[0]?.path, path);
+  await store.saveDraft({ ...draft('Text ab', 3), path: 'Mine.md' });
+  assert.equal((await store.listLocalFiles('me', 'area'))[0]?.path, 'Mine.md');
+});
+
+await test('a discarded name leaves the draft, and a retry keeps it', async (t) => {
+  const refused = async () => {
+    const opened = await openNote(t);
+    const { store, change, draft } = opened;
+    await store.appendNoteWork(...note, 1, change('Text a'), 'copy');
+    const taken = { ...draft('Text a', 1), path: 'Taken.md' };
+    const entry = await store.checkpoint(taken, null, version);
+    assert.ok(entry);
+    const { mutationId } = entry.input;
+    await store.markConflict('me', mutationId, { errorCode: 'path_conflict' });
+    return { ...opened, taken, mutationId };
+  };
+  const names = async (store: LocalStore) => [
+    (await store.readCachedNote(...note))?.path,
+    (await store.readFileSaveSnapshot(...note)).path,
+    (await store.listLocalFiles('me', 'area'))[0]?.path,
+  ];
+  const dropped = await refused();
+  await dropped.store.discardQueueEntry('me', dropped.mutationId, 'drop');
+  assert.deepEqual(await names(dropped.store), [
+    'Plan.md',
+    'Plan.md',
+    'Plan.md',
+  ]);
+  const later = await refused();
+  await later.store.saveDraft({ ...later.taken, sequence: 2, path: 'New.md' });
+  await later.store.discardQueueEntry('me', later.mutationId, 'drop');
+  assert.deepEqual(await names(later.store), ['New.md', 'New.md', 'New.md']);
+  const kept = await refused();
+  await kept.store.discardQueueEntry('me', kept.mutationId);
+  assert.equal((await kept.store.readCachedNote(...note))?.path, 'Taken.md');
+});
+
 await test('Trash keeps a rename elsewhere while the person types', async (t) => {
   const { store, change, draft, path } = await placedElsewhere(t);
   await store.appendNoteWork(...note, 1, change('Text ab'), 'copy');

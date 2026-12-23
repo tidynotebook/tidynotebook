@@ -27,7 +27,6 @@ import {
   anchorOfDraft,
   byteLength,
   bodyOfDigest,
-  draftBase,
   draftLeads,
   draftsOfFile,
   expectedHeadOfParent,
@@ -35,8 +34,8 @@ import {
   nextCheckpointSequence,
   nextQueueSequence,
   parentOfNextSave,
+  pathOfDraft,
   pathOfFile,
-  pathOnBase,
   type LocalStoreContext,
 } from './shared.ts';
 
@@ -123,7 +122,7 @@ export function createFileActionsSlice(
     if (leading !== null)
       return {
         fileId,
-        path: pathOnBase(file, leading.path, draftBase(leading)),
+        path: await pathOfDraft(ctx, file, leading),
         text: leading.deleted ? '' : leading.text,
         deleted: leading.deleted,
         // Never a checkpoint that left the device.

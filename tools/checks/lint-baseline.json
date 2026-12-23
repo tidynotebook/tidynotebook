@@ -1033,7 +1033,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "function `createQueueSlice`",
-      "size": 483
+      "size": 479
     },
     {
       "rule": "complexity",
