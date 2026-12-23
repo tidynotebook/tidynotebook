@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import process from 'node:process';
 import test, { mock } from 'node:test';
 import { setImmediate as nextTurn } from 'node:timers/promises';
+import type { Worker } from 'node:worker_threads';
 import { OperationalError } from '@tidynotebook/core';
 import {
   MarkdownLimitError,
@@ -12,6 +14,8 @@ import {
   parseSearchableNote,
   rewriteMovedReferences,
   setNoteParserObserver,
+  startNoteParser,
+  stopNoteParser,
   workerNoteLength,
 } from './note-parser.ts';
 import { searchableNote } from './search-text.ts';
@@ -75,6 +79,43 @@ await test('a note that arrives at the idle end of the worker gets its result', 
     // The idle timer of the last note ends here, before the real timers return.
     mock.timers.tick(30_000);
     mock.timers.reset();
+  }
+});
+
+await test('a server has a ready worker before each large note, and no worker after its stop', async () => {
+  let started = 0;
+  let ended = 0;
+  const count = (worker: Worker): void => {
+    started += 1;
+    worker.once('exit', () => (ended += 1));
+  };
+  const workers = async (): Promise<number> => {
+    await nextTurn();
+    return started;
+  };
+  process.on('worker', count);
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    startNoteParser();
+    assert.equal(await workers(), 1);
+    await checkNote(large);
+    assert.equal(await workers(), 1);
+    mock.timers.tick(30_000);
+    assert.equal(await workers(), 2);
+    await checkNote(large);
+    assert.equal(await workers(), 2);
+    stopNoteParser();
+    mock.timers.tick(30_000);
+    assert.equal(await workers(), 2);
+    while (ended < 2) await nextTurn();
+    await checkNote(large);
+    assert.equal(await workers(), 3);
+    mock.timers.tick(30_000);
+    assert.equal(await workers(), 3);
+  } finally {
+    stopNoteParser();
+    mock.timers.reset();
+    process.off('worker', count);
   }
 });
 

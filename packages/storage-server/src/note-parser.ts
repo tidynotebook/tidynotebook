@@ -29,7 +29,11 @@ export const workerNoteLength = 16 * 1024;
  */
 const parseDeadlineMs = 10 * 60_000;
 
-/** An idle worker holds the memory of its notes, so it ends after this time. */
+/**
+ * An idle worker holds the memory of its notes, so it ends after this time. A
+ * server then starts a new worker at once, because the start takes longer than
+ * the parse of an ordinary note.
+ */
 const idleMs = 30_000;
 
 const workerName = 'note-parser';
@@ -118,6 +122,7 @@ let worker: Worker | null = null;
 let idle: NodeJS.Timeout | undefined;
 let queue: Promise<unknown> = Promise.resolve();
 let waiting = 0;
+let keepReady = false;
 
 function startWorker(): Worker {
   const started = new Worker(new URL(import.meta.url), {
@@ -134,6 +139,8 @@ function startWorker(): Worker {
   });
   // The listener keeps a fault between two notes from ending the process.
   started.on('error', () => undefined);
+  // Only a note holds the process open, not the worker that waits for one.
+  started.unref();
   return started;
 }
 
@@ -142,6 +149,24 @@ function endWorker(): void {
   const ended = worker;
   worker = null;
   void ended?.terminate();
+}
+
+/** Starts the worker, and keeps one ready between the notes. */
+export function startNoteParser(): void {
+  keepReady = true;
+  worker ??= startWorker();
+}
+
+/** Ends the worker. A note that still arrives starts one for itself. */
+export function stopNoteParser(): void {
+  keepReady = false;
+  clearTimeout(idle);
+  if (waiting === 0) endWorker();
+}
+
+function endIdleWorker(): void {
+  endWorker();
+  if (keepReady) worker = startWorker();
 }
 
 async function askWorker(request: NoteRequest): Promise<NoteResult> {
@@ -199,7 +224,7 @@ async function parseNote(request: NoteRequest): Promise<NoteResult> {
     return await turn;
   } finally {
     waiting -= 1;
-    if (waiting === 0) idle = setTimeout(endWorker, idleMs).unref();
+    if (waiting === 0) idle = setTimeout(endIdleWorker, idleMs).unref();
   }
 }
 
