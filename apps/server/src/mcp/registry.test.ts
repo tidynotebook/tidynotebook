@@ -240,7 +240,7 @@ await test('tool descriptions name their required inputs and cover an error with
     ['list_tasks', 'unsupported list and filter combinations'],
     ['create_task', 'invalid task fields'],
     ['update_task', 'fields that changed since seenRevision'],
-    ['complete_task', 'stale revision'],
+    ['complete_task', 'not the last one'],
     ['delete_task', 'stale revision'],
     ['list_changes', 'expired history'],
     ['publish_note', 'without publishing access'],
@@ -396,4 +396,61 @@ await test('an invalid task cursor tells the caller how to restart the list', as
     JSON.stringify(reply.content),
     /Start the list again without a cursor/,
   );
+});
+
+await test('complete_task says that an old revision is accepted, and only delete_task requires the current one', async () => {
+  const workspaceId = '14871a5a-da1a-4e90-94da-45c79ac85341';
+  const taskId = '14871a5b-da1a-4e90-94da-45c79ac85341';
+  const occurrenceId = '14871a5c-da1a-4e90-94da-45c79ac85341';
+  const target = { workspaceId, taskId, seenRevision: 1 };
+  const bodies = new Map<string, unknown>();
+  const run = (name: string, input: Record<string, unknown>) => {
+    const tool = mcpTools.find(({ definition }) => definition.name === name);
+    assert.ok(tool);
+    return runTool(
+      tool,
+      { ...target, ...input },
+      (operation, request) => {
+        bodies.set(operation, request?.body);
+        return Promise.resolve({
+          status: 200,
+          body: {
+            kind: 'unchanged',
+            conflicts: [],
+            task: {
+              id: taskId,
+              workspaceId,
+              occurrenceId,
+              revision: 3,
+              state: 'open',
+              trashedAt: null,
+            },
+          },
+        });
+      },
+      'grant',
+    );
+  };
+  const requiresCurrent = (operation: string) =>
+    Reflect.get(Object(bodies.get(operation)), 'requireCurrentRevision');
+
+  const answer = await run('complete_task', { occurrenceId });
+  assert.notEqual(answer.isError, true);
+  assert.partialDeepStrictEqual(answer.structuredContent, {
+    outcome: 'unchanged',
+    revision: 3,
+  });
+  await run('complete_task', { action: 'reopen', completionId: occurrenceId });
+  await run('delete_task', {});
+  assert.equal(requiresCurrent('completeTask'), undefined);
+  assert.equal(requiresCurrent('reopenTask'), undefined);
+  assert.equal(requiresCurrent('trashTask'), true);
+
+  const description = mcpTools.find(
+    ({ definition }) => definition.name === 'complete_task',
+  )?.definition.description;
+  assert.ok(description);
+  assert.doesNotMatch(description, /stale/);
+  assert.match(description, /An older seenRevision is accepted/);
+  assert.match(description, /outcome unchanged means/);
 });
