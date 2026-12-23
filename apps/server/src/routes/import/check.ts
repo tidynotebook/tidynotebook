@@ -10,8 +10,9 @@ import {
   normalizePath,
   type WorkspaceStore,
 } from '@tidynotebook/core';
-import { markdownLimits, parseMarkdown } from '@tidynotebook/markdown';
+import { markdownLimits } from '@tidynotebook/markdown';
 import {
+  checkNote,
   markdownLimitCode,
   writeChargeBytes,
 } from '@tidynotebook/storage-server';
@@ -276,7 +277,7 @@ export async function checkArchive(
     );
     try {
       const text = importedNoteText(original, note.path, links);
-      parseMarkdown(text);
+      await checkNote(text);
       notes.push({ ...note, bytes: utf8Bytes(text) });
     } catch (error) {
       // Each limit of the grammar has its own code, so the person reads the

@@ -66,6 +66,11 @@ export {
 export { readOnlyTransactionCode } from './workspace-store/publication-transaction.ts';
 export { markdownLimitCode } from './markdown-limits.ts';
 export {
+  checkNote,
+  setNoteParserObserver,
+  type NoteParserFault,
+} from './note-parser.ts';
+export {
   isDatabaseTimeout,
   isDatabaseUnavailable,
   isLockTimeout,
