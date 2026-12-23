@@ -12,9 +12,9 @@
  * trial document, then refuses any unresolved insertion or deletion, any
  * structure other than plain text, and any result past the bounds.
  */
-import { diffChars } from 'diff/lib/diff/character.js';
 import * as Y from 'yjs';
 import { documentBounds, type DocumentBounds } from './bounds.ts';
+import { textChanges } from './text-changes.ts';
 
 /** The name of the one text root of a note document. */
 export const noteTextRoot = 'text';
@@ -286,6 +286,7 @@ export function compactDocument(updates: readonly Uint8Array[]): Uint8Array {
  * Trash, an import, and the link rewrites that follow a move. Each of them
  * edits the document rather than starting a new one, so every character that
  * stays keeps its identity and a device that holds older work still merges.
+ * The comparison has a limit, so a large rewrite keeps fewer identities.
  */
 export function replaceDocumentText(
   document: Uint8Array,
@@ -299,18 +300,9 @@ export function replaceDocumentText(
     const current = live.toJSON();
     if (current !== text) {
       doc.transact(() => {
-        let at = 0;
-        for (const part of diffChars(current, text)) {
-          if (part.added === true) {
-            live.insert(at, part.value);
-            at += part.value.length;
-            continue;
-          }
-          if (part.removed === true) {
-            live.delete(at, part.value.length);
-            continue;
-          }
-          at += part.value.length;
+        for (const change of textChanges(current, text).reverse()) {
+          if (change.length > 0) live.delete(change.offset, change.length);
+          if (change.text !== '') live.insert(change.offset, change.text);
         }
       });
     }
