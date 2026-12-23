@@ -60,7 +60,7 @@ export const checkNoticeDelayMs = 400;
 export const checkStaleAfterMs = 15_000;
 
 /** The sync states in which no check can end until something changes. */
-export function checkBlocked(state: SyncState): boolean {
+function checkBlocked(state: SyncState): boolean {
   return (
     state.kind === 'waiting' ||
     state.kind === 'download-limit' ||
@@ -71,6 +71,17 @@ export function checkBlocked(state: SyncState): boolean {
     state.kind === 'server-behind' ||
     state.kind === 'stopped'
   );
+}
+
+/**
+ * Whether a check that starts now can reach the server.
+ *
+ * `waiting` is the answer of an earlier request. The connection can be back
+ * since then, mostly after a long time away, so only a device that knows that
+ * it is offline counts as offline here.
+ */
+export function checkCanStart(online: boolean, state: SyncState): boolean {
+  return online && (state.kind === 'waiting' || !checkBlocked(state));
 }
 
 /** Whether the proof time of the store ends the check that started then. */
@@ -124,8 +135,7 @@ export type CopyProof = { readonly copy: OpenCopy; readonly servedAt: number };
  * Whether a copy that opens again is still current without a check.
  *
  * The application rests while the person reads new terms. A short rest is no
- * longer than a short time in a hidden tab, and a check would stop a person
- * who types at once.
+ * longer than a short time in a hidden tab, so it needs no check either.
  */
 export function keepsProof(
   proof: CopyProof | null,

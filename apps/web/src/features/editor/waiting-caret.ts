@@ -19,6 +19,18 @@ type WaitingView = Pick<EditorView, 'posAtCoords' | 'dispatch' | 'focus'> & {
 };
 
 /**
+ * Whether the text has the focus of the page. A page can become visible before
+ * its window has the focus, and the text then still gets the next key.
+ */
+export function textHasFocus(
+  view: Pick<WaitingView, 'contentDOM'> & {
+    readonly root: { readonly activeElement: EventTarget | null };
+  },
+): boolean {
+  return view.root.activeElement === view.contentDOM;
+}
+
+/**
  * Hears the presses until the answer runs. `opened` states that the input
  * opened, `focusIsFree` that no control holds the focus, and `isControl` that a
  * press belongs to a control in the text, which keeps the caret in its place.

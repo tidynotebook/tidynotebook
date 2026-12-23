@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  checkCanStart,
   checkEnded,
   freshnessLine,
   freshnessPhoneLine,
@@ -164,4 +165,13 @@ await test('a check that runs past its deadline lets the person edit', () => {
     }),
     { kind: 'current' },
   );
+});
+
+await test('a request that failed before the return does not stop the check', () => {
+  assert.equal(checkCanStart(true, { kind: 'waiting' }), true);
+  assert.equal(checkCanStart(true, { kind: 'in-step' }), true);
+  assert.equal(checkCanStart(false, { kind: 'waiting' }), false);
+  assert.equal(checkCanStart(false, { kind: 'in-step' }), false);
+  for (const kind of ['signed-out', 'consent', 'stopped'] as const)
+    assert.equal(checkCanStart(true, { kind }), false);
 });

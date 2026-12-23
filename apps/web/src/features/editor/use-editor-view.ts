@@ -30,7 +30,7 @@ import type { NoteSession } from './note-session.ts';
 import type { ScreenNote } from './screen-note.ts';
 import { recordTiming } from './timing.ts';
 import { toolSlashCommands } from './tool-slash-commands.ts';
-import { waitForInput } from './waiting-caret.ts';
+import { textHasFocus, waitForInput } from './waiting-caret.ts';
 
 export type EditorViewInput = {
   readonly viewRef: RefObject<EditorView | null>;
@@ -82,7 +82,7 @@ export function useEditorView({
   const hadFocusRef = useRef(false);
   useLayoutEffect(() => {
     const view = viewRef.current;
-    hadFocusRef.current = view?.hasFocus ?? false;
+    hadFocusRef.current = view !== null && textHasFocus(view);
     if (view !== null) setEditorReadOnly(view, inputBlocked);
   }, [viewRef, inputBlocked]);
 

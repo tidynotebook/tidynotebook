@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
-import { checkBlocked } from '../lib/freshness.ts';
+import { checkCanStart } from '../lib/freshness.ts';
 import { createInputHold, type InputHold } from '../lib/input-hold.ts';
 import type { SyncState } from '../lib/sync-state.ts';
 
@@ -26,7 +26,7 @@ export function useInputHold(
       },
     }),
   );
-  const checkable = online && !checkBlocked(state);
+  const checkable = checkCanStart(online, state);
   useLayoutEffect(() => {
     hold.checkable(checkable);
   }, [hold, checkable]);

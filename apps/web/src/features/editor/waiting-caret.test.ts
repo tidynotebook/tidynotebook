@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { waitForInput } from './waiting-caret.ts';
+import { textHasFocus, waitForInput } from './waiting-caret.ts';
 
 /** A note that takes no input, with a page whose focus the test moves. */
 function openBlockedNote(hadFocus = false) {
@@ -81,4 +81,16 @@ await test('a note that had the focus gets it back without a press', () => {
   moved.page.focusIsFree = false;
   moved.end(true);
   assert.deepEqual(moved.log, []);
+});
+
+await test('the active element decides, also when the window has no focus', () => {
+  const contentDOM = new EventTarget();
+  const view = (activeElement: EventTarget | null) => ({
+    contentDOM,
+    root: { activeElement },
+    hasFocus: false,
+  });
+  assert.equal(textHasFocus(view(contentDOM)), true);
+  assert.equal(textHasFocus(view(new EventTarget())), false);
+  assert.equal(textHasFocus(view(null)), false);
 });

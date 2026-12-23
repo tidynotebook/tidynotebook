@@ -11,7 +11,7 @@ import {
   type LocalStore,
   type SyncNotice,
 } from '@tidynotebook/sync';
-import { createFocusPass } from '../lib/focus-pass.ts';
+import { createCopyReturn } from '../lib/copy-return.ts';
 import { onPageReturn } from '../lib/page-return.ts';
 import { watchPageAway } from '../lib/page-away.ts';
 import { displayNoteName } from '../lib/note-name.ts';
@@ -34,6 +34,24 @@ import { type SyncValue, NoticesContext } from './sync-context.ts';
 import { useSyncSession } from './sync.ts';
 
 /**
+ * What the engine of one workspace reported.
+ *
+ * Another workspace starts with no report in the same commit, because a request
+ * that failed for the one before says nothing about its copy.
+ */
+function useSyncReport(workspaceId: string | null) {
+  const [reported, setReported] = useState(workspaceId);
+  const [state, setState] = useState<SyncState>(startingSyncState);
+  const [noteName, setNoteName] = useState<string | null>(null);
+  if (reported !== workspaceId) {
+    setReported(workspaceId);
+    setState(startingSyncState);
+    setNoteName(null);
+  }
+  return { state, setState, noteName, setNoteName };
+}
+
+/**
  * Runs the foreground sync engine of the workspace the person is reading.
  *
  * Returns the typed sync state. The engine only announces changes, so the
@@ -48,8 +66,7 @@ export function useWorkspaceSync(
   accountId: string | null,
   workspaceId: string | null,
 ): SyncValue {
-  const [state, setState] = useState<SyncState>(startingSyncState);
-  const [noteName, setNoteName] = useState<string | null>(null);
+  const { state, setState, noteName, setNoteName } = useSyncReport(workspaceId);
   const [online, setOnline] = useState(
     () => typeof navigator === 'undefined' || navigator.onLine,
   );
@@ -186,34 +203,22 @@ export function useWorkspaceSync(
       setOnline(false);
       setState({ kind: 'waiting' });
     };
-    // A tab that comes back to the screen asks for a pass. `focus` alone is
-    // not enough: a browser gives a tab that becomes visible again only the
-    // visibility event, so a person who returns to the tab would otherwise
-    // wait for the safety interval. One return often sends both events, and a
-    // person who moves between two windows returns again soon, so the bound in
-    // `lib/focus-pass.ts` holds the ask to one pass for each quiet period.
-    const focusPass = createFocusPass();
-    const onReturn = (): void => {
-      if (focusPass.ask(Date.now())) requestSync();
-    };
-    const onVisibility = (): void => {
-      if (document.visibilityState === 'visible') onReturn();
-      // Another tab can read the feed for this one, so the time that a return
-      // starts from is read again before this tab rests.
-      else check.read();
-    };
-    // A browser can freeze a hidden tab for days. The return checks the copy
-    // before it counts as current, whatever the focus bound says.
-    const away = watchPageAway(() => {
-      check.restart();
-      hold.restart();
-      focusPass.ask(Date.now());
-      requestSync();
-      notices.requestPull(activeWorkspace);
+    const back = createCopyReturn({
+      check,
+      hold,
+      requestSync,
+      requestPull: () => {
+        notices.requestPull(activeWorkspace);
+      },
+      now: Date.now,
     });
+    const onVisibility = (): void => {
+      back.visibility(document.visibilityState === 'visible');
+    };
+    const away = watchPageAway(back.afterLong);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
-    window.addEventListener('focus', onReturn);
+    window.addEventListener('focus', back.focused);
     document.addEventListener('visibilitychange', onVisibility);
     readQueue();
     const running = engine.run(controller.signal);
@@ -234,7 +239,7 @@ export function useWorkspaceSync(
       unsubscribe();
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
-      window.removeEventListener('focus', onReturn);
+      window.removeEventListener('focus', back.focused);
       document.removeEventListener('visibilitychange', onVisibility);
       controller.abort();
       engine.stop();
@@ -250,6 +255,8 @@ export function useWorkspaceSync(
     recheckAccount,
     check,
     hold,
+    setState,
+    setNoteName,
   ]);
 
   const requestSync = useCallback((): void => {
