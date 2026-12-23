@@ -17,9 +17,11 @@ import {
 } from '../documents.ts';
 import {
   bodyOfDigest,
+  draftBase,
   draftLeads,
   draftsOfFile,
   localVersion,
+  pathOnBase,
   type LocalStoreContext,
 } from '../shared.ts';
 
@@ -72,7 +74,7 @@ function headNote(
         ? null
         : {
             ...note,
-            path: checkpoint?.path ?? file.path,
+            path: checkpoint?.path ?? file.acceptedPath ?? file.path,
             text: body,
             baseRevisionId: checkpoint?.revisionId ?? acceptedRevisionId,
           },
@@ -210,20 +212,26 @@ type AcceptedHead = Awaited<ReturnType<typeof readNoteSnapshot>>['accepted'];
  * device. A pending rename or deletion is never treated as equal.
  */
 async function acceptedHolds(
-  accepted: AcceptedHead,
+  { accepted, file, head }: Awaited<ReturnType<typeof readNoteSnapshot>>,
   draft: DraftRow,
 ): Promise<boolean> {
-  if (accepted.digest === null || draft.deleted || draft.path !== accepted.path)
+  const base = draftBase(draft);
+  // A draft of an earlier head names the path that the file had there.
+  const path =
+    base === accepted.revisionId
+      ? (head?.path ?? accepted.path)
+      : accepted.path;
+  if (
+    accepted.digest === null ||
+    draft.deleted ||
+    pathOnBase(file, draft.path, base) !== path
+  )
     return false;
   if (accepted.text !== null) return accepted.text === draft.text;
   return (
     (await guard('reading a cached note', () => contentDigest(draft.text))) ===
     accepted.digest
   );
-}
-
-function draftBase(draft: DraftRow): string | null {
-  return draft.lastCheckpointId ?? draft.baseRevisionId;
 }
 
 /**
@@ -325,7 +333,7 @@ export async function readCachedNote(
   if (draft === null) return withHead(snapshot.head);
   const accepted = snapshot.accepted;
 
-  if (await acceptedHolds(accepted, draft)) {
+  if (await acceptedHolds(snapshot, draft)) {
     await dropStaleDraft(ctx, accountId, workspaceId, draft);
     return withHead(snapshot.head);
   }
@@ -340,7 +348,10 @@ export async function readCachedNote(
 
   return withDocument({
     fileId,
-    path: leads || stale ? draft.path : (accepted.path ?? draft.path),
+    path:
+      leads || stale
+        ? pathOnBase(snapshot.file, draft.path, draftBase(draft))
+        : (accepted.path ?? draft.path),
     text: covered === null ? draft.text : readDocumentText(covered.bytes),
     deleted: draft.deleted,
     workingCopyId: draft.workingCopyId,
