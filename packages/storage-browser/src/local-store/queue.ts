@@ -37,10 +37,14 @@ import {
   readStoredDocumentRow,
 } from './documents.ts';
 import { legacyWorkspaces } from './legacy.ts';
-import { dropSupersededSaves, moveChildrenOffParked } from './parked.ts';
+import {
+  dropSupersededSaves,
+  moveChildrenOffParked,
+  queueRowsOf,
+} from './parked.ts';
 import { recordMergeReview } from './reviews.ts';
 import {
-  draftsOfFile,
+  dropDeletedDrafts,
   forgetMutationWork,
   writeRecovery,
   type LocalStoreContext,
@@ -210,15 +214,9 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       .where('[serverOrigin+accountId+workspaceId+mutationId]')
       .equals([serverOrigin, accountId, workspaceId, entry.mutationId])
       .toArray();
-    const range = partitionRange(serverOrigin, accountId, workspaceId);
-    const laterQueue = (
-      await tables.queue
-        .where('[serverOrigin+accountId+workspaceId+sequence]')
-        .between(range.lower, range.upper, true, true)
-        .toArray()
-    )
-      .map((row: unknown) => validateQueueRow(row))
-      .filter((row) => row.sequence > entry.sequence);
+    const laterQueue = (await queueRowsOf(ctx, accountId, workspaceId)).filter(
+      (row) => row.sequence > entry.sequence,
+    );
     const accepted = new Set(result.revisionIds);
     // The entry leaves the queue before the feed brings its work, so
     // the document keeps what the server acknowledged. It comes from
@@ -308,20 +306,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       // it goes once this checkpoint is the local head and no later
       // local work depends on it.
       if (checkpoint.deleted && later === null)
-        for (const draft of await draftsOfFile(
-          ctx,
-          accountId,
-          workspaceId,
-          fileId,
-        )) {
-          if (!draft.deleted) continue;
-          await tables.drafts.delete([
-            serverOrigin,
-            accountId,
-            workspaceId,
-            draft.workingCopyId,
-          ]);
-        }
+        await dropDeletedDrafts(ctx, accountId, workspaceId, fileId);
 
       for (const row of advanceFollowers(
         entry,

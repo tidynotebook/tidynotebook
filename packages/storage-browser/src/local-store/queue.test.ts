@@ -318,7 +318,10 @@ await test('one answer writes each waiting save one time', async (t) => {
   for (let made = 0; made < 12; made += 1) await save();
   const puts = t.mock.method(IDBObjectStore.prototype, 'put');
   const queuePuts = (): number =>
-    puts.mock.calls.filter((call) => call.this?.name === 'queue').length;
+    puts.mock.calls.filter(
+      ({ this: table }) =>
+        table instanceof IDBObjectStore && table.name === 'queue',
+    ).length;
   await accept('renamed.md', 4);
   assert.equal(queuePuts(), 8);
   assert.deepEqual(

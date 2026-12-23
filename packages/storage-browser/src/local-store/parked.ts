@@ -26,7 +26,7 @@ import {
 } from './shared.ts';
 
 /** Every queue row of one partition, in submission order. */
-async function queueRowsOf(
+export async function queueRowsOf(
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
