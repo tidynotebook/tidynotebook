@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import {
   getSetupStatus,
   type GetSetupStatusResponse,
@@ -10,6 +10,8 @@ import {
   LoadingState,
   Notice,
 } from '@tidynotebook/ui';
+import { signInRoute } from '../../lib/sign-in-return.ts';
+import { signUpRefOf, withSignUpRef } from '../../lib/sign-up-ref.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { AuthFrame } from './auth-frame.tsx';
 
@@ -33,6 +35,7 @@ export function AccountFeature({
 }): ReactNode {
   const { title, unavailable } = features[feature];
   useDocumentTitle(title);
+  const signUpRef = signUpRefOf(useLocation().search);
   const [status, setStatus] = useState<
     GetSetupStatusResponse | 'failed' | null
   >(null);
@@ -79,7 +82,10 @@ export function AccountFeature({
       ) : (
         <p className="text-body text-muted">{unavailable}</p>
       )}
-      <Link className={buttonClassName({ variant: 'ghost' })} to="/login">
+      <Link
+        className={buttonClassName({ variant: 'ghost' })}
+        to={withSignUpRef(signInRoute, signUpRef)}
+      >
         Back to sign in
       </Link>
     </AuthFrame>

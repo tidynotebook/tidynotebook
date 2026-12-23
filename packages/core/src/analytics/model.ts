@@ -1,9 +1,9 @@
 /**
  * The shapes of the product analytics catalog.
  *
- * A property can only be an enum, a boolean or a bounded integer. No free
- * text can pass, so an event can never carry note or task content, a title, a
- * file name, an address or any other value that a person typed.
+ * A property can only be an enum, a boolean, a bounded integer or a tag. No
+ * free text can pass, so an event can never carry note or task content, a
+ * title, a file name, an address or any other value that a person typed.
  */
 
 /**
@@ -44,19 +44,25 @@ export type AnalyticsFeature = (typeof analyticsFeatures)[number];
 
 /**
  * Where an event starts. `server` events come from the core server,
- * `client` events from the web application, and `billing` events from the
- * hosted billing service, which reads Paddle.
+ * `client` events from the web application, `billing` events from the
+ * hosted billing service, which reads Paddle, and `site` events from the
+ * server of the public site of the hosted service.
  */
-export const analyticsSources = ['server', 'client', 'billing'] as const;
+export const analyticsSources = [
+  'server',
+  'client',
+  'billing',
+  'site',
+] as const;
 
 export type AnalyticsSource = (typeof analyticsSources)[number];
 
 /**
  * The code that owns an event and answers for its meaning: `core` for the
- * core server, `web` for the web application and `billing` for the hosted
- * billing service.
+ * core server, `web` for the web application, `billing` for the hosted
+ * billing service and `site` for the public site of the hosted service.
  */
-export const analyticsOwners = ['core', 'web', 'billing'] as const;
+export const analyticsOwners = ['core', 'web', 'billing', 'site'] as const;
 
 export type AnalyticsOwner = (typeof analyticsOwners)[number];
 
@@ -73,7 +79,23 @@ export type IntegerProperty = {
   readonly max: number;
 };
 
-export type PropertySpec = EnumProperty | BooleanProperty | IntegerProperty;
+/**
+ * A short label that the author of a link wrote, such as `hn`. It is the one
+ * kind whose values the catalog cannot list, because a new link must need no
+ * release. Use it only for a value that comes from a link and never for a
+ * value that a person typed into the application.
+ */
+export type TagProperty = { readonly kind: 'tag' };
+
+export type PropertySpec =
+  EnumProperty | BooleanProperty | IntegerProperty | TagProperty;
+
+/**
+ * The shape of a tag. An address does not fit, because it needs `@` and a dot.
+ * A phone number or a numeric ID does not fit, because a tag starts with a
+ * letter. The contract states the same pattern in `SignUpRef.yaml`.
+ */
+export const analyticsTagPattern = /^[a-z][a-z0-9-]{0,31}$/;
 
 export type EventSpec = {
   readonly feature: AnalyticsFeature;
@@ -92,7 +114,9 @@ export type PropertyValue<S extends PropertySpec> = S extends {
   ? V
   : S extends BooleanProperty
     ? boolean
-    : number;
+    : S extends TagProperty
+      ? string
+      : number;
 
 /**
  * The properties that one event spec needs. Every property is required. An

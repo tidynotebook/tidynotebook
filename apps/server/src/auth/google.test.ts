@@ -155,12 +155,18 @@ function installation() {
   };
 }
 
+/** What the request of a sign-in with no channel tag says. */
+const origin = { headers: undefined, ref: null };
+
 const verified = { email: 'person@example.com', emailVerified: true };
 
 await test('a verified Google address of an open installation makes one account', async () => {
   const place = installation();
   assert.equal(await place.rules.admit(verified), null);
-  assert.equal(await place.rules.register('google-user', verified), null);
+  assert.equal(
+    await place.rules.register('google-user', verified, origin),
+    null,
+  );
   const accountId = place.accounts.get('google-user');
   assert.ok(accountId !== undefined);
   assert.deepEqual(place.made, [accountId]);
@@ -172,7 +178,7 @@ await test('Google makes no account for an address that it did not verify', asyn
   const unverified = { email: 'person@example.com', emailVerified: false };
   assert.equal(await place.rules.admit(unverified), 'email_not_verified');
   assert.equal(
-    await place.rules.register('google-user', unverified),
+    await place.rules.register('google-user', unverified, origin),
     'email_not_verified',
   );
   assert.equal(place.accounts.size, 0);
@@ -184,7 +190,7 @@ await test('an invitation installation makes no account for a new Google identit
   place.closeRegistration();
   assert.equal(await place.rules.admit(verified), 'registration_closed');
   assert.equal(
-    await place.rules.register('google-user', verified),
+    await place.rules.register('google-user', verified, origin),
     'registration_closed',
   );
   assert.equal(place.accounts.size, 0);
@@ -195,7 +201,7 @@ await test('a policy that closes after the user is written still makes no accoun
   assert.equal(await place.rules.admit(verified), null);
   place.closeRegistration();
   assert.equal(
-    await place.rules.register('google-user', verified),
+    await place.rules.register('google-user', verified, origin),
     'registration_closed',
   );
   assert.equal(place.accounts.size, 0);
@@ -207,7 +213,7 @@ await test('another spelling of a mailbox that has an account makes no account',
   place.taken.add('person@example.com');
   assert.equal(await place.rules.admit(verified), 'mailbox_taken');
   assert.equal(
-    await place.rules.register('google-user', verified),
+    await place.rules.register('google-user', verified, origin),
     'mailbox_taken',
   );
   assert.equal(place.accounts.size, 0);
@@ -217,7 +223,7 @@ await test('an identity user that has an account never gets a second one', async
   const place = installation();
   place.accounts.set('google-user', 'disabled-account');
   assert.equal(
-    await place.rules.register('google-user', verified),
+    await place.rules.register('google-user', verified, origin),
     'account_unavailable',
   );
   assert.equal(place.accounts.get('google-user'), 'disabled-account');

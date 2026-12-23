@@ -64,6 +64,7 @@ import {
   providerRefusalMessages,
 } from './google.ts';
 import type { ProviderSignIn } from './provider-sign-in.ts';
+import { signUpOriginOf, type SessionContext } from './sign-up-origin.ts';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { relations } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -547,18 +548,7 @@ export function identityDatabaseHooks(
       create: {
         before: async (
           session: { userId: string },
-          context: {
-            path?: string;
-            request?: Request | undefined;
-            context?: {
-              internalAdapter: {
-                findUserById(id: string): Promise<{
-                  email: string;
-                  emailVerified: boolean;
-                } | null>;
-              };
-            };
-          } | null,
+          context: SessionContext | null,
         ): Promise<void> => {
           if (await options.sessionAllowed(session.userId)) return;
           // The first session of a new Google identity makes its account
@@ -575,7 +565,7 @@ export function identityDatabaseHooks(
               : await options.providerSignIn?.register(
                   session.userId,
                   user,
-                  context?.request?.headers,
+                  await signUpOriginOf(context),
                 );
           if (
             refusal === null &&

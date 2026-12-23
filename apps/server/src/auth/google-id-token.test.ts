@@ -3,7 +3,8 @@
  * route of Better Auth over a database in memory. Better Auth verifies each
  * token with its Google provider. The tests sign tokens with a key of their
  * own and answer the key request of the provider with it, so no request
- * leaves the process.
+ * leaves the process. One test runs the redirect flow in the same way, with an
+ * answer of its own for the code exchange.
  */
 import assert from 'node:assert/strict';
 import {
@@ -37,6 +38,7 @@ import { registrationKey } from './registration.ts';
 const origin = 'https://notes.example';
 const clientId = '1234-abcd.apps.googleusercontent.com';
 const googleKeys = 'https://www.googleapis.com/oauth2/v3/certs';
+const googleTokens = 'https://oauth2.googleapis.com/token';
 
 const googleKey = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const strangerKey = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -46,6 +48,15 @@ const kid = 'test-key';
 globalThis.fetch = (input) => {
   const url =
     input instanceof Request ? input.url : new URL(String(input)).href;
+  if (url === googleTokens)
+    return Promise.resolve(
+      Response.json({
+        access_token: 'access',
+        token_type: 'Bearer',
+        expires_in: 3600,
+        id_token: idToken(),
+      }),
+    );
   if (url !== googleKeys)
     return Promise.reject(new Error(`The test refuses a request to ${url}.`));
   const jwk = googleKey.publicKey.export({ format: 'jwk' });
@@ -101,6 +112,7 @@ function installation(google: Partial<GoogleConfig> = {}) {
   const accounts = new Map<string, string>();
   const disabled = new Set<string>();
   const made: string[] = [];
+  const refs: (string | null)[] = [];
   const locks: string[] = [];
   const taken = new Set<string>();
   let policy: RegistrationPolicy = 'open';
@@ -126,8 +138,9 @@ function installation(google: Partial<GoogleConfig> = {}) {
       locks.push(key);
       return run();
     },
-    onAccountMade: (accountId) => {
+    onAccountMade: (accountId, { ref }) => {
       made.push(accountId);
+      refs.push(ref);
     },
   });
   const config: GoogleConfig = {
@@ -178,7 +191,11 @@ function installation(google: Partial<GoogleConfig> = {}) {
   };
 
   /** Sends the ID token of the account button to the sign-in route. */
-  const signIn = async (token: string, nonce?: string) => {
+  const signIn = async (
+    token: string,
+    nonce?: string,
+    additionalData?: Record<string, unknown>,
+  ) => {
     const response = await auth.handler(
       new Request(`${origin}/api/auth/sign-in/social`, {
         method: 'POST',
@@ -188,6 +205,7 @@ function installation(google: Partial<GoogleConfig> = {}) {
           callbackURL: '/',
           errorCallbackURL: '/login',
           idToken: nonce === undefined ? { token } : { token, nonce },
+          ...(additionalData === undefined ? {} : { additionalData }),
         }),
       }),
     );
@@ -208,13 +226,51 @@ function installation(google: Partial<GoogleConfig> = {}) {
     };
   };
 
+  /**
+   * Starts the redirect flow, and opens the callback as the browser does when
+   * it comes back from Google. The callback request holds no channel tag.
+   */
+  const redirectSignIn = async (
+    additionalData?: Record<string, unknown>,
+    answer: Record<string, string> = { code: 'code' },
+  ) => {
+    const start = await auth.handler(
+      new Request(`${origin}/api/auth/sign-in/social`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin },
+        body: JSON.stringify({
+          provider: 'google',
+          callbackURL: '/',
+          errorCallbackURL: '/login?ref=hn',
+          ...(additionalData === undefined ? {} : { additionalData }),
+        }),
+      }),
+    );
+    const body: unknown = await start.json();
+    const google = new URL(String(Reflect.get(Object(body), 'url')));
+    const callback = new URL(`${origin}/api/auth/callback/google`);
+    for (const [name, value] of Object.entries(answer))
+      callback.searchParams.set(name, value);
+    callback.searchParams.set('state', google.searchParams.get('state') ?? '');
+    const cookie = start.headers
+      .getSetCookie()
+      .map((value) => value.split(';', 1)[0])
+      .join('; ');
+    const response = await auth.handler(
+      new Request(callback, { headers: { cookie } }),
+    );
+    return { google, response };
+  };
+
   return {
     signIn,
+    redirectSignIn,
     addLocal,
     tables,
     accounts,
     disabled,
     made,
+    refs,
     locks,
     taken,
     closeRegistration: () => {
@@ -235,6 +291,58 @@ await test('a verified new Google identity gets an account through the one regis
   assert.deepEqual(site.locks, [registrationKey('a.person@example.com')]);
   assert.equal(site.tables.user?.length, 1);
   assert.equal(site.tables.session?.length, 1);
+});
+
+await test('the account button gives the channel tag of the page to the new account', async () => {
+  for (const [data, ref] of [
+    [{ ref: 'hn' }, 'hn'],
+    [{ ref: 'person@example.com' }, null],
+    [{ ref: { hn: true } }, null],
+    [undefined, null],
+  ] as const) {
+    const site = installation();
+    const result = await site.signIn(idToken(), 'page-nonce', data);
+    assert.equal(result.status, 200);
+    assert.deepEqual(site.refs, [ref]);
+  }
+});
+
+await test('the redirect flow keeps the channel tag on the server until the callback', async () => {
+  for (const [data, ref] of [
+    [{ ref: 'reddit' }, 'reddit'],
+    [{ ref: 'person@example.com' }, null],
+    [undefined, null],
+  ] as const) {
+    const site = installation();
+    const { google, response } = await site.redirectSignIn(data);
+    assert.equal(google.href.includes('reddit'), false);
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'), '/');
+    assert.deepEqual(site.refs, [ref]);
+  }
+});
+
+await test('a cancelled Google sign-in keeps the channel tag for the next attempt', async () => {
+  const site = installation();
+  const { response } = await site.redirectSignIn(
+    { ref: 'hn' },
+    { error: 'access_denied' },
+  );
+  assert.equal(response.status, 302);
+  const back = new URL(response.headers.get('location') ?? '', origin);
+  assert.equal(back.origin, origin);
+  assert.equal(back.pathname, '/login');
+  assert.equal(back.searchParams.get('ref'), 'hn');
+  assert.equal(back.searchParams.get('error'), 'access_denied');
+  assert.deepEqual(site.refs, []);
+});
+
+await test('an account that exists reports no channel tag', async () => {
+  const site = installation();
+  site.addLocal('a.person@example.com', true);
+  const result = await site.signIn(idToken(), 'page-nonce', { ref: 'hn' });
+  assert.equal(result.status, 200);
+  assert.deepEqual(site.refs, []);
 });
 
 await test('the ID token path stores no Google token', async () => {
