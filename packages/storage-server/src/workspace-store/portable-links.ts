@@ -93,8 +93,7 @@ export async function updateAcceptedIndexes(
     readonly targets: ReadonlySet<string>;
   }[] = [];
   for (const tip of searchable) {
-    // A batch of an import can hold many large notes. A turn between two
-    // parses lets the server answer other requests.
+    // A turn between two notes lets the server answer other requests.
     if (linked.length > 0) await nextTurn();
     const text = tip.content.kind === 'markdown' ? tip.content.text : '';
     const indexed = searchableNote(text, tip.path);

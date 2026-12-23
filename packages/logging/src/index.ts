@@ -106,12 +106,13 @@ export type LogEventFields = {
     readonly stack: string;
   };
   /**
-   * The end of a stall. `recovered` is a main thread that answers again, and
-   * `stopped` is a process that the server ended at the limit.
+   * The end of a stall. `recovered` is a main thread that answers again,
+   * `stopped` is a process that the server ends at the limit, and
+   * `stop_failed` is one that it could not end, so the stall continues.
    */
   readonly 'process.stall_ended': {
     readonly durationMs: number;
-    readonly outcome: 'recovered' | 'stopped';
+    readonly outcome: 'recovered' | 'stopped' | 'stop_failed';
   };
   readonly 'maintenance.failed': { readonly job: MaintenanceJob };
   /**

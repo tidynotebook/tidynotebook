@@ -185,9 +185,16 @@ this itself:
 
 - After 10 seconds, it writes a `process.stalled` line to the log. The line names the
   place in the code, and it holds no note text.
-- After 30 seconds, it writes `process.stall_ended` with the outcome `stopped` and ends
-  itself with the exit code 70. Docker then starts it again.
+- After 120 seconds, it writes `process.stall_ended` with the outcome `stopped` and ends
+  itself. Docker then starts it again. The exit code is 137. It is 70 when you start Node
+  as the first process of a container of your own.
 - If the app answers again before that, the outcome is `recovered`.
+- If the app cannot end itself, the outcome is `stop_failed`. Restart the container. This
+  can occur only when Node is the first process of the container.
 
-To change the 30 seconds, or to turn off the restart, see
-[Stop the server](configuration.md#stop-the-server).
+You can set a shorter time with `TIDYNOTEBOOK_STALL_LIMIT_MS`. Do this only when the
+container has at least one full processor. With a small share of a processor, a correct
+step takes much longer. If the app ends itself during such a step, a client can send the
+same work again, and the app can end itself again.
+
+To turn off the restart, set `0`. See [Stop the server](configuration.md#stop-the-server).

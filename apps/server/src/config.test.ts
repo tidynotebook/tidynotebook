@@ -536,7 +536,7 @@ await test('the stall limit is off, or longer than the time to its report', () =
         value === undefined ? {} : { TIDYNOTEBOOK_STALL_LIMIT_MS: value },
       ),
     ).stallLimitMs;
-  assert.equal(limitOf(), 30_000);
+  assert.equal(limitOf(), 120_000);
   assert.equal(limitOf('0'), 0);
   assert.equal(limitOf('20000'), 20_000);
   assert.throws(

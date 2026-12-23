@@ -27,9 +27,9 @@ export function observeRecords(
   };
 }
 
-/** A sink that shows each record to the readers and then writes it. */
-export function observedSink(write: (record: LogRecord) => void): LogSink {
-  return {
+/** Builds the only sink that writes application records through Pino. */
+export function createServerLogger(transport: FastifyBaseLogger): Logger {
+  const sink: LogSink = {
     write(record): void {
       for (const observer of recordObservers) {
         try {
@@ -38,19 +38,11 @@ export function observedSink(write: (record: LogRecord) => void): LogSink {
           // A fault of the export must never stop the log or the request.
         }
       }
-      write(record);
+      const { level, ...payload } = record;
+      transport[level](payload);
     },
   };
-}
-
-/** Builds the only sink that writes application records through Pino. */
-export function createServerLogger(transport: FastifyBaseLogger): Logger {
-  return createLogger(
-    observedSink(({ level, ...payload }) => {
-      transport[level](payload);
-    }),
-    { ambient: currentLogContext },
-  );
+  return createLogger(sink, { ambient: currentLogContext });
 }
 
 /** A content-free name for an unknown failure. */

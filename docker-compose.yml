@@ -132,7 +132,7 @@ services:
       TIDYNOTEBOOK_SHUTDOWN_GRACE_MS: ${TIDYNOTEBOOK_SHUTDOWN_GRACE_MS:-${NOTESAPP_SHUTDOWN_GRACE_MS:-}}
       TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS: ${TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS:-${NOTESAPP_SHUTDOWN_DEADLINE_MS:-}}
       # The time after which a server that answers nothing ends its process. An
-      # empty value keeps the default that apps/server/src/config.ts states.
+      # empty value keeps the default of apps/server/src/stop-settings.ts.
       TIDYNOTEBOOK_STALL_LIMIT_MS: ${TIDYNOTEBOOK_STALL_LIMIT_MS:-}
       # The storage limit of a new account, in bytes, and the life of a new
       # invitation, in hours. An empty value keeps the default that

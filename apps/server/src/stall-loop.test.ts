@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  createReportQueue,
+  type StallEffects,
+  watchBeats,
+} from './stall-loop.ts';
+
+class Ended extends Error {}
+
+/**
+ * Runs the loop over these beats, one for each tick, and gives what it did.
+ * The report comes after 3 ticks and the stop after 6.
+ */
+async function run(
+  beats: readonly number[],
+  effects: Partial<StallEffects> = {},
+  stopTicks: number | null = 6,
+): Promise<readonly string[]> {
+  const done: string[] = [];
+  let tick = -1;
+  await watchBeats(
+    {
+      tick: async () => {
+        tick += 1;
+        if (tick === beats.length) throw new Ended();
+      },
+      beat: () => beats[tick] ?? -1,
+      debuggerOpen: () => false,
+      stalled: async (ticks) => void done.push(`stalled ${String(ticks)}`),
+      ended: async (ticks, outcome) =>
+        void done.push(`${outcome} ${String(ticks)}`),
+      canEnd: async () => true,
+      end: async () => {
+        done.push('end');
+        throw new Ended();
+      },
+      ...effects,
+    },
+    { reportTicks: 3, stopTicks },
+  ).catch((error: unknown) => {
+    if (!(error instanceof Ended)) throw error;
+  });
+  return done;
+}
+
+const still = (count: number) => Array.from({ length: count }, () => 4);
+
+await test('a main thread that answers gives no report', async () => {
+  assert.deepEqual(await run([0, 1, 1, 1, 2, 5, 5, 6]), []);
+});
+
+await test('a stall gives its report, then its outcome, then the end', async () => {
+  assert.deepEqual(await run(still(20)), ['stalled 3', 'stopped 6', 'end']);
+});
+
+await test('a stall that ends before the limit gives its length', async () => {
+  assert.deepEqual(await run([...still(5), 5, 5, 5, 5, 5]), [
+    'stalled 3',
+    'recovered 4',
+  ]);
+});
+
+await test('a limit that is off never ends the process', async () => {
+  assert.deepEqual(await run(still(100), {}, null), ['stalled 3']);
+});
+
+await test('an open debugger gives no report and no end', async () => {
+  assert.deepEqual(await run(still(20), { debuggerOpen: () => true }), []);
+});
+
+await test('a process that takes no end says so once, and the watch continues', async () => {
+  assert.deepEqual(
+    await run([...still(20), 5], { canEnd: async () => false }),
+    ['stalled 3', 'stop_failed 6', 'recovered 19'],
+  );
+});
+
+await test('a main thread that answers in the last steps is not ended', async () => {
+  for (const [late, record] of [
+    ['canEnd', []],
+    ['ended', ['stopped']],
+  ] as const) {
+    const done: string[] = [];
+    let beat = 4;
+    let ticks = 0;
+    await watchBeats(
+      {
+        tick: async () => void (ticks += 1),
+        beat: () => beat,
+        debuggerOpen: () => false,
+        stalled: async () => {},
+        ended: async (_ticks, outcome) => {
+          done.push(outcome);
+          if (late === 'ended') beat = 5;
+        },
+        canEnd: async () => {
+          if (late === 'canEnd') beat = 5;
+          return true;
+        },
+        end: async () => void done.push('end'),
+      },
+      { reportTicks: 3, stopTicks: 6 },
+    );
+    assert.deepEqual(done, [...record, 'recovered']);
+    assert.equal(ticks, 8);
+  }
+});
+
+await test('reports keep their order, and a slow or failed one holds nothing past its deadline', async () => {
+  const done: string[] = [];
+  const enqueue = createReportQueue(50, () => done.push('failed'));
+  const slow = enqueue(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    done.push('slow');
+  });
+  const refused = enqueue(async () => {
+    throw new Error('refused');
+  });
+  await Promise.all([slow, refused]);
+  assert.deepEqual(done, ['slow', 'failed']);
+  await enqueue(() => new Promise(() => {}));
+  assert.deepEqual(done, ['slow', 'failed']);
+});

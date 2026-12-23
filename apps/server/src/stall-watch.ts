@@ -14,12 +14,13 @@ import { hostname } from 'node:os';
 import process from 'node:process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Worker, workerData } from 'node:worker_threads';
-import type { LogRecord } from '@tidynotebook/logging';
+import { createLogger, type LogRecord } from '@tidynotebook/logging';
+import { createReportQueue, watchBeats } from './stall-loop.ts';
 import { stallReportMs } from './stop-settings.ts';
 
 const beatMs = 1_000;
 
-/** The exit code of a process that the watch ends. */
+/** The exit code of a process that ends itself because it has no init. */
 const stallExitCode = 70;
 
 /** How long the main thread may take to answer the inspector. */
@@ -29,34 +30,6 @@ const inspectorDeadlineMs = 2_000;
 const reportDeadlineMs = 5_000;
 
 const maxStackFrames = 20;
-
-/** What the watch does after one of its ticks. */
-export type StallStep = 'none' | 'report' | 'recover' | 'stop';
-
-/**
- * Decides from the beats that the watch reads, one for each of its ticks.
- *
- * The time is the number of ticks and never the clock, because a computer
- * that sleeps stops both threads, and its clock then jumps.
- */
-export function createStallJudge(
-  reportTicks: number,
-  stopTicks: number | null,
-): (beat: number) => { readonly step: StallStep; readonly ticks: number } {
-  let last: number | null = null;
-  let still = 0;
-  return (beat) => {
-    if (beat !== last) {
-      const ticks = still;
-      last = beat;
-      still = 0;
-      return { step: ticks >= reportTicks ? 'recover' : 'none', ticks };
-    }
-    still += 1;
-    if (still === stopTicks) return { step: 'stop', ticks: still };
-    return { step: still === reportTicks ? 'report' : 'none', ticks: still };
-  };
-}
 
 type StackFrame = {
   readonly functionName: string;
@@ -87,8 +60,11 @@ export function stackText(
     .join(' < ');
 }
 
-/** Reads where the main thread is, through the inspector of the process. */
-async function mainThreadStack(): Promise<string> {
+/**
+ * Reads where the main thread is, through the inspector of the process, or
+ * `null` when it runs no JavaScript, for example in a wait of the system.
+ */
+async function mainThreadStack(): Promise<string | null> {
   const session = new Session();
   const scripts = new Map<string, string>();
   const stack = Promise.withResolvers<string>();
@@ -105,33 +81,42 @@ async function mainThreadStack(): Promise<string> {
     session.post('Debugger.pause');
     return await Promise.race([
       stack.promise,
-      delay(inspectorDeadlineMs, 'unknown'),
+      delay(inspectorDeadlineMs, null),
     ]);
+  } catch {
+    return null;
   } finally {
     session.disconnect();
   }
 }
 
 /**
- * Ends the process from the worker. The main thread runs the exit itself,
- * because the first process of a container ignores a signal from inside it.
+ * The kernel ignores a SIGKILL that the first process of a container sends to
+ * itself. The image has an init process for this. Without one, only the
+ * JavaScript of the main thread can end the process.
  */
-async function endProcess(): Promise<void> {
-  const session = new Session();
-  session.connectToMainThread();
-  session.post('Runtime.evaluate', {
-    expression: `process.exit(${String(stallExitCode)})`,
-  });
-  await delay(inspectorDeadlineMs);
-  process.kill(process.pid, 'SIGKILL');
+const hasInit = process.pid !== 1;
+
+async function canEndProcess(): Promise<boolean> {
+  return hasInit || (await mainThreadStack()) !== null;
 }
 
-type WatchSettings = {
-  /** The beat, and whether a debugger is open. */
-  readonly stallBeats: Int32Array;
-  readonly limitMs: number;
-  readonly silent: boolean;
-};
+async function endProcess(): Promise<void> {
+  if (hasInit) {
+    process.kill(process.pid, 'SIGKILL');
+    return;
+  }
+  const session = new Session();
+  try {
+    session.connectToMainThread();
+    session.post('Runtime.evaluate', {
+      expression: `process.exit(${String(stallExitCode)})`,
+    });
+    await delay(inspectorDeadlineMs);
+  } finally {
+    session.disconnect();
+  }
+}
 
 const levels = { debug: 20, info: 30, warn: 40, error: 50 } as const;
 
@@ -156,84 +141,73 @@ function writeRecord({ level, ...record }: LogRecord): void {
   );
 }
 
-/** The log and the telemetry of the worker. They load at the first stall. */
-async function openReports(silent: boolean) {
-  const [{ createLogger }, { observedSink }, { telemetry }, settings] =
-    await Promise.all([
-      import('@tidynotebook/logging'),
-      import('./logging.ts'),
-      import('./telemetry.ts'),
-      import('./telemetry/settings.ts'),
-    ]);
-  const sentry = settings.readSentrySettings(process.env);
-  if (sentry !== null) {
-    const { startSentry } = await import('./telemetry/sentry.ts');
-    await startSentry(sentry);
-  }
-  return {
-    logger: createLogger(observedSink(silent ? () => {} : writeRecord)),
-    close: () => telemetry().close(),
-  };
+/** The export to Sentry, which loads at the first stall, or `null` without one. */
+async function openExport(): Promise<
+  ((record: LogRecord) => Promise<void>) | null
+> {
+  const { readSentrySettings } = await import('./telemetry/settings.ts');
+  const settings = readSentrySettings(process.env);
+  if (settings === null) return null;
+  const { startStallExport } = await import('./telemetry/stall-export.ts');
+  return startStallExport(settings);
 }
 
-/**
- * The reports of one stall, in their order. A report that fails or that takes
- * too long never holds the watch, because the end of the process matters more.
- */
-function createReporter(silent: boolean) {
-  let opened: ReturnType<typeof openReports> | undefined;
-  let queue: Promise<void> = Promise.resolve();
-  const add = (
-    write: (reports: Awaited<ReturnType<typeof openReports>>) => Promise<void>,
-  ): Promise<void> => {
-    queue = queue
-      .then(async () => write(await (opened ??= openReports(silent))))
-      .catch(() => {
-        writeLine(
-          2,
-          'Tidy Notebook: the main thread does not answer, and its report failed.',
-        );
-      });
-    return Promise.race([
-      queue,
-      delay(reportDeadlineMs, undefined, { ref: false }),
-    ]);
-  };
-  return {
-    stalled: (durationMs: number) =>
-      add(async ({ logger }) => {
-        const stack = await mainThreadStack();
-        logger.emit('process.stalled', { durationMs, stack });
-      }),
-    ended: (durationMs: number, outcome: 'recovered' | 'stopped') =>
-      add(async ({ logger, close }) => {
-        logger.emit('process.stall_ended', { durationMs, outcome });
-        await close();
-      }),
-  };
-}
+type WatchSettings = {
+  /** The beat, and whether a debugger is open. */
+  readonly stallBeats: Int32Array;
+  readonly limitMs: number;
+  readonly silent: boolean;
+};
 
 /** Watches until one stall ends. The main thread then starts a new watch. */
 async function watch(settings: WatchSettings): Promise<void> {
   const { stallBeats, limitMs, silent } = settings;
-  const judge = createStallJudge(
-    stallReportMs / beatMs,
-    limitMs === 0 ? null : Math.ceil(limitMs / beatMs),
+  const inOrder = createReportQueue(reportDeadlineMs, () => {});
+  const exportInOrder = createReportQueue(reportDeadlineMs, () => {
+    writeLine(
+      2,
+      'Tidy Notebook: the main thread does not answer, and the export of its report failed.',
+    );
+  });
+  let opened: ReturnType<typeof openExport> | undefined;
+  let exported: Promise<void> = Promise.resolve();
+  // The log line never waits for the export.
+  const logger = createLogger({
+    write(record) {
+      if (!silent) writeRecord(record);
+      exported = exportInOrder(async () => {
+        const send = await (opened ??= openExport());
+        await send?.(record);
+      });
+    },
+  });
+  await watchBeats(
+    {
+      tick: () => delay(beatMs),
+      beat: () => Atomics.load(stallBeats, 0),
+      debuggerOpen: () => Atomics.load(stallBeats, 1) === 1,
+      stalled: (ticks) =>
+        inOrder(async () => {
+          const stack = (await mainThreadStack()) ?? 'unknown';
+          logger.emit('process.stalled', { durationMs: ticks * beatMs, stack });
+        }),
+      ended: async (ticks, outcome) => {
+        await inOrder(async () => {
+          logger.emit('process.stall_ended', {
+            durationMs: ticks * beatMs,
+            outcome,
+          });
+        });
+        await exported;
+      },
+      canEnd: canEndProcess,
+      end: endProcess,
+    },
+    {
+      reportTicks: stallReportMs / beatMs,
+      stopTicks: limitMs === 0 ? null : Math.ceil(limitMs / beatMs),
+    },
   );
-  const reporter = createReporter(silent);
-  for (;;) {
-    await delay(beatMs);
-    const { step, ticks } = judge(Atomics.load(stallBeats, 0));
-    // A breakpoint of a developer also stops the beats.
-    if (step === 'none' || Atomics.load(stallBeats, 1) === 1) continue;
-    const durationMs = ticks * beatMs;
-    if (step === 'report') void reporter.stalled(durationMs);
-    if (step === 'recover') return reporter.ended(durationMs, 'recovered');
-    if (step === 'stop') {
-      await reporter.ended(durationMs, 'stopped');
-      return endProcess();
-    }
-  }
 }
 
 function isWatchSettings(value: unknown): value is WatchSettings {

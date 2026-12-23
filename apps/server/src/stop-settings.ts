@@ -43,11 +43,11 @@ const defaultShutdownGraceMs = 5000;
 const defaultShutdownDeadlineMs = 20000;
 
 /**
- * Six times the longest step that a correct request is known to take, the save
- * of a note at the size limit. A restart takes a few seconds, so a longer wait
- * costs more requests than it saves.
+ * Several times the longest correct step that was measured. The step takes
+ * longer when the container has a small share of a processor, so the default
+ * leaves room for one, and a fast installation can set less.
  */
-const defaultStallLimitMs = 30000;
+const defaultStallLimitMs = 120_000;
 
 /**
  * Reads the settings from values that the schema of the configuration
