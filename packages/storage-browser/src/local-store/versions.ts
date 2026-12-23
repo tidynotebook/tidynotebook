@@ -26,7 +26,9 @@ import {
 import {
   applyDocumentUpdate,
   documentStateVector,
+  readDocumentText,
   startDocument,
+  stateVectorCovers,
 } from '@tidynotebook/note-document';
 import { contentDigest } from '@tidynotebook/core';
 import type { ChangesetInput } from '@tidynotebook/core';
@@ -60,6 +62,8 @@ import {
   nextCheckpointSequence,
   nextQueueSequence,
   parentOfNextSave,
+  pathOfFile,
+  pathOnBase,
   type LocalStoreContext,
 } from './shared.ts';
 
@@ -73,6 +77,22 @@ export type VersionsSlice = Pick<
   | 'appendNoteWork'
 >;
 
+/** The state that a new version is compared with. */
+type PreviousVersion = Pick<
+  CheckpointRow,
+  'revisionId' | 'digest' | 'path' | 'deleted'
+>;
+
+/** The version before this one, at the path that work on `base` takes. */
+const previousOnBase = (
+  file: FileRow | null,
+  previous: PreviousVersion | null,
+  base: string | null,
+): PreviousVersion | null =>
+  previous === null
+    ? null
+    : { ...previous, path: pathOnBase(file, previous.path, base) };
+
 /** How often a checkpoint reads a document that moved under it again. */
 const frozenTextAttempts = 3;
 
@@ -83,16 +103,50 @@ const frozenTextAttempts = 3;
  * new note has no editor yet. The text is the text of the document that the
  * version writes, so its vector is known here. Without it, the next open shows
  * this text in place of the document and loses the keys that followed.
+ *
+ * A stated vector that the document does not cover names work that the store
+ * never took, as after a failed write at the open of the note. Only the draft
+ * holds that work, so it stays as the editor stated it.
  */
 function versionedDraft(
   draft: Draft,
   text: string,
   row: DocumentRow | null,
 ): Draft {
-  if (draft.deleted) return draft;
-  if (draft.documentVector !== undefined || row === null)
-    return { ...draft, text };
-  return { ...draft, text, documentVector: documentStateVector(row.bytes) };
+  if (draft.deleted || row === null) return draft;
+  const held = documentStateVector(row.bytes);
+  const stated = draft.documentVector ?? held;
+  return stateVectorCovers(held, stated)
+    ? { ...draft, text, documentVector: stated }
+    : draft;
+}
+
+/**
+ * Keeps the recovery draft of a version that has nothing new. Answers `moved`
+ * when the document changed after the read of its text.
+ *
+ * The draft says what the document says, as the draft of a written version
+ * does. A draft of another generation stays as the editor stated it.
+ */
+async function keepDraft(
+  ctx: LocalStoreContext,
+  draft: Draft,
+  source: CheckpointSource,
+  version: { readonly text: string; readonly revisionId: string | null },
+): Promise<null | 'moved'> {
+  const { serverOrigin, tables } = ctx;
+  const { accountId, workspaceId, fileId } = draft;
+  let kept = draft;
+  if (!draft.deleted && source !== 'text') {
+    const key = { serverOrigin, accountId, workspaceId, fileId };
+    const row = await readDocumentRow(tables, key);
+    if (row !== null && row.epoch === source.epoch) {
+      if (readDocumentText(row.bytes) !== version.text) return 'moved';
+      kept = versionedDraft(draft, version.text, row);
+    }
+  }
+  await tables.drafts.put(draftRow(ctx, kept, version.revisionId));
+  return null;
 }
 
 export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
@@ -267,12 +321,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             },
             file,
           );
-          let previous: {
-            revisionId: string;
-            digest: string;
-            path: string;
-            deleted: boolean;
-          } | null = null;
+          let previous: PreviousVersion | null = null;
           if (lastCheckpointId !== null) {
             const stored: unknown = await tables.checkpoints.get([
               serverOrigin,
@@ -295,14 +344,15 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             previous = {
               revisionId: file.acceptedHeadRevisionId,
               digest: file.acceptedHeadDigest,
-              path: file.path,
+              path: await pathOfFile(ctx, file),
               deleted: file.deleted,
             };
 
+          const path = pathOnBase(file, draft.path, anchor);
           if (
             !shouldCheckpoint(
-              previous,
-              { digest, path: draft.path, deleted: draft.deleted },
+              previousOnBase(file, previous, anchor),
+              { digest, path, deleted: draft.deleted },
               message,
             ) &&
             // Undo and redo in an open editor can give the text of the
@@ -327,10 +377,10 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
               revisionText === draft.text
             )
               return null;
-            await tables.drafts.put(
-              draftRow(ctx, draft, previous?.revisionId ?? lastCheckpointId),
-            );
-            return null;
+            return keepDraft(ctx, draft, source, {
+              text: revisionText,
+              revisionId: previous?.revisionId ?? lastCheckpointId,
+            });
           }
 
           // A note that the server holds gets its document from the server,
@@ -388,7 +438,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             fileId,
             workingCopyId: draft.workingCopyId,
             parents,
-            path: draft.path,
+            path,
             deleted: draft.deleted,
             digest,
             message,
@@ -407,7 +457,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             workspaceId,
             fileId,
             kind: file?.kind ?? 'note',
-            path: draft.path,
+            path,
             deleted: draft.deleted,
             acceptedHeadRevisionId: file?.acceptedHeadRevisionId ?? null,
             acceptedHeadDigest: file?.acceptedHeadDigest ?? null,
@@ -439,7 +489,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
                 id: revisionId,
                 fileId,
                 parents,
-                path: draft.path,
+                path,
                 deleted: draft.deleted,
                 content: { kind: 'markdown', document: folded.save },
                 clientTime,
@@ -467,7 +517,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           await tables.drafts.put({
             ...draftRow(
               ctx,
-              versionedDraft(draft, revisionText, folded.row),
+              versionedDraft({ ...draft, path }, revisionText, folded.row),
               lastCheckpointId,
             ),
             lastCheckpointId: revisionId,

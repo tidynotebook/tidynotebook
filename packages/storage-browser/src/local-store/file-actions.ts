@@ -22,17 +22,21 @@ import {
   type QueueEntry,
 } from '@tidynotebook/sync';
 import { guard, type CheckpointRow, type FileRow } from '../database.ts';
-import { validateAcceptedFile, validateCheckpoint } from '../migrations.ts';
+import { validateAcceptedFile } from '../migrations.ts';
 import {
   anchorOfDraft,
   byteLength,
   bodyOfDigest,
+  draftBase,
   draftLeads,
   draftsOfFile,
   expectedHeadOfParent,
+  localVersion,
   nextCheckpointSequence,
   nextQueueSequence,
   parentOfNextSave,
+  pathOfFile,
+  pathOnBase,
   type LocalStoreContext,
 } from './shared.ts';
 
@@ -119,7 +123,7 @@ export function createFileActionsSlice(
     if (leading !== null)
       return {
         fileId,
-        path: leading.path,
+        path: pathOnBase(file, leading.path, draftBase(leading)),
         text: leading.deleted ? '' : leading.text,
         deleted: leading.deleted,
         // Never a checkpoint that left the device.
@@ -139,16 +143,8 @@ export function createFileActionsSlice(
         workingCopyId: newId(),
       };
 
-    const local = file.localHeadRevisionId;
-    if (local !== null && local !== file.acceptedHeadRevisionId) {
-      const row: unknown = await tables.checkpoints.get([
-        serverOrigin,
-        accountId,
-        workspaceId,
-        local,
-      ]);
-      if (row === undefined) return null;
-      const checkpoint = validateCheckpoint(row);
+    const checkpoint = await localVersion(ctx, file);
+    if (checkpoint !== null) {
       const body = checkpoint.deleted
         ? ''
         : await bodyOfDigest(ctx, accountId, workspaceId, checkpoint.digest);
@@ -176,7 +172,7 @@ export function createFileActionsSlice(
           );
     return {
       fileId,
-      path: file.path,
+      path: await pathOfFile(ctx, file),
       text: body,
       deleted: false,
       parentId: file.acceptedHeadRevisionId,

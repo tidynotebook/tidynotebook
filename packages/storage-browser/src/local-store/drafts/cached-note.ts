@@ -8,11 +8,7 @@ import {
 } from '@tidynotebook/note-document';
 import type { LocalCachedNote, NoteDocument } from '@tidynotebook/sync';
 import { guard, type DraftRow, type FileRow } from '../../database.ts';
-import {
-  validateAcceptedFile,
-  validateCheckpoint,
-  validateDraft,
-} from '../../migrations.ts';
+import { validateAcceptedFile, validateDraft } from '../../migrations.ts';
 import {
   foldDocumentRow,
   holdsUnversionedWork,
@@ -21,8 +17,11 @@ import {
 } from '../documents.ts';
 import {
   bodyOfDigest,
+  draftBase,
   draftLeads,
   draftsOfFile,
+  localVersion,
+  pathOnBase,
   type LocalStoreContext,
 } from '../shared.ts';
 
@@ -44,75 +43,43 @@ function headNote(
   fileId: string,
   file: FileRow | null,
 ): CachedText | null | Promise<CachedText | null> {
-  const { serverOrigin, tables } = ctx;
   if (file === null || file.kind !== 'note') return null;
   const acceptedPath = file.path;
   const acceptedRevisionId = file.acceptedHeadRevisionId;
-  if (file.deleted)
-    return {
-      fileId,
-      path: file.path,
-      text: '',
-      deleted: true,
-      sequence: 0,
-      baseRevisionId: file.localHeadRevisionId,
-      stale: false,
-      acceptedText: null,
-      acceptedPath,
-      acceptedRevisionId,
-    };
-  const localHead = file.localHeadRevisionId;
-  if (localHead !== null && localHead !== file.acceptedHeadRevisionId) {
-    return tables.checkpoints
-      .get([serverOrigin, accountId, workspaceId, localHead])
-      .then((storedCheckpoint: unknown) => {
-        if (storedCheckpoint === undefined) return null;
-        const checkpoint = validateCheckpoint(storedCheckpoint);
-        const note = {
-          fileId,
-          path: checkpoint.path,
-          text: '',
-          deleted: checkpoint.deleted,
-          sequence: 0,
-          baseRevisionId: checkpoint.revisionId,
-          stale: false,
-          acceptedText: null,
-          acceptedPath,
-          acceptedRevisionId,
-        };
-        if (checkpoint.deleted) return note;
-        return bodyOfDigest(
-          ctx,
-          accountId,
-          workspaceId,
-          checkpoint.digest,
-        ).then((body) => (body === null ? null : { ...note, text: body }));
-      });
-  }
-  if (file.acceptedHeadRevisionId === null || file.acceptedHeadDigest === null)
-    return null;
-  const path = file.path;
-  return bodyOfDigest(
-    ctx,
-    accountId,
-    workspaceId,
-    file.acceptedHeadDigest,
-  ).then((body) =>
-    body === null
-      ? null
-      : {
-          fileId,
-          path,
-          text: body,
-          deleted: false,
-          sequence: 0,
-          baseRevisionId: acceptedRevisionId,
-          stale: false,
-          acceptedText: null,
-          acceptedPath,
-          acceptedRevisionId,
-        },
-  );
+  const note = {
+    fileId,
+    path: file.path,
+    text: '',
+    deleted: file.deleted,
+    sequence: 0,
+    baseRevisionId: file.localHeadRevisionId,
+    stale: false,
+    acceptedText: null,
+    acceptedPath,
+    acceptedRevisionId,
+  };
+  if (file.deleted) return note;
+  return localVersion(ctx, file).then((checkpoint) => {
+    if (checkpoint?.deleted === true)
+      return {
+        ...note,
+        path: checkpoint.path,
+        deleted: true,
+        baseRevisionId: checkpoint.revisionId,
+      };
+    const digest = checkpoint?.digest ?? file.acceptedHeadDigest;
+    if (digest === null) return null;
+    return bodyOfDigest(ctx, accountId, workspaceId, digest).then((body) =>
+      body === null
+        ? null
+        : {
+            ...note,
+            path: checkpoint?.path ?? file.acceptedPath ?? file.path,
+            text: body,
+            baseRevisionId: checkpoint?.revisionId ?? acceptedRevisionId,
+          },
+    );
+  });
 }
 
 /**
@@ -245,10 +212,20 @@ type AcceptedHead = Awaited<ReturnType<typeof readNoteSnapshot>>['accepted'];
  * device. A pending rename or deletion is never treated as equal.
  */
 async function acceptedHolds(
-  accepted: AcceptedHead,
+  { accepted, file, head }: Awaited<ReturnType<typeof readNoteSnapshot>>,
   draft: DraftRow,
 ): Promise<boolean> {
-  if (accepted.digest === null || draft.deleted || draft.path !== accepted.path)
+  const base = draftBase(draft);
+  // A draft of an earlier head names the path that the file had there.
+  const path =
+    base === accepted.revisionId
+      ? (head?.path ?? accepted.path)
+      : accepted.path;
+  if (
+    accepted.digest === null ||
+    draft.deleted ||
+    pathOnBase(file, draft.path, base) !== path
+  )
     return false;
   if (accepted.text !== null) return accepted.text === draft.text;
   return (
@@ -257,8 +234,18 @@ async function acceptedHolds(
   );
 }
 
-function draftBase(draft: DraftRow): string | null {
-  return draft.lastCheckpointId ?? draft.baseRevisionId;
+/**
+ * Whether a draft is the first one of a note that this device made, as an
+ * earlier release wrote it with no vector. Its version started the document,
+ * so each document of that first generation holds the draft.
+ */
+function startedDocument(draft: DraftRow, document: NoteDocument): boolean {
+  return (
+    draft.sequence === 1 &&
+    draft.baseRevisionId === null &&
+    draft.lastCheckpointId !== null &&
+    document.epoch === 1
+  );
 }
 
 /** How a draft stands against the document and the accepted head. */
@@ -278,8 +265,9 @@ function standingOf(
   const vector = draft.documentVector ?? null;
   const covered =
     document !== null &&
-    vector !== null &&
-    stateVectorCovers(documentStateVector(document.bytes), vector)
+    (vector === null
+      ? startedDocument(draft, document)
+      : stateVectorCovers(documentStateVector(document.bytes), vector))
       ? document
       : null;
   const live = !draft.deleted && !accepted.deleted;
@@ -345,7 +333,7 @@ export async function readCachedNote(
   if (draft === null) return withHead(snapshot.head);
   const accepted = snapshot.accepted;
 
-  if (await acceptedHolds(accepted, draft)) {
+  if (await acceptedHolds(snapshot, draft)) {
     await dropStaleDraft(ctx, accountId, workspaceId, draft);
     return withHead(snapshot.head);
   }
@@ -360,7 +348,10 @@ export async function readCachedNote(
 
   return withDocument({
     fileId,
-    path: leads || stale ? draft.path : (accepted.path ?? draft.path),
+    path:
+      leads || stale
+        ? pathOnBase(snapshot.file, draft.path, draftBase(draft))
+        : (accepted.path ?? draft.path),
     text: covered === null ? draft.text : readDocumentText(covered.bytes),
     deleted: draft.deleted,
     workingCopyId: draft.workingCopyId,

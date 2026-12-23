@@ -28,8 +28,11 @@ import {
   validateRecovery,
 } from '../migrations.ts';
 import {
+  draftBase,
   draftHoldsWork,
   draftLeads,
+  pathOfFile,
+  pathOnBase,
   type LocalStoreContext,
 } from './shared.ts';
 
@@ -43,13 +46,62 @@ type FilesSlice = Pick<
   | 'hasContent'
 >;
 
+/** The newest draft of each file. */
+function newestDrafts(rows: readonly unknown[]): Iterable<DraftRow> {
+  const newest = new Map<string, DraftRow>();
+  for (const raw of rows) {
+    const draft = validateDraft(raw);
+    const previous = newest.get(draft.fileId);
+    if (
+      previous === undefined ||
+      draft.savedAt > previous.savedAt ||
+      (draft.savedAt === previous.savedAt && draft.sequence > previous.sequence)
+    )
+      newest.set(draft.fileId, draft);
+  }
+  return newest.values();
+}
+
+/**
+ * The path of each file whose row still names an earlier one. A wait for every
+ * file would end a large transaction, so the other files make no wait.
+ */
+async function movedPaths(
+  ctx: LocalStoreContext,
+  rows: readonly unknown[],
+): Promise<ReadonlyMap<string, string>> {
+  const moved = new Map<string, string>();
+  for (const raw of rows) {
+    const file = validateAcceptedFile(raw);
+    if (file.acceptedPath !== null && file.acceptedPath !== file.path)
+      moved.set(file.fileId, await pathOfFile(ctx, file));
+  }
+  return moved;
+}
+
+/** The path that an open editor takes from the store. */
+async function savedPath(
+  ctx: LocalStoreContext,
+  file: FileRow | null,
+  leading: DraftRow | null,
+): Promise<string | null> {
+  if (leading !== null)
+    return pathOnBase(file, leading.path, draftBase(leading));
+  return file === null ? null : pathOfFile(ctx, file);
+}
+
 export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
   const { serverOrigin, db, tables } = ctx;
+  const summaryTables = [
+    tables.acceptedFiles,
+    tables.drafts,
+    tables.checkpoints,
+  ];
 
   /**
    * The files of one partition as navigation shows them: each accepted row,
    * with the newest leading draft of its file over it. The caller runs
-   * inside a transaction that covers the accepted files and the drafts.
+   * inside a transaction that covers `summaryTables`.
    */
   const localSummaries = async (
     accountId: string,
@@ -66,12 +118,13 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
       .toArray();
     const result = new Map<string, LocalFileSummary>();
     const accepted = new Map<string, FileRow>();
+    const moved = await movedPaths(ctx, acceptedRows);
     for (const raw of acceptedRows) {
       const file = validateAcceptedFile(raw);
       accepted.set(file.fileId, file);
       result.set(file.fileId, {
         fileId: file.fileId,
-        path: file.path,
+        path: moved.get(file.fileId) ?? file.path,
         kind: file.kind,
         deleted: file.deleted,
         updatedAt: file.updatedAt,
@@ -80,19 +133,7 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
         localOnly: file.acceptedHeadRevisionId === null,
       });
     }
-    const newestDrafts = new Map<string, DraftRow>();
-    for (const raw of draftRows) {
-      const draft = validateDraft(raw);
-      const previous = newestDrafts.get(draft.fileId);
-      if (
-        previous === undefined ||
-        draft.savedAt > previous.savedAt ||
-        (draft.savedAt === previous.savedAt &&
-          draft.sequence > previous.sequence)
-      )
-        newestDrafts.set(draft.fileId, draft);
-    }
-    for (const draft of newestDrafts.values()) {
+    for (const draft of newestDrafts(draftRows)) {
       const known = result.get(draft.fileId);
       if (!draftLeads(accepted.get(draft.fileId), draft)) continue;
       result.set(draft.fileId, {
@@ -166,7 +207,7 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
       workspaceId: string,
     ): Promise<readonly LocalFileSummary[]> {
       return guard('reading local files', () =>
-        db.transaction('r', [tables.acceptedFiles, tables.drafts], () =>
+        db.transaction('r', summaryTables, () =>
           localSummaries(accountId, workspaceId),
         ),
       );
@@ -179,7 +220,7 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
       return guard('reading the paths in use', () =>
         db.transaction(
           'r',
-          [tables.acceptedFiles, tables.drafts, tables.queue, tables.recovery],
+          [...summaryTables, tables.queue, tables.recovery],
           async () => {
             // A note in Trash holds no live path on the server, and a restore
             // takes a free one there. While its deletion waits, its accepted
@@ -276,7 +317,7 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
               draft !== undefined && draftLeads(file, draft) ? draft : null;
             return {
               fileId,
-              path: leading?.path ?? file?.path ?? null,
+              path: await savedPath(ctx, file, leading),
               deleted: leading?.deleted ?? file?.deleted ?? false,
               latestDraftSequence: draft?.sequence ?? null,
               latestMutationId: queue?.mutationId ?? null,

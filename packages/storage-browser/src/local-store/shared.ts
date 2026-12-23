@@ -7,6 +7,7 @@
  * invalidation `publish`. The helpers here read or shape rows that more than
  * one area needs, so no area repeats a partition query or a row mapping.
  */
+import { Dexie } from 'dexie';
 import {
   LocalStorageError,
   type Draft,
@@ -16,6 +17,7 @@ import {
 } from '@tidynotebook/sync';
 import {
   partitionRange,
+  type CheckpointRow,
   type DraftRow,
   type FileRow,
   type LocalDatabase,
@@ -211,6 +213,7 @@ export const draftHoldsWork = async (
     }
   }
   if (draft.lastCheckpointId === null) return true;
+  const path = pathOnBase(file, draft.path, draft.lastCheckpointId);
   const storedCheckpoint: unknown = await tables.checkpoints.get([
     draft.serverOrigin,
     draft.accountId,
@@ -221,7 +224,7 @@ export const draftHoldsWork = async (
     const checkpoint = validateCheckpoint(storedCheckpoint);
     return (
       (await readText(checkpoint.digest)) !== draft.text ||
-      checkpoint.path !== draft.path ||
+      pathOnBase(file, checkpoint.path, draft.lastCheckpointId) !== path ||
       checkpoint.deleted !== draft.deleted
     );
   }
@@ -231,7 +234,7 @@ export const draftHoldsWork = async (
   )
     return (
       (await readText(file.acceptedHeadDigest)) !== draft.text ||
-      file.path !== draft.path ||
+      (await pathOfFile(ctx, file)) !== path ||
       file.deleted !== draft.deleted
     );
   return true;
@@ -573,6 +576,69 @@ export const nextCheckpointSequence = async (
   return last === undefined ? 1 : validateCheckpoint(last).sequence + 1;
 };
 
+/**
+ * The version of this device that a file follows, or `null` when the file
+ * follows the server.
+ *
+ * A change of the server moves the accepted head alone while a draft waits.
+ * The local head can then name an earlier head of the server, which is no
+ * version of this device.
+ */
+export const localVersion = (
+  ctx: LocalStoreContext,
+  file: FileRow,
+): Promise<CheckpointRow | null> => {
+  const { accountId, workspaceId, localHeadRevisionId } = file;
+  if (
+    localHeadRevisionId === null ||
+    localHeadRevisionId === file.acceptedHeadRevisionId
+  )
+    return Dexie.Promise.resolve(null);
+  return ctx.tables.checkpoints
+    .get([ctx.serverOrigin, accountId, workspaceId, localHeadRevisionId])
+    .then((stored: unknown) =>
+      stored === undefined ? null : validateCheckpoint(stored),
+    );
+};
+
+/** The revision that the next version of a draft builds on. */
+export const draftBase = (draft: DraftRow): string | null =>
+  draft.lastCheckpointId ?? draft.baseRevisionId;
+
+/**
+ * The path of work that builds on `base`.
+ *
+ * The server can place an accepted version of this device at the name that
+ * another device gave the note. Until the feed brings that version, the file
+ * row, the version and its drafts name the path before it, and the server
+ * reads that path as a new rename when it comes with the next version. So work
+ * on that version that only carried the older path takes the accepted one.
+ */
+export const pathOnBase = (
+  file: FileRow | null,
+  path: string,
+  base: string | null,
+): string =>
+  file !== null &&
+  path === file.path &&
+  base === file.acceptedHeadRevisionId &&
+  base === file.localHeadRevisionId
+    ? (file.acceptedPath ?? path)
+    : path;
+
+/** The path of a file row: of its local version, or else of the server. */
+export const pathOfFile = (
+  ctx: LocalStoreContext,
+  file: FileRow,
+): Promise<string> => {
+  const accepted = file.acceptedPath;
+  if (accepted === null || accepted === file.path)
+    return Dexie.Promise.resolve(file.path);
+  return localVersion(ctx, file).then((local) =>
+    local === null ? accepted : file.path,
+  );
+};
+
 /** The stored Markdown body of one digest, or `null` when it is absent. */
 export const bodyOfDigest = (
   ctx: LocalStoreContext,
@@ -765,6 +831,7 @@ export const forgetMutationWork = async (
       await tables.acceptedFiles.put({
         ...file,
         deleted: wasDeletion ? false : file.deleted,
+        path: headRemoved ? (file.acceptedPath ?? file.path) : file.path,
         localHeadRevisionId: headRemoved
           ? file.acceptedHeadRevisionId
           : file.localHeadRevisionId,
