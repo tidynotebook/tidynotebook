@@ -806,9 +806,10 @@ export type TransactOptions = {
   /**
    * The isolation level of the transaction.
    *
-   * A snapshot capture asks for `repeatable-read`, so the captured metadata
-   * and its high-water cursor come from one stable view. Every other use case
-   * leaves this absent and keeps the default level.
+   * `repeatable-read` gives every statement one stable view. A snapshot
+   * capture needs it for its metadata and its high-water cursor, and a
+   * read-only use case with more than one statement needs it because it holds
+   * no workspace lock. Every other use case keeps the default level.
    */
   readonly isolation?: 'repeatable-read';
   /** A changeset updates many rows. A bulk read can return several documents. */

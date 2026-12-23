@@ -8,6 +8,7 @@
 import { authorize, type Actor } from '../identity/actor.ts';
 import { maxFilesPerChangeset } from '../files/commit.ts';
 import { fail, type Result } from '../files/model.ts';
+import { stableRead } from '../files/permit.ts';
 import type {
   PurgePreview,
   PurgedFilesResult,
@@ -37,7 +38,7 @@ export async function previewPurge(
 
       return tx.previewPurge(fileIds);
     },
-    { workload: 'changeset' },
+    { ...stableRead, workload: 'changeset' },
   );
 }
 
