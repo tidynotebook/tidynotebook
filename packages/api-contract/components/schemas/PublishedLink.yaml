@@ -42,7 +42,9 @@ properties:
   passwordProtected:
     type: boolean
     readOnly: true
-    description: Whether a reader gives a password before it reads the link.
+    description: >-
+      Whether a reader gives a password before it reads the link. A link
+      without a password is closed and opens nothing.
   takenDown:
     type: boolean
     readOnly: true

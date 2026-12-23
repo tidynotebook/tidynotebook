@@ -55,7 +55,7 @@ function currentContract() {
       '--input-type=module',
       '--eval',
       `import { createMcpTools } from '@tidynotebook/server';
-    process.stdout.write(JSON.stringify(createMcpTools('https://notes.invalid')));`,
+    process.stdout.write(JSON.stringify(createMcpTools()));`,
     ],
     { cwd: root, encoding: 'utf8', timeout: 25_000 },
   );

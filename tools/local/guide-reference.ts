@@ -99,7 +99,7 @@ export const mcpToolContents: Readonly<Record<string, string>> = {
   complete_task: 'complete a to-do, or open it again.',
   delete_task: 'move a to-do to Trash, or restore it.',
   list_changes: 'list what changed in notes and to-dos.',
-  publish_note: 'publish a note and get its link.',
+  publish_note: 'not available. Publish a note in the app, with a password.',
   list_published_links: 'list your published links.',
   revoke_published_link: 'stop a published link.',
 };
@@ -114,12 +114,10 @@ const mcpAccessTitles = new Map([
 
 /** Every MCP tool below the access that it needs. */
 export function mcpToolList(): string {
-  const groups = Map.groupBy(
-    createMcpTools('https://pages.example.invalid'),
-    (tool) =>
-      [tool.scope, tool.alternativeReadScope]
-        .filter((scope) => scope !== undefined)
-        .join(' '),
+  const groups = Map.groupBy(createMcpTools(), (tool) =>
+    [tool.scope, tool.alternativeReadScope]
+      .filter((scope) => scope !== undefined)
+      .join(' '),
   );
   return [...groups]
     .map(([access, tools]) => {

@@ -8,7 +8,7 @@ import {
   type McpTool,
 } from './registry.ts';
 
-const mcpTools = createMcpTools('https://pages.notes.invalid');
+const mcpTools = createMcpTools();
 
 function compileOutput(tool: McpTool) {
   const { outputSchema } = tool.definition;
@@ -243,7 +243,7 @@ await test('tool descriptions name their required inputs and cover an error with
     ['complete_task', 'not the last one'],
     ['delete_task', 'stale revision'],
     ['list_changes', 'expired history'],
-    ['publish_note', 'without publishing access'],
+    ['publish_note', 'every request'],
     ['list_published_links', 'not a workspace owner or admin'],
     ['revoke_published_link', 'unavailable link'],
   ]);
@@ -270,39 +270,24 @@ await test('tool descriptions name their required inputs and cover an error with
   }
 });
 
-await test('publishing refuses a link password before making an API call', async () => {
+await test('publishing makes no link without a password and repeats no password', async () => {
   const publish = mcpTools.find(
     ({ definition }) => definition.name === 'publish_note',
   );
   assert.ok(publish);
-  const answer = await runTool(
-    publish,
-    {
-      workspaceId: 'd9428888-122b-11e1-b85c-61cd3cbb3210',
-      fileId: 'd9428889-122b-11e1-b85c-61cd3cbb3210',
-      password: 'synthetic example',
-    },
-    async () => assert.fail('A link must not be created from this request.'),
-  );
-  assert.equal(answer.isError, true);
-  assert.match(JSON.stringify(answer.content), /Tidy Notebook app/);
-  assert.doesNotMatch(JSON.stringify(answer), /synthetic example/);
-});
-
-await test('publishing explains the cloud plan restriction without changing access', async () => {
-  const publish = mcpTools.find(
-    ({ definition }) => definition.name === 'publish_note',
-  );
-  assert.ok(publish);
-  const workspaceId = 'd9428888-122b-11e1-b85c-61cd3cbb3210';
-  const fileId = 'd9428889-122b-11e1-b85c-61cd3cbb3210';
-  const answer = await runTool(publish, { workspaceId, fileId }, async (id) => {
-    assert.equal(id, 'createPublishedLink');
-    return { status: 403, body: { code: 'publishing_off' } };
-  });
-  assert.equal(answer.isError, true);
-  assert.match(JSON.stringify(answer.content), /workspace's plan/);
-  assert.match(JSON.stringify(answer.content), /requires Standard or Pro/);
+  const input = {
+    workspaceId: 'd9428888-122b-11e1-b85c-61cd3cbb3210',
+    fileId: 'd9428889-122b-11e1-b85c-61cd3cbb3210',
+  };
+  for (const request of [input, { ...input, password: 'synthetic example' }]) {
+    const answer = await runTool(publish, request, async () =>
+      assert.fail('A link must not be created from this request.'),
+    );
+    assert.equal(answer.isError, true);
+    assert.match(JSON.stringify(answer.content), /Tidy Notebook app/);
+    assert.match(JSON.stringify(answer.content), /password/);
+    assert.doesNotMatch(JSON.stringify(answer), /synthetic example/);
+  }
 });
 
 await test('the full tool list fits within 64 KiB', () => {

@@ -38,9 +38,9 @@ function digest(value: unknown): string {
 
 /** One digest for each tool, over all that a client reads about it. */
 export function toolDigests(
-  definitions: readonly { readonly name: string }[] = createMcpTools(
-    'https://pages.example.invalid',
-  ).map((tool) => tool.definition),
+  definitions: readonly { readonly name: string }[] = createMcpTools().map(
+    (tool) => tool.definition,
+  ),
 ): Record<string, string> {
   return Object.fromEntries(
     definitions.map((definition) => [definition.name, digest(definition)]),

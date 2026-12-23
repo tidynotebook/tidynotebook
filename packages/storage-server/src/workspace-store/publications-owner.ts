@@ -53,8 +53,8 @@ export type PublishedLinkDraft = {
   /** The digest of the opaque token. The token itself reaches no server file. */
   readonly tokenDigest: string;
   readonly scope: PublicationScope;
-  /** The slow salted hash of the password, or `null` for an open link. */
-  readonly passwordDigest: string | null;
+  /** The slow salted hash of the password, which every new link needs. */
+  readonly passwordDigest: string;
   /** The instant at which the link stops opening, or `null`. */
   readonly expiresAt: string | null;
 };

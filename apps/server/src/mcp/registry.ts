@@ -75,14 +75,14 @@ function extensibleOutput(value: unknown): unknown {
   return schema;
 }
 
-export function createMcpTools(readerOrigin: string): readonly McpTool[] {
+export function createMcpTools(): readonly McpTool[] {
   return [
     ...readTools,
     ...noteWrites,
     ...incrementalTools,
     ...taskTools,
     listChanges,
-    ...publicationTools(readerOrigin),
+    ...publicationTools,
   ].map((tool) => {
     const { definition } = tool;
     if (definition.outputSchema === undefined) return tool;

@@ -7,6 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Changed
+
+- Each published link now needs a password, for a note and for a folder. A published link without a password is closed and shows that it is not available, also for its images. To share the note again, publish it with a password. **Published links** shows which links are closed. An API request `createPublishedLink` without `password` now gets status 400. The MCP tool `publish_note` cannot set a password, so it refuses each request and tells the person to publish in the app. ([PR NNNN](https://github.com/tidynotebook/tidynotebook/pull/NNNN))
+- The page that asks for the password of a published link now says that it is the password of the shared note and not of an account. It has the link **Report this page**. ([PR NNNN](https://github.com/tidynotebook/tidynotebook/pull/NNNN))
+
 ### Fixed
 
 - A task list request of the API or the MCP server with the sort `added-asc` or `added-desc` now gives the tasks by the date they were added. Before, each such request failed. ([PR 1101](https://github.com/tidynotebook/tidynotebook/pull/1101))

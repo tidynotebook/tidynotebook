@@ -4,7 +4,7 @@ import test from 'node:test';
 import { oauthScopes } from '@tidynotebook/core';
 import { createMcpTools } from './registry.ts';
 
-const tools = createMcpTools('https://pages.notes.invalid');
+const tools = createMcpTools();
 const toolNames = new Set(tools.map(({ definition }) => definition.name));
 
 async function packageFile(name: string): Promise<unknown> {

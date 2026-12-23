@@ -104,7 +104,7 @@ export function createPublicationHandlers(
       const actor = requireActor(request).actor;
       const workspaceId = readText(request.params, 'workspaceId');
       permit(actor, workspaceId, 'publish');
-      const password = readOptionalText(request.body, 'password');
+      const password = readText(request.body, 'password');
       // The token exists in this process and in the address that the owner
       // copies. The store receives its digest and never the value.
       const token = newPublishedSecret();
@@ -112,8 +112,7 @@ export function createPublicationHandlers(
         await parts.links.create(actor, workspaceId, {
           tokenDigest: parts.secrets.digest(token),
           scope: readScope(request.body),
-          passwordDigest:
-            password === null ? null : await parts.hasher.hash(password),
+          passwordDigest: await parts.hasher.hash(password),
           expiresAt: readOptionalText(request.body, 'expiresAt'),
         }),
       );

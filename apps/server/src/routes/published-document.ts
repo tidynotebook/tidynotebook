@@ -119,8 +119,8 @@ export type PublishedDocumentInput = {
   readonly formAction: string;
   readonly accessFailed?: boolean;
   /**
-   * The address of the report page of this link, or `null`. A note and a
-   * list carry it, so a reader can report what the link shows.
+   * The address of the report page of this link, or `null`. Every state of a
+   * live link carries it, so a reader can report what the link shows or asks.
    */
   readonly reportHref?: string | null;
   readonly reportBackHref?: string;
@@ -149,7 +149,7 @@ export type PublishedDocumentInput = {
 export const unavailableSentence = 'This link is not available.';
 
 /** The sentence of a link that asks for a password. */
-export const lockedSentence = 'This link needs a password.';
+export const lockedSentence = 'This shared note has a password.';
 
 /**
  * The words under the heading of a link that opens nothing.
@@ -161,7 +161,11 @@ export const unavailableHint =
   'Ask the person who sent you the link for a new one.';
 
 /** The words under the heading of a link that asks for a password. */
-export const lockedHint = 'Enter the password that you got with the link.';
+export const lockedHint =
+  'The person who sent you the link chose this password. Enter it to read the note.';
+
+/** The warning that keeps a reader from giving the password of an account. */
+export const lockedWarning = `This is not a sign-in page. Do not enter your ${productName} password or the password of any other account.`;
 export const accessFailedMessage = 'Could not open this link.';
 
 /** The words of the empty list of a folder link. */
@@ -201,8 +205,9 @@ const listLinkWords = 'All notes';
 export const pageClasses = `${publicLayout.reading} flex flex-col gap-12 py-8`;
 
 /**
- * The layout of a page that shows no content: a link that opens nothing and
- * a link that asks for a password.
+ * The layout of the page of a link that opens nothing. The password form does
+ * not use it, because a page that asks a stranger for a password must not look
+ * like the sign-in page.
  *
  * It is the narrow column in the middle of the screen of the screens before a
  * session, `AuthFrame` in `apps/web/src/features/accounts/accounts.tsx`, so a
@@ -210,7 +215,6 @@ export const pageClasses = `${publicLayout.reading} flex flex-col gap-12 py-8`;
  */
 const gateClasses =
   'mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-6 py-12 coarse:px-4';
-const lockedGateClasses = `${gateClasses} narrow-coarse:justify-start`;
 
 /** The heading of a page that shows no content, the title of a page. */
 const gateHeadingClasses = 'm-0 text-title-page tracking-heading text-strong';
@@ -371,10 +375,10 @@ const headingGroupClasses = 'flex flex-col gap-2';
 const formClasses = 'flex flex-col gap-4';
 
 /** The classes of the password form, under the words of its page. */
-const passwordFormClasses = 'flex flex-col gap-4';
+const passwordFormClasses = 'flex max-w-sm flex-col items-start gap-4';
 
 /** The classes of the password field and its label, as `TextField` sets them. */
-const passwordFieldGroupClasses = 'flex flex-col gap-2';
+const passwordFieldGroupClasses = 'flex w-full flex-col gap-2';
 const accessFailureClasses = 'text-secondary text-danger';
 
 /** The classes of the label above the password field. */
@@ -407,7 +411,6 @@ export const publishedDocumentClasses: readonly string[] = [
   publicLayout.container,
   pageClasses,
   gateClasses,
-  lockedGateClasses,
   gateHeadingClasses,
   gateHintClasses,
   pageHeadingClasses,
@@ -440,7 +443,6 @@ export const publishedTitle = productName;
 
 /** The classes of the main region of one state of the page. */
 function mainClassesOf(view: PublishedPageView): string {
-  if (view.kind === 'locked') return lockedGateClasses;
   if (view.kind === 'unavailable') return gateClasses;
   return pageClasses;
 }
@@ -505,18 +507,28 @@ function mainOf(input: PublishedDocumentInput): string {
  *
  * It holds no script, so it sends the form encoding of HTML to the address of
  * the page itself.
+ *
+ * The field is a text field and not a password field. The password belongs to
+ * the note, so the browser of a reader must not fill in, or offer to save, the
+ * password of an account on this host.
  */
 function passwordForm(action: string, failed: boolean): string {
   return [
-    gateHeading(lockedSentence, lockedHint),
+    `<div class="${sectionClasses}">`,
+    gateHeading(
+      lockedSentence,
+      lockedHint,
+      `<p class="${gateHintClasses}">${escapeText(lockedWarning)}</p>`,
+    ),
     `<form class="${passwordFormClasses}" method="post" action="${escapeAttribute(action)}">`,
     `<div class="${passwordFieldGroupClasses}">`,
-    `<label class="${labelClasses}" for="published-password">Password</label>`,
-    `<input class="${publishedFieldClasses}" id="published-password" name="password" type="password" autocomplete="off" autofocus required maxlength="512"${failed ? ' aria-invalid="true" aria-describedby="published-access-error"' : ''}>`,
+    `<label class="${labelClasses}" for="published-password">Password of the shared note</label>`,
+    `<input class="${publishedFieldClasses}" id="published-password" name="password" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" autofocus required maxlength="512"${failed ? ' aria-invalid="true" aria-describedby="published-access-error"' : ''}>`,
     failed ? accessFailure() : '',
     '</div>',
-    `<button class="${publishedButtonClasses}" type="submit">Open</button>`,
+    `<button class="${publishedButtonClasses}" type="submit">Open the note</button>`,
     '</form>',
+    '</div>',
   ].join('\n');
 }
 
@@ -566,10 +578,10 @@ function reportForm(
   ].join('\n');
 }
 
-/** The foot of a page that shows content, with its report link. */
+/** The foot of a page of a live link, with its report link. */
 function footOf(input: PublishedDocumentInput): string {
-  const shows = input.view.kind === 'note' || input.view.kind === 'list';
-  if (!shows || input.reportHref === undefined || input.reportHref === null)
+  const live = ['note', 'list', 'locked'].includes(input.view.kind);
+  if (!live || input.reportHref === undefined || input.reportHref === null)
     return '';
   return `\n<div class="${footClasses}"><a class="${reportLinkClasses}" href="${escapeAttribute(input.reportHref)}">${escapeText(reportLinkWords)}</a></div>`;
 }
@@ -605,12 +617,12 @@ export function publishedDocument(input: PublishedDocumentInput): string {
     ${preview}<title>${escapeText(publishedTitle)}</title>
     ${styles}${script}</head>
   <body class="${bodyClasses}">
-    ${input.view.kind === 'locked' || input.view.kind === 'unavailable' ? '' : `<div class="${publicLayout.gutter}"><div class="${publicLayout.container}">`}
+    ${input.view.kind === 'unavailable' ? '' : `<div class="${publicLayout.gutter}"><div class="${publicLayout.container}">`}
     <main class="${mainClassesOf(input.view)}">
 ${mainOf(input)}${footOf(input)}
     </main>
     ${input.view.kind === 'note' || input.view.kind === 'list' ? `<div class="${publicLayout.reading}">${renderPublicFooter({ ...input.footer, compactOnPhone: true })}</div>` : ''}
-    ${input.view.kind === 'locked' || input.view.kind === 'unavailable' ? '' : '</div></div>'}
+    ${input.view.kind === 'unavailable' ? '' : '</div></div>'}
   </body>
 </html>
 `;

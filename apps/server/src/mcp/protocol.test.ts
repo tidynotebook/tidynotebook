@@ -360,7 +360,7 @@ await test('all registered note and task handlers send no notification before or
   const { InMemoryTransport } = await import('@modelcontextprotocol/server');
   const { createMcpServer } = await import('./protocol.ts');
   const { createMcpTools } = await import('./registry.ts');
-  const mcpTools = createMcpTools('https://pages.notes.invalid');
+  const mcpTools = createMcpTools();
   const { randomUUID } = await import('node:crypto');
   const workspaceId = randomUUID();
   const fileId = randomUUID();
@@ -369,7 +369,10 @@ await test('all registered note and task handlers send no notification before or
     await import('@tidynotebook/storage-server');
   const documents = createDocumentService();
   const bytes = documents.start('Text');
-  for (const tool of mcpTools)
+  // The publish tool refuses each request before it starts a contract call.
+  for (const tool of mcpTools.filter(
+    ({ definition }) => definition.name !== 'publish_note',
+  ))
     await t.test(tool.definition.name, async () => {
       const entered = Promise.withResolvers<void>();
       const release = Promise.withResolvers<void>();
@@ -396,11 +399,6 @@ await test('all registered note and task handlers send no notification before or
           entered.resolve();
           await release.promise;
           if (id === 'countTasks') return { status: 200, body: { count: 3 } };
-          if (id === 'createPublishedLink')
-            return {
-              status: 201,
-              body: { link: { publicationId: fileId }, token: 'example' },
-            };
           if (id === 'listPublishedLinks')
             return { status: 200, body: { links: [] } };
           if (id === 'revokePublishedLink')

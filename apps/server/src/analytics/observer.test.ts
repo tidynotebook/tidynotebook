@@ -370,7 +370,7 @@ await test('a sign-in is reported for its account unless the browser asks not to
 });
 
 await test('the catalog names every tool of the live MCP registry', () => {
-  const live = createMcpTools('https://notes.example.org')
+  const live = createMcpTools()
     .map((tool) => tool.definition.name)
     .sort();
   const catalog = analyticsToolNames

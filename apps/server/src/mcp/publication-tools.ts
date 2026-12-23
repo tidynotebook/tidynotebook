@@ -49,12 +49,8 @@ const publication = objectSchema(
   ],
 );
 
-function publicationWrite(answer: ContractAnswer, status: 200 | 201) {
-  if (answer.status === status) return record(answer.body);
-  if (answer.status === 403 && record(answer.body).code === 'publishing_off')
-    throw new ToolFailure(
-      "This workspace's plan does not include publishing. On Tidy Notebook cloud, publishing requires Standard or Pro.",
-    );
+function publicationWrite(answer: ContractAnswer) {
+  if (answer.status === 200) return record(answer.body);
   const messages: Record<number, string> = {
     400: 'The request is not valid. Check the input and try again.',
     401: 'This account cannot manage published links in this workspace.',
@@ -73,7 +69,7 @@ const listPublishedLinks = readTool(
   {
     name: 'list_published_links',
     description:
-      'List published link records for workspaceId. The records omit share URLs. Pass nextOffset as offset for the next page. Refuses access if you are not a workspace owner or admin.',
+      'List published link records for workspaceId. The records omit share URLs. A link with passwordProtected false is closed and opens nothing. Pass nextOffset as offset for the next page. Refuses access if you are not a workspace owner or admin.',
     inputSchema: objectSchema(
       { workspaceId: idSchema, limit: limitSchema, offset: offsetSchema },
       ['workspaceId'],
@@ -118,59 +114,45 @@ const revokePublishedLink = writeTool(
           publicationId: text(input, 'publicationId'),
         },
       }),
-      200,
     ),
 );
 
-export function publicationTools(readerOrigin: string) {
-  const publishNote = writeTool(
-    {
-      name: 'publish_note',
-      description:
-        'Publish one note by workspaceId and fileId. Give expiresAt as an optional date and time with a time zone. Returns a share URL once. Anyone with the link can read the note and keep a copy. Create password-protected links in the Tidy Notebook app. Refuses accounts without publishing access or a workspace owner or admin role. On Tidy Notebook cloud, publishing requires Standard or Pro.',
-      inputSchema: objectSchema(
-        {
-          workspaceId: idSchema,
-          fileId: idSchema,
-          expiresAt: dateTime,
-        },
-        ['workspaceId', 'fileId'],
-      ),
-      outputSchema: objectSchema(
-        { publicationId: idSchema, url: { type: 'string', format: 'uri' } },
-        ['publicationId', 'url'],
-      ),
-      annotations: {
-        destructiveHint: true,
-        idempotentHint: false,
-        openWorldHint: true,
+const publishNote = writeTool(
+  {
+    name: 'publish_note',
+    description:
+      'Not available in this connection. Refuses every request, because each published link needs a password and this tool takes no password. To share a note, tell the user to open it in the Tidy Notebook app, select Publish and set a password there. Takes workspaceId and fileId.',
+    inputSchema: objectSchema(
+      {
+        workspaceId: idSchema,
+        fileId: idSchema,
+        expiresAt: dateTime,
       },
+      ['workspaceId', 'fileId'],
+    ),
+    outputSchema: objectSchema(
+      { publicationId: idSchema, url: { type: 'string', format: 'uri' } },
+      ['publicationId', 'url'],
+    ),
+    annotations: {
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: true,
     },
-    ['createPublishedLink'],
-    async (input, call) => {
-      const { expiresAt } = input;
-      const answer = publicationWrite(
-        await call('createPublishedLink', {
-          params: { workspaceId: text(input, 'workspaceId') },
-          body: {
-            scope: { kind: 'note', fileId: text(input, 'fileId') },
-            ...(expiresAt === undefined ? {} : { expiresAt }),
-          },
-        }),
-        201,
-      );
-      const token = encodeURIComponent(text(answer, 'token'));
-      return {
-        publicationId: text(record(answer.link), 'publicationId'),
-        url: new URL(`/published/${token}`, readerOrigin).href,
-      };
-    },
-    'notes:write',
-    'Give workspaceId and fileId and, if needed, expiresAt. Create password-protected links in the Tidy Notebook app.',
-  );
-  return [
-    { ...publishNote, planFeature: 'publishing' as const },
-    listPublishedLinks,
-    revokePublishedLink,
-  ];
-}
+  },
+  ['createPublishedLink'],
+  () =>
+    Promise.reject(
+      new ToolFailure(
+        'Each published link needs a password, and this tool cannot set one. No link was made. Tell the user to open the note in the Tidy Notebook app, select Publish and set a password.',
+      ),
+    ),
+  'notes:write',
+  'Do not send a password. Tell the user to publish the note in the Tidy Notebook app.',
+);
+
+export const publicationTools = [
+  { ...publishNote, planFeature: 'publishing' as const },
+  listPublishedLinks,
+  revokePublishedLink,
+];
