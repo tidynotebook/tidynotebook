@@ -29,6 +29,20 @@ AS $function$
       count(*) FILTER (WHERE late) AS late,
       count(DISTINCT recipient_id) FILTER (WHERE gap OR late) AS failure_recipients
     FROM pushes
+  ), finished AS (
+    -- A second send that finds no channel leaves its delivery accepted.
+    SELECT d.recipient_id,d.state,d.received_at,d.received_at IS NULL
+        AND EXISTS (SELECT FROM public.notification_attempts a
+          WHERE (a.workspace_id,a.schedule_id,a.generation,a.channel_id,a.attempt)=
+            (d.workspace_id,d.schedule_id,d.generation,d.channel_id,d.attempt)
+            AND a.outcome='gone' AND a.status_code IN (404,410)) AS gone
+    FROM public.notification_deliveries d
+    WHERE d.finished_at>=now()-interval '1 hour'
+  ), deliveries AS (
+    SELECT count(*) FILTER (WHERE state='dead_letter' AND received_at IS NULL AND NOT gone) AS dead_letters,
+      count(DISTINCT recipient_id) FILTER (WHERE gone) AS gone_recipients,
+      count(DISTINCT recipient_id) FILTER (WHERE gone OR state NOT IN ('cancelled','stale')) AS finished_recipients
+    FROM finished
   )
   SELECT jsonb_build_object(
     'overdueSchedules', (SELECT count(*) FROM public.reminder_schedule s
@@ -39,10 +53,14 @@ AS $function$
         AND s.instant<now()-interval '2 minutes'),
     'missedSchedules', (SELECT count(*) FROM public.reminder_schedule s
       WHERE s.finished_at>=now()-interval '1 hour' AND s.outcome_reason='missed_window'),
+    -- The answers 404 and 410 say that this channel does not exist any more. They
+    -- have their own counts, because the same answer for many people is a fault.
     'failedAttempts', (SELECT count(*) FROM public.notification_attempts a
-      WHERE a.started_at>=now()-interval '15 minutes' AND a.outcome IN ('retry','gone','refused','uncertain')),
-    'deadLetters', (SELECT count(*) FROM public.notification_deliveries d
-      WHERE d.finished_at>=now()-interval '1 hour' AND d.state='dead_letter' AND d.received_at IS NULL),
+      WHERE a.started_at>=now()-interval '15 minutes' AND a.outcome IN ('retry','gone','refused','uncertain')
+        AND (a.outcome='gone' AND a.status_code IN (404,410)) IS NOT TRUE),
+    'deadLetters', deliveries.dead_letters,
+    'goneRecipients', deliveries.gone_recipients,
+    'finishedRecipients', deliveries.finished_recipients,
     'acceptedWithoutReceipt', receipts.unconfirmed,
     'unknownReceiptGaps', receipts.unknown_gaps,
     'monitoredReceipts', receipts.monitored,
@@ -53,6 +71,6 @@ AS $function$
       WHERE d.finished_at>=now()-interval '13 hours' AND d.receipt_retried_at>=now()-interval '1 hour'),
     'maxDispatchLagSeconds', (SELECT coalesce(ceil(max(extract(epoch FROM a.started_at-a.scheduled_at))),0)
       FROM public.notification_attempts a WHERE a.started_at>=now()-interval '15 minutes' AND a.attempt=1)
-  ) FROM receipts;
+  ) FROM receipts,deliveries;
 $function$;
 GRANT EXECUTE ON FUNCTION public.notification_delivery_health() TO notesapp_worker;

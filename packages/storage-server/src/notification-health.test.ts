@@ -8,6 +8,80 @@ import { openTestDatabase } from '../testing/database.ts';
 import { createDocumentService } from './document-service.ts';
 import { openWorkspaceStore } from './workspace-store/index.ts';
 
+type Database = Awaited<ReturnType<typeof openTestDatabase>>;
+
+/** Plans one reminder that is due now, and gives the ID of its schedule. */
+async function planReminder(
+  { admin }: Database,
+  store: ReturnType<typeof openWorkspaceStore>,
+  person: TestAccount,
+): Promise<string> {
+  const { accountId, workspaceId } = person;
+  const [taskId, occurrenceId, reminderId, scheduleId] = [
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+  ];
+  valueOf(
+    await writeTask(
+      store,
+      actorOf(person, workspaceId, 'owner'),
+      workspaceId,
+      taskId,
+      {
+        kind: 'create',
+        task: {
+          id: taskId,
+          occurrenceId,
+          title: 'T',
+          position: 'a',
+          assigneeId: accountId,
+          reminders: [
+            {
+              id: reminderId,
+              kind: 'absolute',
+              date: '2030-01-01',
+              time: '08:00',
+              spent: false,
+              occurrenceId,
+            },
+          ],
+        },
+      },
+    ),
+  );
+  await admin.query(
+    `insert into reminder_schedule
+       (workspace_id, id, task_id, reminder_id, occurrence_id, recipient_id,
+        instant, generation, preference_version, state)
+     values ($1, $2, $3, $4, $5, $6, now(), 1, 1, 'planned')`,
+    [workspaceId, scheduleId, taskId, reminderId, occurrenceId, accountId],
+  );
+  return scheduleId;
+}
+
+async function addDevice(
+  { admin }: Database,
+  { accountId }: TestAccount,
+): Promise<string> {
+  const id = randomUUID();
+  await admin.query(
+    `insert into notification_channels
+       (account_id, id, kind, name, public_config, sealed_config)
+     values ($1, $2, 'webpush', 'device', '{}', 'sealed')`,
+    [accountId, id],
+  );
+  return id;
+}
+
+async function readHealth({ admin }: Database) {
+  const { rows } = await admin.query<{ health: NotificationHealth }>(
+    'select notification_delivery_health() as health',
+  );
+  return rows[0]?.health;
+}
+
 void test('the receipt health counts the lost and late pushes of the last hour and their people', async () => {
   await using database = await openTestDatabase();
   const { admin, appUrl } = database;
@@ -18,18 +92,9 @@ void test('the receipt health counts the lost and late pushes of the last hour a
   const [one, two] = people;
   const store = openWorkspaceStore(appUrl, createDocumentService());
 
-  const addDevice = async ({ accountId }: TestAccount) => {
-    const id = randomUUID();
-    await admin.query(
-      `insert into notification_channels
-         (account_id, id, kind, name, public_config, sealed_config)
-       values ($1, $2, 'webpush', 'device', '{}', 'sealed')`,
-      [accountId, id],
-    );
-    return id;
-  };
   const phones = new Map<TestAccount, string>();
-  for (const person of people) phones.set(person, await addDevice(person));
+  for (const person of people)
+    phones.set(person, await addDevice(database, person));
 
   /** Sends one reminder to devices that confirmed a push before. */
   const push = async (
@@ -39,47 +104,7 @@ void test('the receipt health counts the lost and late pushes of the last hour a
     devices: readonly (string | undefined)[] = [phones.get(person)],
   ) => {
     const { accountId, workspaceId } = person;
-    const [taskId, occurrenceId, reminderId, scheduleId] = [
-      randomUUID(),
-      randomUUID(),
-      randomUUID(),
-      randomUUID(),
-    ];
-    valueOf(
-      await writeTask(
-        store,
-        actorOf(person, workspaceId, 'owner'),
-        workspaceId,
-        taskId,
-        {
-          kind: 'create',
-          task: {
-            id: taskId,
-            occurrenceId,
-            title: 'T',
-            position: 'a',
-            assigneeId: accountId,
-            reminders: [
-              {
-                id: reminderId,
-                kind: 'absolute',
-                date: '2030-01-01',
-                time: '08:00',
-                spent: false,
-                occurrenceId,
-              },
-            ],
-          },
-        },
-      ),
-    );
-    await admin.query(
-      `insert into reminder_schedule
-         (workspace_id, id, task_id, reminder_id, occurrence_id, recipient_id,
-          instant, generation, preference_version, state)
-       values ($1, $2, $3, $4, $5, $6, now(), 1, 1, 'planned')`,
-      [workspaceId, scheduleId, taskId, reminderId, occurrenceId, accountId],
-    );
+    const scheduleId = await planReminder(database, store, person);
     for (const device of devices)
       await admin.query(
         `insert into notification_deliveries
@@ -88,7 +113,7 @@ void test('the receipt health counts the lost and late pushes of the last hour a
             provider_accepted_at, received_at, receipt_id, receipt_monitored)
          values ($1, $2, 1, $3, $4, 1, 'accepted', now(), now(),
                  now() - make_interval(mins => $5),
-                 now() - make_interval(mins => $5) + make_interval(mins => $6),
+                 now() - make_interval(mins => $5) + make_interval(secs => $6::float8 * 60),
                  $7, true)`,
         [
           workspaceId,
@@ -105,11 +130,8 @@ void test('the receipt health counts the lost and late pushes of the last hour a
 
   /** The pushes, gaps, late receipts and people, and then no push is left. */
   const count = async () => {
-    const { rows } = await admin.query<{ health: NotificationHealth }>(
-      'select notification_delivery_health() as health',
-    );
+    const health = await readHealth(database);
     await admin.query('delete from notification_deliveries');
-    const health = rows[0]?.health;
     return [
       health?.monitoredReceipts,
       health?.monitoredReceiptGaps,
@@ -120,7 +142,7 @@ void test('the receipt health counts the lost and late pushes of the last hour a
 
   assert.deepEqual(await count(), [0, 0, 0, 0]);
 
-  await push(one, 20, null, [phones.get(one), await addDevice(one)]);
+  await push(one, 20, null, [phones.get(one), await addDevice(database, one)]);
   assert.deepEqual(await count(), [2, 2, 0, 1], 'two devices of one person');
 
   for (const minutesAgo of [20, 30]) await push(one, minutesAgo, null);
@@ -139,6 +161,155 @@ void test('the receipt health counts the lost and late pushes of the last hour a
     [completed],
   );
   assert.deepEqual(await count(), [2, 0, 0, 0], 'a completed task');
+
+  await push(one, 20, 4.9);
+  assert.deepEqual(await count(), [1, 0, 0, 0], 'a receipt before 5 minutes');
+
+  await push(one, 59, 10);
+  await push(one, 61, 10);
+  await push(one, 61, null);
+  assert.deepEqual(await count(), [1, 0, 1, 1], 'pushes older than an hour');
+
+  await push(one, 20, null);
+  await push(one, 20, 10);
+  await admin.query(
+    'update notification_deliveries set receipt_monitored = false',
+  );
+  assert.deepEqual(await count(), [0, 0, 0, 0], 'a device with no receipt yet');
+
+  await push(one, 20, null);
+  await push(two, 20, null);
+  await admin.query(
+    'update notification_channels set enabled = false where id = $1',
+    [phones.get(one)],
+  );
+  assert.deepEqual(await count(), [2, 1, 0, 1], 'a disabled channel');
+
+  await store.close();
+});
+
+void test('a channel that does not exist any more has its own counts and is no failure of the server', async () => {
+  await using database = await openTestDatabase();
+  const { admin, appUrl } = database;
+  const store = openWorkspaceStore(appUrl, createDocumentService());
+  const people = [
+    await signUp(database, 'one'),
+    await signUp(database, 'two'),
+    await signUp(database, 'three'),
+  ] as const;
+  const [one, two, three] = people;
+
+  /** Sends one reminder to a new device, whose service gives this answer. */
+  const answer = async (
+    person: TestAccount,
+    result: 'accepted' | 'gone' | 'refused',
+    status: number | null,
+  ) => {
+    const token = randomUUID();
+    const scheduleId = await planReminder(database, store, person);
+    await admin.query(
+      `with delivery as (
+         insert into notification_deliveries
+           (workspace_id, schedule_id, generation, channel_id, recipient_id,
+            channel_revision, state, attempt, next_attempt, claim_token,
+            claim_expiry)
+         values ($1, $2, 1, $3, $4, 1, 'dispatching', 1, now(), $5,
+                 now() + interval '1 minute')
+         returning *
+       )
+       insert into notification_attempts
+         (workspace_id, schedule_id, generation, channel_id, attempt,
+          scheduled_at, started_at)
+       select workspace_id, schedule_id, generation, channel_id, attempt,
+         now(), now()
+       from delivery`,
+      [
+        person.workspaceId,
+        scheduleId,
+        await addDevice(database, person),
+        person.accountId,
+        token,
+      ],
+    );
+    await admin.query(
+      'select record_delivery_result($1, $2, null, null, $3::integer)',
+      [token, result, status],
+    );
+  };
+
+  /** The failures, the people whose channel is gone, and all people. */
+  const count = async () => {
+    const health = await readHealth(database);
+    await admin.query('delete from notification_deliveries');
+    return [
+      health?.failedAttempts,
+      health?.deadLetters,
+      health?.goneRecipients,
+      health?.finishedRecipients,
+    ];
+  };
+
+  for (const [result, status, expected] of [
+    ['gone', 404, [0, 0, 1, 1]],
+    ['gone', 410, [0, 0, 1, 1]],
+    ['gone', 403, [1, 1, 0, 1]],
+    ['gone', null, [1, 1, 0, 1]],
+    ['refused', 401, [1, 1, 0, 1]],
+    ['refused', 403, [1, 1, 0, 1]],
+    ['refused', 404, [1, 1, 0, 1]],
+  ] as const) {
+    await answer(one, result, status);
+    assert.deepEqual(await count(), expected, `${result} ${status}`);
+  }
+
+  for (const person of [one, one, two]) await answer(person, 'gone', 410);
+  assert.deepEqual(await count(), [0, 0, 2, 2], 'two people');
+
+  for (const person of [one, two]) await answer(person, 'gone', 404);
+  for (const person of [one, three, three])
+    await answer(person, 'accepted', 201);
+  assert.deepEqual(await count(), [0, 0, 2, 3], 'one person with no fault');
+
+  for (const person of [one, two]) await answer(person, 'gone', 404);
+  await answer(three, 'accepted', 201);
+  await admin.query(
+    "update notification_deliveries set state = 'cancelled' where state = 'accepted'",
+  );
+  assert.deepEqual(await count(), [0, 0, 2, 2], 'a cancelled delivery');
+
+  for (const confirmed of [false, true]) {
+    await answer(one, 'accepted', 201);
+    // The spent reminder of the task is in 2030, so its schedule was cancelled.
+    await admin.query("update reminder_schedule set state = 'planned'");
+    await admin.query(
+      'update notification_deliveries set receipt_id = $1, receipt_retry_at = now()',
+      [randomUUID()],
+    );
+    const { rows } = await admin.query<{ token: string }>(
+      "select claim_deliveries(array['webpush'], true) as token",
+    );
+    const token = rows[0]?.token;
+    await admin.query('select start_receipt_resend($1)', [token]);
+    await admin.query(
+      "select record_delivery_result($1, 'gone', null, null, 410)",
+      [token],
+    );
+    if (confirmed)
+      await admin.query(
+        'update notification_deliveries set received_at = now()',
+      );
+    assert.deepEqual(
+      await count(),
+      [0, 0, confirmed ? 0 : 1, 1],
+      `a second send that finds no channel, receipt ${confirmed}`,
+    );
+  }
+
+  await answer(one, 'gone', 404);
+  await admin.query(
+    "update notification_deliveries set finished_at = now() - interval '61 minutes'",
+  );
+  assert.deepEqual(await count(), [0, 0, 0, 0], 'more than an hour ago');
 
   await store.close();
 });
