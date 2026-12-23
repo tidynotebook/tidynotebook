@@ -48,6 +48,7 @@ import { deleteSessionCookie } from 'better-auth/cookies';
 import {
   oauthAccessLifetimeSeconds,
   oauthRefreshLifetimeSeconds,
+  oauthRefreshRepeatSeconds,
   oauthScopes,
   oauthGrantTypes,
   type AssistantProvider,
@@ -725,6 +726,10 @@ export function buildAuth(
         code: signInAccountLimitCode,
       });
   };
+  const sharedLimit = {
+    window: config.rateLimit.windowSeconds,
+    max: config.rateLimit.max,
+  };
   const secure = config.origin.startsWith('https://');
   const logging = authLogLevel(config.logLevel);
   const sink = options.log;
@@ -789,14 +794,11 @@ export function buildAuth(
                 clientRegistrationRequirePKCE: true,
                 accessTokenExpiresIn: oauthAccessLifetimeSeconds,
                 refreshTokenExpiresIn: oauthRefreshLifetimeSeconds,
-                refreshTokenReuseInterval: 0,
+                refreshTokenReuseInterval: oauthRefreshRepeatSeconds,
                 rateLimit: Object.fromEntries(
-                  ['token', 'authorize', 'revoke', 'register'].map((name) => [
+                  ['authorize', 'revoke', 'register'].map((name) => [
                     name,
-                    {
-                      window: config.rateLimit.windowSeconds,
-                      max: config.rateLimit.max,
-                    },
+                    sharedLimit,
                   ]),
                 ),
                 storeTokens: { hash: (token) => secretDigest.digest(token) },
@@ -866,6 +868,10 @@ export function buildAuth(
       // message has a limit of its own. An installation that sets none
       // keeps the shared limit (`config.ts`).
       customRules: {
+        // `answerTokenRequest` limits this route by grant. The limit of the
+        // library counts all the people of one shared address together, and
+        // its window does not end while that address sends requests.
+        '/oauth2/token': false,
         '/sign-in/*': {
           window: config.rateLimit.routes.signIn.windowSeconds,
           max: config.rateLimit.routes.signIn.max,
@@ -874,18 +880,9 @@ export function buildAuth(
           window: config.rateLimit.routes.passwordReset.windowSeconds,
           max: config.rateLimit.routes.passwordReset.max,
         },
-        '/sign-up/*': {
-          window: config.rateLimit.windowSeconds,
-          max: config.rateLimit.max,
-        },
-        '/change-password': {
-          window: config.rateLimit.windowSeconds,
-          max: config.rateLimit.max,
-        },
-        '/change-email': {
-          window: config.rateLimit.windowSeconds,
-          max: config.rateLimit.max,
-        },
+        '/sign-up/*': sharedLimit,
+        '/change-password': sharedLimit,
+        '/change-email': sharedLimit,
       },
     },
     database: guardAuthDatabase(openAuthDatabase),

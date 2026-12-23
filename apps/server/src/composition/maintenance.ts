@@ -1,5 +1,5 @@
 /** The archive, cleanup and erase jobs of the installation. */
-import { expireOAuthClients } from '@tidynotebook/storage-server';
+import { clearOAuthRepeats, expireOAuthClients } from '@tidynotebook/storage-server';
 import type { Logger, MaintenanceJob } from '@tidynotebook/logging';
 import type { FastifyInstance } from 'fastify';
 import { createAccountRemoval } from '../jobs/account-removal.ts';
@@ -26,6 +26,7 @@ import type { CompositionContext } from './context.ts';
 import type { Stores } from './stores.ts';
 
 const hourMs = 60 * 60 * 1000;
+const oauthRepeatsIntervalMs = 60 * 1000;
 
 type Job = {
   readonly name: MaintenanceJob;
@@ -47,7 +48,7 @@ export function startMaintenance(
 ) {
   const { logger } = parts;
   const { coordination } = parts.stores;
-  const { hourly, erasure, closeObjects } = maintenanceJobs(context, parts);
+  const { hourly, erasure, repeats, closeObjects } = maintenanceJobs(context, parts);
   let stopped = false;
   // Each job runs under a lock that one process takes, so two processes of
   // one installation never run one job at once. A process that finds a job
@@ -89,15 +90,22 @@ export function startMaintenance(
     workspaceErasureIntervalMs,
     () => stopped,
   );
+  // A stored answer holds tokens, so it goes soon after its time ends.
+  const clearRepeats =
+    repeats === null
+      ? null
+      : repeat(() => run(repeats), oauthRepeatsIntervalMs, () => stopped);
   return {
     /** Starts no other job, and waits for the ones that run. */
     stop: async (): Promise<void> => {
       stopped = true;
       cleanup.cancel();
       erase.cancel();
+      clearRepeats?.cancel();
       await closeObjects();
       await cleanup.running();
       await erase.running();
+      await clearRepeats?.running();
       await coordination.waitForArchiveDeletes();
     },
   };
@@ -173,5 +181,17 @@ function maintenanceJobs(
       name: 'oauth-clients',
       run: () => expireOAuthClients(access.authPool),
     });
-  return { hourly, erasure, closeObjects: () => cleanupObjects.close() };
+  const repeats: Job | null =
+    config.mcpOrigin === null
+      ? null
+      : {
+          name: 'oauth-repeats',
+          run: () => clearOAuthRepeats(access.authPool),
+        };
+  return {
+    hourly,
+    erasure,
+    repeats,
+    closeObjects: () => cleanupObjects.close(),
+  };
 }

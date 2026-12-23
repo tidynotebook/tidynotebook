@@ -1,5 +1,8 @@
 import type { FastifyRequest } from 'fastify';
-import { oauthClientRoom } from '@tidynotebook/storage-server';
+import {
+  oauthClientAllowsScope,
+  oauthClientRoom,
+} from '@tidynotebook/storage-server';
 import type { ServerConfig } from '../../config.ts';
 import { attemptAddress } from '../../plugins/attempt-store.ts';
 import type { ProtocolResult } from '../../plugins/register.ts';
@@ -23,7 +26,7 @@ import {
 import { answerTokenRequest } from './oauth-tokens.ts';
 import type { OAuthAccess } from './transaction-auth.ts';
 
-/** Bounds the clients that anyone can register, by address and in total. */
+/** Bounds the clients that anyone can register, by address and by their number. */
 async function registrationLimit(
   config: ServerConfig,
   { pool, options }: OAuthAccess,
@@ -70,7 +73,9 @@ export async function handleOAuth(
         return oauthFailure('temporarily_unavailable', 503);
       const limited = await registrationLimit(config, oauth, request);
       if (limited !== null) return limited;
-      response = await auth.handler(publicOAuthRegistrationRequest(webRequest));
+      response = await auth.handler(
+        await publicOAuthRegistrationRequest(webRequest),
+      );
     } else if (path.endsWith('/token') || path.endsWith('/revoke')) {
       if (oauth === undefined)
         return oauthFailure('temporarily_unavailable', 503);
@@ -83,7 +88,13 @@ export async function handleOAuth(
       );
     } else if (path.endsWith('/authorize') && config.mcpOrigin !== null) {
       response = await auth.handler(
-        oauthAuthorizationRequest(webRequest, `${config.mcpOrigin}/mcp`),
+        await oauthAuthorizationRequest(
+          webRequest,
+          `${config.mcpOrigin}/mcp`,
+          async (clientId, scope) =>
+            oauth !== undefined &&
+            (await oauthClientAllowsScope(oauth.pool, clientId, scope)),
+        ),
       );
     } else {
       const decision = path.endsWith('/consent')

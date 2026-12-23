@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { oauthProvider } from '@better-auth/oauth-provider';
+import pg from 'pg';
 import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import {
   adaptOAuthProvider,
@@ -8,7 +9,9 @@ import {
   oauthRoutes,
   oauthMetadataPath,
 } from './better-auth.ts';
+import { repeatRefresh, tokenLimitKey } from './protocol/oauth-tokens.ts';
 import {
+  oauthAuthorizationRequest,
   oauthRequestCredential,
   oauthRevocationAuthenticationRequest,
   oauthRevocationAuthenticationSucceeded,
@@ -205,11 +208,132 @@ await test('public DCR removes only the cookie and keeps the exact request bytes
       body: payload,
     },
   );
-  const adapted = publicOAuthRegistrationRequest(original);
+  const adapted = await publicOAuthRegistrationRequest(original);
   const expected = new Headers(original.headers);
   expected.delete('cookie');
   assert.deepEqual([...adapted.headers], [...expected]);
   assert.equal(adapted.url, original.url);
   assert.equal(adapted.method, original.method);
   assert.equal(await adapted.text(), payload);
+});
+
+await test('a client that names its scopes registers with lasting access', async () => {
+  const adapted = await publicOAuthRegistrationRequest(
+    new Request('https://notes.example/api/auth/oauth2/register', {
+      method: 'POST',
+      headers: { cookie: 'session=secret', 'content-type': 'application/json' },
+      body: JSON.stringify({ client_name: 'Client', scope: 'notes:read' }),
+    }),
+  );
+  assert.equal(adapted.headers.get('cookie'), null);
+  assert.deepEqual(await adapted.json(), {
+    client_name: 'Client',
+    scope: 'notes:read offline_access',
+  });
+});
+
+await test('an authorization asks for lasting access when the client can have it', async () => {
+  const resource = 'https://mcp.example/mcp';
+  const forwarded = async (scope: string | null, allowed: boolean) => {
+    const query = new URLSearchParams({ client_id: 'client', resource });
+    if (scope !== null) query.set('scope', scope);
+    const request = await oauthAuthorizationRequest(
+      new Request(`https://notes.example/api/auth/oauth2/authorize?${query}`),
+      resource,
+      (clientId, wanted) =>
+        Promise.resolve(
+          allowed && clientId === 'client' && wanted === 'offline_access',
+        ),
+    );
+    return new URL(request.url).searchParams.get('scope');
+  };
+  assert.equal(await forwarded('notes:read', true), 'notes:read offline_access');
+  assert.equal(
+    await forwarded('notes:read offline_access', true),
+    'notes:read offline_access',
+  );
+  assert.equal(await forwarded('notes:read', false), 'notes:read');
+  assert.equal(await forwarded(null, true), null);
+});
+
+await test('people behind one address do not share the limit of a known grant', () => {
+  const address = '192.0.2.1';
+  const first = { client_id: 'client', user_id: 'first' };
+  const second = { client_id: 'client', user_id: 'second' };
+  assert.notEqual(
+    tokenLimitKey(address, first),
+    tokenLimitKey(address, second),
+  );
+  assert.equal(
+    tokenLimitKey(address, first),
+    tokenLimitKey('192.0.2.2', first),
+  );
+  assert.equal(tokenLimitKey(address, null), 'oauth-token:192.0.2.1');
+  assert.doesNotMatch(tokenLimitKey(address, first), /client|first/);
+});
+
+await test('only a reuse of a token by its own client ends the connection', async () => {
+  const statements: string[] = [];
+  const client = Object.assign(new pg.Client(), { release: () => undefined });
+  Object.defineProperty(client, 'query', {
+    value: (text: string) => {
+      statements.push(text);
+      return Promise.resolve({ rows: [] });
+    },
+  });
+  const refused = () =>
+    Promise.resolve(
+      Response.json(
+        { error: 'invalid_grant', error_description: 'invalid refresh token' },
+        { status: 400 },
+      ),
+    );
+  const outcome = async (
+    kind: 'repeat' | 'unreceived' | 'reuse',
+    presented: string,
+    run: () => Promise<Response>,
+  ) => {
+    const { outcome: result } = await repeatRefresh(
+      {
+        webRequest: new Request('https://notes.example/api/auth/oauth2/token'),
+        fields: new URLSearchParams({ client_id: presented }),
+      },
+      {
+        kind,
+        id: 'token',
+        client_id: 'client',
+        user_id: 'user',
+        rotated_at: new Date(),
+      },
+      client,
+      run,
+    );
+    return [
+      result,
+      statements
+        .splice(0)
+        .some((text) => text.includes('delete from auth_oauth_consent')),
+    ];
+  };
+  const answered = () => Promise.resolve(Response.json({}));
+  assert.deepEqual(await outcome('reuse', 'client', refused), [
+    'disconnected',
+    true,
+  ]);
+  assert.deepEqual(await outcome('reuse', 'other', refused), [
+    'refused',
+    false,
+  ]);
+  assert.deepEqual(await outcome('repeat', 'client', refused), [
+    'refused',
+    false,
+  ]);
+  assert.deepEqual(await outcome('repeat', 'client', answered), [
+    'repeated',
+    false,
+  ]);
+  assert.deepEqual(await outcome('unreceived', 'client', answered), [
+    'restarted',
+    false,
+  ]);
 });

@@ -118,6 +118,17 @@ await test('read is the default reduction and never adds background or write sco
   );
 });
 
+await test('consent says how long the app stays connected', () => {
+  const duration = (scope: string) => {
+    const request = oauthRequest(search({ scope }));
+    assert.ok(request);
+    return oauthConsentFacts(request, { client_id: request.clientId })
+      ?.duration;
+  };
+  assert.match(duration('notes:read offline_access') ?? '', /until you remove/);
+  assert.match(duration('notes:read') ?? '', /one hour/);
+});
+
 await test('an incomplete or ambiguous request shows no Allow action', () => {
   for (const raw of [
     '',

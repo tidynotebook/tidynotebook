@@ -275,6 +275,58 @@ await test('the exact registered handler refuses a write before tool or contract
   assert.equal(contractCalls, 0);
 });
 
+await test('a challenge for more access keeps the access of the grant', async () => {
+  const app = Fastify();
+  app.addContentTypeParser(
+    'application/json',
+    { parseAs: 'buffer' },
+    (_request, body, done) => done(null, body),
+  );
+  const config = loadServerConfig({
+    ...environment,
+    TIDYNOTEBOOK_MCP_ORIGIN: 'https://mcp.notes.invalid',
+  });
+  const state = { current: 1, ttl: 1 };
+  const protocol = createMcpProtocol({
+    config,
+    app: () => app,
+    identity: {
+      oauthTokenIdentity: () =>
+        Promise.resolve({ ...grant, scopes: ['notes:read', 'notes:write'] }),
+    },
+    attempts: {
+      count: () => state,
+      read: () => state,
+      admit: () => ({ admitted: true, ttl: 1 }),
+    },
+  });
+  app.post('/mcp', async (request, reply) => {
+    const answer = await protocol.handle(request);
+    for (const [key, value] of answer.headers) reply.header(key, value);
+    return reply.code(answer.status).send(answer.body);
+  });
+  try {
+    const refused = await app.inject({
+      method: 'POST',
+      url: '/mcp',
+      headers: { authorization: 'Bearer test-token' },
+      payload: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'create_task', arguments: {} },
+      },
+    });
+    assert.equal(refused.statusCode, 403);
+    assert.match(
+      String(refused.headers['www-authenticate']),
+      /scope="notes:read notes:write tasks:read tasks:write", error="insufficient_scope"/,
+    );
+  } finally {
+    await app.close();
+  }
+});
+
 await test('the tool listener hears the privacy choice of the MCP request', async () => {
   const heard: [string, string, boolean][] = [];
   const tool: McpTool = {

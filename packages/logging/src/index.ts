@@ -61,6 +61,7 @@ export type MaintenanceJob =
   | 'sender'
   | 'removals'
   | 'oauth-clients'
+  | 'oauth-repeats'
   | 'usage'
   | 'workspace-erasure';
 
@@ -208,6 +209,16 @@ export type LogEventFields = {
    */
   readonly 'auth.breach_check_unavailable': Record<string, never>;
   readonly 'auth.failed': { readonly source: 'better-auth' };
+  /**
+   * An app used a refresh token that a refresh already replaced. `repeated`
+   * gave the same answer again, `restarted` took back an answer that nobody
+   * received, and `disconnected` ended the connection, because somebody used
+   * the new tokens. The record names no token, app or account.
+   */
+  readonly 'oauth.refresh_repeated': {
+    readonly outcome: 'repeated' | 'restarted' | 'disconnected' | 'refused';
+    readonly ageSeconds: number;
+  };
   readonly 'auth.sign_up_mail_failed': Record<string, never>;
   /**
    * This process obeys a changed switch of the operator. `off` turns the
@@ -351,6 +362,10 @@ export const logEventCatalog = {
   'auth.warning': { level: 'warn', fields: ['source'] },
   'auth.breach_check_unavailable': { level: 'warn', fields: [] },
   'auth.failed': { level: 'error', fields: ['source'] },
+  'oauth.refresh_repeated': {
+    level: 'info',
+    fields: ['outcome', 'ageSeconds'],
+  },
   'auth.sign_up_mail_failed': { level: 'error', fields: [] },
   'feature.switched': {
     level: 'warn',

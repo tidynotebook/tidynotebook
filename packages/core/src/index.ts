@@ -733,7 +733,7 @@ export type {
 export { createUsageMeter, maxKeptSubjects } from './usage/meter.ts';
 export {
   assistantProviderOf,
-  maxOAuthClients,
+  maxUnconnectedOAuthClients,
   maxOAuthGrants,
   oauthGrantCountAllowed,
   oauthAccessLifetimeSeconds,
@@ -748,7 +748,7 @@ export {
   oauthRefreshLifetimeSeconds,
   oauthScopeAllowed,
   oauthScopes,
-  oauthUnusedClientDays,
+  oauthRefreshRepeatSeconds,
 } from './identity/oauth.ts';
 export type {
   AssistantProvider,

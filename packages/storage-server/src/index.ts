@@ -190,7 +190,10 @@ export {
 } from './schema.ts';
 export {
   expireOAuthClients,
-  oauthReplayCandidate,
+  clearOAuthRepeats,
+  oauthClientAllowsScope,
+  oauthRepeatedRefresh,
+  oauthRestartRefresh,
   oauthRefreshRequest,
   revokeOAuthReplay,
   revokeOAuthToken,
@@ -206,6 +209,8 @@ export {
   oauthStatementTimeoutMs,
   resolveOAuthToken,
   seedOAuthResource,
+  type OAuthPair,
+  type OAuthRepeatedRefresh,
   type OAuthTokenIdentity,
   type OAuthTokenLocator,
 } from './oauth-store.ts';
