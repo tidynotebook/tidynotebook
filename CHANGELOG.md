@@ -35,6 +35,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - A person who connects an AI app and is not signed in can now use **Continue with Google** on that page, and then chooses the access of the app. Before, a person with only a Google login could not continue there. A new person accepts the terms and then comes back to the same request, also after a sign-in with a password. Before, the request was lost at that step. See [Sign in with Google](docs/guide/google-sign-in.md). ([PR 1181](https://github.com/tidynotebook/tidynotebook/pull/1181))
 - A person with a locked account who connects an AI app again now sees that the account is locked. Before, an error page showed. ([PR 1181](https://github.com/tidynotebook/tidynotebook/pull/1181))
 - The first save of a large note after a pause no longer waits for the start of that worker thread. ([PR 1179](https://github.com/tidynotebook/tidynotebook/pull/1179))
+- A new note or a new daily note now takes your text at once while the app still checks for changes at its start. Before, mostly on a slow device, the first words could be lost, and each space could make one more empty note. ([PR 1182](https://github.com/tidynotebook/tidynotebook/pull/1182))
 
 ### Operator changes
 

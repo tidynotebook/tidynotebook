@@ -16,6 +16,7 @@ import {
 } from '@tidynotebook/editor';
 import type { LocalStore, NoteDocument, QueueEntry } from '@tidynotebook/sync';
 import { useFreshness } from '../../app/sync.ts';
+import { noteCanBeBehind } from '../../lib/freshness.ts';
 import { localWriteFailureMessage } from '../../lib/local-write.ts';
 import type { FilesValue } from '../../shell/files-context.ts';
 import { useEditorHistory } from './editor-history.ts';
@@ -58,6 +59,8 @@ export type NoteEditorProps = {
   readonly initialPath: string;
   readonly initialWorkingCopyId?: string | undefined;
   readonly initialSequence?: number | undefined;
+  /** When this device made the note, for a note that it just made. */
+  readonly madeAt?: number | null | undefined;
   /** A new note: the caret goes into its text. */
   readonly focusText?: boolean | undefined;
   /** Selects a new name on first focus; by default it follows focusText. */
@@ -92,7 +95,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
   const document = props.initialDocument ?? null;
   const source = { store, accountId, workspaceId, fileId };
   const viewRef = useRef<EditorView | null>(null);
-  const checking = useFreshness().kind === 'checking';
+  const checking = noteCanBeBehind(useFreshness(), props.madeAt ?? null);
   const access = useNoteAccess(props.readOnly ?? false);
   const { readOnly } = access;
   const workingCopyId = useMemo(
