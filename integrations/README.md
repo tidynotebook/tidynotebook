@@ -68,3 +68,36 @@ covers identity verification, domain verification, scans and review. Enter
 reviewer credentials in the portal. The source package includes five positive
 and three negative cases. Run them with an account that holds sample data
 and supply an accessible recording of the actual review cases.
+
+## After a tool change
+
+Do these steps when you add, change or remove an MCP tool. Hosted servers run
+`main`, so a tool can go live before a release. No CI job updates the
+directories.
+
+1. Before the merge, follow the MCP schema rules in
+   [CONTRIBUTING.md](../CONTRIBUTING.md#setup). ChatGPT can use the
+   old definition [until the new one passes its checks](https://developers.openai.com/plugins/deploy/app-review#continuous-review-and-tool-updates).
+2. If the change needs a new OAuth scope, or different sign-in settings or a
+   different server URL, plan it separately. For ChatGPT, it needs the MCP
+   update from the section above, and
+   [all OAuth users must then reconnect](https://developers.openai.com/plugins/deploy/submission#update-your-mcp-server).
+3. After the deployment, open the connector in the
+   [Claude developer portal](https://claude.ai/directory/manage). On the
+   **Edit** tab, select **Refresh from server**, correct the description if
+   necessary, and submit the edit. The server change needs no new submission,
+   but Anthropic
+   [reviews the tool names in the listing](https://claude.com/docs/connectors/building/after-publishing#mcp-server-changes).
+4. Open the published plugin in the
+   [OpenAI portal](https://platform.openai.com/plugins), select its MCP server,
+   then [**Rescan**](https://developers.openai.com/plugins/deploy/submission#scan-your-latest-changes).
+   Correct each held tool. OpenAI also scans the server daily.
+   If the deployment broke a tool that users have now,
+   [roll back the server](https://developers.openai.com/plugins/deploy/app-review#other-changes)
+   and do not wait for the review.
+5. If the skill or the listing text in the package changed, prepare the hosted
+   packages again, as in the section above. OpenAI reviews each new ZIP.
+6. Call the changed tool one time in Claude and one time in ChatGPT.
+
+Checked on 23 December 2026: the Claude steps in its documentation and portal,
+the OpenAI steps in its documentation only.
