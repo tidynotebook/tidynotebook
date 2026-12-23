@@ -12,8 +12,11 @@ import {
   type GoogleIdentityApi,
 } from '../../lib/google-identity.ts';
 import { problemCode } from '../../lib/problem-text.ts';
-import { accountButtonFailureOf } from '../../lib/provider-sign-in.ts';
-import { signInRoute } from '../../lib/sign-in-return.ts';
+import {
+  accountButtonFailureOf,
+  providerSignInBody,
+  type ProviderSignInStart,
+} from '../../lib/provider-sign-in.ts';
 import { GoogleSignIn } from './google-sign-in.tsx';
 
 /**
@@ -27,24 +30,17 @@ import { GoogleSignIn } from './google-sign-in.tsx';
  */
 export function GoogleAccountSignIn({
   clientId,
-  callbackURL,
-  signUpRef,
-}: {
+  ...start
+}: ProviderSignInStart & {
   /** The client ID of the account button, or `null` for none. */
   readonly clientId: string | null;
-  /** The path of this origin that a successful sign-in opens. */
-  readonly callbackURL: string;
-  /** The channel tag of the page, or `null` for none. */
-  readonly signUpRef: string | null;
 }): ReactNode {
   const session = useSession();
   const { resolved } = useTheme();
   const frame = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
-  const destination = useRef(callbackURL);
-  destination.current = callbackURL;
-  const tag = useRef(signUpRef);
-  tag.current = signUpRef;
+  const current = useRef(start);
+  current.current = start;
   const [api, setApi] = useState<GoogleIdentityApi | null>(null);
   const [width, setWidth] = useState(0);
   const [drawn, setDrawn] = useState(false);
@@ -65,24 +61,23 @@ export function GoogleAccountSignIn({
       }
       setBusy(true);
       setError('');
+      const { callbackURL, oauthQuery } = current.current;
       const result = await signInWithProvider({
         body: {
-          provider: 'google',
-          callbackURL: destination.current,
-          errorCallbackURL: signInRoute,
+          ...providerSignInBody(current.current),
           idToken: { token, nonce },
-          ...(tag.current === null
-            ? {}
-            : { additionalData: { ref: tag.current } }),
         },
       });
-      if (result.error !== undefined) {
+      // The answer names where the request of a connected app continues.
+      const next =
+        oauthQuery === undefined ? callbackURL : (result.data?.url ?? null);
+      if (result.error !== undefined || typeof next !== 'string') {
         setBusy(false);
         setError(accountButtonFailureOf(problemCode(result.error)));
         return;
       }
       // A new document loads, so the script of Google leaves with this page.
-      window.location.assign(destination.current);
+      window.location.assign(next);
     };
     void loadGoogleIdentity().then(
       (loaded) => {
@@ -151,9 +146,7 @@ export function GoogleAccountSignIn({
             }
           />
         ) : null}
-        {drawn ? null : (
-          <GoogleSignIn callbackURL={callbackURL} signUpRef={signUpRef} />
-        )}
+        {drawn ? null : <GoogleSignIn {...start} />}
       </div>
       {busy ? <Notice tone="info" message="Signing in with Google" /> : null}
       {error === '' ? null : <Notice tone="problem" message={error} />}

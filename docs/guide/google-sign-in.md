@@ -3,6 +3,10 @@
 Let people sign in with their Google account. The sign-in page then shows
 **Continue with Google**. Passwords still work.
 
+The button also shows when a person [connects an AI agent](mcp.md) and is not
+signed in. After Google, the person chooses the access of the agent. A new person
+accepts the terms first.
+
 ## Before you start
 
 - Your server has its [own domain](domain.md) with HTTPS.
@@ -164,6 +168,14 @@ the link in the sign-up message, or use the password.
 The return address at Google must be the value of `TIDYNOTEBOOK_ORIGIN` and then
 `/api/auth/callback/google`. Look for a different domain, `http` in place of
 `https`, or a slash at the end.
+
+</details>
+
+<details>
+<summary>“This access request is not valid” or “cannot open”</summary>
+
+The request of an AI agent works for 10 minutes. Go back to the agent and connect
+again.
 
 </details>
 
