@@ -846,7 +846,10 @@ export function buildAuth(
     // This policy is explicit in every environment. It does not use the
     // protocol library default, which changes with NODE_ENV.
     rateLimit: {
-      enabled: true,
+      // The library expects that a lost race for a new counter row fails one
+      // insert only. In a transaction it stops every later statement, so these
+      // routes are counted before their transaction starts.
+      enabled: !tokenRequest,
       window: config.rateLimit.windowSeconds,
       max: config.rateLimit.max,
       // Every server process of one installation reads one count, and a count
