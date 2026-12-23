@@ -41,6 +41,7 @@ class Editor {
   mergeGate: Promise<void> | null = null;
   mergeFails = false;
   checkpointFails = false;
+  checkpointGate: Promise<void> | null = null;
   storeHasDocument = true;
   readonly appended: string[][] = [];
   readonly kept: string[] = [];
@@ -104,11 +105,12 @@ class Editor {
       this.drafts.push(draft);
       return Promise.resolve();
     },
-    checkpoint: () => {
-      if (this.checkpointFails) return Promise.reject(new Error('quota'));
+    checkpoint: async () => {
+      if (this.checkpointFails) throw new Error('quota');
       // The version freezes the stored document, never the draft text.
       this.versions.push(this.stored.join(''));
-      return Promise.resolve(null);
+      if (this.checkpointGate !== null) await this.checkpointGate;
+      return null;
     },
     draftOwed: () => {
       this.draftsOwed += 1;
@@ -311,6 +313,25 @@ await test('a key typed while the whole document is written goes after it', asyn
   assert.deepEqual(editor.stored, ['a']);
   await editor.work.flush();
   assert.deepEqual(editor.stored, ['a', 'b']);
+});
+
+await test('a key whose write fails while a version runs gets its draft again', async () => {
+  for (const fails of [true, false]) {
+    const editor = new Editor();
+    editor.type('a');
+    const gate = deferred();
+    editor.checkpointGate = gate.promise;
+    const version = editor.work.version();
+    await settle();
+    editor.type('b');
+    editor.appendFails = fails;
+    await editor.work.flush();
+    await editor.work.writeDraft(false);
+    // The version now writes its own draft over the draft of the key.
+    gate.resolve();
+    await version;
+    assert.equal(editor.draftsOwed, fails ? 1 : 0);
+  }
 });
 
 await test('a loss that begins while the whole document is written stays', async () => {

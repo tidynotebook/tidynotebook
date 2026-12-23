@@ -74,10 +74,12 @@ function createClock() {
 /** One open note over a store that logs its writes. */
 function openNote({
   store: storeChange = {},
+  bound: boundChange = {},
   input = {},
   snapshot = saved,
 }: {
   readonly store?: Partial<EditorStore>;
+  readonly bound?: Partial<Bound>;
   readonly input?: Partial<NoteSessionInput>;
   readonly snapshot?: FileSaveSnapshot;
 } = {}) {
@@ -91,6 +93,12 @@ function openNote({
   } = { snapshot, document: null, unversioned: true };
   const page = { reloadBlocked: false, replaced: 0, state: '' };
   let typedWork = 0;
+  let released = false;
+  // A released document answers nothing.
+  const whileOpen = (bytes: number[]) => {
+    if (released) throw new Error('The document session has ended.');
+    return new Uint8Array(bytes);
+  };
   let heard: (change: LocalChange) => void = () => {};
   const bound: Bound = {
     startWork: null,
@@ -100,11 +108,19 @@ function openNote({
       typedWork = 0;
       return new Uint8Array([1]);
     },
-    work: () => new Uint8Array([2]),
-    stateVector: () => new Uint8Array([3]),
+    work: () => whileOpen([2]),
+    stateVector: () => whileOpen([3]),
     join: () => log.push('join'),
-    release: () => log.push('release'),
-    reopen: () => bound,
+    release: () => {
+      typedWork = 0;
+      released = true;
+      log.push('release');
+    },
+    reopen: () => {
+      released = false;
+      return bound;
+    },
+    ...boundChange,
   };
   const store: EditorStore = {
     appendNoteWork: async () => void log.push('append'),
@@ -241,6 +257,136 @@ await test('leaving the note writes the work before the document closes', async 
     'version Text a',
   ]);
   await assert.rejects(session.keepDraftForHandoff());
+});
+
+await test('a version that fails after the note closed leaves a draft that states its document', async () => {
+  const drafts: Draft[] = [];
+  const { type, leave } = openNote({
+    store: {
+      checkpoint: () => Promise.reject(new LocalStorageError('quota', 'full')),
+      saveDraft: async (draft) => void drafts.push(draft),
+    },
+  });
+  type('Text a');
+  leave();
+  await settle();
+  assert.equal(drafts.at(-1)?.text, 'Text a');
+  assert.deepEqual(drafts.at(-1)?.documentVector, new Uint8Array([3]));
+});
+
+await test('a version that waits when the note closes writes the last keys', async () => {
+  const merged = Promise.withResolvers<void>();
+  let appends = 0;
+  const { type, leave, log, session } = openNote({
+    store: {
+      appendNoteWork: async () => {
+        appends += 1;
+        if (appends === 1) throw new LocalStorageError('quota', 'full');
+        log.push('append');
+      },
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes) => {
+        await merged.promise;
+        return { bytes, epoch };
+      },
+    },
+  });
+  type('Text a');
+  await session.work.flush();
+  // This version writes the whole document first, without the next key.
+  void session.versions.checkpoint();
+  await settle();
+  type('Text ab');
+  leave();
+  await settle();
+  merged.resolve();
+  await settle();
+  assert.ok(log.indexOf('append') > log.indexOf('release'));
+  assert.equal(log.at(-1), 'version Text ab');
+});
+
+await test('a version after the close writes the whole document when a write failed', async () => {
+  const merged = Promise.withResolvers<void>();
+  const merges: Uint8Array[] = [];
+  const { type, leave, versions, session } = openNote({
+    store: {
+      appendNoteWork: () =>
+        Promise.reject(new LocalStorageError('quota', 'full')),
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes) => {
+        merges.push(bytes);
+        if (merges.length === 1) await merged.promise;
+        return { bytes, epoch };
+      },
+    },
+  });
+  type('Text a');
+  await session.work.flush();
+  void session.versions.checkpoint();
+  await settle();
+  type('Text ab');
+  leave();
+  await settle();
+  merged.reject(new LocalStorageError('quota', 'full'));
+  await settle();
+  assert.deepEqual(merges.at(-1), new Uint8Array([2]));
+  assert.equal(merges.length > 1, true);
+  assert.deepEqual(
+    versions.map((version) => version.text),
+    ['Text ab'],
+  );
+});
+
+await test('an editor that froze while it opened writes no draft', async () => {
+  const merged = Promise.withResolvers<void>();
+  const drafts: Draft[] = [];
+  const { session } = openNote({
+    bound: { startWork: new Uint8Array([4]) },
+    input: { openedDraft: true },
+    store: {
+      saveDraft: async (draft) => void drafts.push(draft),
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes) => {
+        await merged.promise;
+        return { bytes, epoch };
+      },
+    },
+  });
+  session.work.freeze();
+  merged.resolve();
+  await settle();
+  assert.deepEqual(drafts, []);
+});
+
+await test('an open that writes its draft to the document states that in the draft', async () => {
+  const start = { startWork: new Uint8Array([4]) };
+  const drafts: Draft[] = [];
+  const saveDraft = async (draft: Draft) => void drafts.push(draft);
+  const opened = openNote({
+    bound: start,
+    input: { openedDraft: true },
+    store: {
+      saveDraft,
+      appendNoteWork: async () => {
+        assert.equal(drafts.length, 1);
+      },
+    },
+  });
+  opened.type('Text a');
+  await opened.session.work.flush();
+  assert.equal(drafts[0]?.text, 'Text');
+  assert.deepEqual(drafts[0].documentVector, new Uint8Array([3]));
+
+  drafts.length = 0;
+  openNote({ bound: start, store: { saveDraft } });
+  openNote({
+    bound: start,
+    input: { openedDraft: true },
+    store: {
+      saveDraft,
+      mergeNoteWork: () =>
+        Promise.reject(new LocalStorageError('quota', 'full')),
+    },
+  });
+  await settle();
+  assert.deepEqual(drafts, []);
 });
 
 await test('text typed before the access went gets one version when it is back', async () => {

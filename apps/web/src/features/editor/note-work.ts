@@ -33,7 +33,7 @@ export type NoteWorkPorts = {
   readonly takeWork: () => Uint8Array | null;
   /** The whole open document as work, after a write of the work failed. */
   readonly wholeWork: () => Uint8Array;
-  /** The state vector of the open document, or `null` when it is closed. */
+  /** The state vector of the open document, or of its close. */
   readonly stateVector: () => Uint8Array | null;
   /** Whether a stored document holds every change that a vector names. */
   readonly holds: (stored: Uint8Array, vector: Uint8Array) => boolean;
@@ -303,6 +303,9 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
       try {
         const entry = await ports.checkpoint(draft);
         versioned = claimed;
+        // The draft of this version replaced the draft of a key whose write
+        // failed while the version ran.
+        if (isLost()) ports.draftOwed();
         return { kind: 'written', entry, draft };
       } catch (failure: unknown) {
         ports.draftOwed();
