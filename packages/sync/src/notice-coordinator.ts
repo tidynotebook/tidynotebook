@@ -86,7 +86,10 @@ export type CoordinatorPorts = {
   readonly wake: (workspaceId: string) => void;
   /** Asks every engine for a pass. */
   readonly wakeAll: () => void;
-  /** The session ended, so the tab checks it through the HTTP operations. */
+  /**
+   * The session ended or serves another account, so the tab checks it through
+   * the HTTP operations.
+   */
   readonly sessionEnded: () => void;
   /**
    * The state or the controls of the account changed, so the tab reads the
@@ -237,6 +240,7 @@ export function createNoticeCoordinator(
     close();
     // The engines read on their own interval again, and each reads now.
     ports.wakeAll();
+    if (reason !== 'malformed') ports.sessionEnded();
   };
 
   const sendSet = (): void => {
@@ -298,7 +302,6 @@ export function createNoticeCoordinator(
     accepted.lose();
     if (message.reason === 'session_ended') {
       finish('session_ended');
-      ports.sessionEnded();
     } else if (message.reason === 'malformed') {
       finish('malformed');
     } else if (message.reason === 'unavailable') {

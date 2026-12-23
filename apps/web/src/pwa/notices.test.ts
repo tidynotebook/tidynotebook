@@ -22,6 +22,7 @@ import {
 } from './notices.ts';
 
 const account = '00000000-0000-4000-8000-0000000000a1';
+const otherAccount = '00000000-0000-4000-8000-0000000000a2';
 const w1 = '00000000-0000-4000-8000-0000000000b1';
 const w2 = '00000000-0000-4000-8000-0000000000b2';
 
@@ -425,4 +426,67 @@ await test('a tab whose session serves no longer gives the lease back', async ()
   await world.advance(suspendMs);
   assert.equal(await a.gate.hold(), true);
   await a.stop();
+});
+
+/** What the server sends to the stream of account A when its session is gone. */
+const sessionEnds = [
+  { kind: 'stop', reason: 'session_ended' },
+  { kind: 'ready', accountId: otherAccount, liveNotes: false },
+] as const;
+
+for (const message of sessionEnds)
+  await test(`a page with no shell gives the lease back after ${message.kind}`, async () => {
+    const world = new World();
+    const page = world.tab('tab-page');
+    await settle();
+    world.accept('tab-page');
+    assert.equal(await page.gate.hold(), true);
+    const app = world.tab('tab-app', otherAccount);
+    app.open(w2);
+    await settle();
+    assert.equal(await app.gate.hold(), false);
+
+    world.streams.get('tab-page')?.handlers.onMessage(message);
+    await settle();
+    assert.equal(await page.gate.hold(), false);
+    await world.advance(leaseTtlMs / 3);
+    assert.equal(await app.gate.hold(), true);
+    // The page asks again later, and the tab of the other account keeps it.
+    await world.advance(suspendMs);
+    assert.equal(world.streams.has('tab-page'), true, 'a new stream');
+    assert.equal(await page.gate.hold(), false);
+    assert.equal(await app.gate.hold(), true);
+    await page.stop();
+    await app.stop();
+  });
+
+await test('a page that opens a shell asks for the lease again at once', async () => {
+  const world = new World();
+  const tab = world.tab('tab-a');
+  await settle();
+  world.accept('tab-a');
+  world.streams.get('tab-a')?.handlers.onMessage(sessionEnds[0]);
+  await settle();
+  assert.equal(await tab.gate.hold(), false);
+  tab.open(w1);
+  await settle();
+  assert.equal(await tab.gate.hold(), true);
+  world.accept('tab-a');
+  await tab.stop();
+});
+
+await test('the engine of an open workspace decides about an ended session', async () => {
+  const world = new World();
+  const tab = world.tab('tab-a');
+  tab.open(w1);
+  let passes = 0;
+  tab.register(w1, () => (passes += 1));
+  await settle();
+  world.accept('tab-a');
+  passes = 0;
+  world.streams.get('tab-a')?.handlers.onMessage(sessionEnds[0]);
+  await settle();
+  assert.ok(passes > 0);
+  assert.equal(await tab.gate.hold(), true);
+  await tab.stop();
 });

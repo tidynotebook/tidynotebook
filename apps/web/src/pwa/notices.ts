@@ -183,6 +183,57 @@ function createListeners<Event extends readonly unknown[] = []>(): {
   };
 }
 
+/** Holds the stream of one tab, whose module loads at the first start. */
+function createStreamHolder(
+  deps: TabNoticeDependencies,
+  createStream: (create: CreateTabNoticeStream) => NoticeCoordinator,
+  created: () => void,
+) {
+  let coordinator: NoticeCoordinator | undefined;
+  let loading = false;
+  const loadRetry = createOfferRetry(deps.schedule, deps.random);
+  let wanted = false;
+  const start = (): void => {
+    wanted = true;
+    if (coordinator !== undefined) {
+      coordinator.start();
+      return;
+    }
+    if (loading) return;
+    loading = true;
+    void deps.loadStream().then(
+      (create) => {
+        loading = false;
+        if (!wanted) return;
+        coordinator = createStream(create);
+        created();
+        coordinator.start();
+      },
+      () => {
+        loading = false;
+        if (!wanted) return;
+        if (loadRetry.asked() === 0) deps.streamLoadFailed();
+        loadRetry.start(unansweredRetryMs, start);
+      },
+    );
+  };
+  const stop = (): void => {
+    wanted = false;
+    loadRetry.stop();
+    coordinator?.stop();
+  };
+  return {
+    current: () => coordinator,
+    start,
+    stop,
+    /** Stops a stream that ended for good, so the next start opens a new one. */
+    drop: () => {
+      stop();
+      coordinator = undefined;
+    },
+  };
+}
+
 /** Starts the notices of one tab. */
 export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
   const wakes = new Map<string, Set<() => void>>();
@@ -195,6 +246,8 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
   let served: readonly string[] = [];
   let stopped = false;
   let cancelResume: () => void = () => {};
+  /** Whether the tab is suspended because its page had no shell. */
+  let away = false;
 
   const wakeWorkspace = (workspaceId: string): void => {
     for (const wake of [...(wakes.get(workspaceId) ?? [])]) wake();
@@ -214,8 +267,15 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     create(deps.accountId, deps.tabId, {
       wake: wakeWorkspace,
       wakeAll,
-      // Each engine checks the session before its next pass.
-      sessionEnded: wakeAll,
+      sessionEnded: () => {
+        // Each engine checks the session before its next pass.
+        wakeAll();
+        // A page with no shell can have no engine that suspends the tab.
+        if (own !== null) return;
+        away = true;
+        stream.drop();
+        void suspend();
+      },
       accountChanged: () => {
         accountChange.tell();
         if (keeper.held()) channel.post({ kind: 'account', tabId: deps.tabId });
@@ -227,44 +287,25 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       schedule: deps.schedule,
     });
 
-  let coordinator: NoticeCoordinator | undefined;
-  let loading = false;
-  const loadRetry = createOfferRetry(deps.schedule, deps.random);
-  let wantsStream = false;
-  const startStream = (): void => {
-    wantsStream = true;
-    if (coordinator !== undefined) {
-      coordinator.start();
-      return;
-    }
-    if (loading) return;
-    loading = true;
-    void deps.loadStream().then(
-      (create) => {
-        loading = false;
-        if (!wantsStream) return;
-        coordinator = createStream(create);
-        recompute();
-        coordinator.start();
-      },
-      () => {
-        loading = false;
-        if (!wantsStream) return;
-        if (loadRetry.asked() === 0) deps.streamLoadFailed();
-        loadRetry.start(unansweredRetryMs, startStream);
-      },
-    );
+  const stream = createStreamHolder(deps, createStream, () => recompute());
+  const resume = (): void => {
+    if (stopped) return;
+    away = false;
+    keeper.start();
+    stream.start();
   };
-  const stopStream = (): void => {
-    wantsStream = false;
-    loadRetry.stop();
-    coordinator?.stop();
+  const suspend = async (): Promise<void> => {
+    if (stopped) return;
+    cancelResume();
+    stream.stop();
+    await keeper.stop();
+    cancelResume = deps.schedule(suspendMs, resume);
   };
 
   let presenceGeneration = 0;
   function watchPresence(): void {
     presenceGeneration += 1;
-    coordinator?.sendLive(
+    stream.current()?.sendLive(
       encodeSyncNoticesMessage({
         kind: 'watchWorkspacePresence',
         generation: presenceGeneration,
@@ -281,9 +322,9 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       served = next;
       servedChange.tell();
     }
-    coordinator?.want(
-      subscriptionSet(own, served, queuedIds, maxSubscribedWorkspaces),
-    );
+    stream
+      .current()
+      ?.want(subscriptionSet(own, served, queuedIds, maxSubscribedWorkspaces));
     watchPresence();
   };
 
@@ -296,7 +337,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     const message = readTabMessage(value);
     if (message === null || message.tabId === deps.tabId) return;
     if (message.kind === 'account') {
-      if (!coordinator?.healthy()) accountChange.tell();
+      if (!stream.current()?.healthy()) accountChange.tell();
       return;
     }
     if (message.kind === 'consent') {
@@ -331,19 +372,19 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
   });
 
   keeper.start();
-  startStream();
+  stream.start();
   beat();
 
   return {
     gate: keeper.gate,
     sendLive: (message) => {
       if (stopped) return;
-      coordinator?.sendLive(encodeSyncNoticesMessage(message));
+      stream.current()?.sendLive(encodeSyncNoticesMessage(message));
     },
     onLive: live.hear,
     interval: () =>
       engineInterval(
-        coordinator?.state() ?? 'absent',
+        stream.current()?.state() ?? 'absent',
         pollIntervalMs,
         deps.random,
       ),
@@ -359,6 +400,8 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     open: (workspaceId) => {
       if (workspaceId === own) return;
       own = workspaceId;
+      // The engine of the shell checks the session from now on.
+      if (away) resume();
       post();
       recompute(true);
     },
@@ -381,17 +424,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     consentChanged: () => {
       if (!stopped) channel.post({ kind: 'consent', tabId: deps.tabId });
     },
-    suspend: async () => {
-      if (stopped) return;
-      cancelResume();
-      stopStream();
-      await keeper.stop();
-      cancelResume = deps.schedule(suspendMs, () => {
-        if (stopped) return;
-        keeper.start();
-        startStream();
-      });
-    },
+    suspend,
     stop: async () => {
       if (stopped) return;
       stopped = true;
@@ -399,7 +432,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       cancelBeat();
       stopLease();
       try {
-        stopStream();
+        stream.stop();
         channel.post({ kind: 'bye', tabId: deps.tabId });
       } finally {
         channel.close();

@@ -45,6 +45,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The first words of a new note now stay when the page ends directly after you type them, for example in a crash of the tab. Before, the next open could show the note without these words and remove them. ([PR 1184](https://github.com/tidynotebook/tidynotebook/pull/1184))
 - A tab whose connection closes while it opens a note now goes back to live editing in a few seconds. Before, it could show **Reconnecting** until you loaded the page again. ([PR 1183](https://github.com/tidynotebook/tidynotebook/pull/1183))
 - An app tab now syncs while another tab of the same browser shows a page with no notes, such as the page that connects an AI app or an invitation. Before, the app tab could show **Still syncing** and keep its changes on the device until the other tab closed.
+- After you sign in with a second account, an app tab now syncs while another tab still shows a page with no notes from the first account. Before, the changes of the second account stayed on the device until the other tab closed.
 
 ### Operator changes
 

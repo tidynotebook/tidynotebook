@@ -27,7 +27,11 @@ function isStore(value: unknown): value is LocalStore {
 }
 
 /** The hook in one tab, with the workspaces that its engines serve now. */
-async function openTab(t: TestContext, queued: readonly string[]) {
+async function openTab(
+  t: TestContext,
+  queued: readonly string[],
+  holdsLease = false,
+) {
   const listeners = new Set<(message: unknown) => void>();
   let owner: string | null = null;
   const lease: LeaseStore = {
@@ -55,13 +59,17 @@ async function openTab(t: TestContext, queued: readonly string[]) {
   const engines: string[] = [];
   const watchers = new Set<(change: LocalChange) => void>();
   let asks = 0;
+  let suspends = 0;
   const notices: TabNotices = {
     ...real,
+    suspend: async () => {
+      suspends += 1;
+    },
     // An engine that holds no lease sends nothing and waits.
     gate: {
       hold: async () => {
         asks += 1;
-        return false;
+        return holdsLease;
       },
       release: async () => {},
     },
@@ -96,6 +104,7 @@ async function openTab(t: TestContext, queued: readonly string[]) {
   await act(async () => root.render(createElement(Tab)));
   return {
     engines: () => [...engines].sort(),
+    suspends: () => suspends,
     /** How many times an engine asked for the lease, once for each pass. */
     asks: () => asks,
     /** The engines after the shell opened a workspace, before a render. */
@@ -163,4 +172,13 @@ await test('a save of another account or workspace wakes no engine', async (t) =
   await tab.queueChanges(otherAccount, notes);
   await tab.queueChanges(account, other);
   assert.equal(tab.asks(), before);
+});
+
+await test('an engine whose session ended gives the lease back', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ code: 'unauthenticated', status: 401 }, { status: 401 }),
+  );
+  const tab = await openTab(t, [notes], true);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  assert.equal(tab.suspends(), 1);
 });
