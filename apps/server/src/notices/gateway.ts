@@ -131,8 +131,11 @@ export type NoticeGateway = {
   readonly close: () => Promise<void>;
   /** The number of open streams. */
   readonly streamCount: () => number;
-  /** Checks the access of every open stream now. */
-  readonly recheckAll: () => void;
+  /**
+   * Checks the access of every stream and tells each client to read its
+   * account again, for a change that concerns every account.
+   */
+  readonly accountsChanged: () => void;
 };
 
 /** One open stream. */
@@ -514,6 +517,11 @@ export function createNoticeGateway(options: {
     }
   };
 
+  const accountsChanged = (): void => {
+    for (const stream of streams) stream.accountChanged = true;
+    recheckAll();
+  };
+
   const onHint = (hint: GatewayHint): void => {
     if (hint.kind === 'workspace') {
       options.live?.refreshWorkspace?.(hint.workspaceId);
@@ -685,7 +693,7 @@ export function createNoticeGateway(options: {
 
     drain,
 
-    recheckAll,
+    accountsChanged,
 
     close: async () => {
       await drain();

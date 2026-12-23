@@ -304,7 +304,8 @@ export function ConsentPage(): ReactNode {
       setGeneration((value) => value + 1);
       return;
     }
-    session.refresh();
+    // A full load of the session would drop the application that waits hidden.
+    session.recheck();
   };
 
   const exportNotes = async (): Promise<void> => {
