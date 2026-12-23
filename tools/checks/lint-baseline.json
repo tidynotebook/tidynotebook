@@ -23,13 +23,13 @@
       "rule": "max-lines",
       "file": "apps/server/src/auth/better-auth.ts",
       "match": "File",
-      "size": 972
+      "size": 958
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/auth/better-auth.ts",
       "match": "function `buildAuth`",
-      "size": 266
+      "size": 259
     },
     {
       "rule": "max-lines-per-function",
@@ -415,7 +415,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 296
+      "size": 292
     },
     {
       "rule": "complexity",
@@ -602,16 +602,10 @@
       "size": 52
     },
     {
-      "rule": "complexity",
-      "file": "apps/web/src/features/editor/note-loader.tsx",
-      "match": "function `NoteEditorLoader`",
-      "size": 27
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/editor/note-loader.tsx",
       "match": "function `NoteEditorLoader`",
-      "size": 486
+      "size": 483
     },
     {
       "rule": "exhaustive-deps",
@@ -1416,7 +1410,7 @@
       "rule": "max-lines-per-function",
       "file": "tools/sdk-codegen/src/auth-contract.ts",
       "match": "function `authContractSchemas`",
-      "size": 249
+      "size": 232
     }
   ]
 }

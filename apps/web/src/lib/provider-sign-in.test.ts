@@ -3,7 +3,42 @@ import test from 'node:test';
 import {
   accountButtonFailureOf,
   providerFailureOf,
+  providerSignInBody,
 } from './provider-sign-in.ts';
+import { oauthInvalidMessage } from './oauth-entry.ts';
+
+await test('a sign-in for a connected app sends the signed request and no path or tag of the page', () => {
+  const query = 'client_id=a&state=b+c&sig=d%2B';
+  assert.deepEqual(
+    providerSignInBody({
+      callbackURL: '/w/1',
+      signUpRef: 'hn',
+      oauthQuery: query,
+    }),
+    {
+      provider: 'google',
+      callbackURL: '/oauth/sign-in',
+      errorCallbackURL: '/oauth/sign-in',
+      oauth_query: query,
+    },
+  );
+  assert.deepEqual(
+    providerSignInBody({ callbackURL: '/w/1', signUpRef: 'hn' }),
+    {
+      provider: 'google',
+      callbackURL: '/w/1',
+      errorCallbackURL: '/login?ref=hn',
+      additionalData: { ref: 'hn' },
+    },
+  );
+});
+
+await test('an expired or changed request sends the person back to the app', () => {
+  assert.equal(
+    accountButtonFailureOf('oauth_request_invalid'),
+    oauthInvalidMessage,
+  );
+});
 
 await test('no error member names no failure', () => {
   assert.equal(providerFailureOf(''), null);

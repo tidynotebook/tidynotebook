@@ -27694,6 +27694,12 @@ export const operations: readonly OperationEntry[] = [
                 "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SignUpRef"
               }
             }
+          },
+          "oauth_query": {
+            "type": "string",
+            "description": "The signed OAuth request of the explicit OAuth sign-in page. With it, the server ignores callbackURL, newUserCallbackURL and errorCallbackURL. A sign-in continues the request, and a refused one opens the OAuth sign-in page of the same request.",
+            "maxLength": 4096,
+            "writeOnly": true
           }
         }
       },
@@ -27708,7 +27714,7 @@ export const operations: readonly OperationEntry[] = [
           "oneOf": [
             {
               "type": "object",
-              "description": "The address of the provider that the browser opens.",
+              "description": "The address that the browser opens: the provider, or the continuation of the OAuth request after a sign-in with idToken and oauth_query.",
               "additionalProperties": true,
               "required": [
                 "url"
@@ -27716,9 +27722,9 @@ export const operations: readonly OperationEntry[] = [
               "properties": {
                 "url": {
                   "type": "string",
-                  "format": "uri",
-                  "maxLength": 4096,
-                  "description": "The authorization address of the provider."
+                  "format": "uri-reference",
+                  "maxLength": 16384,
+                  "description": "The authorization address of the provider, or the OAuth continuation address."
                 },
                 "redirect": {
                   "type": "boolean",
