@@ -3,7 +3,7 @@
 -- The function takes no workspace lock. The key share lock on the file orders
 -- it with a permanent deletion: `notesapp_purge_files` removes the file before
 -- the bindings. A save locks its files FOR NO KEY UPDATE, which a key share
--- lock passes, so a binding does not wait for a save of the same note.
+-- lock passes, so a binding waits only for a save that adds the same binding.
 CREATE OR REPLACE FUNCTION public.notesapp_bind_note_client(p_workspace uuid, p_file uuid, p_epoch integer, p_client bigint)
  RETURNS boolean
  LANGUAGE plpgsql

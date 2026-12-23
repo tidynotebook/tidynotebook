@@ -34,7 +34,12 @@ function openRooms() {
   let answerWait: Promise<void> = Promise.resolve();
   let accessReads = 0;
   const saved = { head: 'head', bytes: documents.start('') };
-  const binding = { answer: true, member: true, onBind: () => {} };
+  const binding = {
+    answer: true,
+    member: true,
+    enabled: true,
+    onBind: () => {},
+  };
   const access = () => ({
     head: saved.head,
     epoch: 1,
@@ -51,6 +56,7 @@ function openRooms() {
       return run({
         role: unused,
         invitationEnabled: unused,
+        liveEnabled: () => Promise.resolve(binding.enabled),
         seatPreview: unused,
         liveNoteAccess: () =>
           Promise.resolve(binding.member ? answers.access : null),
@@ -261,7 +267,7 @@ await test('a join that the store cannot answer stops only its note', async () =
   assert.equal(hasRoom(), false);
 });
 
-await test('a refused binding tells a lost access from a used client', async () => {
+await test('a refused binding tells what ended from a used client', async () => {
   const { connect, binding } = openRooms();
   binding.answer = false;
   const used = connect();
@@ -272,4 +278,10 @@ await test('a refused binding tells a lost access from a used client', async () 
   const removed = connect('removed');
   await removed.join();
   assert.deepEqual(removed.sent, ['noteStopped forbidden']);
+
+  binding.member = true;
+  binding.onBind = () => (binding.enabled = false);
+  const disabled = connect('disabled');
+  await disabled.join();
+  assert.deepEqual(disabled.sent, ['noteStopped collaboration_off']);
 });

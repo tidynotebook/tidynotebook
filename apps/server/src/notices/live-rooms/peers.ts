@@ -53,8 +53,9 @@ export async function readNote(
             current.role !== 'viewer')) &&
         !(await tx.bindNoteClient(note.fileId, note.epoch, note.clientId))
       ) {
-        // The binding also refuses an account that lost its access after the
-        // read above.
+        // The binding also refuses when the access or the live collaboration
+        // ended after the reads above.
+        if ((await tx.liveEnabled?.()) === false) return collaborationDisabled;
         const now = await tx.liveNoteAccess(note.fileId);
         return now === null || now.epoch !== note.epoch
           ? null
