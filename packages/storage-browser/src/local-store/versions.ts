@@ -28,6 +28,7 @@ import {
   documentStateVector,
   readDocumentText,
   startDocument,
+  stateVectorCovers,
 } from '@tidynotebook/note-document';
 import { contentDigest } from '@tidynotebook/core';
 import type { ChangesetInput } from '@tidynotebook/core';
@@ -84,16 +85,22 @@ const frozenTextAttempts = 3;
  * new note has no editor yet. The text is the text of the document that the
  * version writes, so its vector is known here. Without it, the next open shows
  * this text in place of the document and loses the keys that followed.
+ *
+ * A stated vector that the document does not cover names work that the store
+ * never took, as after a failed write at the open of the note. Only the draft
+ * holds that work, so it stays as the editor stated it.
  */
 function versionedDraft(
   draft: Draft,
   text: string,
   row: DocumentRow | null,
 ): Draft {
-  if (draft.deleted) return draft;
-  if (draft.documentVector !== undefined || row === null)
-    return { ...draft, text };
-  return { ...draft, text, documentVector: documentStateVector(row.bytes) };
+  if (draft.deleted || row === null) return draft;
+  const held = documentStateVector(row.bytes);
+  const stated = draft.documentVector ?? held;
+  return stateVectorCovers(held, stated)
+    ? { ...draft, text, documentVector: stated }
+    : draft;
 }
 
 /**
