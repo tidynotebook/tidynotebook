@@ -30,8 +30,14 @@ server. The third one, and all other pages, answer only at the address in
 <summary>When does /health/reminders say that receipts fail?</summary>
 
 A device can be offline, so one missing receipt is not a problem. The check fails
-only when at least 3 notifications of the last hour, and at least half of them,
-have no receipt or a late one.
+only in these two cases:
+
+- **More than one person.** At least 3 notifications of the last hour, and at
+  least half of them, have no receipt or a late one, and they belong to at least
+  2 people.
+- **One person.** A person got no receipt for the last 3 or more notifications of
+  the last 3 days, and changed a note or a task one day or more after the first
+  of them.
 
 </details>
 
