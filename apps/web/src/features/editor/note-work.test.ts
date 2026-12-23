@@ -49,7 +49,6 @@ class Editor {
   readonly versions: string[] = [];
   readonly frames: (() => void)[] = [];
   draftsOwed = 0;
-  closed = false;
 
   readonly ports: NoteWorkPorts = {
     takeWork: () => {
@@ -59,8 +58,7 @@ class Editor {
       return new TextEncoder().encode(taken.join(''));
     },
     wholeWork: () => new TextEncoder().encode(this.keys.join('')),
-    stateVector: () =>
-      this.closed ? null : new Uint8Array([this.keys.length]),
+    stateVector: () => new Uint8Array([this.keys.length]),
     // The fake document holds the first keys in order, so it holds a vector
     // when it holds as many keys as the vector counts.
     holds: (stored, vector) =>

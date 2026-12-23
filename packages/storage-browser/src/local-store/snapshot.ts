@@ -65,11 +65,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
    * accepted files, the drafts, the checkpoints, the queue, and the recovery
    * tables.
    */
-  const forgetFile = (
-    accountId: string,
-    workspaceId: string,
-    fileId: string,
-  ): Promise<void> => forgetFileRows(ctx, accountId, workspaceId, fileId);
+  const forgetFile = forgetFileRows.bind(null, ctx);
 
   return {
     async stageSnapshot(...args) {
@@ -450,6 +446,8 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
             tables.checkpoints,
             tables.queue,
             tables.recovery,
+            tables.documents,
+            tables.documentUpdates,
             tables.reviews,
           ],
           async () => {

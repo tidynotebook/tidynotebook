@@ -8,6 +8,7 @@ import {
   type LocalChange,
   type NoteDocument,
 } from '@tidynotebook/sync';
+import { closedNotesEnd } from './closing-notes.ts';
 import type { SessionDocument } from './note-document.ts';
 import { createNoteSession, type NoteSessionInput } from './note-session.ts';
 import { blocksInput, type EditorStore } from './open-note.ts';
@@ -94,7 +95,7 @@ function openNote({
   const page = { reloadBlocked: false, replaced: 0, state: '' };
   let typedWork = 0;
   let released = false;
-  // A released document answers nothing.
+  // A released document answers only its work.
   const whileOpen = (bytes: number[]) => {
     if (released) throw new Error('The document session has ended.');
     return new Uint8Array(bytes);
@@ -108,7 +109,7 @@ function openNote({
       typedWork = 0;
       return new Uint8Array([1]);
     },
-    work: () => whileOpen([2]),
+    work: () => new Uint8Array([2]),
     stateVector: () => whileOpen([3]),
     join: () => log.push('join'),
     release: () => {
@@ -160,6 +161,9 @@ function openNote({
       return () => {};
     },
     trashFiles: async () => [],
+    dropDraft: async (_account, _area, copy) => void log.push(`drop ${copy}`),
+    forgetPurgedFiles: async (_account, _area, files) =>
+      void log.push(`forget ${files.join()}`),
     ...storeChange,
   };
   const latest: Writable<NoteSessionInput> = {
@@ -219,8 +223,11 @@ function openNote({
     page,
     clock,
     leave,
-    tell: async (kind: LocalChange['kind']) => {
-      heard({ ...change, kind });
+    tell: async (
+      kind: LocalChange['kind'],
+      more: Pick<LocalChange, 'accessReset'> = {},
+    ) => {
+      heard({ ...change, ...more, kind });
       await settle();
     },
     type: (text: string) => {
@@ -333,6 +340,97 @@ await test('a version after the close writes the whole document when a write fai
     versions.map((version) => version.text),
     ['Text ab'],
   );
+});
+
+/** An editor whose first write failed, with a version that repairs it. */
+async function openRepair() {
+  const merged = Promise.withResolvers<void>();
+  let appends = 0;
+  const note = openNote({
+    store: {
+      appendNoteWork: async () => {
+        appends += 1;
+        if (appends === 1) throw new LocalStorageError('quota', 'full');
+        note.log.push('append');
+      },
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes) => {
+        await merged.promise;
+        return { bytes, epoch };
+      },
+    },
+  });
+  note.type('Text a');
+  await note.session.work.flush();
+  void note.session.versions.checkpoint();
+  await settle();
+  return { ...note, merged };
+}
+
+await test('the next open waits for the last version of a closed editor', async () => {
+  const { type, leave, log, latest, merged } = await openRepair();
+  type('Text ab');
+  leave();
+  const limit = Promise.withResolvers<void>();
+  const opened = closedNotesEnd(latest.store, latest, () => limit.promise).then(
+    () => log.push('open'),
+  );
+  await settle();
+  assert.equal(log.includes('open'), false);
+  merged.resolve();
+  await opened;
+  assert.deepEqual(log.slice(-2), ['version Text ab', 'open']);
+});
+
+await test('a closed editor that is not done at the limit leaves one draft', async () => {
+  const { type, leave, log, latest, merged } = await openRepair();
+  type('Text ab');
+  leave();
+  await settle();
+  log.length = 0;
+  await closedNotesEnd(latest.store, latest, async () => {});
+  await settle();
+  assert.deepEqual(log, ['draft Text ab']);
+  merged.resolve();
+  await settle();
+  assert.deepEqual(log, ['draft Text ab']);
+});
+
+await test('a key during a repair gets a draft with the end of the version', async () => {
+  const { type, log, merged, clock } = await openRepair();
+  type('Text ab');
+  merged.resolve();
+  await settle();
+  await clock.pass(0);
+  assert.equal(log.at(-1), 'draft Text ab');
+});
+
+await test('a closed editor undoes its write when the note leaves', async () => {
+  for (const [kind, more, undo] of [
+    ['reset', {}, 'forget note'],
+    ['purge', {}, 'forget note'],
+    ['reset', { accessReset: 'viewer' }, 'drop copy'],
+  ] as const) {
+    const { type, leave, log, merged, tell } = await openRepair();
+    type('Text ab');
+    leave();
+    log.length = 0;
+    await tell(kind, more);
+    assert.deepEqual(log, []);
+    merged.resolve();
+    await settle();
+    assert.deepEqual(log, [undo]);
+  }
+});
+
+await test('a session that opens again during a repair keeps the last keys', async () => {
+  const { type, leave, log, merged, session } = await openRepair();
+  type('Text ab');
+  leave();
+  session.open();
+  merged.resolve();
+  await settle();
+  await session.work.flush();
+  assert.equal(log.filter((entry) => entry === 'append').length, 1);
 });
 
 await test('an editor that froze while it opened writes no draft', async () => {

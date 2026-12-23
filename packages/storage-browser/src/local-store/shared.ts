@@ -738,10 +738,11 @@ export const bodyOfDigest = (
  * the next re-send, snapshot, or read. This deletes the accepted row, the
  * drafts, the checkpoints, the queued mutations, and the recovery copies of the
  * file. It never deletes a content body, because content is addressed by digest
- * and one body can back several files. The Reviews of the file go as well,
+ * and one body can back several files. The document of the file goes with its
+ * waiting work, because it holds the text. The Reviews of the file go as well,
  * because they name its checkpoints and its kept text. The caller opens the
  * transaction and must cover the accepted files, the drafts, the checkpoints,
- * the queue, the recovery, and the Review tables.
+ * the queue, the recovery, the document, and the Review tables.
  */
 export const forgetFileRows = async (
   ctx: LocalStoreContext,
@@ -806,6 +807,11 @@ export const forgetFileRows = async (
       record.recoveryId,
     ]);
   }
+  await tables.documents.delete([serverOrigin, accountId, workspaceId, fileId]);
+  await tables.documentUpdates
+    .where('[serverOrigin+accountId+workspaceId+fileId]')
+    .equals([serverOrigin, accountId, workspaceId, fileId])
+    .delete();
   await forgetReviews(ctx, accountId, workspaceId, fileId);
 };
 

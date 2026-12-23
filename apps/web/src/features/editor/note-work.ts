@@ -34,7 +34,7 @@ export type NoteWorkPorts = {
   /** The whole open document as work, after a write of the work failed. */
   readonly wholeWork: () => Uint8Array;
   /** The state vector of the open document, or of its close. */
-  readonly stateVector: () => Uint8Array | null;
+  readonly stateVector: () => Uint8Array;
   /** Whether a stored document holds every change that a vector names. */
   readonly holds: (stored: Uint8Array, vector: Uint8Array) => boolean;
   /** How many changes the person made, which counts names as well. */
@@ -104,6 +104,8 @@ export type NoteWork = {
   readonly readStored: (stored: Uint8Array, mark: Uint8Array | null) => void;
   /** States that the store holds none of this work, as after a reset. */
   readonly storeLacksWork: () => void;
+  /** Settles after every append and every draft write so far. */
+  readonly settled: () => Promise<unknown>;
   /** Cancels the frame that waits. The work stays for a later flush. */
   readonly stop: () => void;
   /** Whether this editor writes nothing more, so it must take no input. */
@@ -141,6 +143,13 @@ function createWriteGate(stop: () => void) {
   };
 }
 
+/** The whole document, with the losses and the changes that it holds. */
+const wholeDocument = (ports: NoteWorkPorts, losses: number) => ({
+  whole: ports.wholeWork(),
+  losses,
+  sequence: ports.sequence(),
+});
+
 /** Builds the writes of one open editor. */
 export function createNoteWork(ports: NoteWorkPorts): NoteWork {
   const initialSequence = ports.sequence();
@@ -160,11 +169,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
     cancelFrame = null;
   };
   const { frozen, onFreeze, gone, close } = createWriteGate(stop);
-  const wholeNow = () => ({
-    whole: ports.wholeWork(),
-    losses,
-    sequence: ports.sequence(),
-  });
+  const wholeNow = () => wholeDocument(ports, losses);
 
   /** Follows one write of taken work and records what the store took. */
   const follow = (
@@ -178,7 +183,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
     const written = write().then(
       () => {
         unsettled.delete(work);
-        if (vector !== null && losses === lossesBefore) taken = vector;
+        if (losses === lossesBefore) taken = vector;
       },
       () => {
         unsettled.delete(work);
@@ -280,7 +285,8 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
       await settled;
       await ports.started();
       if (gone()) return { kind: 'skipped' };
-      if (isLost()) {
+      const repairs = isLost();
+      if (repairs) {
         try {
           const repair = known ?? wholeNow();
           await ports.merge(repair.whole);
@@ -303,9 +309,10 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
       try {
         const entry = await ports.checkpoint(draft);
         versioned = claimed;
-        // The draft of this version replaced the draft of a key whose write
-        // failed while the version ran.
-        if (isLost()) ports.draftOwed();
+        // No write took a key that arrived during a repair, and the draft of
+        // this version replaced the draft of that key.
+        if (isLost() || (repairs && ports.sequence() !== claimed))
+          ports.draftOwed();
         return { kind: 'written', entry, draft };
       } catch (failure: unknown) {
         ports.draftOwed();
@@ -321,6 +328,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
     storeLacksWork: () => {
       losses += 1;
     },
+    settled: () => Promise.allSettled([appends, ...drafts]),
     stop,
   };
 }

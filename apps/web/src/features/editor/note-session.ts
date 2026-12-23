@@ -238,7 +238,7 @@ export function createNoteSession<Token>({
      * work, the draft and a version while the document is still open, because
      * each one reads it.
      */
-    open: () => document.open(versions.resume, flush),
+    open: () => document.open(versions.resume, flush, versions.ended),
     keepDraft,
     /** Keeps the draft, and refuses when the note changes while it waits. */
     keepDraftForHandoff: (): Promise<void> =>

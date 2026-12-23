@@ -579,6 +579,23 @@ const acceptedA2 = async (): Promise<RemoteChange> => ({
   },
 });
 
+await test('a purged note leaves no document and no waiting work', async (t) => {
+  const { store, run } = await fixture(t);
+  await firstSync(store, [a1, b1]);
+  for (const fileId of ['file-a', 'file-b'])
+    await store.appendNoteWork(
+      accountId,
+      workspaceId,
+      fileId,
+      1,
+      startDocument(textOf(a2)),
+      'copy-one',
+    );
+  await store.forgetPurgedFiles(accountId, workspaceId, ['file-a']);
+  for (const table of ['documents', 'documentUpdates'] as const)
+    assert.equal(await run(table, (rows) => rows.count()), 1, table);
+});
+
 await test('the rest of an old page cannot bring a purged note back', async (t) => {
   const { store, run, openSecond } = await fixture(t);
   await firstSync(store, [a1, b1]);

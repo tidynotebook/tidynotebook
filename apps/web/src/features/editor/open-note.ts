@@ -1,11 +1,13 @@
 /** What one open editor holds of its note, which no render reads. */
-import type { LocalStore } from '@tidynotebook/sync';
+import type { LocalChange, LocalStore } from '@tidynotebook/sync';
 
 /** What an open editor uses of the store of this device. */
 export type EditorStore = Pick<
   LocalStore,
   | 'appendNoteWork'
   | 'checkpoint'
+  | 'dropDraft'
+  | 'forgetPurgedFiles'
   | 'keepNoteWork'
   | 'listCheckpoints'
   | 'mergeNoteWork'
@@ -54,6 +56,25 @@ export type OpenNote = {
    */
   reopening: boolean;
 };
+
+/** Whether a change of the store can concern one note. */
+export function concernsNote(
+  change: LocalChange,
+  note: Pick<NoteSource, 'accountId' | 'workspaceId' | 'fileId'>,
+): boolean {
+  return (
+    change.accountId === note.accountId &&
+    change.workspaceId === note.workspaceId &&
+    (change.fileId === null || change.fileId === note.fileId)
+  );
+}
+
+/** Whether a change took the notes that it concerns off this device. */
+export function noteLeft(
+  change: LocalChange,
+): change is LocalChange & { readonly kind: 'reset' | 'purge' } {
+  return change.kind === 'reset' || change.kind === 'purge';
+}
 
 /**
  * Whether the open note takes no input now.
