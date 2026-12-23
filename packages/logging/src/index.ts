@@ -176,6 +176,7 @@ export type LogEventFields = {
     readonly monitoredReceipts: number;
     readonly monitoredReceiptGaps: number;
     readonly lateReceipts: number;
+    readonly receiptFailureRecipients: number;
     readonly receiptResends: number;
     readonly maxDispatchLagSeconds: number;
   };
@@ -368,6 +369,7 @@ export const logEventCatalog = {
       'monitoredReceipts',
       'monitoredReceiptGaps',
       'lateReceipts',
+      'receiptFailureRecipients',
       'receiptResends',
       'maxDispatchLagSeconds',
     ],
