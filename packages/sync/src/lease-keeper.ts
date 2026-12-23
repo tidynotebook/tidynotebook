@@ -38,6 +38,12 @@ export type LeaseKeeper = {
   readonly gate: LeaseGate;
   /** Hears each change of `held`. Answers the function that stops it. */
   readonly onChange: (listener: (held: boolean) => void) => () => void;
+  /**
+   * Takes over from a tab that said it leaves. A page that goes away has no
+   * time to give its lease back, so this gives it back for that tab and asks
+   * for the lease at once. The lease of any other tab stays.
+   */
+  readonly succeed: (ownerId: string) => Promise<void>;
   /** Stops the renewal and gives the lease back when the tab holds it. */
   readonly stop: () => Promise<void>;
 };
@@ -115,6 +121,15 @@ export function createLeaseKeeper(
       return () => {
         listeners.delete(listener);
       };
+    },
+    succeed: async (ownerId) => {
+      if (!running || held) return;
+      await releaseWorkerLease(local, ownerId);
+      await ticking;
+      if (!running || held) return;
+      cancel?.();
+      ticking = tick();
+      await ticking;
     },
     stop: async () => {
       running = false;

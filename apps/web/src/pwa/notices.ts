@@ -308,6 +308,11 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       if (keeper.held()) wakeWorkspace(message.workspaceId);
       return;
     }
+    // A tab that says goodbye sends nothing any more.
+    if (message.kind === 'bye')
+      void keeper.succeed(message.tabId).catch(() => {
+        // The lease then ends by its own time.
+      });
     const now = deps.clock();
     const changed =
       message.kind === 'bye'
