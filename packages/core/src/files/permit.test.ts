@@ -27,7 +27,7 @@ function reader(): Actor {
 
 /** The options of the one transaction that a use case opens. */
 async function optionsOf(
-  use: (store: WorkspaceStore, actor: Actor) => Promise<unknown>,
+  read: (store: WorkspaceStore, actor: Actor) => Promise<unknown>,
 ): Promise<TransactOptions | undefined> {
   const seen: (TransactOptions | undefined)[] = [];
   const opened = new Error('The transaction opened.');
@@ -45,7 +45,7 @@ async function optionsOf(
       return Promise.reject(opened);
     },
   };
-  await assert.rejects(use(store, reader()), opened);
+  await assert.rejects(read(store, reader()), opened);
   assert.equal(seen.length, 1);
   return seen[0];
 }
