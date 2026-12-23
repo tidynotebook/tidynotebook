@@ -33,6 +33,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - An open app now asks at once when new terms or a new privacy policy apply, and it keeps the text that you typed. After you accept them, each open tab goes back to the same place and sends the text. If your device could not save the text, the page tells you before you close it or sign out. Before, the app stopped its saves and showed a note as **View only** until you loaded the page again. ([PR 1176](https://github.com/tidynotebook/tidynotebook/pull/1176))
 - The server now reads a large note for the search and the backlinks in a worker thread. The results are the same as before. ([PR 1177](https://github.com/tidynotebook/tidynotebook/pull/1177))
 - The first save of a large note after a pause no longer waits for the start of that worker thread. ([PR 1179](https://github.com/tidynotebook/tidynotebook/pull/1179))
+- A new note or a new daily note now takes your text at once while the app still checks for changes at its start. Before, mostly on a slow device, the first words could be lost, and each space could make one more empty note. ([PR 1182](https://github.com/tidynotebook/tidynotebook/pull/1182))
 
 ### Operator changes
 
