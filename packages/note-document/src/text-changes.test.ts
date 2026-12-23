@@ -71,14 +71,16 @@ function joinedText(
 await test('the changes give the exact new text', () => {
   const next = numbersFrom(7);
   const pieces = ['a', 'b', ' ', '\n', '\r\n', 'é', '\u{1F600}', '\u{1F601}'];
-  const random = (): string =>
+  const random = (most: number): string =>
     Array.from(
-      { length: next(60) },
+      { length: next(most) },
       () => pieces[next(pieces.length)] ?? '',
     ).join('');
-  for (let round = 0; round < 2_000; round += 1) {
-    const before = random();
-    const after = random();
+  for (let round = 0; round < 2_012; round += 1) {
+    // The last rounds are past the limit of the exact comparison.
+    const most = round < 2_000 ? 60 : 8_000;
+    const before = random(most);
+    const after = random(most);
     const changes = textChanges(before, after);
     assert.equal(changed(before, changes), after);
     for (const change of changes) assert.ok(change.text.isWellFormed());
@@ -100,6 +102,36 @@ await test('a large rewrite is exact and has a bounded cost', () => {
       assert.ok(performance.now() - started < 5_000);
       assert.equal(changed(before, changes), after);
     }
+  }
+});
+
+await test('a large note of short lines has a bounded number of changes', () => {
+  const next = numbersFrom(23);
+  const letter = (): string => String.fromCharCode(97 + next(26));
+  const kinds = [
+    () => `${letter()}\n`,
+    () => `abc${letter()}${letter()}fghi\n`,
+    () => `| ${letter()} | \u{1F600} | ${letter()} |\r\n`,
+  ];
+  for (const kind of kinds) {
+    const make = (): string => {
+      let text = '';
+      while (text.length < 1_000_000) text += kind();
+      return text;
+    };
+    const before = make();
+    const after = make();
+    const changes = textChanges(before, after);
+    assert.ok(changes.length <= 2_000);
+    assert.equal(changed(before, changes), after);
+    for (const change of changes) assert.ok(change.text.isWellFormed());
+    const document = startDocument(before);
+    const started = performance.now();
+    const written = replaceDocumentText(document, after);
+    assert.ok(performance.now() - started < 10_000);
+    assert.ok(written.ok);
+    assert.equal(written.value.text, after);
+    assert.ok(written.value.document.byteLength < 2 * document.byteLength);
   }
 });
 

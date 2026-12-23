@@ -6,7 +6,8 @@
  * by lines, then by characters and by words inside the changed lines. A part
  * that is still past its limit is replaced whole. The changes always produce
  * the exact new text. A limit only decides how many characters keep their
- * identity.
+ * identity. The number of changes has a limit too, because each change adds
+ * its own items to the document.
  *
  * No limit is a time, so one pair of texts gives the same changes on every
  * device.
@@ -39,6 +40,9 @@ const maxLineSteps = 8_000_000;
  * every offset, so a comparison can read the whole text once for each edit.
  */
 const maxReadTokens = 20_000_000;
+
+/** Most changes that one text gives. */
+const maxChanges = 2_000;
 
 /** Splits text into words, single spaces and single marks. */
 function splitWords(text: string): string[] {
@@ -159,6 +163,41 @@ function pieceRuns(
 }
 
 /**
+ * Joins neighbours until the number of changes is in its limit. A joined
+ * change replaces the equal text between its parts, so the shortest equal
+ * texts go first.
+ */
+function limited(before: string, changes: readonly TextChange[]): TextChange[] {
+  const endOf = (change: TextChange): number => change.offset + change.length;
+  const gaps = changes.slice(1).map((change, index) => ({
+    index: index + 1,
+    length: change.offset - endOf(changes[index] ?? change),
+  }));
+  const joins = new Set(
+    gaps
+      .toSorted((one, two) => one.length - two.length || one.index - two.index)
+      .slice(0, Math.max(changes.length - maxChanges, 0))
+      .map(({ index }) => index),
+  );
+  const groups: TextChange[][] = [];
+  for (const [index, change] of changes.entries()) {
+    const group = groups.at(-1);
+    if (group !== undefined && joins.has(index)) group.push(change);
+    else groups.push([change]);
+  }
+  return groups.map((group) => {
+    const offset = group[0]?.offset ?? 0;
+    let end = offset;
+    let text = '';
+    for (const change of group) {
+      text += before.slice(end, change.offset) + change.text;
+      end = endOf(change);
+    }
+    return { offset, length: end - offset, text };
+  });
+}
+
+/**
  * The changes that turn `before` into `after`, in text order and apart from
  * each other.
  */
@@ -247,5 +286,5 @@ export function textChanges(before: string, after: string): TextChange[] {
       offset += old.length;
     }
   }
-  return changes;
+  return changes.length > maxChanges ? limited(before, changes) : changes;
 }
