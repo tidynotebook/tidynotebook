@@ -74,6 +74,13 @@ export type LiveState = {
   readonly rooms: Map<string, Room>;
   readonly peers: Map<LiveConnection, Map<string, Peer>>;
   readonly watches: Map<LiveConnection, Watch>;
+  /**
+   * The connections that ended. A join or a watch that still reads the store
+   * then adds nothing, because no later step would remove it.
+   */
+  readonly ended: WeakSet<LiveConnection>;
+  /** Counts the resets. A join that a reset overtook adds no peer. */
+  resets: number;
   /** The bytes of the documents of all rooms. */
   memory: number;
 };
