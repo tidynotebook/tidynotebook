@@ -43,12 +43,16 @@ import {
  * value that this moment exists to hand over.
  */
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { createPublishedLink } from '@tidynotebook/api-client';
+import {
+  createPublishedLink,
+  listPublishedLinks,
+} from '@tidynotebook/api-client';
 import type { PublicationScope } from '@tidynotebook/core';
 
 import { copyText } from '../../platform.ts';
 import { problemCode, problemStatus } from '../../lib/problem-text.ts';
 import {
+  closedLinkSentence,
   expiryChoices,
   expiryInstant,
   folderScopeSentences,
@@ -60,6 +64,7 @@ import {
   publishedLinkAddress,
   publishFailureSentence,
   type ExpiryChoice,
+  type OwnedLink,
 } from './publishing.ts';
 
 /** The words of the one time link, in one place. */
@@ -70,6 +75,58 @@ const notCopied =
   'You did not copy this link. It is gone after you close this dialog.';
 const noClipboard =
   'Copying is not available here. Select the link and copy it with your keyboard.';
+
+/** What the link opens, which also describes the dialog. */
+function ScopeText({
+  id,
+  sentences,
+}: {
+  readonly id: string;
+  readonly sentences: readonly string[];
+}): ReactNode {
+  return (
+    <Stack gap={3} as="div" id={id}>
+      {sentences.map((sentence) => (
+        <p className="m-0 text-secondary text-muted" key={sentence}>
+          {sentence}
+        </p>
+      ))}
+    </Stack>
+  );
+}
+
+/**
+ * Says that an earlier link of this scope is closed.
+ *
+ * It is only a help, so a list that the server does not give shows nothing
+ * and stops nothing.
+ */
+function ClosedLink({
+  workspaceId,
+  scope,
+}: {
+  readonly workspaceId: string;
+  readonly scope: PublicationScope;
+}): ReactNode {
+  const [links, setLinks] = useState<readonly OwnedLink[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLinks([]);
+    listPublishedLinks({ path: { workspaceId } }).then(
+      (result) => {
+        if (!cancelled) setLinks(result.data?.links ?? []);
+      },
+      () => undefined,
+    );
+    return (): void => {
+      cancelled = true;
+    };
+  }, [workspaceId]);
+
+  const sentence = closedLinkSentence(scope, links, Date.now());
+  return sentence === null ? null : <Notice message={sentence} />;
+}
 
 /** Publishes one note or one folder and shows the new link one time. */
 export function PublishDialog({
@@ -196,13 +253,8 @@ export function PublishDialog({
           }}
         >
           <DialogBody>
-            <Stack gap={3} as="div" id={scopeId}>
-              {sentences.map((sentence) => (
-                <p className="m-0 text-secondary text-muted" key={sentence}>
-                  {sentence}
-                </p>
-              ))}
-            </Stack>
+            <ScopeText id={scopeId} sentences={sentences} />
+            <ClosedLink workspaceId={workspaceId} scope={scope} />
             <Stack gap={3} as="div">
               <SelectField
                 id={`${fieldId}-expiry`}
