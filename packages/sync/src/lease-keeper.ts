@@ -124,7 +124,12 @@ export function createLeaseKeeper(
     },
     succeed: async (ownerId) => {
       if (!running || held) return;
-      await releaseWorkerLease(local, ownerId);
+      try {
+        await releaseWorkerLease(local, ownerId);
+      } catch {
+        // The lease then ends at its own time.
+        return;
+      }
       await ticking;
       if (!running || held) return;
       cancel?.();

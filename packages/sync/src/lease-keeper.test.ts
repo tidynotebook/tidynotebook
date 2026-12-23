@@ -213,3 +213,28 @@ await test('the gate waits for the first check of a tab that just started', asyn
   assert.equal(await asked, true);
   await keeper.stop();
 });
+
+await test('a waiting tab takes over only from the tab that leaves', async () => {
+  const clock = new DrivenClock();
+  const row = new LeaseRow(() => clock.now);
+  row.owner = 'tab-gone';
+  row.expiresAt = clock.now + 3_000;
+  const keeper = createLeaseKeeper(row.store, {
+    ownerId: 'tab-b',
+    ttlMs: 3_000,
+    clock: () => clock.now,
+    schedule: clock.schedule,
+  });
+  keeper.start();
+  await clock.advance(0);
+  await keeper.succeed('tab-other');
+  assert.equal(keeper.held(), false);
+  assert.equal(row.owner, 'tab-gone');
+  await keeper.succeed('tab-gone');
+  assert.equal(keeper.held(), true);
+  // One renewal waits, and not one for each take.
+  assert.equal(clock.pending.filter((entry) => entry.live).length, 1);
+  await keeper.stop();
+  await keeper.succeed('tab-gone');
+  assert.equal(keeper.held(), false);
+});

@@ -287,7 +287,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app.tsx",
       "match": "function `AppProviders`",
-      "size": 156
+      "size": 155
     },
     {
       "rule": "complexity",
@@ -805,7 +805,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/pwa/notices.ts",
       "match": "function `startTabNotices`",
-      "size": 210
+      "size": 207
     },
     {
       "rule": "complexity",

@@ -21,6 +21,10 @@ const account = '00000000-0000-4000-8000-0000000000a1';
 const notes = '00000000-0000-4000-8000-0000000000b1';
 const other = '00000000-0000-4000-8000-0000000000b2';
 
+function isStore(value: unknown): value is LocalStore {
+  return typeof value === 'object';
+}
+
 /** The hook in one tab, with the workspaces that its engines serve now. */
 async function openTab(t: TestContext, queued: readonly string[]) {
   const listeners = new Set<(message: unknown) => void>();
@@ -60,18 +64,19 @@ async function openTab(t: TestContext, queued: readonly string[]) {
     },
   };
   // The hook reads only these two members before an engine holds the lease.
-  const store = {
+  const fake: unknown = {
     queuedWorkspaces: async () => queued,
     subscribe: () => () => {},
-  } as unknown as LocalStore;
+  };
+  assert.ok(isStore(fake));
+  const store = fake;
   const session = createSyncSession('tab-a');
   const recheck = (): void => {};
   function Tab(): ReactNode {
     useBackgroundSync(store, account, session, notices, recheck);
     return null;
   }
-  const host = page.document.createElement('div');
-  const root = createRoot(host as unknown as Element);
+  const root = createRoot(document.createElement('div'));
   t.after(async () => {
     await act(async () => root.unmount());
     await real.stop();
