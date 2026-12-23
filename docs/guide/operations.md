@@ -201,3 +201,31 @@ docker compose down
 
 The app first finishes the open requests, then it stops. To change how long it
 waits, see [Stop the server](configuration.md#stop-the-server).
+
+## When the server stops answering
+
+If one step of work holds the app, it cannot answer requests. The app watches for
+this itself:
+
+- After 10 seconds, it writes a `process.stalled` line to the log. The line names the
+  place in the code, and it holds no note text.
+- After 120 seconds, it writes `process.stall_ended` with the outcome `stopped` and ends
+  itself. Docker then starts it again. The exit code is 137. It is 70 when you start Node
+  as the first process of a container of your own.
+- If the app answers again before that, the outcome is `recovered`.
+- If `recovered` follows `stopped`, the app answered again before its end and continues.
+- If the app cannot end itself, the outcome is `stop_failed`, and the app tries again
+  and writes the line again, at least every 5 minutes. Restart the container. This can
+  occur only when Node is the first process of the container.
+
+You can set a shorter time with `TIDYNOTEBOOK_STALL_LIMIT_MS`. Before you do this, look in
+the log for `process.stall_ended` lines with the outcome `recovered`. Each one is a
+correct step that held the app, and `durationMs` is its length. Keep the limit well above
+the longest one. If the limit is too short, the app can end itself again and again during
+correct work. With a small share of a processor, a correct step takes much longer.
+
+Set the limit to `0` before you examine an app that does not answer with a debugger. A
+debugger that you open before the app stops answering also stops the watch. A debugger
+that you open later does not.
+
+To turn off the restart, set `0`. See [Stop the server](configuration.md#stop-the-server).

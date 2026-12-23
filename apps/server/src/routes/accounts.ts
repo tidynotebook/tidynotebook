@@ -245,12 +245,12 @@ export function createAccountHandlers(
       return { status: 200, mediaType: jsonMediaType, body: { status: true } };
     },
     openAccountPortal: async (request): Promise<HandlerResult> => {
-      const resolved = requireActor(request);
+      const { actor } = requireSessionActor(request);
       // The token travels once, in the address, and only its digest is at
       // rest, as the secret of a published link.
       const token = newPublishedSecret();
       const url = unwrap(
-        await openAccountPortal(store, resolved.actor, {
+        await openAccountPortal(store, actor, {
           portal: accountPortal,
           path: readString(request.body, 'path'),
           token,
