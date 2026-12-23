@@ -31,6 +31,22 @@ export const portableLinkSources = `SELECT f.id AS "fileId", f.path, f.head_revi
   WHERE f.workspace_id = $1 AND NOT f.deleted AND f.kind = 'note'
     AND f.id = ANY($2::uuid[])`;
 
+/** The size of each live note of these file IDs. */
+export const movedNoteSizes = `SELECT f.id AS "fileId", c.size
+  FROM files f
+  CROSS JOIN LATERAL (
+    SELECT r.content_digest FROM revisions r
+    WHERE r.workspace_id = f.workspace_id AND r.id = f.head_revision_id
+    LIMIT 1
+  ) r
+  CROSS JOIN LATERAL (
+    SELECT c.size FROM contents c
+    WHERE c.workspace_id = f.workspace_id AND c.digest = r.content_digest
+    LIMIT 1
+  ) c
+  WHERE f.workspace_id = $1 AND NOT f.deleted AND f.kind = 'note'
+    AND f.id = ANY($2::uuid[])`;
+
 /**
  * One page of the history of one file, newest first, after the revision $3.
  *

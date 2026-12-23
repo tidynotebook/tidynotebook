@@ -18,6 +18,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { openPool, poolSizes, servingPool } from '../pool.ts';
 import { databaseWorkloads } from '../database-workloads.ts';
+import { permitRead, stableRead } from '@tidynotebook/core';
 import type {
   Actor,
   DocumentService,
@@ -41,7 +42,13 @@ import {
   workspaceStoreInTransaction,
   type TransactionBuilder,
 } from './transaction.ts';
-import type { OpeningRole } from './context.ts';
+import type { OpeningRole, RepositoryContext } from './context.ts';
+import {
+  notePreparation,
+  type NotePreparation,
+  type PreparationLimits,
+  type PreparedNotes,
+} from './prepared-notes.ts';
 import { membershipRepository } from './membership-repository.ts';
 import { dailyNoteSettingsRepository } from './daily-note-settings-repository.ts';
 import { templateSettingsRepository } from './template-settings-repository.ts';
@@ -128,7 +135,11 @@ export type WorkspaceStoreOptions = {
   readonly connectionTimeoutMs?: number;
   /** Migration tests write to snapshots older than the contributor tables. */
   readonly recordRevisionContributors?: boolean;
+  /** The limits of the parse of a large move before its transaction. */
+  readonly preparation?: Partial<PreparationLimits>;
 };
+
+type RoleReader = Pick<WorkspaceTransaction, 'role'>;
 
 /** The pool bounds both checkout and connection startup. */
 export const defaultConnectionTimeoutMs = 1000;
@@ -162,82 +173,83 @@ export type PublishedLinkStore = {
 };
 
 /** A workspace store and the calls that a process needs to manage its pool. */
-export type WorkspaceStoreHandle = WorkspaceStore & {
-  pendingWelcomeNote: WelcomeNoteStore['pendingWelcomeNote'];
-  welcomeNote: WelcomeNoteStore['welcomeNote'];
-  /**
-   * The read-only store of the reader path.
-   *
-   * It is the `PublicationStore` port of `packages/core`. Its transaction is
-   * marked read only and holds no actor.
-   */
-  publications: PublicationStore;
-  /** The owner side of published links, which needs a verified actor. */
-  publishedLinks: PublishedLinkStore;
-  /**
-   * Turns the password of one link into a reading ticket.
-   *
-   * It is the one write of the published boundary, so it opens a transaction
-   * of its own rather than the read-only unit of work above. The password
-   * digest stays inside this package: the caller passes a callback that
-   * answers whether the password matches, and it receives no digest of any
-   * kind. See `publication-unlock.ts`.
-   */
-  unlockPublication(
-    attempt: PublicationUnlockAttempt,
-  ): Promise<PublicationUnlockResult>;
-  /**
-   * Stores one report of a link that opens now, or nothing for any other
-   * token. It is the second write of the published boundary, one statement that
-   * calls one function. See `publication-report.ts`.
-   */
-  reportPublication(report: PublicationReport): Promise<void>;
-  /**
-   * Removes every link that stopped before `cutoff` and every expired ticket.
-   *
-   * The hourly cleanup of `apps/server` calls it. A revoked link and an
-   * expired link stop opening at once, because the resolve rule reads the
-   * record on every request, so this run only takes the dead record away.
-   */
-  cleanupPublications(cutoff: Date): Promise<PublicationCleanupResult>;
-  /**
-   * The SQLSTATE that PostgreSQL answers for a write inside the read-only
-   * publication transaction.
-   *
-   * A guarantee that no test can see is a comment, so this call makes the read
-   * only transaction observable, as `readPooledIdentity` below makes the
-   * absence of an identity leak observable. The attempted write can leave no
-   * row behind: see `publication-transaction.ts`.
-   */
-  probePublicationWrite(): Promise<string>;
-  /**
-   * Removes expired snapshots and change records older than the retention.
-   *
-   * Revisions, contents, receipts, and purge markers are left alone, so saved
-   * history stays valid beyond the event window. Returns how many snapshot
-   * rows and change rows were removed.
-   */
-  cleanupSync(now: Date): Promise<{
-    expiredSnapshots: number;
-    oldChanges: number;
-  }>;
-  /**
-   * The identity setting of one pooled connection outside a transaction.
-   *
-   * The value must be `null`. The transaction identity is set with the local
-   * flag of `set_config`, so it disappears at commit or rollback and cannot
-   * reach the next user of the connection.
-   *
-   * The call takes whichever connection the pool hands out, so it proves the
-   * absence of a leak only at pool size 1, where that is the connection the
-   * earlier transaction used.
-   */
-  readPooledIdentity(): Promise<string | null>;
-  /** Reads the database and schema state without waiting behind workspace traffic. */
-  probeDatabase(): Promise<DatabaseProbeResult>;
-  /** Closes every pooled connection. */
-  close(): Promise<void>;
-};
+export type WorkspaceStoreHandle = WorkspaceStore &
+  NotePreparation & {
+    pendingWelcomeNote: WelcomeNoteStore['pendingWelcomeNote'];
+    welcomeNote: WelcomeNoteStore['welcomeNote'];
+    /**
+     * The read-only store of the reader path.
+     *
+     * It is the `PublicationStore` port of `packages/core`. Its transaction is
+     * marked read only and holds no actor.
+     */
+    publications: PublicationStore;
+    /** The owner side of published links, which needs a verified actor. */
+    publishedLinks: PublishedLinkStore;
+    /**
+     * Turns the password of one link into a reading ticket.
+     *
+     * It is the one write of the published boundary, so it opens a transaction
+     * of its own rather than the read-only unit of work above. The password
+     * digest stays inside this package: the caller passes a callback that
+     * answers whether the password matches, and it receives no digest of any
+     * kind. See `publication-unlock.ts`.
+     */
+    unlockPublication(
+      attempt: PublicationUnlockAttempt,
+    ): Promise<PublicationUnlockResult>;
+    /**
+     * Stores one report of a link that opens now, or nothing for any other
+     * token. It is the second write of the published boundary, one statement that
+     * calls one function. See `publication-report.ts`.
+     */
+    reportPublication(report: PublicationReport): Promise<void>;
+    /**
+     * Removes every link that stopped before `cutoff` and every expired ticket.
+     *
+     * The hourly cleanup of `apps/server` calls it. A revoked link and an
+     * expired link stop opening at once, because the resolve rule reads the
+     * record on every request, so this run only takes the dead record away.
+     */
+    cleanupPublications(cutoff: Date): Promise<PublicationCleanupResult>;
+    /**
+     * The SQLSTATE that PostgreSQL answers for a write inside the read-only
+     * publication transaction.
+     *
+     * A guarantee that no test can see is a comment, so this call makes the read
+     * only transaction observable, as `readPooledIdentity` below makes the
+     * absence of an identity leak observable. The attempted write can leave no
+     * row behind: see `publication-transaction.ts`.
+     */
+    probePublicationWrite(): Promise<string>;
+    /**
+     * Removes expired snapshots and change records older than the retention.
+     *
+     * Revisions, contents, receipts, and purge markers are left alone, so saved
+     * history stays valid beyond the event window. Returns how many snapshot
+     * rows and change rows were removed.
+     */
+    cleanupSync(now: Date): Promise<{
+      expiredSnapshots: number;
+      oldChanges: number;
+    }>;
+    /**
+     * The identity setting of one pooled connection outside a transaction.
+     *
+     * The value must be `null`. The transaction identity is set with the local
+     * flag of `set_config`, so it disappears at commit or rollback and cannot
+     * reach the next user of the connection.
+     *
+     * The call takes whichever connection the pool hands out, so it proves the
+     * absence of a leak only at pool size 1, where that is the connection the
+     * earlier transaction used.
+     */
+    readPooledIdentity(): Promise<string | null>;
+    /** Reads the database and schema state without waiting behind workspace traffic. */
+    probeDatabase(): Promise<DatabaseProbeResult>;
+    /** Closes every pooled connection. */
+    close(): Promise<void>;
+  };
 
 /** The answer of a read that no pooled connection could complete. */
 const unreachableDatabase: DatabaseProbeResult = {
@@ -254,6 +266,7 @@ function createTransaction(
   documents: DocumentService,
   recordRevisionContributors: boolean,
   openingRole: OpeningRole,
+  prepared: PreparedNotes | null = null,
 ): WorkspaceTransaction {
   const context = {
     client,
@@ -262,6 +275,7 @@ function createTransaction(
     workspaceId,
     documents,
     openingRole,
+    prepared,
   };
   return {
     tasks: () => ({
@@ -287,6 +301,7 @@ export function workspaceTransactions(
   connection: pg.Pool | pg.PoolClient,
   documents: DocumentService,
   recordRevisionContributors = true,
+  prepared: PreparedNotes | null = null,
 ): WorkspaceStore {
   return {
     documents,
@@ -307,12 +322,52 @@ export function workspaceTransactions(
               documents,
               recordRevisionContributors,
               openingRole,
+              prepared,
             ),
         );
       return options.isolation === 'repeatable-read'
         ? withSerializationRetry(once)
         : once();
     },
+  };
+}
+
+/** The store of a pool, with the preparation of large moves. */
+function preparingStore(
+  pool: pg.Pool,
+  documents: DocumentService,
+  recordRevisionContributors: boolean,
+  { preparation }: WorkspaceStoreOptions,
+): WorkspaceStore & NotePreparation {
+  const storeWith = (prepared: PreparedNotes | null) =>
+    workspaceTransactions(
+      pool,
+      documents,
+      recordRevisionContributors,
+      prepared,
+    );
+  return {
+    ...storeWith(null),
+    ...notePreparation(
+      (actor, workspaceId) => (run) =>
+        runTransaction(
+          pool,
+          actor,
+          workspaceId,
+          async (tx: Pick<RepositoryContext, 'client' | 'db'> & RoleReader) =>
+            (await permitRead(tx, actor, workspaceId)).ok
+              ? run(tx.client, tx.db)
+              : null,
+          stableRead,
+          (client, db, _actor, _workspaceId, openingRole) => ({
+            client,
+            db,
+            ...membershipRepository({ client, workspaceId, openingRole }),
+          }),
+        ),
+      storeWith,
+      preparation,
+    ),
   };
 }
 
@@ -365,7 +420,7 @@ export function openWorkspaceStore(
   };
 
   return {
-    ...workspaceTransactions(pool, documents, recordRevisionContributors),
+    ...preparingStore(pool, documents, recordRevisionContributors, options),
     async pendingWelcomeNote(actor, workspaceId) {
       try {
         return await runTransaction(

@@ -1,4 +1,7 @@
-import { createDocumentService } from '@tidynotebook/storage-server';
+import {
+  createDocumentService,
+  type NotePreparation,
+} from '@tidynotebook/storage-server';
 /**
  * Handlers of the file, revision, and changeset operations.
  *
@@ -37,6 +40,7 @@ import {
   workspaceText,
   type AcceptedChangeset,
   type AcceptedRevision,
+  type Actor,
   type ChangesetInput,
   type ContentRef,
   type DocumentSave,
@@ -488,8 +492,26 @@ export function answerAccepted(
   };
 }
 
+type FileStore = WorkspaceStore & Partial<NotePreparation>;
+
+/** Commits a changeset, with its notes prepared when the store can do that. */
+export async function commitBatch(
+  store: FileStore,
+  actor: Actor,
+  changeset: ChangesetInput,
+  digest: string,
+  mode: 'strict' | 'rebase',
+): Promise<AcceptedChangeset> {
+  const commit = (prepared: WorkspaceStore) =>
+    commitChangeset(prepared, actor, changeset, digest, mode);
+  return unwrapDomain(
+    await (store.withPreparedNotes?.(actor, changeset, commit) ??
+      commit(store)),
+  );
+}
+
 /** Builds the file, revision, and changeset handlers. */
-export function createFileHandlers(store: WorkspaceStore): HandlerMap {
+export function createFileHandlers(store: FileStore): HandlerMap {
   /**
    * The answer that a retry of an already accepted mutation receives.
    *
@@ -907,14 +929,12 @@ export function createFileHandlers(store: WorkspaceStore): HandlerMap {
         { workspaceId },
         body,
       );
-      const accepted = unwrapDomain(
-        await commitChangeset(
-          store,
-          actor,
-          changeset,
-          digest,
-          readProperty(body, 'strictHeads') === true ? 'strict' : 'rebase',
-        ),
+      const accepted = await commitBatch(
+        store,
+        actor,
+        changeset,
+        digest,
+        readProperty(body, 'strictHeads') === true ? 'strict' : 'rebase',
       );
       return {
         status: 200,

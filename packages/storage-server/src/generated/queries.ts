@@ -32,6 +32,10 @@ export type Queries = {
     values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
     row: { bytes: string | null; };
   };
+  "SELECT f.id AS \"fileId\", c.size\n  FROM files f\n  CROSS JOIN LATERAL (\n    SELECT r.content_digest FROM revisions r\n    WHERE r.workspace_id = f.workspace_id AND r.id = f.head_revision_id\n    LIMIT 1\n  ) r\n  CROSS JOIN LATERAL (\n    SELECT c.size FROM contents c\n    WHERE c.workspace_id = f.workspace_id AND c.digest = r.content_digest\n    LIMIT 1\n  ) c\n  WHERE f.workspace_id = $1 AND NOT f.deleted AND f.kind = 'note'\n    AND f.id = ANY($2::uuid[])": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: { fileId: string; size: string; };
+  };
   "SELECT f.id AS \"fileId\", f.path, f.deleted, r.id AS \"revisionId\",\n       f.updated_at AS \"updatedAt\", c.markdown AS text\n  FROM files f\n  CROSS JOIN LATERAL (\n    SELECT r.id, r.content_digest FROM revisions r\n    WHERE r.workspace_id = f.workspace_id AND r.id = f.head_revision_id\n    LIMIT 1\n  ) r\n  CROSS JOIN LATERAL (\n    SELECT c.markdown FROM contents c\n    WHERE c.workspace_id = f.workspace_id AND c.digest = r.content_digest\n      AND c.kind = 'markdown'\n    LIMIT 1\n  ) c\n  WHERE f.workspace_id = $1 AND f.kind = 'note' AND NOT f.deleted\n    AND f.head_revision_id IS NOT NULL\n    AND ($2::uuid IS NULL OR f.id = $2::uuid)\n    AND ($3::text IS NULL OR f.path LIKE $3::text)\n    AND ($4::uuid IS NULL OR f.id = $4::uuid)\n  ORDER BY f.path\n  LIMIT $5": {
     values: readonly [string | null, string | null, string | null, string | null, string | number | bigint | null];
     row: { fileId: string; path: string; deleted: boolean; revisionId: string; updatedAt: Date; text: string | null; };
@@ -212,8 +216,8 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, Date | string | null, Date | string | null];
     row: {  };
   };
-  "insert into revision_contributors (workspace_id, revision_id, account_id)\n      select $1, $2, ids.account_id from unnest($3::uuid[]) ids(account_id)": {
-    values: readonly [string | null, string | null, readonly (string | null)[] | null];
+  "insert into revision_contributors (workspace_id, revision_id, account_id)\n      select $1, added.revision_id, added.account_id\n        from unnest($2::uuid[], $3::uuid[]) as added(revision_id, account_id)": {
+    values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
     row: {  };
   };
   "insert into search_index\n           (workspace_id, file_id, revision_id, path, title, body, text_rule)\n         values ($1, $2, $3, $4, $5, $6, $7)\n         on conflict (workspace_id, file_id) do update\n           set revision_id = excluded.revision_id, path = excluded.path,\n               title = excluded.title, body = excluded.body,\n               text_rule = excluded.text_rule": {
