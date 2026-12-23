@@ -14,6 +14,7 @@ import {
   verifyActor,
   type Actor,
   type ChangesetInput,
+  type PreconditionMode,
 } from '@tidynotebook/core';
 import { actorOf, addMember, signUp } from '../../testing/accounts.ts';
 import {
@@ -26,12 +27,13 @@ import {
 import { openTestDatabase, type TestDatabase } from '../../testing/database.ts';
 import { createDocumentService } from '../document-service.ts';
 import { stopNoteParser, workerNoteLength } from '../note-parser.ts';
-import { portableLinkSources } from '../key-lookup-queries.ts';
+import { movedNoteSizes, portableLinkSources } from '../key-lookup-queries.ts';
 import {
   openWorkspaceStore,
   type WorkspaceStoreHandle,
   type WorkspaceStoreOptions,
 } from './index.ts';
+import { defaultLimits } from './prepared-notes.ts';
 
 let database: TestDatabase;
 let store: WorkspaceStoreHandle;
@@ -153,8 +155,8 @@ async function movePrepared(
   t: TestContext,
   place: Place,
   meanwhile: Meanwhile = () => Promise.resolve(),
+  input: ChangesetInput = moveOf(place),
 ) {
-  const input = moveOf(place);
   const worker = t.mock.method(Worker.prototype, 'postMessage');
   let parsedInCommit = 0;
   const outcome = await store.withPreparedNotes(
@@ -320,13 +322,19 @@ async function preparedBefore(
   t: TestContext,
   actor: Actor,
   input: ChangesetInput,
+  mode: PreconditionMode = 'rebase',
 ) {
   const worker = t.mock.method(Worker.prototype, 'postMessage');
   let parsed = 0;
-  const answer = await store.withPreparedNotes(actor, input, (prepared) => {
-    parsed = worker.mock.callCount();
-    return commitChangeset(prepared, actor, input, input.mutationId);
-  });
+  const answer = await store.withPreparedNotes(
+    actor,
+    input,
+    (prepared) => {
+      parsed = worker.mock.callCount();
+      return commitChangeset(prepared, actor, input, input.mutationId, mode);
+    },
+    mode,
+  );
   worker.mock.restore();
   return { parsed, answer };
 }
@@ -425,6 +433,134 @@ void test('no note is prepared for an actor that can write and not read', async 
   assert.equal(parsed, 0);
 });
 
+/** The same move with another form of its first revision. */
+function withFirst(
+  input: ChangesetInput,
+  change: Partial<ChangesetInput['revisions'][number]>,
+): ChangesetInput {
+  const [first, ...others] = input.revisions;
+  assert.ok(first);
+  return { ...input, revisions: [{ ...first, ...change }, ...others] };
+}
+
+/** Gives the first note of a place a new head. */
+async function changeFirst({
+  actor,
+  workspaceId,
+  notes,
+}: Place): Promise<void> {
+  const [note] = notes;
+  assert.ok(note);
+  const text = `Before ${textOf(0)}`;
+  valueOf(await changeNote(store, actor, workspaceId, note, { text }));
+}
+
+const refusals: Record<
+  string,
+  {
+    readonly code: string;
+    readonly mode?: PreconditionMode;
+    readonly move: (
+      place: Place,
+    ) => Promise<{ readonly input: ChangesetInput; readonly actor?: Actor }>;
+  }
+> = {
+  'of a viewer': {
+    code: 'forbidden',
+    async move(place) {
+      names += 1;
+      const viewer = await signUp(database, `viewer${String(names)}`);
+      await addMember(database, place.workspaceId, viewer, 'viewer');
+      const actor = actorOf(viewer, place.workspaceId, 'viewer');
+      return { input: moveOf(place), actor };
+    },
+  },
+  'with an old head and strict preconditions': {
+    code: 'stale_head',
+    mode: 'strict',
+    async move(place) {
+      await changeFirst(place);
+      return { input: moveOf(place) };
+    },
+  },
+  'with an invalid path': {
+    code: 'invalid_path',
+    move: (place) =>
+      Promise.resolve({
+        input: withFirst(moveOf(place), { path: 'New/../Note 0.md' }),
+      }),
+  },
+  'with an invalid graph': {
+    code: 'invalid_graph',
+    move: (place) =>
+      Promise.resolve({ input: withFirst(moveOf(place), { parents: [] }) }),
+  },
+  'to the path of another note': {
+    code: 'path_conflict',
+    async move(place) {
+      const { actor, workspaceId } = place;
+      await writeNote(store, actor, workspaceId, 'New/Note 0.md', 'Here.');
+      return { input: moveOf(place) };
+    },
+  },
+  'of another generation of a note': {
+    code: 'epoch_mismatch',
+    move: (place) =>
+      Promise.resolve({
+        input: withFirst(moveOf(place), {
+          content: {
+            kind: 'markdown',
+            document: { work: { kind: 'none' }, epoch: 2, observed: null },
+          },
+        }),
+      }),
+  },
+};
+
+for (const [name, { code, mode, move }] of Object.entries(refusals))
+  void test(`no note is prepared for a move ${name}`, async (t) => {
+    const place = await openPlace();
+    const { input, actor = place.actor } = await move(place);
+    const { parsed, answer } = await preparedBefore(t, actor, input, mode);
+    assert.equal(refusalOf(answer), code);
+    assert.equal(parsed, 0);
+  });
+
+void test('a move with an old head is prepared when its commit rebases', async (t) => {
+  const place = await openPlace();
+  await changeFirst(place);
+  const { outcome, parsedInCommit } = await movePrepared(t, place);
+  valueOf(outcome);
+  assert.equal(parsedInCommit, 0);
+});
+
+void test('a move with strict preconditions and its current heads is prepared', async (t) => {
+  const place = await openPlace();
+  const input = moveOf(place);
+  const { parsed, answer } = await preparedBefore(
+    t,
+    place.actor,
+    input,
+    'strict',
+  );
+  valueOf(answer);
+  assert.equal(parsed, allParses);
+});
+
+void test('a move to a path in decomposed form is prepared for its stored path', async (t) => {
+  const place = await openPlace();
+  const input = moveOf(place, 'Cafe\u0301');
+  const { outcome, parsedInCommit } = await movePrepared(
+    t,
+    place,
+    nothing,
+    input,
+  );
+  const { revisions } = valueOf(outcome);
+  assert.ok(revisions.some(({ path }) => path === 'Caf\u00e9/Note 0.md'));
+  assert.equal(parsedInCommit, 0);
+});
+
 /** Moves a folder in a store with these limits, and compares the rows. */
 async function moveWithin(
   t: TestContext,
@@ -461,17 +597,18 @@ void test('a move past the memory maximum commits with the notes that it has', a
 
 type Query = (this: pg.Client, ...input: unknown[]) => unknown;
 
-/** Runs `first` in place of the first read of the text of the notes. */
+/** Runs `first` in place of the first query of `wanted`. */
 function onFirstRead(
   t: TestContext,
   first: (send: (statement?: string) => void) => void,
+  wanted = portableLinkSources,
 ): void {
   const query: Query = Reflect.get(pg.Client.prototype, 'query');
   let reads = 0;
   const changed: Query = function (statement, ...rest) {
     const send = (other: unknown = statement): unknown =>
       Reflect.apply(query, this, [other, ...rest]);
-    if (statement !== portableLinkSources || (reads += 1) > 1) return send();
+    if (statement !== wanted || (reads += 1) > 1) return send();
     return first(send);
   };
   t.mock.method(pg.Client.prototype, 'query', changed);
@@ -522,6 +659,57 @@ void test('a failed read leaves only its own notes to the commit', async (t) => 
   });
   const parsed = await moveWithin(t, { batchBytes: 1 });
   assert.equal(parsed, 2);
+});
+
+void test('a failed plan leaves every note to the commit', async (t) => {
+  onFirstRead(
+    t,
+    (send) => {
+      send('select 1 / 0, $1::uuid, $2::uuid[]');
+    },
+    movedNoteSizes,
+  );
+  assert.equal(await moveWithin(t, {}), allParses);
+});
+
+void test('a note over the Markdown limits leaves only itself to the commit', async (t) => {
+  const post: (this: Worker, message: unknown) => void = Reflect.get(
+    Worker.prototype,
+    'postMessage',
+  );
+  let refused = false;
+  t.mock.method(
+    Worker.prototype,
+    'postMessage',
+    function (this: Worker, message: { readonly kind: string }) {
+      // Only a preparation asks for the references alone.
+      const first = !refused && message.kind === 'references';
+      refused ||= first;
+      const text = '> '.repeat(10_000);
+      Reflect.apply(post, this, [first ? { ...message, text } : message]);
+    },
+  );
+  assert.equal(await moveWithin(t, {}), 2);
+});
+
+void test('the commit answers for a workspace that the actor cannot open', async () => {
+  const place = await openPlace();
+  const { actor } = await openPlace();
+  const input = moveOf(place);
+  let commits = 0;
+  await assert.rejects(
+    store.withPreparedNotes(actor, input, (prepared) => {
+      commits += 1;
+      return commitChangeset(prepared, actor, input, input.mutationId);
+    }),
+    { name: 'WorkspaceUnavailableError' },
+  );
+  assert.equal(commits, 1);
+});
+
+void test('a preparation has a default time and a default memory maximum', () => {
+  assert.equal(defaultLimits.timeMs, 30_000);
+  assert.equal(defaultLimits.preparedBytes, 16 * 1024 * 1024);
 });
 
 void test('a move that writes too many files is not prepared', async (t) => {

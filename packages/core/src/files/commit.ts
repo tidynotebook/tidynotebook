@@ -105,6 +105,12 @@ function normalizeRevisions(
   return ok(revisions);
 }
 
+/** The reads that the checks of a submission need. */
+type SubmissionReads = Pick<
+  WorkspaceTransaction,
+  'purgedFiles' | 'headStates' | 'parents' | 'revisionPaths'
+>;
+
 /**
  * Reads the stored revisions that the submission refers to.
  *
@@ -115,7 +121,7 @@ function normalizeRevisions(
  * that the workspace already holds. A file without a head holds none.
  */
 async function knownRevisions(
-  tx: WorkspaceTransaction,
+  tx: SubmissionReads,
   input: ChangesetInput,
   heads: ReadonlyMap<string, HeadState>,
 ): Promise<ReadonlyMap<string, string>> {
@@ -131,6 +137,44 @@ async function knownRevisions(
   const known = new Map(wanted.size === 0 ? [] : await tx.parents([...wanted]));
   for (const [fileId, head] of heads) known.set(head.revisionId, fileId);
   return known;
+}
+
+/** A submission with stored paths, and what the workspace holds of it. */
+type CheckedSubmission = {
+  readonly input: ChangesetInput;
+  readonly heads: ReadonlyMap<string, HeadState>;
+  readonly known: ReadonlyMap<string, string>;
+};
+
+/** Checks the files, the paths and the preconditions of a submission. */
+async function checkSubmission(
+  tx: SubmissionReads,
+  input: ChangesetInput,
+  fileIds: readonly string[],
+): Promise<Result<CheckedSubmission>> {
+  const purged = await tx.purgedFiles(fileIds);
+  if (purged.length > 0) return fail('purged', purged);
+
+  const normalized = normalizeRevisions(input);
+  if (!normalized.ok) return normalized;
+
+  const stated = checkPreconditions(input.expectedHeads, fileIds);
+  if (!stated.ok) return stated;
+
+  const submitted = { ...input, revisions: normalized.value };
+  const heads = await tx.headStates(fileIds);
+  const known = await knownRevisions(tx, submitted, heads);
+  return ok({ input: submitted, heads, known });
+}
+
+/** The submitted revisions that the workspace already stores. */
+function storedRevisions({
+  input,
+  known,
+}: CheckedSubmission): readonly string[] {
+  return input.revisions
+    .map((revision) => revision.id)
+    .filter((revisionId) => known.has(revisionId));
 }
 
 /** A rebased changeset and the heads that it passed. */
@@ -191,10 +235,10 @@ function checkPreconditions(
  * accepted rebase says which head became a history entry.
  */
 async function rebaseHeads(
-  tx: WorkspaceTransaction,
+  tx: SubmissionReads,
   input: ChangesetInput,
   heads: ReadonlyMap<string, HeadState>,
-  preconditionMode: 'rebase' | 'strict',
+  preconditionMode: PreconditionMode,
 ): Promise<Result<RebaseResult>> {
   const expected = input.expectedHeads;
   const fileIds = changedFiles(input);
@@ -342,6 +386,58 @@ async function checkContent(
   return ok(undefined);
 }
 
+/** How a changeset treats a head that is not the one that it expects. */
+export type PreconditionMode = 'rebase' | 'strict';
+
+/** The revisions that a changeset would write, and the heads before them. */
+export type PlannedChangeset = {
+  readonly revisions: readonly RevisionInput[];
+  readonly heads: ReadonlyMap<string, HeadState>;
+};
+
+/**
+ * What a changeset would write now, or `null` when it cannot commit or when
+ * the workspace already holds a part of it.
+ *
+ * It reads no text and no document, and it writes nothing. The commit decides
+ * again under the workspace lock.
+ */
+export async function planChangeset(
+  tx: SubmissionReads &
+    Pick<WorkspaceTransaction, 'role' | 'receipt' | 'takenPaths'>,
+  actor: Actor,
+  input: ChangesetInput,
+  preconditionMode: PreconditionMode,
+): Promise<PlannedChangeset | null> {
+  const fileIds = changedFiles(input);
+  if (fileIds.length === 0 || fileIds.length > maxFilesPerChangeset)
+    return null;
+  const role = await tx.role();
+  if (role === null || !authorize(actor, input.workspaceId, role, 'write').ok)
+    return null;
+  if ((await tx.receipt(input.mutationId, actor.accountId)) !== null)
+    return null;
+  const checked = await checkSubmission(tx, input, fileIds);
+  if (!checked.ok || storedRevisions(checked.value).length > 0) return null;
+  const { heads, known } = checked.value;
+  const rebased = await rebaseHeads(
+    tx,
+    checked.value.input,
+    heads,
+    preconditionMode,
+  );
+  if (!rebased.ok) return null;
+  const { revisions } = rebased.value.input;
+  if (!validateGraph(revisions, known).ok) return null;
+  const tips = new Map(revisions.map((tip) => [tip.fileId, tip]));
+  const ownPaths = new Set([...heads.values()].map(({ path }) => path));
+  const newPaths = [...tips.values()]
+    .filter(({ deleted, path }) => !deleted && !ownPaths.has(path))
+    .map(({ path }) => path);
+  if ((await tx.takenPaths(newPaths)).length > 0) return null;
+  return { revisions, heads };
+}
+
 /**
  * Accepts one changeset, or reports why it cannot be accepted.
  *
@@ -357,7 +453,7 @@ export async function commitChangeset(
   actor: Actor,
   input: ChangesetInput,
   digest: string,
-  preconditionMode: 'rebase' | 'strict' = 'rebase',
+  preconditionMode: PreconditionMode = 'rebase',
 ): Promise<Result<AcceptedChangeset>> {
   // A changeset with no revision changes nothing, and a changeset over the
   // file limit is refused before any query, so an oversized request cannot
@@ -386,21 +482,10 @@ export async function commitChangeset(
         return fail<AcceptedChangeset>('mutation_reused', fileIds);
       }
 
-      const purged = await tx.purgedFiles(fileIds);
-      if (purged.length > 0) return fail<AcceptedChangeset>('purged', purged);
-
-      const normalized = normalizeRevisions(input);
-      if (!normalized.ok) return normalized;
-
-      const stated = checkPreconditions(input.expectedHeads, fileIds);
-      if (!stated.ok) return stated;
-
-      const submitted = { ...input, revisions: normalized.value };
-      const heads = await tx.headStates(fileIds);
-      const known = await knownRevisions(tx, submitted, heads);
-      const storedIds = submitted.revisions
-        .map((revision) => revision.id)
-        .filter((revisionId) => known.has(revisionId));
+      const checked = await checkSubmission(tx, input, fileIds);
+      if (!checked.ok) return checked;
+      const { input: submitted, heads, known } = checked.value;
+      const storedIds = storedRevisions(checked.value);
       const separated =
         storedIds.length === 0 || preconditionMode === 'strict'
           ? ok({ input: submitted, held: null })

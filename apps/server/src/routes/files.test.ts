@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   verifyActor,
   type ChangesetInput,
+  type PreconditionMode,
   type WorkspaceStore,
 } from '@tidynotebook/core';
 import { createDocumentService } from '@tidynotebook/storage-server';
@@ -43,23 +44,24 @@ const named = (name: string): WorkspaceStore => ({
 
 await test('a changeset commits in the store with its prepared notes', async () => {
   assert.ok(actor.ok);
-  const prepared: ChangesetInput[] = [];
+  const prepared: unknown[] = [];
   const store = {
     ...named('the plain store'),
     withPreparedNotes: <T>(
       _actor: unknown,
       input: ChangesetInput,
       commit: (store: WorkspaceStore) => Promise<T>,
+      mode?: PreconditionMode,
     ) => {
-      prepared.push(input);
+      prepared.push([input, mode]);
       return commit(named('the prepared store'));
     },
   };
   await assert.rejects(
-    commitBatch(store, actor.value, changeset, 'digest', 'rebase'),
+    commitBatch(store, actor.value, changeset, 'digest', 'strict'),
     /commit in the prepared store/,
   );
-  assert.deepEqual(prepared, [changeset]);
+  assert.deepEqual(prepared, [[changeset, 'strict']]);
 });
 
 await test('a changeset commits in a store that prepares no notes', async () => {

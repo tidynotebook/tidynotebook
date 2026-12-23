@@ -296,7 +296,7 @@ export type {
   WorkspaceTransaction,
 } from './files/ports.ts';
 export { isOperationalError, OperationalError } from './files/ports.ts';
-export { commitChangeset, maxFilesPerChangeset } from './files/commit.ts';
+export * from './files/commit.ts';
 export { answeredRevisions } from './files/held-saves.ts';
 export { isReplayedOutcome, replayedOutcome } from './files/replay.ts';
 export {

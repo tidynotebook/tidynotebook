@@ -42,7 +42,7 @@ import {
   workspaceStoreInTransaction,
   type TransactionBuilder,
 } from './transaction.ts';
-import type { OpeningRole, RepositoryContext } from './context.ts';
+import type { OpeningRole } from './context.ts';
 import {
   notePreparation,
   type NotePreparation,
@@ -138,8 +138,6 @@ export type WorkspaceStoreOptions = {
   /** The limits of the parse of a large move before its transaction. */
   readonly preparation?: Partial<PreparationLimits>;
 };
-
-type RoleReader = Pick<WorkspaceTransaction, 'role'>;
 
 /** The pool bounds both checkout and connection startup. */
 export const defaultConnectionTimeoutMs = 1000;
@@ -354,15 +352,23 @@ function preparingStore(
           pool,
           actor,
           workspaceId,
-          async (tx: Pick<RepositoryContext, 'client' | 'db'> & RoleReader) =>
-            (await permitRead(tx, actor, workspaceId)).ok
-              ? run(tx.client, tx.db)
+          async (reads: Parameters<typeof run>[0]) =>
+            (await permitRead(reads.tx, actor, workspaceId)).ok
+              ? run(reads)
               : null,
           stableRead,
-          (client, db, _actor, _workspaceId, openingRole) => ({
+          (client, db, transactionActor, scope, openingRole) => ({
             client,
             db,
-            ...membershipRepository({ client, workspaceId, openingRole }),
+            tx: createTransaction(
+              client,
+              db,
+              transactionActor,
+              scope,
+              documents,
+              recordRevisionContributors,
+              openingRole,
+            ),
           }),
         ),
       storeWith,

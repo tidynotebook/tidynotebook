@@ -17,10 +17,13 @@ import type pg from 'pg';
 import {
   isOperationalError,
   maxFilesPerChangeset,
+  planChangeset,
   type Actor,
   type ChangesetInput,
+  type PreconditionMode,
   type RevisionInput,
   type WorkspaceStore,
+  type WorkspaceTransaction,
 } from '@tidynotebook/core';
 import {
   MarkdownLimitError,
@@ -30,7 +33,7 @@ import {
 } from '@tidynotebook/markdown';
 import { movedNoteSizes, portableLinkSources } from '../key-lookup-queries.ts';
 import { parseSearchableNote, readReferences } from '../note-parser.ts';
-import { files, mutationReceipts, noteLinks } from '../schema.ts';
+import { noteDocuments, noteLinks } from '../schema.ts';
 import { WorkspaceUnavailableError } from './errors.ts';
 
 /** The rows that the search index and the links of one note need. */
@@ -57,7 +60,11 @@ export type PreparedNotes = {
  * `null` to an actor who may not read the workspace.
  */
 export type ReadNotes = <T>(
-  run: (client: pg.PoolClient, db: NodePgDatabase) => Promise<T>,
+  run: (reads: {
+    readonly client: pg.PoolClient;
+    readonly db: NodePgDatabase;
+    readonly tx: WorkspaceTransaction;
+  }) => Promise<T>,
 ) => Promise<T | null>;
 
 export type NotePreparation = {
@@ -65,12 +72,14 @@ export type NotePreparation = {
    * Runs `commit` with a store that holds the parsed notes of `input`.
    *
    * `commit` always runs, with the results that exist when the time or the
-   * memory of the preparation ends.
+   * memory of the preparation ends. Only a move that can commit is prepared,
+   * so `preconditionMode` is the mode of `commit`.
    */
   readonly withPreparedNotes: <T>(
     actor: Actor,
     input: ChangesetInput,
     commit: (store: WorkspaceStore) => Promise<T>,
+    preconditionMode?: PreconditionMode,
   ) => Promise<T>;
 };
 
@@ -87,7 +96,7 @@ export type PreparationLimits = {
   readonly files: number;
 };
 
-const defaultLimits: PreparationLimits = {
+export const defaultLimits: PreparationLimits = {
   batchBytes: 1024 * 1024,
   preparedBytes: 16 * 1024 * 1024,
   // The web app waits 120 seconds for an answer, and the commit follows.
@@ -180,38 +189,53 @@ type Plan = {
   }[];
 };
 
+/** Whether a revision names another generation than the stored document. */
+async function namesOtherGeneration(
+  db: NodePgDatabase,
+  workspaceId: string,
+  revisions: readonly RevisionInput[],
+): Promise<boolean> {
+  const rows = await db
+    .select({ fileId: noteDocuments.fileId, epoch: noteDocuments.epoch })
+    .from(noteDocuments)
+    .where(
+      and(
+        eq(noteDocuments.workspaceId, workspaceId),
+        inArray(
+          noteDocuments.fileId,
+          revisions.map(({ fileId }) => fileId),
+        ),
+      ),
+    );
+  const epochs = new Map(rows.map(({ fileId, epoch }) => [fileId, epoch]));
+  return revisions.some(({ fileId, content }) => {
+    if (content.kind !== 'markdown') return false;
+    const { epoch } = content.document;
+    return (epochs.get(fileId) ?? epoch) !== epoch;
+  });
+}
+
 /** Finds the notes that a large move will parse, without their text. */
 async function planOf(
   read: ReadNotes,
   actor: Actor,
   input: ChangesetInput,
+  preconditionMode: PreconditionMode,
   mostFiles: number,
 ): Promise<Plan | null> {
   const { workspaceId } = input;
-  const tips = new Map(input.revisions.map((entry) => [entry.fileId, entry]));
-  return read(async (client, db) => {
-    const receipts = await db
-      .select({ mutationId: mutationReceipts.mutationId })
-      .from(mutationReceipts)
-      .where(
-        and(
-          eq(mutationReceipts.workspaceId, workspaceId),
-          eq(mutationReceipts.actorAccountId, actor.accountId),
-          eq(mutationReceipts.mutationId, input.mutationId),
-        ),
-      );
-    if (receipts.length > 0) return null;
-    const current = await db
-      .select({ fileId: files.id, path: files.path, deleted: files.deleted })
-      .from(files)
-      .where(
-        and(
-          eq(files.workspaceId, workspaceId),
-          inArray(files.id, [...tips.keys()]),
-        ),
-      );
+  return read(async ({ client, db, tx }) => {
+    const planned = await planChangeset(tx, actor, input, preconditionMode);
+    if (planned === null) return null;
+    const tips = new Map(planned.revisions.map((tip) => [tip.fileId, tip]));
+    const current = [...planned.heads].map(([fileId, head]) => ({
+      fileId,
+      ...head,
+    }));
     const movedPaths = movedPathsOf(current, tips);
     if (movedPaths.size === 0) return null;
+    if (await namesOtherGeneration(db, workspaceId, planned.revisions))
+      return null;
     const linking = await db
       .selectDistinct({ fileId: noteLinks.sourceFileId })
       .from(noteLinks)
@@ -331,7 +355,7 @@ async function prepare(
   for (const batch of batchesOf(plan.notes, limits.batchBytes)) {
     if (signal.aborted) return;
     const found = await unlessExpected(() =>
-      read((client) =>
+      read(({ client }) =>
         client.query(portableLinkSources, [
           workspaceId,
           batch.map(({ fileId }) => fileId),
@@ -392,11 +416,13 @@ export function notePreparation(
   const limits = { ...defaultLimits, ...given };
   const take = createPlaces(limits.places);
   return {
-    async withPreparedNotes(actor, input, commit) {
+    async withPreparedNotes(actor, input, commit, preconditionMode = 'rebase') {
       const { workspaceId } = input;
       const read = readerOf(actor, workspaceId);
       const plan = input.revisions.some(keepsText)
-        ? await unlessExpected(() => planOf(read, actor, input, limits.files))
+        ? await unlessExpected(() =>
+            planOf(read, actor, input, preconditionMode, limits.files),
+          )
         : null;
       const release =
         plan === null

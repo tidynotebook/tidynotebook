@@ -44,6 +44,7 @@ import {
   type ChangesetInput,
   type ContentRef,
   type DocumentSave,
+  type PreconditionMode,
   type FilePageRequest,
   type RevisionInput,
   type RevisionRecord,
@@ -500,12 +501,12 @@ export async function commitBatch(
   actor: Actor,
   changeset: ChangesetInput,
   digest: string,
-  mode: 'strict' | 'rebase',
+  mode: PreconditionMode,
 ): Promise<AcceptedChangeset> {
   const commit = (prepared: WorkspaceStore) =>
     commitChangeset(prepared, actor, changeset, digest, mode);
   return unwrapDomain(
-    await (store.withPreparedNotes?.(actor, changeset, commit) ??
+    await (store.withPreparedNotes?.(actor, changeset, commit, mode) ??
       commit(store)),
   );
 }
