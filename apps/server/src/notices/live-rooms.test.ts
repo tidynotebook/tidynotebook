@@ -20,7 +20,8 @@ function openRooms() {
   let wait: Promise<void> = Promise.resolve();
   let accessReads = 0;
   const store: CollaborationStore = {
-    collaboration: async (_actor, _workspace, run) => {
+    collaboration: async (_actor, _workspace, run, options) => {
+      assert.equal(options?.workspaceLock, false);
       await wait;
       return run({
         role: unused,

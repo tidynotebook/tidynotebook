@@ -15,7 +15,12 @@ import {
 export const bindingConflict = Symbol('bindingConflict');
 export const collaborationDisabled = Symbol('collaboration disabled');
 
-/** Reads the access to a note, and its document when the head is not known. */
+/**
+ * Reads the access to a note, and its document when the head is not known.
+ *
+ * It takes no workspace lock, so a check does not wait for a save. The answer
+ * comes from one statement, and the notice of a later write starts a new check.
+ */
 export async function readNote(
   state: LiveState,
   connection: LiveConnection,
@@ -55,6 +60,7 @@ export async function readNote(
         ? null
         : document;
     },
+    { workspaceLock: false },
   );
 }
 
