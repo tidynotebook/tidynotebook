@@ -139,10 +139,10 @@ export function useCopyCheck(
     () =>
       kind === 'stale'
         ? { kind, currentAt, syncing }
-        : kind === 'checking'
-          ? { kind }
+        : kind === 'checking' && checkingSince !== null
+          ? { kind, since: checkingSince }
           : currentFreshness,
-    [kind, currentAt, syncing],
+    [kind, checkingSince, currentAt, syncing],
   );
   return { check, freshness };
 }

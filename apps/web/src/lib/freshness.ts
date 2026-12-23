@@ -16,8 +16,8 @@ import type { SyncState } from './sync-state.ts';
 export type Freshness =
   /** The device read every change of the server after the last check. */
   | { readonly kind: 'current' }
-  /** A check runs, and the copy on the screen can be behind. */
-  | { readonly kind: 'checking' }
+  /** A check runs since that time, and the copy on the screen can be behind. */
+  | { readonly kind: 'checking'; readonly since: number }
   /**
    * A check cannot run now. `currentAt` is when the device last held every
    * change of the server, or `null` when the first sync has not finished.
@@ -101,7 +101,24 @@ export function freshnessOf(input: {
   const syncing = input.online && !checkBlocked(input.state);
   if (input.timedOut === true || !syncing)
     return { kind: 'stale', currentAt: input.currentAt, syncing };
-  return { kind: 'checking' };
+  return { kind: 'checking', since: input.checkingSince };
+}
+
+/**
+ * Whether the copy of one note can be behind the server.
+ *
+ * `madeAt` is when this device made the note, or `null` when it opened a note
+ * that was there before. The server can hold nothing newer of a note that was
+ * made while the check runs, and its person types at once.
+ */
+export function noteCanBeBehind(
+  freshness: Freshness,
+  madeAt: number | null,
+): boolean {
+  return (
+    freshness.kind === 'checking' &&
+    (madeAt === null || madeAt < freshness.since)
+  );
 }
 
 /** Whether a return after this long hidden starts a check. */

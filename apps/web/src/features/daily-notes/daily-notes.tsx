@@ -200,6 +200,7 @@ export function DailyNotesProvider({
           // this note and the time of now, once, and the note stores the
           // result.
           const path = dailyNotePath(date, settings);
+          const madeAt = Date.now();
           try {
             const { writeNewNote } =
               await import('../notes/create-workspace-note.ts');
@@ -221,7 +222,10 @@ export function DailyNotesProvider({
           }
           if (templateId !== null && !replace) track('template.applied', {});
           openedDaily(fileId, replace);
-          await navigate(`/w/${workspace}/notes/${fileId}`, { replace });
+          await navigate(`/w/${workspace}/notes/${fileId}`, {
+            replace,
+            state: { noteMadeAt: madeAt },
+          });
         } finally {
           opening.current = false;
         }

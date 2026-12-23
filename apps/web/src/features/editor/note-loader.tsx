@@ -299,6 +299,7 @@ export function NoteEditorLoader({
       ? Object.fromEntries(Object.entries(routeState))
       : {};
   const focusText = routeFields['focusNoteText'] === true;
+  const madeAt = routeFields['noteMadeAt'];
   const selectNameOnFirstFocus =
     focusText && routeFields['selectNoteName'] !== false;
 
@@ -664,6 +665,7 @@ export function NoteEditorLoader({
       initialPath={status.path}
       initialWorkingCopyId={status.workingCopyId}
       initialSequence={status.sequence}
+      madeAt={typeof madeAt === 'number' ? madeAt : null}
       focusText={focusText}
       selectNameOnFirstFocus={selectNameOnFirstFocus}
       onMoveToFolder={onMoveToFolder}
