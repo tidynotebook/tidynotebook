@@ -39,6 +39,9 @@ export function useProductAnalytics(
   }, [accountId, allows, period]);
 }
 
+/** How long one read of the account again can take. */
+const accountReadLimitMs = 5000;
+
 /** Loads the account once and reloads it whenever `generation` changes. */
 export function useSessionLoader(
   generation: number,
@@ -123,13 +126,14 @@ export function useSessionLoader(
   // (`lib/locked.ts`). The recheck lives as long as the application.
   const [recheck] = useState(() =>
     createAccountRecheck<Account>({
-      read: async () => {
-        const result = await getAccount();
+      read: async (signal) => {
+        const result = await getAccount({ signal });
         return {
           status: result.response?.status ?? 0,
           account: result.data,
         };
       },
+      limit: () => AbortSignal.timeout(accountReadLimitMs),
       epoch: () => epoch.current,
       adopt: (read) => {
         rememberAccount(read);

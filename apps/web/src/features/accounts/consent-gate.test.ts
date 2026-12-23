@@ -1,17 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Window } from 'happy-dom';
-import {
-  act,
-  createElement,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useState,
-  type ReactNode,
-} from 'react';
-import { UnsavedTextContext } from '../../app/unsaved-text-context.ts';
-import type { ScreenWriter } from '../../lib/screen-writer.ts';
+import { act, createElement, useEffect, type ReactNode } from 'react';
+import { useUnsafeReloadGuard } from '../editor/use-unsafe-reload-guard.ts';
 import { ConsentGate } from './consent-gate.tsx';
 
 const page = new Window();
@@ -33,15 +24,10 @@ function asksToClose(): boolean {
 /** A gate around one note, and what the note did. */
 function openGate() {
   const log: string[] = [];
-  const held: { note?: ScreenWriter<boolean> } = {};
+  const held: { note?: (blocked: boolean) => void } = {};
+  const leaving = { current: () => {} };
   function Note(): ReactNode {
-    const unsaved = useContext(UnsavedTextContext);
-    const [note] = useState(unsaved.writer);
-    held.note = note;
-    useLayoutEffect(() => {
-      note.open();
-      return note.close;
-    }, [note]);
+    held.note = useUnsafeReloadGuard(leaving);
     useEffect(() => {
       log.push('start');
       return () => {
@@ -56,15 +42,15 @@ function openGate() {
   return {
     log,
     host,
-    unsaved: (value: boolean) => act(() => held.note?.write(value)),
-    show: (waits: boolean) =>
+    unsaved: (value: boolean) => act(() => held.note?.(value)),
+    show: (waits: boolean, open = true) =>
       act(() =>
         root.render(
           createElement(ConsentGate, {
             waits,
             page: createElement('h1', null, 'Accept the terms'),
             loadPage: () => Promise.resolve(),
-            children: createElement(Note),
+            children: open ? createElement(Note) : null,
           }),
         ),
       ),
@@ -102,7 +88,7 @@ await test('the hidden application asks before the tab closes only while text is
   const { show, unsaved, close } = openGate();
   show(false);
   unsaved(true);
-  assert.equal(asksToClose(), false, 'the open note has its own guard');
+  assert.equal(asksToClose(), true);
   show(true);
   assert.equal(asksToClose(), true);
   unsaved(false);
@@ -111,4 +97,16 @@ await test('the hidden application asks before the tab closes only while text is
   assert.equal(asksToClose(), true);
   close();
   assert.equal(asksToClose(), false);
+});
+
+await test('a hidden note that goes away takes its question with it', async () => {
+  const { show, unsaved, close } = openGate();
+  show(false);
+  unsaved(true);
+  show(true);
+  assert.equal(asksToClose(), true);
+  show(true, false);
+  await act(async () => {});
+  assert.equal(asksToClose(), false);
+  close();
 });

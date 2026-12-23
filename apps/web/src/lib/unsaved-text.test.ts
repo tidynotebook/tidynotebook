@@ -30,3 +30,22 @@ await test('a note that hides still says that its text is not saved', () => {
   note.close();
   assert.equal(unsaved.held.get(), false);
 });
+
+await test('a hidden note that is gone holds nothing, and another note keeps its state', () => {
+  const unsaved = createUnsavedText();
+  const gone = unsaved.writer();
+  const next = unsaved.writer();
+  gone.open();
+  gone.write(true);
+  unsaved.hide(true);
+  gone.close();
+  gone.end();
+  assert.equal(unsaved.held.get(), false);
+  gone.write(true);
+  assert.equal(unsaved.held.get(), false);
+  unsaved.hide(false);
+  next.open();
+  next.write(true);
+  gone.end();
+  assert.equal(unsaved.held.get(), true);
+});

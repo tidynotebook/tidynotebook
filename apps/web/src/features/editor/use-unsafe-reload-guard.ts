@@ -1,4 +1,9 @@
-import { useContext, useLayoutEffect, useState } from 'react';
+import {
+  useContext,
+  useInsertionEffect,
+  useLayoutEffect,
+  useState,
+} from 'react';
 import { UnsavedTextContext } from '../../app/unsaved-text-context.ts';
 import { createReloadGuard } from '../../lib/screen-writer.ts';
 
@@ -33,11 +38,20 @@ export function useUnsafeReloadGuard(leaving: {
         guard.set(blocked);
         text.write(blocked);
       },
+      end: text.end,
     };
   });
   useLayoutEffect(() => {
     writers.open();
     return writers.close;
   }, [writers]);
+  // A hidden application ends its layout effects, so only this clean up tells
+  // that the note itself is gone. React takes no update inside it.
+  useInsertionEffect(
+    () => () => {
+      queueMicrotask(writers.end);
+    },
+    [writers],
+  );
   return writers.set;
 }
