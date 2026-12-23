@@ -70,7 +70,6 @@ import {
   isPausedSession,
   sessionCheckOf,
   sessionNotice,
-  type PausedSession,
   type SessionCheck,
   type SessionNetwork,
   type SessionState,
@@ -327,20 +326,6 @@ export function createSyncEngine(
   }
 
   /**
-   * Why the server refused a read or a write of this workspace.
-   *
-   * Another account can sign in on this browser between the session check and
-   * the request, and the refusal then names the other account and not a lost
-   * membership. New legal documents can start to apply in the same moment. The
-   * session is read again, so the person reads that cause at once and not
-   * after the next pass.
-   */
-  async function refusalCause(signal: AbortSignal): Promise<SessionState> {
-    const check = await verifyOnce(signal);
-    return isPausedSession(check) ? check : 'access-lost';
-  }
-
-  /**
    * Reads how this client stands against the server, or `null` when the read
    * failed in transport and a later cycle asks again.
    *
@@ -420,14 +405,35 @@ export function createSyncEngine(
   }
 
   /**
-   * The rest of a paused session. The application must read a missing consent,
-   * so the engine says it again soon.
+   * The rest of a session that serves no sync. The application must read a
+   * missing consent, so the engine says it again soon.
    */
-  function pausedRest(
-    check: PausedSession,
+  function sessionRest(
+    check: SessionState,
     signal: AbortSignal,
   ): Promise<boolean> {
     return check === 'consent' ? retryRest(signal) : rest(interval(), signal);
+  }
+
+  /**
+   * States why the server refused a read or a write of this workspace, then
+   * rests.
+   *
+   * Another account can sign in on this browser between the session check and
+   * the request, and the refusal then names the other account and not a lost
+   * membership. New legal documents can start to apply in the same moment. The
+   * session is read again, so the person reads that cause at once and not
+   * after the next pass.
+   */
+  async function refusedRest(
+    refusal: 'paused' | 'access-lost',
+    noteSession: (state: SessionState) => void,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    const check = refusal === 'paused' ? refusal : await verifyOnce(signal);
+    const cause = isPausedSession(check) ? check : 'access-lost';
+    noteSession(cause);
+    return sessionRest(cause, signal);
   }
 
   /**
@@ -558,7 +564,7 @@ export function createSyncEngine(
           if (isPausedSession(check)) {
             endPass();
             noteSession(check);
-            if (!(await pausedRest(check, signal))) return;
+            if (!(await sessionRest(check, signal))) return;
             continue;
           }
           if (check !== 'ok') {
@@ -625,14 +631,8 @@ export function createSyncEngine(
                   },
                 )
               : notePush;
-          if (pushed === 'paused') {
-            noteSession('paused');
-            if (!(await rest(interval(), signal))) return;
-            continue;
-          }
-          if (pushed === 'access-lost') {
-            noteSession(await refusalCause(signal));
-            if (!(await rest(interval(), signal))) return;
+          if (pushed === 'paused' || pushed === 'access-lost') {
+            if (!(await refusedRest(pushed, noteSession, signal))) return;
             continue;
           }
           if (pushed === 'deferred') {
@@ -665,11 +665,11 @@ export function createSyncEngine(
             if ((waiting === null || stuck) && wakes === wakesAtRead)
               wakeRequested = false;
           }
-          if (pulled === 'paused') {
-            noteSession('paused');
-          } else if (pulled === 'access-lost') {
-            noteSession(await refusalCause(signal));
-          } else if (pulled === 'done') {
+          if (pulled === 'paused' || pulled === 'access-lost') {
+            if (!(await refusedRest(pulled, noteSession, signal))) return;
+            continue;
+          }
+          if (pulled === 'done') {
             lastCycleError = '';
             if (!read.more) announce({ kind: 'current' });
             // An empty feed proves recovery too. It changes no file, so the

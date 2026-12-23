@@ -2007,6 +2007,9 @@ await test('a refusal after new legal documents names the consent and keeps the 
       notices.push(notice);
     },
     pollIntervalMs: 5,
+    // A live notice stream gives a long rest, and the consent does not wait
+    // for it.
+    interval: () => 60_000,
     leaseTtlMs: 60_000,
     random: () => 0,
   });
@@ -2022,6 +2025,46 @@ await test('a refusal after new legal documents names the consent and keeps the 
     notices.some((notice) => notice.kind === 'access-lost'),
     false,
   );
+  assert.ok(
+    notices.some(
+      (notice) => notice.kind === 'paused' && notice.reason === 'consent',
+    ),
+  );
+});
+
+await test('a refused pull after new legal documents asks for the consent again soon', async () => {
+  const notices: SyncNotice[] = [];
+  let checks = 0;
+  const ops = stubOperations({
+    verifySession: () => {
+      checks += 1;
+      return Promise.resolve({
+        ok: true as const,
+        value: { accountId, consentRequired: checks > 1 },
+      });
+    },
+    start: () =>
+      Promise.resolve({
+        ok: false as const,
+        problem: { status: 403, code: 'consent_required', fileIds: [] },
+      }),
+  });
+  const engine = createSyncEngine(new FakeStore(), accountId, workspaceId, {
+    ownerId: 'owner-1',
+    operations: ops,
+    announce: (notice) => {
+      notices.push(notice);
+    },
+    pollIntervalMs: 5,
+    interval: () => 60_000,
+    leaseTtlMs: 60_000,
+    random: () => 0,
+  });
+  const controller = new AbortController();
+  const running = engine.run(controller.signal);
+  await waitFor(() => checks >= 4);
+  controller.abort();
+  await running;
   assert.ok(
     notices.some(
       (notice) => notice.kind === 'paused' && notice.reason === 'consent',
