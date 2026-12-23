@@ -122,9 +122,6 @@ async function attemptUnlock(
   const open = parsePublicationRow(row);
   const stopped = linkRefusalCause(open.link, attempt.now.getTime());
   if (stopped !== null) return refuse(stopped);
-  // A link with no password gives no ticket. A reader of such a link needs
-  // none, so an unlock of one is an attempt that learns nothing.
-  if (!open.link.passwordProtected) return refuse('locked');
   assertUuid(open.ownerAccountId, 'the owner of a published link');
   await client.query("select set_config('notesapp.account_id', $1, true)", [
     open.ownerAccountId,

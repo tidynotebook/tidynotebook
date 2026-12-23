@@ -32,7 +32,7 @@ offline, sync to your server, and export as plain Markdown files. Use
   restore an older version.
 - [Share a workspace](workspaces.md) - keep notes apart, and work with other
   people.
-- [Publish a note](published-links.md) - share a read-only link with anyone.
+- [Publish a note](published-links.md) - share a read-only link with a password.
 - [Import and export](export.md) - move your notes in and out as Markdown.
 - [Appearance and shortcuts](appearance-and-shortcuts.md) - themes, spelling and
   the keyboard.

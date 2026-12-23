@@ -103,10 +103,10 @@ Use `list_changes` for recent note and task changes in one workspace. Give
 
 ## Publish and share
 
-When the user asks to share a note by link, use `publish_note` with the
-workspace and note IDs. Give the returned URL to the user. Anyone with the
-URL can read the published note. Direct users who want password protection to
-the Tidy Notebook app.
+No tool makes a published link, because each link needs a password. When the
+user asks to share a note by link, tell them to open the note in the Tidy
+Notebook app, select **Publish** and set a password. Do not ask for the
+password.
 Use `list_published_links` for link IDs and `revoke_published_link` to stop
 sharing a link. Direct people who want to send invitations to the app.
 

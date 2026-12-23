@@ -16,14 +16,14 @@
       "interface": {
         "displayName": "Tidy Notebook",
         "shortDescription": "Manage your notes and tasks",
-        "longDescription": "Connect your Tidy Notebook account to work with your notes and tasks. Search notes, read earlier versions, create notes, edit sections, and recover notes from Trash. Find tasks, add them with due dates, repeats and reminders, and change, complete or reopen them. See what changed in a workspace. Sign in with Tidy Notebook and choose what the connection can read or change. Workspace access follows your account permissions. Publishing is available on some plans. When your plan includes it, workspace owners and admins with Notes write access can publish a note and revoke its link. Anyone with an active link created by the connector can read the note. Create password-protected links and send workspace invitations in the Tidy Notebook app. You can remove the connection in Tidy Notebook Settings.",
+        "longDescription": "Connect your Tidy Notebook account to work with your notes and tasks. Search notes, read earlier versions, create notes, edit sections, and recover notes from Trash. Find tasks, add them with due dates, repeats and reminders, and change, complete or reopen them. See what changed in a workspace. Sign in with Tidy Notebook and choose what the connection can read or change. Workspace access follows your account permissions. Publishing is available on some plans. When your plan includes it, workspace owners and admins with Notes write access can list published links and revoke them. Create links, which need a password, and send workspace invitations in the Tidy Notebook app. You can remove the connection in Tidy Notebook Settings.",
         "developerName": "Tidy Notebook",
         "category": "Productivity",
         "capabilities": [
           "Search and read notes",
           "Create and edit notes",
           "Move notes and restore them from Trash",
-          "Publish note links",
+          "List and revoke published links",
           "Find tasks",
           "Create and update tasks",
           "Complete and reopen tasks",
@@ -99,7 +99,7 @@
       },
       "publication": {
         "countries": [],
-        "release_notes": "First release. Connect with OAuth to find, read, create, update and restore notes and tasks. Choose the access to notes and to tasks on the consent screen. Publish or revoke links to individual notes when your plan includes publishing and your workspace role permits it."
+        "release_notes": "First release. Connect with OAuth to find, read, create, update and restore notes and tasks. Choose the access to notes and to tasks on the consent screen. List or revoke published links when your plan includes publishing and your workspace role permits it."
       }
     }
   }

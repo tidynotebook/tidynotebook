@@ -114,7 +114,7 @@ const socketFiles = new Set([
 const protocolFiles = new Set([
   'apps/server/src/auth/better-auth.ts',
   'apps/server/src/mcp/protocol.ts',
-  'apps/server/src/telemetry/sentry.ts',
+  'apps/server/src/telemetry/transport.ts',
   'apps/server/src/telemetry/browser-errors.ts',
 ]);
 // The installed worker routes by address, so it reads a URL that no generated

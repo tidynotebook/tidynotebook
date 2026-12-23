@@ -15,6 +15,7 @@ import {
   escapeText,
   lockedHint,
   lockedSentence,
+  lockedWarning,
   noteBodyClasses,
   publishedDocument,
   publishedDocumentClasses,
@@ -57,7 +58,11 @@ await test('a locked link shows a password form ready for input', () => {
   assert.match(html, /<input [^>]*name="password"[^>]* autofocus/);
   assert.ok(html.includes('method="post"'));
   assert.ok(html.includes('name="password"'));
-  assert.ok(html.includes('type="password"'));
+  // A password field makes a browser offer the password of an account.
+  assert.ok(!html.includes('type="password"'));
+  assert.match(html, /<input [^>]*name="password"[^>]* autocomplete="off"/);
+  assert.ok(html.includes('Password of the shared page</label>'));
+  assert.ok(html.includes(lockedWarning));
   assert.doesNotMatch(html, /aria-invalid|published-access-error/);
   // The form names the address of the page, so an unlock returns to it.
   assert.ok(html.includes('action="/published/abc"'));
@@ -78,14 +83,12 @@ await test('a rejected password keeps focus and identifies the invalid field', (
   assert.match(html, /id="published-access-error"[^>]* role="alert"/);
 });
 
-await test('a page with no content is one short block in the middle', () => {
+await test('a link that opens nothing is one short block in the middle', () => {
   const middle =
     /<main class="[^"]*\bmin-h-dvh\b[^"]*\bmax-w-sm\b[^"]*\bjustify-center\b/;
-  for (const view of [
-    { kind: 'unavailable' },
-    { kind: 'locked' },
-  ] satisfies PublishedPageView[])
-    assert.match(documentOf(view), middle, view.kind);
+  assert.match(documentOf({ kind: 'unavailable' }), middle);
+  // The sign-in page has this block, so the password form of a note does not.
+  assert.doesNotMatch(documentOf({ kind: 'locked' }), middle);
   // A note keeps the note column, so its text reads at the note measure.
   const note = documentOf({
     kind: 'note',
@@ -257,7 +260,7 @@ await test('every class of the document is one token of the named scale', () => 
   }
 });
 
-await test('a note and a list carry the report link, and no other state does', () => {
+await test('every state of a live link carries the report link, and a closed link does not', () => {
   const reportHref = '/published/abc/report';
   const note = publishedDocument({
     view: { kind: 'note', body: '<p>x</p>', listHref: null },
@@ -274,19 +277,15 @@ await test('a note and a list carry the report link, and no other state does', (
     reportHref,
   });
   assert.ok(list.includes(`href="${reportHref}"`));
-  for (const view of [
-    { kind: 'unavailable' },
-    { kind: 'locked' },
-  ] satisfies PublishedPageView[])
-    assert.ok(
-      !publishedDocument({
-        view,
-        stylesheets: [],
-        formAction: '/published/abc',
-        reportHref,
-      }).includes(reportHref),
-      view.kind,
-    );
+  const at = (view: PublishedPageView) =>
+    publishedDocument({
+      view,
+      stylesheets: [],
+      formAction: '/published/abc',
+      reportHref,
+    });
+  assert.ok(at({ kind: 'locked' }).includes(`href="${reportHref}"`));
+  assert.ok(!at({ kind: 'unavailable' }).includes(reportHref));
 });
 
 await test('the report form offers every reason and holds no script', () => {

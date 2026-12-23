@@ -35,7 +35,6 @@ with **Read and write** also has all the tools of **Read**.
 - `delete_note`: move notes to Trash, or restore them.
 - `append_to_note`: add text at the end of a note or a section.
 - `patch_note`: make many small changes to a note at one time.
-- `publish_note`: publish a note and get its link.
 - `revoke_published_link`: stop a published link.
 
 ### With read access to to-dos
@@ -61,7 +60,8 @@ with **Read and write** also has all the tools of **Read**.
   workspace where you can only read.
 - To work with published links, you must be the owner or an admin of the
   workspace. On Tidy Notebook cloud, you also need a plan that includes
-  publishing. An agent cannot make a link with a password.
+  publishing. An agent cannot publish a note, because each link needs a password
+  and an agent cannot set one. Publish the note in the app.
 - An agent can work on up to 20 notes or to-dos at one time.
 - If a note changed after the agent read it, the app can refuse the edit. Ask the
   agent to read the note again.

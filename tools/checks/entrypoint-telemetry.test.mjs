@@ -5,7 +5,13 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -51,5 +57,17 @@ await test('serve with a DSN preloads the adapter and applies the source maps', 
   assert.equal(
     serve('https://public@o1.ingest.de.sentry.io/42'),
     'adapter with source maps',
+  );
+});
+
+await test('serve as the first process of a container starts the server under tini', () => {
+  // A test process is never the first process, so this reads the text.
+  assert.match(
+    readFileSync(join(root, 'docker/entrypoint.sh'), 'utf8'),
+    /if \[ "\$\$" -eq 1 \]; then\n\s+set -- tini -- "\$@"\n\s+fi\n\s+exec "\$@" /,
+  );
+  assert.match(
+    readFileSync(join(root, 'Dockerfile'), 'utf8'),
+    /apt-get install [^\n]*\btini\b/,
   );
 });

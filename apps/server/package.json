@@ -37,6 +37,7 @@
     "@tidynotebook/storage-server": "workspace:*",
     "@tidynotebook/ui": "workspace:*",
     "@opentelemetry/api": "1.10.0",
+    "@sentry/core": "11.28.0",
     "@sentry/node": "11.28.0",
     "better-auth": "1.7.31",
     "better-call": "1.4.6",

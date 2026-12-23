@@ -3,7 +3,6 @@ import test from 'node:test';
 import {
   maxPasswordLength,
   minPasswordLength,
-  optionalPasswordProblem,
   passwordProblem,
   passwordRule,
 } from './password-policy.ts';
@@ -35,17 +34,4 @@ await test('a password of the longest accepted length passes', () => {
 await test('one character too long is refused and names no code', () => {
   const problem = passwordProblem('a'.repeat(maxPasswordLength + 1));
   assert.equal(problem, 'This password is too long.');
-});
-
-await test('an empty optional password means no password and passes', () => {
-  assert.equal(optionalPasswordProblem(''), null);
-});
-
-await test('an optional password keeps every other rule', () => {
-  assert.equal(optionalPasswordProblem('short'), 'This password is too short.');
-  assert.equal(
-    optionalPasswordProblem('a'.repeat(maxPasswordLength + 1)),
-    'This password is too long.',
-  );
-  assert.equal(optionalPasswordProblem('correct horse battery'), null);
 });

@@ -78,8 +78,8 @@ After you sign in, you see the page **Allow account access**.
 
    - **No access:** the agent sees nothing.
    - **Read:** the agent can find and read.
-   - **Read and write:** the agent can also add, change, publish and move things
-     to Trash.
+   - **Read and write:** the agent can also add and change things, move them to
+     Trash, and stop a published link.
 
 3. **Finish**
 

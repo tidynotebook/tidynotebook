@@ -41,7 +41,7 @@
       "rule": "complexity",
       "file": "apps/server/src/config.ts",
       "match": "function `loadServerConfig`",
-      "size": 55
+      "size": 52
     },
     {
       "rule": "complexity",
@@ -53,13 +53,13 @@
       "rule": "max-lines",
       "file": "apps/server/src/config.ts",
       "match": "File",
-      "size": 1437
+      "size": 1422
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/config.ts",
       "match": "function `loadServerConfig`",
-      "size": 269
+      "size": 257
     },
     {
       "rule": "complexity",
@@ -263,7 +263,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/published.ts",
       "match": "function `createPublishedHandlers`",
-      "size": 258
+      "size": 222
     },
     {
       "rule": "max-lines-per-function",
@@ -680,7 +680,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/publishing/publish-dialog.tsx",
       "match": "function `PublishDialog`",
-      "size": 213
+      "size": 212
     },
     {
       "rule": "max-lines-per-function",
@@ -1003,13 +1003,13 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/file-actions.ts",
       "match": "function `createFileActionsSlice`",
-      "size": 381
+      "size": 373
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/files.ts",
       "match": "function `createFilesSlice`",
-      "size": 366
+      "size": 360
     },
     {
       "rule": "max-lines-per-function",
@@ -1021,19 +1021,13 @@
       "rule": "complexity",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "async function",
-      "size": 37
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-browser/src/local-store/queue.ts",
-      "match": "async function",
-      "size": 169
+      "size": 32
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "function `createQueueSlice`",
-      "size": 483
+      "size": 460
     },
     {
       "rule": "complexity",
@@ -1099,25 +1093,25 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/versions.ts",
       "match": "async function",
-      "size": 266
+      "size": 262
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/versions.ts",
       "match": "async function",
-      "size": 218
+      "size": 214
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/versions.ts",
       "match": "function",
-      "size": 232
+      "size": 228
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/versions.ts",
       "match": "function `createVersionsSlice`",
-      "size": 454
+      "size": 450
     },
     {
       "rule": "max-lines-per-function",
@@ -1279,7 +1273,7 @@
       "rule": "complexity",
       "file": "packages/ui/src/controls.tsx",
       "match": "function `TextField`",
-      "size": 29
+      "size": 28
     },
     {
       "rule": "max-lines",
@@ -1380,7 +1374,7 @@
       "rule": "complexity",
       "file": "tools/checks/check-mcp-contract.mjs",
       "match": "function `checkSchema`",
-      "size": 35
+      "size": 31
     },
     {
       "rule": "complexity",

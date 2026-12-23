@@ -28,7 +28,10 @@ import {
 import { problemSentence } from '../../lib/problem-text.ts';
 import { readerPathPrefix } from '../../lib/reader-path.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
-import { minPasswordLength } from '../../lib/password-policy.ts';
+import {
+  minPasswordLength,
+  passwordProblem,
+} from '../../lib/password-policy.ts';
 import { relativeTime } from '../../lib/relative-time.ts';
 
 /**
@@ -128,17 +131,20 @@ export function folderScopeSentences(noteCount: number): readonly string[] {
 
 /** What a note link publishes. */
 export const noteScopeSentence =
-  'This link opens one note. A person who has the link reads it without an account.';
+  'This link opens one note. A person who has the link and the password reads it without an account.';
 
 /**
  * The rule of the password field, stated before anything is sent.
  *
  * The length is the one policy of `../../lib/password-policy.ts`, which the
- * setup screen reads as well, so the two fields cannot state two rules. This
- * field adds the one fact that the setup field does not have: an empty value
- * is an answer here, and it makes a link that opens without a password.
+ * setup screen reads as well, so the two fields cannot state two rules.
  */
-export const linkPasswordRule = `Optional. At least ${String(minPasswordLength)} characters.`;
+export const linkPasswordRule = `Use at least ${String(minPasswordLength)} characters. Send the password in a different message from the link.`;
+
+/** Why the password of a new link is refused, or `null` when it is accepted. */
+export function linkPasswordProblem(password: string): string | null {
+  return password === '' ? 'Enter a password.' : passwordProblem(password);
+}
 
 /** One link of the owner list, in the shape that the screen reads. */
 export type OwnedLink = {
@@ -205,14 +211,17 @@ export function openableLinkScope(
  * screen shows the first two and keeps the rest for the tooltip of the row.
  *
  * A link that an administrator took down says so first, because it opens
- * nothing now and its owner cannot make it live again.
+ * nothing now and its owner cannot make it live again. A link with no password
+ * is closed too, and says so in the same place.
  */
 export function linkFacts(
   link: OwnedLink,
   noteCount: number,
   now: number,
 ): readonly string[] {
-  const parts: string[] = link.takenDown ? [takenDownFact] : [];
+  const parts: string[] = [];
+  if (link.takenDown) parts.push(takenDownFact);
+  else if (!link.passwordProtected) parts.push(noPasswordFact);
   parts.push(
     link.scope.kind === 'folder'
       ? `Folder with ${noteCountPhrase(noteCount)}`
@@ -227,6 +236,13 @@ export function linkFacts(
 
 /** The fact of a link that an administrator took down. */
 export const takenDownFact = 'Taken down by an administrator';
+
+/** The fact of a link that is closed because it has no password. */
+export const noPasswordFact = 'Closed: no password';
+
+/** What an owner does about the links that have no password. */
+export const noPasswordHint =
+  'A link without a password is closed. To share the note or folder again, publish it with a password.';
 
 /** How many facts of a link one row shows before the rest go to its tooltip. */
 export const shownLinkFacts = 2;

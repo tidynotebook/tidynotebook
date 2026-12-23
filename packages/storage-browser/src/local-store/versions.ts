@@ -58,10 +58,12 @@ import {
   anchorOfDraft,
   byteLength,
   draftRow,
-  expectedHeadOfParent,
+  expectedHeadOfNextSave,
   nextCheckpointSequence,
   nextQueueSequence,
   parentOfNextSave,
+  pathOfFile,
+  pathOfWork,
   type LocalStoreContext,
 } from './shared.ts';
 
@@ -73,6 +75,12 @@ export type VersionsSlice = Pick<
   | 'readNoteDocument'
   | 'mergeNoteWork'
   | 'appendNoteWork'
+>;
+
+/** The state that a new version is compared with. */
+type PreviousVersion = Pick<
+  CheckpointRow,
+  'revisionId' | 'digest' | 'path' | 'deleted'
 >;
 
 /** How often a checkpoint reads a document that moved under it again. */
@@ -303,12 +311,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             },
             file,
           );
-          let previous: {
-            revisionId: string;
-            digest: string;
-            path: string;
-            deleted: boolean;
-          } | null = null;
+          let previous: PreviousVersion | null = null;
           if (lastCheckpointId !== null) {
             const stored: unknown = await tables.checkpoints.get([
               serverOrigin,
@@ -331,14 +334,15 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             previous = {
               revisionId: file.acceptedHeadRevisionId,
               digest: file.acceptedHeadDigest,
-              path: file.path,
+              path: await pathOfFile(ctx, file),
               deleted: file.deleted,
             };
 
+          const path = await pathOfWork(ctx, file, draft.path, anchor);
           if (
             !shouldCheckpoint(
               previous,
-              { digest, path: draft.path, deleted: draft.deleted },
+              { digest, path, deleted: draft.deleted },
               message,
             ) &&
             // Undo and redo in an open editor can give the text of the
@@ -424,7 +428,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             fileId,
             workingCopyId: draft.workingCopyId,
             parents,
-            path: draft.path,
+            path,
             deleted: draft.deleted,
             digest,
             message,
@@ -443,7 +447,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             workspaceId,
             fileId,
             kind: file?.kind ?? 'note',
-            path: draft.path,
+            path,
             deleted: draft.deleted,
             acceptedHeadRevisionId: file?.acceptedHeadRevisionId ?? null,
             acceptedHeadDigest: file?.acceptedHeadDigest ?? null,
@@ -463,7 +467,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             // a precondition taken from it would tell the server that this
             // save had seen that version.
             expectedHeads: {
-              [fileId]: await expectedHeadOfParent(
+              [fileId]: await expectedHeadOfNextSave(
                 ctx,
                 accountId,
                 workspaceId,
@@ -475,7 +479,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
                 id: revisionId,
                 fileId,
                 parents,
-                path: draft.path,
+                path,
                 deleted: draft.deleted,
                 content: { kind: 'markdown', document: folded.save },
                 clientTime,
@@ -503,7 +507,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           await tables.drafts.put({
             ...draftRow(
               ctx,
-              versionedDraft(draft, revisionText, folded.row),
+              versionedDraft({ ...draft, path }, revisionText, folded.row),
               lastCheckpointId,
             ),
             lastCheckpointId: revisionId,

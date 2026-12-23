@@ -7,6 +7,7 @@
  * invalidation `publish`. The helpers here read or shape rows that more than
  * one area needs, so no area repeats a partition query or a row mapping.
  */
+import { Dexie } from 'dexie';
 import {
   LocalStorageError,
   type Draft,
@@ -16,6 +17,7 @@ import {
 } from '@tidynotebook/sync';
 import {
   partitionRange,
+  type CheckpointRow,
   type DraftRow,
   type FileRow,
   type LocalDatabase,
@@ -211,6 +213,7 @@ export const draftHoldsWork = async (
     }
   }
   if (draft.lastCheckpointId === null) return true;
+  const path = await pathOfDraft(ctx, file, draft);
   const storedCheckpoint: unknown = await tables.checkpoints.get([
     draft.serverOrigin,
     draft.accountId,
@@ -221,7 +224,7 @@ export const draftHoldsWork = async (
     const checkpoint = validateCheckpoint(storedCheckpoint);
     return (
       (await readText(checkpoint.digest)) !== draft.text ||
-      checkpoint.path !== draft.path ||
+      checkpoint.path !== path ||
       checkpoint.deleted !== draft.deleted
     );
   }
@@ -231,7 +234,7 @@ export const draftHoldsWork = async (
   )
     return (
       (await readText(file.acceptedHeadDigest)) !== draft.text ||
-      file.path !== draft.path ||
+      (await pathOfFile(ctx, file)) !== path ||
       file.deleted !== draft.deleted
     );
   return true;
@@ -283,6 +286,49 @@ export const expectedHeadOfParent = async (
     current = checkpoint.parents[0] ?? null;
   }
   return null;
+};
+
+/**
+ * The accepted revision that a new save on `parentId` names.
+ *
+ * A parent that still waits in the queue is sent first, so the new save names
+ * the same head. That head can be older than the last accepted version of this
+ * chain: `acknowledge` keeps it for a save that states an older name.
+ *
+ * The caller runs inside a transaction that covers the checkpoints and the
+ * queue.
+ */
+export const expectedHeadOfNextSave = async (
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  parentId: string | null,
+): Promise<string | null> => {
+  const { serverOrigin, tables } = ctx;
+  const stored: unknown =
+    parentId === null
+      ? undefined
+      : await tables.checkpoints.get([
+          serverOrigin,
+          accountId,
+          workspaceId,
+          parentId,
+        ]);
+  if (stored !== undefined) {
+    const parent = validateCheckpoint(stored);
+    const queued: unknown = await tables.queue.get([
+      serverOrigin,
+      accountId,
+      workspaceId,
+      parent.mutationId,
+    ]);
+    const head =
+      queued === undefined
+        ? undefined
+        : validateQueueRow(queued).input.expectedHeads[parent.fileId];
+    if (head !== undefined) return head;
+  }
+  return expectedHeadOfParent(ctx, accountId, workspaceId, parentId);
 };
 
 /**
@@ -573,6 +619,104 @@ export const nextCheckpointSequence = async (
   return last === undefined ? 1 : validateCheckpoint(last).sequence + 1;
 };
 
+/**
+ * The version of this device that a file follows, or `null` when the file
+ * follows the server.
+ *
+ * A change of the server moves the accepted head alone while a draft waits.
+ * The local head can then name an earlier head of the server, which is no
+ * version of this device.
+ */
+export const localVersion = (
+  ctx: LocalStoreContext,
+  file: FileRow,
+): Promise<CheckpointRow | null> => {
+  const { accountId, workspaceId, localHeadRevisionId } = file;
+  if (
+    localHeadRevisionId === null ||
+    localHeadRevisionId === file.acceptedHeadRevisionId
+  )
+    return Dexie.Promise.resolve(null);
+  return ctx.tables.checkpoints
+    .get([ctx.serverOrigin, accountId, workspaceId, localHeadRevisionId])
+    .then((stored: unknown) =>
+      stored === undefined ? null : validateCheckpoint(stored),
+    );
+};
+
+/** The revision that the next version of a draft builds on. */
+export const draftBase = (draft: DraftRow): string | null =>
+  draft.lastCheckpointId ?? draft.baseRevisionId;
+
+/**
+ * The path that the server holds for the version that the local head names, or
+ * `null` when the server holds no version of this device there.
+ *
+ * The row of an accepted version keeps this path, because the feed can move
+ * the accepted head while work on that version still waits.
+ */
+export const placedPath = (
+  ctx: LocalStoreContext,
+  file: FileRow | null,
+): Promise<string | null> => {
+  if (file === null) return Dexie.Promise.resolve(null);
+  if (file.localHeadRevisionId === file.acceptedHeadRevisionId)
+    return Dexie.Promise.resolve(file.acceptedPath);
+  return localVersion(ctx, file).then((local) =>
+    local?.accepted === true ? local.path : null,
+  );
+};
+
+/**
+ * The path of work that builds on `base`.
+ *
+ * The server can place an accepted version of this device at the name that
+ * another device gave the note (`placed`, from `placedPath`). Until the feed
+ * brings that version, the file row and its drafts name the path before it,
+ * and the server reads that path as a new rename when it comes with the next
+ * version. So work on that version that only carried the older path takes the
+ * one that the server holds.
+ */
+export const pathOnBase = (
+  file: FileRow | null,
+  path: string,
+  base: string | null,
+  placed: string | null,
+): string =>
+  file !== null && path === file.path && base === file.localHeadRevisionId
+    ? (placed ?? path)
+    : path;
+
+/** The path of work that builds on `base`, with the path that the server holds. */
+export const pathOfWork = (
+  ctx: LocalStoreContext,
+  file: FileRow | null,
+  path: string,
+  base: string | null,
+): Promise<string> =>
+  placedPath(ctx, file).then((placed) => pathOnBase(file, path, base, placed));
+
+/** The path of the work of one draft, on the version that it builds on. */
+export const pathOfDraft = (
+  ctx: LocalStoreContext,
+  file: FileRow | null,
+  draft: DraftRow,
+): Promise<string> => pathOfWork(ctx, file, draft.path, draftBase(draft));
+
+/** The path of a file row: of its local version, or else of the server. */
+export const pathOfFile = (
+  ctx: LocalStoreContext,
+  file: FileRow,
+): Promise<string> => {
+  const accepted = file.acceptedPath;
+  if (accepted === null || accepted === file.path)
+    return Dexie.Promise.resolve(file.path);
+  return localVersion(ctx, file).then((local) => {
+    if (local === null) return accepted;
+    return local.accepted ? local.path : file.path;
+  });
+};
+
 /** The stored Markdown body of one digest, or `null` when it is absent. */
 export const bodyOfDigest = (
   ctx: LocalStoreContext,
@@ -693,8 +837,10 @@ export const matchesPartition = (
  * because the accepted head that the server kept is not a tombstone. Each
  * checkpoint and each unsent save that named a removed checkpoint moves to
  * its first kept ancestor, and so does each draft when `drafts` is `follow`
- * (`moveOffRemoved`). The placement of release 0.4 passes `stay`, because it
- * reads each of its drafts at the checkpoint that the draft names and places
+ * (`moveOffRemoved`). With `drop name`, a draft also leaves the path of a
+ * removed checkpoint for the accepted path, so a discarded name does not come
+ * back with the next save. The placement of release 0.4 passes `stay`, because
+ * it reads each of its drafts at the checkpoint that the draft names and places
  * the draft itself right after. The caller removes the mutation itself, from
  * the queue or from the moved saves, in the same transaction, which covers the
  * checkpoints, the queue, the accepted files and the drafts. The answer names
@@ -709,7 +855,7 @@ export const forgetMutationWork = async (
     readonly fileId: string;
     readonly deleted: boolean;
   }[],
-  drafts: 'follow' | 'stay',
+  drafts: 'follow' | 'drop name' | 'stay',
 ): Promise<LocalChange[]> => {
   const { serverOrigin, tables, nowIso } = ctx;
   const changes: LocalChange[] = [];
@@ -719,6 +865,7 @@ export const forgetMutationWork = async (
     .toArray();
   /** Each removed revision of each file, with its parent. */
   const removed = new Map<string, Map<string, string | null>>();
+  const removedPaths = new Set<string>();
   for (const row of rows) {
     const checkpoint = validateCheckpoint(row);
     await tables.checkpoints.delete([
@@ -730,6 +877,7 @@ export const forgetMutationWork = async (
     const ofFile =
       removed.get(checkpoint.fileId) ?? new Map<string, string | null>();
     ofFile.set(checkpoint.revisionId, checkpoint.parents[0] ?? null);
+    removedPaths.add(checkpoint.path);
     removed.set(checkpoint.fileId, ofFile);
   }
   for (const [fileId, removedOfFile] of removed)
@@ -739,7 +887,7 @@ export const forgetMutationWork = async (
       workspaceId,
       fileId,
       removedOfFile,
-      drafts,
+      drafts === 'stay' ? 'stay' : 'follow',
     );
   // The tip of the discarded mutation decides what it had set on the
   // file row: a tombstone tip set the deletion flag, and every tip
@@ -765,11 +913,21 @@ export const forgetMutationWork = async (
       await tables.acceptedFiles.put({
         ...file,
         deleted: wasDeletion ? false : file.deleted,
+        path: headRemoved ? (file.acceptedPath ?? file.path) : file.path,
         localHeadRevisionId: headRemoved
           ? file.acceptedHeadRevisionId
           : file.localHeadRevisionId,
         updatedAt: nowIso(),
       });
+      if (drafts === 'drop name' && headRemoved && file.acceptedPath !== null)
+        for (const draft of await draftsOfFile(
+          ctx,
+          accountId,
+          workspaceId,
+          fileId,
+        ))
+          if (removedPaths.has(draft.path))
+            await tables.drafts.put({ ...draft, path: file.acceptedPath });
     }
     // A refused deletion keeps the note live, because it was changed
     // on another device. The tombstone draft that recorded the
