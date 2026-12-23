@@ -630,7 +630,7 @@ const updateTask = taskWriteTool(
   {
     name: 'update_task',
     description:
-      'Edit a task in workspaceId with taskId and a command. Use command.kind edit and command.fields for field changes. Omit seenRevision to edit the current task, or give it to detect field conflicts. Set source or its url or key to null to clear it. Use setReminder with reminder and optional id to add or replace it, or removeReminder with id. For a relative reminder, give the minutes before the deadline as a positive number. Priority 1 is the highest and 4 is the lowest. Use a requestId UUID to retry a lost response. Reports fields that changed since seenRevision. Reminders can send changed task details to configured Slack or Discord channels.',
+      'Edit a task in workspaceId with taskId and a command. Use command.kind edit and command.fields for field changes. Omit seenRevision to edit the current task, or give it to detect field conflicts. Set source or its url or key to null to clear it. Use setReminder with reminder and optional id to add or replace it, or removeReminder with id. For a relative reminder, give the minutes before the deadline as a positive number. Priority 1 is the highest and 4 is the lowest. Use a requestId UUID to retry a lost response. Reports fields that changed since seenRevision, but removeReminder finds the reminder by id and does not compare seenRevision. Reminders can send changed task details to configured Slack or Discord channels.',
     inputSchema: objectSchema(
       {
         ...target,
@@ -714,7 +714,7 @@ const completeTask = taskWriteTool(
   {
     name: 'complete_task',
     description:
-      'Complete a task occurrence. Give workspaceId, taskId, seenRevision and occurrenceId. To reopen the last completion, give the current seenRevision and completionId and set action to reopen. This can change reminders for configured Slack or Discord channels. Reports a stale revision or occurrence.',
+      'Complete a task occurrence. Give workspaceId, taskId, seenRevision and occurrenceId. To reopen the last completion, give seenRevision and completionId and set action to reopen. The occurrenceId or completionId selects what changes. An older seenRevision is accepted, and later edits of the task stay. The outcome unchanged means that this call completed nothing, because the occurrence is already completed or is not the current one. This can change reminders for configured Slack or Discord channels. Reports a completion that is not the last one.',
     inputSchema: {
       type: 'object',
       oneOf: [
