@@ -176,6 +176,10 @@ export type Queries = {
     values: readonly [string | null, string | null, Uint8Array | null, Uint8Array | null];
     row: {  };
   };
+  "insert into note_links\n         (workspace_id, source_file_id, source_revision_id, source_path, target_path)\n       select $1, link.file_id, link.revision_id, link.source_path, link.target_path\n       from unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[])\n         as link(file_id, revision_id, source_path, target_path)": {
+    values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
+    row: {  };
+  };
   "insert into notification_channels\n        (account_id,id,kind,name,public_config,sealed_config,enabled,show_task_name,disabled_reason)\n        values ($1,$2,$3,$4,$5,$6,$7,$8,$9)": {
     values: readonly [string | null, string | null, string | null, string | null, unknown, string | null, boolean | null, boolean | null, string | null];
     row: {  };
