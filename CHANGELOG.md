@@ -28,7 +28,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The MCP tool `complete_task` now says how it works: it finds the task by its occurrence or its completion, accepts an older revision, and answers `unchanged` when it completed nothing. Before, its description said that it reports a stale revision, which it never did. The API guide has the same correction. ([PR 1170](https://github.com/tidynotebook/tidynotebook/pull/1170))
 - A large change of a note by an AI app, a restore, an import or a move now has a limited cost. A full change of a typical note of 1 MB takes about 2 seconds. The saved text is always exact. When almost all of a very large note changes, an edit made at the same time on another device can move to the edge of the changed part. ([PR 1171](https://github.com/tidynotebook/tidynotebook/pull/1171))
 - An AI app that you connected, such as Claude or ChatGPT, now stays connected until you remove it, or until nobody uses it for one year. Before, a lost answer, two copies of one app, a month without use or many people behind one address could end the connection. An app that is connected now can need one more sign-in. See [Connect an AI agent](docs/guide/mcp.md#disconnect-an-agent). ([PR 1168](https://github.com/tidynotebook/tidynotebook/pull/1168))
-- A large import no longer holds all other requests while the server reads a batch of large notes. ([PR NNNN](https://github.com/tidynotebook/tidynotebook/pull/NNNN))
+- During a large import, the server now answers other requests sooner. ([PR NNNN](https://github.com/tidynotebook/tidynotebook/pull/NNNN))
 
 ### Operator changes
 
