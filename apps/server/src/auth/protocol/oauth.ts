@@ -4,7 +4,6 @@ import {
   oauthClientRoom,
 } from '@tidynotebook/storage-server';
 import type { ServerConfig } from '../../config.ts';
-import { attemptAddress } from '../../plugins/attempt-store.ts';
 import type { ProtocolResult } from '../../plugins/register.ts';
 import {
   oauthCookieWritePaths,
@@ -18,6 +17,7 @@ import {
   oauthRequestFailure,
 } from './oauth-answers.ts';
 import { answerConsent, consentDecision } from './oauth-consent.ts';
+import { addressAttempt, addressRefusal } from './oauth-limits.ts';
 import {
   oauthAuthorizationRequest,
   oauthRequestRefusal,
@@ -32,12 +32,10 @@ async function registrationLimit(
   { pool, options }: OAuthAccess,
   request: FastifyRequest,
 ): Promise<ProtocolResult | null> {
-  const attempt = await options.oauth?.attempts.count(
-    `oauth-client:${attemptAddress(request.ip)}`,
-    config.rateLimit.windowSeconds * 1000,
-    Date.now(),
-  );
-  if (attempt === undefined || attempt.current > config.rateLimit.max)
+  if (
+    (await addressAttempt(config, options, 'oauth-client', request.ip)) !==
+    'allowed'
+  )
     return oauthFailure('temporarily_unavailable', 429);
   return (await oauthClientRoom(pool))
     ? null
@@ -103,7 +101,14 @@ export async function handleOAuth(
       if (decision === null) response = await auth.handler(webRequest);
       else if (oauth === undefined)
         return oauthFailure('temporarily_unavailable', 503);
-      else response = await answerConsent(config, oauth, decision, webRequest);
+      else
+        response =
+          (await addressRefusal(
+            config,
+            oauth.options,
+            'oauth-consent',
+            request.ip,
+          )) ?? (await answerConsent(config, oauth, decision, webRequest));
     }
   } catch (error) {
     return oauthRequestFailure(request, path, error);
