@@ -734,6 +734,67 @@ export const pathOfFile = (
   });
 };
 
+/** The path that an open editor takes from the store. */
+export const savedPath = (
+  ctx: LocalStoreContext,
+  file: FileRow | null,
+  leading: DraftRow | null,
+): Promise<string | null> => {
+  if (leading !== null) return pathOfDraft(ctx, file, leading);
+  return file === null ? Dexie.Promise.resolve(null) : pathOfFile(ctx, file);
+};
+
+/** Where the name of a path starts, after its folder. */
+const nameStart = (path: string): number => path.lastIndexOf('/') + 1;
+
+/**
+ * The path that a write of `draft` states.
+ *
+ * The person can move a note while its editor still has the path before the
+ * move, so an automatic save must not undo the move. An editor changes only
+ * the name and never the folder. The folder comes from the store, and so does
+ * a name that the editor did not change.
+ *
+ * Work that builds on `base`, an older head of the server, keeps the path that
+ * its editor knew. The server reads a newer path on an older head as a rename
+ * of this device, which would undo the next rename of another device.
+ *
+ * The caller runs inside a transaction that covers the drafts and the
+ * checkpoints.
+ */
+export const statedPath = async (
+  ctx: LocalStoreContext,
+  file: FileRow | null,
+  draft: Draft,
+  base: string | null,
+): Promise<string> => {
+  const { accountId, workspaceId, fileId, path, knownPath } = draft;
+  if (knownPath === undefined) return path;
+  const [newest] = await draftsOfFile(ctx, accountId, workspaceId, fileId);
+  const leading =
+    newest !== undefined && draftLeads(file, newest) ? newest : null;
+  const saved = await savedPath(ctx, file, leading);
+  if (saved === null) return path;
+  const name = path.slice(nameStart(path));
+  const onOlderHead =
+    file !== null &&
+    saved === file.acceptedPath &&
+    base !== file.acceptedHeadRevisionId;
+  if (onOlderHead && path === knownPath) return path;
+  return name === knownPath.slice(nameStart(knownPath))
+    ? saved
+    : saved.slice(0, nameStart(saved)) + name;
+};
+
+/** The path of a version of `draft` that builds on `base`. */
+export const pathOfSave = async (
+  ctx: LocalStoreContext,
+  file: FileRow | null,
+  draft: Draft,
+  base: string | null,
+): Promise<string> =>
+  pathOfWork(ctx, file, await statedPath(ctx, file, draft, base), base);
+
 /** The stored Markdown body of one digest, or `null` when it is absent. */
 export const bodyOfDigest = (
   ctx: LocalStoreContext,

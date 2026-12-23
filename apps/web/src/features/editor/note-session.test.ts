@@ -121,6 +121,7 @@ function openNote({
 } = {}) {
   const log: string[] = [];
   const versions: Draft[] = [];
+  const drafts: Draft[] = [];
   const clock = createClock();
   const held: {
     snapshot: FileSaveSnapshot;
@@ -176,6 +177,7 @@ function openNote({
     saveDraft: async (draft) => {
       log.push(`draft ${draft.text}`);
       held.draft = draft;
+      drafts.push(draft);
       held.snapshot = { ...held.snapshot, path: draft.path };
     },
     checkpoint: async (draft) => {
@@ -265,6 +267,7 @@ function openNote({
     latest,
     log,
     versions,
+    drafts,
     held,
     page,
     clock,
@@ -809,7 +812,7 @@ await test('a change during a version gets one more version', async () => {
 });
 
 await test('the note keeps its path until the person keeps a free name', async () => {
-  const { session, held, tell, clock, versions } = openNote();
+  const { session, held, tell, clock, versions, drafts } = openNote();
   const { name } = session;
   session.reads.mount();
   name.type('Taken');
@@ -831,7 +834,51 @@ await test('the note keeps its path until the person keeps a free name', async (
   assert.equal(name.path.current, 'Moved/Next.md');
   await clock.pass(2620);
   assert.equal(versions[0]?.path, 'Moved/Next.md');
+  assert.equal(drafts[0]?.path, 'Moved/Next.md');
+  assert.equal(drafts[0].knownPath, 'Moved/Plan.md');
 });
+
+for (const kind of ['draft', 'version'] as const)
+  await test(`a ${kind} takes a name back while the draft before it writes`, async () => {
+    const writes: Draft[] = [];
+    const ends: Array<() => void> = [];
+    // The store runs the writes in the order that they start.
+    const write = (draft: Draft): Promise<void> => {
+      writes.push(draft);
+      return new Promise((done) => ends.push(done));
+    };
+    const { session, type, clock } = openNote({
+      store: {
+        saveDraft: write,
+        checkpoint: (draft) => write(draft).then(() => null),
+      },
+    });
+    const { name } = session;
+    name.type('Next');
+    assert.equal(session.commitName(), true);
+    await clock.pass(120);
+    name.type('Plan');
+    assert.equal(session.commitName(), true);
+    type('Text a');
+    if (kind === 'version') session.versions.flush();
+    else await clock.pass(120);
+    await settle();
+    assert.deepEqual(
+      writes.map(({ path, knownPath }) => [path, knownPath]),
+      [
+        ['Work/Next.md', 'Work/Plan.md'],
+        ['Work/Plan.md', 'Work/Next.md'],
+      ],
+    );
+    for (const end of ends) {
+      end();
+      await settle();
+    }
+    assert.deepEqual(name.path, {
+      current: 'Work/Plan.md',
+      known: 'Work/Plan.md',
+    });
+  });
 
 await test('a note in Trash gets no version, and a refused move lifts that', async () => {
   let refuse = false;

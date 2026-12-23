@@ -63,7 +63,7 @@ import {
   nextQueueSequence,
   parentOfNextSave,
   pathOfFile,
-  pathOfWork,
+  pathOfSave,
   type LocalStoreContext,
 } from './shared.ts';
 
@@ -338,7 +338,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
               deleted: file.deleted,
             };
 
-          const path = await pathOfWork(ctx, file, draft.path, anchor);
+          const path = await pathOfSave(ctx, file, draft, anchor);
           if (
             !shouldCheckpoint(
               previous,
@@ -367,7 +367,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
               revisionText === draft.text
             )
               return null;
-            return keepDraft(ctx, draft, source, {
+            return keepDraft(ctx, { ...draft, path }, source, {
               text: revisionText,
               revisionId: previous?.revisionId ?? lastCheckpointId,
             });

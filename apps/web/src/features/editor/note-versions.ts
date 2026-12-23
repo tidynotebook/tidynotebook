@@ -123,7 +123,7 @@ export function createNoteVersions<Token>({
 
   const drafted = (draft: Draft): void => {
     facts.written(draft.sequence);
-    name.stored(draft.path);
+    name.stored(draft);
     facts.show();
   };
 
