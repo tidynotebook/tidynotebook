@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Writable } from 'type-fest';
+import { mergeDocumentUpdates, openBoundNote } from '@tidynotebook/editor';
 import {
   LocalStorageError,
   type Draft,
   type FileSaveSnapshot,
   type LocalChange,
   type NoteDocument,
+  type QueueEntry,
 } from '@tidynotebook/sync';
 import { closedNotesEnd } from './closing-notes.ts';
 import type { SessionDocument } from './note-document.ts';
@@ -33,6 +35,39 @@ const change: LocalChange = {
 };
 
 interface Bound extends SessionDocument, ScreenBoundNote<Bound> {}
+
+const entryOf = (mutationId: string): QueueEntry => ({
+  accountId: 'me',
+  input: {
+    workspaceId: 'area',
+    mutationId,
+    deviceId: 'device',
+    expectedHeads: {},
+    revisions: [],
+  },
+  state: 'pending',
+  digest: null,
+  errorCode: null,
+});
+
+/** The work of a note that starts with this text. */
+function workOf(text: string): Uint8Array {
+  const note = openBoundNote(null, text);
+  note.release();
+  return note.work();
+}
+
+const draftOf = (text: string, sequence: number): Draft => ({
+  accountId: 'me',
+  workspaceId: 'area',
+  workingCopyId: 'copy',
+  fileId: 'note',
+  baseRevisionId: 'head',
+  text,
+  path: 'Work/Plan.md',
+  deleted: false,
+  sequence,
+});
 
 /** Lets every settled promise run its handlers. */
 const settle = () => new Promise<void>((done) => setImmediate(done));
@@ -91,7 +126,15 @@ function openNote({
     snapshot: FileSaveSnapshot;
     document: NoteDocument | null;
     unversioned: boolean;
-  } = { snapshot, document: null, unversioned: true };
+    draft: Draft | null;
+    listeners: number;
+  } = {
+    snapshot,
+    document: null,
+    unversioned: true,
+    draft: null,
+    listeners: 0,
+  };
   const page = { reloadBlocked: false, replaced: 0, state: '' };
   let typedWork = 0;
   let released = false;
@@ -132,6 +175,7 @@ function openNote({
     }),
     saveDraft: async (draft) => {
       log.push(`draft ${draft.text}`);
+      held.draft = draft;
       held.snapshot = { ...held.snapshot, path: draft.path };
     },
     checkpoint: async (draft) => {
@@ -158,12 +202,16 @@ function openNote({
     readNoteDocument: async () => held.document,
     subscribe: (listener) => {
       heard = listener;
-      return () => {};
+      held.listeners += 1;
+      return () => {
+        held.listeners -= 1;
+      };
     },
     trashFiles: async () => [],
     dropDraft: async (_account, _area, copy) => void log.push(`drop ${copy}`),
-    forgetPurgedFiles: async (_account, _area, files) =>
-      void log.push(`forget ${files.join()}`),
+    discardQueueEntry: async (_account, mutation) =>
+      void log.push(`discard ${mutation}`),
+    readDraft: async () => held.draft,
     ...storeChange,
   };
   const latest: Writable<NoteSessionInput> = {
@@ -223,11 +271,8 @@ function openNote({
     page,
     clock,
     leave,
-    tell: async (
-      kind: LocalChange['kind'],
-      more: Pick<LocalChange, 'accessReset'> = {},
-    ) => {
-      heard({ ...change, ...more, kind });
+    tell: async (kind: LocalChange['kind']) => {
+      heard({ ...change, kind });
       await settle();
     },
     type: (text: string) => {
@@ -404,22 +449,142 @@ await test('a key during a repair gets a draft with the end of the version', asy
   assert.equal(log.at(-1), 'draft Text ab');
 });
 
-await test('a closed editor undoes its write when the note leaves', async () => {
-  for (const [kind, more, undo] of [
-    ['reset', {}, 'forget note'],
-    ['purge', {}, 'forget note'],
-    ['reset', { accessReset: 'viewer' }, 'drop copy'],
-  ] as const) {
-    const { type, leave, log, merged, tell } = await openRepair();
+await test('a closed editor writes nothing after the note left', async () => {
+  for (const kind of ['reset', 'purge'] as const) {
+    const { type, leave, log, held, merged, tell } = await openRepair();
     type('Text ab');
     leave();
     log.length = 0;
-    await tell(kind, more);
-    assert.deepEqual(log, []);
+    await tell(kind);
     merged.resolve();
     await settle();
-    assert.deepEqual(log, [undo]);
+    assert.deepEqual(log, []);
+    assert.equal(held.listeners, 0);
   }
+});
+
+/** An editor that closed while the store takes its version. */
+async function closeDuringVersion() {
+  const taken = Promise.withResolvers<QueueEntry | null>();
+  const note = openNote({ store: { checkpoint: () => taken.promise } });
+  note.type('Text a');
+  note.leave();
+  await settle();
+  note.log.length = 0;
+  return { ...note, taken };
+}
+
+await test('a version that ends after the note left is removed again', async () => {
+  const { log, held, tell, taken } = await closeDuringVersion();
+  await tell('reset');
+  held.draft = draftOf('Text a', 1);
+  taken.resolve(entryOf('late'));
+  await settle();
+  assert.deepEqual(log, ['discard late', 'drop copy']);
+});
+
+await test('the draft of another editor stays after the note left', async () => {
+  const { log, held, tell, taken } = await closeDuringVersion();
+  await tell('reset');
+  held.draft = draftOf('Text of another editor', 1);
+  taken.resolve(null);
+  await settle();
+  assert.deepEqual(log, []);
+});
+
+await test('a draft that ends after the note left is removed again', async () => {
+  const saved = Promise.withResolvers<void>();
+  const { type, log, held, session, tell } = openNote({
+    store: { saveDraft: () => saved.promise },
+  });
+  session.reads.mount();
+  type('Text a');
+  const written = session.versions.saveDraft();
+  await settle();
+  await tell('purge');
+  held.draft = draftOf('Text a', 1);
+  saved.resolve();
+  await written;
+  assert.deepEqual(log, ['append', 'drop copy']);
+});
+
+await test('a slow store keeps a draft that states its document', async () => {
+  const { held, latest } = await closeDuringVersion();
+  let waits = 0;
+  const limit = async () => {
+    waits += 1;
+  };
+  await closedNotesEnd(latest.store, latest, limit);
+  assert.equal(held.draft?.text, 'Text a');
+  assert.deepEqual(held.draft?.documentVector, new Uint8Array([3]));
+  // An editor that gave up holds no later open.
+  await closedNotesEnd(latest.store, latest, limit);
+  assert.equal(waits, 1);
+});
+
+await test('the next open waits for a draft that a closed editor writes', async () => {
+  const saved = Promise.withResolvers<void>();
+  const { type, leave, log, latest, session } = openNote({
+    store: { saveDraft: () => saved.promise },
+  });
+  type('Text a');
+  void session.versions.saveDraft();
+  await settle();
+  leave();
+  const opened = closedNotesEnd(
+    latest.store,
+    latest,
+    () => Promise.withResolvers<void>().promise,
+  ).then(() => log.push('open'));
+  await settle();
+  assert.deepEqual(log.slice(-2), ['release', 'version Text a']);
+  saved.resolve();
+  await opened;
+  assert.equal(log.at(-1), 'open');
+});
+
+await test('a session that opens again is no closed editor', async () => {
+  const { latest, session, held } = await closeDuringVersion();
+  session.open();
+  await closedNotesEnd(latest.store, latest, async () => {});
+  assert.equal(session.work.frozen(), false);
+  assert.equal(held.listeners, 0);
+});
+
+await test('the work of two closes goes to the store as one', async () => {
+  const [first, second] = [workOf('one'), workOf('two')];
+  const appended: Uint8Array[] = [];
+  let takes: Uint8Array[] = [];
+  const merged = Promise.withResolvers<void>();
+  const { type, leave, session } = openNote({
+    bound: { takeLocalWork: () => takes.shift() ?? null },
+    store: {
+      appendNoteWork: async (_account, _area, _file, _epoch, bytes) => {
+        appended.push(bytes);
+        if (appended.length === 1) throw new LocalStorageError('quota', 'full');
+      },
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes) => {
+        await merged.promise;
+        return { bytes, epoch };
+      },
+    },
+  });
+  takes = [new Uint8Array([1])];
+  type('Text a');
+  await session.work.flush();
+  void session.versions.checkpoint();
+  await settle();
+  let close = leave;
+  for (const work of [first, second]) {
+    takes = [work];
+    type('Text more');
+    close();
+    close = session.open();
+  }
+  merged.resolve();
+  await settle();
+  await session.work.flush();
+  assert.deepEqual(appended.at(-1), mergeDocumentUpdates([first, second]));
 });
 
 await test('a session that opens again during a repair keeps the last keys', async () => {

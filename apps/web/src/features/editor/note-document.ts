@@ -14,6 +14,7 @@ import {
   LocalStorageError,
   saveCheckpointMessage,
   type Draft,
+  type QueueEntry,
 } from '@tidynotebook/sync';
 import { endClosedNote } from './closing-notes.ts';
 import { createNoteWork, type NoteWork } from './note-work.ts';
@@ -73,6 +74,32 @@ function joined(
   return mergeDocumentUpdates([first, second]);
 }
 
+/** The draft with the vector of the document that holds it, if one does. */
+const stating = (draft: Draft, vector: Uint8Array | undefined): Draft =>
+  vector === undefined ? draft : { ...draft, documentVector: vector };
+
+/**
+ * Removes what one write of this editor put in the store after the note left.
+ * A draft that another editor wrote in the meantime stays, and so does the
+ * document, because work of another writer can be in it.
+ */
+async function removeLateRows(
+  store: NoteSource['store'],
+  draft: Draft,
+  entry: QueueEntry | null,
+): Promise<void> {
+  const { accountId, workspaceId, workingCopyId, sequence, text } = draft;
+  try {
+    if (entry !== null)
+      await store.discardQueueEntry(accountId, entry.input.mutationId);
+    const held = await store.readDraft(accountId, workspaceId, workingCopyId);
+    if (held?.sequence === sequence && held.text === text)
+      await store.dropDraft(accountId, workspaceId, workingCopyId);
+  } catch {
+    // The row then stays until the next removal of the data.
+  }
+}
+
 export function createNoteDocument({
   note,
   source,
@@ -92,6 +119,7 @@ export function createNoteDocument({
   // The work of the person that no write took before the close.
   let waiting: Uint8Array | null = null;
   let stopClosing: () => void = () => {};
+  let startEnded = true;
   // A write at the end of the page cannot check that this device holds the
   // document of the note, so the editor knows it from its own start.
   let stored = source().openedStored;
@@ -162,6 +190,7 @@ export function createNoteDocument({
     stored: () => stored,
     merge,
     saveDraft: (draft) => source().store.saveDraft(draft),
+    remove: (draft, entry) => removeLateRows(source().store, draft, entry),
     checkpoint: (draft) =>
       source().readOnly
         ? Promise.reject(
@@ -192,13 +221,18 @@ export function createNoteDocument({
   /** Writes the words that no version holds in one draft, and nothing later. */
   const giveUp = (): void => {
     const held = work.versionedSequence() ?? source().openedSequence;
+    // The store runs its writes in their order, so the document holds each
+    // work that it was asked to take before this draft.
+    const states = startEnded && waiting === null && !work.lost();
     if (!work.frozen() && note.sequence.current > held)
       source()
-        .store.saveDraft(draftNow(note.deleted))
+        .store.saveDraft(
+          stating(draftNow(note.deleted), states ? closed?.vector : undefined),
+        )
         .catch(() => {
           // An earlier draft of these words can be in the store.
         });
-    work.freeze();
+    work.giveUp();
   };
 
   return {
@@ -209,13 +243,12 @@ export function createNoteDocument({
       stopClosing();
       closed = null;
       if (bound.startWork !== null) {
-        const draft = {
-          ...draftNow(false),
-          documentVector: bound.stateVector(),
-        };
+        const draft = stating(draftNow(false), bound.stateVector());
+        startEnded = false;
         started = merge(bound.startWork).then(
           () => {
             stored = true;
+            startEnded = true;
             return stateDraft(draft);
           },
           () => {

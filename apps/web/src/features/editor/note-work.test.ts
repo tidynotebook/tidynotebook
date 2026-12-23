@@ -103,6 +103,7 @@ class Editor {
       this.drafts.push(draft);
       return Promise.resolve();
     },
+    remove: () => Promise.resolve(),
     checkpoint: async () => {
       if (this.checkpointFails) throw new Error('quota');
       // The version freezes the stored document, never the draft text.

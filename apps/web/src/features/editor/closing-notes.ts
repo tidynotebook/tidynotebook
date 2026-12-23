@@ -8,7 +8,7 @@
  * holds them two times. The next open of the note on this page waits here.
  */
 import type { NoteLoadIdentity } from '../../lib/note-load-state.ts';
-import { concernsNote, noteLeft, type NoteSource } from './open-note.ts';
+import { concernsNote, noteLeft, type EditorStore } from './open-note.ts';
 
 /** One editor that closed. */
 export type ClosingNote = {
@@ -17,9 +17,6 @@ export type ClosingNote = {
   /** Hands its words to the store in one draft and stops every later write. */
   readonly giveUp: () => void;
 };
-
-/** How long a closed editor hears that its note left, after its last write. */
-const removalNoticeMs = 1000;
 
 /** How long an open waits for the writes of a closed editor. */
 export const closingLimitMs = 2000;
@@ -61,40 +58,35 @@ export async function closedNotesEnd(
     new Promise((resolve) => setTimeout(resolve, ms)),
 ): Promise<void> {
   const editors = closing.get(store)?.get(keyOf(identity));
-  if (editors === undefined) return;
+  if (editors === undefined || editors.size === 0) return;
   const ends = [...editors].map((note) => note.ended);
   await Promise.race([Promise.allSettled(ends), wait(closingLimitMs)]);
-  for (const note of [...editors]) note.giveUp();
+  for (const note of [...editors]) {
+    note.giveUp();
+    editors.delete(note);
+  }
 }
 
 /**
- * Lets the last writes of an editor that closed end. When the note leaves this
- * device first, no write starts after that, and one that the store had already
- * taken is undone. The answer ends this for an editor that opens again.
+ * Lets the last writes of an editor that closed end. It writes nothing more
+ * when the note leaves this device first. The answer ends this for an editor
+ * that opens again.
  */
 export function endClosedNote(
-  { store, accountId, workspaceId, fileId, workingCopyId }: NoteSource,
+  {
+    store,
+    accountId,
+    workspaceId,
+    fileId,
+  }: NoteLoadIdentity & { readonly store: Pick<EditorStore, 'subscribe'> },
   note: ClosingNote & { readonly freeze: () => void },
 ): () => void {
   const identity = { accountId, workspaceId, fileId };
   const stopHearing = store.subscribe((change) => {
-    if (!concernsNote(change, identity) || !noteLeft(change)) return;
-    stopHearing();
-    note.freeze();
-    void note.ended
-      .then(() =>
-        // A viewer keeps what the server accepted, so only the draft goes.
-        change.accessReset === 'viewer'
-          ? store.dropDraft(accountId, workspaceId, workingCopyId)
-          : store.forgetPurgedFiles(accountId, workspaceId, [fileId]),
-      )
-      .catch(() => {
-        // A store that closed or failed takes no removal.
-      });
+    if (concernsNote(change, identity) && noteLeft(change)) note.freeze();
   });
   const remove = noteCloses(store, identity, note);
-  // The store states a removal some time after the write that follows it.
-  void note.ended.then(() => setTimeout(stopHearing, removalNoticeMs));
+  void note.ended.then(stopHearing);
   return () => {
     stopHearing();
     remove();
