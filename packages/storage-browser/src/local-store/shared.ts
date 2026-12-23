@@ -619,9 +619,7 @@ export const placedPath = (
   if (file === null) return Dexie.Promise.resolve(null);
   if (file.localHeadRevisionId === file.acceptedHeadRevisionId)
     return Dexie.Promise.resolve(file.acceptedPath);
-  return localVersion(ctx, file).then((local) =>
-    local?.accepted === true ? local.path : null,
-  );
+  return localVersion(ctx, file).then((local) => local?.path ?? null);
 };
 
 /**
