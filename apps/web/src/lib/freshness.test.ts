@@ -6,6 +6,7 @@ import {
   freshnessPhoneLine,
   freshnessOf,
   keepsProof,
+  noteCanBeBehind,
   resumeStartsCheck,
 } from './freshness.ts';
 
@@ -54,8 +55,28 @@ await test('an online check with old proof is checking, even when saves are in s
         online: true,
         state,
       }),
-      { kind: 'checking' },
+      { kind: 'checking', since },
     );
+});
+
+await test('a note made while the check runs cannot be behind', () => {
+  const checking = { kind: 'checking', since } as const;
+  assert.equal(noteCanBeBehind(checking, null), true);
+  assert.equal(noteCanBeBehind(checking, since + 1), false);
+  assert.equal(noteCanBeBehind(checking, since), false);
+});
+
+await test('a check that starts after the note was made holds the note again', () => {
+  const later = { kind: 'checking', since: since + 60_000 } as const;
+  assert.equal(noteCanBeBehind(later, since), true);
+});
+
+await test('a note waits for no check that does not run', () => {
+  assert.equal(noteCanBeBehind({ kind: 'current' }, null), false);
+  assert.equal(
+    noteCanBeBehind({ kind: 'stale', currentAt: before, syncing: true }, null),
+    false,
+  );
 });
 
 await test('a check that cannot run says when the copy was current', () => {
@@ -107,7 +128,7 @@ await test('a copy keeps its proof only over a short rest of the same copy', () 
 
 await test('the header words name the state and the last update', () => {
   assert.equal(freshnessLine({ kind: 'current' }, ''), null);
-  assert.equal(freshnessLine({ kind: 'checking' }, ''), 'Updating');
+  assert.equal(freshnessLine({ kind: 'checking', since }, ''), 'Updating');
   assert.equal(
     freshnessLine(
       { kind: 'stale', currentAt: before, syncing: true },
@@ -136,7 +157,7 @@ await test('a phone says only how long ago, and the same words otherwise', () =>
     ),
     '3d ago',
   );
-  assert.equal(freshnessPhoneLine({ kind: 'checking' }, ''), 'Updating');
+  assert.equal(freshnessPhoneLine({ kind: 'checking', since }, ''), 'Updating');
   assert.equal(
     freshnessPhoneLine({ kind: 'stale', currentAt: null, syncing: true }, ''),
     'Still syncing',

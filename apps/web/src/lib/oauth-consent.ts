@@ -6,13 +6,11 @@ import {
   oauthRedirectAddress,
   oauthScopeAllowed,
 } from '@tidynotebook/core';
-import {
-  oauthConsentRoute,
-  oauthSignInRoute,
-  oauthInvalidMessage,
-} from './oauth-entry.ts';
+import { oauthInvalidMessage, oauthSignInAddress } from './oauth-entry.ts';
 import { queryValue, queryValues } from './address-query.ts';
-import { signInAddress } from './sign-in-return.ts';
+import { waitsForConsent } from './legal.ts';
+import { signInRoute } from './sign-in-return.ts';
+import { signUpRefOf, withSignUpRef } from './sign-up-ref.ts';
 
 export type AreaAccess = 'none' | 'read' | 'write';
 export type OAuthAccess = Readonly<
@@ -84,6 +82,17 @@ export function oauthRequest(search: string): OAuthRequest | null {
   };
 }
 
+/**
+ * The sign-in address of the footer, or `null` for none. The link opens the
+ * usual sign-in, so a page with the request of an app shows none: the request
+ * would be lost there.
+ */
+export function footerSignInAddress(search: string): string | null {
+  return oauthRequest(search) === null
+    ? withSignUpRef(signInRoute, signUpRefOf(search))
+    : null;
+}
+
 export type OAuthConsentFacts = {
   readonly claimedName: string;
   readonly clientHost: string | null;
@@ -140,25 +149,28 @@ export type OAuthPageStep =
   | { readonly kind: 'invalid' }
   | { readonly kind: 'sign-in'; readonly address: string }
   | { readonly kind: 'locked'; readonly message: string }
+  | { readonly kind: 'terms' }
   | { readonly kind: 'ready'; readonly request: OAuthRequest };
 
-/** Consent needs a live session and an active account. Keep its signed return whole. */
+/**
+ * Consent needs a live session, an active account and the current terms. The
+ * signed request stays whole in each step, so the person comes back to it.
+ */
 export function oauthPageStep(
   session: {
     readonly status: 'loading' | 'signed-in' | 'signed-out';
-    readonly account: Pick<Account, 'controls' | 'accountPortal'> | null;
+    readonly account: Pick<
+      Account,
+      'controls' | 'accountPortal' | 'consentRequired'
+    > | null;
   },
-  route: typeof oauthConsentRoute | typeof oauthSignInRoute,
   search: string,
 ): OAuthPageStep {
   if (session.status === 'loading') return { kind: 'wait' };
   const request = oauthRequest(search);
   if (request === null) return { kind: 'invalid' };
   if (session.status === 'signed-out' || session.account === null)
-    return {
-      kind: 'sign-in',
-      address: signInAddress(`${route}?${request.query}`),
-    };
+    return { kind: 'sign-in', address: oauthSignInAddress(request.query) };
   if (session.account.controls.standing === 'locked')
     return {
       kind: 'locked',
@@ -166,6 +178,7 @@ export function oauthPageStep(
         ? 'Your account is locked. Open your account and use billing to unlock it.'
         : 'Your account is locked. Ask the administrator to unlock it.',
     };
+  if (waitsForConsent(session.account)) return { kind: 'terms' };
   return { kind: 'ready', request };
 }
 

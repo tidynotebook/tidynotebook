@@ -781,11 +781,11 @@ export type AuthProviderIdToken = {
 };
 
 /**
- * The address of the provider that the browser opens.
+ * The address that the browser opens: the provider, or the continuation of the OAuth request after a sign-in with idToken and oauth_query.
  */
 export type AuthProviderRedirect = {
     /**
-     * The authorization address of the provider.
+     * The authorization address of the provider, or the OAuth continuation address.
      */
     url: string;
     /**
@@ -4893,6 +4893,39 @@ export type AuthProviderSessionWritable = {
 };
 
 /**
+ * The provider of a sign-in and the pages of the application that the provider callback opens.
+ */
+export type AuthProviderSignInWritable = {
+    /**
+     * The sign-in provider.
+     */
+    provider: 'google';
+    /**
+     * The page that opens after a sign-in.
+     */
+    callbackURL: AuthApplicationPath;
+    /**
+     * The page that opens after a sign-in made an account.
+     */
+    newUserCallbackURL?: AuthApplicationPath;
+    /**
+     * The page that opens after a refused sign-in. The callback adds the code of the refusal as the error query parameter.
+     */
+    errorCallbackURL: AuthApplicationPath;
+    idToken?: AuthProviderIdToken;
+    /**
+     * What the server keeps until the provider sends the browser back.
+     */
+    additionalData?: {
+        ref?: SignUpRef;
+    };
+    /**
+     * The signed OAuth request of the explicit OAuth sign-in page. With it, the server ignores callbackURL, newUserCallbackURL and errorCallbackURL. A sign-in continues the request, and a refused one opens the OAuth sign-in page of the same request.
+     */
+    oauth_query?: string;
+};
+
+/**
  * The result of a completed sign-in. It never carries the session token: the browser already holds that value in an HttpOnly cookie, and the protocol adapter removes it from this answer.
  */
 export type AuthSessionWritable = {
@@ -8433,7 +8466,7 @@ export type SignInWithProviderData = {
     /**
      * The provider and the pages after the callback.
      */
-    body: AuthProviderSignIn;
+    body: AuthProviderSignInWritable;
     path?: never;
     query?: never;
     url: '/api/auth/sign-in/social';

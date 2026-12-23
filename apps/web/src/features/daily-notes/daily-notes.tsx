@@ -196,10 +196,10 @@ export function DailyNotesProvider({
             setOpenProblem(dailyNoteProblems.template);
             return;
           }
+          const state = { noteMadeAt: Date.now() };
           // The placeholders of the template take the date and the name of
           // this note and the time of now, once, and the note stores the
           // result.
-          const path = dailyNotePath(date, settings);
           try {
             const { writeNewNote } =
               await import('../notes/create-workspace-note.ts');
@@ -207,7 +207,7 @@ export function DailyNotesProvider({
               activeStore,
               activeAccount,
               workspace,
-              path,
+              dailyNotePath(date, settings),
               text,
               date,
             );
@@ -221,7 +221,7 @@ export function DailyNotesProvider({
           }
           if (templateId !== null && !replace) track('template.applied', {});
           openedDaily(fileId, replace);
-          await navigate(`/w/${workspace}/notes/${fileId}`, { replace });
+          await navigate(`/w/${workspace}/notes/${fileId}`, { replace, state });
         } finally {
           opening.current = false;
         }

@@ -49,6 +49,11 @@ import {
 import { problemCode, problemSentence } from '../../lib/problem-text.ts';
 import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
 import { solveChallenge } from '../../lib/proof-of-work.ts';
+import {
+  oauthSignInAddress,
+  oauthSignUpSentence,
+} from '../../lib/oauth-entry.ts';
+import { oauthRequest } from '../../lib/oauth-consent.ts';
 import { signInRoute } from '../../lib/sign-in-return.ts';
 import { signUpRefOf, withSignUpRef } from '../../lib/sign-up-ref.ts';
 import { consentTo } from '../../lib/legal.ts';
@@ -66,6 +71,31 @@ import { GoogleAccountSignIn } from './google-account-sign-in.tsx';
 
 /** The one sentence of a verification link that opens nothing. */
 const invalidLink = 'This link no longer works.';
+
+/**
+ * What the address of the sign-up page carries: the signed request of a
+ * connected app, or the channel tag of a link, and the way to sign-in with it.
+ */
+function useSignUpEntry(): {
+  readonly oauthQuery: string | undefined;
+  readonly signUpRef: string | null;
+  readonly signIn: string;
+} {
+  const { search } = useLocation();
+  const oauthQuery = oauthRequest(search)?.query;
+  if (oauthQuery !== undefined)
+    return {
+      oauthQuery,
+      signUpRef: null,
+      signIn: oauthSignInAddress(oauthQuery),
+    };
+  const signUpRef = signUpRefOf(search);
+  return {
+    oauthQuery,
+    signUpRef,
+    signIn: withSignUpRef(signInRoute, signUpRef),
+  };
+}
 
 /** The page that asks for an account. */
 export function SignUpPage(): ReactNode {
@@ -86,7 +116,7 @@ function SignUpSent({
   readonly sentTo: string;
   readonly onBack: () => void;
 }): ReactNode {
-  const signUpRef = signUpRefOf(useLocation().search);
+  const { oauthQuery, signIn } = useSignUpEntry();
   return (
     <AuthFrame
       documents={documents}
@@ -104,13 +134,18 @@ function SignUpSent({
         link or use a different address, return to the form. Email limits can
         delay another message.
       </Inset>
+      {oauthQuery === undefined ? null : (
+        <Inset as="p" className="text-secondary text-muted">
+          {oauthSignUpSentence}
+        </Inset>
+      )}
       <ActionGroup>
         <Button variant="secondary" onClick={onBack}>
           Change address or send another link
         </Button>
         <Link
           className={buttonClassName({ variant: 'ghost' })}
-          to={withSignUpRef(signInRoute, signUpRef)}
+          to={signIn}
           state={{ email: sentTo }}
         >
           Go to sign in
@@ -126,7 +161,7 @@ function SignUpForm({
   readonly status: GetSetupStatusResponse;
 }): ReactNode {
   const focusInvalid = useAuthValidationFocus();
-  const signUpRef = signUpRefOf(useLocation().search);
+  const { signUpRef } = useSignUpEntry();
   const [emailError, setEmailError] = useState('');
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
@@ -255,12 +290,7 @@ function SignUpForm({
           )}
           {error === '' ? null : <Notice tone="problem" message={error} />}
         </Stack>
-        <SignUpActions
-          status={status}
-          busy={busy}
-          mailPaused={mailPaused}
-          signUpRef={signUpRef}
-        />
+        <SignUpActions status={status} busy={busy} mailPaused={mailPaused} />
       </Form>
     </AuthFrame>
   );
@@ -271,13 +301,12 @@ function SignUpActions({
   status,
   busy,
   mailPaused,
-  signUpRef,
 }: {
   readonly status: GetSetupStatusResponse;
   readonly busy: 'checking' | 'sending' | null;
   readonly mailPaused: boolean;
-  readonly signUpRef: string | null;
 }): ReactNode {
+  const { oauthQuery, signUpRef, signIn } = useSignUpEntry();
   const googleFirst = mailPaused && status.googleSignIn;
   const email = (
     <Button
@@ -302,15 +331,13 @@ function SignUpActions({
       clientId={status.googleAccountButton}
       callbackURL="/"
       signUpRef={signUpRef}
+      oauthQuery={oauthQuery}
     />
   ) : null;
   return (
     <ActionGroup>
       {googleFirst ? [google, email] : [email, google]}
-      <Link
-        className={buttonClassName({ variant: 'ghost' })}
-        to={withSignUpRef(signInRoute, signUpRef)}
-      >
+      <Link className={buttonClassName({ variant: 'ghost' })} to={signIn}>
         I have an account
       </Link>
     </ActionGroup>

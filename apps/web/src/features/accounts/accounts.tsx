@@ -60,6 +60,7 @@ import { GoogleAccountSignIn } from './google-account-sign-in.tsx';
 import {
   oauthInvalidMessage,
   oauthResetSentence,
+  oauthSignInQuery,
   oauthSignInDescription,
 } from '../../lib/oauth-entry.ts';
 import { useOpenPortal } from './open-portal.ts';
@@ -238,12 +239,12 @@ function PlainLoginTitle({ screen }: { readonly screen: string }): ReactNode {
 function SignInFooter({
   passwordReset,
   openRegistration,
-  oauth,
+  oauthQuery,
 }: {
   readonly passwordReset: boolean;
   readonly openRegistration: boolean;
-  /** Whether the screen signs in for a connected app. */
-  readonly oauth: boolean;
+  /** The signed request of a connected app, or `undefined` for none. */
+  readonly oauthQuery: string | undefined;
 }): ReactNode {
   const signUpRef = signUpRefOf(useLocation().search);
   const linkClass = `inline-flex items-center coarse:h-touch-target text-secondary text-accent underline ${focusOutline}`;
@@ -254,15 +255,22 @@ function SignInFooter({
           <Link className={linkClass} to={forgotPasswordRoute}>
             Forgot password
           </Link>
-          {oauth ? (
+          {oauthQuery === undefined ? null : (
             <Inset as="p" className="text-secondary text-muted">
               {oauthResetSentence}
             </Inset>
-          ) : null}
+          )}
         </>
       ) : null}
       {openRegistration ? (
-        <Link className={linkClass} to={withSignUpRef(signUpRoute, signUpRef)}>
+        <Link
+          className={linkClass}
+          to={
+            oauthQuery === undefined
+              ? withSignUpRef(signUpRoute, signUpRef)
+              : `${signUpRoute}?${oauthQuery}`
+          }
+        >
           Create an account
         </Link>
       ) : null}
@@ -288,7 +296,11 @@ export function LoginPage({
   // Where sign-in goes back to: a path of this origin, or the root.
   const location = useLocation();
   const back = returnOf(location.search);
-  const providerFailure = providerFailureOf(location.search);
+  const providerFailure = providerFailureOf(
+    oauthQuery === undefined
+      ? location.search
+      : oauthSignInQuery(location.search).failure,
+  );
   const signInState: unknown = location.state;
   const [email, setEmail] = useState(
     signInState !== null &&
@@ -322,16 +334,7 @@ export function LoginPage({
         });
         return;
       }
-      setStatus({
-        kind: 'ready',
-        initialized: result.data.initialized,
-        setupCodeRequired: result.data.setupCodeRequired,
-        openRegistration: result.data.openRegistration,
-        passwordReset: result.data.passwordReset,
-        legalDocuments: result.data.legalDocuments,
-        googleSignIn: result.data.googleSignIn,
-        googleAccountButton: result.data.googleAccountButton,
-      });
+      setStatus({ kind: 'ready', ...result.data });
     });
     return () => {
       cancelled = true;
@@ -445,7 +448,7 @@ export function LoginPage({
           <SignInFooter
             passwordReset={status.passwordReset}
             openRegistration={status.openRegistration}
-            oauth={oauthQuery !== undefined}
+            oauthQuery={oauthQuery}
           />
         ) : null
       }
@@ -569,11 +572,12 @@ export function LoginPage({
               </Button>
             </ActionGroup>
           </Form>
-          {!setup && status.googleSignIn && oauthQuery === undefined ? (
+          {!setup && status.googleSignIn ? (
             <GoogleAccountSignIn
               clientId={status.googleAccountButton}
               callbackURL={back}
               signUpRef={signUpRefOf(location.search)}
+              oauthQuery={oauthQuery}
             />
           ) : null}
         </>
