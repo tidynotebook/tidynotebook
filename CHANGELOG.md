@@ -23,6 +23,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The MCP tools now say which priority is the highest, how to give a reminder before the deadline, how to name a heading, and that an insert into a note adds no line break. Before, an AI app could set the wrong priority or damage a table. ([PR 1152](https://github.com/tidynotebook/tidynotebook/pull/1152))
 - OpenAI plugin package 0.2.7 now covers tasks and recent changes in its listing and its skill, and it names its developer. Before, it described notes only. One command builds and checks the ZIP for the OpenAI portal, with one plugin folder in the Codex format. ([PR 1165](https://github.com/tidynotebook/tidynotebook/pull/1165))
 - The hourly cleanup jobs now run one minute after the server starts, and then each hour. Before, the first run came one hour after the start, so an installation that restarted the server more often than that ran no hourly job at all. ([PR 1163](https://github.com/tidynotebook/tidynotebook/pull/1163))
+- An AI app that you connected, such as Claude or ChatGPT, now stays connected until you remove it, or until nobody uses it for one year. Before, a lost answer, two copies of one app, a month without use or many people behind one address could end the connection. An app that is connected now can need one more sign-in. See [Connect an AI agent](docs/guide/mcp.md#disconnect-an-agent). ([PR 1168](https://github.com/tidynotebook/tidynotebook/pull/1168))
 
 ### Operator changes
 
@@ -30,6 +31,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The container image is about 19 % smaller, 119 MB in place of 148 MB. An upgrade with the same Node release, base image and dependencies downloads about 17 MB in place of 62 MB. The image holds the Node program only, without npm. ([PR 1104](https://github.com/tidynotebook/tidynotebook/pull/1104))
 - The container command `/app/entrypoint.sh features` turns a feature off without a restart: open sign-up, the Turnstile check of a sign-up, product analytics, the archive intake or the archive cleanup. Each server process obeys a change in about 5 seconds. See [Operations](docs/guide/operations.md#turn-a-feature-off-without-a-restart). ([PR 1107](https://github.com/tidynotebook/tidynotebook/pull/1107))
 - The server can answer Prometheus metrics of its requests, database connections, live connections and reminder queue. Set `TIDYNOTEBOOK_OPERATOR_PORT` and read `GET /metrics` on that private port. The main port does not answer it. See [Operations](docs/guide/operations.md#metrics). ([PR 1151](https://github.com/tidynotebook/tidynotebook/pull/1151))
+- The log has the new record `oauth.refresh_repeated` when an AI app uses an old refresh token again. It holds the result and the age of the token, and no token, app or account. The limit of 1000 registered AI apps now counts only the apps that nobody connected. ([PR 1168](https://github.com/tidynotebook/tidynotebook/pull/1168))
 
 ## 0.38.40 - 2026-12-22
 
