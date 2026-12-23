@@ -107,7 +107,7 @@ await test('a refused request records its problem code and no other text', async
       status: 403,
       body: { code: 'consent_required', detail: 'person@example.com' },
     },
-    oauth: { status: 400, body: { error: 'invalid_grant' } },
+    oauth: { status: 400, body: { error: 'person_name' } },
     words: { status: 400, body: { code: 'Person Name' } },
     fine: { status: 200, body: { code: 'note_text' } },
   };
@@ -125,9 +125,12 @@ await test('a refused request records its problem code and no other text', async
     .filter((line) => line.includes('http.request.completed'));
   assert.deepEqual(
     records.map((line) => /"problemCode":"([^"]*)"/.exec(line)?.[1]),
-    ['consent_required', 'invalid_grant', undefined, undefined],
+    ['consent_required', undefined, undefined, undefined],
   );
-  assert.equal(/example\.com|Person Name/.test(records.join('')), false);
+  assert.equal(
+    /example\.com|Person Name|person_name/.test(records.join('')),
+    false,
+  );
 });
 
 await test('a request record names the route template and a safe request id', async () => {
