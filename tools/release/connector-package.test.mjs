@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { checkPluginArchive, writeArchive } from './plugin-archive.mjs';
 import mcp from '../../integrations/tidy-notebook/mcp.json' with { type: 'json' };
+import plugin from '../../integrations/tidy-notebook/plugin.json' with { type: 'json' };
 
 const script = fileURLToPath(
   new URL('./connector-package.mjs', import.meta.url),
@@ -36,6 +38,149 @@ await test('the OpenAI package declares dynamic registration and the production 
     'tasks:write',
     'offline_access',
   ]);
+});
+
+await test('the OpenAI ZIP holds one plugin folder in the Codex format', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-plugin-'));
+  try {
+    const [first, second] = ['first.zip', 'second.zip'].map((name) => {
+      const output = join(directory, name);
+      execFileSync(process.execPath, [script, '--openai', output]);
+      return output;
+    });
+    assert.ok(first && second);
+    const archive = await readFile(first);
+    assert.deepEqual(archive, await readFile(second));
+
+    const files = checkPluginArchive(archive);
+    assert.deepEqual([...files.keys()].sort(), [
+      '.codex-plugin/plugin.json',
+      '.mcp.json',
+      'assets/notebook-dark.png',
+      'assets/notebook-light.png',
+      'skills/tidy-notebook/SKILL.md',
+    ]);
+    for (const [path, content] of files)
+      if (path.startsWith('assets/') || path.startsWith('skills/'))
+        assert.deepEqual(
+          content,
+          await readFile(
+            new URL(
+              `../../integrations/tidy-notebook/${path}`,
+              import.meta.url,
+            ),
+          ),
+        );
+
+    const { $schema: _schema, extensions, ...identity } = plugin;
+    const { interface: listing, ...submission } = extensions['com.openai'];
+    assert.deepEqual(
+      JSON.parse(String(files.get('.codex-plugin/plugin.json'))),
+      {
+        ...identity,
+        skills: './skills/',
+        mcpServers: './.mcp.json',
+        interface: listing,
+        extensions: { 'com.openai': submission },
+      },
+    );
+    const { url, extensions: connection } = mcp.mcpServers['tidy-notebook'];
+    assert.deepEqual(JSON.parse(String(files.get('.mcp.json'))), {
+      mcpServers: { 'tidy-notebook': { url, extensions: connection } },
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+await test('the listing keeps the limits of an OpenAI directory submission', () => {
+  const { interface: listing, review } = plugin.extensions['com.openai'];
+  assert.ok(plugin.author.name.length <= 120);
+  assert.ok(listing.developerName !== '' && listing.developerName.length <= 80);
+  assert.ok(listing.displayName.length <= 30);
+  assert.ok(listing.shortDescription.length <= 30);
+  assert.ok(listing.longDescription.length <= 4000);
+  assert.ok(plugin.description.length <= 1024);
+  assert.ok(listing.capabilities.length <= 20);
+  assert.ok(listing.capabilities.every((entry) => entry.length <= 120));
+  assert.ok(listing.defaultPrompt.length <= 3);
+  assert.ok(listing.defaultPrompt.every((prompt) => prompt.length <= 128));
+  assert.equal(review.test_cases.positive.length, 5);
+  assert.equal(review.test_cases.negative.length, 3);
+});
+
+await test('the archive check refuses a package that OpenAI cannot read', () => {
+  const icon = './assets/icon.png';
+  const manifest = {
+    name: 'demo',
+    skills: './skills/',
+    mcpServers: './.mcp.json',
+    interface: {
+      logo: icon,
+      composerIcon: icon,
+      logoDark: icon,
+      composerIconDark: icon,
+    },
+  };
+  /** @param {Record<string, unknown>} [change] */
+  const files = (change = {}) => ({
+    'demo/.codex-plugin/plugin.json': JSON.stringify({
+      ...manifest,
+      ...change,
+    }),
+    'demo/.mcp.json': '{}',
+    'demo/assets/icon.png': 'icon',
+    'demo/skills/demo/SKILL.md': 'skill',
+  });
+  /** @param {Record<string, string>} contents */
+  const archive = (contents) =>
+    writeArchive(
+      new Map(
+        Object.entries(contents).map(([path, text]) => [
+          path,
+          Buffer.from(text),
+        ]),
+      ),
+    );
+  checkPluginArchive(archive(files()));
+
+  const { 'demo/.codex-plugin/plugin.json': _manifest, ...noManifest } =
+    files();
+  /** @type {[RegExp, Record<string, string>][]} */
+  const refused = [
+    [/not a plain relative path/, { ...files(), 'plugin.json': '{}' }],
+    [/not a plain relative path/, { ...files(), 'demo/skills/../x': '' }],
+    [/not a plain relative path/, { ...files(), '/demo/skills/x': '' }],
+    [/exactly one plugin folder/, { ...files(), 'other/skills/x': '' }],
+    [/does not belong/, { ...files(), 'demo/plugin.json': '{}' }],
+    [/does not belong/, { ...files(), 'demo/.env': '' }],
+    [/occurs twice/, { ...files(), 'demo/assets/ICON.png': '' }],
+    [/no \.codex-plugin\/plugin\.json/, noManifest],
+    [/plugin name are different/, files({ name: 'other' })],
+    [
+      /interface\.logo must name a file/,
+      files({
+        interface: { ...manifest.interface, logo: './assets/../icon.png' },
+      }),
+    ],
+  ];
+  for (const [message, contents] of refused)
+    assert.throws(() => checkPluginArchive(archive(contents)), message);
+
+  const link = archive(files());
+  const directory = link.readUInt32LE(link.length - 6);
+  link.writeUInt32LE((0o120777 << 16) >>> 0, directory + 38);
+  assert.throws(() => checkPluginArchive(link), /is not a regular file/);
+
+  const renamed = archive(files());
+  renamed.write(
+    'demo/../outside_.png',
+    renamed.indexOf('demo/assets/icon.png'),
+  );
+  assert.throws(
+    () => checkPluginArchive(renamed),
+    /a different name in its local header/,
+  );
 });
 
 await test('both local clients use the requested address and the same skill and icons', async () => {
