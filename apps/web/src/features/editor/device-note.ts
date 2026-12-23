@@ -29,6 +29,7 @@ import {
   type NoteLoadIdentity,
   type NoteLoadStatus,
 } from '../../lib/note-load-state.ts';
+import { openedGeneration } from './head-replaced.ts';
 
 /** The reads of the local store that open one note. */
 export type DeviceNoteStore = Pick<
@@ -77,6 +78,25 @@ export async function readDeviceNote(
   } catch {
     return 'failed';
   }
+}
+
+/**
+ * Whether the editor on the screen stays for a new read of its note.
+ *
+ * The session of an open editor joins the stored document and takes the new
+ * head itself, so a new editor would only end the typing of the person. A
+ * deletion, a recovery and a new generation of the document need a new screen.
+ */
+export function keepsEditor(
+  shown: Extract<NoteLoadStatus, { kind: 'ready' }> | null,
+  read: Extract<DeviceRead, object>,
+): boolean {
+  return (
+    shown !== null &&
+    read.kind === 'ready' &&
+    read.recovery === undefined &&
+    openedGeneration(shown.document) === openedGeneration(read.document)
+  );
 }
 
 /** What the open reads need of a store: its announcements of change. */
