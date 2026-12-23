@@ -401,6 +401,12 @@ await test('one rename elsewhere stays when the feed brings a newer head too', a
   const trashed = await placedUnderNewerHead(t);
   const [gone] = await trashed.store.trashFiles('me', 'area', ['note']);
   assert.equal(gone?.input.revisions[0]?.path, path);
+  // The file row alone still names the older path.
+  const alone = await placedUnderNewerHead(t);
+  await alone.store.dropDraft('me', 'area', 'copy');
+  assert.equal((await alone.store.readFileSaveSnapshot(...note)).path, path);
+  const [listed] = await alone.store.listLocalFiles('me', 'area');
+  assert.equal(listed?.path, path);
 });
 
 await test('the file list has the name that the editor has', async (t) => {
