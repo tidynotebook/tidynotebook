@@ -329,31 +329,11 @@ await test('a second tab keeps its own stream and takes the lease when the first
   const followerStream = world.streams.get('tab-b');
   assert.ok(followerStream);
   await a.stop();
-  await settle();
-  assert.equal(world.owner, 'tab-b');
+  assert.equal(world.owner, null);
   assert.equal(world.streams.has('tab-a'), false);
+  await world.advance(Math.floor(leaseTtlMs / 3));
   assert.equal(await b.gate.hold(), true);
   assert.equal(world.streams.get('tab-b'), followerStream);
-  await b.stop();
-});
-
-await test('a tab takes the lease of a page that left without giving it back', async () => {
-  const world = new World();
-  world.owner = 'tab-gone';
-  world.expiresAt = leaseTtlMs;
-  const b = world.tab('tab-b');
-  await world.advance(0);
-  assert.equal(await b.gate.hold(), false);
-  const say = (tabId: string): void => {
-    for (const listener of world.buses.get(interestChannelName(account)) ?? [])
-      listener({ kind: 'bye', tabId });
-  };
-  say('tab-other');
-  await settle();
-  assert.equal(await b.gate.hold(), false);
-  say('tab-gone');
-  await settle();
-  assert.equal(await b.gate.hold(), true);
   await b.stop();
 });
 

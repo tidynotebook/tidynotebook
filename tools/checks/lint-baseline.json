@@ -805,7 +805,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/pwa/notices.ts",
       "match": "function `startTabNotices`",
-      "size": 207
+      "size": 210
     },
     {
       "rule": "complexity",

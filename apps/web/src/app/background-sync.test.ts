@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement, type ReactNode } from 'react';
-import type { LeaseStore, LocalStore } from '@tidynotebook/sync';
+import type { LeaseStore, LocalStore, LocalChange } from '@tidynotebook/sync';
 import { startTabNotices, type TabNotices } from '../pwa/notices.ts';
 import { createSyncSession } from '../pwa/sync-session.ts';
 import { useBackgroundSync } from './background-sync.ts';
@@ -18,6 +18,7 @@ for (const [name, value] of Object.entries({
 const { createRoot } = await import('react-dom/client');
 
 const account = '00000000-0000-4000-8000-0000000000a1';
+const otherAccount = '00000000-0000-4000-8000-0000000000a2';
 const notes = '00000000-0000-4000-8000-0000000000b1';
 const other = '00000000-0000-4000-8000-0000000000b2';
 
@@ -52,10 +53,18 @@ async function openTab(t: TestContext, queued: readonly string[]) {
     random: () => 0,
   });
   const engines: string[] = [];
+  const watchers = new Set<(change: LocalChange) => void>();
+  let asks = 0;
   const notices: TabNotices = {
     ...real,
     // An engine that holds no lease sends nothing and waits.
-    gate: { hold: async () => false, release: async () => {} },
+    gate: {
+      hold: async () => {
+        asks += 1;
+        return false;
+      },
+      release: async () => {},
+    },
     register: (workspaceId) => {
       engines.push(workspaceId);
       return () => {
@@ -66,7 +75,10 @@ async function openTab(t: TestContext, queued: readonly string[]) {
   // The hook reads only these two members before an engine holds the lease.
   const fake: unknown = {
     queuedWorkspaces: async () => queued,
-    subscribe: () => () => {},
+    subscribe: (watcher: (change: LocalChange) => void) => {
+      watchers.add(watcher);
+      return () => watchers.delete(watcher);
+    },
   };
   assert.ok(isStore(fake));
   const store = fake;
@@ -84,6 +96,24 @@ async function openTab(t: TestContext, queued: readonly string[]) {
   await act(async () => root.render(createElement(Tab)));
   return {
     engines: () => [...engines].sort(),
+    /** How many times an engine asked for the lease, once for each pass. */
+    asks: () => asks,
+    /** The engines after the shell opened a workspace, before a render. */
+    enginesAtOpen: async (workspaceId: string) => {
+      let running: readonly string[] = [];
+      await act(async () => {
+        notices.open(workspaceId);
+        await new Promise((resolve) => setImmediate(resolve));
+        running = [...engines].sort();
+      });
+      return running;
+    },
+    queueChanges: (accountId: string, workspaceId: string) =>
+      act(async () => {
+        for (const watcher of [...watchers])
+          watcher({ accountId, workspaceId, kind: 'queue' });
+        await new Promise((resolve) => setImmediate(resolve));
+      }),
     open: (workspaceId: string | null) =>
       act(async () => notices.open(workspaceId)),
     otherTabOpens: (workspaceId: string) =>
@@ -113,4 +143,24 @@ await test('the workspace of the shell gets no second engine', async (t) => {
   assert.deepEqual(tab.engines(), [other]);
   await tab.open(null);
   assert.deepEqual(tab.engines(), [notes, other]);
+});
+
+await test('the engine of a workspace stops before the shell renders it', async (t) => {
+  const tab = await openTab(t, [notes, other]);
+  assert.deepEqual(await tab.enginesAtOpen(notes), [other]);
+});
+
+await test('a save of another tab wakes the engine of its workspace', async (t) => {
+  const tab = await openTab(t, [notes]);
+  const before = tab.asks();
+  await tab.queueChanges(account, notes);
+  assert.equal(tab.asks(), before + 1);
+});
+
+await test('a save of another account or workspace wakes no engine', async (t) => {
+  const tab = await openTab(t, [notes]);
+  const before = tab.asks();
+  await tab.queueChanges(otherAccount, notes);
+  await tab.queueChanges(account, other);
+  assert.equal(tab.asks(), before);
 });

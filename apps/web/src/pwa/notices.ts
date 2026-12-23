@@ -26,7 +26,6 @@ import {
   maxSubscribedWorkspaces,
   subscriptionSet,
   unansweredRetryMs,
-  type InterestTable,
   type LeaseGate,
   type LeaseStore,
   type NoticeCoordinator,
@@ -184,17 +183,6 @@ function createListeners<Event extends readonly unknown[] = []>(): {
   };
 }
 
-/** Records what another tab said, and answers whether the live set changed. */
-function tableChanged(
-  table: InterestTable,
-  message: Extract<TabMessage, { readonly kind: 'interest' | 'bye' }>,
-  now: number,
-): boolean {
-  return message.kind === 'bye'
-    ? table.forget(message.tabId, now)
-    : table.note(message, now);
-}
-
 /** Starts the notices of one tab. */
 export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
   const wakes = new Map<string, Set<() => void>>();
@@ -286,9 +274,8 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
   }
 
   const recompute = (openChanged = false): void => {
-    const now = deps.clock();
     const next = keeper.held()
-      ? table.live(now).filter((id) => id !== own)
+      ? table.live(deps.clock()).filter((id) => id !== own)
       : [];
     if (openChanged || next.join(' ') !== served.join(' ')) {
       served = next;
@@ -320,9 +307,12 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       if (keeper.held()) wakeWorkspace(message.workspaceId);
       return;
     }
-    // A tab that says goodbye sends nothing any more.
-    if (message.kind === 'bye') void keeper.succeed(message.tabId);
-    if (tableChanged(table, message, deps.clock())) recompute();
+    const now = deps.clock();
+    const changed =
+      message.kind === 'bye'
+        ? table.forget(message.tabId, now)
+        : table.note(message, now);
+    if (changed) recompute();
   });
 
   let cancelBeat: () => void = () => {};
