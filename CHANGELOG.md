@@ -25,6 +25,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The hourly cleanup jobs now run one minute after the server starts, and then each hour. Before, the first run came one hour after the start, so an installation that restarted the server more often than that ran no hourly job at all. ([PR 1163](https://github.com/tidynotebook/tidynotebook/pull/1163))
 - An installation that limits new accounts no longer stops email sign-ups after 60 messages in 24 hours. When the mail service refuses a message, the sign-up page now says so and puts **Continue with Google** first. The same address can then use Google at once. Before, the page could say that a message was on its way when it was not, and Google then refused the address for up to a day. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
 - An invitation that the mail service refuses no longer stays in the list without a link that works. The administrator sees the reason and can invite the person again. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
+- The MCP tool `complete_task` now says how it works: it finds the task by its occurrence or its completion, accepts an older revision, and answers `unchanged` when it completed nothing. Before, its description said that it reports a stale revision, which it never did. The API guide has the same correction. ([PR 1170](https://github.com/tidynotebook/tidynotebook/pull/1170))
 
 ### Operator changes
 

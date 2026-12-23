@@ -128,9 +128,14 @@ that you can send. These rules apply to all of them:
   does the work only one time.
 - **Changes by other people:** when you change something, you send the version
   that you read, in `expectedHead` for a note and `seenRevision` for a to-do. If
-  somebody changed it after that, the server tells you. A note gives the error
-  `stale_head`, and a to-do gives the result `stale_revision`. Read it again and
-  repeat your change.
+  somebody changed a note after that, you get the error `stale_head`. Read it
+  again and repeat your change. For a to-do, the result depends on the request:
+  - An edit saves the fields that nobody else changed. It names the other fields
+    in `conflicts`.
+  - A move to Trash or a restore with `requireCurrentRevision` gives the result
+    `stale_revision` and changes nothing.
+  - A completion uses `occurrenceId`, and it accepts an old `seenRevision`. If
+    that occurrence is not open now, the result is `unchanged`.
 - **New changes:** `listWorkspaceChanges` gives you what changed since your last
   request. Keep its cursor. A cursor stops after 90 days, and then you get the
   error `410`.
