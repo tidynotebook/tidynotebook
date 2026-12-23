@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
-import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
 import type { AcceptedChangeset } from '@tidynotebook/core';
 import { startDocument } from '@tidynotebook/note-document';
 import type { Draft, QueueEntry } from '@tidynotebook/sync';
@@ -143,27 +143,39 @@ async function savedNote(t: TestContext) {
       };
       return idOf(await store.checkpoint(draft, null, 'text'));
     },
-    /** Accepts the first save that waits, at the given path. */
-    accept: async (path?: string) => {
-      const [entry] = await pending();
-      assert.ok(entry);
-      const result = resultOf(entry);
-      await store.acknowledge(accountId, [
-        {
+    /** Accepts the first saves that wait, in one answer, at the given path. */
+    accept: async (path?: string, count = 1) => {
+      const entries = (await pending())
+        .filter((entry) => entry.state === 'pending')
+        .slice(0, count);
+      assert.equal(entries.length, count);
+      await store.acknowledge(
+        accountId,
+        entries.map(resultOf).map((result) => ({
           ...result,
           revisions: result.revisions.map((revision) => ({
             ...revision,
             path: path ?? revision.path,
           })),
-        },
-      ]);
+        })),
+      );
+    },
+    /** Refuses the first save that waits, for good. */
+    refuse: async () => {
+      const [entry] = await pending();
+      assert.ok(entry);
+      await store.markConflict(accountId, entry.input.mutationId, {
+        errorCode: 'quota',
+      });
     },
     /** The head that each waiting save names, with the path of that save. */
     waiting: async () =>
-      (await pending()).map(({ input }) => [
-        input.expectedHeads[fileId],
-        input.revisions[0]?.path,
-      ]),
+      (await pending())
+        .filter((entry) => entry.state === 'pending')
+        .map(({ input }) => [
+          input.expectedHeads[fileId],
+          input.revisions[0]?.path,
+        ]),
   };
 }
 
@@ -299,4 +311,40 @@ await test('only a note follows its saves past a head that the feed brought', as
   const note = await follow(false);
   assert.deepEqual(note.heads, [note.first]);
   assert.deepEqual((await follow(true)).heads, ['head']);
+});
+
+await test('one answer writes each waiting save one time', async (t) => {
+  const { save, accept, waiting } = await savedNote(t);
+  for (let made = 0; made < 12; made += 1) await save();
+  const puts = t.mock.method(IDBObjectStore.prototype, 'put');
+  const queuePuts = (): number =>
+    puts.mock.calls.filter((call) => call.this?.name === 'queue').length;
+  await accept('renamed.md', 4);
+  assert.equal(queuePuts(), 8);
+  assert.deepEqual(
+    await waiting(),
+    Array.from({ length: 8 }, () => ['head', 'old.md']),
+  );
+  puts.mock.resetCalls();
+  await accept('renamed.md', 8);
+  assert.equal(queuePuts(), 0);
+  assert.deepEqual(await waiting(), []);
+});
+
+await test('a name that differs only in its Unicode form is not a placed name', async (t) => {
+  const { save, accept, waiting } = await savedNote(t);
+  const first = await save('Cafe\u0301.md');
+  await save('old.md');
+  await accept('Caf\u00e9.md');
+  assert.deepEqual(await waiting(), [[first, 'old.md']]);
+});
+
+await test('a save after a refused one keeps the head that the refused one named', async (t) => {
+  const { save, accept, refuse, waiting } = await savedNote(t);
+  await save();
+  await save();
+  await save();
+  await accept('renamed.md');
+  await refuse();
+  assert.deepEqual(await waiting(), [['head', 'old.md']]);
 });
