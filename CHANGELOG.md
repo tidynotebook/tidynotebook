@@ -28,6 +28,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The MCP tool `complete_task` now says how it works: it finds the task by its occurrence or its completion, accepts an older revision, and answers `unchanged` when it completed nothing. Before, its description said that it reports a stale revision, which it never did. The API guide has the same correction. ([PR 1170](https://github.com/tidynotebook/tidynotebook/pull/1170))
 - A large change of a note by an AI app, a restore, an import or a move now has a limited cost. A full change of a typical note of 1 MB takes about 2 seconds. The saved text is always exact. When almost all of a very large note changes, an edit made at the same time on another device can move to the edge of the changed part. ([PR 1171](https://github.com/tidynotebook/tidynotebook/pull/1171))
 - An AI app that you connected, such as Claude or ChatGPT, now stays connected until you remove it, or until nobody uses it for one year. Before, a lost answer, two copies of one app, a month without use or many people behind one address could end the connection. An app that is connected now can need one more sign-in. See [Connect an AI agent](docs/guide/mcp.md#disconnect-an-agent). ([PR 1168](https://github.com/tidynotebook/tidynotebook/pull/1168))
+- An open app now asks at once when new terms or a new privacy policy apply, and it keeps the text that you typed. After you accept them, each open tab goes back to the same place and saves again. Before, the app stopped its saves and showed a note as **View only** until you loaded the page again. ([PR PRNUM](https://github.com/tidynotebook/tidynotebook/pull/PRNUM))
 
 ### Operator changes
 
@@ -38,6 +39,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The server log has the new events `mail.failed`, for each message that the mail service refuses, and `mail.quota_near`, when the sent messages of an installation that limits new accounts come near the quota of its mail service. The value `signup_day` of `mail.budget_exhausted` is gone. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
 - `TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_MAX` now counts all spellings of one mailbox together, such as `a.b@gmail.com` and `ab@gmail.com`. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
 - The log has the new record `oauth.refresh_repeated` when an AI app uses an old refresh token again. It holds the result and the age of the token, and no token, app or account. The limit of 1000 registered AI apps now counts only the apps that nobody connected. ([PR 1168](https://github.com/tidynotebook/tidynotebook/pull/1168))
+- The log record `http.request.completed` of a refused request has the new field `problemCode`, such as `consent_required`. It holds the code only, and no text of the request. A change of the legal documents by an administrator now reaches each open app at once. ([PR PRNUM](https://github.com/tidynotebook/tidynotebook/pull/PRNUM))
 
 ## 0.38.40 - 2026-12-22
 
