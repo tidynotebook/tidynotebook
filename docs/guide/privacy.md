@@ -8,7 +8,8 @@ safe.
 - **You.**
 - **People in a workspace that you share.** They see all the notes in that
   workspace, and nothing in your other workspaces.
-- **People who have a published link.** They see only that note or folder.
+- **People who have a published link and its password.** They see only that note
+  or folder.
 - **AI agents and programs that you connect.** An agent gets the access that you
   give it. An API key gets all the access of your account.
 - **The people who run the server.** On Tidy Notebook cloud, that is us. On your

@@ -3,7 +3,7 @@ post:
   summary: Publish a read-only link to one note or one folder.
   description: >-
     Makes one read-only link over one note, or over one folder and every
-    note below it. The answer holds the token of the new link. The server
+    note below it. Every link needs a password. The answer holds the token of the new link. The server
     keeps only a digest of that token, so this is the one time that the
     value exists outside the address that the caller copies. An owner or an
     admin can publish. A workspace

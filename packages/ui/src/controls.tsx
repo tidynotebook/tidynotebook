@@ -26,7 +26,7 @@ import { WrapText } from './inline-text.tsx';
  * control. No control here writes a class of its own except the distances
  * inside itself.
  */
-import { isTouchInput } from './input-focus.ts';
+import { inputSettings, isTouchInput } from './input-focus.ts';
 
 import {
   buttonClassName,
@@ -351,7 +351,7 @@ export function TextField({
   /** The rule of the field, stated under it at all times. */
   readonly hint?: string | undefined;
   readonly inputType?:
-    'text' | 'email' | 'password' | 'number' | 'search' | undefined;
+    'text' | 'exact' | 'email' | 'password' | 'number' | 'search' | undefined;
   readonly autoComplete?: string | undefined;
   readonly placeholder?: string | undefined;
   readonly required?: boolean | undefined;
@@ -385,9 +385,9 @@ export function TextField({
         invalid: hasError,
         className: inputType === 'search' ? 'ps-8' : undefined,
       })}
-      type={inputType ?? 'text'}
       value={value}
       autoComplete={autoComplete}
+      {...inputSettings(inputType)}
       placeholder={placeholder}
       required={required ?? false}
       aria-required={required ?? false}

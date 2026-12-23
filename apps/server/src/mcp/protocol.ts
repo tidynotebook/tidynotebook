@@ -35,10 +35,11 @@ import type { ServerConfig } from '../config.ts';
 import type { AttemptCounter } from '../plugins/attempt-store.ts';
 import { hostName } from '../plugins/host.ts';
 import type { ProtocolAdapter, ProtocolResult } from '../plugins/register.ts';
-import { applicationOrigins, publishedOrigin } from '../served-origins.ts';
+import { applicationOrigins } from '../served-origins.ts';
 import {
   checkToolRegistry,
   createMcpTools,
+  retiredTools,
   runTool,
   type ContractCall,
   type McpTool,
@@ -218,8 +219,7 @@ export function createMcpProtocol(
   dependencies: McpDependencies,
 ): ProtocolAdapter {
   const { config, identity, attempts } = dependencies;
-  const readerOrigin = publishedOrigin(config.servedOrigins) ?? config.origin;
-  const tools = dependencies.tools ?? createMcpTools(readerOrigin);
+  const tools = dependencies.tools ?? createMcpTools();
   checkToolRegistry(tools);
   const callFor = (doNotTrack: boolean): ContractCall =>
     contractCall(dependencies.app, config.origin, doNotTrack);
@@ -348,6 +348,9 @@ export function createToolHandler(
     );
     if (tool === undefined) {
       report('refused');
+      const retired = retiredTools.get(message.params.name);
+      if (retired !== undefined)
+        return { content: [{ type: 'text', text: retired }], isError: true };
       throw new ProtocolError(
         METHOD_NOT_FOUND,
         'This tool is not available. Read the tool list and try again.',

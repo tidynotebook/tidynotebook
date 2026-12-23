@@ -1172,7 +1172,7 @@ export const publications = pgTable(
     scopeKind: publicationScope('scope_kind').notNull(),
     scopeFileId: uuid('scope_file_id'),
     scopePath: text('scope_path'),
-    /** The slow salted hash of the optional password, or null. */
+    /** The slow salted hash of the password. A link with null opens nothing. */
     passwordDigest: text('password_digest'),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),

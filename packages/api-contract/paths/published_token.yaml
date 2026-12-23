@@ -7,8 +7,8 @@ get:
     security requirement, so no identity hook runs for it and no session
     reaches it. Every state of a link answers one document: it shows the
     note, or it says that the link is not available, or it asks for the
-    password. A link that never existed, a revoked link, an expired link
-    and a wrong password therefore read alike.
+    password. A link that never existed, a revoked link, an expired link,
+    a link without a password and a wrong password therefore read alike.
   tags:
     - published
   security: []

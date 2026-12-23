@@ -8,7 +8,7 @@ import {
   type McpTool,
 } from './registry.ts';
 
-const mcpTools = createMcpTools('https://pages.notes.invalid');
+const mcpTools = createMcpTools();
 
 function compileOutput(tool: McpTool) {
   const { outputSchema } = tool.definition;
@@ -180,7 +180,6 @@ await test('the production registry pins the scopes and operations of every note
         ['trashTask', 'restoreTask', 'mutateTasks'],
       ],
       ['list_changes', 'notes:read', ['listWorkspaceChanges']],
-      ['publish_note', 'notes:write', ['createPublishedLink']],
       ['list_published_links', 'notes:read', ['listPublishedLinks']],
       ['revoke_published_link', 'notes:write', ['revokePublishedLink']],
     ],
@@ -194,12 +193,9 @@ await test('the production registry pins the scopes and operations of every note
       title: tool.definition.title,
       readOnlyHint: tool.scope.endsWith(':read'),
       destructiveHint: tool.scope.endsWith(':write'),
-      idempotentHint: ![
-        'create_note',
-        'create_task',
-        'update_task',
-        'publish_note',
-      ].includes(tool.definition.name),
+      idempotentHint: !['create_note', 'create_task', 'update_task'].includes(
+        tool.definition.name,
+      ),
       openWorldHint: tool.scope.endsWith(':write'),
     });
   }
@@ -243,7 +239,6 @@ await test('tool descriptions name their required inputs and cover an error with
     ['complete_task', 'not the last one'],
     ['delete_task', 'stale revision'],
     ['list_changes', 'expired history'],
-    ['publish_note', 'without publishing access'],
     ['list_published_links', 'not a workspace owner or admin'],
     ['revoke_published_link', 'unavailable link'],
   ]);
@@ -268,41 +263,6 @@ await test('tool descriptions name their required inputs and cover an error with
       definition.name,
     );
   }
-});
-
-await test('publishing refuses a link password before making an API call', async () => {
-  const publish = mcpTools.find(
-    ({ definition }) => definition.name === 'publish_note',
-  );
-  assert.ok(publish);
-  const answer = await runTool(
-    publish,
-    {
-      workspaceId: 'd9428888-122b-11e1-b85c-61cd3cbb3210',
-      fileId: 'd9428889-122b-11e1-b85c-61cd3cbb3210',
-      password: 'synthetic example',
-    },
-    async () => assert.fail('A link must not be created from this request.'),
-  );
-  assert.equal(answer.isError, true);
-  assert.match(JSON.stringify(answer.content), /Tidy Notebook app/);
-  assert.doesNotMatch(JSON.stringify(answer), /synthetic example/);
-});
-
-await test('publishing explains the cloud plan restriction without changing access', async () => {
-  const publish = mcpTools.find(
-    ({ definition }) => definition.name === 'publish_note',
-  );
-  assert.ok(publish);
-  const workspaceId = 'd9428888-122b-11e1-b85c-61cd3cbb3210';
-  const fileId = 'd9428889-122b-11e1-b85c-61cd3cbb3210';
-  const answer = await runTool(publish, { workspaceId, fileId }, async (id) => {
-    assert.equal(id, 'createPublishedLink');
-    return { status: 403, body: { code: 'publishing_off' } };
-  });
-  assert.equal(answer.isError, true);
-  assert.match(JSON.stringify(answer.content), /workspace's plan/);
-  assert.match(JSON.stringify(answer.content), /requires Standard or Pro/);
 });
 
 await test('the full tool list fits within 64 KiB', () => {

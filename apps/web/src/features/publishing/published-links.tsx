@@ -60,6 +60,7 @@ import { useFiles } from '../../shell/files-context.ts';
 import {
   linkFacts,
   linkTitle,
+  noPasswordHint,
   notesInScope,
   openableLinkScope,
   shownLinkFacts,
@@ -93,6 +94,23 @@ export function PublishedLinksView(): ReactNode {
     );
 
   return <PublishedLinksList workspaceId={workspaceId} />;
+}
+
+/** The title, and what to do about links with no password, if there are any. */
+function LinksHeader({
+  links,
+}: {
+  readonly links: readonly PublishedLink[];
+}): ReactNode {
+  const closed = links.some(
+    (link) => !link.takenDown && !link.passwordProtected,
+  );
+  return (
+    <PageHeader
+      title={publishedLinksTitle}
+      description={closed ? noPasswordHint : undefined}
+    />
+  );
 }
 
 /** The listing and the one action of the screen. */
@@ -173,12 +191,12 @@ function PublishedLinksList({
           <EmptyState
             icon={<LinkIcon size={20} />}
             title="No published links"
-            description="Open a note or a folder and select Publish. You get one link that opens it for a person who has no account."
+            description="Open a note or a folder and select Publish. You get one link that opens it with a password, for a person who has no account."
           />
         ) : null
       }
     >
-      <PageHeader title={publishedLinksTitle} />
+      <LinksHeader links={rows} />
       <Stack
         gap={4}
         as="div"

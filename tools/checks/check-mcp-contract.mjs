@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { join } from 'node:path';
 import { checkDataAt, readJson, record, root } from '../workspace.mjs';
 
 const snapshot = 'tools/checks/mcp-tool-contract-changes.json';
+const retired = 'tools/checks/retired-mcp-tools.json';
 const firstRelease = 'v0.34.0';
 const firstSnapshot = `tools/checks/fixtures/mcp-${firstRelease}.json`;
 const stableTag = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
@@ -40,11 +42,31 @@ function latestRelease(fetchRelease) {
   return tag;
 }
 
+/** @param {unknown} document */
+function retiredNames(document) {
+  assert.ok(
+    Array.isArray(document) &&
+      document.every((name) => typeof name === 'string'),
+    `${retired} must be a list of tool names.`,
+  );
+  return new Set(document);
+}
+
+/** @param {Record<string, unknown>} tools @param {ReadonlySet<string>} names */
+function withoutTools(tools, names) {
+  return Object.fromEntries(
+    Object.entries(tools).filter(([name]) => !names.has(name)),
+  );
+}
+
 /** @param {string} revision */
 function recordedContract(revision) {
   const baseline = checkDataAt(revision, firstSnapshot);
   assert.ok(baseline, `${revision} has no ${firstSnapshot}.`);
-  return { ...record(baseline), ...record(checkDataAt(revision, snapshot)) };
+  return withoutTools(
+    { ...record(baseline), ...record(checkDataAt(revision, snapshot)) },
+    retiredNames(checkDataAt(revision, retired) ?? []),
+  );
 }
 
 function currentContract() {
@@ -55,7 +77,7 @@ function currentContract() {
       '--input-type=module',
       '--eval',
       `import { createMcpTools } from '@tidynotebook/server';
-    process.stdout.write(JSON.stringify(createMcpTools('https://notes.invalid')));`,
+    process.stdout.write(JSON.stringify(createMcpTools()));`,
     ],
     { cwd: root, encoding: 'utf8', timeout: 25_000 },
   );
@@ -193,19 +215,6 @@ function checkSchema(before, after, direction, path, errors) {
       checkSchema(field, fields[key], direction, fieldPath, errors);
       continue;
     }
-    // Directory rules prohibit handling passwords. The publish tool refuses
-    // this released optional input before creating a link.
-    if (
-      fieldPath === 'publish_note.inputSchema.password' &&
-      isDeepStrictEqual(field, {
-        type: 'string',
-        minLength: 15,
-        maxLength: 512,
-      }) &&
-      Array.isArray(oldRules.required) &&
-      !oldRules.required.includes(key)
-    )
-      continue;
     errors.push(`${fieldPath} was removed.`);
   }
   for (const key of Object.keys(fields)) {
@@ -219,11 +228,20 @@ function checkSchema(before, after, direction, path, errors) {
     checkSchema(oldItems, items, direction, `${path}.items`, errors);
 }
 
-/** @param {Record<string, unknown>} released @param {Record<string, unknown>} current */
-export function checkToolContract(released, current) {
+/**
+ * @param {Record<string, unknown>} released
+ * @param {Record<string, unknown>} current
+ * @param {ReadonlySet<string>} [retiredTools] The names that left the list on
+ *   purpose. The server still answers a call to each one with a refusal.
+ */
+export function checkToolContract(released, current, retiredTools = new Set()) {
   /** @type {string[]} */
   const errors = [];
+  for (const name of retiredTools)
+    if (Object.hasOwn(current, name))
+      errors.push(`${name} uses the name of a retired tool.`);
   for (const [name, oldTool] of Object.entries(released)) {
+    if (retiredTools.has(name)) continue;
     if (!Object.hasOwn(current, name)) {
       errors.push(`${name} was removed.`);
       continue;
@@ -254,9 +272,10 @@ export function checkToolContract(released, current) {
  * @param {string} base
  * @param {Record<string, unknown>} before
  * @param {Record<string, unknown>} after
+ * @param {ReadonlySet<string>} names
  */
-function requireContract(base, before, after) {
-  const errors = checkToolContract(before, after);
+function requireContract(base, before, after, names) {
+  const errors = checkToolContract(before, after, names);
   assert.equal(
     errors.length,
     0,
@@ -269,10 +288,21 @@ const [action, base] = process.argv.slice(2);
 if (import.meta.main && action === 'since') {
   // Hosted servers run main, so a client can know a tool before its release.
   assert.ok(base, 'Specify the main base commit.');
-  requireContract(base, recordedContract(base), recordedContract('HEAD'));
+  requireContract(
+    base,
+    recordedContract(base),
+    recordedContract('HEAD'),
+    retiredNames(checkDataAt('HEAD', retired) ?? []),
+  );
 } else if (import.meta.main) {
   const contract = currentContract();
-  const baseline = await readJson(join(root, firstSnapshot));
+  const names = retiredNames(
+    JSON.parse(await readFile(join(root, retired), 'utf8')),
+  );
+  const baseline = withoutTools(
+    record(await readJson(join(root, firstSnapshot))),
+    names,
+  );
   if (action === 'snapshot') {
     const changes = Object.fromEntries(
       Object.entries(contract).filter(
@@ -286,6 +316,7 @@ if (import.meta.main && action === 'since') {
       tag,
       tag === firstRelease ? baseline : recordedContract(tag),
       contract,
+      names,
     );
     const changes = await readJson(join(root, snapshot)).catch((error) => {
       if (record(error).code === 'ENOENT') return {};

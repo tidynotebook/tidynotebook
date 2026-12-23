@@ -23,7 +23,7 @@ import type {
 } from './ports.ts';
 import { readPublishedNote } from './read-note.ts';
 
-const address = { tokenDigest: 'token-digest', ticketDigest: null };
+const address = { tokenDigest: 'token-digest', ticketDigest: 'ticket-digest' };
 const inScope = '10000000-0000-4000-8000-000000000001';
 const outOfScope = '10000000-0000-4000-8000-000000000002';
 const inTrash = '10000000-0000-4000-8000-000000000003';
@@ -57,7 +57,7 @@ const link: PublishedLink = {
   createdAt: '2026-09-16T07:00:00.000Z',
   expiresAt: null,
   revokedAt: null,
-  passwordProtected: false,
+  passwordProtected: true,
 };
 
 /** A context whose store forgets the scope of the link. */
@@ -73,7 +73,12 @@ function contextOf(current: PublishedLink): PublicationContext & {
   const reader: PublicationReader = {
     linkByTokenDigest: (tokenDigest) =>
       Promise.resolve(tokenDigest === 'token-digest' ? current : null),
-    ticketOfLink: () => Promise.resolve(null),
+    ticketOfLink: (link) =>
+      Promise.resolve({
+        publicationId: link.publicationId,
+        issuedAt: '2026-09-16T07:00:00.000Z',
+        expiresAt: '2036-09-16T07:00:00.000Z',
+      }),
     noteOfLink: (_link, fileId) =>
       Promise.resolve(notes.find((entry) => entry.fileId === fileId) ?? null),
     notesOfLink: (_link, limit) =>

@@ -2194,7 +2194,7 @@ export const listPublishedLinks = <ThrowOnError extends boolean = false>(options
 /**
  * Publish a read-only link to one note or one folder.
  *
- * Makes one read-only link over one note, or over one folder and every note below it. The answer holds the token of the new link. The server keeps only a digest of that token, so this is the one time that the value exists outside the address that the caller copies. An owner or an admin can publish. A workspace holds a bounded number of links, and a request past that bound is refused.
+ * Makes one read-only link over one note, or over one folder and every note below it. Every link needs a password. The answer holds the token of the new link. The server keeps only a digest of that token, so this is the one time that the value exists outside the address that the caller copies. An owner or an admin can publish. A workspace holds a bounded number of links, and a request past that bound is refused.
  */
 export const createPublishedLink = <ThrowOnError extends boolean = false>(options: Options<CreatePublishedLinkData, ThrowOnError>): RequestResult<CreatePublishedLinkResponses, CreatePublishedLinkErrors, ThrowOnError> => (options.client ?? client).post<CreatePublishedLinkResponses, CreatePublishedLinkErrors, ThrowOnError>({
     security: [{
@@ -2834,7 +2834,7 @@ export const serveMcp = <ThrowOnError extends boolean = false>(options: Options<
 /**
  * Read the page of a published link.
  *
- * Answers the published note as one HTML document that the server builds with the one sanitized renderer. The operation declares an empty security requirement, so no identity hook runs for it and no session reaches it. Every state of a link answers one document: it shows the note, or it says that the link is not available, or it asks for the password. A link that never existed, a revoked link, an expired link and a wrong password therefore read alike.
+ * Answers the published note as one HTML document that the server builds with the one sanitized renderer. The operation declares an empty security requirement, so no identity hook runs for it and no session reaches it. Every state of a link answers one document: it shows the note, or it says that the link is not available, or it asks for the password. A link that never existed, a revoked link, an expired link, a link without a password and a wrong password therefore read alike.
  */
 export const getPublishedPage = <ThrowOnError extends boolean = false>(options: Options<GetPublishedPageData, ThrowOnError>): RequestResult<GetPublishedPageResponses, GetPublishedPageErrors, ThrowOnError> => (options.client ?? client).get<GetPublishedPageResponses, GetPublishedPageErrors, ThrowOnError>({ url: '/published/{token}', ...options });
 
@@ -2863,14 +2863,14 @@ export const getPublishedAttachment = <ThrowOnError extends boolean = false>(opt
 /**
  * Read the report form of a published link.
  *
- * Answers one HTML document that the server builds, with no script. The form asks for a reason from a fixed list and an optional note. The form answers the same document for every token, so it states nothing about the link.
+ * Answers one HTML document that the server builds, with no script. The form asks for a reason from a fixed list and an optional note. A token of a link that opens nothing answers the page of a link that is not available, whatever the cause.
  */
 export const getReportPage = <ThrowOnError extends boolean = false>(options: Options<GetReportPageData, ThrowOnError>): RequestResult<GetReportPageResponses, GetReportPageErrors, ThrowOnError> => (options.client ?? client).get<GetReportPageResponses, GetReportPageErrors, ThrowOnError>({ url: '/published/{token}/report', ...options });
 
 /**
  * Report a published link to the administrators.
  *
- * Takes the reason and the note of the report form and answers one document that thanks the reader. The report is the second write of the reader path. One narrow function stores it for a link that opens now, and stores nothing for any other token. Both answer the same document. The operation declares an empty security requirement, so no identity hook runs for it. The attempt limit of this route counts each client address, and each /64 prefix of an IPv6 address.
+ * Takes the reason and the note of the report form and answers one document that thanks the reader. The report is the second write of the reader path. One narrow function stores it for a link that opens now, and stores nothing for any other token. A token of a link that opens nothing answers the page of a link that is not available. The operation declares an empty security requirement, so no identity hook runs for it. The attempt limit of this route counts each client address, and each /64 prefix of an IPv6 address.
  */
 export const reportPublishedLink = <ThrowOnError extends boolean = false>(options: Options<ReportPublishedLinkData, ThrowOnError>): RequestResult<ReportPublishedLinkResponses, ReportPublishedLinkErrors, ThrowOnError> => (options.client ?? client).post<ReportPublishedLinkResponses, ReportPublishedLinkErrors, ThrowOnError>({
     ...urlSearchParamsBodySerializer,

@@ -1,7 +1,7 @@
 # Publish a note
 
-Share a note or a folder with a link. The people who open the link need no
-account, and they cannot change your text.
+Share a note or a folder with a link and a password. The people who open the
+link need no account, and they cannot change your text.
 
 On Tidy Notebook cloud, you need the Standard or the Pro plan to publish. See
 [Account and plans](account.md#plans).
@@ -13,18 +13,18 @@ On Tidy Notebook cloud, you need the Standard or the Pro plan to publish. See
    Select **Note actions** at the top of the page, then **Publish**. For a
    folder, open its menu in the sidebar and select **Publish**.
 
-2. **Choose the options, if you want them**
+2. **Set a password**
 
-   Set **Expiry** to 1, 7 or 30 days if the link must stop by itself. Add a
-   **Password** if only some people can read it. A password needs at least 15
-   characters.
+   Each link needs a **Password** of at least 15 characters. Use a new password,
+   and not the password of an account. Set **Expiry** to 1, 7 or 30 days if the
+   link must stop by itself.
 
 3. **Copy the link**
 
    Select **Publish**, then **Copy link**. The app shows the link only one time,
    so paste it somewhere before you select **Done**.
 
-If you lose the link, stop it and publish the note again.
+If you lose the link or the password, stop the link and publish the note again.
 
 Send the password in a different message from the link. A person who has both
 can read the note.
@@ -37,8 +37,17 @@ can read the note.
 The link stops immediately, and you cannot start it again. To share the note
 later, publish it again.
 
+## Links without a password
+
+A link without a password is closed, also a link that you made earlier. A person
+who opens it sees only that the link is not available. In **Published links**,
+it shows **Closed: no password**. To share the note again, publish it with a
+password and send the new link.
+
 ## What people see
 
+- First they see a page that asks for the password of the shared page. It shows
+  no name and no text of the note.
 - They see the last saved version of the note, with its pictures and diagrams.
   When you change the note, they see the new text.
 - A link to a folder shows the names of all its notes and opens each one. Notes

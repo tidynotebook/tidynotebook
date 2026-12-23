@@ -27,7 +27,10 @@ const inviteRoles = {
   values: ['admin', 'editor', 'viewer'],
 } as const;
 
-/** The tools of the MCP server. A new tool reports `other` until it is added. */
+/**
+ * The tools of the MCP server, with the retired ones that an old client can
+ * still call. A new tool reports `other` until it is added.
+ */
 export const analyticsToolNames = [
   'list_workspaces',
   'list_notes',
