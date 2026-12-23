@@ -44,7 +44,7 @@ const apiRequests = createRequestWindow(minimumWindowRequests);
  * The paths whose request trace is never kept: the probes, the sync poll and
  * stream, the session read, the event intake, the operator's read of the
  * events and the static files. Each comes often and alone, so its trace costs
- * span quota and shows nothing that its request metric does not show.
+ * span quota and shows little that the request metric of its group does not.
  */
 const untracedPaths: readonly RegExp[] = [
   /^\/(api\/)?(health|ready)(\/|$)/,

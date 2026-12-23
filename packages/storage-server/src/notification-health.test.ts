@@ -188,21 +188,23 @@ void test('the receipt health counts the lost and late pushes of the last hour a
   await store.close();
 });
 
-void test('only a subscription that does not exist any more is no failure of the server', async () => {
+void test('a channel that does not exist any more has its own counts and is no failure of the server', async () => {
   await using database = await openTestDatabase();
   const { admin, appUrl } = database;
-  const person = await signUp(database, 'one');
   const store = openWorkspaceStore(appUrl, createDocumentService());
+  const people = [
+    await signUp(database, 'one'),
+    await signUp(database, 'two'),
+    await signUp(database, 'three'),
+  ] as const;
+  const [one, two, three] = people;
 
-  for (const [result, status, failures] of [
-    ['gone', 404, 0],
-    ['gone', 410, 0],
-    ['gone', 403, 1],
-    ['gone', null, 1],
-    ['refused', 401, 1],
-    ['refused', 403, 1],
-    ['refused', 404, 1],
-  ] as const) {
+  /** Sends one reminder to a new device, whose service gives this answer. */
+  const answer = async (
+    person: TestAccount,
+    result: 'accepted' | 'gone' | 'refused',
+    status: number | null,
+  ) => {
     const token = randomUUID();
     const scheduleId = await planReminder(database, store, person);
     await admin.query(
@@ -233,18 +235,56 @@ void test('only a subscription that does not exist any more is no failure of the
       'select record_delivery_result($1, $2, null, null, $3::integer)',
       [token, result, status],
     );
-    const { rows } = await admin.query(
-      'select state from notification_deliveries',
-    );
-    assert.deepEqual(rows, [{ state: 'dead_letter' }]);
+  };
+
+  /** The failures, the gone deliveries and people, and all deliveries. */
+  const count = async () => {
     const health = await readHealth(database);
-    assert.deepEqual(
-      [health?.failedAttempts, health?.deadLetters],
-      [failures, failures],
-      `${result} ${status}`,
-    );
     await admin.query('delete from notification_deliveries');
+    return [
+      health?.failedAttempts,
+      health?.deadLetters,
+      health?.goneDeliveries,
+      health?.goneRecipients,
+      health?.finishedDeliveries,
+    ];
+  };
+
+  for (const [result, status, expected] of [
+    ['gone', 404, [0, 0, 1, 1, 1]],
+    ['gone', 410, [0, 0, 1, 1, 1]],
+    ['gone', 403, [1, 1, 0, 0, 1]],
+    ['gone', null, [1, 1, 0, 0, 1]],
+    ['refused', 401, [1, 1, 0, 0, 1]],
+    ['refused', 403, [1, 1, 0, 0, 1]],
+    ['refused', 404, [1, 1, 0, 0, 1]],
+  ] as const) {
+    await answer(one, result, status);
+    assert.deepEqual(await count(), expected, `${result} ${status}`);
   }
+
+  for (const person of [one, one, two]) await answer(person, 'gone', 410);
+  assert.deepEqual(await count(), [0, 0, 3, 2, 3], 'two people');
+
+  for (const person of people) {
+    await answer(person, 'gone', 404);
+    await answer(person, 'accepted', 201);
+  }
+  await answer(three, 'accepted', 201);
+  assert.deepEqual(await count(), [0, 0, 3, 3, 7], 'three people');
+
+  for (const person of people) await answer(person, 'gone', 404);
+  await answer(one, 'accepted', 201);
+  await admin.query(
+    "update notification_deliveries set state = 'cancelled' where state = 'accepted'",
+  );
+  assert.deepEqual(await count(), [0, 0, 3, 3, 3], 'a cancelled delivery');
+
+  await answer(one, 'gone', 404);
+  await admin.query(
+    "update notification_deliveries set finished_at = now() - interval '61 minutes'",
+  );
+  assert.deepEqual(await count(), [0, 0, 0, 0, 0], 'more than an hour ago');
 
   await store.close();
 });

@@ -36,17 +36,22 @@ least 2 people, so a fault of only one person does not fail the check.
 
 Lost and late receipts count together, and only for devices that confirmed a push
 before. This rule has two limits. A fault in an hour in which only one person gets
-reminders does not fail the check. Receipts that stop for less than about 28
-minutes do not fail it either.
+reminders does not fail the check. A short stop of receipts does not fail it when
+most notifications of the hour have a receipt.
 
 </details>
 
 <details>
-<summary>Does an expired subscription fail /health/reminders?</summary>
+<summary>Does a channel that does not exist any more fail /health/reminders?</summary>
 
-No. When a push service answers with status 404 or 410, the subscription does not
-exist any more. The app turns that channel off, and the check does not count it. A
-different refusal, such as 401 or 403 for a wrong VAPID key, fails the check.
+Not for one or two people. The status 404 or 410 of a push subscription or a
+different channel, such as ntfy, Gotify or a webhook, says that it does not exist
+any more. The app turns that channel off.
+
+The check fails when at least 3 people have such an answer in the last hour, and
+these answers are at least half of all deliveries. Then the fault is probably not
+in the channels. A different refusal, such as 401 or 403 for a wrong VAPID key,
+fails the check for one delivery.
 
 </details>
 
