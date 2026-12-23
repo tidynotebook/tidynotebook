@@ -92,6 +92,9 @@ directories.
    [OpenAI portal](https://platform.openai.com/plugins), select its MCP server,
    then [**Rescan**](https://developers.openai.com/plugins/deploy/submission#scan-your-latest-changes).
    Correct each held tool. OpenAI also scans the server daily.
+   If the deployment broke a tool that users have now,
+   [roll back the server](https://developers.openai.com/plugins/deploy/app-review#other-changes)
+   and do not wait for the review.
 5. If the skill or the listing text in the package changed, prepare the hosted
    packages again, as in the section above. OpenAI reviews each new ZIP.
 6. Call the changed tool one time in Claude and one time in ChatGPT.
