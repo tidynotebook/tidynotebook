@@ -1,6 +1,6 @@
 /** Accepted path link indexing and atomic move rewrites. */
-import { setImmediate as nextTurn } from 'node:timers/promises';
 import { createHash, randomUUID } from 'node:crypto';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
@@ -14,11 +14,11 @@ import {
 } from '@tidynotebook/core';
 import {
   MarkdownLimitError,
-  rewriteRelativeReferences,
   type ReferenceRewrite,
 } from '@tidynotebook/markdown';
 import { portableLinkSources } from '../key-lookup-queries.ts';
-import { noteTitle, searchableNote, searchTextRule } from '../search-text.ts';
+import { parseSearchableNote, rewriteMovedReferences } from '../note-parser.ts';
+import { noteTitle, searchTextRule } from '../search-text.ts';
 import { files, noteDocuments, noteLinks, searchIndex } from '../schema.ts';
 
 function markdownDigest(text: string): string {
@@ -39,25 +39,33 @@ function tips(input: AcceptedInput): ReadonlyMap<string, StoredRevisionInput> {
  * can be over that limit now. The person did not send it in this changeset,
  * so it must not refuse the move of another note. The grammar cannot read its
  * links, so it keeps its text as it is. A note that the changeset sends is
- * read by `rewriteRelativeReferences` alone, so its refusal refuses the
+ * read by `rewriteMovedReferences` alone, so its refusal refuses the
  * changeset with the typed limit failure.
  */
-function storedRewrite(
+async function storedRewrite(
   text: string,
   path: string,
   movedPaths: ReadonlyMap<string, string>,
-): ReferenceRewrite | null {
+): Promise<ReferenceRewrite | null> {
   try {
-    return rewriteRelativeReferences(text, path, movedPaths);
+    return await rewriteMovedReferences(text, path, movedPaths);
   } catch (error) {
     if (error instanceof MarkdownLimitError) return null;
     throw error;
   }
 }
 
+/**
+ * The most links of one insert. Links go as arrays, because one statement
+ * takes at most 65,535 parameters. The parts keep each statement below the
+ * statement timeout.
+ */
+const linksPerInsert = 10_000;
+
 /** Replaces search and link rows for every accepted head in one write. */
 export async function updateAcceptedIndexes(
   db: NodePgDatabase,
+  client: pg.PoolClient,
   workspaceId: string,
   acceptedHeads: ReadonlyMap<string, StoredRevisionInput>,
 ): Promise<void> {
@@ -96,7 +104,7 @@ export async function updateAcceptedIndexes(
     // A turn between two notes lets the server answer other requests.
     if (linked.length > 0) await nextTurn();
     const text = tip.content.kind === 'markdown' ? tip.content.text : '';
-    const indexed = searchableNote(text, tip.path);
+    const indexed = await parseSearchableNote(text, tip.path);
     const targets = new Set(
       indexed.links.flatMap((link) =>
         link.targetPath === null ? [] : [link.targetPath],
@@ -116,15 +124,25 @@ export async function updateAcceptedIndexes(
     })),
   );
   const links = linked.flatMap(({ tip, targets }) =>
-    [...targets].map((targetPath) => ({
-      workspaceId,
-      sourceFileId: tip.fileId,
-      sourceRevisionId: tip.id,
-      sourcePath: tip.path,
-      targetPath,
-    })),
+    [...targets].map((targetPath) => ({ tip, targetPath })),
   );
-  if (links.length > 0) await db.insert(noteLinks).values(links);
+  for (let from = 0; from < links.length; from += linksPerInsert) {
+    const part = links.slice(from, from + linksPerInsert);
+    await client.query(
+      `insert into note_links
+         (workspace_id, source_file_id, source_revision_id, source_path, target_path)
+       select $1, link.file_id, link.revision_id, link.source_path, link.target_path
+       from unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[])
+         as link(file_id, revision_id, source_path, target_path)`,
+      [
+        workspaceId,
+        part.map(({ tip }) => tip.fileId),
+        part.map(({ tip }) => tip.id),
+        part.map(({ tip }) => tip.path),
+        part.map(({ targetPath }) => targetPath),
+      ],
+    );
+  }
 }
 
 /** Adds note revisions that keep portable links live after a path move. */
@@ -190,16 +208,16 @@ export async function expandMovedReferences(
     ]),
   );
   for (const revision of input.revisions) {
-    if (submittedTips.get(revision.fileId)?.id !== revision.id) {
-      rewritten.push(revision);
-      continue;
-    }
-    if (revision.content.kind !== 'markdown') {
+    await nextTurn();
+    if (
+      submittedTips.get(revision.fileId)?.id !== revision.id ||
+      revision.content.kind !== 'markdown'
+    ) {
       rewritten.push(revision);
       continue;
     }
     const sourcePath = currentById.get(revision.fileId)?.path ?? revision.path;
-    const changed = rewriteRelativeReferences(
+    const changed = await rewriteMovedReferences(
       revision.content.text,
       sourcePath,
       movedPaths,
@@ -243,7 +261,7 @@ export async function expandMovedReferences(
       source.text === null
     )
       continue;
-    const changed = storedRewrite(source.text, source.path, movedPaths);
+    const changed = await storedRewrite(source.text, source.path, movedPaths);
     if (changed === null || changed.count === 0) continue;
     const stored = await readDocument(db, workspaceId, source.fileId);
     if (stored === null) continue;

@@ -172,6 +172,11 @@ export type LogEventFields = {
     readonly queued: number;
     readonly oldestAgeSeconds: number;
   };
+  /**
+   * The worker that parses the large notes gave no result, so the save of the
+   * note failed. The reason is `exit`, `deadline`, `memory` or `error`.
+   */
+  readonly 'note_parser.failed': { readonly reason: string };
   /** A queued erasure is older than the bound that the privacy notice names. */
   readonly 'workspace.erasure.overdue': {
     readonly oldestAgeSeconds: number;
@@ -188,6 +193,8 @@ export type LogEventFields = {
     readonly missedSchedules: number;
     readonly failedAttempts: number;
     readonly deadLetters: number;
+    readonly goneRecipients: number;
+    readonly finishedRecipients: number;
     readonly acceptedWithoutReceipt: number;
     readonly unknownReceiptGaps: number;
     readonly monitoredReceipts: number;
@@ -357,6 +364,7 @@ export const logEventCatalog = {
     level: 'error',
     fields: ['errorClass', 'attempts'],
   },
+  'note_parser.failed': { level: 'error', fields: ['reason'] },
   'maintenance.completed': { level: 'info', fields: ['job', 'durationMs'] },
   'database.query_failed': {
     level: 'warn',
@@ -383,6 +391,8 @@ export const logEventCatalog = {
       'missedSchedules',
       'failedAttempts',
       'deadLetters',
+      'goneRecipients',
+      'finishedRecipients',
       'acceptedWithoutReceipt',
       'unknownReceiptGaps',
       'monitoredReceipts',

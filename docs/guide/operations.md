@@ -34,6 +34,29 @@ only when at least 3 notifications of the last hour, and at least half of them,
 have no receipt or one that came after more than 5 minutes. They must belong to at
 least 2 people, so a fault of only one person does not fail the check.
 
+Lost and late receipts count together, and only for devices that confirmed a push
+before. This rule has two limits. A fault in an hour in which only one person gets
+reminders does not fail the check. A short stop of receipts does not fail it when
+most notifications of the hour have a receipt.
+
+</details>
+
+<details>
+<summary>Does a channel that does not exist any more fail /health/reminders?</summary>
+
+Not for one or two people. The status 404 or 410 of a push subscription or a
+different channel, such as ntfy, Gotify or a webhook, says that it does not exist
+any more. The app turns that channel off.
+
+The check fails when at least 3 people have such an answer in the last hour, and
+they are at least half of all people with a delivery in that hour. Then the fault
+is probably not in the channels. The alarm ends at the latest one hour after the
+last such answers. A browser channel stays off until the person opens the app in
+that browser. A different channel stays off until the person saves it again.
+
+A different refusal, such as 401 or 403 for a wrong VAPID key, fails the check
+for one delivery.
+
 </details>
 
 ## Read the logs

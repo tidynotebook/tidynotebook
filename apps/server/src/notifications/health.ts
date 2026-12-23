@@ -18,6 +18,21 @@ function systemicReceiptFailure(health: NotificationHealth): boolean {
   );
 }
 
+/**
+ * One person removes a subscription. The same answer for many people at once is
+ * a fault, and it is urgent, because it also turns their channels off. The rule
+ * counts people, because a channel that is off gives no more answers, and the
+ * good deliveries before the fault stay in the count for one hour.
+ */
+const systemicGoneRecipientMinimum = 3;
+
+function systemicGoneFailure(health: NotificationHealth): boolean {
+  return (
+    health.goneRecipients >= systemicGoneRecipientMinimum &&
+    health.goneRecipients * 2 >= health.finishedRecipients
+  );
+}
+
 export function reminderDeliveryHealthy(health: NotificationHealth): boolean {
   return (
     health.overdueSchedules === 0 &&
@@ -26,6 +41,7 @@ export function reminderDeliveryHealthy(health: NotificationHealth): boolean {
     health.deadLetters === 0 &&
     health.failedAttempts < 3 &&
     health.maxDispatchLagSeconds <= 120 &&
+    !systemicGoneFailure(health) &&
     !systemicReceiptFailure(health)
   );
 }
