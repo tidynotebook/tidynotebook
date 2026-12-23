@@ -1279,7 +1279,7 @@
       "rule": "complexity",
       "file": "packages/ui/src/controls.tsx",
       "match": "function `TextField`",
-      "size": 29
+      "size": 28
     },
     {
       "rule": "max-lines",

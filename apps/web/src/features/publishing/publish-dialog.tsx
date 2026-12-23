@@ -215,7 +215,7 @@ export function PublishDialog({
                 id={`${fieldId}-password`}
                 label="Password"
                 value={password}
-                autoComplete="off"
+                inputType="exact"
                 hint={linkPasswordRule}
                 error={passwordError === '' ? undefined : passwordError}
                 onChange={(value) => {
