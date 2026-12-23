@@ -11,7 +11,7 @@
  */
 import { authorize, type Actor } from '../identity/actor.ts';
 import { fail, ok, type Result } from './model.ts';
-import { permitRead } from './permit.ts';
+import { permitRead, stableRead } from './permit.ts';
 import type {
   FilePage,
   FilePageRequest,
@@ -81,16 +81,21 @@ export function listFiles(
   workspaceId: string,
   page: FilePageRequest,
 ): Promise<Result<FilePage>> {
-  return store.transact<Result<FilePage>>(actor, workspaceId, async (tx) => {
-    const permitted = await permitRead(tx, actor, workspaceId);
-    if (!permitted.ok) return permitted;
-    return ok(
-      await tx.listFiles({
-        ...page,
-        limit: pageSize(page.limit),
-      }),
-    );
-  });
+  return store.transact<Result<FilePage>>(
+    actor,
+    workspaceId,
+    async (tx) => {
+      const permitted = await permitRead(tx, actor, workspaceId);
+      if (!permitted.ok) return permitted;
+      return ok(
+        await tx.listFiles({
+          ...page,
+          limit: pageSize(page.limit),
+        }),
+      );
+    },
+    stableRead,
+  );
 }
 
 /**
@@ -122,6 +127,7 @@ export function readFile(
           : await tx.revision(file.headRevisionId);
       return ok({ file, head });
     },
+    stableRead,
   );
 }
 
@@ -179,6 +185,10 @@ export function readHeadForWrite(
  * rather than as a failed precondition. `commitChangeset` applies the same
  * order inside its transaction, so a race only sends the request down the
  * normal path, where the receipt is found again.
+ *
+ * The read takes the workspace lock, so it waits for a first attempt that has
+ * not ended. Without that wait, a retry could miss the receipt and then see
+ * the head that its own first attempt wrote.
  */
 export function readMutationReceipt(
   store: WorkspaceStore,
@@ -216,5 +226,6 @@ export function readRevision(
       if (revision === null) return fail('not_found');
       return ok(revision);
     },
+    stableRead,
   );
 }
