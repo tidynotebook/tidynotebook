@@ -15,11 +15,17 @@ import { createTransport } from 'nodemailer';
 import { envelopeOf, smtpOptions, type MailMessage } from '@tidynotebook/mail';
 import type { MailConfig, MailFields } from '../config.ts';
 
+/**
+ * The claim of a message on the mail quota. A `recovery` message can use the
+ * part of the quota that every other message must leave.
+ */
+export type MailPriority = 'normal' | 'recovery';
+
 /** Sends one message. */
 export type MailTransport = {
   /** The optional support address supplied by the installation. */
   readonly supportUrl?: string | null;
-  send(message: MailMessage): Promise<void>;
+  send(message: MailMessage, priority?: MailPriority): Promise<void>;
 };
 
 /**
@@ -44,6 +50,14 @@ export class MailUnavailableError extends Error {
   constructor() {
     super('Tidy Notebook: the installation has no mail transport.');
     this.name = 'MailUnavailableError';
+  }
+}
+
+/** The failure of a message that the mail quota of this server refuses. */
+export class MailQuotaError extends Error {
+  constructor() {
+    super('Tidy Notebook: the mail quota is used.');
+    this.name = 'MailQuotaError';
   }
 }
 
@@ -77,6 +91,7 @@ export type MailFailureReason =
   | 'authentication'
   | 'security'
   | 'sender'
+  | 'quota'
   | 'other';
 
 /** Reads a member of an unknown error value. */
@@ -84,6 +99,15 @@ function errorMember(error: unknown, key: string): unknown {
   if (error === null || typeof error !== 'object') return undefined;
   return Object.fromEntries(Object.entries(error))[key];
 }
+
+// Resend documents these sentences for its API: "You have exceeded your daily
+// email sending quota." and "Too many requests." It documents no answer of its
+// SMTP server, so the words decide and not a reply code.
+const sendingLimit =
+  /\b(?:sending (?:quota|limit)|(?:daily|monthly)[\w\s]* (?:quota|limit)|(?:quota|rate limit|limit)[\w\s]* exceeded|too many (?:requests|messages|emails))\b/i;
+// The mailbox of the recipient is full (RFC 3463, X.2.2). That is no limit of
+// this sender.
+const fullMailbox = /\b[45]\.2\.2\b|mailbox/i;
 
 /**
  * The kind of one failure of the transport library.
@@ -93,13 +117,16 @@ function errorMember(error: unknown, key: string): unknown {
  */
 export function mailFailureReason(error: unknown): MailFailureReason {
   if (error instanceof MailUnavailableError) return 'unavailable';
+  if (error instanceof MailQuotaError) return 'quota';
   const code = errorMember(error, 'code');
   const responseCode = errorMember(error, 'responseCode');
   // The message of an `Error` is an own property that is not enumerable, so
   // it is read directly. It reaches only the test below, never an answer.
   const message =
     error instanceof Error ? error.message : errorMember(error, 'message');
-  const text = typeof message === 'string' ? message : '';
+  // The name of a Resend error holds underscores, such as daily_quota_exceeded.
+  const text = typeof message === 'string' ? message.replaceAll('_', ' ') : '';
+  if (sendingLimit.test(text) && !fullMailbox.test(text)) return 'quota';
   if (code === 'EAUTH' || responseCode === 535) return 'authentication';
   if (code === 'ETLS' || /ssl|tls|certificate|wrong version/i.test(text))
     return 'security';
@@ -159,6 +186,14 @@ export function createMailTransport(
   };
 }
 
+/** The messages that each address can still get. */
+export type AddressBudget = {
+  /** Takes one message, and answers `false` when the budget is used. */
+  take(address: string): Promise<boolean>;
+  /** Returns a taken message that did not go. */
+  giveBack(address: string): Promise<void>;
+};
+
 /**
  * A transport that sends a message only while its address has budget left.
  *
@@ -166,22 +201,30 @@ export function createMailTransport(
  * repeated sign-up and a password reset. Each of those goes through this one
  * transport, so no sender can skip the budget. A message over the budget is
  * dropped in silence, because the answer to the person who caused it must
- * stay the same whatever the address is.
+ * stay the same whatever the address is. A message that the mail service
+ * refuses goes back to the budget, so a person who tries again sees the
+ * refusal and not the silence.
  */
 export function budgetedTransport(
   mailer: Mailer,
-  mayMail: (address: string) => Promise<boolean>,
+  budget: AddressBudget,
   dropped: () => void = () => {},
 ): Mailer {
   /** One transport under the budget of each address. */
   const budgeted = (transport: MailTransport): MailTransport => ({
     supportUrl: transport.supportUrl ?? null,
-    async send(message: MailMessage): Promise<void> {
-      if (!(await mayMail(message.to))) {
+    async send(message: MailMessage, priority?: MailPriority): Promise<void> {
+      if (!(await budget.take(message.to))) {
         dropped();
         return;
       }
-      await transport.send(message);
+      try {
+        await transport.send(message, priority);
+      } catch (error) {
+        // The failed message is the news, so a failure here does not hide it.
+        await budget.giveBack(message.to).catch(() => undefined);
+        throw error;
+      }
     },
   });
   return {
@@ -191,6 +234,6 @@ export function budgetedTransport(
       const transport = await mailer.current();
       return transport === null ? null : budgeted(transport);
     },
-    send: (message) => budgeted(mailer).send(message),
+    send: (message, priority) => budgeted(mailer).send(message, priority),
   };
 }

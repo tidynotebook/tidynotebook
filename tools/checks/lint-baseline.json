@@ -35,7 +35,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/auth/setup.ts",
       "match": "function `createSetupHandlers`",
-      "size": 264
+      "size": 260
     },
     {
       "rule": "complexity",
@@ -185,7 +185,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/administration.ts",
       "match": "function `createAdministrationHandlers`",
-      "size": 398
+      "size": 392
     },
     {
       "rule": "max-lines-per-function",
@@ -515,7 +515,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/sign-up.tsx",
       "match": "function `SignUpForm`",
-      "size": 166
+      "size": 155
     },
     {
       "rule": "max-lines-per-function",

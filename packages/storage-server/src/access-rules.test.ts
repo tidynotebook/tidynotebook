@@ -97,6 +97,7 @@ const rules: Readonly<Record<string, Access>> = {
   installation_settings: closed,
   invitations: closed,
   live_paths: content('read insert update delete'),
+  mail_days: closed,
   memberships: readByMembers,
   monthly_usage: closed,
   mutation_receipts: memberOwned('read insert'),

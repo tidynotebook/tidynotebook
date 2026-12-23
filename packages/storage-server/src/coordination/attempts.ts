@@ -10,6 +10,8 @@ export type AttemptCount = {
 export type AttemptCounters = {
   /** Counts one attempt against `key` and answers the state after it. */
   countAttempt(key: string, windowMs: number): Promise<AttemptCount>;
+  /** Takes back one attempt whose work did not happen. */
+  giveBackAttempt(key: string): Promise<void>;
   /** Answers the state of `key` without counting an attempt against it. */
   readAttempt(key: string, windowMs: number): Promise<AttemptCount>;
   /**
@@ -56,6 +58,11 @@ export function attemptCounters(query: CoordinationQuery): AttemptCounters {
         [key, Math.max(1, Math.round(windowMs))],
       );
       return countOf(result.rows);
+    },
+
+    async giveBackAttempt(key) {
+      checkKey(key);
+      await query('select notesapp_give_back_attempt($1)', [key]);
     },
 
     async readAttempt(key, windowMs) {

@@ -6,6 +6,7 @@ import { envelopeOf, smtpOptions, type MailMessage } from '@tidynotebook/mail';
 import {
   budgetedTransport,
   mailFailureReason,
+  MailQuotaError,
   MailUnavailableError,
   noMailer,
   type Mailer,
@@ -72,10 +73,13 @@ await test('a budgeted transport sends while the address has budget', async () =
   let dropped = 0;
   const transport = budgetedTransport(
     inner,
-    (address) => {
-      asked.push(address);
-      left -= 1;
-      return Promise.resolve(left >= 0);
+    {
+      take: (address) => {
+        asked.push(address);
+        left -= 1;
+        return Promise.resolve(left >= 0);
+      },
+      giveBack: () => assert.fail('every message went'),
     },
     () => {
       dropped += 1;
@@ -93,10 +97,63 @@ await test('a budgeted transport sends while the address has budget', async () =
   await taken?.send(message);
   assert.equal(sent.length, 2);
   assert.equal(dropped, 2);
-  const none = budgetedTransport(noMailer, () => Promise.resolve(true));
+  const none = budgetedTransport(noMailer, {
+    take: () => Promise.resolve(true),
+    giveBack: () => Promise.resolve(),
+  });
   assert.equal(await none.current(), null);
   assert.equal(await none.available(), false);
   await assert.rejects(none.send(message), MailUnavailableError);
+});
+
+await test('a refused message does not use the budget of its address', async () => {
+  const refused = new Error('refused');
+  const send = (): Promise<void> => Promise.reject(refused);
+  let left = 3;
+  const transport = budgetedTransport(
+    {
+      available: () => Promise.resolve(true),
+      current: () => Promise.resolve({ send }),
+      send,
+    },
+    {
+      take: () => {
+        left -= 1;
+        return Promise.resolve(left >= 0);
+      },
+      giveBack: () => {
+        left += 1;
+        return Promise.reject(new Error('database'));
+      },
+    },
+    () => assert.fail('a refusal became a silence'),
+  );
+  // More tries than the budget holds, and each one still tells the failure.
+  for (let attempt = 0; attempt < 5; attempt += 1)
+    await assert.rejects(transport.send(message), refused);
+  assert.equal(left, 3);
+});
+
+await test('the priority of a message reaches the transport', async () => {
+  const priorities: unknown[] = [];
+  const send = (_message: MailMessage, priority?: string): Promise<void> => {
+    priorities.push(priority);
+    return Promise.resolve();
+  };
+  const transport = budgetedTransport(
+    {
+      available: () => Promise.resolve(true),
+      current: () => Promise.resolve({ send }),
+      send,
+    },
+    {
+      take: () => Promise.resolve(true),
+      giveBack: () => Promise.resolve(),
+    },
+  );
+  await transport.send(message);
+  await (await transport.current())?.send(message, 'recovery');
+  assert.deepEqual(priorities, [undefined, 'recovery']);
 });
 
 await test('each security mode of the settings reaches the transport', () => {
@@ -156,6 +213,31 @@ await test('a failure names only its kind', () => {
   });
   assert.equal(mailFailureReason(certificate), 'security');
   assert.equal(mailFailureReason('x'), 'other');
+});
+
+await test('a sending limit is its own kind of failure', () => {
+  for (const text of [
+    'Message failed: 550 You have exceeded your daily email sending quota.',
+    'Message failed: 451 You have exceeded your monthly email sending quota.',
+    'Too many requests. Please limit the number of requests per second.',
+    '450 daily_quota_exceeded',
+    '450 rate_limit_exceeded',
+    '421 4.7.0 Rate limit exceeded',
+  ])
+    assert.equal(
+      mailFailureReason(
+        Object.assign(new Error(text), { code: 'EMESSAGE', responseCode: 550 }),
+      ),
+      'quota',
+      text,
+    );
+  // The full mailbox of a recipient is no limit of this sender.
+  for (const text of [
+    '552 5.2.2 Quota exceeded',
+    '452 4.2.2 The mailbox is over quota. Limit exceeded',
+  ])
+    assert.notEqual(mailFailureReason(new Error(text)), 'quota', text);
+  assert.equal(mailFailureReason(new MailQuotaError()), 'quota');
 });
 
 await test('the mail fields of the environment build the transport of its URL', () => {

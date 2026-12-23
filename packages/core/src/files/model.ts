@@ -309,9 +309,8 @@ export type HeldSaves = {
  * `verification_invalid` is the one refusal of a verification link. `proof_invalid`
  * refuses a sign-up whose proof of work does not count, and `human_check_failed`
  * refuses a sign-up whose Turnstile token does not pass. `sign_ups_paused` refuses a
- * sign-up while the daily budget of sign-up messages of a hosted installation is
- * used, before any identity user exists, so no account waits for a message that
- * cannot leave. `consent_required` refuses a sign-up or a consent that does not name
+ * sign-up while the server cannot send its message, because the mail quota is used
+ * or the mail service does not take the message. `consent_required` refuses a sign-up or a consent that does not name
  * the current versions of the legal documents.
  *
  * `account_locked` refuses an operation of a locked account that is not on its

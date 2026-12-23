@@ -90,6 +90,7 @@ await test('each kind of failure has its own sentence and no code', () => {
     'authentication',
     'security',
     'sender',
+    'quota',
     'other',
     null,
   ];

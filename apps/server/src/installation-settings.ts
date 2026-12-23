@@ -24,6 +24,7 @@ import {
   MailUnavailableError,
   type ApplicationMail,
   type Mailer,
+  type MailPriority,
   type MailTransport,
 } from './auth/mail.ts';
 import { googleAccountButtonClientId } from './auth/google.ts';
@@ -81,6 +82,11 @@ export type InstallationSettingsInput = {
   readonly passwordSeal: Seal;
   /** Builds the transport of the stored settings. A test gives its own. */
   readonly connect?: (mail: ApplicationMail) => MailTransport;
+  /**
+   * Wraps the transport that applies, from either source, so no sender can
+   * skip the mail quota of the server.
+   */
+  readonly guardMail?: (transport: MailTransport) => MailTransport;
 };
 
 /** The decider, which every reader of the two groups asks. */
@@ -180,22 +186,27 @@ export function createInstallationSettings(
       password: openPassword(mail.passwordSealed),
     });
     return {
-      send: (message) => transport.send(message),
+      send: (message, priority) => transport.send(message, priority),
       supportUrl: config.mailSupportUrl,
     };
   };
 
-  const currentTransport = async (): Promise<MailTransport | null> =>
-    input.environmentMail ?? applicationTransport(await stored());
+  const currentTransport = async (): Promise<MailTransport | null> => {
+    const transport =
+      input.environmentMail ?? applicationTransport(await stored());
+    return transport === null || input.guardMail === undefined
+      ? transport
+      : input.guardMail(transport);
+  };
 
   const mailer: Mailer = {
     supportUrl: config.mailSupportUrl,
     available: async () => (await currentTransport()) !== null,
     current: currentTransport,
-    async send(message: MailMessage): Promise<void> {
+    async send(message: MailMessage, priority?: MailPriority): Promise<void> {
       const transport = await currentTransport();
       if (transport === null) throw new MailUnavailableError();
-      await transport.send(message);
+      await transport.send(message, priority);
     },
   };
 

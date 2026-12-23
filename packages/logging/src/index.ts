@@ -222,14 +222,29 @@ export type LogEventFields = {
   /** The switches cannot be read, so the last known ones stay. */
   readonly 'feature.read_failed': Record<string, never>;
   /**
-   * A mail budget was used up, so the server did not send one message.
-   * `address` is the hourly budget of one address and `signup_day` is the daily
-   * sign-up budget of a hosted installation. The record never names the
-   * address.
+   * The hourly mail budget of one address was used up, so the server did not
+   * send one message. The record never names the address.
    */
   readonly 'mail.budget_exhausted': {
-    readonly scope: 'address' | 'signup_day';
+    readonly scope: 'address';
   };
+  /**
+   * One message did not go. `provider` is a refusal or a failure of the mail
+   * service, and `budget` is the quota that this server keeps. The record
+   * names the kind of the failure, and never the address or the answer of the
+   * mail service.
+   */
+  readonly 'mail.failed': {
+    readonly source: 'provider' | 'budget';
+    readonly reason: string;
+  };
+  /** The messages of a day or a month in UTC reached a warning count. */
+  readonly 'mail.quota_near': {
+    readonly period: 'day' | 'month';
+    readonly sent: number;
+  };
+  /** The database did not read or did not add the count of the messages. */
+  readonly 'mail.count_failed': { readonly errorName: string };
   /**
    * The edge gate refused a request that did not come through the edge. The
    * record names the listener and the route template, and never the proof
@@ -358,6 +373,9 @@ export const logEventCatalog = {
   },
   'feature.read_failed': { level: 'warn', fields: [] },
   'mail.budget_exhausted': { level: 'warn', fields: ['scope'] },
+  'mail.failed': { level: 'error', fields: ['source', 'reason'] },
+  'mail.quota_near': { level: 'warn', fields: ['period', 'sent'] },
+  'mail.count_failed': { level: 'error', fields: ['errorName'] },
   'edge.proof_refused': { level: 'warn', fields: ['listener', 'route'] },
   'welcome_note.failed': { level: 'error', fields: ['code'] },
   'welcome_note.refused': { level: 'warn', fields: ['code'] },

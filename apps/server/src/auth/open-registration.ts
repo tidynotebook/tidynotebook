@@ -53,15 +53,15 @@
  * the target address and a sign-up cannot flood the mailbox of another
  * person. Over the limit the sign-up still answers the same and sends nothing.
  *
- * **A daily budget of sign-up messages.** A hosted installation can send
- * only so many messages in a day. Each accepted sign-up takes one message of
- * that budget before the address is read, so the budget is the same for
- * every address. When the budget is used, the sign-up is refused with
- * `sign_ups_paused` and makes no identity user, because its verification
- * message could not leave.
+ * **A sign-up says when its message cannot go.** The answer waits for the
+ * mail service. When the mail quota has no room, the sign-up is refused with
+ * `sign_ups_paused` before the address is read and makes no identity user.
+ * When the mail service does not take the message, the answer is the same
+ * refusal, and the next sign-up of the address replaces its identity user.
+ * Every address gets one message, whether it has an account or not, so
+ * neither refusal states anything about an address.
  */
 import { randomUUID } from 'node:crypto';
-import type { EventEmitter } from 'node:events';
 import { runWithTransaction } from '@better-auth/core/context';
 import type {
   ConsentVersions,
@@ -248,11 +248,8 @@ export type OpenRegistrationDependencies = {
    */
   readonly humanCheck:
     ((token: string | null, clientAddress: string) => Promise<boolean>) | null;
-  /**
-   * Takes one message of the daily sign-up budget, and answers `false` when
-   * the budget is used, or `null` when the installation has no such budget.
-   */
-  readonly signUpBudget: (() => Promise<boolean>) | null;
+  /** Whether the mail quota has room for the message of a sign-up. */
+  readonly mailRoom: () => Promise<boolean>;
   /** Marks one challenge used, and answers whether this was the first use. */
   readonly useChallenge: (digest: string, expiresAt: Date) => Promise<boolean>;
   readonly newAccount: NewAccountSettings;
@@ -280,11 +277,10 @@ export function verificationLink(origin: string, token: string): string {
 /**
  * Takes one sign-up. The answer is the same success for every address, and
  * a refusal only for a closed policy, a Turnstile token that fails, a used
- * proof of work or a used daily message budget.
+ * proof of work or a mail quota with no room.
  *
  * The success holds the one message of the sign-up, or `null`. The caller
- * sends it after the answer, so neither the status nor the time of the
- * answer depends on the mail server.
+ * sends it with `sendSignUpMessage` before the answer.
  */
 export async function signUpOpen(
   dependencies: OpenRegistrationDependencies,
@@ -303,13 +299,7 @@ export async function signUpOpen(
     dependencies.useChallenge,
   );
   if (refusal !== null) return fail('proof_invalid');
-  // After every refusal that a script can cause, so a refused sign-up never
-  // takes a message of the budget.
-  if (
-    dependencies.signUpBudget !== null &&
-    !(await dependencies.signUpBudget())
-  )
-    return fail('sign_ups_paused');
+  if (!(await dependencies.mailRoom())) return fail('sign_ups_paused');
   const { users, identity } = dependencies;
   const email = signUpEmail(input.email);
   if (email === null) return ok(null);
@@ -363,39 +353,41 @@ export async function signUpOpen(
   );
 }
 
-/** The response of a request, which says when it is sent or closed. */
-export type SentResponse = Pick<EventEmitter, 'once'> & {
-  readonly writableFinished: boolean;
-  readonly destroyed: boolean;
-};
+/** How long the answer of a sign-up waits for the mail service. */
+const signUpMailWaitMs = 10_000;
 
 /**
- * Sends the message of a sign-up once its answer is sent, or once the
- * connection closes. Both can happen before this call, while the sign-up
- * runs, and then the message starts at once. A failure reaches only `failed`, because the person who
- * signed up already has the common answer.
+ * Sends the message of a sign-up, and refuses with `sign_ups_paused` when the
+ * mail service does not take it.
+ *
+ * A mail service that is slower than `waitMs` does not hold the person: the
+ * answer is then the common success, and a failure after it still reaches
+ * `failed`.
  */
-export function sendAfterAnswer(
-  response: SentResponse,
+export async function sendSignUpMessage(
   mail: Mailer,
   message: MailMessage,
   failed: (error: unknown) => void,
-): void {
-  let started = false;
-  const start = (): void => {
-    if (started) return;
-    started = true;
-    void (async () => {
-      const transport = await mail.current();
-      await transport?.send(message);
-    })().catch(failed);
-  };
-  if (response.writableFinished || response.destroyed) {
-    start();
-    return;
+  waitMs = signUpMailWaitMs,
+): Promise<Result<null>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const waited = new Promise<Result<null>>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(ok(null));
+    }, waitMs);
+  });
+  const sent = mail.send(message).then(
+    (): Result<null> => ok(null),
+    (error: unknown): Result<null> => {
+      failed(error);
+      return fail('sign_ups_paused');
+    },
+  );
+  try {
+    return await Promise.race([sent, waited]);
+  } finally {
+    clearTimeout(timer);
   }
-  response.once('finish', start);
-  response.once('close', start);
 }
 
 /** What the person gives at the link besides the token. */

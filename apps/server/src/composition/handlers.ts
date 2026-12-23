@@ -2,6 +2,7 @@
 import { installationFooterColumns } from '@tidynotebook/ui/public-footer';
 import { cloudflareTurnstileVerify } from '../auth/better-auth.ts';
 import { googleAccountButtonClientId } from '../auth/google.ts';
+import type { MailGate } from '../auth/mail-quota.ts';
 import { createSignUpChallenges } from '../auth/proof-of-work.ts';
 import { createPublicationHasher } from '../auth/publication-secrets.ts';
 import { passwordMatches } from '../auth/registration.ts';
@@ -28,6 +29,7 @@ import type { Stores } from './stores.ts';
 type HandlerParts = {
   readonly stores: Stores;
   readonly settings: InstallationSettings;
+  readonly mailGate: MailGate;
   readonly access: Authentication;
   readonly realtime: Realtime;
   readonly pages: PublishedPages;
@@ -137,7 +139,7 @@ async function publicFooter(
 
 function setupHandlers(
   { config, options }: CompositionContext,
-  { stores, settings, access }: HandlerParts,
+  { stores, settings, mailGate, access }: HandlerParts,
 ): HandlerMap {
   const { identity, switched, coordination } = stores;
   return createSetupHandlers({
@@ -154,7 +156,7 @@ function setupHandlers(
     setupCode: config.setupCode,
     open: {
       mail: access.strangerMail,
-      signUpBudget: access.signUpBudget,
+      mailRoom: () => mailGate.hasRoom(),
       origin: config.origin,
       pendingHours: config.accounts.pendingHours,
       tokens: createVerificationTokens(config.authSecret),

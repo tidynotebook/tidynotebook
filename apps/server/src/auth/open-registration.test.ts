@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
 import test from 'node:test';
 import type {
   ConsentVersions,
@@ -11,7 +10,7 @@ import type { MailMessage } from '@tidynotebook/mail';
 import type { Mailer } from './mail.ts';
 import {
   readVerification,
-  sendAfterAnswer,
+  sendSignUpMessage,
   signUpOpen,
   verifyOpen,
   type IdentityUser,
@@ -28,14 +27,6 @@ const message: MailMessage = {
   html: '<p>Open the link.</p>',
 };
 
-/** A response that is still open. */
-function openResponse() {
-  return Object.assign(new EventEmitter(), {
-    writableFinished: false,
-    destroyed: false,
-  });
-}
-
 function mailer(send: (message: MailMessage) => Promise<void>): Mailer {
   return {
     supportUrl: null,
@@ -45,11 +36,9 @@ function mailer(send: (message: MailMessage) => Promise<void>): Mailer {
   };
 }
 
-await test('the message of a sign-up starts only after its answer is sent', async () => {
+await test('a sign-up answers after the mail service took its message', async () => {
   const sent: MailMessage[] = [];
-  const response = openResponse();
-  sendAfterAnswer(
-    response,
+  const answer = await sendSignUpMessage(
     mailer((given) => {
       sent.push(given);
       return Promise.resolve();
@@ -57,46 +46,38 @@ await test('the message of a sign-up starts only after its answer is sent', asyn
     message,
     () => assert.fail('the message failed'),
   );
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(sent.length, 0);
-  response.emit('finish');
-  response.emit('close');
-  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(answer, { ok: true, value: null });
   assert.deepEqual(sent, [message]);
 });
 
-await test('a failed message reaches only its log', async () => {
-  const response = openResponse();
+await test('a sign-up whose message the mail service refuses says so', async () => {
   const failures: unknown[] = [];
-  sendAfterAnswer(
-    response,
-    mailer(() => Promise.reject(new Error('refused'))),
+  const refused = new Error(
+    'You have exceeded your daily email sending quota.',
+  );
+  const answer = await sendSignUpMessage(
+    mailer(() => Promise.reject(refused)),
     message,
     (error) => failures.push(error),
   );
-  response.emit('close');
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(failures.length, 1);
+  assert.equal(!answer.ok && answer.error.code, 'sign_ups_paused');
+  assert.deepEqual(failures, [refused]);
 });
 
-await test('the message starts at once when the connection closed during the sign-up', async () => {
-  for (const ended of [
-    { writableFinished: false, destroyed: true },
-    { writableFinished: true, destroyed: false },
-  ]) {
-    const sent: MailMessage[] = [];
-    sendAfterAnswer(
-      Object.assign(new EventEmitter(), ended),
-      mailer((given) => {
-        sent.push(given);
-        return Promise.resolve();
-      }),
-      message,
-      () => assert.fail('the message failed'),
-    );
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.deepEqual(sent, [message]);
-  }
+await test('a slow mail service does not hold the answer, and its failure is still told', async () => {
+  const failures: unknown[] = [];
+  const slow = Promise.withResolvers<void>();
+  const answer = await sendSignUpMessage(
+    mailer(() => slow.promise),
+    message,
+    (error) => failures.push(error),
+    1,
+  );
+  assert.equal(answer.ok, true);
+  assert.equal(failures.length, 0);
+  slow.reject(new Error('timeout'));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(failures.length, 1);
 });
 
 const secret = 'open-registration-test-secret-0123456789';
@@ -186,7 +167,7 @@ function installation(options?: {
       check: () => Promise.resolve(null),
     },
     humanCheck: null,
-    signUpBudget: null,
+    mailRoom: () => Promise.resolve(true),
     useChallenge: () => Promise.resolve(true),
     newAccount: {
       limitBytes: 1_000_000n,
@@ -238,6 +219,22 @@ await test('a sign-up takes an address only and makes a pending user with no pas
   assert.equal(user?.password, null);
   assert.equal(user?.emailVerified, false);
   assert.equal(setup.accounts.size, 0);
+});
+
+await test('a sign-up with no room in the mail quota makes no user', async () => {
+  const setup = installation();
+  const taken = await signUpOpen(
+    { ...setup.dependencies, mailRoom: () => Promise.resolve(false) },
+    {
+      email: 'owner@notes.invalid',
+      name: null,
+      proof: { challenge: 'challenge', solution: 'solution' },
+      turnstileToken: null,
+      clientAddress: '192.0.2.1',
+    },
+  );
+  assert.equal(!taken.ok && taken.error.code, 'sign_ups_paused');
+  assert.equal(setup.users.size, 0);
 });
 
 await test('a stranger who signs up with the address of another person can never set its password', async () => {

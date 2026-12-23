@@ -53,7 +53,10 @@ import { consentTo } from '../../lib/legal.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { trialOffer } from '../../lib/trial.ts';
 import { AuthFrame } from './accounts.tsx';
-import { signUpProblemSentence } from './sign-up-problem.ts';
+import {
+  signUpMailPaused,
+  signUpMailPausedSentence,
+} from './sign-up-problem.ts';
 import { ConsentLabel } from './legal-links.tsx';
 import { AccountFeature } from './account-feature.tsx';
 import { TurnstileWidget } from './turnstile-widget.tsx';
@@ -80,6 +83,7 @@ function SignUpForm({
   const [emailError, setEmailError] = useState('');
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
+  const [mailPaused, setMailPaused] = useState(false);
   const [busy, setBusy] = useState<'checking' | 'sending' | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   // The terms and the privacy notice, when the installation names them. The
@@ -129,11 +133,16 @@ function SignUpForm({
         setEmailError('Enter an email address.');
         return;
       }
+      const paused = signUpMailPaused(result.error);
+      setMailPaused(paused);
       setError(
-        signUpProblemSentence(result.error) ?? problemMessage(result.error),
+        paused
+          ? signUpMailPausedSentence(status.googleSignIn)
+          : problemMessage(result.error),
       );
       return;
     }
+    setMailPaused(false);
     setSentTo(email.trim());
   };
 
@@ -225,26 +234,54 @@ function SignUpForm({
           )}
           {error === '' ? null : <Notice tone="problem" message={error} />}
         </Stack>
-        <ActionGroup>
-          <Button type="submit" disabled={busy !== null} className="w-full">
-            {busy === 'checking'
-              ? 'Checking this browser'
-              : busy === 'sending'
-                ? 'Sending the link'
-                : 'Continue'}
-          </Button>
-          {status.googleSignIn ? (
-            <GoogleAccountSignIn
-              clientId={status.googleAccountButton}
-              callbackURL="/"
-            />
-          ) : null}
-          <Link className={buttonClassName({ variant: 'ghost' })} to="/login">
-            I have an account
-          </Link>
-        </ActionGroup>
+        <SignUpActions status={status} busy={busy} mailPaused={mailPaused} />
       </Form>
     </AuthFrame>
+  );
+}
+
+/** The ways to go on. Google comes first while the server cannot send email. */
+function SignUpActions({
+  status,
+  busy,
+  mailPaused,
+}: {
+  readonly status: GetSetupStatusResponse;
+  readonly busy: 'checking' | 'sending' | null;
+  readonly mailPaused: boolean;
+}): ReactNode {
+  const googleFirst = mailPaused && status.googleSignIn;
+  const email = (
+    <Button
+      key="email"
+      type="submit"
+      variant={googleFirst ? 'secondary' : 'primary'}
+      disabled={busy !== null}
+      className="w-full"
+    >
+      {busy === 'checking'
+        ? 'Checking this browser'
+        : busy === 'sending'
+          ? 'Sending the link'
+          : googleFirst
+            ? 'Try email again'
+            : 'Continue'}
+    </Button>
+  );
+  const google = status.googleSignIn ? (
+    <GoogleAccountSignIn
+      key="google"
+      clientId={status.googleAccountButton}
+      callbackURL="/"
+    />
+  ) : null;
+  return (
+    <ActionGroup>
+      {googleFirst ? [google, email] : [email, google]}
+      <Link className={buttonClassName({ variant: 'ghost' })} to="/login">
+        I have an account
+      </Link>
+    </ActionGroup>
   );
 }
 

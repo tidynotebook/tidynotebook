@@ -977,7 +977,7 @@ export const listInvitations = <ThrowOnError extends boolean = false>(options?: 
 /**
  * Invite one address to make an account.
  *
- * Only an administrator invites. The link goes by mail when the installation has a mail transport. Otherwise the answer holds the link once, for the administrator to copy.
+ * Only an administrator invites. The link goes by mail when the installation has a mail transport. Otherwise the answer holds the link once, for the administrator to copy. When the mail service does not take the message, no invitation stays, and the answer names the kind of the failure.
  */
 export const createInvitation = <ThrowOnError extends boolean = false>(options: Options<CreateInvitationData, ThrowOnError>): RequestResult<CreateInvitationResponses, CreateInvitationErrors, ThrowOnError> => (options.client ?? client).post<CreateInvitationResponses, CreateInvitationErrors, ThrowOnError>({
     security: [{
@@ -1290,7 +1290,7 @@ export const readInvitation = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Ask for an account with an address.
  *
- * Open registration. A new address gets a pending account and a verification link by mail. The pending account has no password: the person chooses it at the link, after the mail proves the address, so nobody can choose the password of an address that they cannot read. An address that already signs in gets a mail that tells its owner about the attempt. A pending address is replaced, so every earlier link of that address opens nothing. Every one of these answers the same status and body, so the answer states nothing about the address. The installation must have the open registration policy. When the installation has a Turnstile check, a sign-up without a token that passes is refused with the problem code human_check_failed. When a hosted installation has sent its daily budget of sign-up messages, a sign-up is refused with 429 and the problem code sign_ups_paused, and no pending account is made.
+ * Open registration. A new address gets a pending account and a verification link by mail. The pending account has no password: the person chooses it at the link, after the mail proves the address, so nobody can choose the password of an address that they cannot read. An address that already signs in gets a mail that tells its owner about the attempt. A pending address is replaced, so every earlier link of that address opens nothing. Every one of these answers the same status and body, so the answer states nothing about the address. The installation must have the open registration policy. When the installation has a Turnstile check, a sign-up without a token that passes is refused with the problem code human_check_failed. When the message cannot go, because the mail quota is used or the mail service does not take the message, a sign-up is refused with 429 and the problem code sign_ups_paused.
  */
 export const signUpAccount = <ThrowOnError extends boolean = false>(options: Options<SignUpAccountData, ThrowOnError>): RequestResult<SignUpAccountResponses, SignUpAccountErrors, ThrowOnError> => (options.client ?? client).post<SignUpAccountResponses, SignUpAccountErrors, ThrowOnError>({
     url: '/api/registrations/open',

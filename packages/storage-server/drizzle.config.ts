@@ -1,7 +1,7 @@
 /**
  * Drizzle Kit configuration for schema generation.
  *
- * `pnpm db:generate` compares `src/schema.ts` with the journal in
+ * `pnpm db:generate` compares the schema files with the journal in
  * `migrations/` and writes the next SQL file. It never connects to a database,
  * so no credential belongs here. Migration file names come from Drizzle; this
  * repository assigns no numbers by hand.
@@ -10,7 +10,7 @@ import { defineConfig } from 'drizzle-kit';
 
 export default defineConfig({
   dialect: 'postgresql',
-  schema: './src/schema.ts',
+  schema: ['./src/schema.ts', './src/mail-schema.ts'],
   out: './migrations',
   strict: true,
   verbose: true,
