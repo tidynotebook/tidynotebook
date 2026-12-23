@@ -111,7 +111,7 @@ async function openTab(t: TestContext, queued: readonly string[]) {
     queueChanges: (accountId: string, workspaceId: string) =>
       act(async () => {
         for (const watcher of [...watchers])
-          watcher({ accountId, workspaceId, kind: 'queue' });
+          watcher({ accountId, workspaceId, fileId: null, kind: 'queue' });
         await new Promise((resolve) => setImmediate(resolve));
       }),
     open: (workspaceId: string | null) =>
