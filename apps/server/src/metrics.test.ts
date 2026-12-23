@@ -13,10 +13,8 @@ const health: NotificationHealth = {
   unknownReceiptGaps: 0,
   monitoredReceipts: 0,
   monitoredReceiptGaps: 0,
-  receiptGapRecipients: 0,
   lateReceipts: 0,
-  lateReceiptRecipients: 0,
-  silentRecipients: 0,
+  receiptFailureRecipients: 0,
   receiptResends: 0,
   maxDispatchLagSeconds: 7,
 };

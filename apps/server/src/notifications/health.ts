@@ -4,20 +4,17 @@ import type { FastifyInstance } from 'fastify';
 /**
  * A receipt depends on the recipient's device, which can be offline or
  * asleep. Only a failure of many monitored pushes of more than one person at
- * once is a server fault. `silentRecipients` finds the failure of one person.
+ * once is a server fault.
  */
 const systemicReceiptMinimum = 3;
 const systemicRecipientMinimum = 2;
 
-function systemicReceiptFailure(
-  count: number,
-  recipients: number,
-  monitored: number,
-): boolean {
+function systemicReceiptFailure(health: NotificationHealth): boolean {
+  const failures = health.monitoredReceiptGaps + health.lateReceipts;
   return (
-    count >= systemicReceiptMinimum &&
-    recipients >= systemicRecipientMinimum &&
-    count * 2 >= monitored
+    failures >= systemicReceiptMinimum &&
+    failures * 2 >= health.monitoredReceipts &&
+    health.receiptFailureRecipients >= systemicRecipientMinimum
   );
 }
 
@@ -29,17 +26,7 @@ export function reminderDeliveryHealthy(health: NotificationHealth): boolean {
     health.deadLetters === 0 &&
     health.failedAttempts < 3 &&
     health.maxDispatchLagSeconds <= 120 &&
-    !systemicReceiptFailure(
-      health.monitoredReceiptGaps,
-      health.receiptGapRecipients,
-      health.monitoredReceipts,
-    ) &&
-    !systemicReceiptFailure(
-      health.lateReceipts,
-      health.lateReceiptRecipients,
-      health.monitoredReceipts,
-    ) &&
-    health.silentRecipients === 0
+    !systemicReceiptFailure(health)
   );
 }
 
