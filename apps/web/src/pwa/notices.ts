@@ -87,9 +87,14 @@ export type TabNotices = {
   readonly requestPull: (workspaceId: string) => void;
   /** States every workspace of the account with queued work. */
   readonly queued: (workspaceIds: readonly string[]) => void;
+  /** The workspace that this tab has open, or `null` on a page with no shell. */
+  readonly opened: () => string | null;
   /** The workspaces that other tabs read, while this tab serves them. */
   readonly served: () => readonly string[];
-  /** Hears each change of `served`, and answers the function that stops it. */
+  /**
+   * Hears each change of `served` and of `opened`, and answers the function
+   * that stops it.
+   */
   readonly onServed: (listener: () => void) => () => void;
   /**
    * Gives the lease back because the session of this tab does not serve its
@@ -268,12 +273,12 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     );
   }
 
-  const recompute = (): void => {
+  const recompute = (openChanged = false): void => {
     const now = deps.clock();
     const next = keeper.held()
       ? table.live(now).filter((id) => id !== own)
       : [];
-    if (next.join(' ') !== served.join(' ')) {
+    if (openChanged || next.join(' ') !== served.join(' ')) {
       served = next;
       servedChange.tell();
     }
@@ -356,7 +361,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       if (workspaceId === own) return;
       own = workspaceId;
       post();
-      recompute();
+      recompute(true);
     },
     requestPull: (workspaceId) => {
       if (stopped) return;
@@ -370,6 +375,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       queuedIds = [...workspaceIds];
       recompute();
     },
+    opened: () => own,
     served: () => served,
     onServed: servedChange.hear,
     onAccountChanged: accountChange.hear,

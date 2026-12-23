@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { Window } from 'happy-dom';
+import { act, createElement, type ReactNode } from 'react';
+import type { LeaseStore, LocalStore } from '@tidynotebook/sync';
+import { startTabNotices, type TabNotices } from '../pwa/notices.ts';
+import { createSyncSession } from '../pwa/sync-session.ts';
+import { useBackgroundSync } from './background-sync.ts';
+
+const page = new Window();
+for (const [name, value] of Object.entries({
+  window: page,
+  document: page.document,
+  navigator: page.navigator,
+  IS_REACT_ACT_ENVIRONMENT: true,
+}))
+  Object.defineProperty(globalThis, name, { value, configurable: true });
+const { createRoot } = await import('react-dom/client');
+
+const account = '00000000-0000-4000-8000-0000000000a1';
+const notes = '00000000-0000-4000-8000-0000000000b1';
+const other = '00000000-0000-4000-8000-0000000000b2';
+
+/** The hook in one tab, with the workspaces that its engines serve now. */
+async function openTab(t: TestContext, queued: readonly string[]) {
+  const listeners = new Set<(message: unknown) => void>();
+  let owner: string | null = null;
+  const lease: LeaseStore = {
+    acquireLease: async (ownerId) => (owner ??= ownerId) === ownerId,
+    releaseLease: async () => {
+      owner = null;
+    },
+    readLeaseState: async () => null,
+  };
+  const real = startTabNotices({
+    store: lease,
+    accountId: account,
+    tabId: 'tab-a',
+    channel: () => ({
+      post: () => {},
+      onMessage: (listener) => listeners.add(listener),
+      close: () => {},
+    }),
+    loadStream: () => new Promise(() => {}),
+    streamLoadFailed: () => {},
+    schedule: () => () => {},
+    clock: () => 0,
+    random: () => 0,
+  });
+  const engines: string[] = [];
+  const notices: TabNotices = {
+    ...real,
+    // An engine that holds no lease sends nothing and waits.
+    gate: { hold: async () => false, release: async () => {} },
+    register: (workspaceId) => {
+      engines.push(workspaceId);
+      return () => {
+        engines.splice(engines.indexOf(workspaceId), 1);
+      };
+    },
+  };
+  // The hook reads only these two members before an engine holds the lease.
+  const store = {
+    queuedWorkspaces: async () => queued,
+    subscribe: () => () => {},
+  } as unknown as LocalStore;
+  const session = createSyncSession('tab-a');
+  const recheck = (): void => {};
+  function Tab(): ReactNode {
+    useBackgroundSync(store, account, session, notices, recheck);
+    return null;
+  }
+  const host = page.document.createElement('div');
+  const root = createRoot(host as unknown as Element);
+  t.after(async () => {
+    await act(async () => root.unmount());
+    await real.stop();
+  });
+  await act(async () => root.render(createElement(Tab)));
+  return {
+    engines: () => [...engines].sort(),
+    open: (workspaceId: string | null) =>
+      act(async () => notices.open(workspaceId)),
+    otherTabOpens: (workspaceId: string) =>
+      act(async () => {
+        for (const listener of listeners)
+          listener({ kind: 'interest', tabId: 'tab-b', workspaceId });
+      }),
+  };
+}
+
+await test('a tab with no shell serves the workspace that another tab has open', async (t) => {
+  const tab = await openTab(t, []);
+  assert.deepEqual(tab.engines(), []);
+  await tab.otherTabOpens(notes);
+  assert.deepEqual(tab.engines(), [notes]);
+});
+
+await test('a tab with no shell sends the queue of every workspace', async (t) => {
+  const tab = await openTab(t, [notes, other]);
+  assert.deepEqual(tab.engines(), [notes, other]);
+});
+
+await test('the workspace of the shell gets no second engine', async (t) => {
+  const tab = await openTab(t, [notes, other]);
+  await tab.open(notes);
+  await tab.otherTabOpens(notes);
+  assert.deepEqual(tab.engines(), [other]);
+  await tab.open(null);
+  assert.deepEqual(tab.engines(), [notes, other]);
+});
