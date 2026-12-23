@@ -200,6 +200,13 @@ type SessionCheck =
 /** The session state that the engine announces when it changes. */
 type SessionState = Exclude<SessionCheck, 'deferred'>;
 
+/** The states in which sync waits for the person of this engine. */
+type PausedSession = 'paused' | 'other-account' | 'consent';
+
+function isPausedSession(check: SessionCheck): check is PausedSession {
+  return check === 'paused' || check === 'other-account' || check === 'consent';
+}
+
 /** Options of one engine. Everything except the store has a default. */
 export type EngineOptions = {
   /** The worker identity recorded in the lease. A fresh ID by default. */
@@ -371,11 +378,7 @@ export function createSyncEngine(
    */
   async function refusalCause(signal: AbortSignal): Promise<SessionState> {
     const check = await verifyOnce(signal);
-    return check === 'paused' ||
-      check === 'other-account' ||
-      check === 'consent'
-      ? check
-      : 'access-lost';
+    return isPausedSession(check) ? check : 'access-lost';
   }
 
   /**
@@ -458,6 +461,17 @@ export function createSyncEngine(
   }
 
   /**
+   * The rest of a paused session. The application must read a missing consent,
+   * so the engine says it again soon.
+   */
+  function pausedRest(
+    check: PausedSession,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    return check === 'consent' ? retryRest(signal) : rest(interval(), signal);
+  }
+
+  /**
    * Whether a save waits while a pull runs: a wake came, and the queue of
    * this workspace holds work. A wake for a notice alone lets the pull read
    * on, so a backlog still drains in long turns.
@@ -525,11 +539,9 @@ export function createSyncEngine(
           return;
         }
         announce(
-          state === 'paused'
-            ? { kind: 'paused', reason: 'session' }
-            : state === 'other-account' || state === 'consent'
-              ? { kind: 'paused', reason: state }
-              : { kind: 'access-lost' },
+          isPausedSession(state)
+            ? { kind: 'paused', reason: state === 'paused' ? 'session' : state }
+            : { kind: 'access-lost' },
         );
       };
       let lastFit: ProtocolFit = 'compatible';
@@ -588,18 +600,15 @@ export function createSyncEngine(
             (error: unknown) => ({ read: false as const, error }),
           );
           const check = await verifyOnce(signal);
-          if (check === 'paused' || check === 'other-account') {
+          if (isPausedSession(check)) {
             endPass();
             noteSession(check);
-            if (!(await rest(interval(), signal))) return;
+            if (!(await pausedRest(check, signal))) return;
             continue;
           }
           if (check !== 'ok') {
             endPass();
             if (check === 'deferred') {
-              if (!(await retryRest(signal))) return;
-            } else if (check === 'consent') {
-              noteSession(check);
               if (!(await retryRest(signal))) return;
             } else {
               noteSession('access-lost');
