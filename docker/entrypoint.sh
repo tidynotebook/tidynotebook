@@ -76,11 +76,20 @@ migrate() (
 # installation without one never loads the SDK. Node then applies the source maps
 # of the image to each stack, so a Sentry event names the TypeScript file and
 # line.
+#
+# The kernel ignores a SIGKILL that the first process of a container sends to
+# itself, and a server that answers nothing ends itself with one. So an init is
+# the first process, unless the platform gives one. It passes each signal and
+# the exit code on.
 serve() {
+  set -- node
   if [ -n "${TIDYNOTEBOOK_SENTRY_DSN-}" ]; then
-    exec node --enable-source-maps --import "$app_root/server/dist/telemetry/instrument.js" "$app_root/server/dist/main.js"
+    set -- "$@" --enable-source-maps --import "$app_root/server/dist/telemetry/instrument.js"
   fi
-  exec node "$app_root/server/dist/main.js"
+  if [ "$$" -eq 1 ]; then
+    set -- tini -- "$@"
+  fi
+  exec "$@" "$app_root/server/dist/main.js"
 }
 
 case "${1-}" in

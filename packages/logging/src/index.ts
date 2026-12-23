@@ -99,6 +99,23 @@ export type LogEventFields = {
     readonly reason: string;
   };
   readonly 'archive.backend_recovery': { readonly pending: number };
+  /**
+   * The main thread did not answer for this time. The stack names functions
+   * and places in the code only, and holds no value.
+   */
+  readonly 'process.stalled': {
+    readonly durationMs: number;
+    readonly stack: string;
+  };
+  /**
+   * The end of a stall. `recovered` is a main thread that answers again,
+   * `stopped` is a process that the server ends at the limit, and
+   * `stop_failed` is one that it could not end, so the stall continues.
+   */
+  readonly 'process.stall_ended': {
+    readonly durationMs: number;
+    readonly outcome: 'recovered' | 'stopped' | 'stop_failed';
+  };
   readonly 'maintenance.failed': { readonly job: MaintenanceJob };
   /**
    * One run of a maintenance job stopped at a lock wait, and the next run
@@ -333,6 +350,8 @@ export const logEventCatalog = {
     fields: ['statusCode', 'mediaType', 'reason'],
   },
   'archive.backend_recovery': { level: 'warn', fields: ['pending'] },
+  'process.stalled': { level: 'error', fields: ['durationMs', 'stack'] },
+  'process.stall_ended': { level: 'error', fields: ['durationMs', 'outcome'] },
   'maintenance.failed': { level: 'error', fields: ['job'] },
   'maintenance.retry': { level: 'info', fields: ['job'] },
   'workspace.erasure.queue': {

@@ -289,10 +289,11 @@ You almost never need to change these.
 
 ## Stop the server
 
-| Setting                             | What it does                                                                                                                 | Default |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `TIDYNOTEBOOK_SHUTDOWN_GRACE_MS`    | How long the app still takes requests after it says that it is not ready, in milliseconds. Without a proxy, you can use `0`. | `5000`  |
-| `TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS` | The longest time of a stop, in milliseconds. It must be longer than the setting before it.                                   | `20000` |
+| Setting                             | What it does                                                                                                                                                                                                                                                                | Default  |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `TIDYNOTEBOOK_SHUTDOWN_GRACE_MS`    | How long the app still takes requests after it says that it is not ready, in milliseconds. Without a proxy, you can use `0`.                                                                                                                                                | `5000`   |
+| `TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS` | The longest time of a stop, in milliseconds. It must be longer than the setting before it.                                                                                                                                                                                  | `20000`  |
+| `TIDYNOTEBOOK_STALL_LIMIT_MS`       | How long the app may answer nothing before it ends itself, in milliseconds, so that Docker starts it again. Use more than `10000`, or `0` to never end it. See [When the server stops answering](operations.md#when-the-server-stops-answering) before you make it shorter. | `120000` |
 
 ## Edge network and private port
 
