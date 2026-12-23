@@ -69,9 +69,9 @@ export function OAuthConsentView({
         <Notice message={facts.localWarning} />
       )}
       <p className="text-body text-muted">
-        Choose what this app can do in your workspaces. You can remove access in
-        Settings, API keys and apps.
+        Choose what this app can do in your workspaces.
       </p>
+      <p className="text-body text-muted">{facts.duration}</p>
       <Inline gap={2} align="center" wrap>
         <span>Set all</span>
         <Button

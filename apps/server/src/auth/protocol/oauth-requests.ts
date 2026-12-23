@@ -8,6 +8,7 @@ import {
 } from '@tidynotebook/core';
 import type { ServerConfig } from '../../config.ts';
 import type { ProtocolResult } from '../../plugins/register.ts';
+import { readProperty } from '../../values.ts';
 import { parseJson } from './json.ts';
 import { oauthFailure } from './oauth-answers.ts';
 
@@ -165,14 +166,37 @@ export function oauthRequestRefusal(
   return null;
 }
 
-export function oauthAuthorizationRequest(
+/** The scope with the access that lets a client refresh its connection. */
+function lastingScope(value: string): string {
+  return value.split(' ').includes('offline_access')
+    ? value
+    : `${value} offline_access`;
+}
+
+/**
+ * Names the resource and the lasting access that the request leaves out. The
+ * consent page shows both, because the provider signs the changed request.
+ */
+export async function oauthAuthorizationRequest(
   webRequest: Request,
   resource: string,
-): Request {
+  allowsScope: (clientId: string, scope: string) => Promise<boolean>,
+): Promise<Request> {
   if (webRequest.method !== 'GET') return webRequest;
   const url = new URL(webRequest.url);
-  if (url.searchParams.has('resource')) return webRequest;
-  url.searchParams.set('resource', resource);
+  const scope = url.searchParams.get('scope');
+  const lasting = scope === null ? null : lastingScope(scope);
+  const addsScope =
+    lasting !== null &&
+    lasting !== scope &&
+    (await allowsScope(
+      url.searchParams.get('client_id') ?? '',
+      'offline_access',
+    ));
+  if (url.searchParams.has('resource') && !addsScope) return webRequest;
+  if (!url.searchParams.has('resource'))
+    url.searchParams.set('resource', resource);
+  if (addsScope) url.searchParams.set('scope', lasting);
   return new Request(url, webRequest);
 }
 
@@ -207,9 +231,31 @@ export function oauthRevocationAuthenticationSucceeded(
   );
 }
 
-/** DCR is the unowned installation registry. A browser session grants it no owner. */
-export function publicOAuthRegistrationRequest(original: Request): Request {
+/**
+ * DCR is the unowned installation registry. A browser session grants it no
+ * owner. A client that names its scopes can also ask for lasting access.
+ */
+export async function publicOAuthRegistrationRequest(
+  original: Request,
+): Promise<Request> {
   const headers = new Headers(original.headers);
   headers.delete('cookie');
-  return new Request(original, { headers });
+  const parsed = parseJson(await original.clone().text());
+  const scope = parsed.ok ? readProperty(parsed.value, 'scope') : undefined;
+  if (
+    !parsed.ok ||
+    typeof scope !== 'string' ||
+    scope === '' ||
+    lastingScope(scope) === scope
+  )
+    return new Request(original, { headers });
+  headers.delete('content-length');
+  return new Request(original.url, {
+    method: original.method,
+    headers,
+    body: JSON.stringify({
+      ...Object(parsed.value),
+      scope: lastingScope(scope),
+    }),
+  });
 }

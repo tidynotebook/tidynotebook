@@ -1,15 +1,19 @@
-import { createRateLimitKey, getIP } from '@better-auth/core/utils/ip';
 import type { FastifyRequest } from 'fastify';
 import type pg from 'pg';
+import type { LogEventFields } from '@tidynotebook/logging';
 import {
   oauthRefreshRequest,
-  oauthReplayCandidate,
+  oauthRepeatedRefresh,
   oauthRequestTransaction,
+  oauthRestartRefresh,
   oauthStoredResourceMatches,
   revokeOAuthReplay,
   revokeOAuthToken,
+  type OAuthRepeatedRefresh,
 } from '@tidynotebook/storage-server';
 import type { ServerConfig } from '../../config.ts';
+import { createServerLogger } from '../../logging.ts';
+import { attemptAddress } from '../../plugins/attempt-store.ts';
 import { readProperty } from '../../values.ts';
 import { authStorageFailure } from '../storage-failure.ts';
 import { secretDigest } from '../publication-secrets.ts';
@@ -33,7 +37,10 @@ type TokenRequest = {
 };
 
 /** The client that a request names, after the provider authenticated it. */
-function presentedClient({ webRequest, fields }: TokenRequest): string | null {
+function presentedClient({
+  webRequest,
+  fields,
+}: Pick<TokenRequest, 'webRequest' | 'fields'>): string | null {
   return (
     basicClientId(webRequest.headers.get('authorization')) ??
     fields.get('client_id')
@@ -110,51 +117,77 @@ async function refusedRefreshToken(answer: Response): Promise<boolean> {
   );
 }
 
+type RepeatedRefresh = LogEventFields['oauth.refresh_repeated'];
+
+/**
+ * Answers one more use of a replaced refresh token. Only a use after somebody
+ * used the new tokens shows two holders, and it ends the connection.
+ */
+export async function repeatRefresh(
+  token: Pick<TokenRequest, 'webRequest' | 'fields'>,
+  repeated: OAuthRepeatedRefresh,
+  client: pg.PoolClient,
+  run: () => Promise<Response>,
+): Promise<{ answer: Response; outcome: RepeatedRefresh['outcome'] }> {
+  if (repeated.kind === 'unreceived') {
+    const answer = await oauthRestartRefresh(
+      client,
+      repeated,
+      run,
+      (value) => value.status === 200,
+    );
+    return { answer, outcome: answer.status === 200 ? 'restarted' : 'refused' };
+  }
+  const answer = await run();
+  if (answer.status === 200) return { answer, outcome: 'repeated' };
+  // This refusal comes after the provider authenticates the client. A wrong
+  // client has the same refusal but keeps the consent.
+  if (
+    repeated.kind === 'reuse' &&
+    (await refusedRefreshToken(answer)) &&
+    presentedClient(token) === repeated.client_id
+  ) {
+    await revokeOAuthReplay(client, repeated);
+    return { answer, outcome: 'disconnected' };
+  }
+  return { answer, outcome: 'refused' };
+}
+
 async function refreshToken(
   token: TokenRequest,
   digest: string,
   client: pg.PoolClient,
+  report: (repeated: RepeatedRefresh) => void,
 ): Promise<Response> {
   const { config, options, webRequest } = token;
   const scoped = await transactionAuth(config, options, client);
-  const replay = await oauthReplayCandidate(client, digest);
-  const answer = await oauthRefreshRequest(
-    client,
-    digest,
-    () => scoped.handler(webRequest),
-    async () => {
-      // Match the provider token bucket. Its own increment is
-      // rolled back with the credential writes on this path.
-      const attempt = await options.oauth?.attempts.count(
-        createRateLimitKey(
-          getIP(webRequest, scoped.options) ?? 'no-trusted-ip',
-          '/oauth2/token',
-        ),
-        config.rateLimit.windowSeconds * 1000,
-        Date.now(),
-      );
-      return attempt === undefined || attempt.current > config.rateLimit.max
-        ? oauthErrorResponse(attempt === undefined ? 503 : 429, {
-            error: 'temporarily_unavailable',
-          })
-        : null;
-    },
-  );
-  // For an unexpired consumed token, this refusal comes after the
-  // provider authenticates its client. Expiry and other refusals do not revoke.
-  // A wrong client has the same refusal but keeps the consent.
-  if (
-    replay !== null &&
-    replay.expires_at.getTime() > Date.now() &&
-    (await refusedRefreshToken(answer)) &&
-    presentedClient(token) === replay.client_id
-  )
-    await revokeOAuthReplay(client, replay);
+  const run = () => scoped.handler(webRequest);
+  const repeated = await oauthRepeatedRefresh(client, digest);
+  if (repeated === null) return oauthRefreshRequest(client, digest, run);
+  const { answer, outcome } = await repeatRefresh(token, repeated, client, run);
+  report({
+    outcome,
+    ageSeconds: Math.round((Date.now() - repeated.rotated_at.getTime()) / 1000),
+  });
   return answer;
 }
 
+/**
+ * The key that limits a token request. Many people share the addresses of one
+ * hosted agent, so a credential of a known grant counts for that grant alone.
+ * Only a credential that this server does not know counts for the address.
+ */
+export function tokenLimitKey(
+  address: string,
+  pair: { readonly client_id: string; readonly user_id: string } | null,
+): string {
+  return pair === null
+    ? `oauth-token:${attemptAddress(address)}`
+    : `oauth-token-grant:${secretDigest.digest(`${pair.client_id}:${pair.user_id}`)}`;
+}
+
 /** Answers a token or revocation request in the transaction of its grant. */
-export function answerTokenRequest(
+export async function answerTokenRequest(
   config: ServerConfig,
   { pool, options }: OAuthAccess,
   request: FastifyRequest,
@@ -165,7 +198,8 @@ export function answerTokenRequest(
   const credential = oauthRequestCredential(path, fields);
   const token = { config, options, webRequest, fields, credential };
   const hint = fields.get('token_type_hint');
-  return oauthRequestTransaction(
+  let repeated: RepeatedRefresh | undefined;
+  const response = await oauthRequestTransaction(
     pool,
     credential === null
       ? null
@@ -174,6 +208,20 @@ export function answerTokenRequest(
           kind: credential.kind,
           ...(hint === null ? {} : { hint }),
         },
+    async (pair) => {
+      // The library limits a revocation by its address.
+      if (path.endsWith('/revoke')) return null;
+      const attempt = await options.oauth?.attempts.count(
+        tokenLimitKey(request.ip, pair),
+        config.rateLimit.windowSeconds * 1000,
+        Date.now(),
+      );
+      return attempt === undefined || attempt.current > config.rateLimit.max
+        ? oauthErrorResponse(attempt === undefined ? 503 : 429, {
+            error: 'temporarily_unavailable',
+          })
+        : null;
+    },
     async (client, allowed) => {
       if (path.endsWith('/revoke')) return revokeToken(token, client);
       if (!allowed) return oauthErrorResponse(400, { error: 'invalid_grant' });
@@ -184,10 +232,16 @@ export function answerTokenRequest(
           token,
           secretDigest.digest(credential.token),
           client,
+          (value) => {
+            repeated = value;
+          },
         );
       const scoped = await transactionAuth(config, options, client);
       return scoped.handler(webRequest);
     },
     (answer) => answer.status < 500,
   );
+  if (repeated !== undefined)
+    createServerLogger(request.log).emit('oauth.refresh_repeated', repeated);
+  return response;
 }

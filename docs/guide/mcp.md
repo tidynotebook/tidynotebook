@@ -87,6 +87,9 @@ After you sign in, you see the page **Allow account access**.
 
 To test it, ask the agent: "List my Tidy Notebook workspaces."
 
+The agent stays connected until you remove it, or until nobody uses it for one
+year. You do not have to sign in again in between.
+
 The access is for all your workspaces. An agent cannot delete anything
 permanently, invite people, or change your settings. See
 [what an agent can do](mcp-tools.md) for the full list.
@@ -98,7 +101,8 @@ permanently, invite people, or change your settings. See
 3. Select **Revoke access**.
 
 The agent loses its access immediately. A new password also disconnects all
-agents.
+agents. The server also ends a connection when it sees that two parties use it,
+because that can be a theft. Then connect the agent again.
 
 If the connection does not work, see
 [Fix a problem](troubleshooting.md#an-ai-agent-cannot-connect).
