@@ -83,6 +83,7 @@ function SignUpSent({
   readonly sentTo: string;
   readonly onBack: () => void;
 }): ReactNode {
+  const signUpRef = signUpRefOf(useLocation().search);
   return (
     <AuthFrame
       documents={documents}
@@ -106,7 +107,7 @@ function SignUpSent({
         </Button>
         <Link
           className={buttonClassName({ variant: 'ghost' })}
-          to="/login"
+          to={withSignUpRef(signInRoute, signUpRef)}
           state={{ email: sentTo }}
         >
           Go to sign in
@@ -407,7 +408,7 @@ export function VerifyPage(): ReactNode {
             className={buttonClassName({
               variant: 'primary',
             })}
-            to={recovery.path}
+            to={withSignUpRef(recovery.path, signUpRefOf(location.search))}
             state={
               state.kind === 'verified' ? { email: state.email } : undefined
             }

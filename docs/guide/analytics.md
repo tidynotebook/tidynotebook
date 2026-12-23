@@ -67,7 +67,7 @@ https://notes.example.com/signup?ref=hn
 
 The event `account.signed_up` then has `ref` with the value `hn`. This works for a
 sign-up by email, also when the person opens the message on a different device, and
-for a sign-up with Google. A link to `/login` can have a tag too.
+for a sign-up with Google. A link to `/` or `/login` can have a tag too.
 
 A tag has 1 to 32 letters, digits and hyphens, and starts with a letter. The app
 changes capital letters to small letters, and a dot, a space or an underscore to a

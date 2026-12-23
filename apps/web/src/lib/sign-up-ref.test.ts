@@ -34,4 +34,15 @@ await test('a link between the pages keeps the tag', () => {
     signUpRefOf(withSignUpRef('/signup', 'hn').slice('/signup'.length)),
   );
   assert.equal(withSignUpRef('/signup', null), '/signup');
+  assert.equal(
+    withSignUpRef('/login?next=%2Fa%3Fb&ref=old', 'hn'),
+    '/login?next=%2Fa%3Fb&ref=hn',
+  );
+});
+
+await test('the sign-in page keeps the tag after a cancelled Google sign-in', () => {
+  // The server adds the code of the failure to the address of the page.
+  const search = `${withSignUpRef('/login', 'hn').slice('/login'.length)}&error=access_denied`;
+  assert.equal(signUpRefOf(search), 'hn');
+  assert.equal(withSignUpRef('/signup', signUpRefOf(search)), '/signup?ref=hn');
 });

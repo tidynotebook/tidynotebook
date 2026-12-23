@@ -230,7 +230,10 @@ function installation(google: Partial<GoogleConfig> = {}) {
    * Starts the redirect flow, and opens the callback as the browser does when
    * it comes back from Google. The callback request holds no channel tag.
    */
-  const redirectSignIn = async (additionalData?: Record<string, unknown>) => {
+  const redirectSignIn = async (
+    additionalData?: Record<string, unknown>,
+    answer: Record<string, string> = { code: 'code' },
+  ) => {
     const start = await auth.handler(
       new Request(`${origin}/api/auth/sign-in/social`, {
         method: 'POST',
@@ -246,7 +249,8 @@ function installation(google: Partial<GoogleConfig> = {}) {
     const body: unknown = await start.json();
     const google = new URL(String(Reflect.get(Object(body), 'url')));
     const callback = new URL(`${origin}/api/auth/callback/google`);
-    callback.searchParams.set('code', 'code');
+    for (const [name, value] of Object.entries(answer))
+      callback.searchParams.set(name, value);
     callback.searchParams.set('state', google.searchParams.get('state') ?? '');
     const cookie = start.headers
       .getSetCookie()
@@ -316,6 +320,21 @@ await test('the redirect flow keeps the channel tag on the server until the call
     assert.equal(response.headers.get('location'), '/');
     assert.deepEqual(site.refs, [ref]);
   }
+});
+
+await test('a cancelled Google sign-in keeps the channel tag for the next attempt', async () => {
+  const site = installation();
+  const { response } = await site.redirectSignIn(
+    { ref: 'hn' },
+    { error: 'access_denied' },
+  );
+  assert.equal(response.status, 302);
+  const back = new URL(response.headers.get('location') ?? '', origin);
+  assert.equal(back.origin, origin);
+  assert.equal(back.pathname, '/login');
+  assert.equal(back.searchParams.get('ref'), 'hn');
+  assert.equal(back.searchParams.get('error'), 'access_denied');
+  assert.deepEqual(site.refs, []);
 });
 
 await test('an account that exists reports no channel tag', async () => {

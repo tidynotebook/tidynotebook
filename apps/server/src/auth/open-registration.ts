@@ -274,9 +274,17 @@ export type SignUpInput = {
   readonly ref: string | null;
 };
 
-/** The address of the page that opens a verification link. */
-export function verificationLink(origin: string, token: string): string {
-  return `${origin}/verify#${token}`;
+/**
+ * The address of the page that opens a verification link. The page cannot
+ * read the token, so the address repeats the channel tag for a person who
+ * asks for a new link. The new account counts for the tag of the token.
+ */
+export function verificationLink(
+  origin: string,
+  token: string,
+  ref: string | null,
+): string {
+  return `${origin}/verify${ref === null ? '' : `?ref=${ref}`}#${token}`;
 }
 
 /**
@@ -359,7 +367,7 @@ export async function signUpOpen(
       supportUrl: dependencies.mail.supportUrl ?? null,
       to: email,
       origin: dependencies.origin,
-      link: verificationLink(dependencies.origin, token),
+      link: verificationLink(dependencies.origin, token, input.ref),
       lifetimeHours: dependencies.pendingHours,
     }),
   );

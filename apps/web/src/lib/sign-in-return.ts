@@ -9,6 +9,7 @@
  * rule of the return lives here, so the screen holds none of it.
  */
 import { queryAddress, queryValue } from './address-query.ts';
+import { signUpRefOf, withSignUpRef } from './sign-up-ref.ts';
 
 /** The path of the sign-in screen. */
 export const signInRoute = '/login';
@@ -44,12 +45,18 @@ export function returnAddress(raw: string | null): string {
   return raw;
 }
 
-/** The address of sign-in that comes back to `path` after it succeeds. */
+/**
+ * The address of sign-in that comes back to `path` after it succeeds. It
+ * repeats the channel tag of `path`, because the person can sign up from there.
+ */
 export function signInAddress(path: string): string {
   const back = returnAddress(path);
-  return back === home
-    ? signInRoute
-    : queryAddress(signInRoute, returnParameter, back);
+  if (back === home) return signInRoute;
+  const search = /\?[^#]*/.exec(back.split('#', 1)[0] ?? '')?.[0] ?? '';
+  return withSignUpRef(
+    queryAddress(signInRoute, returnParameter, back),
+    signUpRefOf(search),
+  );
 }
 
 /** The return that the query of the sign-in address names. */

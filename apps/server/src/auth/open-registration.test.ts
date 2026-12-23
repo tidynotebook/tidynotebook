@@ -224,7 +224,9 @@ async function signUp(
   });
   assert.equal(taken.ok, true);
   const message = taken.ok ? taken.value : null;
-  const token = /\/verify#([A-Za-z0-9_.-]+)/.exec(message?.text ?? '')?.[1];
+  const token = /\/verify(?:\?ref=[a-z0-9-]+)?#([A-Za-z0-9_.-]+)/.exec(
+    message?.text ?? '',
+  )?.[1];
   return { message, token: token ?? '' };
 }
 
@@ -365,10 +367,13 @@ await test('the link alone brings the channel tag of the sign-up to the new acco
   const made = await verifyOpen(setup.dependencies, tagged.token, owner);
   assert.equal(made.ok && made.value.created, true);
   assert.equal(made.ok && made.value.ref, 'hn');
+  // The page of an expired link reads the tag here, for a new link.
+  assert.ok(tagged.message?.text.includes(`/verify?ref=hn#${tagged.token}`));
   const plain = await signUp(setup.dependencies, 'b@notes.invalid');
   const untagged = await verifyOpen(setup.dependencies, plain.token, owner);
   assert.equal(untagged.ok && untagged.value.created, true);
   assert.equal(untagged.ok && untagged.value.ref, null);
+  assert.ok(plain.message?.text.includes(`/verify#${plain.token}`));
 });
 
 await test('a new sign-up of a pending address counts for its own channel tag', async () => {
