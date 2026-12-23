@@ -136,6 +136,18 @@ await test('a join that ends in a room with members leaves only them', async () 
   assert.deepEqual(other.sent, ['noteJoined']);
 });
 
+await test('a close at each step of a join leaves no room', async () => {
+  for (let steps = 0; steps < 60; steps += 1) {
+    const { rooms, connect, hasRoom } = openRooms();
+    const closed = connect();
+    const joining = closed.join();
+    for (let step = 0; step < steps; step += 1) await Promise.resolve();
+    rooms.remove(closed.connection);
+    await joining;
+    assert.equal(hasRoom(), false, `a room is left after step ${steps}`);
+  }
+});
+
 await test('a join that a reset overtakes stops, so the tab joins again', async () => {
   const { rooms, connect, hold, hasRoom } = openRooms();
   const tab = connect();
