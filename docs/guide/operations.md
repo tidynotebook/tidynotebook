@@ -31,7 +31,8 @@ server. The third one, and all other pages, answer only at the address in
 
 A device can be offline, so one missing receipt is not a problem. The check fails
 only when at least 3 notifications of the last hour, and at least half of them,
-have no receipt or a late one.
+have no receipt or one that came after more than 5 minutes. They must belong to at
+least 2 people, so a fault of only one person does not fail the check.
 
 </details>
 
