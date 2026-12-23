@@ -20,6 +20,8 @@ export function createLiveRooms(input: LiveRoomsInput): LiveRooms {
     rooms: new Map(),
     peers: new Map(),
     watches: new Map(),
+    ended: new WeakSet(),
+    resets: 0,
     memory: 0,
   };
   const { rooms, peers, watches } = state;
@@ -45,6 +47,7 @@ export function createLiveRooms(input: LiveRoomsInput): LiveRooms {
       await serial(peer.room, () => receiveMessage(state, peer, kind, bytes));
     },
     remove(connection) {
+      state.ended.add(connection);
       watches.delete(connection);
       for (const peer of [...(peers.get(connection)?.values() ?? [])])
         removePeer(state, peer);
@@ -79,6 +82,7 @@ export function createLiveRooms(input: LiveRoomsInput): LiveRooms {
       }
     },
     reset() {
+      state.resets += 1;
       for (const list of peers.values())
         for (const peer of [...list.values()])
           stopPeer(state, peer, 'unavailable');

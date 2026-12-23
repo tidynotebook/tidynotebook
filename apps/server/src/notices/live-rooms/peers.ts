@@ -9,6 +9,7 @@ import {
   type LiveNote,
   type LiveState,
   type Peer,
+  type Room,
 } from './state.ts';
 
 export const bindingConflict = Symbol('bindingConflict');
@@ -57,6 +58,14 @@ export async function readNote(
   );
 }
 
+/** Removes a room that has no member, with its memory. */
+export function dropEmptyRoom(state: LiveState, room: Room): void {
+  if (room.members.size > 0 || state.rooms.get(room.key) !== room) return;
+  state.rooms.delete(room.key);
+  state.memory -= room.document.byteLength;
+  state.input.onRoomEmpty?.(room.key);
+}
+
 export function removePeer(state: LiveState, peer: Peer): void {
   const held = state.peers.get(peer.connection);
   held?.delete(peer.roomId);
@@ -64,10 +73,7 @@ export function removePeer(state: LiveState, peer: Peer): void {
   const room = peer.room;
   if (!room.members.delete(peer)) return;
   if (room.members.size === 0) {
-    if (state.rooms.delete(room.key)) {
-      state.memory -= room.document.byteLength;
-      state.input.onRoomEmpty?.(room.key);
-    }
+    dropEmptyRoom(state, room);
   } else if (peer.awareness !== null) {
     const entry = {
       ...peer.awareness,

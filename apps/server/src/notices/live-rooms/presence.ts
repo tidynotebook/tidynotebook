@@ -75,6 +75,7 @@ export async function watchPresence(
     connection.sessionId,
     connection.accountId,
   );
+  if (state.ended.has(connection)) return;
   const ids = new Set(
     workspaceIds.filter(
       (id: unknown): id is string =>

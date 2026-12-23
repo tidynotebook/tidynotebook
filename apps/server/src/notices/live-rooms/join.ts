@@ -6,6 +6,7 @@ import {
   collaborationDisabled,
   consentKey,
   currentPeer,
+  dropEmptyRoom,
   readNote,
 } from './peers.ts';
 import { sendPresence } from './presence.ts';
@@ -53,10 +54,14 @@ export async function joinNote(
     return stop(connection, note.roomId, 'capacity');
   const knownHead = room?.head;
   const admittedKey = consentKey(state);
+  const { resets } = state;
   const current = await readNote(state, connection, note, {
     bind: true,
     ...(knownHead === undefined ? {} : { knownHead }),
   });
+  if (state.ended.has(connection)) return;
+  if (state.resets !== resets)
+    return stop(connection, note.roomId, 'unavailable');
   if (current === null) return stop(connection, note.roomId, 'forbidden');
   if (current === collaborationDisabled)
     return stop(connection, note.roomId, 'collaboration_off');
@@ -82,6 +87,11 @@ export async function joinNote(
   }
   const target = room;
   await serial(target, async () => {
+    if (state.ended.has(connection)) return dropEmptyRoom(state, target);
+    if (state.resets !== resets) {
+      dropEmptyRoom(state, target);
+      return stop(connection, note.roomId, 'unavailable');
+    }
     if (state.rooms.get(target.key) !== target)
       return stop(connection, note.roomId, 'unavailable');
     if (
