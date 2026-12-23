@@ -3,10 +3,8 @@ import test from 'node:test';
 import { createNoteNameState } from './note-name-state.ts';
 
 /** The draft that an editor writes now. */
-const draftOf = ({ path }: ReturnType<typeof createNoteNameState>) => ({
-  path: path.current,
-  knownPath: path.known,
-});
+const draftOf = (name: ReturnType<typeof createNoteNameState>) =>
+  name.forWrite();
 
 await test('a move that the store gives is no name of the editor', () => {
   const name = createNoteNameState('Plan.md');
@@ -45,4 +43,23 @@ await test('a move that arrives while a draft writes stays', () => {
   name.stored(written);
   assert.equal(name.path.known, 'Deep/Plan.md');
   assert.equal(name.adopt('Later/Plan.md'), true);
+});
+
+await test('a write after a stored name and a later move states no new name', () => {
+  const name = createNoteNameState('Plan.md');
+  name.rename('Heading.md');
+  name.stored(name.forWrite());
+  name.adopt('Deep/Heading.md');
+  assert.deepEqual(name.forWrite(), {
+    path: 'Deep/Heading.md',
+    knownPath: 'Deep/Heading.md',
+  });
+});
+
+await test('each write names a new name until the store took one', () => {
+  const name = createNoteNameState('Plan.md');
+  name.rename('Heading.md');
+  const first = name.forWrite();
+  assert.deepEqual(name.forWrite(), first);
+  assert.equal(first.knownPath, 'Plan.md');
 });

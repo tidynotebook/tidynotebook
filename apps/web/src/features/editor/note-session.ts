@@ -95,7 +95,7 @@ export function createNoteSession<Token>({
     source: latest,
     screen,
     text: () => readText(),
-    path: name.path,
+    name,
     draftOwed: () => {
       void versions.saveDraft();
     },

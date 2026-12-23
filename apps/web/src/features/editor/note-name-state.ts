@@ -47,6 +47,8 @@ export type NoteNameState = {
   /** Takes a path that this editor chose, which the store lacks. */
   readonly rename: (path: string) => void;
   readonly refuse: (problem: string) => void;
+  /** The paths that a write of this editor states, which starts now. */
+  readonly forWrite: () => Required<Pick<Draft, 'path' | 'knownPath'>>;
   /** States that the store took a draft of this editor. */
   readonly stored: (draft: Pick<Draft, 'path' | 'knownPath'>) => void;
 };
@@ -61,6 +63,9 @@ export function createNoteNameState(initialPath: string): NoteNameState {
     sameMembers,
   );
   let typing = false;
+  // The path that the newest write states. The store can get it after the
+  // person went back to the path before, so the next write names both.
+  let written = initialPath;
   const pending = (): boolean => path.current !== path.known;
   return {
     view,
@@ -99,6 +104,7 @@ export function createNoteNameState(initialPath: string): NoteNameState {
         return false;
       path.current = next;
       path.known = next;
+      written = next;
       view.set({ name: shownName(next), problem: '' });
       return true;
     },
@@ -107,6 +113,11 @@ export function createNoteNameState(initialPath: string): NoteNameState {
       view.set({ ...view.get(), name: shownName(next) });
     },
     refuse: (problem) => view.set({ ...view.get(), problem }),
+    forWrite: () => {
+      const knownPath = pending() ? path.known : written;
+      written = path.current;
+      return { path: path.current, knownPath };
+    },
     stored: (draft) => {
       // A draft with no new name says nothing about the path of the store. A
       // newer name, such as the name of a heading that a version gave while
