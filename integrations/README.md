@@ -4,7 +4,9 @@ Both clients use the same package folder, `tidy-notebook/`. It holds one skill
 and one pair of logo files.
 
 - Claude Code reads `.claude-plugin/plugin.json` and `.mcp.json`.
-- ChatGPT and Codex read the portable `plugin.json` and `mcp.json`.
+- Codex reads the portable `plugin.json` and `mcp.json` from a local copy.
+- The OpenAI portal gets a ZIP that the release tool makes from the portable
+  files.
 
 Edit the portable files, then run `node tools/release/connector-package.mjs --write`
 from the repository root. The unit check compares Claude's files with the
@@ -40,12 +42,21 @@ For Claude, use `integrations/tidy-notebook` as the plugin path in the
 [Claude developer portal](https://claude.ai/directory/manage). Submit the
 hosted MCP connector separately and pair it with the plugin.
 
-For OpenAI, package the portable files and their assets from the shared folder:
+For OpenAI, build the ZIP from the repository root:
 
 ```sh
-cd integrations/tidy-notebook
-zip -r /tmp/tidy-notebook-openai.zip plugin.json mcp.json assets skills
+node tools/release/connector-package.mjs --openai /tmp/tidy-notebook-openai.zip
 ```
+
+The command writes the ZIP and prints its SHA-256. The same source always gives
+the same bytes. The ZIP has one folder, `tidy-notebook/`, with
+`.codex-plugin/plugin.json`, `.mcp.json`, the skill and the logo files. The
+command refuses a file that does not belong there. Change the version in
+`plugin.json` for each upload.
+
+OpenAI has no field for the tools in the manifest. The portal reads them from
+the MCP server. The skill names each tool, and a unit test compares those names
+with the server.
 
 The [OpenAI submission guide](https://developers.openai.com/plugins/deploy/submission)
 covers identity verification, domain verification, scans and review. Enter

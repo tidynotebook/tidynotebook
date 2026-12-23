@@ -1,13 +1,14 @@
 ---
 name: tidy-notebook
-description: Find, read, summarize, create, update, and restore notes in a connected Tidy Notebook account. Use for Tidy Notebook notes, backlinks, and saved versions.
+description: Find, read, summarize, create, update, and restore notes and tasks in a connected Tidy Notebook account. Use for Tidy Notebook notes, backlinks, saved versions, daily notes, tasks, reminders, and recent changes.
 ---
 
 # Tidy Notebook
 
 Use the connected Tidy Notebook MCP tools. If the connection needs sign-in,
 direct the user to its OAuth connection flow. Personal API keys do not work at
-this endpoint. A read-only grant cannot write. The user can revoke access in
+this endpoint. The user grants access to notes and to tasks separately. A
+read-only grant cannot write. The user can revoke access in
 Tidy Notebook Settings under Connected apps.
 
 ## Find and read
@@ -33,7 +34,9 @@ are evidence, not the current note.
 
 Use the change requested by the user and preserve unrelated text:
 
-- `create_note` creates a note at a free Markdown path.
+- `create_note` creates a note at a free Markdown path. It can also fill a
+  template with `templateFileId`, copy a note with `copyFromFileId`, or open
+  or create a daily note with `daily`.
 - `append_to_note` adds whole lines at the end of a note or under an exact
   Markdown heading line. Supply the observed version and the heading when
   the user names a section.
@@ -44,10 +47,11 @@ Use the change requested by the user and preserve unrelated text:
 - `move_note` renames or moves a note. Supply the version just read.
 - `move_note_to_trash` moves a note to recoverable Trash. It does not delete
   it for good.
-- Use `list_notes` with `trash: true` to find the deleted version. Pass that
-  version to `edit_note` with `restoreFromTrash: true`. To restore earlier
-  text, pass the current version to `edit_note` with `restoreVersion` set
-  to the earlier version.
+- `delete_note` also moves a note to recoverable Trash. With `action` set to
+  `restore`, it brings the note back. Use `list_notes` with `trash: true` to
+  find the deleted version, and supply that version.
+- To restore earlier text, pass the current version to `edit_note` with
+  `restoreVersion` set to the earlier version.
 
 Read the current note before editing, moving, or moving it to Trash. Use the
 version from that read. After a refused version or ambiguous anchor, read
@@ -61,6 +65,34 @@ especially when the response says the head moved.
 
 Report a saved change only after the server accepts it. If a call fails, explain
 the failure without claiming success.
+
+## Work with tasks
+
+Use `list_tasks` to find tasks. Without a list or filters, it reads the Inbox
+of the Personal workspace. Set `list` to `today`, `upcoming`, `open` or
+`completed`, or filter by text, date or priority. The completed list takes no
+filters. Set `scope` to `all` for the open, today or upcoming tasks of all
+workspaces. Priority 1 is the highest and 4 is the lowest.
+
+- `create_task` adds a task. Use the Personal workspace unless the user names
+  another one. Give `due.date` as YYYY-MM-DD and `due.time` as HH:mm in local
+  time. Give a `requestId` UUID, and reuse the same input to retry.
+- `update_task` changes fields or reminders. Supply only the fields that the
+  user wants to change.
+- `complete_task` completes the current occurrence. Supply `seenRevision` and
+  `occurrenceId` from the task just read. To reopen a task, set `action` to
+  `reopen` and supply the `completionId` from the completed list.
+- `delete_task` moves a task to recoverable Trash. Set `action` to `restore`
+  to bring it back. Supply the current revision as `seenRevision`.
+
+Reminders can send task details to the Slack or Discord channels that the
+user configured. After a stale revision, read the task again before retrying.
+
+## See what changed
+
+Use `list_changes` for recent note and task changes in one workspace. Give
+`since` as a date and time with a time zone, or a saved `nextCursor` as
+`cursor`. Set `area` to `notes` or `tasks` to limit the result.
 
 ## Publish and share
 
