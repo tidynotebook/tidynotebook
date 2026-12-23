@@ -264,6 +264,16 @@ function forward(record: LogRecord): void {
         });
       break;
     }
+    case 'process.stalled':
+      Sentry.metrics.count('process.stall', 1, {
+        attributes: { outcome: 'detected' },
+      });
+      break;
+    case 'process.stall_ended':
+      Sentry.metrics.count('process.stall', 1, {
+        attributes: { outcome: String(record['outcome']) },
+      });
+      break;
     case 'maintenance.failed':
       Sentry.metrics.count('job.failure', 1, {
         attributes: { job: String(record['job']) },

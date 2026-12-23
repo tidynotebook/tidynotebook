@@ -41,7 +41,7 @@
       "rule": "complexity",
       "file": "apps/server/src/config.ts",
       "match": "function `loadServerConfig`",
-      "size": 55
+      "size": 52
     },
     {
       "rule": "complexity",
@@ -53,13 +53,13 @@
       "rule": "max-lines",
       "file": "apps/server/src/config.ts",
       "match": "File",
-      "size": 1437
+      "size": 1422
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/config.ts",
       "match": "function `loadServerConfig`",
-      "size": 269
+      "size": 257
     },
     {
       "rule": "complexity",

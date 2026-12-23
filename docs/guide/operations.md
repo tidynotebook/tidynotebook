@@ -177,3 +177,17 @@ docker compose down
 
 The app first finishes the open requests, then it stops. To change how long it
 waits, see [Stop the server](configuration.md#stop-the-server).
+
+## When the server stops answering
+
+If one step of work holds the app, it cannot answer requests. The app watches for
+this itself:
+
+- After 10 seconds, it writes a `process.stalled` line to the log. The line names the
+  place in the code, and it holds no note text.
+- After 30 seconds, it writes `process.stall_ended` with the outcome `stopped` and ends
+  itself with the exit code 70. Docker then starts it again.
+- If the app answers again before that, the outcome is `recovered`.
+
+To change the 30 seconds, or to turn off the restart, see
+[Stop the server](configuration.md#stop-the-server).

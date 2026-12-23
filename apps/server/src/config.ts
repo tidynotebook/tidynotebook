@@ -65,6 +65,7 @@ import {
   type ServedOrigin,
 } from './served-origins.ts';
 import { readEdgeProof, type EdgeGateConfig } from './edge-gate.ts';
+import { readStopSettings, type StopSettings } from './stop-settings.ts';
 import { readTrustedProxies } from './trusted-proxies.ts';
 import {
   analyticsSchemaProperties,
@@ -127,7 +128,7 @@ export type MailConfig =
     };
 
 /** Validated server configuration. */
-export type ServerConfig = {
+export type ServerConfig = StopSettings & {
   /**
    * Canonical origin of this deployment.
    *
@@ -382,23 +383,6 @@ export type ServerConfig = {
    * no usage event unless its operator chooses to.
    */
   readonly analytics: AnalyticsConfig;
-  /**
-   * The stop of this process.
-   *
-   * `gracePeriodMs` is the wait between the moment the readiness answer
-   * reports the stop and the moment the listener closes. A proxy reads that
-   * answer inside the window and sends the next request elsewhere. A
-   * deployment with no proxy in front sets it to zero.
-   *
-   * `deadlineMs` is the whole budget from the stop signal to a forced exit, so
-   * one request that never completes cannot hold the process. It must be
-   * longer than the grace period. The stop of the container platform must
-   * allow at least this much time.
-   */
-  readonly shutdown: {
-    readonly gracePeriodMs: number;
-    readonly deadlineMs: number;
-  };
 };
 
 /** The object store that the environment names. */
@@ -513,6 +497,7 @@ export const optionalVariables = [
   'TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_WINDOW_S',
   'TIDYNOTEBOOK_SHUTDOWN_GRACE_MS',
   'TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS',
+  'TIDYNOTEBOOK_STALL_LIMIT_MS',
   'TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS',
   'TIDYNOTEBOOK_ACCOUNT_LIMIT_BYTES',
   'TIDYNOTEBOOK_INVITATION_LIFETIME_HOURS',
@@ -682,20 +667,6 @@ const wholeNumber = { type: 'string', pattern: '^(0|[1-9][0-9]{0,9})$' };
 const monthlyCap = { type: 'string', pattern: '^[1-9][0-9]{0,15}$' };
 
 /**
- * The stop of a deployment that names no value of its own.
- *
- * Five seconds covers the readiness interval of a common reverse proxy, so the
- * proxy reads the stop before the listener closes. Twenty seconds is longer
- * than the grace period plus the idle bound of an upload, so a stop never ends
- * before the upload route itself would have refused a body that stopped
- * arriving. A body that is still arriving can meet the deadline, because a
- * deadline is what bounds the stop. Both values stay well inside the stop
- * period that `docker-compose.yml` gives the container.
- */
-const defaultShutdownGraceMs = 5000;
-const defaultShutdownDeadlineMs = 20000;
-
-/**
  * The idle bound of an upload that names no value of its own.
  *
  * Ten seconds with no byte of the body is far longer than any pause of a
@@ -835,6 +806,7 @@ const configSchema: SchemaObject = {
     TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_WINDOW_S: positiveInteger,
     TIDYNOTEBOOK_SHUTDOWN_GRACE_MS: wholeNumber,
     TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS: positiveInteger,
+    TIDYNOTEBOOK_STALL_LIMIT_MS: wholeNumber,
     TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS: positiveInteger,
     TIDYNOTEBOOK_ACCOUNT_LIMIT_BYTES: {
       type: 'string',
@@ -1074,16 +1046,7 @@ export function loadServerConfig(
         ? defaultListenPort
         : Number(raw.TIDYNOTEBOOK_PORT),
   };
-  const shutdown = {
-    gracePeriodMs:
-      raw.TIDYNOTEBOOK_SHUTDOWN_GRACE_MS === undefined
-        ? defaultShutdownGraceMs
-        : Number(raw.TIDYNOTEBOOK_SHUTDOWN_GRACE_MS),
-    deadlineMs:
-      raw.TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS === undefined
-        ? defaultShutdownDeadlineMs
-        : Number(raw.TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS),
-  };
+  const stop = readStopSettings(raw);
   const operatorListen =
     raw.TIDYNOTEBOOK_OPERATOR_PORT === undefined
       ? null
@@ -1107,10 +1070,7 @@ export function loadServerConfig(
     partial.push(
       'TIDYNOTEBOOK_PORT: name the port that this server listens on. TIDYNOTEBOOK_ORIGIN names the public address of this installation, and a proxy in front of the server can publish it on another port.',
     );
-  if (shutdown.deadlineMs <= shutdown.gracePeriodMs)
-    partial.push(
-      'TIDYNOTEBOOK_SHUTDOWN_DEADLINE_MS: the stop deadline must be longer than TIDYNOTEBOOK_SHUTDOWN_GRACE_MS.',
-    );
+  partial.push(...stop.issues);
   const requestTimeoutMs = Number(raw.TIDYNOTEBOOK_REQUEST_TIMEOUT_MS);
   const uploadIdleTimeoutMs =
     raw.TIDYNOTEBOOK_UPLOAD_IDLE_TIMEOUT_MS === undefined
@@ -1238,7 +1198,7 @@ export function loadServerConfig(
       raw.TIDYNOTEBOOK_SESSION_MAX_AGE_S === undefined
         ? 60 * 60 * 24 * 7
         : Number(raw.TIDYNOTEBOOK_SESSION_MAX_AGE_S),
-    shutdown,
+    ...stop.settings,
     accounts: readAccounts(raw),
     disableScheduledAccountRemoval:
       raw.TIDYNOTEBOOK_DISABLE_SCHEDULED_ACCOUNT_REMOVAL === 'true',
