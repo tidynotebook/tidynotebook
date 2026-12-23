@@ -1,5 +1,6 @@
 import { hasEmailProblem } from '../../lib/email-problem.ts';
 import { AuthFrame } from './auth-frame.tsx';
+import { SignedInFooter } from './signed-in-footer.tsx';
 import { useAuthValidationFocus } from './auth-validation-focus.ts';
 import {
   Form,
@@ -12,7 +13,6 @@ import {
   DownloadIcon,
   LoadingState,
   Notice,
-  SignOutIcon,
   TextField,
   focusOutline,
 } from '@tidynotebook/ui';
@@ -37,10 +37,8 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import {
-  acceptLegalDocuments,
   createOwner,
   type LegalDocuments,
-  getSetupStatus,
   signInWithPassword,
 } from '@tidynotebook/api-client';
 import { RemoveOwnAccountDialog } from './remove-account-dialog.tsx';
@@ -52,8 +50,7 @@ import { useLocalStore } from '../../app/store.ts';
 import { useSession } from '../../app/session.ts';
 import { problemCode, problemStatus } from '../../lib/problem-text.ts';
 import { forgotPasswordRoute, signUpRoute } from '../../lib/accounts.ts';
-import { consentTo } from '../../lib/legal.ts';
-import { lockedSentences, signedInSentence } from '../../lib/locked.ts';
+import { lockedSentences } from '../../lib/locked.ts';
 import { portalHome } from '../../lib/portal.ts';
 import { returnOf } from '../../lib/sign-in-return.ts';
 import { signUpRefOf, withSignUpRef } from '../../lib/sign-up-ref.ts';
@@ -67,7 +64,6 @@ import {
 } from '../../lib/oauth-entry.ts';
 import { useOpenPortal } from './open-portal.ts';
 import { useNow } from '../../shell/now.ts';
-import { LegalLinks } from './legal-links.tsx';
 
 import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
 
@@ -80,45 +76,6 @@ import { useDocumentTitle } from '../../shell/document-title.ts';
 import { normalizeEmail } from '@tidynotebook/core';
 
 export { RequireSession } from './require-session.tsx';
-
-/**
- * The account that is signed in, and Sign out, under the card of a screen
- * that keeps a person out of the notes.
- *
- * Sign out leaves the screen and changes nothing of the account, so it sits
- * outside the card with the other ways out, and the card keeps the choices
- * about the account. `signedInSentence` decides the words.
- */
-function SignedInFooter({
-  email,
-  disabled,
-  onSignOut,
-}: {
-  readonly email: string | null | undefined;
-  readonly disabled: boolean;
-  readonly onSignOut: () => void;
-}): ReactNode {
-  const sentence = signedInSentence(email);
-  return (
-    <Inline gap={2} align="center" justify="between" as="div">
-      <p
-        className="m-0 min-w-0 truncate text-secondary text-muted"
-        data-tooltip={sentence}
-      >
-        {sentence}
-      </p>
-      <Button
-        variant="secondary"
-        size="compact"
-        icon={<SignOutIcon />}
-        disabled={disabled}
-        onClick={onSignOut}
-      >
-        Sign out
-      </Button>
-    </Inline>
-  );
-}
 
 /**
  * The one screen of a locked account.
@@ -233,164 +190,6 @@ export function LockedPage(): ReactNode {
           Delete account
         </Button>
       </Inline>
-      {removing ? (
-        <RemoveOwnAccountDialog
-          store={store.store}
-          accountId={account.accountId}
-          onClose={() => {
-            setRemoving(false);
-          }}
-          onRemoved={() => {
-            session.refresh();
-          }}
-        />
-      ) : null}
-    </AuthFrame>
-  );
-}
-
-/** How far the read of the legal documents got. */
-type DocumentsState =
-  | { readonly kind: 'loading' }
-  | { readonly kind: 'failed'; readonly message: string }
-  | { readonly kind: 'ready'; readonly documents: LegalDocuments | null };
-
-/**
- * The step that asks for consent again after the operator raised a version
- * of the terms or of the privacy notice.
- *
- * The one filled action accepts. A person who does not accept can export
- * their notes, delete their account, or sign out, and the application stays
- * closed until they accept.
- */
-export function ConsentPage(): ReactNode {
-  const session = useSession();
-  const store = useLocalStore();
-  const [state, setState] = useState<DocumentsState>({ kind: 'loading' });
-  const [generation, setGeneration] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [removing, setRemoving] = useState(false);
-  useDocumentTitle('Accept the terms');
-
-  useEffect(() => {
-    let cancelled = false;
-    void getSetupStatus().then((result) => {
-      if (cancelled) return;
-      setState(
-        result.data === undefined
-          ? { kind: 'failed', message: problemMessage(result.error) }
-          : { kind: 'ready', documents: result.data.legalDocuments },
-      );
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [generation]);
-
-  const account = session.account;
-  if (account === null) return <Navigate to="/login" replace />;
-  const documents = state.kind === 'ready' ? state.documents : null;
-
-  const accept = async (): Promise<void> => {
-    if (documents === null) return;
-    setBusy(true);
-    setError('');
-    const result = await acceptLegalDocuments({ body: consentTo(documents) });
-    setBusy(false);
-    if (result.error !== undefined) {
-      setError(problemMessage(result.error));
-      // A version that changed while the person read reads again.
-      setGeneration((value) => value + 1);
-      return;
-    }
-    session.refresh();
-  };
-
-  const exportNotes = async (): Promise<void> => {
-    setBusy(true);
-    setError('');
-    try {
-      await downloadOwnedWorkspaces();
-    } catch (failure: unknown) {
-      setError(transferFailureMessage(failure));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <AuthFrame
-      title="Accept the terms"
-      footer={
-        <SignedInFooter
-          email={account.email}
-          disabled={busy}
-          onSignOut={session.signOut}
-        />
-      }
-    >
-      {state.kind === 'loading' ? (
-        <LoadingState label="Loading terms" />
-      ) : state.kind === 'failed' ? (
-        <Stack gap={3} as="div">
-          <Notice tone="problem" message={state.message} />
-          <Button
-            onClick={() => {
-              setGeneration((value) => value + 1);
-            }}
-          >
-            Try again
-          </Button>
-        </Stack>
-      ) : (
-        <>
-          <Inset as="p" className="text-secondary text-muted">
-            Read the terms and the privacy notice of this service, then accept
-            them to open your notes. A new version asks you again.
-          </Inset>
-          {documents === null ? null : <LegalLinks documents={documents} />}
-          {error === '' ? null : <Notice tone="problem" message={error} />}
-          <Button
-            className="w-full"
-            disabled={busy || documents === null}
-            onClick={() => {
-              void accept();
-            }}
-          >
-            {busy ? 'Saving your answer' : 'Accept and continue'}
-          </Button>
-          <Inset as="p" className="text-secondary text-muted">
-            If you do not accept them, you can export your notes and delete your
-            account.
-          </Inset>
-          <Inline gap={2} wrap as="div">
-            <Button
-              className="grow basis-0"
-              variant="secondary"
-              icon={<DownloadIcon />}
-              disabled={busy}
-              onClick={() => {
-                void exportNotes();
-              }}
-            >
-              Export notes
-            </Button>
-            <Button
-              className="grow basis-0"
-              variant="secondary"
-              tone="danger"
-              icon={actionIcon(deleteGlyph)}
-              disabled={busy}
-              onClick={() => {
-                setRemoving(true);
-              }}
-            >
-              Delete account
-            </Button>
-          </Inline>
-        </>
-      )}
       {removing ? (
         <RemoveOwnAccountDialog
           store={store.store}

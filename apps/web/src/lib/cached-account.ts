@@ -131,9 +131,9 @@ export function readCachedAccount(source: string): Account | null {
           tasks: { ...defaultTaskPreferences, listSorts },
         }),
       },
-      // An account cached by an earlier release holds no consent state. The
-      // next read of the account answers it.
-      consentRequired: row['consentRequired'] === true,
+      // Only the server asks for consent. A device that starts offline opens
+      // its notes, and the next read of the account answers the state.
+      consentRequired: false,
       // An account cached by an earlier release holds no controls. It reads
       // as active with no new limit until the server answers, and a cached
       // locked account stays locked.

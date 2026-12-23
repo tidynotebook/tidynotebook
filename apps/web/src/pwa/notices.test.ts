@@ -271,6 +271,28 @@ await test('a change of the account reaches every tab of the account', async () 
   await b.stop();
 });
 
+await test('a consent that one tab reads reaches every other tab', async () => {
+  const world = new World();
+  const a = world.tab('tab-a');
+  await world.advance(0);
+  const b = world.tab('tab-b');
+  await world.advance(0);
+  const heard: string[] = [];
+  a.onAccountChanged(() => heard.push('tab-a'));
+  b.onAccountChanged(() => heard.push('tab-b'));
+  // No stream reports a consent, so a tab with a healthy stream hears it too.
+  world.accept('tab-a');
+  world.accept('tab-b');
+  a.consentChanged();
+  assert.deepEqual(heard, ['tab-b']);
+  b.consentChanged();
+  assert.deepEqual(heard, ['tab-b', 'tab-a']);
+  await a.stop();
+  a.consentChanged();
+  assert.deepEqual(heard, ['tab-b', 'tab-a']);
+  await b.stop();
+});
+
 await test('a tab that leaves or goes silent leaves the set', async () => {
   const world = new World();
   const a = world.tab('tab-a');

@@ -63,7 +63,7 @@ export function openRealtime(
     },
   });
   opened.push(() => gateway.close());
-  consentWatch.onChange(gateway.recheckAll);
+  consentWatch.onChange(gateway.accountsChanged);
   return {
     gateway,
     /**

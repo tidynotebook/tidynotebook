@@ -113,7 +113,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/notices/gateway.ts",
       "match": "function `createNoticeGateway`",
-      "size": 462
+      "size": 455
     },
     {
       "rule": "max-lines-per-function",
@@ -167,7 +167,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/register.ts",
       "match": "File",
-      "size": 908
+      "size": 883
     },
     {
       "rule": "max-lines-per-function",
@@ -287,7 +287,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app.tsx",
       "match": "function `AppProviders`",
-      "size": 166
+      "size": 156
     },
     {
       "rule": "complexity",
@@ -311,13 +311,13 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app/workspace-sync.ts",
       "match": "function",
-      "size": 162
+      "size": 152
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app/workspace-sync.ts",
       "match": "function `useWorkspaceSync`",
-      "size": 241
+      "size": 186
     },
     {
       "rule": "max-lines-per-function",
@@ -599,7 +599,7 @@
       "rule": "complexity",
       "file": "apps/web/src/features/editor/note-loader.tsx",
       "match": "async function `load`",
-      "size": 55
+      "size": 52
     },
     {
       "rule": "complexity",
@@ -611,7 +611,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/editor/note-loader.tsx",
       "match": "function `NoteEditorLoader`",
-      "size": 494
+      "size": 486
     },
     {
       "rule": "exhaustive-deps",
@@ -638,13 +638,13 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/editor/use-live-note.ts",
       "match": "function",
-      "size": 249
+      "size": 247
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/editor/use-live-note.ts",
       "match": "function `useLiveNote`",
-      "size": 292
+      "size": 290
     },
     {
       "rule": "complexity",
@@ -811,7 +811,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/pwa/notices.ts",
       "match": "function `startTabNotices`",
-      "size": 226
+      "size": 210
     },
     {
       "rule": "complexity",
@@ -1225,19 +1225,19 @@
       "rule": "complexity",
       "file": "packages/sync/src/engine.ts",
       "match": "async function `loop`",
-      "size": 56
+      "size": 55
     },
     {
       "rule": "max-lines",
       "file": "packages/sync/src/engine.ts",
       "match": "File",
-      "size": 845
+      "size": 833
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "async function `loop`",
-      "size": 214
+      "size": 203
     },
     {
       "rule": "max-lines-per-function",
@@ -1249,7 +1249,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "function `createSyncEngine`",
-      "size": 395
+      "size": 383
     },
     {
       "rule": "max-lines-per-function",

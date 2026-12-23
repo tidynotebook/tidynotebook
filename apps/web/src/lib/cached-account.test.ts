@@ -15,3 +15,14 @@ await test('an offline account keeps its last saved task sort choices', () => {
   assert.equal(cached?.accountId, accountId);
   assert.deepEqual(cached?.preferences.tasks?.listSorts, listSorts);
 });
+
+await test('an offline start opens the notes of an account that needed consent', () => {
+  const cached = readCachedAccount(
+    JSON.stringify({
+      accountId: 'account',
+      preferences: { appearance: 'system' },
+      consentRequired: true,
+    }),
+  );
+  assert.equal(cached?.consentRequired, false);
+});

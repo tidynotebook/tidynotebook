@@ -145,7 +145,6 @@ export type {
   EngineOperations,
   LeaseGate,
   ProtocolNetwork,
-  SessionNetwork,
   SyncEngine,
 } from './engine.ts';
 export { createSyncEngine } from './engine.ts';
@@ -169,3 +168,4 @@ export {
   type TaskDirectoryMember,
   type TaskAnswer,
 } from './task-queue.ts';
+export type { SessionNetwork } from './session-check.ts';

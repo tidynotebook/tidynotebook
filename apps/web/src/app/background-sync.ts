@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createSyncEngine, type LocalStore } from '@tidynotebook/sync';
 import { onPageReturn } from '../lib/page-return.ts';
+import { noticeNeedsConsent } from '../lib/sync-state.ts';
 import type { SyncSession } from '../pwa/sync-session.ts';
 import type { TabNotices } from '../pwa/notices.ts';
 
@@ -28,6 +29,7 @@ export function useBackgroundSync(
   openWorkspaceId: string | null,
   syncSession: SyncSession,
   notices: TabNotices | null,
+  recheckAccount: () => void,
 ): void {
   const [queued, setQueued] = useState<readonly string[]>([]);
   const [served, setServed] = useState<readonly string[]>([]);
@@ -117,8 +119,11 @@ export function useBackgroundSync(
       const engine = createSyncEngine(store, accountId, workspaceId, {
         // A background engine says nothing. The person is reading another
         // workspace, and a sentence about this one would name a note they
-        // cannot see.
-        announce: () => {},
+        // cannot see. A missing consent stops every workspace, and this tab
+        // can be the only one that sends, so the account is read again.
+        announce: (notice) => {
+          if (noticeNeedsConsent(notice)) recheckAccount();
+        },
         ownerId: syncSession.ownerId,
         lease: notices.gate,
         interval: notices.interval,
@@ -150,5 +155,5 @@ export function useBackgroundSync(
       controller.abort();
       for (const run of runs) run.engine.stop();
     };
-  }, [store, accountId, backgroundKey, syncSession, notices]);
+  }, [store, accountId, backgroundKey, syncSession, notices, recheckAccount]);
 }
