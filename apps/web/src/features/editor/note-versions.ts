@@ -74,6 +74,11 @@ export type NoteVersionsPorts<Token> = {
 export type NoteVersions = {
   /** States a change of the person: the draft and the version follow it. */
   readonly touch: () => void;
+  /**
+   * Schedules the version of the changes that no version holds, after an
+   * editor that wrote none opens or takes input again.
+   */
+  readonly resume: () => void;
   /** Writes the draft now. Answers whether the store holds every change. */
   readonly saveDraft: () => Promise<boolean>;
   /** Runs the draft write that waits now. */
@@ -231,14 +236,20 @@ export function createNoteVersions<Token>({
     cancelPause();
   };
 
+  const touch = (): void => {
+    drafts.touch();
+    cancelPause();
+    pause = timers.defer(() => {
+      pause = null;
+      void checkpoint();
+    }, versionPauseMs);
+  };
+
   return {
-    touch: () => {
-      drafts.touch();
-      cancelPause();
-      pause = timers.defer(() => {
-        pause = null;
-        void checkpoint();
-      }, versionPauseMs);
+    touch,
+    resume: () => {
+      const held = work.versionedSequence() ?? source().openedSequence;
+      if (!readOnly() && note.sequence.current > held) touch();
     },
     saveDraft,
     flushDraft: () => {

@@ -78,8 +78,10 @@ enter a new version.
 
 With a new version, each person must accept it before the notes open. An app
 that is already open asks at once. It keeps the typed text on the device and
-sends it after the person accepts. A person who does not accept can still export
-the notes, delete the account, or sign out.
+sends it after the person accepts. If the device cannot save the text, for
+example because it is full, the page says so and the person must keep the tab
+open. A person who does not accept can still export the notes, delete the
+account, or sign out.
 
 <details>
 <summary>What happens to agents and API keys?</summary>

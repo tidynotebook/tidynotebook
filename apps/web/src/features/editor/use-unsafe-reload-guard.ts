@@ -1,4 +1,5 @@
-import { useState, useLayoutEffect } from 'react';
+import { useContext, useLayoutEffect, useState } from 'react';
+import { UnsavedTextContext } from '../../app/unsaved-text-context.ts';
 import { createReloadGuard } from '../../lib/screen-writer.ts';
 
 /**
@@ -9,17 +10,34 @@ import { createReloadGuard } from '../../lib/screen-writer.ts';
  * local write that failed, keep the browser confirmation. The answer sets
  * the guard without a render, because the first key of a burst sets it. The
  * guard goes with the screen, and an answer of the store that arrives later
- * sets nothing. `leaving` runs before the browser asks.
+ * sets nothing. `leaving` runs before the browser asks. The page in front of a
+ * hidden application hears the same state through `lib/unsaved-text.ts`.
  */
 export function useUnsafeReloadGuard(leaving: {
   readonly current: () => void;
 }): (blocked: boolean) => void {
-  const [guard] = useState(() =>
-    createReloadGuard(window, () => leaving.current()),
-  );
+  const unsaved = useContext(UnsavedTextContext);
+  const [writers] = useState(() => {
+    const guard = createReloadGuard(window, () => leaving.current());
+    const text = unsaved.writer();
+    return {
+      open: () => {
+        guard.open();
+        text.open();
+      },
+      close: () => {
+        guard.close();
+        text.close();
+      },
+      set: (blocked: boolean) => {
+        guard.set(blocked);
+        text.write(blocked);
+      },
+    };
+  });
   useLayoutEffect(() => {
-    guard.open();
-    return guard.close;
-  }, [guard]);
-  return guard.set;
+    writers.open();
+    return writers.close;
+  }, [writers]);
+  return writers.set;
 }

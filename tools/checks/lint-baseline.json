@@ -287,7 +287,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app.tsx",
       "match": "function `AppProviders`",
-      "size": 158
+      "size": 156
     },
     {
       "rule": "complexity",
@@ -1231,13 +1231,13 @@
       "rule": "max-lines",
       "file": "packages/sync/src/engine.ts",
       "match": "File",
-      "size": 834
+      "size": 833
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "async function `loop`",
-      "size": 209
+      "size": 203
     },
     {
       "rule": "max-lines-per-function",

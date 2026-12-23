@@ -376,7 +376,7 @@ export function useEditorLiveBinding(input: {
   readonly epoch: number | null;
   readonly accepted: NoteAcceptance;
   readonly hold: () => { note: BoundNote; release: () => void };
-  readonly store: LocalStore;
+  readonly store: Pick<LocalStore, 'mergeNoteWork'>;
   readonly accountId: string;
   readonly work: Pick<NoteWork, 'flush' | 'frozen'>;
   readonly readOnly: { readonly current: boolean };
