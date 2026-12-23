@@ -20,6 +20,7 @@ import {
   type Serialize,
 } from './registration.ts';
 import type { ProviderRefusal } from './google.ts';
+import type { SignUpOrigin } from './sign-up-origin.ts';
 
 /** What the rules of a Google sign-in read. */
 export type ProviderSignInDependencies = {
@@ -34,13 +35,10 @@ export type ProviderSignInDependencies = {
   /** The lock of one address. See `registrationKey`. */
   readonly serialize: Serialize;
   /**
-   * Hears each account that a Google identity made, with the headers of the
-   * callback request when the library gives them.
+   * Hears each account that a Google identity made, with what its request
+   * says about the sign-up.
    */
-  readonly onAccountMade?: (
-    accountId: string,
-    headers: Headers | undefined,
-  ) => void;
+  readonly onAccountMade?: (accountId: string, origin: SignUpOrigin) => void;
 };
 
 /** A user of the provider, as the database hooks of Better Auth see it. */
@@ -63,7 +61,7 @@ export type ProviderSignIn = {
   register(
     authUserId: string,
     user: ProviderUser,
-    headers?: Headers,
+    origin: SignUpOrigin,
   ): Promise<ProviderRefusal | null>;
 };
 
@@ -93,7 +91,7 @@ export function providerSignIn(
         user,
         await dependencies.identity.registrationPolicy(),
       ),
-    register: async (authUserId, user, headers) => {
+    register: async (authUserId, user, origin) => {
       const email = normalizeEmail(user.email) ?? user.email;
       return dependencies.serialize(registrationKey(email), async () => {
         // An account that exists and gives no session is disabled or
@@ -118,7 +116,7 @@ export function providerSignIn(
           return made.error.code === 'registration_closed'
             ? 'registration_closed'
             : 'account_unavailable';
-        dependencies.onAccountMade?.(made.value, headers);
+        dependencies.onAccountMade?.(made.value, origin);
         return null;
       });
     },

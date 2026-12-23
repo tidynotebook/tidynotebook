@@ -28,11 +28,14 @@ import { GoogleSignIn } from './google-sign-in.tsx';
 export function GoogleAccountSignIn({
   clientId,
   callbackURL,
+  signUpRef,
 }: {
   /** The client ID of the account button, or `null` for none. */
   readonly clientId: string | null;
   /** The path of this origin that a successful sign-in opens. */
   readonly callbackURL: string;
+  /** The channel tag of the page, or `null` for none. */
+  readonly signUpRef: string | null;
 }): ReactNode {
   const session = useSession();
   const { resolved } = useTheme();
@@ -40,6 +43,8 @@ export function GoogleAccountSignIn({
   const container = useRef<HTMLDivElement>(null);
   const destination = useRef(callbackURL);
   destination.current = callbackURL;
+  const tag = useRef(signUpRef);
+  tag.current = signUpRef;
   const [api, setApi] = useState<GoogleIdentityApi | null>(null);
   const [width, setWidth] = useState(0);
   const [drawn, setDrawn] = useState(false);
@@ -66,6 +71,9 @@ export function GoogleAccountSignIn({
           callbackURL: destination.current,
           errorCallbackURL: signInRoute,
           idToken: { token, nonce },
+          ...(tag.current === null
+            ? {}
+            : { additionalData: { ref: tag.current } }),
         },
       });
       if (result.error !== undefined) {
@@ -143,7 +151,9 @@ export function GoogleAccountSignIn({
             }
           />
         ) : null}
-        {drawn ? null : <GoogleSignIn callbackURL={callbackURL} />}
+        {drawn ? null : (
+          <GoogleSignIn callbackURL={callbackURL} signUpRef={signUpRef} />
+        )}
       </div>
       {busy ? <Notice tone="info" message="Signing in with Google" /> : null}
       {error === '' ? null : <Notice tone="problem" message={error} />}

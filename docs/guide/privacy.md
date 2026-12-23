@@ -25,7 +25,9 @@ get to the data on it.
 ## What the app sends
 
 - **Usage analytics:** some servers count how people use the app. The counts
-  have no note text, no titles, no email address and no network address. To stop
+  have no note text, no titles, no email address and no network address. If you
+  sign up from a link with a tag, such as `?ref=hn`, the count of new accounts has
+  that tag. To stop
   this, open **Settings**, then **Profile**, and turn off **Send usage
   analytics**. If you do not see the switch, the server does not collect this.
 - **Error reports:** some servers send a report when the app fails. The report

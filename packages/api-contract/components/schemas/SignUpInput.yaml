@@ -36,6 +36,8 @@ properties:
       The token of the Cloudflare Turnstile widget. It is required when the
       setup state names a Turnstile site key, and the server ignores it when the
       installation has no Turnstile check.
+  ref:
+    $ref: './SignUpRef.yaml'
   consent:
     allOf:
       - $ref: './ConsentInput.yaml'

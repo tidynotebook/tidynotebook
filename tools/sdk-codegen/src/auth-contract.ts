@@ -131,6 +131,51 @@ const authUser: Json = {
   },
 };
 
+/** The body of a sign-in with a provider. */
+function providerSignInSchema(): Json {
+  return {
+    type: 'object',
+    description:
+      'The provider of a sign-in and the pages of the application that ' +
+      'the provider callback opens.',
+    additionalProperties: false,
+    required: ['provider', 'callbackURL', 'errorCallbackURL'],
+    properties: {
+      provider: {
+        type: 'string',
+        enum: ['google'],
+        description: 'The sign-in provider.',
+      },
+      callbackURL: {
+        allOf: [{ $ref: '#/components/schemas/AuthApplicationPath' }],
+        description: 'The page that opens after a sign-in.',
+      },
+      newUserCallbackURL: {
+        allOf: [{ $ref: '#/components/schemas/AuthApplicationPath' }],
+        description: 'The page that opens after a sign-in made an account.',
+      },
+      errorCallbackURL: {
+        allOf: [{ $ref: '#/components/schemas/AuthApplicationPath' }],
+        description:
+          'The page that opens after a refused sign-in. The callback adds ' +
+          'the code of the refusal as the error query parameter.',
+      },
+      idToken: {
+        $ref: '#/components/schemas/AuthProviderIdToken',
+      },
+      additionalData: {
+        type: 'object',
+        description:
+          'What the server keeps until the provider sends the browser back.',
+        additionalProperties: false,
+        properties: {
+          ref: { $ref: '#/components/schemas/SignUpRef' },
+        },
+      },
+    },
+  };
+}
+
 /** Schemas that the fragment adds to the contract components. */
 export function authContractSchemas(): Json {
   return {
@@ -286,38 +331,7 @@ export function authContractSchemas(): Json {
         },
       },
     },
-    AuthProviderSignIn: {
-      type: 'object',
-      description:
-        'The provider of a sign-in and the pages of the application that ' +
-        'the provider callback opens.',
-      additionalProperties: false,
-      required: ['provider', 'callbackURL', 'errorCallbackURL'],
-      properties: {
-        provider: {
-          type: 'string',
-          enum: ['google'],
-          description: 'The sign-in provider.',
-        },
-        callbackURL: {
-          allOf: [{ $ref: '#/components/schemas/AuthApplicationPath' }],
-          description: 'The page that opens after a sign-in.',
-        },
-        newUserCallbackURL: {
-          allOf: [{ $ref: '#/components/schemas/AuthApplicationPath' }],
-          description: 'The page that opens after a sign-in made an account.',
-        },
-        errorCallbackURL: {
-          allOf: [{ $ref: '#/components/schemas/AuthApplicationPath' }],
-          description:
-            'The page that opens after a refused sign-in. The callback adds ' +
-            'the code of the refusal as the error query parameter.',
-        },
-        idToken: {
-          $ref: '#/components/schemas/AuthProviderIdToken',
-        },
-      },
-    },
+    AuthProviderSignIn: providerSignInSchema(),
     AuthProviderIdToken: {
       type: 'object',
       description:
