@@ -209,11 +209,10 @@ export async function expandMovedReferences(
   );
   for (const revision of input.revisions) {
     await nextTurn();
-    if (submittedTips.get(revision.fileId)?.id !== revision.id) {
-      rewritten.push(revision);
-      continue;
-    }
-    if (revision.content.kind !== 'markdown') {
+    if (
+      submittedTips.get(revision.fileId)?.id !== revision.id ||
+      revision.content.kind !== 'markdown'
+    ) {
       rewritten.push(revision);
       continue;
     }
