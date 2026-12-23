@@ -69,19 +69,36 @@ await test('an open debugger gives no report and no end', async () => {
   assert.deepEqual(await run(still(20), { debuggerOpen: () => true }), []);
 });
 
-await test('a process that takes no end says so once, and the watch continues', async () => {
+await test('a process that takes no end says so at each limit, and the watch continues', async () => {
   assert.deepEqual(
     await run([...still(20), 5], { canEnd: async () => false }),
-    ['stalled 3', 'stop_failed 6', 'recovered 19'],
+    [
+      'stalled 3',
+      'stop_failed 6',
+      'stop_failed 12',
+      'stop_failed 18',
+      'recovered 19',
+    ],
   );
 });
 
+await test('an end that failed is tried again at the next limit', async () => {
+  let tries = 0;
+  const canEnd = async () => (tries += 1) > 1;
+  assert.deepEqual(await run(still(20), { canEnd }), [
+    'stalled 3',
+    'stop_failed 6',
+    'stopped 12',
+    'end',
+  ]);
+});
+
 await test('a process that is still there after its end says so', async () => {
-  assert.deepEqual(await run([...still(20), 5], { end: async () => {} }), [
+  assert.deepEqual(await run([...still(10), 5], { end: async () => {} }), [
     'stalled 3',
     'stopped 6',
     'stop_failed 6',
-    'recovered 19',
+    'recovered 9',
   ]);
 });
 

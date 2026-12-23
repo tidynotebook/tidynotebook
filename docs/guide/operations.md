@@ -191,12 +191,15 @@ this itself:
   as the first process of a container of your own.
 - If the app answers again before that, the outcome is `recovered`.
 - If `recovered` follows `stopped`, the app answered again before its end and continues.
-- If the app cannot end itself, the outcome is `stop_failed`. Restart the container. This
-  can occur only when Node is the first process of the container.
+- If the app cannot end itself, the outcome is `stop_failed`, and the app tries again
+  after each further 120 seconds. Restart the container. This can occur only when Node is
+  the first process of the container.
 
-You can set a shorter time with `TIDYNOTEBOOK_STALL_LIMIT_MS`. Do this only when the
-container has at least one full processor. With a small share of a processor, a correct
-step takes much longer. If the app ends itself during such a step, a client can send the
-same work again, and the app can end itself again.
+You can set a shorter time with `TIDYNOTEBOOK_STALL_LIMIT_MS`. Before you do this, look in
+the log for `process.stall_ended` lines with the outcome `recovered`. Each one is a
+correct step that held the app, and `durationMs` is its length. Keep the limit well above
+the longest one. If the app ends itself during such a step, a client can send the same
+work again, and the app can end itself again. With a small share of a processor, a correct
+step takes much longer.
 
 To turn off the restart, set `0`. See [Stop the server](configuration.md#stop-the-server).
