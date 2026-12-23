@@ -1169,12 +1169,6 @@
     },
     {
       "rule": "max-lines-per-function",
-      "file": "packages/storage-server/src/workspace-store/portable-links.ts",
-      "match": "async function `expandMovedReferences`",
-      "size": 158
-    },
-    {
-      "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/publications-owner.ts",
       "match": "function `publicationsOwnerRepository`",
       "size": 161

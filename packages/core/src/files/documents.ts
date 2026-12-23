@@ -210,6 +210,7 @@ export async function acceptDocumentWork(
       state,
       merged: merged.has(fileId),
       update: service.delta(document.bytes, vectorBefore),
+      vectorBefore,
       vector: service.stateVector(document.bytes),
     });
   }

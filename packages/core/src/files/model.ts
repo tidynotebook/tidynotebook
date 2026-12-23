@@ -133,6 +133,11 @@ export type DocumentWrite = {
    * holds that state needs nothing else.
    */
   readonly update: Uint8Array;
+  /**
+   * The state vector before this changeset. A step that adds work to `bytes`
+   * writes `update` again from here, so `update` keeps the earlier work.
+   */
+  readonly vectorBefore: Uint8Array;
   /** The state vector after the change, so a reader can ask for a delta. */
   readonly vector: Uint8Array;
 };
