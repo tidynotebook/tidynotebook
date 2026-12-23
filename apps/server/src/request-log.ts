@@ -8,6 +8,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createServerLogger } from './logging.ts';
 import { requestLogContext, routeGroupOf } from './log-context.ts';
 import type { Metrics } from './metrics.ts';
+import { readProperty } from './values.ts';
 
 /**
  * The address prefixes whose remainder is a secret.
@@ -73,15 +74,16 @@ export function routeTemplate(request: FastifyRequest): string {
 
 const problemCodePattern = /^[a-z][a-z0-9_]{0,63}$/;
 
-/** The code of a problem body, or of an OAuth error body. */
+const problemCodes = new WeakMap<FastifyRequest, string>();
+
+/** Keeps the code of a refused request for its log record. */
+export function recordProblemCode(request: FastifyRequest, code: string): void {
+  problemCodes.set(request, code);
+}
+
+/** The code of a problem body. */
 function problemCodeOf(payload: unknown): string | undefined {
-  if (payload === null || typeof payload !== 'object') return undefined;
-  const code =
-    'code' in payload
-      ? payload.code
-      : 'error' in payload
-        ? payload.error
-        : undefined;
+  const code = readProperty(payload, 'code');
   return typeof code === 'string' && problemCodePattern.test(code)
     ? code
     : undefined;
@@ -100,13 +102,12 @@ export function attachRequestLogging(
     },
   );
 
-  const problemCodes = new WeakMap<FastifyRequest, string>();
   app.addHook(
     'preSerialization',
     async (request, reply: FastifyReply, payload: unknown) => {
       if (reply.statusCode < 400) return payload;
       const code = problemCodeOf(payload);
-      if (code !== undefined) problemCodes.set(request, code);
+      if (code !== undefined) recordProblemCode(request, code);
       return payload;
     },
   );
