@@ -26,6 +26,7 @@ import {
 import {
   applyDocumentUpdate,
   documentStateVector,
+  readDocumentText,
   startDocument,
 } from '@tidynotebook/note-document';
 import { contentDigest } from '@tidynotebook/core';
@@ -93,6 +94,34 @@ function versionedDraft(
   if (draft.documentVector !== undefined || row === null)
     return { ...draft, text };
   return { ...draft, text, documentVector: documentStateVector(row.bytes) };
+}
+
+/**
+ * Keeps the recovery draft of a version that has nothing new. Answers `moved`
+ * when the document changed after the read of its text.
+ *
+ * The draft says what the document says, as the draft of a written version
+ * does. A draft of another generation stays as the editor stated it.
+ */
+async function keepDraft(
+  ctx: LocalStoreContext,
+  draft: Draft,
+  source: CheckpointSource,
+  version: { readonly text: string; readonly revisionId: string | null },
+): Promise<null | 'moved'> {
+  const { serverOrigin, tables } = ctx;
+  const { accountId, workspaceId, fileId } = draft;
+  let kept = draft;
+  if (!draft.deleted && source !== 'text') {
+    const key = { serverOrigin, accountId, workspaceId, fileId };
+    const row = await readDocumentRow(tables, key);
+    if (row !== null && row.epoch === source.epoch) {
+      if (readDocumentText(row.bytes) !== version.text) return 'moved';
+      kept = versionedDraft(draft, version.text, row);
+    }
+  }
+  await tables.drafts.put(draftRow(ctx, kept, version.revisionId));
+  return null;
 }
 
 export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
@@ -327,10 +356,10 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
               revisionText === draft.text
             )
               return null;
-            await tables.drafts.put(
-              draftRow(ctx, draft, previous?.revisionId ?? lastCheckpointId),
-            );
-            return null;
+            return keepDraft(ctx, draft, source, {
+              text: revisionText,
+              revisionId: previous?.revisionId ?? lastCheckpointId,
+            });
           }
 
           // A note that the server holds gets its document from the server,
