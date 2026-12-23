@@ -5,6 +5,7 @@ import { readProperty } from '../values.ts';
 import { liveBounds } from './live-bounds.ts';
 import { openLiveRelay } from './live-relay.ts';
 import { createLiveRooms } from './live-rooms.ts';
+import { createRoomLocks } from './room-locks.ts';
 import {
   noteOf,
   roomKey,
@@ -36,7 +37,7 @@ function record(value: unknown): Record<string, unknown> | null {
     : Object.fromEntries(Object.entries(value));
 }
 
-export function createLiveCluster(input: {
+export type LiveClusterInput = {
   readonly databaseUrl: string;
   readonly seal: Seal;
   readonly store: CollaborationStore;
@@ -45,7 +46,13 @@ export function createLiveCluster(input: {
     sessionId: string,
     accountId: string,
   ) => Promise<readonly string[] | null>;
-}): LiveRooms & { start(): void; ready(): boolean; close(): Promise<void> } {
+  /** A unit test gives its own relay. */
+  readonly openRelay?: typeof openLiveRelay;
+};
+
+export function createLiveCluster(
+  input: LiveClusterInput,
+): LiveRooms & { start(): void; ready(): boolean; close(): Promise<void> } {
   const instance = randomUUID();
   const physical = new Map<LiveConnection, Local>();
   const localById = new Map<string, Local>();
@@ -61,10 +68,15 @@ export function createLiveCluster(input: {
   let heartbeat: NodeJS.Timeout | null = null;
   let presenceTimer: NodeJS.Timeout | null = null;
 
-  const relay = openLiveRelay(input.databaseUrl, input.seal, dispatch, reset);
+  const openRelay = input.openRelay ?? openLiveRelay;
+  const relay = openRelay(input.databaseUrl, input.seal, dispatch, reset);
+  const locks = createRoomLocks({
+    hasRoom: (key) => rooms.hasRoom?.(key) === true,
+    release: (key) => relay.release(key),
+  });
   const rooms = createLiveRooms({
     ...input,
-    onRoomEmpty: (key) => relay.release(key),
+    onRoomEmpty: locks.releaseUnused,
     remotePresence: () =>
       [...otherPresence.values()].flatMap((entry) => entry.notes),
   });
@@ -214,7 +226,9 @@ export function createLiveCluster(input: {
       remoteById.set(remoteId, remote);
     }
     remote.validUntil = Date.now() + remoteLifetimeMs;
-    await rooms.handle(remote.connection, kind, message);
+    const { connection } = remote;
+    const run = () => rooms.handle(connection, kind, message);
+    await (kind === 'joinNote' ? locks.whileJoining(key, run) : run());
   }
 
   function dispatch(value: unknown): void {
@@ -387,27 +401,24 @@ export function createLiveCluster(input: {
           });
           return;
         }
-        const owned = await relay.acquire(key);
-        if (!physical.has(connection)) {
-          if (owned && !rooms.hasRoom?.(key)) relay.release(key);
-          return;
-        }
-        const route: Route = {
-          key,
-          note: {
-            workspaceId: note.workspaceId,
-            fileId: note.fileId,
-            accountId: connection.accountId,
-          },
-          acknowledged: Date.now(),
-          joined: false,
-          epoch: owned ? ('local' as const) : ('remote' as const),
-        };
-        local.routes.set(roomId, route);
-        if (owned) {
-          await rooms.handle(local.connection, kind, payload);
-          if (!rooms.hasRoom?.(key)) relay.release(key);
-        } else await forward(local, kind, route, { ...payload });
+        await locks.whileJoining(key, async () => {
+          const owned = await relay.acquire(key);
+          if (!physical.has(connection)) return;
+          const route: Route = {
+            key,
+            note: {
+              workspaceId: note.workspaceId,
+              fileId: note.fileId,
+              accountId: connection.accountId,
+            },
+            acknowledged: Date.now(),
+            joined: false,
+            epoch: owned ? ('local' as const) : ('remote' as const),
+          };
+          local.routes.set(roomId, route);
+          if (owned) await rooms.handle(local.connection, kind, payload);
+          else await forward(local, kind, route, { ...payload });
+        });
         return;
       }
       const route = local.routes.get(roomId);
