@@ -388,7 +388,7 @@ await test('a version after the close writes the whole document when a write fai
 });
 
 /** An editor whose first write failed, with a version that repairs it. */
-async function openRepair() {
+async function openRepair(store: Partial<EditorStore> = {}) {
   const merged = Promise.withResolvers<void>();
   let appends = 0;
   const note = openNote({
@@ -402,6 +402,7 @@ async function openRepair() {
         await merged.promise;
         return { bytes, epoch };
       },
+      ...store,
     },
   });
   note.type('Text a');
@@ -520,6 +521,71 @@ await test('a slow store keeps a draft that states its document', async () => {
   // An editor that gave up holds no later open.
   await closedNotesEnd(latest.store, latest, limit);
   assert.equal(waits, 1);
+});
+
+await test('an editor that gives up claims no work that the store lacks', async () => {
+  const failed = await openRepair();
+  failed.leave();
+
+  // The repair ends, but the key that came during it went to no write.
+  const repaired = await openRepair({
+    checkpoint: () => Promise.withResolvers<null>().promise,
+  });
+  repaired.type('Text a');
+  repaired.leave();
+  repaired.merged.resolve();
+
+  const started = Promise.withResolvers<void>();
+  const starting = openNote({
+    bound: { startWork: new Uint8Array([4]) },
+    store: {
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes) => {
+        await started.promise;
+        return { bytes, epoch };
+      },
+    },
+  });
+  starting.type('Text a');
+  starting.leave();
+
+  for (const { held, latest } of [failed, repaired, starting]) {
+    await settle();
+    await closedNotesEnd(latest.store, latest, async () => {});
+    assert.equal(held.draft?.text, 'Text a');
+    assert.equal(held.draft.documentVector, undefined);
+  }
+  // The draft holds the words now, so the document must not get them too.
+  started.resolve();
+  await settle();
+  assert.equal(starting.log.includes('append'), false);
+});
+
+await test('the next open waits for a version that waited for another one', async () => {
+  const ends: (() => void)[] = [];
+  const { type, leave, log, latest, session } = openNote({
+    store: {
+      checkpoint: () =>
+        new Promise((done) => {
+          ends.push(() => done(null));
+        }),
+    },
+  });
+  type('Text a');
+  void session.versions.checkpoint();
+  await settle();
+  type('Text ab');
+  leave();
+  const opened = closedNotesEnd(
+    latest.store,
+    latest,
+    () => Promise.withResolvers<void>().promise,
+  ).then(() => log.push('open'));
+  ends[0]?.();
+  await settle();
+  assert.equal(ends.length, 2);
+  assert.equal(log.includes('open'), false);
+  ends[1]?.();
+  await opened;
 });
 
 await test('the next open waits for a draft that a closed editor writes', async () => {
