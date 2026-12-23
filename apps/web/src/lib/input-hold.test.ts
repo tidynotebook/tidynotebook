@@ -180,6 +180,18 @@ await test('the answer for a copy that closed says nothing about the next one', 
   assert.equal(isHeld(), true);
 });
 
+await test('a workspace does not take the time of the one before it', async () => {
+  const { hold, isHeld, readAt, open, answered } = openHold();
+  readAt(start - 1000);
+  open();
+  await answered();
+  hold.close();
+  hold.open(() => Promise.resolve(null));
+  assert.equal(isHeld(), true);
+  await answered();
+  assert.equal(isHeld(), true);
+});
+
 await test('a store that does not answer holds the input to the limit', async () => {
   const { hold, isHeld, answered, pass } = openHold();
   hold.open(() => Promise.reject(new Error('no database')));
