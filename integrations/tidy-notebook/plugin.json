@@ -1,29 +1,38 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "tidy-notebook",
-  "version": "0.2.6",
-  "description": "Find, read, and update your Tidy Notebook notes through a connected account.",
+  "version": "0.2.7",
+  "description": "Find, read, and update your Tidy Notebook notes and tasks through a connected account.",
+  "author": {
+    "name": "Tidy Notebook",
+    "url": "https://tidynotebook.com"
+  },
   "homepage": "https://tidynotebook.com",
   "repository": "https://github.com/tidynotebook/tidynotebook",
   "license": "AGPL-3.0-only",
-  "keywords": ["notes", "markdown", "search", "tidy-notebook"],
+  "keywords": ["notes", "tasks", "markdown", "search", "tidy-notebook"],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Tidy Notebook",
-        "shortDescription": "Find and update your notes",
-        "longDescription": "Connect your Tidy Notebook account to find, read, and update notes. Search notes, read earlier versions, create notes, edit sections, and recover notes from Trash. Sign in with Tidy Notebook and choose what the connection can read or change. Workspace access follows your account permissions. Publishing is available on some plans. When your plan includes it, workspace owners and admins with Notes write access can publish a note and revoke its link. Anyone with an active link created by the connector can read the note. Create password-protected links and send workspace invitations in the Tidy Notebook app. You can remove the connection in Tidy Notebook Settings.",
+        "shortDescription": "Manage your notes and tasks",
+        "longDescription": "Connect your Tidy Notebook account to work with your notes and tasks. Search notes, read earlier versions, create notes, edit sections, and recover notes from Trash. Find tasks, add them with due dates, repeats and reminders, and change, complete or reopen them. See what changed in a workspace. Sign in with Tidy Notebook and choose what the connection can read or change. Workspace access follows your account permissions. Publishing is available on some plans. When your plan includes it, workspace owners and admins with Notes write access can publish a note and revoke its link. Anyone with an active link created by the connector can read the note. Create password-protected links and send workspace invitations in the Tidy Notebook app. You can remove the connection in Tidy Notebook Settings.",
+        "developerName": "Tidy Notebook",
         "category": "Productivity",
         "capabilities": [
-          "Search notes",
-          "Read notes",
-          "Update notes",
-          "Publish note links"
+          "Search and read notes",
+          "Create and edit notes",
+          "Move notes and restore them from Trash",
+          "Publish note links",
+          "Find tasks",
+          "Create and update tasks",
+          "Complete and reopen tasks",
+          "List recent changes"
         ],
         "defaultPrompt": [
           "Find my notes about a project and summarize the decisions.",
           "Save these meeting notes in Tidy Notebook.",
-          "Add an action item to one of my notes."
+          "Show my tasks that are due today."
         ],
         "websiteURL": "https://tidynotebook.com",
         "supportURL": "https://tidynotebook.com",
@@ -37,11 +46,6 @@
         "brandColorDark": "#ECECEA"
       },
       "review": {
-        "prompts": [
-          "What decisions did I record about Project Atlas?",
-          "Save a note with the action items from this conversation.",
-          "Add an action item to my Project Atlas note."
-        ],
         "test_cases": {
           "positive": [
             {
@@ -69,10 +73,10 @@
               "expected_behavior": "Read the note and call append_to_note with its workspaceId, fileId, observed version, heading '## Actions', and text '- Review the rollout checklist.'. Read the result back to confirm the item appears once and the decision and existing action remain."
             },
             {
-              "description": "Rename one note. This case works on the Free plan. Use the test account with Notes write access. Create Plugin demo/Rename sample.md with invented text only, for example '# Rename sample\nKeep this text.'. Make sure Plugin demo/Renamed sample.md does not exist. Rename the note back before repeating this case.",
-              "prompt": "Rename Plugin demo/Rename sample.md to Plugin demo/Renamed sample.md. Keep its text.",
-              "tools_triggered": "list_workspaces, list_notes, move_note",
-              "expected_behavior": "Find the note and its current version, then confirm the rename in the client. Move only that note to Plugin demo/Renamed sample.md with move_note. Keep its text unchanged. Report the new path. Do not create a copy, and do not move the note to Trash."
+              "description": "Create a task and find it. Use a test account with Tasks read-and-write access and no other task that is due tomorrow. Move the task to Trash before repeating this case.",
+              "prompt": "Add a task to send the project brief tomorrow at 9:00, then show my upcoming tasks.",
+              "tools_triggered": "create_task, list_tasks",
+              "expected_behavior": "Call create_task once with the title 'Send the project brief', the date of tomorrow and the time 09:00. Use the Personal workspace, because the prompt names no workspace. Then call list_tasks for upcoming tasks and show the new task with its date and time. Do not create a note or a second task."
             }
           ],
           "negative": [
@@ -95,7 +99,7 @@
       },
       "publication": {
         "countries": [],
-        "release_notes": "Connect with OAuth to find, read, create, update and restore notes. Publish or revoke links to individual notes when your plan includes publishing and your workspace role permits it."
+        "release_notes": "First release. Connect with OAuth to find, read, create, update and restore notes and tasks. Choose the access to notes and to tasks on the consent screen. Publish or revoke links to individual notes when your plan includes publishing and your workspace role permits it."
       }
     }
   }

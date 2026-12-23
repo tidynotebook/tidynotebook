@@ -104,6 +104,20 @@ await test('each plugin client requests a scope for every tool and only scopes t
   }
 });
 
+await test('the plugin skill names every server tool and no other tool', async () => {
+  const skill = await readFile(
+    new URL(
+      '../../../../integrations/tidy-notebook/skills/tidy-notebook/SKILL.md',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  const named = new Set(
+    [...skill.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)].map(([, name]) => name),
+  );
+  assert.deepEqual(named, toolNames);
+});
+
 await test('each positive review case names existing tools that every plan allows', async () => {
   const clients = await positiveReviewCases();
   assert.ok(clients.size > 0, 'The plugin declares no review cases.');

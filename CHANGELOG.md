@@ -21,6 +21,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - A tab that you open while the server is down now goes back to live editing in 15 seconds or less after the server returns. Before, it could show **Reconnecting** for up to 5 minutes. ([PR 1153](https://github.com/tidynotebook/tidynotebook/pull/1153))
 - An AI app now completes and reopens tasks over MCP with fewer refused calls. Before, some apps sent the revision of a task as text, and the server refused each such call. ([PR 1152](https://github.com/tidynotebook/tidynotebook/pull/1152))
 - The MCP tools now say which priority is the highest, how to give a reminder before the deadline, how to name a heading, and that an insert into a note adds no line break. Before, an AI app could set the wrong priority or damage a table. ([PR 1152](https://github.com/tidynotebook/tidynotebook/pull/1152))
+- OpenAI plugin package 0.2.7 now covers tasks and recent changes in its listing and its skill, and it names its developer. Before, it described notes only. One command builds and checks the ZIP for the OpenAI portal, with one plugin folder in the Codex format. ([PR 1165](https://github.com/tidynotebook/tidynotebook/pull/1165))
 - The hourly cleanup jobs now run one minute after the server starts, and then each hour. Before, the first run came one hour after the start, so an installation that restarted the server more often than that ran no hourly job at all. ([PR 1163](https://github.com/tidynotebook/tidynotebook/pull/1163))
 
 ### Operator changes
