@@ -6,9 +6,10 @@
  * must not go up as if it were. A cold open and a return after a long time
  * away therefore start a check, and the check ends when a read of the feed
  * comes back empty after it started. While the check runs, the screen says
- * that it updates and the note takes no edit. When the check cannot run,
- * because the device is offline or sync waits for the person, the screen
- * says when the copy was last current and edits work as offline edits do.
+ * that it updates, and a copy that is more than a day old takes no edit
+ * (`input-hold.ts`). When the check cannot run, because the device is offline
+ * or sync waits for the person, the screen says when the copy was last
+ * current and edits work as offline edits do.
  */
 import type { SyncState } from './sync-state.ts';
 
@@ -59,7 +60,7 @@ export const checkNoticeDelayMs = 400;
 export const checkStaleAfterMs = 15_000;
 
 /** The sync states in which no check can end until something changes. */
-function checkBlocked(state: SyncState): boolean {
+export function checkBlocked(state: SyncState): boolean {
   return (
     state.kind === 'waiting' ||
     state.kind === 'download-limit' ||
@@ -102,23 +103,6 @@ export function freshnessOf(input: {
   if (input.timedOut === true || !syncing)
     return { kind: 'stale', currentAt: input.currentAt, syncing };
   return { kind: 'checking', since: input.checkingSince };
-}
-
-/**
- * Whether the copy of one note can be behind the server.
- *
- * `madeAt` is when this device made the note, or `null` when it opened a note
- * that was there before. The server can hold nothing newer of a note that was
- * made while the check runs, and its person types at once.
- */
-export function noteCanBeBehind(
-  freshness: Freshness,
-  madeAt: number | null,
-): boolean {
-  return (
-    freshness.kind === 'checking' &&
-    (madeAt === null || madeAt < freshness.since)
-  );
 }
 
 /** Whether a return after this long hidden starts a check. */

@@ -6,7 +6,6 @@ import {
   freshnessPhoneLine,
   freshnessOf,
   keepsProof,
-  noteCanBeBehind,
   resumeStartsCheck,
 } from './freshness.ts';
 
@@ -57,26 +56,6 @@ await test('an online check with old proof is checking, even when saves are in s
       }),
       { kind: 'checking', since },
     );
-});
-
-await test('a note made while the check runs cannot be behind', () => {
-  const checking = { kind: 'checking', since } as const;
-  assert.equal(noteCanBeBehind(checking, null), true);
-  assert.equal(noteCanBeBehind(checking, since + 1), false);
-  assert.equal(noteCanBeBehind(checking, since), false);
-});
-
-await test('a check that starts after the note was made holds the note again', () => {
-  const later = { kind: 'checking', since: since + 60_000 } as const;
-  assert.equal(noteCanBeBehind(later, since), true);
-});
-
-await test('a note waits for no check that does not run', () => {
-  assert.equal(noteCanBeBehind({ kind: 'current' }, null), false);
-  assert.equal(
-    noteCanBeBehind({ kind: 'stale', currentAt: before, syncing: true }, null),
-    false,
-  );
 });
 
 await test('a check that cannot run says when the copy was current', () => {

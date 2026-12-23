@@ -13,7 +13,7 @@ import {
 } from '@tidynotebook/sync';
 import { createFocusPass } from '../lib/focus-pass.ts';
 import { onPageReturn } from '../lib/page-return.ts';
-import { resumeStartsCheck } from '../lib/freshness.ts';
+import { watchPageAway } from '../lib/page-away.ts';
 import { displayNoteName } from '../lib/note-name.ts';
 import {
   noticeNeedsConsent,
@@ -28,6 +28,7 @@ import {
   type SyncState,
 } from '../lib/sync-state.ts';
 import { useCopyCheck } from './copy-check.ts';
+import { useInputHold } from './input-hold.ts';
 import { SessionContext } from './session-context.ts';
 import { type SyncValue, NoticesContext } from './sync-context.ts';
 import { useSyncSession } from './sync.ts';
@@ -53,6 +54,7 @@ export function useWorkspaceSync(
     () => typeof navigator === 'undefined' || navigator.onLine,
   );
   const { check, freshness } = useCopyCheck(online, state);
+  const hold = useInputHold(store, accountId, workspaceId, online, state);
   const syncSession = useSyncSession();
   const notices = useContext(NoticesContext);
   const { recheck: recheckAccount, error: accountProblem } =
@@ -77,9 +79,7 @@ export function useWorkspaceSync(
     const activeAccount = accountId;
     const activeWorkspace = workspaceId;
     const controller = new AbortController();
-    check.open({ store, accountId, workspaceId }, () =>
-      activeStore.readCurrentAt(activeAccount, activeWorkspace),
-    );
+    check.open({ store, accountId, workspaceId }, hold.read);
     // The tab that holds the lease reads the feed for this one, and it can
     // rest for minutes on a healthy stream, so the check asks it for a pass.
     notices.requestPull(activeWorkspace);
@@ -196,31 +196,25 @@ export function useWorkspaceSync(
     const onReturn = (): void => {
       if (focusPass.ask(Date.now())) requestSync();
     };
-    let hiddenAt: number | null =
-      document.visibilityState === 'hidden' ? Date.now() : null;
-    const onVisible = (): void => {
-      if (document.visibilityState !== 'visible') {
-        hiddenAt ??= Date.now();
-        return;
-      }
-      const now = Date.now();
-      const away = hiddenAt === null ? 0 : now - hiddenAt;
-      hiddenAt = null;
-      if (!resumeStartsCheck(away)) {
-        onReturn();
-        return;
-      }
-      // A browser can freeze a hidden tab for days. The return checks the
-      // copy before it counts as current, whatever the focus bound says.
+    const onVisibility = (): void => {
+      if (document.visibilityState === 'visible') onReturn();
+      // Another tab can read the feed for this one, so the time that a return
+      // starts from is read again before this tab rests.
+      else check.read();
+    };
+    // A browser can freeze a hidden tab for days. The return checks the copy
+    // before it counts as current, whatever the focus bound says.
+    const away = watchPageAway(() => {
       check.restart();
-      focusPass.ask(now);
+      hold.restart();
+      focusPass.ask(Date.now());
       requestSync();
       notices.requestPull(activeWorkspace);
-    };
+    });
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     window.addEventListener('focus', onReturn);
-    document.addEventListener('visibilitychange', onVisible);
+    document.addEventListener('visibilitychange', onVisibility);
     readQueue();
     const running = engine.run(controller.signal);
     const unregister = syncSession.register({
@@ -241,11 +235,11 @@ export function useWorkspaceSync(
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
       window.removeEventListener('focus', onReturn);
-      document.removeEventListener('visibilitychange', onVisible);
+      document.removeEventListener('visibilitychange', onVisibility);
       controller.abort();
       engine.stop();
       wake.current = () => {};
-      check.close(hiddenAt ?? Date.now());
+      check.close(away.end());
     };
   }, [
     store,
@@ -255,13 +249,14 @@ export function useWorkspaceSync(
     notices,
     recheckAccount,
     check,
+    hold,
   ]);
 
   const requestSync = useCallback((): void => {
     wake.current();
   }, []);
   return useMemo(
-    () => ({ state, noteName, requestSync, freshness }),
-    [state, noteName, requestSync, freshness],
+    () => ({ state, noteName, requestSync, freshness, inputHold: hold }),
+    [state, noteName, requestSync, freshness, hold],
   );
 }

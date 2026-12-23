@@ -310,14 +310,8 @@
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app/workspace-sync.ts",
-      "match": "function",
-      "size": 152
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/app/workspace-sync.ts",
       "match": "function `useWorkspaceSync`",
-      "size": 186
+      "size": 178
     },
     {
       "rule": "max-lines-per-function",
