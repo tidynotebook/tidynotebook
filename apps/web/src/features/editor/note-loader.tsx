@@ -142,6 +142,19 @@ function openedDocument(
   };
 }
 
+/** The fields that the navigation gave to the note, or none. */
+function routeFieldsOf(state: unknown): Readonly<Record<string, unknown>> {
+  return state !== null && typeof state === 'object'
+    ? Object.fromEntries(Object.entries(state))
+    : {};
+}
+
+/** When this device made the note, from the navigation that opened it. */
+function noteMadeAt(routeFields: Readonly<Record<string, unknown>>) {
+  const at = routeFields['noteMadeAt'];
+  return typeof at === 'number' ? at : null;
+}
+
 /** What one read of the loader starts from, besides the note. */
 type LoadSource = {
   readonly store: LocalStore | null;
@@ -293,13 +306,8 @@ export function NoteEditorLoader({
     workspaceId,
     reportLinkedNote,
   );
-  const routeState: unknown = location.state;
-  const routeFields =
-    routeState !== null && typeof routeState === 'object'
-      ? Object.fromEntries(Object.entries(routeState))
-      : {};
+  const routeFields = routeFieldsOf(location.state);
   const focusText = routeFields['focusNoteText'] === true;
-  const madeAt = routeFields['noteMadeAt'];
   const selectNameOnFirstFocus =
     focusText && routeFields['selectNoteName'] !== false;
 
@@ -665,7 +673,7 @@ export function NoteEditorLoader({
       initialPath={status.path}
       initialWorkingCopyId={status.workingCopyId}
       initialSequence={status.sequence}
-      madeAt={typeof madeAt === 'number' ? madeAt : null}
+      madeAt={noteMadeAt(routeFields)}
       focusText={focusText}
       selectNameOnFirstFocus={selectNameOnFirstFocus}
       onMoveToFolder={onMoveToFolder}

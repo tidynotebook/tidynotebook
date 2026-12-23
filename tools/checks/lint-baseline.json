@@ -602,16 +602,10 @@
       "size": 52
     },
     {
-      "rule": "complexity",
-      "file": "apps/web/src/features/editor/note-loader.tsx",
-      "match": "function `NoteEditorLoader`",
-      "size": 27
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/editor/note-loader.tsx",
       "match": "function `NoteEditorLoader`",
-      "size": 486
+      "size": 483
     },
     {
       "rule": "exhaustive-deps",
