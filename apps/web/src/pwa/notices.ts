@@ -101,6 +101,12 @@ export type TabNotices = {
    * account reports, and answers the function that stops it.
    */
   readonly onAccountChanged: (listener: () => void) => () => void;
+  /**
+   * Tells the other tabs that this tab read a new consent state of the
+   * account. No stream reports it, and only the lease tab runs an engine that
+   * can find it.
+   */
+  readonly consentChanged: () => void;
   /** Stops the stream and the channel, and gives the lease back. */
   readonly sendLive: (message: SyncNoticesClientMessage) => void;
   readonly onLive: (
@@ -124,7 +130,9 @@ type TabMessage =
       readonly workspaceId: string;
     }
   /** The stream of the lease tab says that the account changed. */
-  | { readonly kind: 'account'; readonly tabId: string };
+  | { readonly kind: 'account'; readonly tabId: string }
+  /** A tab read that the account needs consent, or that it has it now. */
+  | { readonly kind: 'consent'; readonly tabId: string };
 
 /** Reads one message of the channel, or `null` for anything else. */
 export function readTabMessage(value: unknown): TabMessage | null {
@@ -134,7 +142,8 @@ export function readTabMessage(value: unknown): TabMessage | null {
   );
   const { kind, tabId, workspaceId } = members;
   if (typeof tabId !== 'string' || tabId === '') return null;
-  if (kind === 'bye' || kind === 'account') return { kind, tabId };
+  if (kind === 'bye' || kind === 'account' || kind === 'consent')
+    return { kind, tabId };
   if (kind === 'pull' && typeof workspaceId === 'string' && workspaceId !== '')
     return { kind, tabId, workspaceId };
   if (
@@ -276,6 +285,10 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       if (!coordinator?.healthy()) accountChanged();
       return;
     }
+    if (message.kind === 'consent') {
+      accountChanged();
+      return;
+    }
     if (message.kind === 'pull') {
       if (keeper.held()) wakeWorkspace(message.workspaceId);
       return;
@@ -364,6 +377,9 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       return () => {
         accountListeners.delete(listener);
       };
+    },
+    consentChanged: () => {
+      if (!stopped) channel.post({ kind: 'consent', tabId: deps.tabId });
     },
     suspend: async () => {
       if (stopped) return;

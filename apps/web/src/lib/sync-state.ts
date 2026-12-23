@@ -49,6 +49,8 @@ export type SyncState =
    * waits on the device until this account signs in again.
    */
   | { readonly kind: 'other-account' }
+  /** The person must first accept the current legal documents. */
+  | { readonly kind: 'consent' }
   /** The server needs a newer application before this tab syncs again. */
   | { readonly kind: 'update-required' }
   /** The server runs an earlier version, so sync waits for it. */
@@ -95,6 +97,14 @@ export function noticeReadsQueue(notice: SyncNotice): boolean {
 }
 
 /**
+ * Whether sync waits until the person accepts the current legal documents. The
+ * application then reads the account again and shows the consent page.
+ */
+export function noticeNeedsConsent(notice: SyncNotice): boolean {
+  return notice.kind === 'paused' && notice.reason === 'consent';
+}
+
+/**
  * A connection proof also clears an account read kept from an offline start,
  * so it reads nothing when the server already confirmed the account.
  * Ordinary feed notices cost no account read. A locked refusal still reads
@@ -106,6 +116,7 @@ export function noticeRechecksAccount(
 ): boolean {
   return (
     notice.kind === 'account-locked' ||
+    noticeNeedsConsent(notice) ||
     (notice.kind === 'connected' && !accountConfirmed)
   );
 }
@@ -133,9 +144,9 @@ export function syncStateOfNotice(notice: SyncNotice): SyncState | null {
   if (notice.kind === 'snapshot-activated' || notice.kind === 'changes-applied')
     return { kind: 'in-step' };
   if (notice.kind === 'paused')
-    return notice.reason === 'other-account'
-      ? { kind: 'other-account' }
-      : { kind: 'signed-out' };
+    return notice.reason === 'session'
+      ? { kind: 'signed-out' }
+      : { kind: notice.reason };
   // The lease only names the tab that sends. Every tab of the browser shares
   // one queue, and the lease tab sends it for all of them, so the queue
   // states where the work stands. A sentence about another tab gave the
@@ -192,6 +203,7 @@ export function syncStateMessage(
   if (state.kind === 'signed-out') return 'The session ended. Sign in to save.';
   if (state.kind === 'other-account')
     return 'Another account signed in. Your work waits.';
+  if (state.kind === 'consent') return 'Accept the new terms to save.';
   if (state.kind === 'update-required')
     return `Update ${productName} to save to the server.`;
   if (state.kind === 'server-behind') return 'Saves wait for a server update.';
@@ -302,6 +314,7 @@ export function syncNeedsAttention(state: SyncState): boolean {
     state.kind === 'attention' ||
     state.kind === 'signed-out' ||
     state.kind === 'other-account' ||
+    state.kind === 'consent' ||
     state.kind === 'stopped' ||
     state.kind === 'delete-refused' ||
     state.kind === 'update-required'

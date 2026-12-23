@@ -82,6 +82,8 @@ export type LogEventFields = {
     readonly url: string;
     readonly statusCode: number;
     readonly durationMs: number;
+    /** The code of the problem that a refused request got. */
+    readonly problemCode?: string;
   };
   /** The operation is a context field of the record. */
   readonly 'http.request.failed': {
@@ -314,7 +316,7 @@ export type LogEventName = keyof LogEventFields;
 export const logEventCatalog = {
   'http.request.completed': {
     level: 'info',
-    fields: ['method', 'url', 'statusCode', 'durationMs'],
+    fields: ['method', 'url', 'statusCode', 'durationMs', 'problemCode'],
   },
   'http.request.failed': { level: 'error', fields: ['errorName'] },
   'http.readiness.failed': { level: 'warn', fields: ['check', 'durationMs'] },

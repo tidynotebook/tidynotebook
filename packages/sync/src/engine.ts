@@ -156,9 +156,14 @@ function toContentBody(content: ContentRef):
  * working read means a viewer downgrade; a failed read means lost access.
  */
 export type SessionNetwork = {
-  verifySession(
-    signal: AbortSignal,
-  ): Promise<ServiceOutcome<{ readonly accountId: string }>>;
+  verifySession(signal: AbortSignal): Promise<ServiceOutcome<VerifiedSession>>;
+};
+
+/** What the session check reads of the account. */
+type VerifiedSession = {
+  readonly accountId: string;
+  /** Whether the account must first accept the current legal documents. */
+  readonly consentRequired?: boolean;
 };
 
 /**
@@ -190,7 +195,7 @@ export type EngineOperations = QueueNetwork &
  * reach an answer, and a later cycle asks again.
  */
 type SessionCheck =
-  'ok' | 'paused' | 'other-account' | 'access-lost' | 'deferred';
+  'ok' | 'paused' | 'other-account' | 'consent' | 'access-lost' | 'deferred';
 
 /** The session state that the engine announces when it changes. */
 type SessionState = Exclude<SessionCheck, 'deferred'>;
@@ -322,7 +327,7 @@ export function createSyncEngine(
    * stays where it is and nothing goes to recovery.
    */
   async function verifyOnce(signal: AbortSignal): Promise<SessionCheck> {
-    let outcome: ServiceOutcome<{ readonly accountId: string }> | null;
+    let outcome: ServiceOutcome<VerifiedSession> | null;
     try {
       outcome = await readWithRetry(
         {
@@ -341,8 +346,10 @@ export function createSyncEngine(
       return 'deferred';
     }
     if (outcome === null) return 'deferred';
-    if (outcome.ok)
-      return outcome.value.accountId === accountId ? 'ok' : 'other-account';
+    if (outcome.ok) {
+      if (outcome.value.accountId !== accountId) return 'other-account';
+      return outcome.value.consentRequired === true ? 'consent' : 'ok';
+    }
     if (outcome.problem.status === 401) return 'paused';
     if (
       outcome.problem.status === 408 ||
@@ -358,12 +365,15 @@ export function createSyncEngine(
    *
    * Another account can sign in on this browser between the session check and
    * the request, and the refusal then names the other account and not a lost
-   * membership. The session is read again, so the person reads that cause at
-   * once and not after the next pass.
+   * membership. New legal documents can start to apply in the same moment. The
+   * session is read again, so the person reads that cause at once and not
+   * after the next pass.
    */
   async function refusalCause(signal: AbortSignal): Promise<SessionState> {
     const check = await verifyOnce(signal);
-    return check === 'paused' || check === 'other-account'
+    return check === 'paused' ||
+      check === 'other-account' ||
+      check === 'consent'
       ? check
       : 'access-lost';
   }
@@ -506,7 +516,7 @@ export function createSyncEngine(
     try {
       let lastSession: SessionState = 'ok';
       const noteSession = (state: SessionState): void => {
-        if (state === lastSession) return;
+        if (state === lastSession && state !== 'consent') return;
         lastSession = state;
         // A session that serves this engine again is news too. The person
         // read that sync waits, and nothing else may announce for a while.
@@ -517,8 +527,8 @@ export function createSyncEngine(
         announce(
           state === 'paused'
             ? { kind: 'paused', reason: 'session' }
-            : state === 'other-account'
-              ? { kind: 'paused', reason: 'other-account' }
+            : state === 'other-account' || state === 'consent'
+              ? { kind: 'paused', reason: state }
               : { kind: 'access-lost' },
         );
       };
@@ -588,6 +598,9 @@ export function createSyncEngine(
             endPass();
             if (check === 'deferred') {
               if (!(await retryRest(signal))) return;
+            } else if (check === 'consent') {
+              noteSession(check);
+              if (!(await retryRest(signal))) return;
             } else {
               noteSession('access-lost');
               if (!(await rest(interval(), signal))) return;
@@ -642,7 +655,8 @@ export function createSyncEngine(
                   ctx,
                   async () => {
                     const session = await verifyOnce(signal);
-                    if (session === 'other-account') return 'access-lost';
+                    if (session === 'other-account' || session === 'consent')
+                      return 'access-lost';
                     return session === 'ok' ? pull() : session;
                   },
                 )
@@ -1006,7 +1020,8 @@ function createOperations(
           ok: false as const,
           problem: toProblem(sent.error, sent.response),
         };
-      return { ok: true as const, value: { accountId: sent.data.accountId } };
+      const { accountId, consentRequired } = sent.data;
+      return { ok: true as const, value: { accountId, consentRequired } };
     },
   };
 }

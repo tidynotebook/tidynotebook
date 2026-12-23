@@ -124,11 +124,13 @@ export type SyncNotice =
   /**
    * Sync waits for the person of this engine. `session` means the session
    * ended. `other-account` means another account signed in on this browser,
-   * and the queue waits for its own account.
+   * and the queue waits for its own account. `consent` means the person must
+   * first accept the current legal documents. It repeats at each pass, so a
+   * screen that could not read the account asks again.
    */
   | {
       readonly kind: 'paused';
-      readonly reason: 'session' | 'other-account';
+      readonly reason: 'session' | 'other-account' | 'consent';
     }
   | { readonly kind: 'access-lost' }
   /**

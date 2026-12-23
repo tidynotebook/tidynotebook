@@ -20,6 +20,7 @@ import {
 import { getAccount } from '@tidynotebook/api-client';
 import { askEarly } from './lib/early-list.ts';
 import { startBrowserWorkspaceRefresh } from './lib/workspace-refresh.ts';
+import { waitsForConsent } from './lib/legal.ts';
 import { isLocked } from './lib/locked.ts';
 import { createSyncSession } from './pwa/sync-session.ts';
 import { keptAccountId, rememberAccount } from './app/kept-account.ts';
@@ -129,12 +130,14 @@ export function AppProviders({
 
   // The drain sits here and not in the shell, so a workspace that still holds
   // queued work keeps sending while the person reads another workspace, and
-  // while they are on a screen that has no shell at all. A locked account runs
-  // no engine, and its queue waits until it is active again. Its notices still
-  // run, so the stream says when the account changes and the screen follows
-  // with no reload.
+  // while they are on a screen that has no shell at all. A locked account and
+  // an account that waits for consent run no engine, and their queue waits.
+  // Their notices still run, so the stream or another tab says when the
+  // account changes and the screen follows with no reload.
+  const consentWaits =
+    session.account !== null && waitsForConsent(session.account);
   const syncAccountId =
-    session.account === null || isLocked(session.account)
+    session.account === null || isLocked(session.account) || consentWaits
       ? null
       : session.account.accountId;
   const notices = useTabNotices(
@@ -150,6 +153,12 @@ export function AppProviders({
     );
   }, [syncAccountId]);
   const recheckAccount = session.recheck;
+  const toldConsentWaits = useRef(false);
+  useEffect(() => {
+    if (notices === null || toldConsentWaits.current === consentWaits) return;
+    toldConsentWaits.current = consentWaits;
+    notices.consentChanged();
+  }, [notices, consentWaits]);
   useEffect(
     () =>
       notices === null
@@ -166,6 +175,7 @@ export function AppProviders({
     workspaceState.status === 'ready' ? workspaceState.workspaceId : null,
     syncSession,
     notices,
+    recheckAccount,
   );
   useIdleAccountReset(
     storeValue.store,

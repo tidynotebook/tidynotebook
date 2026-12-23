@@ -91,6 +91,45 @@ await test('a problem body repeats no secret and no marker', () => {
   );
 });
 
+await test('a refused request records its problem code and no other text', async () => {
+  const lines: string[] = [];
+  const stream = new Writable({
+    write(chunk: Buffer, _encoding, callback) {
+      lines.push(chunk.toString('utf8'));
+      callback();
+    },
+  });
+  const app = Fastify({ logger: { level: 'info', stream } });
+  attachLogContext(app);
+  attachRequestLogging(app);
+  const answers: Record<string, { status: number; body: object }> = {
+    consent: {
+      status: 403,
+      body: { code: 'consent_required', detail: 'person@example.com' },
+    },
+    oauth: { status: 400, body: { error: 'invalid_grant' } },
+    words: { status: 400, body: { code: 'Person Name' } },
+    fine: { status: 200, body: { code: 'note_text' } },
+  };
+  app.get<{ Params: { name: string } }>('/:name', async (request, reply) => {
+    const answer = answers[request.params.name];
+    return reply.status(answer?.status ?? 500).send(answer?.body);
+  });
+  try {
+    for (const name of Object.keys(answers)) await app.inject(`/${name}`);
+  } finally {
+    await app.close();
+  }
+  const records = lines
+    .flatMap((line) => line.split('\n'))
+    .filter((line) => line.includes('http.request.completed'));
+  assert.deepEqual(
+    records.map((line) => /"problemCode":"([^"]*)"/.exec(line)?.[1]),
+    ['consent_required', 'invalid_grant', undefined, undefined],
+  );
+  assert.equal(/example\.com|Person Name/.test(records.join('')), false);
+});
+
 await test('a request record names the route template and a safe request id', async () => {
   const lines: string[] = [];
   const stream = new Writable({

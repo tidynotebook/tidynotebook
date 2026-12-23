@@ -1921,6 +1921,114 @@ await test('a session that returns after a pause resumes and loses no access', a
   );
 });
 
+await test('a missing consent pauses the run until the person accepts', async () => {
+  const store = new FakeStore();
+  store.enqueue(queuedEntry('file-a', 'rev-a', '# A\n', null, 'mutation-1'));
+  const notices: SyncNotice[] = [];
+  let checks = 0;
+  let commitsBeforeConsent = 0;
+  const ops = stubOperations({
+    verifySession: () => {
+      checks += 1;
+      return Promise.resolve({
+        ok: true as const,
+        value: { accountId, consentRequired: checks <= 3 },
+      });
+    },
+    commit: (input) => {
+      if (checks <= 3) commitsBeforeConsent += 1;
+      return Promise.resolve({
+        ok: true as const,
+        value: accepted(input.mutationId, ['rev-a'], 'cursor-1'),
+      });
+    },
+  });
+  const engine = createSyncEngine(store, accountId, workspaceId, {
+    ownerId: 'owner-1',
+    operations: ops,
+    announce: (notice) => {
+      notices.push(notice);
+    },
+    pollIntervalMs: 5,
+    // A healthy stream makes the rest long, and a pause does not wait for it.
+    interval: () => 60_000,
+    leaseTtlMs: 60_000,
+    random: () => 0,
+  });
+  const controller = new AbortController();
+  const running = engine.run(controller.signal);
+  await waitFor(() => notices.some((notice) => notice.kind === 'pushed'));
+  controller.abort();
+  await running;
+  assert.equal(commitsBeforeConsent, 0);
+  assert.equal(store.recovery.length, 0);
+  assert.equal(store.acks.length, 1);
+  // Each pass says it again, so a screen that read no account asks again.
+  assert.deepEqual(
+    notices.filter(
+      (notice) =>
+        notice.kind === 'paused' ||
+        notice.kind === 'access-lost' ||
+        notice.kind === 'resumed',
+    ),
+    [
+      { kind: 'paused', reason: 'consent' },
+      { kind: 'paused', reason: 'consent' },
+      { kind: 'paused', reason: 'consent' },
+      { kind: 'resumed' },
+    ],
+  );
+});
+
+await test('a refusal after new legal documents names the consent and keeps the save', async () => {
+  const store = new FakeStore();
+  store.enqueue(queuedEntry('file-a', 'rev-a', '# A\n', null, 'mutation-1'));
+  const notices: SyncNotice[] = [];
+  let checks = 0;
+  const ops = stubOperations({
+    // The documents change between the check and the send.
+    verifySession: () => {
+      checks += 1;
+      return Promise.resolve({
+        ok: true as const,
+        value: { accountId, consentRequired: checks > 1 },
+      });
+    },
+    commit: () =>
+      Promise.resolve({
+        ok: false as const,
+        problem: { status: 403, code: 'consent_required', fileIds: [] },
+      }),
+  });
+  const engine = createSyncEngine(store, accountId, workspaceId, {
+    ownerId: 'owner-1',
+    operations: ops,
+    announce: (notice) => {
+      notices.push(notice);
+    },
+    pollIntervalMs: 5,
+    leaseTtlMs: 60_000,
+    random: () => 0,
+  });
+  const controller = new AbortController();
+  const running = engine.run(controller.signal);
+  await waitFor(() => checks >= 4);
+  controller.abort();
+  await running;
+  assert.equal(ops.commitCalls.length, 1);
+  assert.equal(store.queued()?.state, 'sending');
+  assert.equal(store.recovery.length, 0);
+  assert.equal(
+    notices.some((notice) => notice.kind === 'access-lost'),
+    false,
+  );
+  assert.ok(
+    notices.some(
+      (notice) => notice.kind === 'paused' && notice.reason === 'consent',
+    ),
+  );
+});
+
 await test('a refusal after another account signs in names that account', async () => {
   const store = new FakeStore();
   store.enqueue(queuedEntry('file-a', 'rev-a', '# A\n', null, 'mutation-1'));

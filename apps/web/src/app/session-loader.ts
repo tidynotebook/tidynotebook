@@ -9,6 +9,7 @@ import {
   type Account,
   type Preferences,
 } from '@tidynotebook/api-client';
+import { waitsForConsent } from '../lib/legal.ts';
 import { createAccountRecheck } from '../lib/locked.ts';
 import { createTrialRecheck } from '../lib/trial.ts';
 import { problemMessage } from './problem-message.ts';
@@ -144,12 +145,16 @@ export function useSessionLoader(
     }),
   );
 
-  const hosted = account?.hostedPlan !== undefined;
+  // The person can accept the legal documents in another browser, so the
+  // consent page also reads the account again when the person comes back.
+  const rechecksOnFocus =
+    account !== null &&
+    (account.hostedPlan !== undefined || waitsForConsent(account));
   useEffect(() => {
-    if (!hosted) return;
+    if (!rechecksOnFocus) return;
     window.addEventListener('focus', recheck);
     return () => window.removeEventListener('focus', recheck);
-  }, [hosted, recheck]);
+  }, [rechecksOnFocus, recheck]);
 
   const [trialRecheck] = useState(() => createTrialRecheck(recheck));
   useEffect(() => {

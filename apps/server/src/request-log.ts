@@ -71,6 +71,22 @@ export function routeTemplate(request: FastifyRequest): string {
     : 'unmatched';
 }
 
+const problemCodePattern = /^[a-z][a-z0-9_]{0,63}$/;
+
+/** The code of a problem body, or of an OAuth error body. */
+function problemCodeOf(payload: unknown): string | undefined {
+  if (payload === null || typeof payload !== 'object') return undefined;
+  const code =
+    'code' in payload
+      ? payload.code
+      : 'error' in payload
+        ? payload.error
+        : undefined;
+  return typeof code === 'string' && problemCodePattern.test(code)
+    ? code
+    : undefined;
+}
+
 /** Attaches the content-free request log hooks to the Fastify application. */
 export function attachRequestLogging(
   app: FastifyInstance,
@@ -81,6 +97,17 @@ export function attachRequestLogging(
     'onRequest',
     async (request: FastifyRequest & { startTime?: bigint }) => {
       request.startTime = process.hrtime.bigint();
+    },
+  );
+
+  const problemCodes = new WeakMap<FastifyRequest, string>();
+  app.addHook(
+    'preSerialization',
+    async (request, reply: FastifyReply, payload: unknown) => {
+      if (reply.statusCode < 400) return payload;
+      const code = problemCodeOf(payload);
+      if (code !== undefined) problemCodes.set(request, code);
+      return payload;
     },
   );
 
@@ -99,11 +126,13 @@ export function attachRequestLogging(
         reply.statusCode,
         durationMs,
       );
+      const problemCode = problemCodes.get(request);
       logger.bind(requestLogContext(request)).emit('http.request.completed', {
         method: request.method,
         url: routeTemplate(request),
         statusCode: reply.statusCode,
         durationMs: Math.round(durationMs * 100) / 100,
+        ...(problemCode === undefined ? {} : { problemCode }),
       });
     },
   );

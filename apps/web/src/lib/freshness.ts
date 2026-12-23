@@ -65,6 +65,7 @@ function checkBlocked(state: SyncState): boolean {
     state.kind === 'download-limit' ||
     state.kind === 'signed-out' ||
     state.kind === 'other-account' ||
+    state.kind === 'consent' ||
     state.kind === 'update-required' ||
     state.kind === 'server-behind' ||
     state.kind === 'stopped'
