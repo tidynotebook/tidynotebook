@@ -43,6 +43,7 @@ import type { PublicFooterOptions } from '@tidynotebook/ui/public-footer';
 import type { FastifyRequest } from 'fastify';
 import {
   isReportReason,
+  linkRefusalCause,
   readPublishedPage,
   reportNote,
   reportReasons,
@@ -111,7 +112,10 @@ export type PublishedDependencies = {
    */
   readonly sealLink: (token: string) => string;
   /** The bytes of an attachment revision. */
-  readonly attachments: AttachmentStore;
+  readonly attachments: Pick<
+    AttachmentStore,
+    'readPublishedAttachmentRevision'
+  >;
   /** The digest rule of a token and of a ticket. */
   readonly secrets: SecretDigest;
   /** The password rule of a link. */
@@ -205,8 +209,7 @@ function queryValue(request: { readonly query: unknown }, name: string) {
  *
  * Every address that the page writes comes from here, so the ticket travels
  * with every one of them and no page can forget it. A reader that holds no
- * ticket writes none, and the page of a link with no password therefore holds
- * no query at all.
+ * ticket writes none, so the page that asks for the password holds none.
  */
 function pageAddress(
   token: string,
@@ -330,6 +333,64 @@ async function viewOf(
   };
 }
 
+/**
+ * The handlers of the report form and of its answer.
+ *
+ * A link that opens nothing answers the unavailable page here too, so the two
+ * addresses of a link say one thing.
+ */
+function reportHandlers(
+  parts: PublishedDependencies,
+): Pick<HandlerMap, 'getReportPage' | 'reportPublishedLink'> {
+  const isLive = (token: string): Promise<boolean> =>
+    parts.store.read(async (reader) => {
+      const link = await reader.linkByTokenDigest(parts.secrets.digest(token));
+      const cause =
+        link === null ? 'unknown' : linkRefusalCause(link, parts.clock());
+      if (cause !== null) parts.recordRefusal(cause);
+      return cause === null;
+    });
+  const answer = (token: string, view: PublishedPageView): HandlerResult => ({
+    status: 200,
+    mediaType: 'text/html',
+    body: publishedDocument({
+      view,
+      stylesheets: parts.stylesheets(),
+      linkPreview: parts.linkPreview ?? null,
+      formAction: reportAddress(token),
+      reportBackHref: pageAddress(token, null, null),
+    }),
+    headers: publishedDocumentHeaders,
+  });
+  return {
+    getReportPage: async (request): Promise<HandlerResult> => {
+      const token = readText(request.params, 'token');
+      return answer(
+        token,
+        (await isLive(token))
+          ? { kind: 'report', reasons: reportReasons }
+          : { kind: 'unavailable' },
+      );
+    },
+
+    reportPublishedLink: async (request): Promise<HandlerResult> => {
+      const token = readText(request.params, 'token');
+      if (!(await isLive(token))) return answer(token, { kind: 'unavailable' });
+      const reason = readText(request.body, 'reason');
+      // The contract names the reasons, and the core names them again, so a
+      // reason that is not one of them stores nothing.
+      if (isReportReason(reason))
+        await parts.report({
+          tokenDigest: parts.secrets.digest(token),
+          reason,
+          note: reportNote(readOptionalText(request.body, 'note')),
+          sealedAddress: parts.sealLink(token),
+        });
+      return answer(token, { kind: 'reported' });
+    },
+  };
+}
+
 /** Builds the handlers of the reader path. */
 export function createPublishedHandlers(
   dependencies?: PublishedDependencies,
@@ -441,6 +502,8 @@ export function createPublishedHandlers(
     );
 
   return {
+    ...reportHandlers(parts),
+
     getPublishedPage: async (request): Promise<HandlerResult> => {
       const token = readText(request.params, 'token');
       const ticket = queryValue(request, 'ticket');
@@ -515,50 +578,6 @@ export function createPublishedHandlers(
         status: 200,
         mediaType: 'application/json',
         body: { ticket, expiresAt: unlocked.ticket.expiresAt },
-      };
-    },
-
-    getReportPage: (request): Promise<HandlerResult> => {
-      const token = readText(request.params, 'token');
-      // The form is the same for every token, so it states nothing about
-      // the link.
-      return Promise.resolve({
-        status: 200,
-        mediaType: 'text/html',
-        body: publishedDocument({
-          view: { kind: 'report', reasons: reportReasons },
-          stylesheets: parts.stylesheets(),
-          linkPreview: parts.linkPreview ?? null,
-          formAction: reportAddress(token),
-          reportBackHref: pageAddress(token, null, null),
-        }),
-        headers: publishedDocumentHeaders,
-      });
-    },
-
-    reportPublishedLink: async (request): Promise<HandlerResult> => {
-      const token = readText(request.params, 'token');
-      const reason = readText(request.body, 'reason');
-      // The contract names the reasons, and the core names them again, so a
-      // reason that is not one of them stores nothing.
-      if (isReportReason(reason))
-        await parts.report({
-          tokenDigest: parts.secrets.digest(token),
-          reason,
-          note: reportNote(readOptionalText(request.body, 'note')),
-          sealedAddress: parts.sealLink(token),
-        });
-      // One answer for a stored report and for a token of no link.
-      return {
-        status: 200,
-        mediaType: 'text/html',
-        body: publishedDocument({
-          view: { kind: 'reported' },
-          stylesheets: parts.stylesheets(),
-          linkPreview: parts.linkPreview ?? null,
-          formAction: reportAddress(token),
-        }),
-        headers: publishedDocumentHeaders,
       };
     },
 

@@ -276,7 +276,7 @@ await test('the token of a link appears in one answer only', () => {
     scope: { kind: 'note', fileId: '00000000-0000-4000-8000-000000000001' },
     createdAt: '2026-09-16T00:00:00.000Z',
     expiresAt: null,
-    passwordProtected: false,
+    passwordProtected: true,
     takenDown: false,
   };
   assert.equal(created({ link, token: 'aaaaaaaaaaaaaaaaaaaaaa' }), true);
@@ -302,19 +302,19 @@ await test('a published scope is one note or one folder, never both', () => {
   assert.ok(validate !== undefined);
   const note = { kind: 'note', fileId: '00000000-0000-4000-8000-000000000001' };
   const folder = { kind: 'folder', path: 'Work' };
-  assert.equal(validate({ scope: note }), true);
-  assert.equal(validate({ scope: folder }), true);
-  assert.equal(validate({ scope: { ...note, path: 'Work' } }), false);
-  assert.equal(validate({ scope: { kind: 'note' } }), false);
-  assert.equal(validate({ scope: { kind: 'workspace' } }), false);
-  // A password is optional, and it keeps the one policy of the product.
-  assert.equal(
-    validate({ scope: note, password: 'a long enough password' }),
-    true,
-  );
+  const password = 'a long enough password';
+  assert.equal(validate({ scope: note, password }), true);
+  assert.equal(validate({ scope: folder, password }), true);
+  assert.equal(validate({ scope: { ...note, path: 'Work' }, password }), false);
+  assert.equal(validate({ scope: { kind: 'note' }, password }), false);
+  assert.equal(validate({ scope: { kind: 'workspace' }, password }), false);
+  // Every link needs a password, and it keeps the one policy of the product.
+  assert.equal(validate({ scope: note }), false);
+  assert.equal(validate({ scope: folder }), false);
+  assert.equal(validate({ scope: note, password: null }), false);
   assert.equal(validate({ scope: note, password: 'short' }), false);
   assert.equal(
-    validate({ scope: note, token: 'aaaaaaaaaaaaaaaaaaaaaa' }),
+    validate({ scope: note, password, token: 'aaaaaaaaaaaaaaaaaaaaaa' }),
     false,
   );
 });

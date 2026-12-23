@@ -27,7 +27,8 @@ import type { DomainError, Result } from '../files/model.ts';
 /**
  * Why the reader path refused, for the operator only.
  *
- * The first four are the four causes of a closed link. `out_of_scope` and
+ * The first four are the four causes of a closed link. `no_password` names a
+ * link that its owner made without a password, which stays closed. `out_of_scope` and
  * `no_reference` name the two refusals of a link that opens, which gives the
  * same answer. `monthly_limit` names a link that opens past a limit of the
  * month, which answers the closed page too. A cause reaches the log module and
@@ -38,6 +39,7 @@ export const readerRefusalCauses = [
   'revoked',
   'expired',
   'locked',
+  'no_password',
   'out_of_scope',
   'no_reference',
   'monthly_limit',

@@ -344,7 +344,8 @@ The export part changed. Download this part again.
 
 This link is not available.
 
-The link expired, somebody stopped it, or it is not correct. Ask for a new link.
+The link expired, somebody stopped it, it has no password, or it is not correct.
+Ask for a new link.
 
 ## Accounts and sign-up
 

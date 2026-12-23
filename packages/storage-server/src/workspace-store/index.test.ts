@@ -451,7 +451,7 @@ void test('a repeating task moves to its next day, and a reopen moves it back', 
   assert.deepEqual(stored.due, { date, time: '08:00' });
 });
 
-void test('a published link opens its note until the owner stops it', async () => {
+void test('a published link opens its note after its password until the owner stops it', async () => {
   const { actor, workspaceId } = await owner();
   const note = await writeNote(store, actor, workspaceId, 'p.md', 'Public');
   const other = await writeNote(store, actor, workspaceId, 'q.md', 'Private');
@@ -460,10 +460,11 @@ void test('a published link opens its note until the owner stops it', async () =
     await store.publishedLinks.create(actor, workspaceId, {
       tokenDigest,
       scope: { kind: 'note', fileId: note.fileId },
-      passwordDigest: null,
+      passwordDigest: 'digest',
       expiresAt: null,
     }),
   );
+  const ticketDigest = createHash('sha256').update(randomUUID()).digest('hex');
   const open = (fileId: string) =>
     readPublishedNote(
       {
@@ -471,9 +472,17 @@ void test('a published link opens its note until the owner stops it', async () =
         clock: () => Date.now(),
         refusals: { record: () => undefined },
       },
-      { tokenDigest, ticketDigest: null },
+      { tokenDigest, ticketDigest },
       fileId,
     );
+  assert.ok(refusalOf(await open(note.fileId)));
+  const unlocked = await store.unlockPublication({
+    tokenDigest,
+    ticketDigest,
+    now: new Date(),
+    verify: (digest) => Promise.resolve(digest === 'digest'),
+  });
+  assert.ok(unlocked.ok);
   assert.equal(valueOf(await open(note.fileId)).note.text, 'Public');
   assert.ok(refusalOf(await open(other.fileId)));
   valueOf(

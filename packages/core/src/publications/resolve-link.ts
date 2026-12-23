@@ -6,23 +6,24 @@
  * reader path.
  *
  * It reads the link record on every call, so a revocation takes effect at
- * once. It checks four facts in one order, and every failure takes the same
+ * once. It checks five facts in one order, and every failure takes the same
  * answer:
  *
  * ```text
  * no record for this token digest -> refuse (unknown)
  * the owner revoked the link      -> refuse (revoked)
+ * the link holds no password      -> refuse (no_password)
  * the expiry has passed           -> refuse (expired)
  * the link waits for a password   -> refuse (locked)
  * ```
  *
  * The cause in the brackets goes to the refusal log and to nothing else. The
- * value that the caller receives is one value for the four, so a handler
- * cannot answer four ways.
+ * value that the caller receives is one value for the five, so a handler
+ * cannot answer five ways.
  *
  * `openLink` serves the other use cases of this context inside their own
  * transaction. It is not a public name of the package, so no route can read a
- * link record without these four checks.
+ * link record without these checks.
  */
 import { ok, type Result } from '../files/model.ts';
 import { publishedLinkUnavailable, type ReaderRefusalCause } from './errors.ts';
@@ -50,6 +51,9 @@ export type ReaderCredentials = {
  * below and the unlock of the storage package ask it, so neither can drift
  * from the other.
  *
+ * A link with no password never opens, because a note must not be readable
+ * with an address alone. The row can exist: an earlier release wrote it.
+ *
  * An expiry that cannot be read stops the link. A link that never stops must
  * hold no expiry at all, so the rule fails closed.
  */
@@ -58,6 +62,7 @@ export function linkRefusalCause(
   now: number,
 ): ReaderRefusalCause | null {
   if (link.revokedAt !== null) return 'revoked';
+  if (!link.passwordProtected) return 'no_password';
   if (link.expiresAt === null) return null;
   const stop = instantMs(link.expiresAt);
   return stop === null || now >= stop ? 'expired' : null;
@@ -105,7 +110,6 @@ export async function readAccess(
     context.refusals.record(stopped);
     return unavailable;
   }
-  if (!link.passwordProtected) return { kind: 'open', link };
   if (credentials.ticketDigest !== null) {
     const ticket = await reader.ticketOfLink(link, credentials.ticketDigest);
     if (ticket !== null && isTicketUsable(link, ticket, now))

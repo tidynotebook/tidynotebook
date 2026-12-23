@@ -19,7 +19,7 @@ import {
  * The dialog that publishes one note or one folder.
  *
  * The dialog has two states and one purpose. The first state states what the
- * link opens, takes the optional expiry and the optional password, and sends
+ * link opens, takes the password and the optional expiry, and sends
  * the create. The second state shows the link one time.
  *
  * Every rule of both states lives in `publishing.ts`, which has its own unit
@@ -48,11 +48,11 @@ import type { PublicationScope } from '@tidynotebook/core';
 
 import { copyText } from '../../platform.ts';
 import { problemCode, problemStatus } from '../../lib/problem-text.ts';
-import { optionalPasswordProblem } from '../../lib/password-policy.ts';
 import {
   expiryChoices,
   expiryInstant,
   folderScopeSentences,
+  linkPasswordProblem,
   linkPasswordRule,
   noteScopeSentence,
   notesInScope,
@@ -141,7 +141,7 @@ export function PublishDialog({
 
   const publish = (): void => {
     if (busy) return;
-    const problem = optionalPasswordProblem(password);
+    const problem = linkPasswordProblem(password);
     setPasswordError(problem ?? '');
     if (problem !== null) return;
     setBusy(true);
@@ -152,7 +152,7 @@ export function PublishDialog({
         path: { workspaceId },
         body: {
           scope,
-          ...(password === '' ? {} : { password }),
+          password,
           ...(expiresAt === null ? {} : { expiresAt }),
         },
       });
@@ -215,8 +215,7 @@ export function PublishDialog({
                 id={`${fieldId}-password`}
                 label="Password"
                 value={password}
-                inputType="password"
-                autoComplete="new-password"
+                autoComplete="off"
                 hint={linkPasswordRule}
                 error={passwordError === '' ? undefined : passwordError}
                 onChange={(value) => {

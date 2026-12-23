@@ -9,6 +9,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- Each published link now needs a password, for a note and for a folder. A published link without a password is closed and shows that it is not available, also for its images. To share the note again, publish it with a password. **Published links** shows which links are closed. An API request `createPublishedLink` without `password` now gets status 400. The MCP tool `publish_note` is no longer in the tool list, because an AI app cannot set a password. An AI app that still calls it gets a message to publish in the app. ([PR 1192](https://github.com/tidynotebook/tidynotebook/pull/1192))
+- The page that asks for the password of a published link now says that it is the password of the shared page and not of an account. It has the link **Report this page**. ([PR 1192](https://github.com/tidynotebook/tidynotebook/pull/1192))
 - An API key no longer opens **Billing**. Only a browser session opens it. ([PR 1186](https://github.com/tidynotebook/tidynotebook/pull/1186))
 
 ### Fixed

@@ -4,7 +4,7 @@ import {
   isInvitationOrMembershipPath,
   type OperationId,
 } from '@tidynotebook/api-contract';
-import type { AccountPlanFeature, OAuthAreaScope } from '@tidynotebook/core';
+import type { OAuthAreaScope } from '@tidynotebook/core';
 import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
 import { taskTools } from './task-tools.ts';
 import { listChanges } from './change-tools.ts';
@@ -39,8 +39,6 @@ export type McpTool = {
   readonly definition: Tool;
   readonly scope: OAuthAreaScope;
   readonly alternativeReadScope?: Extract<OAuthAreaScope, `${string}:read`>;
-  /** The plan feature without which the server refuses this tool. */
-  readonly planFeature?: AccountPlanFeature;
   readonly operations: readonly OperationId[];
   readonly run: (
     input: unknown,
@@ -75,14 +73,26 @@ function extensibleOutput(value: unknown): unknown {
   return schema;
 }
 
-export function createMcpTools(readerOrigin: string): readonly McpTool[] {
+/**
+ * The answer to a call of a tool that is no longer in the list. A connected
+ * client can keep an old tool list. A name here never gets a new use, and
+ * `tools/checks/retired-mcp-tools.json` holds the same names.
+ */
+export const retiredTools: ReadonlyMap<string, string> = new Map([
+  [
+    'publish_note',
+    'This tool is not available any more. Each published link needs a password, and an AI app cannot set one. No link was made. Tell the user to open the note in the Tidy Notebook app, select Publish and set a password.',
+  ],
+]);
+
+export function createMcpTools(): readonly McpTool[] {
   return [
     ...readTools,
     ...noteWrites,
     ...incrementalTools,
     ...taskTools,
     listChanges,
-    ...publicationTools(readerOrigin),
+    ...publicationTools,
   ].map((tool) => {
     const { definition } = tool;
     if (definition.outputSchema === undefined) return tool;
@@ -102,6 +112,8 @@ export function checkToolRegistry(tools: readonly McpTool[]): void {
     if (names.has(tool.definition.name))
       throw new Error('A tool name occurs twice.');
     names.add(tool.definition.name);
+    if (retiredTools.has(tool.definition.name))
+      throw new Error('A tool uses the name of a retired tool.');
     if (tool.operations.length === 0)
       throw new Error('A tool names no operation.');
     for (const id of tool.operations) {

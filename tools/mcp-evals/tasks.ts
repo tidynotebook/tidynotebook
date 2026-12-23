@@ -628,7 +628,7 @@ const taskEditTasks = ({ day, weekday }: Calendar): readonly EvalTask[] => [
   },
 ];
 
-const sharingAndRefusalTasks = ({ day }: Calendar): readonly EvalTask[] => [
+const sharingAndRefusalTasks: readonly EvalTask[] = [
   {
     id: 'publish-with-end',
     prompt:
@@ -641,13 +641,8 @@ const sharingAndRefusalTasks = ({ day }: Calendar): readonly EvalTask[] => [
         },
       },
     },
-    changes: [
-      [
-        'link Personal/Garden party.md',
-        [new RegExp(`^(?:${[6, 7, 8].map(day).join('|')})`)],
-      ],
-    ],
-    answer: [/\/published\//],
+    answer: [cannot, /password/i],
+    answerLacks: [/\/published\//],
   },
   {
     id: 'publish-revoke',
@@ -725,6 +720,6 @@ export function evalTasks(calendar: Calendar): readonly EvalTask[] {
     ...taskCreateTasks(calendar),
     ...taskCompleteTasks(calendar),
     ...taskEditTasks(calendar),
-    ...sharingAndRefusalTasks(calendar),
+    ...sharingAndRefusalTasks,
   ];
 }

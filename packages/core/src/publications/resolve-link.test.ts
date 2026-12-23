@@ -39,7 +39,7 @@ type State = {
   attachments: Map<string, readonly PublishedAttachmentReference[]>;
 };
 
-/** One link that opens one folder and asks for no password. */
+/** One link that opens one folder after its password. */
 function linkOf(over: Partial<PublishedLink> = {}): PublishedLink {
   return {
     publicationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -48,7 +48,7 @@ function linkOf(over: Partial<PublishedLink> = {}): PublishedLink {
     createdAt: '2026-09-16T07:00:00.000Z',
     expiresAt: null,
     revokedAt: null,
-    passwordProtected: false,
+    passwordProtected: true,
     ...over,
   };
 }
@@ -99,21 +99,29 @@ function refusalOf<T>(result: Result<T>): unknown {
 }
 
 const address = { tokenDigest: 'token-digest', ticketDigest: null };
+const unlocked = { tokenDigest: 'token-digest', ticketDigest: 'ticket-digest' };
 
-await test('a link with no password opens', async () => {
+/** The ticket that the password of the link gave at the start of each test. */
+const openTicket: ReadingTicket = {
+  publicationId: linkOf().publicationId,
+  issuedAt: '2026-09-16T08:00:00.000Z',
+  expiresAt: '2026-09-16T20:00:00.000Z',
+};
+
+await test('a link with no password opens nothing, also with a ticket', async () => {
   const state: State = {
-    link: linkOf(),
-    ticket: null,
+    link: linkOf({ passwordProtected: false }),
+    ticket: openTicket,
     notes: [],
     attachments: new Map(),
   };
-  const now = { ms: opened };
-  const context = contextOf(state, now);
-  const result = await resolvePublishedLink(context, address);
-  assert.equal(result.ok, true);
-  if (!result.ok) return;
-  assert.equal(result.value.publicationId, state.link?.publicationId);
-  assert.deepEqual(context.log.causes, []);
+  const context = contextOf(state, { ms: opened });
+  for (const credentials of [address, unlocked])
+    assert.equal(
+      refusalOf(await resolvePublishedLink(context, credentials)),
+      publishedLinkUnavailable,
+    );
+  assert.deepEqual(context.log.causes, ['no_password', 'no_password']);
 });
 
 await test('a link that never existed, a revoked link and an expired link refuse alike', async () => {
@@ -142,7 +150,7 @@ await test('a link that never existed, a revoked link and an expired link refuse
   );
   const locked = contextOf(
     {
-      link: linkOf({ passwordProtected: true }),
+      link: linkOf(),
       ticket: null,
       notes: [],
       attachments: new Map(),
@@ -172,29 +180,29 @@ await test('a link stops at its expiry and an unreadable expiry stops it too', a
   const now = { ms: opened };
   const state: State = {
     link: linkOf({ expiresAt: '2026-09-16T09:00:00.000Z' }),
-    ticket: null,
+    ticket: openTicket,
     notes: [],
     attachments: new Map(),
   };
   const context = contextOf(state, now);
-  assert.equal((await resolvePublishedLink(context, address)).ok, true);
+  assert.equal((await resolvePublishedLink(context, unlocked)).ok, true);
   now.ms = Date.parse('2026-09-16T09:00:00.000Z');
   // The instant of the expiry is the first instant that refuses.
   assert.equal(
-    refusalOf(await resolvePublishedLink(context, address)),
+    refusalOf(await resolvePublishedLink(context, unlocked)),
     publishedLinkUnavailable,
   );
   const broken = contextOf(
     {
       link: linkOf({ expiresAt: 'the day after' }),
-      ticket: null,
+      ticket: openTicket,
       notes: [],
       attachments: new Map(),
     },
     { ms: opened },
   );
   assert.equal(
-    refusalOf(await resolvePublishedLink(broken, address)),
+    refusalOf(await resolvePublishedLink(broken, unlocked)),
     publishedLinkUnavailable,
   );
   assert.deepEqual(broken.log.causes, ['expired']);
@@ -231,17 +239,13 @@ await test('a ticket of 12 hours works at hour 11 and stops at hour 13', async (
     expiresAt,
   };
   const state: State = {
-    link: linkOf({ passwordProtected: true }),
+    link: linkOf(),
     ticket,
     notes: [],
     attachments: new Map(),
   };
   const now = { ms: opened };
   const context = contextOf(state, now);
-  const unlocked = {
-    tokenDigest: 'token-digest',
-    ticketDigest: 'ticket-digest',
-  };
 
   now.ms = opened + 11 * hour;
   assert.equal((await resolvePublishedLink(context, unlocked)).ok, true);
@@ -263,7 +267,7 @@ await test('a ticket of another link opens nothing', async () => {
   const issuedAt = '2026-09-16T08:00:00.000Z';
   const expiresAt = readingTicketExpiry(issuedAt) ?? issuedAt;
   const state: State = {
-    link: linkOf({ passwordProtected: true }),
+    link: linkOf(),
     ticket: {
       publicationId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
       issuedAt,

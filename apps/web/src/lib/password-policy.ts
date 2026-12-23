@@ -32,24 +32,10 @@ export const passwordRule = `Use at least ${String(minPasswordLength)} character
 
 /**
  * States why a password is refused, or `null` when it is accepted.
- *
- * The caller decides whether an empty value reaches this function. A field
- * that needs a password calls it with every value, and a field that treats an
- * empty value as "no password" calls {@link optionalPasswordProblem}.
  */
 export function passwordProblem(password: string): string | null {
   const problem = boundsProblem(password);
   if (problem === 'too_short') return 'This password is too short.';
   if (problem === 'too_long') return 'This password is too long.';
   return null;
-}
-
-/**
- * The same rule for a field where an empty value means no password.
- *
- * The publish dialog offers a link that opens without a password, so an empty
- * field is an answer there and not an omission.
- */
-export function optionalPasswordProblem(password: string): string | null {
-  return password === '' ? null : passwordProblem(password);
 }
