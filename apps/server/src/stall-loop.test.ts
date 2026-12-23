@@ -45,7 +45,8 @@ async function run(
   return done;
 }
 
-const still = (count: number) => Array.from({ length: count }, () => 4);
+const still = (count: number, beat = 4) =>
+  Array.from({ length: count }, () => beat);
 
 await test('a main thread that answers gives no report', async () => {
   assert.deepEqual(await run([0, 1, 1, 1, 2, 5, 5, 6]), []);
@@ -68,7 +69,7 @@ await test('a stall after one that ended also ends the process, also when the fi
     done.push(outcome);
     return outcome === 'recovered' ? new Promise(() => {}) : Promise.resolve();
   };
-  assert.deepEqual(await run([...still(5), ...Array(8).fill(5)], { ended }), [
+  assert.deepEqual(await run([...still(5), ...still(8, 5)], { ended }), [
     'stalled 3',
     'stalled 3',
     'end',
