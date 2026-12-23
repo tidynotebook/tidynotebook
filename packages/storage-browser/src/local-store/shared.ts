@@ -7,6 +7,7 @@
  * invalidation `publish`. The helpers here read or shape rows that more than
  * one area needs, so no area repeats a partition query or a row mapping.
  */
+import { Dexie } from 'dexie';
 import {
   LocalStorageError,
   type Draft,
@@ -16,6 +17,7 @@ import {
 } from '@tidynotebook/sync';
 import {
   partitionRange,
+  type CheckpointRow,
   type DraftRow,
   type FileRow,
   type LocalDatabase,
@@ -571,6 +573,31 @@ export const nextCheckpointSequence = async (
     .between(range.lower, range.upper, true, true)
     .last();
   return last === undefined ? 1 : validateCheckpoint(last).sequence + 1;
+};
+
+/**
+ * The version of this device that a file follows, or `null` when the file
+ * follows the server.
+ *
+ * A change of the server moves the accepted head alone while a draft waits.
+ * The local head can then name an earlier head of the server, which is no
+ * version of this device.
+ */
+export const localVersion = (
+  ctx: LocalStoreContext,
+  file: FileRow,
+): Promise<CheckpointRow | null> => {
+  const { accountId, workspaceId, localHeadRevisionId } = file;
+  if (
+    localHeadRevisionId === null ||
+    localHeadRevisionId === file.acceptedHeadRevisionId
+  )
+    return Dexie.Promise.resolve(null);
+  return ctx.tables.checkpoints
+    .get([ctx.serverOrigin, accountId, workspaceId, localHeadRevisionId])
+    .then((stored: unknown) =>
+      stored === undefined ? null : validateCheckpoint(stored),
+    );
 };
 
 /** The stored Markdown body of one digest, or `null` when it is absent. */

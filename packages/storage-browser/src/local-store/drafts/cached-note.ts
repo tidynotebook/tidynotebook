@@ -8,11 +8,7 @@ import {
 } from '@tidynotebook/note-document';
 import type { LocalCachedNote, NoteDocument } from '@tidynotebook/sync';
 import { guard, type DraftRow, type FileRow } from '../../database.ts';
-import {
-  validateAcceptedFile,
-  validateCheckpoint,
-  validateDraft,
-} from '../../migrations.ts';
+import { validateAcceptedFile, validateDraft } from '../../migrations.ts';
 import {
   foldDocumentRow,
   holdsUnversionedWork,
@@ -23,6 +19,7 @@ import {
   bodyOfDigest,
   draftLeads,
   draftsOfFile,
+  localVersion,
   type LocalStoreContext,
 } from '../shared.ts';
 
@@ -44,75 +41,43 @@ function headNote(
   fileId: string,
   file: FileRow | null,
 ): CachedText | null | Promise<CachedText | null> {
-  const { serverOrigin, tables } = ctx;
   if (file === null || file.kind !== 'note') return null;
   const acceptedPath = file.path;
   const acceptedRevisionId = file.acceptedHeadRevisionId;
-  if (file.deleted)
-    return {
-      fileId,
-      path: file.path,
-      text: '',
-      deleted: true,
-      sequence: 0,
-      baseRevisionId: file.localHeadRevisionId,
-      stale: false,
-      acceptedText: null,
-      acceptedPath,
-      acceptedRevisionId,
-    };
-  const localHead = file.localHeadRevisionId;
-  if (localHead !== null && localHead !== file.acceptedHeadRevisionId) {
-    return tables.checkpoints
-      .get([serverOrigin, accountId, workspaceId, localHead])
-      .then((storedCheckpoint: unknown) => {
-        if (storedCheckpoint === undefined) return null;
-        const checkpoint = validateCheckpoint(storedCheckpoint);
-        const note = {
-          fileId,
-          path: checkpoint.path,
-          text: '',
-          deleted: checkpoint.deleted,
-          sequence: 0,
-          baseRevisionId: checkpoint.revisionId,
-          stale: false,
-          acceptedText: null,
-          acceptedPath,
-          acceptedRevisionId,
-        };
-        if (checkpoint.deleted) return note;
-        return bodyOfDigest(
-          ctx,
-          accountId,
-          workspaceId,
-          checkpoint.digest,
-        ).then((body) => (body === null ? null : { ...note, text: body }));
-      });
-  }
-  if (file.acceptedHeadRevisionId === null || file.acceptedHeadDigest === null)
-    return null;
-  const path = file.path;
-  return bodyOfDigest(
-    ctx,
-    accountId,
-    workspaceId,
-    file.acceptedHeadDigest,
-  ).then((body) =>
-    body === null
-      ? null
-      : {
-          fileId,
-          path,
-          text: body,
-          deleted: false,
-          sequence: 0,
-          baseRevisionId: acceptedRevisionId,
-          stale: false,
-          acceptedText: null,
-          acceptedPath,
-          acceptedRevisionId,
-        },
-  );
+  const note = {
+    fileId,
+    path: file.path,
+    text: '',
+    deleted: file.deleted,
+    sequence: 0,
+    baseRevisionId: file.localHeadRevisionId,
+    stale: false,
+    acceptedText: null,
+    acceptedPath,
+    acceptedRevisionId,
+  };
+  if (file.deleted) return note;
+  return localVersion(ctx, file).then((checkpoint) => {
+    if (checkpoint?.deleted === true)
+      return {
+        ...note,
+        path: checkpoint.path,
+        deleted: true,
+        baseRevisionId: checkpoint.revisionId,
+      };
+    const digest = checkpoint?.digest ?? file.acceptedHeadDigest;
+    if (digest === null) return null;
+    return bodyOfDigest(ctx, accountId, workspaceId, digest).then((body) =>
+      body === null
+        ? null
+        : {
+            ...note,
+            path: checkpoint?.path ?? file.path,
+            text: body,
+            baseRevisionId: checkpoint?.revisionId ?? acceptedRevisionId,
+          },
+    );
+  });
 }
 
 /**

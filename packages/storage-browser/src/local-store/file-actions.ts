@@ -22,7 +22,7 @@ import {
   type QueueEntry,
 } from '@tidynotebook/sync';
 import { guard, type CheckpointRow, type FileRow } from '../database.ts';
-import { validateAcceptedFile, validateCheckpoint } from '../migrations.ts';
+import { validateAcceptedFile } from '../migrations.ts';
 import {
   anchorOfDraft,
   byteLength,
@@ -30,6 +30,7 @@ import {
   draftLeads,
   draftsOfFile,
   expectedHeadOfParent,
+  localVersion,
   nextCheckpointSequence,
   nextQueueSequence,
   parentOfNextSave,
@@ -139,16 +140,8 @@ export function createFileActionsSlice(
         workingCopyId: newId(),
       };
 
-    const local = file.localHeadRevisionId;
-    if (local !== null && local !== file.acceptedHeadRevisionId) {
-      const row: unknown = await tables.checkpoints.get([
-        serverOrigin,
-        accountId,
-        workspaceId,
-        local,
-      ]);
-      if (row === undefined) return null;
-      const checkpoint = validateCheckpoint(row);
+    const checkpoint = await localVersion(ctx, file);
+    if (checkpoint !== null) {
       const body = checkpoint.deleted
         ? ''
         : await bodyOfDigest(ctx, accountId, workspaceId, checkpoint.digest);

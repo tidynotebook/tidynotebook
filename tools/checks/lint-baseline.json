@@ -1003,7 +1003,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/file-actions.ts",
       "match": "function `createFileActionsSlice`",
-      "size": 381
+      "size": 373
     },
     {
       "rule": "max-lines-per-function",

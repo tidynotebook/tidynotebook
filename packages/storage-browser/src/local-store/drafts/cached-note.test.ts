@@ -175,6 +175,49 @@ await test('a head that is newer than the document is no work of this device', a
   assert.match(joined.value.text, /of another device/);
 });
 
+/** A note whose head moved while a draft waited, and whose draft is gone. */
+async function movedUnderDraft(t: TestContext) {
+  const { store, served, change, draft, feed, read } = await openNote(t);
+  const save = async (text: string) => {
+    const held = await store.readNoteDocument(...note);
+    assert.ok(held);
+    const documentVector = documentStateVector(held.bytes);
+    await store.saveDraft({ ...draft(text, 1), documentVector });
+  };
+  await store.appendNoteWork(...note, 1, change('Text mine'), 'copy');
+  await save('Text mine');
+  await feed('A Text', changed(served, 'A Text').work, '1');
+  // The open editor joined the work of the other device.
+  await save('A Text mine');
+  assert.deepEqual(await read(), ['A Text mine', true]);
+  assert.equal(await store.readDraft('me', 'area', 'copy'), null);
+  return { store, draft, read };
+}
+
+await test('a note whose head moved while a draft waited stays readable', async (t) => {
+  const { store, draft, read } = await movedUnderDraft(t);
+  assert.deepEqual(await read(), ['A Text mine', true]);
+  await store.checkpoint(
+    { ...draft('A Text mine', 2), baseRevisionId: 'head-1' },
+    null,
+    version,
+  );
+  const [entry] = await store.pending('me', 'area');
+  assert.deepEqual(entry?.input.revisions[0]?.parents, ['head-1']);
+  assert.deepEqual(await read(), ['A Text mine', false]);
+});
+
+await test('a note whose head moved while a draft waited can move and go to Trash', async (t) => {
+  const moved = await movedUnderDraft(t);
+  await moved.store.moveFiles('me', 'area', [
+    { fileId: 'note', toPath: 'Work/Plan.md' },
+  ]);
+  assert.deepEqual((await moved.read())[0], 'A Text mine');
+  const trashed = await movedUnderDraft(t);
+  const [entry] = await trashed.store.trashFiles('me', 'area', ['note']);
+  assert.equal(entry?.input.revisions[0]?.deleted, true);
+});
+
 await test('a head in another form than its document is no work', async (t) => {
   const forms = ['One\r\nTwo\r\n', '\uFEFFOne\nTwo\n', 'One\rTwo'];
   for (const head of forms) {
