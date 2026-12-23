@@ -138,7 +138,12 @@ function useOpenAfterConsent(
  * their notes, delete their account, or sign out, and the application stays
  * closed until they accept.
  */
-export default function ConsentPage(): ReactNode {
+export default function ConsentPage({
+  connects = false,
+}: {
+  /** Whether the request of a connected app continues after the accept. */
+  readonly connects?: boolean;
+}): ReactNode {
   const session = useSession();
   const [state, setState] = useState<DocumentsState>({ kind: 'loading' });
   const [generation, setGeneration] = useState(0);
@@ -165,7 +170,9 @@ export default function ConsentPage(): ReactNode {
   useOpenAfterConsent(accepted, session.recheck, () => {
     setAccepted(false);
     setError(
-      'Your answer is saved, but your notes did not open. Check your connection, then try again.',
+      connects
+        ? 'Your answer is saved, but the access request did not open. Check your connection, then try again.'
+        : 'Your answer is saved, but your notes did not open. Check your connection, then try again.',
     );
   });
 
@@ -217,7 +224,8 @@ export default function ConsentPage(): ReactNode {
         <>
           <Inset as="p" className="text-secondary text-muted">
             Read the terms and the privacy notice of this service, then accept
-            them to open your notes. A new version asks you again.
+            them to {connects ? 'connect the app' : 'open your notes'}. A new
+            version asks you again.
           </Inset>
           {documents === null ? null : <LegalLinks documents={documents} />}
           {error === '' ? null : <Notice tone="problem" message={error} />}
@@ -229,7 +237,9 @@ export default function ConsentPage(): ReactNode {
             }}
           >
             {accepted
-              ? 'Opening your notes'
+              ? connects
+                ? 'Opening the access request'
+                : 'Opening your notes'
               : busy
                 ? 'Saving your answer'
                 : 'Accept and continue'}

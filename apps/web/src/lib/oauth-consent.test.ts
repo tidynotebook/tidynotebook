@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  oauthConsentRoute,
+  oauthSignInQuery,
   oauthSignInRoute,
   oauthInvalidMessage,
 } from './oauth-entry.ts';
@@ -13,7 +13,6 @@ import {
   oauthPageStep,
   oauthRequest,
 } from './oauth-consent.ts';
-import { returnOf } from './sign-in-return.ts';
 
 function search(changes: Record<string, string> = {}): string {
   const values = {
@@ -144,68 +143,95 @@ await test('an incomplete or ambiguous request shows no Allow action', () => {
     `${search()}&state=${'x'.repeat(4096)}`,
   ])
     assert.equal(oauthRequest(raw), null, raw);
-  assert.deepEqual(
-    oauthPageStep(
-      { status: 'signed-in', account: null },
-      oauthConsentRoute,
-      '',
-    ),
-    { kind: 'invalid' },
-  );
+  assert.deepEqual(oauthPageStep({ status: 'signed-in', account: null }, ''), {
+    kind: 'invalid',
+  });
 });
 
-await test('sign-in keeps either OAuth route and the exact signed query', () => {
+const active = {
+  revision: 1,
+  standing: 'active',
+  removalAt: null,
+  trialEndsAt: null,
+  trialState: 'none',
+  limitBytes: 0,
+  textLimitBytes: null,
+  publishedTransferLimitBytes: null,
+  downloadLimitBytes: null,
+  memberLimit: null,
+  features: { teams: true, collaboration: true },
+} as const;
+
+await test('sign-in opens the OAuth sign-in page with the exact signed query', () => {
   const raw = search({ state: 'one + two & three' }).replace('%20', '+');
-  for (const route of [oauthConsentRoute, oauthSignInRoute] as const) {
-    const step = oauthPageStep(
-      { status: 'signed-out', account: null },
-      route,
-      raw,
-    );
-    assert.equal(step.kind, 'sign-in');
-    if (step.kind !== 'sign-in') throw new Error('Expected sign-in.');
-    assert.equal(
-      returnOf(step.address.slice('/login'.length)),
-      `${route}${raw}`,
-    );
-  }
   assert.deepEqual(
-    oauthPageStep({ status: 'loading', account: null }, oauthConsentRoute, raw),
-    { kind: 'wait' },
+    oauthPageStep({ status: 'signed-out', account: null }, raw),
+    { kind: 'sign-in', address: `${oauthSignInRoute}${raw}` },
   );
+  assert.deepEqual(oauthPageStep({ status: 'loading', account: null }, raw), {
+    kind: 'wait',
+  });
 });
 
 await test('a locked account cannot consent and gets one next action', () => {
-  for (const route of [oauthConsentRoute, oauthSignInRoute] as const) {
-    for (const accountPortal of [true, false]) {
-      const step = oauthPageStep(
-        {
-          status: 'signed-in',
-          account: {
-            controls: {
-              revision: 1,
-              standing: 'locked',
-              removalAt: null,
-              trialEndsAt: null,
-              trialState: 'none',
-              limitBytes: 0,
-              textLimitBytes: null,
-              publishedTransferLimitBytes: null,
-              downloadLimitBytes: null,
-              memberLimit: null,
-              features: { teams: true, collaboration: true },
-            },
-            accountPortal,
-          },
+  for (const accountPortal of [true, false]) {
+    const step = oauthPageStep(
+      {
+        status: 'signed-in',
+        account: {
+          controls: { ...active, standing: 'locked' },
+          accountPortal,
+          consentRequired: true,
         },
-        route,
-        search(),
-      );
-      assert.equal(step.kind, 'locked');
-      if (step.kind !== 'locked') throw new Error('Expected lock refusal.');
-      assert.match(step.message, accountPortal ? /billing/ : /administrator/);
-    }
+      },
+      search(),
+    );
+    assert.equal(step.kind, 'locked');
+    if (step.kind !== 'locked') throw new Error('Expected lock refusal.');
+    assert.match(step.message, accountPortal ? /billing/ : /administrator/);
   }
+});
+
+await test('an account accepts the current terms before it sees the request', () => {
+  const account = { controls: active, accountPortal: false };
+  const step = (consentRequired: boolean) =>
+    oauthPageStep(
+      { status: 'signed-in', account: { ...account, consentRequired } },
+      search(),
+    );
+  assert.deepEqual(step(true), { kind: 'terms' });
+  const ready = step(false);
+  assert.ok(ready.kind === 'ready');
+  assert.equal(`?${ready.request.query}`, search());
+});
+
+await test('a failed Google sign-in gives back the exact signed request', () => {
+  const signed = `${search({ state: 'a b', error: 'of-the-client' }).replace('&sig=signed-by-server', '')}&sig=abc%2Bd%3D`;
+  const failure = 'error=access_denied&error_description=The+person+stopped';
+  assert.deepEqual(oauthSignInQuery(`${signed}&${failure}`), {
+    request: signed.slice(1),
+    failure,
+  });
+  assert.deepEqual(oauthSignInQuery(signed), {
+    request: signed.slice(1),
+    failure: '',
+  });
+});
+
+await test('only the failure comes off, so each other change stays in the request', () => {
+  const signed = 'client_id=a&scope=b&sig=c';
+  for (const changed of [
+    `${signed}&client_id=other`,
+    `${signed}&error=x&redirect_uri=y`,
+    `${signed}&errors=x`,
+    'client_id=a&error=x',
+    'error=x',
+    '',
+  ])
+    assert.deepEqual(oauthSignInQuery(`?${changed}`), {
+      request: changed,
+      failure: '',
+    });
 });
 
 await test('provider errors expose no code or raw description', () => {

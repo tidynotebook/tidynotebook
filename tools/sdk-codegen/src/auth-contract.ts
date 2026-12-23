@@ -172,6 +172,43 @@ function providerSignInSchema(): Json {
           ref: { $ref: '#/components/schemas/SignUpRef' },
         },
       },
+      oauth_query: {
+        type: 'string',
+        description:
+          'The signed OAuth request of the explicit OAuth sign-in page. With ' +
+          'it, the server ignores callbackURL, newUserCallbackURL and ' +
+          'errorCallbackURL. A sign-in continues the request, and a refused ' +
+          'one opens the OAuth sign-in page of the same request.',
+        maxLength: 4096,
+        writeOnly: true,
+      },
+    },
+  };
+}
+
+/** The address that a sign-in with a provider opens next. */
+function providerRedirectSchema(): Json {
+  return {
+    type: 'object',
+    description:
+      'The address that the browser opens: the provider, or the ' +
+      'continuation of the OAuth request after a sign-in with idToken and ' +
+      'oauth_query.',
+    additionalProperties: true,
+    required: ['url'],
+    properties: {
+      url: {
+        type: 'string',
+        format: 'uri-reference',
+        maxLength: 16384,
+        description:
+          'The authorization address of the provider, or the OAuth ' +
+          'continuation address.',
+      },
+      redirect: {
+        type: 'boolean',
+        description: 'Whether the browser opens the address now.',
+      },
     },
   };
 }
@@ -388,24 +425,7 @@ export function authContractSchemas(): Json {
       maxLength: 512,
       pattern: '^/(?![/\\\\])[^\\s]*$',
     },
-    AuthProviderRedirect: {
-      type: 'object',
-      description: 'The address of the provider that the browser opens.',
-      additionalProperties: true,
-      required: ['url'],
-      properties: {
-        url: {
-          type: 'string',
-          format: 'uri',
-          maxLength: 4096,
-          description: 'The authorization address of the provider.',
-        },
-        redirect: {
-          type: 'boolean',
-          description: 'Whether the browser opens the address now.',
-        },
-      },
-    },
+    AuthProviderRedirect: providerRedirectSchema(),
     AuthPasswordReset: {
       type: 'object',
       description: 'The new password and the token from the reset message.',
@@ -465,7 +485,9 @@ export function authContractPaths(): Json {
           'as verified. A new Google identity makes an account only when the ' +
           'installation takes open sign-ups. The route exists only when the ' +
           'installation names a Google OAuth client, and it takes an ID ' +
-          'token only when the account button is on.',
+          'token only when the account button is on. With oauth_query, the ' +
+          'server checks the signed OAuth request before the sign-in and ' +
+          'continues it after.',
         requestBody: body('The provider and the pages after the callback.', {
           $ref: '#/components/schemas/AuthProviderSignIn',
         }),

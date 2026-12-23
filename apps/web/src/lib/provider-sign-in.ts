@@ -6,7 +6,45 @@
  * failure in its `error` member, and the page shows the sentence of the code.
  */
 import { productName } from '@tidynotebook/core';
+import type { SignInWithProviderData } from '@tidynotebook/api-client';
 import { queryValue } from './address-query.ts';
+import { oauthInvalidMessage, oauthSignInRoute } from './oauth-entry.ts';
+import { signInRoute } from './sign-in-return.ts';
+import { withSignUpRef } from './sign-up-ref.ts';
+
+/** Where a sign-in with Google starts and what it goes back to. */
+export type ProviderSignInStart = {
+  /** The path of this origin that a successful sign-in opens. */
+  readonly callbackURL: string;
+  /** The channel tag of the page, or `null` for none. */
+  readonly signUpRef: string | null;
+  /**
+   * The signed request of a connected app, or `undefined` for none. The server
+   * then continues this request and ignores the paths of the page.
+   */
+  readonly oauthQuery?: string | undefined;
+};
+
+/** The body that starts a sign-in with Google, for both buttons. */
+export function providerSignInBody({
+  callbackURL,
+  signUpRef,
+  oauthQuery,
+}: ProviderSignInStart): SignInWithProviderData['body'] {
+  if (oauthQuery !== undefined)
+    return {
+      provider: 'google',
+      callbackURL: oauthSignInRoute,
+      errorCallbackURL: oauthSignInRoute,
+      oauth_query: oauthQuery,
+    };
+  return {
+    provider: 'google',
+    callbackURL,
+    errorCallbackURL: withSignUpRef(signInRoute, signUpRef),
+    ...(signUpRef === null ? {} : { additionalData: { ref: signUpRef } }),
+  };
+}
 
 /** The query member that names the failure. */
 const errorParameter = 'error';
@@ -59,6 +97,7 @@ const accountButtonCodes: Readonly<Record<string, string>> = {
  * same one that the redirect flow shows for the same refusal.
  */
 export function accountButtonFailureOf(problemCode: string | null): string {
+  if (problemCode === 'oauth_request_invalid') return oauthInvalidMessage;
   const code =
     problemCode !== null && Object.hasOwn(accountButtonCodes, problemCode)
       ? accountButtonCodes[problemCode]

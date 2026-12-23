@@ -67,3 +67,21 @@ export async function checkBreach(
   if (body === null) return 'unavailable';
   return rangeLists(body, suffix) ? 'breached' : 'clear';
 }
+
+/** The paths of the library that set a new password. */
+const newPasswordPaths = new Set([
+  '/sign-up/email',
+  '/reset-password',
+  '/change-password',
+]);
+
+/** The new password of one request of the library, when it carries one. */
+export function newPasswordOf(path: string, body: unknown): string | null {
+  if (!newPasswordPaths.has(path)) return null;
+  if (body === null || typeof body !== 'object') return null;
+  const fields: Record<string, unknown> = Object.fromEntries(
+    Object.entries(body),
+  );
+  const value = fields.newPassword ?? fields.password;
+  return typeof value === 'string' ? value : null;
+}

@@ -57,13 +57,18 @@ import {
   productName,
 } from '@tidynotebook/core';
 import { parseJson } from './protocol/json.ts';
-import { checkBreach, type RangeQuery } from './breach-check.ts';
+import { checkBreach, newPasswordOf, type RangeQuery } from './breach-check.ts';
 import type { TurnstileVerify } from './turnstile.ts';
 import {
   googleProviderId,
   type GoogleConfig,
   providerRefusalMessages,
 } from './google.ts';
+import {
+  oauthConsentPage,
+  oauthProviderReturns,
+  oauthSignInPage,
+} from './oauth-provider-return.ts';
 import type { ProviderSignIn } from './provider-sign-in.ts';
 import { signUpOriginOf, type SessionContext } from './sign-up-origin.ts';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
@@ -270,9 +275,9 @@ export type AuthOptions = {
   /**
    * Whether the account of an identity user has not accepted the current
    * legal documents. The authorization of an OAuth client then sends the
-   * browser to the application, which asks for consent, and issues no code. It
-   * runs inside the provider on the session that the provider reads, also when
-   * a sign-in or a continue resumes the request.
+   * browser to the consent page, which asks for them first, and issues no
+   * code. It runs inside the provider on the session that the provider reads,
+   * also when a sign-in or a continue resumes the request.
    */
   readonly consentPending?: (authUserId: string) => Promise<boolean>;
   /**
@@ -347,13 +352,6 @@ function withoutProviderTokens<T extends { providerId?: string }>(
     },
   };
 }
-
-/** The paths of the library that set a new password. */
-const newPasswordPaths = new Set([
-  '/sign-up/email',
-  '/reset-password',
-  '/change-password',
-]);
 
 /** The code of the refusal of a session for a disabled or removed account. */
 export const accountUnavailableCode = 'ACCOUNT_UNAVAILABLE';
@@ -458,16 +456,6 @@ function signInEmailOf(body: unknown): string | null {
     Object.entries(body),
   );
   return typeof fields.email === 'string' ? normalizeEmail(fields.email) : null;
-}
-
-/** The new password of one request of the library, when it carries one. */
-function newPasswordOf(body: unknown): string | null {
-  if (body === null || typeof body !== 'object') return null;
-  const fields: Record<string, unknown> = Object.fromEntries(
-    Object.entries(body),
-  );
-  const value = fields.newPassword ?? fields.password;
-  return typeof value === 'string' ? value : null;
 }
 
 /** The protocol library's log level for one configured application level. */
@@ -777,8 +765,8 @@ export function buildAuth(
         : [
             adaptOAuthProvider(
               oauthProvider({
-                loginPage: '/oauth/sign-in',
-                consentPage: '/oauth/consent',
+                loginPage: oauthSignInPage,
+                consentPage: oauthConsentPage,
                 disableJwtPlugin: true,
                 grantTypes: [...oauthGrantTypes],
                 scopes: [...oauthScopes],
@@ -806,7 +794,7 @@ export function buildAuth(
                   ? {}
                   : {
                       postLogin: {
-                        page: '/',
+                        page: oauthConsentPage,
                         // Consent is stored with no reference, as before.
                         consentReferenceId: () => undefined,
                         shouldRedirect: ({ user }) =>
@@ -829,6 +817,7 @@ export function buildAuth(
                   : {}),
               }),
             ),
+            oauthProviderReturns,
             ...(tokenRequest
               ? []
               : [
@@ -952,8 +941,7 @@ export function buildAuth(
       // password, and a later change of one.
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path === '/sign-in/email') await limitSignInAccount(ctx.body);
-        if (!newPasswordPaths.has(ctx.path)) return;
-        const password = newPasswordOf(ctx.body);
+        const password = newPasswordOf(ctx.path, ctx.body);
         if (password === null) return;
         if (await breached(password))
           throw APIError.from('BAD_REQUEST', {
