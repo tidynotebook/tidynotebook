@@ -10,6 +10,7 @@ import {
   oauthMetadataPath,
 } from './better-auth.ts';
 import { repeatRefresh, tokenLimitKey } from './protocol/oauth-tokens.ts';
+import { readProperty } from '../values.ts';
 import {
   oauthAuthorizationRequest,
   oauthRequestCredential,
@@ -230,6 +231,66 @@ await test('a client that names its scopes registers with lasting access', async
     client_name: 'Client',
     scope: 'notes:read offline_access',
   });
+});
+
+await test('only a client without a type and with exact loopback callbacks registers as native', async () => {
+  const typeOf = async (registration: Record<string, unknown>) => {
+    const adapted = await publicOAuthRegistrationRequest(
+      new Request('https://notes.example/api/auth/oauth2/register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(registration),
+      }),
+    );
+    const sent: unknown = await adapted.json();
+    return readProperty(sent, 'application_type');
+  };
+  for (const redirect_uris of [
+    ['http://localhost:38939/oauth/callback'],
+    ['http://127.0.0.1:7777/callback'],
+    ['http://[::1]:7777/callback'],
+    ['http://localhost/callback', 'http://127.0.0.1:1/'],
+    ['http://localhost'],
+  ])
+    assert.equal(
+      await typeOf({ redirect_uris }),
+      'native',
+      redirect_uris.join(' '),
+    );
+
+  for (const redirect_uris of [
+    undefined,
+    [],
+    'http://localhost:7777/callback',
+    [7777],
+    ['http://localhost:7777/callback', 'https://client.example/callback'],
+    ['http://localhost:7777/callback', 'http://client.example/callback'],
+    ['http://localhost:7777/callback', 'com.example.app:/callback'],
+    ['http://client.example/callback'],
+    ['https://localhost:7777/callback'],
+    ['http://localhost.client.example/callback'],
+    ['http://localhost.:7777/callback'],
+    ['http://notlocalhost:7777/callback'],
+    ['http://localhost@client.example/callback'],
+    ['http://localhost:7777@client.example/callback'],
+    ['http://localhost\\@client.example/callback'],
+    ['http://127.0.0.1.client.example/callback'],
+    ['http://127.0.0.2:7777/callback'],
+    ['http://client.example/http://localhost:7777/callback'],
+  ])
+    assert.equal(
+      await typeOf({ redirect_uris }),
+      undefined,
+      JSON.stringify(redirect_uris),
+    );
+
+  assert.equal(
+    await typeOf({
+      application_type: 'web',
+      redirect_uris: ['http://localhost:7777/callback'],
+    }),
+    'web',
+  );
 });
 
 await test('an authorization asks for lasting access when the client can have it', async () => {

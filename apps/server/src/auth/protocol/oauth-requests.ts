@@ -231,9 +231,32 @@ export function oauthRevocationAuthenticationSucceeded(
   );
 }
 
+/** An exact loopback address of RFC 8252, with any port. */
+const loopbackCallback =
+  /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?(?:[/?]|$)/;
+
+/**
+ * Whether a registration names no application type and can only be an app on
+ * the computer of the user. The provider takes a client without a type as a
+ * web client, and it refuses each loopback callback of a web client.
+ */
+function isUntypedLoopbackClient(registration: unknown): boolean {
+  const callbacks = readProperty(registration, 'redirect_uris');
+  return (
+    readProperty(registration, 'application_type') === undefined &&
+    Array.isArray(callbacks) &&
+    callbacks.length > 0 &&
+    callbacks.every(
+      (callback) =>
+        typeof callback === 'string' && loopbackCallback.test(callback),
+    )
+  );
+}
+
 /**
  * DCR is the unowned installation registry. A browser session grants it no
- * owner. A client that names its scopes can also ask for lasting access.
+ * owner. A client that names its scopes can also ask for lasting access, and
+ * a client that has only loopback callbacks registers as a native app.
  */
 export async function publicOAuthRegistrationRequest(
   original: Request,
@@ -241,21 +264,24 @@ export async function publicOAuthRegistrationRequest(
   const headers = new Headers(original.headers);
   headers.delete('cookie');
   const parsed = parseJson(await original.clone().text());
-  const scope = parsed.ok ? readProperty(parsed.value, 'scope') : undefined;
-  if (
-    !parsed.ok ||
-    typeof scope !== 'string' ||
-    scope === '' ||
-    lastingScope(scope) === scope
-  )
+  if (!parsed.ok) return new Request(original, { headers });
+  const scope = readProperty(parsed.value, 'scope');
+  const changes = {
+    ...(typeof scope === 'string' &&
+    scope !== '' &&
+    lastingScope(scope) !== scope
+      ? { scope: lastingScope(scope) }
+      : {}),
+    ...(isUntypedLoopbackClient(parsed.value)
+      ? { application_type: 'native' }
+      : {}),
+  };
+  if (Object.keys(changes).length === 0)
     return new Request(original, { headers });
   headers.delete('content-length');
   return new Request(original.url, {
     method: original.method,
     headers,
-    body: JSON.stringify({
-      ...Object(parsed.value),
-      scope: lastingScope(scope),
-    }),
+    body: JSON.stringify({ ...Object(parsed.value), ...changes }),
   });
 }
