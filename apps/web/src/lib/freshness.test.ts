@@ -5,6 +5,7 @@ import {
   freshnessLine,
   freshnessPhoneLine,
   freshnessOf,
+  keepsProof,
   resumeStartsCheck,
 } from './freshness.ts';
 
@@ -88,6 +89,20 @@ await test('only a long time away starts a check on return', () => {
   assert.equal(resumeStartsCheck(5_000), false);
   assert.equal(resumeStartsCheck(60_000), true);
   assert.equal(resumeStartsCheck(3 * 86_400_000), true);
+});
+
+await test('a copy keeps its proof only over a short rest of the same copy', () => {
+  const copy = { store: {}, accountId: 'a', workspaceId: 'w' };
+  const proof = { copy, servedAt: since };
+  assert.equal(keepsProof(proof, { ...copy }, since + 59_000), true);
+  assert.equal(keepsProof(proof, copy, since + 60_000), false);
+  assert.equal(keepsProof(null, copy, since), false);
+  for (const other of [
+    { ...copy, store: {} },
+    { ...copy, accountId: 'b' },
+    { ...copy, workspaceId: 'v' },
+  ])
+    assert.equal(keepsProof(proof, other, since), false);
 });
 
 await test('the header words name the state and the last update', () => {

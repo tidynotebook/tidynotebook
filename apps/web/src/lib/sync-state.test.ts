@@ -6,6 +6,7 @@ import {
   type SyncNotice,
 } from '@tidynotebook/sync';
 import {
+  noticeNeedsConsent,
   noticeReadsQueue,
   noticeRechecksAccount,
   noticeStartsOver,
@@ -47,6 +48,7 @@ const notices: readonly SyncNotice[] = [
   { kind: 'connected' },
   { kind: 'paused', reason: 'session' },
   { kind: 'paused', reason: 'other-account' },
+  { kind: 'paused', reason: 'consent' },
   { kind: 'access-lost' },
   { kind: 'resumed' },
   { kind: 'lease-held' },
@@ -106,9 +108,21 @@ await test('a recovered connection rechecks the account without polling it on ev
   assert.equal(noticeRechecksAccount({ kind: 'connected' }, false), true);
   assert.equal(noticeRechecksAccount({ kind: 'connected' }, true), false);
   for (const notice of notices) {
-    if (notice.kind !== 'connected')
+    if (notice.kind !== 'connected' && !noticeNeedsConsent(notice))
       assert.equal(noticeRechecksAccount(notice, false), false);
   }
+});
+
+await test('a missing consent rechecks the account and never reads as saved', () => {
+  const notice: SyncNotice = { kind: 'paused', reason: 'consent' };
+  assert.equal(noticeRechecksAccount(notice, true), true);
+  assert.deepEqual(notices.filter(noticeNeedsConsent), [notice]);
+  const state = syncStateOfNotice(notice);
+  assert.deepEqual(state, { kind: 'consent' });
+  assert.equal(syncNeedsAttention({ kind: 'consent' }), true);
+  assert.deepEqual(syncStateOfQueue({ kind: 'consent' }, queueOf(0, 0)), {
+    kind: 'consent',
+  });
 });
 
 const states: readonly SyncState[] = [
@@ -122,6 +136,7 @@ const states: readonly SyncState[] = [
   { kind: 'delete-refused', path: 'plans/old.md' },
   { kind: 'signed-out' },
   { kind: 'other-account' },
+  { kind: 'consent' },
   { kind: 'update-required' },
   { kind: 'server-behind' },
   { kind: 'stopped' },

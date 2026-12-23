@@ -96,10 +96,12 @@ export function accountReadOutcome(read: {
 /** What the recheck of the account needs from the application. */
 export type AccountRecheckPorts<A> = {
   /** Reads the account. A failure answers a status and no account. */
-  readonly read: () => Promise<{
+  readonly read: (limit: AbortSignal) => Promise<{
     readonly status: number;
     readonly account: A | undefined;
   }>;
+  /** The time limit of one read, which starts now. */
+  readonly limit: () => AbortSignal;
   /** The session epoch now. */
   readonly epoch: () => number;
   /** Takes the account that a read answered. */
@@ -117,7 +119,8 @@ export type AccountRecheckPorts<A> = {
  * a lock or an unlock must not stay on screen until the next notice. Many
  * such notices still cost one more read. The read that waits belongs to the
  * session epoch of its notice, so a sign-out drops it before it starts. A
- * read that fails keeps the account and lets the next notice read again.
+ * read that fails keeps the account and lets the next notice read again. A
+ * read with no answer ends at its limit, because each later one waits for it.
  */
 export function createAccountRecheck<A>(
   ports: AccountRecheckPorts<A>,
@@ -129,8 +132,13 @@ export function createAccountRecheck<A>(
     running = true;
     waiting = null;
     const startedIn = ports.epoch();
-    void ports
-      .read()
+    const limit = ports.limit();
+    const ended = new Promise<never>((_resolve, reject) => {
+      limit.addEventListener('abort', () => reject(limit.reason), {
+        once: true,
+      });
+    });
+    void Promise.race([ports.read(limit), ended])
       .then((result) => {
         const outcome = accountReadOutcome({
           status: result.status,

@@ -8,6 +8,7 @@ import type {
 } from '@tidynotebook/sync';
 import {
   createDeviceOpens,
+  keepsEditor,
   readDeviceNote,
   watchDeviceNote,
   type DeviceNoteStore,
@@ -428,4 +429,43 @@ await test('only a current failed watch read requests fallback', async () => {
   closed.reject(new Error('closed read failed'));
   await closed.promise.catch(() => {});
   assert.deepEqual(seen, [null]);
+});
+
+await test('an open editor stays for a new head and not for a new document', () => {
+  const ready = {
+    kind: 'ready',
+    path: 'Note one.md',
+    text: 'held text',
+    headRevisionId: 'revision-one',
+    acceptedRevisionId: 'revision-one',
+    sequence: 0,
+    document: { bytes: new Uint8Array([1]), epoch: 1 },
+  } as const;
+  const moved = { ...ready, headRevisionId: 'revision-two', text: 'newer' };
+  assert.equal(keepsEditor(ready, moved), true);
+  assert.equal(keepsEditor({ ...ready, document: null }, moved), true);
+  assert.equal(keepsEditor(null, moved), false);
+  assert.equal(
+    keepsEditor(ready, {
+      ...moved,
+      document: { bytes: new Uint8Array([2]), epoch: 2 },
+    }),
+    false,
+  );
+  assert.equal(
+    keepsEditor(ready, {
+      ...moved,
+      recovery: {
+        workingCopyId: 'copy-one',
+        draftText: 'draft',
+        acceptedText: 'accepted',
+        acceptedRevisionId: 'revision-two',
+      },
+    }),
+    false,
+  );
+  assert.equal(
+    keepsEditor(ready, { kind: 'deleted', path: 'Note one.md' }),
+    false,
+  );
 });

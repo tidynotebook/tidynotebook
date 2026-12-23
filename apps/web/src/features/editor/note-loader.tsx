@@ -41,6 +41,7 @@ import {
   getFile,
   listDeletedFiles,
   type FileRevision,
+  type WorkspaceFile,
 } from '@tidynotebook/api-client';
 import type {
   LocalCachedNote,
@@ -79,6 +80,7 @@ import {
 } from '../../lib/note-load-state.ts';
 import {
   createDeviceOpens,
+  keepsEditor,
   readDeviceNote,
   watchDeviceNote,
 } from './device-note.ts';
@@ -138,6 +140,39 @@ function openedDocument(
         ? null
         : { bytes: bytesOfBase64(served), epoch: head?.epoch ?? 1 },
   };
+}
+
+/** What one read of the loader starts from, besides the note. */
+type LoadSource = {
+  readonly store: LocalStore | null;
+  readonly reloadToken: number;
+};
+
+/** Writes the note that the server answered to this device. */
+async function keepServerNote(
+  store: LocalStore,
+  { accountId, workspaceId, fileId }: NoteLoadIdentity,
+  { head, path, kind }: WorkspaceFile,
+): Promise<void> {
+  if (head === null || head === undefined) return;
+  try {
+    await store.cacheServerNote(accountId, workspaceId, {
+      fileId,
+      path,
+      kind: kind === 'attachment' ? 'attachment' : 'note',
+      revisionId: head.revisionId,
+      digest: head.digest,
+      text: head.text ?? '',
+      document:
+        head.document === null || head.document === undefined
+          ? null
+          : bytesOfBase64(head.document),
+      epoch: head.epoch ?? 1,
+    });
+  } catch {
+    // The note still opens from the answer. A device that could not keep the
+    // read reports its failure on the next write.
+  }
 }
 
 /** The status that shows an editor, or `null` for every other screen. */
@@ -277,6 +312,9 @@ export function NoteEditorLoader({
     accessReload.current ? null : editorStatus(status),
   );
   const cancelLoad = useRef<() => void>(() => {});
+  // The last read that this loader finished. The same read starts again when
+  // the application comes back after a rest, with its editor still here.
+  const finished = useRef<(NoteLoadIdentity & LoadSource) | null>(null);
   // A purge also blocks a reload queued before React commits its state.
   const purgedIdentity = useRef<NoteLoadIdentity | null>(null);
   const serverDeletedIdentity = useRef<NoteLoadIdentity | null>(null);
@@ -320,12 +358,16 @@ export function NoteEditorLoader({
           device = await lease.opened.read;
         }
         if (stale()) return;
+        const revealed = revealedEditor();
         if (typeof device !== 'string') {
-          setStatus(device);
+          const again =
+            finished.current?.store === store &&
+            finished.current.reloadToken === reloadToken &&
+            isSameNote(finished.current, opening);
+          if (!again || !keepsEditor(revealed, device)) setStatus(device);
           return;
         }
         if (device === 'failed') {
-          const revealed = revealedEditor();
           if (revealed !== null) {
             setLoadState({ identity: opening, status: revealed });
             return;
@@ -395,26 +437,7 @@ export function NoteEditorLoader({
       // row and the document of the server instead of naming a create
       // precondition for a file the server already has.
       const head = result.data.head;
-      if (store !== null && head !== null && head !== undefined) {
-        try {
-          await store.cacheServerNote(accountId, workspaceId, {
-            fileId,
-            path: result.data.path,
-            kind: result.data.kind === 'attachment' ? 'attachment' : 'note',
-            revisionId: head.revisionId,
-            digest: head.digest,
-            text: head.text ?? '',
-            document:
-              head.document === null || head.document === undefined
-                ? null
-                : bytesOfBase64(head.document),
-            epoch: head.epoch ?? 1,
-          });
-        } catch {
-          // The note still opens from the buffer above. A device that could
-          // not keep the read reports its failure on the next write.
-        }
-      }
+      if (store !== null) await keepServerNote(store, opening, result.data);
       // The document of the note comes from this device when it holds one,
       // and from the read otherwise. A device that started a document of its
       // own here would hold characters that the server never saw, and joining
@@ -445,7 +468,11 @@ export function NoteEditorLoader({
         ...openedDocument(paired, head ?? null),
       });
     }
-    void load().finally(release);
+    void load()
+      .then(() => {
+        if (!stale()) finished.current = { ...opening, store, reloadToken };
+      })
+      .finally(release);
     return () => {
       request.abort();
       release();

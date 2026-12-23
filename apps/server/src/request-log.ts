@@ -8,6 +8,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createServerLogger } from './logging.ts';
 import { requestLogContext, routeGroupOf } from './log-context.ts';
 import type { Metrics } from './metrics.ts';
+import { readProperty } from './values.ts';
 
 /**
  * The address prefixes whose remainder is a secret.
@@ -71,6 +72,30 @@ export function routeTemplate(request: FastifyRequest): string {
     : 'unmatched';
 }
 
+const problemCodePattern = /^[a-z][a-z0-9_]{0,63}$/;
+
+const problemCodes = new WeakMap<FastifyRequest, string>();
+
+/** Keeps the code of a refused request for its log record. */
+export function recordProblemCode(request: FastifyRequest, code: string): void {
+  problemCodes.set(request, code);
+}
+
+/** The code that the log record of this request already has. */
+export function recordedProblemCode(
+  request: FastifyRequest,
+): string | undefined {
+  return problemCodes.get(request);
+}
+
+/** The code of a problem body. */
+function problemCodeOf(payload: unknown): string | undefined {
+  const code = readProperty(payload, 'code');
+  return typeof code === 'string' && problemCodePattern.test(code)
+    ? code
+    : undefined;
+}
+
 /** Attaches the content-free request log hooks to the Fastify application. */
 export function attachRequestLogging(
   app: FastifyInstance,
@@ -81,6 +106,16 @@ export function attachRequestLogging(
     'onRequest',
     async (request: FastifyRequest & { startTime?: bigint }) => {
       request.startTime = process.hrtime.bigint();
+    },
+  );
+
+  app.addHook(
+    'preSerialization',
+    async (request, reply: FastifyReply, payload: unknown) => {
+      if (reply.statusCode < 400) return payload;
+      const code = problemCodeOf(payload);
+      if (code !== undefined) recordProblemCode(request, code);
+      return payload;
     },
   );
 
@@ -99,11 +134,13 @@ export function attachRequestLogging(
         reply.statusCode,
         durationMs,
       );
+      const problemCode = recordedProblemCode(request);
       logger.bind(requestLogContext(request)).emit('http.request.completed', {
         method: request.method,
         url: routeTemplate(request),
         statusCode: reply.statusCode,
         durationMs: Math.round(durationMs * 100) / 100,
+        ...(problemCode === undefined ? {} : { problemCode }),
       });
     },
   );

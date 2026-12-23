@@ -34,12 +34,11 @@ import {
   validateLegacyTaskReorder,
 } from '@tidynotebook/api-contract';
 import {
-  classifyError,
-  storageRetryAfterSeconds,
   RequestContractError,
   RequestMediaTypeError,
   ResponseContractError,
 } from './problem.ts';
+import { answerOAuthFailure, recordOAuthRefusal } from './oauth-refusal.ts';
 import { createServerLogger } from '../logging.ts';
 import { requestLogContext } from '../log-context.ts';
 import { attemptAddress } from './attempt-store.ts';
@@ -1035,37 +1034,13 @@ function registerProtocol(
               },
             }),
         ...(route.oauthErrors === true
-          ? {
-              errorHandler: (error, _request, reply) => {
-                const classified = classifyError(error);
-                const status =
-                  classified.status === 423 ? 403 : classified.status;
-                if (classified.code === 'storage_unavailable')
-                  reply.header('retry-after', storageRetryAfterSeconds);
-                void reply
-                  .status(status)
-                  .header('content-type', 'application/json')
-                  .header('cache-control', 'no-store')
-                  .header('pragma', 'no-cache')
-                  .send(
-                    JSON.stringify({
-                      error:
-                        classified.code === 'storage_unavailable'
-                          ? 'temporarily_unavailable'
-                          : status >= 500
-                            ? 'server_error'
-                            : status === 403
-                              ? 'access_denied'
-                              : 'invalid_request',
-                    }),
-                  );
-              },
-            }
+          ? { errorHandler: answerOAuthFailure }
           : {}),
         handler: async (request, reply) => {
           if (id !== undefined) checkProtocolRequest(id, request);
           const result = await adapter.handle(request);
           if (id !== undefined) checkProtocolResponse(request, id, result);
+          if (route.oauth === true) recordOAuthRefusal(request, result);
           await sendProtocolResult(reply, result);
         },
       });

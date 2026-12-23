@@ -6,12 +6,14 @@ import { waitsForConsent } from '../../lib/legal.ts';
 import { isLocked } from '../../lib/locked.ts';
 import { signInAddress } from '../../lib/sign-in-return.ts';
 import { StartupScreen } from '../../shell/startup-screen.ts';
-const ConsentPage = lazy(async () => ({
-  default: (await import('./accounts.tsx')).ConsentPage,
-}));
+import { ConsentGate } from './consent-gate.tsx';
+
+const loadConsentPage = () => import('./consent-page.tsx');
+const ConsentPage = lazy(loadConsentPage);
 const LockedPage = lazy(async () => ({
   default: (await import('./accounts.tsx')).LockedPage,
 }));
+
 /** Redirects to login when no session exists. */
 export function RequireSession({
   children,
@@ -30,20 +32,9 @@ export function RequireSession({
     );
   }
   // The application opens after consent to the current legal documents.
-  if (waitsForConsent(session.account))
-    return (
-      <Suspense
-        fallback={
-          <Page>
-            <LoadingState label="Loading the terms" />
-          </Page>
-        }
-      >
-        <ConsentPage />
-      </Suspense>
-    );
+  const waits = waitsForConsent(session.account);
   // A locked account signs in to one screen.
-  if (isLocked(session.account))
+  if (!waits && isLocked(session.account))
     return (
       <Suspense
         fallback={
@@ -55,5 +46,13 @@ export function RequireSession({
         <LockedPage />
       </Suspense>
     );
-  return children;
+  return (
+    <ConsentGate
+      waits={waits}
+      page={<ConsentPage />}
+      loadPage={loadConsentPage}
+    >
+      {children}
+    </ConsentGate>
+  );
 }

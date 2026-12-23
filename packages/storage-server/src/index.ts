@@ -68,6 +68,8 @@ export { markdownLimitCode } from './markdown-limits.ts';
 export {
   checkNote,
   setNoteParserObserver,
+  startNoteParser,
+  stopNoteParser,
   type NoteParserFault,
 } from './note-parser.ts';
 export {
