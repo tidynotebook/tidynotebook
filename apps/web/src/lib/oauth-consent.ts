@@ -90,6 +90,7 @@ export type OAuthConsentFacts = {
   readonly redirectHost: string | null;
   readonly localWarning: string | null;
   readonly requested: OAuthAccess;
+  readonly duration: string;
 };
 
 /** Identity comes from the CIMD address, never from a name, logo, or client_uri. */
@@ -110,6 +111,9 @@ export function oauthConsentFacts(
         ? 'Your answer goes to an app on this computer.'
         : null,
     requested: request.requested,
+    duration: request.scopes.includes('offline_access')
+      ? 'This app stays connected until you remove it in Settings, API keys and apps, or until nobody uses it for one year.'
+      : 'This app stays connected for one hour. You can remove it before that in Settings, API keys and apps.',
   };
 }
 

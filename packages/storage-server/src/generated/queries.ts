@@ -92,6 +92,10 @@ export type Queries = {
     values: readonly [string | null];
     row: {  };
   };
+  "delete from auth_oauth_access_token where refresh_id = any($1::text[])": {
+    values: readonly [readonly (string | null)[] | null];
+    row: {  };
+  };
   "delete from auth_oauth_access_token where refresh_id=$1": {
     values: readonly [string | null];
     row: {  };
@@ -231,6 +235,10 @@ export type Queries = {
   "select (CASE WHEN value IS JSON OBJECT THEN value::jsonb END)->'query'->>'client_id' as client_id,\n      (CASE WHEN value IS JSON OBJECT THEN value::jsonb END)->>'userId' as user_id from auth_verification\n      where identifier = $1 and value like '{%' and (CASE WHEN value IS JSON OBJECT THEN value::jsonb END)->>'type' = 'authorization_code'\n      union all select client_id, user_id from auth_oauth_access_token where authorization_code_id = $1\n      union all select client_id, user_id from auth_oauth_refresh_token where authorization_code_id = $1 limit 1 /* not null: client_id, user_id */": {
     values: readonly [string | null];
     row: { client_id: string; user_id: string; };
+  };
+  "select (select count(*)::int from auth_oauth_client c where not exists (\n          select 1 from auth_oauth_consent g where g.client_id = c.client_id)) as count,\n        exists(select 1 from auth_oauth_client where client_id = $1) as existing": {
+    values: readonly [string | null];
+    row: { count: number | null; existing: boolean | null; };
   };
   "select * from notesapp_account_connected_apps() /* not null: grant_id, client_id, scopes, scopes[] */": {
     values: readonly [];
@@ -388,7 +396,7 @@ export type Queries = {
     values: readonly [string | null, string | null, boolean | null];
     row: { case: string | null; };
   };
-  "select client_id from auth_oauth_client\n      where coalesce(last_used_at, created_at) < $1::timestamptz - interval '30 days' order by client_id": {
+  "select client_id from auth_oauth_client c\n      where coalesce(last_used_at, created_at) < $1::timestamptz - interval '30 days'\n        and not exists (select 1 from auth_oauth_refresh_token r\n          where r.client_id = c.client_id and r.revoked is null and r.expires_at > $1::timestamptz)\n      order by client_id": {
     values: readonly [Date | string | null];
     row: { client_id: string; };
   };
@@ -396,11 +404,7 @@ export type Queries = {
     values: readonly [string | null, string | null, number | null, readonly (string | number | bigint | null)[] | null];
     row: { client_id: string; account_id: string; can_write: boolean; };
   };
-  "select client_id, user_id, expires_at\n    from auth_oauth_refresh_token where token = $1 and revoked is not null\n      and rotated_at is not null and expires_at > clock_timestamp()": {
-    values: readonly [string | null];
-    row: { client_id: string; user_id: string; expires_at: Date; };
-  };
-  "select coalesce(last_used_at, created_at) < $2::timestamptz - interval '30 days' as stale\n        from auth_oauth_client where client_id = $1": {
+  "select coalesce(last_used_at, created_at) < $2::timestamptz - interval '30 days'\n          and not exists (select 1 from auth_oauth_refresh_token r\n            where r.client_id = c.client_id and r.revoked is null and r.expires_at > $2::timestamptz) as stale\n        from auth_oauth_client c where client_id = $1": {
     values: readonly [string | null, Date | string | null];
     row: { stale: boolean | null; };
   };
@@ -415,10 +419,6 @@ export type Queries = {
   "select count(*) as total from snapshot_items where token_hash = $1": {
     values: readonly [string | null];
     row: { total: string | null; };
-  };
-  "select count(*)::int as count, coalesce(bool_or(client_id = $1), false) as existing\n      from auth_oauth_client": {
-    values: readonly [string | null];
-    row: { count: number | null; existing: boolean | null; };
   };
   "select count(*)::int as count, coalesce(bool_or(client_id = $1), false) as existing\n      from auth_oauth_consent where user_id = $2 /* not null: count, existing */": {
     values: readonly [string | null, string | null];
@@ -456,6 +456,10 @@ export type Queries = {
     values: readonly [];
     row: { day_sent: number; month_sent: number; };
   };
+  "select distinct client_id, user_id from auth_oauth_refresh_token\n    where rotation_replay_response is not null and rotation_replay_expires_at <= $1": {
+    values: readonly [Date | string | null];
+    row: { client_id: string; user_id: string; };
+  };
   "select distinct t.user_id, notesapp_oauth_account(t.user_id) as account_id\n      from (select client_id, user_id from auth_oauth_access_token union select client_id, user_id from auth_oauth_refresh_token\n        union select client_id, user_id from auth_oauth_consent) t where client_id = any($1::text[]) order by account_id": {
     values: readonly [readonly (string | null)[] | null];
     row: { user_id: string | null; account_id: string | null; };
@@ -467,6 +471,10 @@ export type Queries = {
   "select exists (\n       select 1 from workspace_welcome_notes n\n       join workspaces w on w.id = n.workspace_id and w.personal\n       join memberships m on m.workspace_id = w.id and m.role = 'owner'\n       where n.workspace_id = $1 and n.completed_at is null\n         and m.account_id = $2\n         and (n.attempted_at is null or n.attempted_at <= now() - interval '5 minutes')\n     ) as pending /* not null: pending */": {
     values: readonly [string | null, string | null];
     row: { pending: boolean; };
+  };
+  "select exists(select 1 from auth_oauth_client\n      where client_id = $1 and (scopes is null or $2::text = any(scopes))) as allowed": {
+    values: readonly [string | null, string | null];
+    row: { allowed: boolean | null; };
   };
   "select exists(select 1 from auth_oauth_client where client_id=$1) as present": {
     values: readonly [string | null];
@@ -1072,6 +1080,10 @@ export type Queries = {
     values: readonly [Date | string | null];
     row: { published_transfer_bytes: string | null; download_bytes: string | null; object_writes: string | null; object_reads: string | null; };
   };
+  "select r.id, r.client_id, r.user_id, r.rotated_at,\n      coalesce(r.rotation_replay_response is not null\n        and r.rotation_replay_expires_at > $2::timestamptz + make_interval(secs => $3), false) as repeats,\n      coalesce((select bool_and(s.used_at is null and s.revoked is null)\n        from auth_oauth_refresh_token s\n        where s.client_id = r.client_id and s.user_id = r.user_id and s.id <> r.id\n          and s.authorization_code_id = r.authorization_code_id\n          and s.created_at >= r.rotated_at), false) as unreceived\n    from auth_oauth_refresh_token r where r.token = $1 and r.revoked is not null\n      and r.rotated_at is not null and r.expires_at > $2::timestamptz /* not null: rotated_at, repeats, unreceived */": {
+    values: readonly [string | null, Date | string | null, number | null];
+    row: { id: string; client_id: string; user_id: string; rotated_at: Date; repeats: boolean; unreceived: boolean; };
+  };
   "select request_digest,(outcome->'taskResult') || coalesce(outcome->'taskResultDetails','{}'::jsonb) as value\n     from mutation_receipts where workspace_id=$1 and actor_account_id=$2 and mutation_id=$3": {
     values: readonly [string | null, string | null, string | null];
     row: { request_digest: string; value: unknown; };
@@ -1156,9 +1168,29 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: {  };
   };
+  "update auth_oauth_refresh_token\n      set rotation_replay_response = null, rotation_replay_expires_at = null\n    where token = $1 and client_id = $2 and rotation_replay_response is not null": {
+    values: readonly [string | null, string | null];
+    row: {  };
+  };
+  "update auth_oauth_refresh_token s\n      set revoked = date_trunc('second', $2::timestamptz), rotated_at = date_trunc('second', $2::timestamptz)\n    from auth_oauth_refresh_token r\n    where r.id = $1 and s.client_id = r.client_id and s.user_id = r.user_id and s.id <> r.id\n      and s.authorization_code_id = r.authorization_code_id and s.created_at >= r.rotated_at\n    returning s.id": {
+    values: readonly [string | null, Date | string | null];
+    row: { id: string; };
+  };
+  "update auth_oauth_refresh_token s set revoked = clock_timestamp()\n    from auth_oauth_refresh_token r\n    where r.token = $1 and r.client_id = $2 and r.rotated_at is not null\n      and s.client_id = r.client_id and s.user_id = r.user_id and s.id <> r.id\n      and s.authorization_code_id = r.authorization_code_id and s.created_at >= r.rotated_at\n      and s.revoked is null and s.used_at is null\n    returning s.id": {
+    values: readonly [string | null, string | null];
+    row: { id: string; };
+  };
+  "update auth_oauth_refresh_token set revoked = null, rotated_at = null,\n      rotation_replay_response = null, rotation_replay_expires_at = null where id = $1": {
+    values: readonly [string | null];
+    row: {  };
+  };
   "update auth_oauth_refresh_token set revoked=clock_timestamp() where token=$1 and client_id=$2 and revoked is null returning id": {
     values: readonly [string | null, string | null];
     row: { id: string; };
+  };
+  "update auth_oauth_refresh_token set rotation_replay_response = null\n          where client_id = $1 and user_id = $2\n            and rotation_replay_response is not null and rotation_replay_expires_at <= $3": {
+    values: readonly [string | null, string | null, Date | string | null];
+    row: {  };
   };
   "update notification_channels set name=$3,public_config=$4,sealed_config=$5,\n        enabled=$6,show_task_name=$7,revision=$8,disabled_reason=$9,failure_count=$10 where account_id=$1 and id=$2": {
     values: readonly [string | null, string | null, string | null, unknown, string | null, boolean | null, boolean | null, number | null, string | null, number | null];

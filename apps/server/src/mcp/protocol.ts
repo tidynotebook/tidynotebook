@@ -88,16 +88,31 @@ export function mcpProtocolError(status: number): ProtocolResult {
   });
 }
 
+/**
+ * The access that a client asks for to call one more tool. A new approval
+ * replaces the access of the grant, so the challenge also names the access
+ * that the grant has now, and the read access that each write needs.
+ */
+function stepUpScopes(
+  granted: readonly string[],
+  needed: OAuthAreaScope,
+): readonly OAuthAreaScope[] {
+  const read = needed.replace(':write', ':read');
+  return oauthAreaScopes.filter(
+    (scope) => scope === needed || scope === read || granted.includes(scope),
+  );
+}
+
 function challenge(
   resource: string,
-  refusal: 'discovery' | 'invalid_token' | OAuthAreaScope,
+  refusal: 'discovery' | 'invalid_token' | readonly OAuthAreaScope[],
 ): ProtocolResult {
   const missing = refusal !== 'discovery' && refusal !== 'invalid_token';
   const error = missing ? 'insufficient_scope' : 'invalid_token';
   return answer(missing ? 403 : 401, { error }, [
     [
       'www-authenticate',
-      `Bearer resource_metadata="${new URL('/.well-known/oauth-protected-resource/mcp', resource).href}", scope="${missing ? refusal : oauthAreaScopes.join(' ')}"${refusal === 'discovery' ? '' : `, error="${error}"`}`,
+      `Bearer resource_metadata="${new URL('/.well-known/oauth-protected-resource/mcp', resource).href}", scope="${(missing ? refusal : oauthAreaScopes).join(' ')}"${refusal === 'discovery' ? '' : `, error="${error}"`}`,
     ],
   ]);
 }
@@ -284,7 +299,7 @@ export function createMcpProtocol(
         const name = message.params?.name;
         const tool = tools.find((entry) => entry.definition.name === name);
         if (tool && !permitsTool(grant, tool))
-          return challenge(resource, tool.scope);
+          return challenge(resource, stepUpScopes(grant.scopes, tool.scope));
       }
       return serve(
         request,

@@ -16,6 +16,9 @@ BEGIN
   ), used AS (
     UPDATE public.auth_oauth_client c SET last_used_at = clock_timestamp() FROM usable t WHERE c.client_id = t.client_id
       AND (c.last_used_at IS NULL OR c.last_used_at < now() - interval '1 day')
+  ), received AS (
+    UPDATE public.auth_oauth_refresh_token r SET used_at = clock_timestamp() FROM usable t
+      WHERE r.id = t.refresh_id AND r.used_at IS NULL
   ) SELECT a.id, ai.auth_user_id, public.notesapp_effective_standing(a), c.id, ARRAY(SELECT scope FROM unnest(t.scopes) AS scope WHERE scope = ANY(c.scopes))
     FROM usable t JOIN public.auth_oauth_consent c ON c.client_id = t.client_id AND c.user_id = t.user_id
     JOIN public.account_identities ai ON ai.auth_user_id = t.user_id

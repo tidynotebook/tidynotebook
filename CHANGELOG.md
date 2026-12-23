@@ -26,6 +26,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - An installation that limits new accounts no longer stops email sign-ups after 60 messages in 24 hours. When the mail service refuses a message, the sign-up page now says so and puts **Continue with Google** first. The same address can then use Google at once. Before, the page could say that a message was on its way when it was not, and Google then refused the address for up to a day. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
 - An invitation that the mail service refuses no longer stays in the list without a link that works. The administrator sees the reason and can invite the person again. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
 - The MCP tool `complete_task` now says how it works: it finds the task by its occurrence or its completion, accepts an older revision, and answers `unchanged` when it completed nothing. Before, its description said that it reports a stale revision, which it never did. The API guide has the same correction. ([PR 1170](https://github.com/tidynotebook/tidynotebook/pull/1170))
+- An AI app that you connected, such as Claude or ChatGPT, now stays connected until you remove it, or until nobody uses it for one year. Before, a lost answer, two copies of one app, a month without use or many people behind one address could end the connection. An app that is connected now can need one more sign-in. See [Connect an AI agent](docs/guide/mcp.md#disconnect-an-agent). ([PR 1168](https://github.com/tidynotebook/tidynotebook/pull/1168))
 
 ### Operator changes
 
@@ -35,6 +36,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The server can answer Prometheus metrics of its requests, database connections, live connections and reminder queue. Set `TIDYNOTEBOOK_OPERATOR_PORT` and read `GET /metrics` on that private port. The main port does not answer it. See [Operations](docs/guide/operations.md#metrics). ([PR 1151](https://github.com/tidynotebook/tidynotebook/pull/1151))
 - The server log has the new events `mail.failed`, for each message that the mail service refuses, and `mail.quota_near`, when the sent messages of an installation that limits new accounts come near the quota of its mail service. The value `signup_day` of `mail.budget_exhausted` is gone. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
 - `TIDYNOTEBOOK_ADDRESS_MAIL_LIMIT_MAX` now counts all spellings of one mailbox together, such as `a.b@gmail.com` and `ab@gmail.com`. ([PR 1166](https://github.com/tidynotebook/tidynotebook/pull/1166))
+- The log has the new record `oauth.refresh_repeated` when an AI app uses an old refresh token again. It holds the result and the age of the token, and no token, app or account. The limit of 1000 registered AI apps now counts only the apps that nobody connected. ([PR 1168](https://github.com/tidynotebook/tidynotebook/pull/1168))
 
 ## 0.38.40 - 2026-12-22
 

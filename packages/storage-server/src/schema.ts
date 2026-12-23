@@ -63,6 +63,9 @@ const tsvector = customType<{ data: string }>({
   dataType: () => 'tsvector',
 });
 
+const instant = <T extends string>(name: T) =>
+  timestamp(name, { withTimezone: true });
+
 /**
  * A workspace membership role.
  *
@@ -1369,12 +1372,8 @@ export const authAccount = pgTable(
     accessToken: text('access_token'),
     refreshToken: text('refresh_token'),
     idToken: text('id_token'),
-    accessTokenExpiresAt: timestamp('access_token_expires_at', {
-      withTimezone: true,
-    }),
-    refreshTokenExpiresAt: timestamp('refresh_token_expires_at', {
-      withTimezone: true,
-    }),
+    accessTokenExpiresAt: instant('access_token_expires_at'),
+    refreshTokenExpiresAt: instant('refresh_token_expires_at'),
     scope: text('scope'),
     password: text('password'),
     createdAt: timestamp('created_at', { withTimezone: true })
@@ -1437,9 +1436,7 @@ export const attemptCounters = pgTable(
   {
     key: text('key').primaryKey(),
     count: integer('count').notNull(),
-    windowStartedAt: timestamp('window_started_at', {
-      withTimezone: true,
-    }).notNull(),
+    windowStartedAt: instant('window_started_at').notNull(),
   },
   (table) => [
     check('attempt_counters_key_check', sql`char_length(${table.key}) <= 512`),
@@ -1628,9 +1625,7 @@ export const accountPreferences = pgTable(
      * When the account last turned analytics on, or null when it allowed it
      * from its start. A trigger of migration 0077 sets it.
      */
-    usageAnalyticsSince: timestamp('usage_analytics_since', {
-      withTimezone: true,
-    }),
+    usageAnalyticsSince: instant('usage_analytics_since'),
     usageAnalyticsPeriod: uuid('usage_analytics_period')
       .notNull()
       .defaultRandom(),
@@ -1938,10 +1933,10 @@ export const oauthRefreshToken = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     revoked: timestamp('revoked', { withTimezone: true }),
     rotatedAt: timestamp('rotated_at', { withTimezone: true }),
+    /** The first use of the access token that came with this token. */
+    usedAt: timestamp('used_at', { withTimezone: true }),
     rotationReplayResponse: text('rotation_replay_response'),
-    rotationReplayExpiresAt: timestamp('rotation_replay_expires_at', {
-      withTimezone: true,
-    }),
+    rotationReplayExpiresAt: instant('rotation_replay_expires_at'),
     authTime: timestamp('auth_time', { withTimezone: true }),
     confirmation: jsonb('confirmation'),
     scopes: text('scopes').array().notNull(),
@@ -1953,6 +1948,9 @@ export const oauthRefreshToken = pgTable(
     index('auth_oauth_refresh_token_authorization_code_id_idx').on(
       table.authorizationCodeId,
     ),
+    index('auth_oauth_refresh_token_replay_idx')
+      .on(table.rotationReplayExpiresAt)
+      .where(sql`${table.rotationReplayResponse} is not null`),
     check(
       'auth_oauth_refresh_token_digest',
       sql`${table.token} ~ '^[a-f0-9]{64}$'`,
@@ -2385,9 +2383,7 @@ export const notificationDeliveries = pgTable(
     receiptId: uuid('receipt_id'),
     receivedAt: timestamp('received_at', { withTimezone: true }),
     receiptMonitored: boolean('receipt_monitored').notNull().default(false),
-    providerAcceptedAt: timestamp('provider_accepted_at', {
-      withTimezone: true,
-    }),
+    providerAcceptedAt: instant('provider_accepted_at'),
     receiptRetryAt: timestamp('receipt_retry_at', { withTimezone: true }),
     receiptRetriedAt: timestamp('receipt_retried_at', { withTimezone: true }),
     legacyWebPushTag: boolean('legacy_web_push_tag').notNull().default(false),

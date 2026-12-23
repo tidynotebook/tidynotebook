@@ -13,9 +13,16 @@ export function isOAuthAreaScope(scope: string): scope is OAuthAreaScope {
 }
 export const oauthGrantTypes = ['authorization_code', 'refresh_token'] as const;
 export const oauthAccessLifetimeSeconds = 60 * 60;
-export const oauthRefreshLifetimeSeconds = 30 * 24 * 60 * 60;
-export const oauthUnusedClientDays = 30;
-export const maxOAuthClients = 1000;
+/** Each refresh starts this time again, so only a connection that nobody uses ends. */
+export const oauthRefreshLifetimeSeconds = 365 * 24 * 60 * 60;
+/**
+ * The time in which a used refresh token gets the same answer again. Two
+ * processes of one agent, or a client that lost the answer, then keep the
+ * connection.
+ */
+export const oauthRefreshRepeatSeconds = 5 * 60;
+/** The clients that anyone can register and that no person has connected. */
+export const maxUnconnectedOAuthClients = 1000;
 export const maxOAuthGrants = 25;
 
 /** Repeat consent keeps its slot. Only a new pair needs room. */

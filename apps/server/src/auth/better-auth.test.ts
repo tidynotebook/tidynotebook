@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
-import { isOperationalError } from '@tidynotebook/core';
+import {
+  isOperationalError,
+  oauthRefreshLifetimeSeconds,
+  oauthRefreshRepeatSeconds,
+} from '@tidynotebook/core';
 import pg from 'pg';
 import { loadServerConfig } from '../config.ts';
 import {
@@ -12,6 +16,7 @@ import {
   resetPasswordLink,
 } from './better-auth.ts';
 import { authProblemCode, withoutSessionToken } from './protocol/answers.ts';
+import { readProperty } from '../values.ts';
 import { oauthAuthorizationRequest } from './protocol/oauth-requests.ts';
 
 await test('the resource default preserves a POST authorization form', async () => {
@@ -24,9 +29,10 @@ await test('the resource default preserves a POST authorization form', async () 
       body,
     },
   );
-  const forwarded = oauthAuthorizationRequest(
+  const forwarded = await oauthAuthorizationRequest(
     request,
     'https://mcp.notes.example/mcp',
+    () => Promise.resolve(true),
   );
   assert.equal(forwarded, request);
   assert.equal(await forwarded.text(), body);
@@ -169,21 +175,43 @@ await test('a reset link opens the application with the token in the fragment', 
   );
 });
 
+const url = 'postgres://test:test@127.0.0.1:1/test';
+const origin = 'http://127.0.0.1';
+const secret = 'test-secret-value-for-unit-checks';
+const config = loadServerConfig({
+  TIDYNOTEBOOK_ORIGIN: origin,
+  TIDYNOTEBOOK_MCP_ORIGIN: origin,
+  TIDYNOTEBOOK_DATABASE_URL: url,
+  TIDYNOTEBOOK_AUTH_DATABASE_URL: 'postgres://auth:auth@127.0.0.1:1/test',
+  TIDYNOTEBOOK_STORAGE_ROOT: '/var/lib/notesapp',
+  TIDYNOTEBOOK_AUTH_SECRET: secret,
+  TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
+  TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
+  TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
+});
+
+await test('the provider answers a repeated refresh, and this server limits it', () => {
+  const { options } = buildAuth(
+    config,
+    { mail: null, sessionAllowed: () => Promise.resolve(true) },
+    authQueries(new pg.Pool({ connectionString: url })),
+    new Set(),
+  );
+  const provider = options.plugins.find(({ id }) => id === 'oauth-provider');
+  assert.ok(provider);
+  const settings: unknown = Reflect.get(provider, 'options');
+  assert.equal(
+    readProperty(settings, 'refreshTokenReuseInterval'),
+    oauthRefreshRepeatSeconds,
+  );
+  assert.equal(
+    readProperty(settings, 'refreshTokenExpiresIn'),
+    oauthRefreshLifetimeSeconds,
+  );
+  assert.equal(options.rateLimit.customRules['/oauth2/token'], false);
+});
+
 await test('a session that the database cannot read is an outage and not a refusal', async () => {
-  const url = 'postgres://test:test@127.0.0.1:1/test';
-  const origin = 'http://127.0.0.1';
-  const secret = 'test-secret-value-for-unit-checks';
-  const config = loadServerConfig({
-    TIDYNOTEBOOK_ORIGIN: origin,
-    TIDYNOTEBOOK_MCP_ORIGIN: origin,
-    TIDYNOTEBOOK_DATABASE_URL: url,
-    TIDYNOTEBOOK_AUTH_DATABASE_URL: 'postgres://auth:auth@127.0.0.1:1/test',
-    TIDYNOTEBOOK_STORAGE_ROOT: '/var/lib/notesapp',
-    TIDYNOTEBOOK_AUTH_SECRET: secret,
-    TIDYNOTEBOOK_MAX_BODY_BYTES: '1048576',
-    TIDYNOTEBOOK_MAX_HEADER_BYTES: '16384',
-    TIDYNOTEBOOK_REQUEST_TIMEOUT_MS: '60000',
-  });
   const pool = new pg.Pool({ connectionString: url });
   let outage = true;
   Object.defineProperty(pool, 'query', {
