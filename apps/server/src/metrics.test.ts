@@ -9,6 +9,8 @@ const health: NotificationHealth = {
   missedSchedules: 0,
   failedAttempts: 0,
   deadLetters: 0,
+  goneRecipients: 0,
+  finishedRecipients: 0,
   acceptedWithoutReceipt: 0,
   unknownReceiptGaps: 0,
   monitoredReceipts: 0,
