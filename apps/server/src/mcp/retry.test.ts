@@ -8,7 +8,11 @@ const saved = { status: 200, body: {} };
 const write = { body: { mutationId: 'one', text: 'A line.' } };
 
 /** Answers each call with the next answer, which takes `callMs`. */
-function rig(answers: readonly ContractAnswer[], callMs = 0) {
+function rig(
+  answers: readonly ContractAnswer[],
+  callMs = 0,
+  clientLeft = () => false,
+) {
   let clock = 0;
   const sent: (ContractInput | undefined)[] = [];
   const pauses: number[] = [];
@@ -20,6 +24,7 @@ function rig(answers: readonly ContractAnswer[], callMs = 0) {
       clock += callMs;
       return Promise.resolve(answer);
     },
+    clientLeft,
     () => clock,
     (ms) => {
       pauses.push(ms);
@@ -56,6 +61,12 @@ await test('only a write with an identity and an unavailable storage is sent aga
     assert.equal(await call('commitChangeset', input), answer);
     assert.equal(sent.length, 1);
   }
+});
+
+await test('a write whose client left is not sent again', async () => {
+  const { call, sent } = rig([unavailable], 0, () => true);
+  assert.equal(await call('commitChangeset', write), unavailable);
+  assert.equal(sent.length, 1);
 });
 
 await test('the writes of one tool call share one time limit', async () => {

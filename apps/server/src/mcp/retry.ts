@@ -16,10 +16,14 @@ const lastStartMs = 12_000;
  * that was not saved, so it never saves the work two times. A write without
  * an identity has no receipt and gets no new try.
  *
+ * An app that closed its request can already send the save again under another
+ * identity, so it also gets no new try.
+ *
  * One tool call uses one instance, so its writes share the time limit.
  */
 export function withWriteRetries(
   call: ContractCall,
+  clientLeft: () => boolean,
   now: () => number = () => performance.now(),
   pause: (ms: number) => Promise<unknown> = delay,
 ): ContractCall {
@@ -36,6 +40,7 @@ export function withWriteRetries(
       )
         return answer;
       await pause(pauseMs);
+      if (clientLeft()) return answer;
       answer = await call(id, input);
     }
     return answer;
