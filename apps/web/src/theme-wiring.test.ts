@@ -111,6 +111,13 @@ await test('the editor reads exactly the syntax group of a theme', () => {
   assert.deepEqual([...syntaxTokenNames], [...syntaxPropertyNames]);
 });
 
+await test('the manifest names no launch handler, which would lose a share', () => {
+  const manifest = webManifestDocument(sourceAddresses);
+  assert.equal('launch_handler' in manifest, false);
+  assert.equal(manifest.share_target.method, 'POST');
+  assert.equal(manifest.file_handlers[0]?.action, manifest.share_target.action);
+});
+
 await test('every icon of the manifest is one the build emits', () => {
   const manifest = webManifestDocument(sourceAddresses);
   const listed = appIcons.filter((icon) => icon.purpose !== null);

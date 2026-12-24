@@ -33,6 +33,7 @@ function openRooms() {
   let wait: Promise<void> = Promise.resolve();
   let answerWait: Promise<void> = Promise.resolve();
   let accessReads = 0;
+  const readable = { ids: [workspaceId] };
   const saved = { head: 'head', bytes: documents.start('') };
   const binding = {
     answer: true,
@@ -83,7 +84,7 @@ function openRooms() {
     noticeAccess: async () => {
       accessReads += 1;
       await wait;
-      return [workspaceId];
+      return readable.ids;
     },
   });
   const connect = (accountId = 'account') => {
@@ -136,6 +137,7 @@ function openRooms() {
     connect,
     hasRoom: () => rooms.hasRoom?.(roomKey({ ...note, roomId: '' })),
     accessReads: () => accessReads,
+    readable,
     saved,
     binding,
     /** Holds every read of the store until the answer runs. */
@@ -246,6 +248,49 @@ await test('a connection that ends while it starts a watch is not read again', a
   await rooms.refreshPresence?.(workspaceId);
   assert.equal(accessReads(), before);
   assert.deepEqual(closed.sent, []);
+});
+
+await test('a watch goes on when the workspace is readable again', async () => {
+  const { rooms, connect, readable } = openRooms();
+  const { sent, connection, watch } = connect();
+  readable.ids = [];
+  await watch();
+  assert.deepEqual(sent, []);
+
+  readable.ids = [workspaceId];
+  await rooms.recheck(connection);
+  assert.deepEqual(sent, ['workspacePresence']);
+  await rooms.recheck(connection);
+  assert.deepEqual(sent, ['workspacePresence']);
+
+  readable.ids = [];
+  await rooms.recheck(connection);
+  await rooms.refreshPresence?.(workspaceId);
+  assert.deepEqual(sent, ['workspacePresence']);
+  readable.ids = [workspaceId];
+  await rooms.recheck(connection);
+  assert.deepEqual(sent, ['workspacePresence', 'workspacePresence']);
+});
+
+await test('a watch that starts or goes on tells no other connection', async () => {
+  const { rooms, connect, readable } = openRooms();
+  const other = connect('other');
+  await other.watch();
+  const tab = connect();
+  await tab.watch();
+  assert.deepEqual(tab.sent, ['workspacePresence']);
+  assert.deepEqual(other.sent, ['workspacePresence']);
+
+  readable.ids = [];
+  await rooms.recheck(tab.connection);
+  readable.ids = [workspaceId];
+  await rooms.recheck(tab.connection);
+  assert.deepEqual(tab.sent, ['workspacePresence', 'workspacePresence']);
+  assert.deepEqual(other.sent, ['workspacePresence']);
+
+  await rooms.refreshPresence?.(workspaceId);
+  assert.equal(tab.sent.length, 3);
+  assert.equal(other.sent.length, 2);
 });
 
 await test('a save that commits while a room opens reaches the room', async () => {

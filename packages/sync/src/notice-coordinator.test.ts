@@ -229,6 +229,23 @@ await test('a change of the account reaches the tab and wakes no engine', async 
   harness.coordinator.stop();
 });
 
+await test('a refused set goes again when the account changes', async () => {
+  const harness = new Harness();
+  await harness.accepted([first]);
+  harness.coordinator.want([first, second]);
+  harness.receive({ kind: 'refused', generation: 2, reason: 'forbidden' });
+  harness.receive({ kind: 'account' });
+  assert.deepEqual(harness.sent.at(-1), {
+    generation: 3,
+    ids: [first, second],
+  });
+  harness.receive({ kind: 'subscribed', generation: 3 });
+  harness.receive({ kind: 'account' });
+  assert.equal(harness.sent.length, 3);
+  assert.equal(harness.coordinator.healthy(), true);
+  harness.coordinator.stop();
+});
+
 await test('an unchanged set sends nothing', async () => {
   const harness = new Harness();
   await harness.accepted([first]);
