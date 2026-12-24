@@ -187,7 +187,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       syncVersion?: number,
     ): Promise<string | null> {
       return guard('reading the sync cursor', () =>
-        db.transaction('r', tables.cursors, () =>
+        db.transaction('r', tables.cursors, async () =>
           storedCursor(ctx, accountId, workspaceId, syncVersion),
         ),
       );
