@@ -7,6 +7,7 @@ const facts = {
   device: 'ready',
   server: false,
   more: false,
+  total: 3,
 } as const;
 
 await test('a device that holds every note says nothing', () => {
@@ -26,6 +27,17 @@ await test('a list that can lack a note says why', () => {
   assert.match(
     searchNotice({ ...facts, device: 'partial', server: true, more: true }),
     /one place for each of them\. There can be more/,
+  );
+});
+
+await test('an empty list needs no reason when the server looked too', () => {
+  const none = { ...facts, device: 'partial', total: 0 } as const;
+  assert.equal(searchNotice({ ...none, server: true }), '');
+  assert.notEqual(searchNotice(none), '');
+  // The device can hold words that the server does not have yet.
+  assert.match(
+    searchNotice({ ...none, device: 'failed', server: true }),
+    /could not search its notes\.$/,
   );
 });
 

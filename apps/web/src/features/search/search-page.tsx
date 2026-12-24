@@ -275,6 +275,7 @@ function SearchResults({ workspaceId }: { readonly workspaceId: string }) {
         device: found.device,
         server: found.server,
         more: found.more,
+        total: found.total,
       });
   const status = !found.asked
     ? ''

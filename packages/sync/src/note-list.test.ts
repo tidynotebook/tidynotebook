@@ -97,3 +97,16 @@ await test('a filter alone lists its notes with no excerpt', () => {
   assert.deepEqual(paths(list), ['Work/a.md']);
   assert.deepEqual(list.notes[0]?.excerpts, []);
 });
+
+await test('a note that a person opened keeps its place in a list', () => {
+  const index = indexOf({ 'a.md': 'The budget.', 'b.md': 'The budget.' });
+  const before = paths(index.list('budget', 'match', 50));
+  const last = before.at(-1) ?? '';
+  index.use(
+    new Map([
+      [last, { changedAt: null, openedAt: Date.UTC(2026, 11, 25), opens: 9 }],
+    ]),
+  );
+  assert.equal(index.search('budget')[0]?.path, last);
+  assert.deepEqual(paths(index.list('budget', 'match', 50)), before);
+});

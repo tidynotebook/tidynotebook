@@ -213,10 +213,10 @@ const byName = new Intl.Collator('en', { numeric: true });
 /** The notes in the order that a person chose. */
 function sorted(
   found: readonly Entry[],
-  sort: NoteSort,
+  sort: NoteSort | undefined,
   changedAt: (entry: Entry) => number | null,
 ): readonly Entry[] {
-  if (sort === 'match') return found;
+  if (sort === undefined || sort === 'match') return found;
   return [...found].sort(
     sort === 'name'
       ? (left, right) =>
@@ -230,6 +230,20 @@ const sizeOf = (notes: number, bodies: number, words: number) => ({
   notes,
   averageLength: Math.max(1, words / Math.max(1, bodies)),
 });
+
+/**
+ * The signals without the opens. A person opens the notes of a list one after
+ * the other, and an open must not move a note in that list.
+ */
+const changesOnly = (
+  signals: ReadonlyMap<string, NoteSignals>,
+): ReadonlyMap<string, NoteSignals> =>
+  new Map(
+    Array.from(signals, ([fileId, { changedAt }]) => [
+      fileId,
+      { changedAt, openedAt: null, opens: 0 },
+    ]),
+  );
 
 type Source = NoteUse & {
   readonly lists: TermLists;
@@ -249,7 +263,8 @@ function searchEntries(
   query: string,
   limit: number,
   source: Source,
-  sort: NoteSort = 'match',
+  /** The order of the search page. The palette gives none. */
+  sort?: NoteSort,
 ): { readonly found: readonly Entry[]; readonly parts: readonly QueryPart[] } {
   const { lists, entries, signals, now } = source;
   const { text, filters } = readFilters(query, now, source.zone);
@@ -273,7 +288,14 @@ function searchEntries(
       : rankMatches(
           text,
           parts,
-          { lists, notes: entries, size: source.size(), signals, now, passes },
+          {
+            lists,
+            notes: entries,
+            size: source.size(),
+            signals: sort === undefined ? signals : changesOnly(signals),
+            now,
+            passes,
+          },
           limit,
         );
   return { found: sorted(found, sort, changedAt), parts };

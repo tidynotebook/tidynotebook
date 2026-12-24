@@ -7,6 +7,7 @@ export function searchNotice({
   device,
   server,
   more,
+  total,
 }: {
   /** What is wrong with a filter that does not count, or `null`. */
   readonly openFilter: string | null;
@@ -15,14 +16,18 @@ export function searchNotice({
   readonly server: boolean;
   /** True when the server can have more notes than it gave. */
   readonly more: boolean;
+  /** How many notes the list holds. */
+  readonly total: number;
 }): string {
   if (openFilter !== null) return openFilter;
   if (device === 'ready') return '';
+  // The server holds each note that this device lacks, and none matches.
+  if (server && total === 0 && device === 'partial') return '';
   const fault =
     device === 'failed'
       ? 'This device could not search its notes.'
       : 'Some notes are not on this device yet.';
-  if (!server)
+  if (!server || total === 0)
     return device === 'failed' ? fault : `${fault} They do not show here.`;
   const rest = more ? ' There can be more notes.' : '';
   return `${fault} The server shows one place for each of them.${rest}`;
