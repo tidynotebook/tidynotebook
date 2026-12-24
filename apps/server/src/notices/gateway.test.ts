@@ -285,6 +285,37 @@ await test('a lost workspace hears nothing, and a lost session stops', async () 
   await target.close();
 });
 
+await test('an unlocked account gets the notices of its set again', async () => {
+  const { gateway: target, listener, stores } = gateway();
+  await settle();
+  const socket = await openStream(target);
+  socket.receive(subscribe(1, [first, second]));
+  await settle();
+  const heardAfter = async (hint: GatewayHint) => {
+    const before = socket.sent.length;
+    listener.hint(hint);
+    await settle();
+    return socket.sent.slice(before);
+  };
+  const accountHint = { kind: 'account', accountId: account } as const;
+  const change = { kind: 'workspace', workspaceId: first } as const;
+
+  stores.readable = [];
+  assert.deepEqual(await heardAfter(accountHint), [{ kind: 'account' }]);
+  assert.deepEqual(await heardAfter(change), []);
+
+  stores.readable = [first, second];
+  assert.deepEqual(await heardAfter(accountHint), [
+    { kind: 'account' },
+    { kind: 'reconcile', generation: 1 },
+  ]);
+  assert.deepEqual(await heardAfter(change), [
+    { kind: 'changed', generation: 1, workspaceId: first },
+  ]);
+  assert.deepEqual(await heardAfter(accountHint), [{ kind: 'account' }]);
+  await target.close();
+});
+
 await test('an account hint rechecks every stream of the account', async () => {
   const { gateway: target, listener, stores } = gateway();
   await settle();
