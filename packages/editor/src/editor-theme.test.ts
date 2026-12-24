@@ -159,8 +159,8 @@ await test('the first line of a note starts at the top of the text', () => {
   // groups with the text it titles. The blank line of the source carries the
   // rest of that space.
   const heading = rule('.cm-np-heading');
-  assert.equal(heading.paddingTop, 'calc(var(--spacing) * 3)');
-  assert.equal(heading.paddingBottom, 'calc(var(--spacing) * 1)');
+  assert.equal(heading.paddingTop, 'calc(var(--spacing) * 4)');
+  assert.equal(heading.paddingBottom, '0');
 });
 
 await test('a code block is one card with a closed edge', () => {
@@ -382,7 +382,7 @@ await test('a link states itself with the accent and a quiet underline', () => {
   assert.equal(link.textUnderlineOffset, '3px');
 });
 
-await test('a table is a grid of outlined cells that scrolls on its own', () => {
+await test('a table is a grid of hairlines that scrolls on its own', () => {
   // One element wraps the lines of a table, so the table moves inside its
   // outline and the rest of the note stays where it is.
   const wrapper = rule('.cm-np-table');
@@ -412,8 +412,9 @@ await test('a table is a grid of outlined cells that scrolls on its own', () => 
   const head = rule('.cm-np-table-head');
   const cell = rule('.cm-np-table-cell');
   for (const box of [head, cell]) {
-    // The outline is the one divider of the palette.
-    assert.equal(box.border, '1px solid var(--notes-border-line)');
+    // The measured sizes count 1 px on all sides, and only the rule below
+    // the row shows.
+    assert.equal(box.border, '1px solid transparent');
     // Source widths are stable estimates. A wide glyph must wrap inside
     // its track instead of painting over the next cell.
     assert.equal(box.whiteSpace, 'pre-wrap');
@@ -422,8 +423,10 @@ await test('a table is a grid of outlined cells that scrolls on its own', () => 
     // Empty and populated grid cells share the readable editing floor.
     assert.equal(box.minWidth, 'var(--container-table-cell-min)');
   }
-  // The head differs by fill before it differs by a line.
-  assert.equal(head.backgroundColor, 'var(--notes-surface-hover)');
+  // The rule below the head is stronger than the hairline between two rows.
+  assert.equal(head.borderBlockEndColor, 'var(--notes-border-line)');
+  assert.equal(cell.borderBlockEndColor, 'var(--notes-border-subtle)');
+  assert.equal(head.backgroundColor, 'var(--notes-surface)');
   // The cell of the caret takes no focus ring, because typing shows none.
   assert.equal(noteSurfaceStyle()['.cm-np-table-active'], undefined);
   assert.equal(rule('.cm-content').outline, 'none');

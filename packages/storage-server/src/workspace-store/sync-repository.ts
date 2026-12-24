@@ -11,8 +11,6 @@ import { writeContributors } from './contributors.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type pg from 'pg';
 import {
   OperationalError,
   answeredRevisions,
@@ -275,10 +273,11 @@ export function syncRepository(
       }
       const expanded = await expandMovedReferences(
         db,
-        context.client,
+        client,
         workspaceId,
         input,
         context.documents,
+        context.prepared,
       );
       if (!expanded.ok) return expanded;
       const acceptedInput = expanded.value;
@@ -289,10 +288,8 @@ export function syncRepository(
         client,
         () =>
           writeChangeset(
-            client,
-            db,
+            context,
             writer,
-            workspaceId,
             acceptedInput,
             digest,
             fileIds,
@@ -397,10 +394,8 @@ function documentOf(
 }
 
 async function writeChangeset(
-  client: pg.PoolClient,
-  db: NodePgDatabase,
+  { client, db, workspaceId, prepared }: RepositoryContext,
   actor: Actor,
-  workspaceId: string,
   input: AcceptedInput,
   digest: string,
   fileIds: readonly string[],
@@ -767,11 +762,12 @@ async function writeChangeset(
   // The document of every note that this changeset changed commits with its
   // revisions, so an accepted text and the document it came from can never
   // disagree.
-  if (input.documents.length > 0) {
+  const documents = input.documents.filter(({ changed }) => changed);
+  if (documents.length > 0) {
     await db
       .insert(noteDocuments)
       .values(
-        input.documents.map((document) => ({
+        documents.map((document) => ({
           workspaceId,
           fileId: document.fileId,
           epoch: document.epoch,
@@ -790,7 +786,7 @@ async function writeChangeset(
       });
   }
 
-  await updateAcceptedIndexes(db, client, workspaceId, heads);
+  await updateAcceptedIndexes(db, client, workspaceId, heads, prepared);
 
   // A note save uses the same feed columns before and after the task migration.
   const acceptedHeads = [...heads.values()];

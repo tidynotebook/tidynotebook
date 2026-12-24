@@ -159,7 +159,7 @@
   --spacing-note-list-marker-offset: calc(
     (1lh - var(--spacing-note-list-marker)) / 2
   );
-  --leading-note-list: 1.4;
+  --leading-note-list: 1.55;
   /* Center the 16 px checklist mark on the letters beside it. */
   --alignment-note-task: calc(0.5cap - 2 * var(--spacing));
   --spacing-touch-header: calc(
