@@ -23,6 +23,7 @@ import {
   templatePalettePick,
   type TemplateNoteList,
 } from '../lib/templates.ts';
+import { makeTaskShortcut } from '../lib/make-task-key.ts';
 import { shortcutsKeys } from './frame-keys.ts';
 
 /** The key line that shows or hides the sidebar, as the table writes it. */
@@ -129,6 +130,13 @@ function noteActions(
         commands.current.go(`/w/${workspaceId}/notes/${note.fileId}/history`),
     },
     note.headingLinkAction,
+    ...offered(note.makeTask, {
+      id: 'make-task',
+      label: 'Make a task from this line',
+      keywords: 'to-do todo reminder selection selected lines check box',
+      icon: 'task-list',
+      keys: makeTaskShortcut.keys,
+    }),
     ...offered(note.moveToFolder, {
       id: 'move-note',
       label: 'Move this note to a folder',

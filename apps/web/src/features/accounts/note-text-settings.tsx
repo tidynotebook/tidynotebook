@@ -5,7 +5,7 @@
  * which takes the same custom properties. The account gets it in the
  * background.
  */
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   defaultDisplayPreferences,
   isDefaultDisplay,
@@ -25,10 +25,10 @@ import {
   Stepper,
   TypefaceTile,
 } from '@tidynotebook/ui';
+import { unsentDisplay } from '../../app/display-sync.ts';
 import { useSession } from '../../app/session.ts';
 import {
   currentDisplay,
-  displaySync,
   paintChange,
   paintedDisplay,
   watchDisplay,
@@ -62,21 +62,29 @@ const widths: readonly { readonly value: LineWidth; readonly name: string }[] =
   ];
 
 export function NoteTextSettings(): ReactNode {
-  const { account, adoptPreferences } = useSession();
+  const { account } = useSession();
+  const accountId = account?.accountId;
   const display =
     useSyncExternalStore(watchDisplay, paintedDisplay) ??
     currentDisplay(account?.preferences.display);
-  const [problem, setProblem] = useState<string | null>(null);
-  const sync = useMemo(
-    () => displaySync(adoptPreferences, setProblem),
-    [adoptPreferences],
+  const waits = useSyncExternalStore(
+    unsentDisplay.watch,
+    () => accountId !== undefined && unsentDisplay.failed(accountId),
   );
+  const [refused, setRefused] = useState(false);
+  const problem = refused
+    ? 'The text settings could not be stored on this device.'
+    : waits
+      ? 'The text settings are set on this device but not on your account yet. The app sends them again later.'
+      : null;
 
   const isDefault = isDefaultDisplay(display);
 
   function choose(change: DisplayChange): void {
-    if (paintChange(display, change)) sync(change);
-    else setProblem('The text settings could not be stored on this device.');
+    setRefused(
+      !paintChange(display, change) ||
+        (accountId !== undefined && !unsentDisplay.add(accountId, change)),
+    );
     track('settings.changed', { setting: 'other' });
   }
 

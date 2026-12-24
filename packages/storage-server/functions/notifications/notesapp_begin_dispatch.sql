@@ -34,7 +34,9 @@ BEGIN
     OR (channel.kind <> 'webpush' AND
       (SELECT (a.plan_limits ->> 'externalReminders')::boolean FROM public.accounts a
         WHERE a.id = delivery.recipient_id) IS FALSE)
-    OR NOT EXISTS (SELECT FROM public.memberships m WHERE m.workspace_id=item.workspace_id AND m.account_id=delivery.recipient_id)
+    OR NOT EXISTS (SELECT FROM public.memberships m JOIN public.accounts a ON a.id=m.account_id
+      WHERE m.workspace_id=item.workspace_id AND m.account_id=delivery.recipient_id
+        AND (m.role='owner' OR public.notesapp_effective_standing(a) <> 'locked'))
     OR EXISTS (SELECT FROM public.workspaces w WHERE w.id=item.workspace_id AND w.deleting_at IS NOT NULL)
   THEN
     UPDATE public.notification_deliveries
@@ -64,6 +66,8 @@ BEGIN
   local_today := (now() AT TIME ZONE pref.time_zone)::date;
   SELECT count(*) INTO badge FROM public.tasks t
     JOIN public.memberships m ON (m.workspace_id,m.account_id)=(t.workspace_id,t.assignee_id)
+    JOIN public.accounts a ON a.id=m.account_id
+      AND (m.role='owner' OR public.notesapp_effective_standing(a) <> 'locked')
     JOIN public.workspaces w ON w.id=t.workspace_id AND w.deleting_at IS NULL
     WHERE t.assignee_id=delivery.recipient_id AND t.state='open' AND t.trashed_at IS NULL AND t.due_date<=local_today;
   IF delivery.provider_accepted_at IS NULL THEN

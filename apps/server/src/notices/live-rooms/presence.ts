@@ -76,17 +76,25 @@ export async function watchPresence(
     connection.accountId,
   );
   if (state.ended.has(connection)) return;
-  const ids = new Set(
-    workspaceIds.filter(
-      (id: unknown): id is string =>
-        typeof id === 'string' && allowed?.includes(id) === true,
-    ),
+  const requestedIds = new Set(
+    workspaceIds.filter((id: unknown): id is string => typeof id === 'string'),
   );
-  watches.set(connection, { generation, workspaceIds: ids });
+  const ids = readableIds(requestedIds, allowed);
+  watches.set(connection, { generation, requestedIds, workspaceIds: ids });
   for (const id of ids) await sendPresence(state, id);
 }
 
-/** Removes the workspaces that a connection can no longer read. */
+function readableIds(
+  requestedIds: ReadonlySet<string>,
+  allowed: readonly string[] | null,
+): ReadonlySet<string> {
+  return new Set([...requestedIds].filter((id) => allowed?.includes(id)));
+}
+
+/**
+ * Removes the workspaces that a connection can no longer read, and restores
+ * the ones that it can read again.
+ */
 export async function recheckWatch(
   state: LiveState,
   connection: LiveConnection,
@@ -99,6 +107,8 @@ export async function recheckWatch(
     connection.accountId,
   );
   if (watches.get(connection) !== watch) return;
+  const before = watch.workspaceIds;
+  watch.workspaceIds = readableIds(watch.requestedIds, allowed);
   for (const id of watch.workspaceIds)
-    if (!allowed?.includes(id)) watch.workspaceIds.delete(id);
+    if (!before.has(id)) await sendPresence(state, id);
 }

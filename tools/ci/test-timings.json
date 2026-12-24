@@ -29,7 +29,7 @@
     "packages/storage-server/src/pool-observer.test.ts": 0.6,
     "packages/storage-server/src/workspace-store/index.test.ts": 3,
     "packages/sync/src/engine.test.ts": 0.8,
-    "packages/sync/src/local-search.test.ts": 2.1,
+    "packages/sync/src/note-index.test.ts": 2.1,
     "tools/ops/backup-publish.test.mjs": 3.5,
     "tools/checks/check-actor-brand.test.mjs": 0.6,
     "tools/checks/check-boundaries.test.mjs": 5.1,

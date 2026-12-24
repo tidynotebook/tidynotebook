@@ -1,4 +1,5 @@
 import type { Account } from '@tidynotebook/api-client';
+import { accountCacheName, accountRecord } from '../pwa/app-entries.ts';
 import { readStored } from './stored-value.ts';
 
 const cachedAccountKey = 'notesapp.cached-account';
@@ -29,7 +30,15 @@ export async function cachedAccount(): Promise<Account | null> {
   }
 }
 
+/** Tells the worker whose item a share is. */
+async function tellWorker(accountId: string): Promise<void> {
+  const cache = await window.caches.open(accountCacheName);
+  await cache.put(accountRecord, new Response(accountId));
+}
+
 export function rememberAccount(account: Account | null): void {
+  // With no answer here, the page asks whose item it is.
+  tellWorker(account?.accountId ?? '').catch(() => {});
   try {
     if (account === null) window.localStorage.removeItem(cachedAccountKey);
     else window.localStorage.setItem(cachedAccountKey, JSON.stringify(account));

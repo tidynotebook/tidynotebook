@@ -13,6 +13,7 @@ export function useNoteActionsForRole(
             deleteAndLeave: null,
             moveToFolder: null,
             duplicate: null,
+            makeTask: null,
             attachImage: null,
             publish: null,
             format: null,
