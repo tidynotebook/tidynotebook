@@ -147,6 +147,24 @@ export function shownHits(
   );
 }
 
+/**
+ * The server hits that add to an answer of the device.
+ *
+ * A device that read all its notes knows better than the server which of them
+ * match: it has the words that no save sent yet, and it reads quotes. The
+ * server then answers only for the notes that the device does not hold.
+ */
+export function serverHits(
+  server: readonly PaletteHit[],
+  device: {
+    readonly complete: boolean;
+    readonly holds: ReadonlySet<string>;
+  } | null,
+): readonly PaletteHit[] {
+  if (device === null || !device.complete) return server;
+  return server.filter((hit) => !device.holds.has(hit.fileId));
+}
+
 /** The content matches of one query, and whether the server answered. */
 export type ContentSearch = {
   readonly hits: readonly PaletteHit[];

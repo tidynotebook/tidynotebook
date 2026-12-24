@@ -13,6 +13,7 @@ import {
   rankNotes,
   rankTasks,
   searchContent,
+  serverHits,
   shownHits,
   type PaletteAction,
   type PaletteChoice,
@@ -153,6 +154,19 @@ await test('the later answer of the server moves no row of the device', () => {
     mergeHits(server, device).map((hit) => hit.fileId),
     ['x', 'y', 'z'],
   );
+});
+
+await test('the server adds only the notes that a complete device lacks', () => {
+  const server = [
+    { fileId: 'held', path: 'held.md', excerpt: [] },
+    { fileId: 'away', path: 'away.md', excerpt: [] },
+  ];
+  const holds = new Set(['held']);
+  const ids = (complete: boolean) =>
+    serverHits(server, { complete, holds }).map((hit) => hit.fileId);
+  assert.deepEqual(ids(true), ['away']);
+  assert.deepEqual(ids(false), ['held', 'away']);
+  assert.equal(serverHits(server, null), server);
 });
 
 await test('the words of a name match in any order and without accents', () => {

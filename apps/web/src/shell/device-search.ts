@@ -46,6 +46,10 @@ type Held = {
   changed: Set<string>;
   /** The index of the page search with no worker, of this account. */
   pageIndex: NoteIndex | null;
+  /** True while the page parses the notes of its index. */
+  pageReads: boolean;
+  /** The notes that the search read, so it can answer for them alone. */
+  readonly notes: Set<string>;
 };
 
 let held: Held | null = null;
@@ -60,7 +64,7 @@ let nextId = 0;
 type Queued = {
   readonly query: string;
   readonly signal: AbortSignal;
-  readonly resolve: (answer: DeviceAnswer) => void;
+  readonly resolve: (answer: FoundHits) => void;
   readonly reject: (error: unknown) => void;
 };
 
@@ -77,15 +81,23 @@ class Superseded extends Error {}
 const waiting = new Map<
   number,
   {
-    readonly resolve: (answer: DeviceAnswer) => void;
+    readonly resolve: (answer: FoundHits) => void;
     readonly reject: (error: Error) => void;
   }
 >();
 
 /** The hits of one query, and false in `complete` when a hit can lack. */
-export type DeviceAnswer = {
+type FoundHits = {
   readonly hits: readonly SearchHit[];
   readonly complete: boolean;
+};
+
+export type DeviceAnswer = FoundHits & {
+  /**
+   * The notes that the search holds. A complete answer decides alone whether
+   * one of them matches, also for words that no save sent.
+   */
+  readonly holds: ReadonlySet<string>;
 };
 
 const staleListeners = new Set<() => void>();
@@ -228,6 +240,8 @@ function follow(source: DeviceNotes): Held {
     all: true,
     changed: new Set(),
     pageIndex: null,
+    pageReads: false,
+    notes: new Set(),
   };
   let refresh: ReturnType<typeof setTimeout> | null = null;
   state.unsubscribe = source.subscribe((change) => {
@@ -290,12 +304,16 @@ function prepare(source: DeviceNotes, owner: Held | null): Promise<void> {
       if (all) {
         const upserts = await source.read();
         if (held !== state) return;
+        state.notes.clear();
+        for (const file of upserts) state.notes.add(file.fileId);
         post({ type: 'sync', reset: true, upserts, removes: [] });
         return;
       }
       const files = await source.read(changed);
       if (held !== state) return;
       const found = new Set(files.map((file) => file.fileId));
+      for (const fileId of changed) state.notes.delete(fileId);
+      for (const fileId of found) state.notes.add(fileId);
       if (
         !post({
           type: 'sync',
@@ -338,10 +356,11 @@ export async function searchDevice(
   await ready;
   signal.throwIfAborted();
   const state = held;
-  if (state === null) return { hits: [], complete: true };
+  if (state === null) return { hits: [], complete: true, holds: new Set() };
+  const holds = state.notes;
   if (!workerFailed)
     try {
-      return await new Promise<DeviceAnswer>((resolve, reject) => {
+      const found = await new Promise<FoundHits>((resolve, reject) => {
         const entry: Queued = { query, signal, resolve, reject };
         if (!inFlight) {
           send(entry);
@@ -359,6 +378,7 @@ export async function searchDevice(
           { once: true },
         );
       });
+      return { ...found, holds };
     } catch (failure) {
       if (failure instanceof Superseded) throw failure;
       signal.throwIfAborted();
@@ -371,9 +391,34 @@ export async function searchDevice(
     state.source.read(),
   ]);
   signal.throwIfAborted();
-  if (held !== state) return { hits: [], complete: true };
+  if (held !== state) return { hits: [], complete: true, holds };
   state.pageIndex ??= createNoteIndex();
   state.pageIndex.replace(files);
   state.pageIndex.use(signals);
-  return { hits: state.pageIndex.search(query), complete: true };
+  const hits = state.pageIndex.search(query);
+  const complete = state.pageIndex.complete();
+  if (!complete) readOnPage(state, state.pageIndex);
+  return { hits, complete, holds };
+}
+
+/** How long one step on the thread of the page can take, and its rest. */
+const pageStepMs = 8;
+const pageRestMs = 24;
+
+/** Parses the notes that wait, in short steps that keep the page quick. */
+function readOnPage(state: Held, index: NoteIndex): void {
+  if (state.pageReads) return;
+  state.pageReads = true;
+  const step = (): void => {
+    if (held !== state) return;
+    const end = performance.now() + pageStepMs;
+    while (index.readNext())
+      if (performance.now() >= end) {
+        setTimeout(step, pageRestMs);
+        return;
+      }
+    state.pageReads = false;
+    announceStale();
+  };
+  setTimeout(step, pageRestMs);
 }

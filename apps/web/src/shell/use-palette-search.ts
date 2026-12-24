@@ -12,10 +12,12 @@ import { readOpenedNotes } from '../lib/opened-notes.ts';
 import {
   noteSignals,
   searchContent,
+  serverHits,
   shownHits,
   type PaletteHit,
   type PaletteNote,
 } from '../lib/palette-items.ts';
+import type { DeviceAnswer } from './device-search.ts';
 
 /**
  * The search of the device reads the plain text of each note through the
@@ -79,17 +81,14 @@ export function useContentHits(
   const [answer, setAnswer] = useState<ContentSearchAnswer | null>(null);
   /**
    * The last device answer of a request: false in `complete` when it can
-   * lack a note, and the count of stale answers before it was asked.
+   * lack a note, and the count of stale answers before it was asked. A search
+   * that failed has no hits.
    */
   const [device, setDevice] = useState<{
     readonly request: typeof request;
     readonly staleBefore: number;
     readonly complete: boolean;
-  } | null>(null);
-  /** The device hits of a request that a search after a stale answer found. */
-  const [fresh, setFresh] = useState<{
-    readonly request: typeof request;
-    readonly hits: readonly PaletteHit[];
+    readonly found: DeviceAnswer | null;
   } | null>(null);
   /** The server hits of a request. */
   const [remote, setRemote] = useState<{
@@ -126,15 +125,23 @@ export function useContentHits(
         stop = null;
         const staleBefore = loaded.deviceSearchStaleCount();
         loaded.searchDevice(request.query.trim(), controller.signal).then(
-          (answer) => {
-            setFresh({ request, hits: answer.hits });
-            setDevice({ request, staleBefore, complete: answer.complete });
-          },
+          (found) =>
+            setDevice({
+              request,
+              staleBefore,
+              complete: found.complete,
+              found,
+            }),
           () => {
             // A search that failed brings no newer answer, so the palette
             // stops waiting for one and listens for the next change.
             if (!controller.signal.aborted)
-              setDevice({ request, staleBefore, complete: true });
+              setDevice({
+                request,
+                staleBefore,
+                complete: true,
+                found: device.found,
+              });
           },
         );
       };
@@ -160,9 +167,14 @@ export function useContentHits(
             const { searchDevice, deviceSearchStaleCount } =
               await loadDeviceSearch();
             const staleBefore = deviceSearchStaleCount();
-            const answer = await searchDevice(needle, controller.signal);
-            setDevice({ request, staleBefore, complete: answer.complete });
-            return answer.hits;
+            const found = await searchDevice(needle, controller.signal);
+            setDevice({
+              request,
+              staleBefore,
+              complete: found.complete,
+              found,
+            });
+            return found.hits;
           },
           navigator.onLine
             ? async () => {
@@ -192,16 +204,15 @@ export function useContentHits(
   }, [query, store, accountId, workspaceId, request]);
 
   const current = currentContentSearch(request, answer);
-  const hits = useMemo(
-    () =>
-      shownHits(
-        current?.hits ?? [],
-        fresh?.request === request ? fresh.hits : null,
-        remote?.request === request ? remote.hits : [],
-        known,
-      ),
-    [current, fresh, remote, request, known],
-  );
+  const hits = useMemo(() => {
+    const found = device?.request === request ? device.found : null;
+    return shownHits(
+      current?.hits ?? [],
+      found?.hits ?? null,
+      serverHits(remote?.request === request ? remote.hits : [], found),
+      known,
+    );
+  }, [current, device, remote, request, known]);
   return {
     hits,
     offline: current?.offline ?? false,

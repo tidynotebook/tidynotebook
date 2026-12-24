@@ -10,8 +10,10 @@ connection too, and you can find and replace words in the open note.
 2. Type a few words.
 3. Select a result, or press <kbd>Enter</kbd> to open the first one.
 
-Notes with your words in the name come first. Then come notes with your words
-in the text. To-dos show when your words are in the name or the description.
+Notes with all your words in the name come first. Then come the other notes: a
+word in a heading counts more than a word in the text. When two notes match
+alike, the one that you opened or changed last comes first. To-dos show when
+your words are in the name or the description.
 
 Search looks in the open workspace only. To look in another workspace, open
 that workspace first.
@@ -28,7 +30,11 @@ Search also runs actions. Type what you want to do, for example:
 ## Get better results
 
 - Type the start of a word. `plan` also finds `planning`.
+- Type the words in any order. `trip lisbon` also finds `Lisbon trip`.
+- Put quotes around words that must stand together, such as `"slow is smooth"`.
 - Do not worry about accents. `cafe` also finds `café`.
+- Do not worry about a small typing error. `kichen` also finds `kitchen`, when
+  almost no note has the word as you typed it.
 
 Search works without a connection. It then looks at the notes and to-dos that
 are on your device.
