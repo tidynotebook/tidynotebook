@@ -812,6 +812,9 @@
                   "headingsOmitted": {
                     "type": "integer",
                     "minimum": 1
+                  },
+                  "message": {
+                    "type": "string"
                   }
                 },
                 "required": ["workspaceId", "fileId", "path", "version"]
