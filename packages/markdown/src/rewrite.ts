@@ -23,6 +23,16 @@ type Replacement = {
   readonly text: string;
 };
 
+/** A relative link or image, as the parse of its note found it. */
+export type RelativeReference = {
+  /** The path that the reference resolves to. */
+  readonly path: string;
+  /** The fragment as the author wrote it, with its `#`, or an empty text. */
+  readonly fragment: string;
+  /** Where the source holds the destination, when the source shows it. */
+  readonly range: { readonly from: number; readonly to: number } | null;
+};
+
 function folder(path: string): readonly string[] {
   const parts = path.split('/');
   parts.pop();
@@ -77,12 +87,54 @@ export function portableRelativePath(
 }
 
 function rewrite(source: string, replacements: readonly Replacement[]): string {
-  let result = source;
+  const parts: string[] = [];
+  let end = 0;
   for (const item of [...replacements].sort(
-    (left, right) => right.from - left.from,
-  ))
-    result = `${result.slice(0, item.from)}${item.text}${result.slice(item.to)}`;
-  return result;
+    (left, right) => left.from - right.from,
+  )) {
+    parts.push(source.slice(end, item.from), item.text);
+    end = item.to;
+  }
+  return `${parts.join('')}${source.slice(end)}`;
+}
+
+/** Finds every relative link and image of a note at `sourcePath`. */
+export function relativeReferences(
+  source: string,
+  sourcePath: string,
+): readonly RelativeReference[] {
+  const references: RelativeReference[] = [];
+  const shift = source.startsWith('\ufeff') ? 1 : 0;
+  visit(parseMarkdown(source, { trackDestinations: true }), (node) => {
+    if (
+      node.type !== 'link' &&
+      node.type !== 'image' &&
+      node.type !== 'definition'
+    )
+      return;
+    const target = classifyUrl(node.url, sourcePath);
+    if (target.kind !== 'relative') return;
+    const hash = node.url.indexOf('#');
+    references.push({
+      path: target.path,
+      fragment: hash === -1 ? '' : node.url.slice(hash),
+      range: linkDestinationRange(node, shift) ?? null,
+    });
+  });
+  return references;
+}
+
+function replaceReferences(
+  source: string,
+  references: readonly RelativeReference[],
+  destination: (path: string, fragment: string) => string | null,
+): ReferenceRewrite {
+  const replacements: Replacement[] = [];
+  for (const { path, fragment, range } of references) {
+    const text = destination(path, fragment);
+    if (text !== null && range !== null) replacements.push({ ...range, text });
+  }
+  return { text: rewrite(source, replacements), count: replacements.length };
 }
 
 /**
@@ -99,26 +151,11 @@ export function mapRelativeReferences(
   sourcePath: string,
   destination: (path: string, fragment: string) => string | null,
 ): ReferenceRewrite {
-  const replacements: Replacement[] = [];
-  const shift = source.startsWith('\ufeff') ? 1 : 0;
-  visit(parseMarkdown(source, { trackDestinations: true }), (node) => {
-    if (
-      node.type !== 'link' &&
-      node.type !== 'image' &&
-      node.type !== 'definition'
-    )
-      return;
-    const target = classifyUrl(node.url, sourcePath);
-    if (target.kind !== 'relative') return;
-    const hash = node.url.indexOf('#');
-    const fragment = hash === -1 ? '' : node.url.slice(hash);
-    const text = destination(target.path, fragment);
-    if (text === null) return;
-    const range = linkDestinationRange(node, shift);
-    if (!range) return;
-    replacements.push({ ...range, text });
-  });
-  return { text: rewrite(source, replacements), count: replacements.length };
+  return replaceReferences(
+    source,
+    relativeReferences(source, sourcePath),
+    destination,
+  );
 }
 
 /** Rewrites links when their source or target path moves. */
@@ -127,8 +164,23 @@ export function rewriteRelativeReferences(
   sourcePath: string,
   movedPaths: ReadonlyMap<string, string>,
 ): ReferenceRewrite {
+  return moveReferences(
+    source,
+    sourcePath,
+    relativeReferences(source, sourcePath),
+    movedPaths,
+  );
+}
+
+/** {@link rewriteRelativeReferences}, with the references of an earlier parse. */
+export function moveReferences(
+  source: string,
+  sourcePath: string,
+  references: readonly RelativeReference[],
+  movedPaths: ReadonlyMap<string, string>,
+): ReferenceRewrite {
   const nextSourcePath = movedPaths.get(sourcePath) ?? sourcePath;
-  return mapRelativeReferences(source, sourcePath, (path, fragment) => {
+  return replaceReferences(source, references, (path, fragment) => {
     const nextTargetPath = movedPaths.get(path) ?? path;
     if (nextSourcePath === sourcePath && nextTargetPath === path) return null;
     return `${portableRelativePath(nextSourcePath, nextTargetPath)}${fragment}`;

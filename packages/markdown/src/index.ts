@@ -47,12 +47,15 @@ export type {
   LegacyReferenceMap,
   PortableMigration,
   ReferenceRewrite,
+  RelativeReference,
 } from './rewrite.ts';
 export {
   mapRelativeReferences,
   migrateLegacyReferences,
+  moveReferences,
   prepareLegacyReferenceMigration,
   portableRelativePath,
+  relativeReferences,
   rewriteRelativeReferences,
 } from './rewrite.ts';
 export type { DisplayMathFence, InlineMathDelimiter } from './math-syntax.ts';

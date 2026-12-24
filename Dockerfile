@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # The Node release of .node-version, pinned by tag and SHA-256 digest
-FROM node:26.15.1-bookworm-slim@sha256:7aca44a7e957ff8170d0ea1fcfdc4c5828cd31927abd829007d4e5b668ad207e AS builder
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS builder
 RUN npm install -g --ignore-scripts pnpm@12.29.0
 WORKDIR /app
 

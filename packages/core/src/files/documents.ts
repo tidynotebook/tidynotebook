@@ -56,6 +56,15 @@ export function sameBytes(one: Uint8Array, other: Uint8Array): boolean {
   return one.every((value, index) => value === other[index]);
 }
 
+/** Whether the stored document of a note is this same value. */
+function holds(
+  stored: ReadonlyMap<string, StoredDocument>,
+  fileId: string,
+  bytes: Uint8Array,
+): boolean {
+  return stored.get(fileId)?.bytes === bytes;
+}
+
 /**
  * Keeps one state in each task box that two editors wrote into.
  *
@@ -228,6 +237,7 @@ export async function acceptDocumentWork(
     documents.push({
       fileId,
       bytes: document.bytes,
+      changed: !holds(stored, fileId, document.bytes),
       epoch: document.epoch,
       state,
       merged: merged.has(fileId),
