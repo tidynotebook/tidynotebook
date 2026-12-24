@@ -7,15 +7,15 @@
  */
 import type { EditorState } from '@codemirror/state';
 import {
+  outsideTable,
+  tableContextAt,
+  type TableContext,
+} from './table-context.ts';
+import {
   listMoveContextOf,
   outsideListItem,
   type ListMoveContext,
 } from './list-move.ts';
-import {
-  outsideTable,
-  tableContextAt,
-  type TableContext,
-} from './table-grid.ts';
 
 /** Where the caret stands: its table, and where its list item can go. */
 export type FormatContext = TableContext & ListMoveContext;

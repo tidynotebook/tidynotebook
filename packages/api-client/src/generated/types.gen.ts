@@ -137,6 +137,15 @@ export type Account = {
      */
     readonly accountPortal: boolean;
     hostedPlan?: HostedPlanLabel;
+    /**
+     * Present only when support locked the account of a hosted service, so billing cannot unlock it.
+     */
+    readonly supportLock?: {
+        /**
+         * The help page of the installation, or null when none is set.
+         */
+        url: string | null;
+    };
 };
 
 /**

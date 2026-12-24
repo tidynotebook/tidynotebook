@@ -30,10 +30,6 @@ import {
 } from '@codemirror/state';
 import { moveLineDown, moveLineUp } from '@codemirror/commands';
 import { EditorView, type Command, type KeyBinding } from '@codemirror/view';
-import {
-  closingDisplayMathFence,
-  openingDisplayMathFence,
-} from '@tidynotebook/markdown';
 import { editingTransaction } from './commands.ts';
 import {
   addColumnEdit,
@@ -53,15 +49,20 @@ import {
   previousCellEdit,
   removeColumnEdit,
   removeRowEdit,
-  tableAt,
   tableEditSpec,
   tablesIn,
-  writeTable,
   type TableEdit,
 } from './table-grid.ts';
 import type { FormatContext } from './format-context.ts';
+import { insideFencedBlock } from './fenced-block.ts';
+import {
+  leaveTableBelowSpec,
+  leaveTableSpec,
+  tableSpec,
+} from './table-insert.ts';
 import { closeFenceSpec } from './fence-close.ts';
 import { parseListLine, type ListLine } from './list-line.ts';
+import { writeMarkerSpec } from './typed-markers.ts';
 import {
   inMovableListItem,
   moveListItemDownSpec,
@@ -86,82 +87,6 @@ export type ListKind = 'bullet' | 'ordered' | 'task';
 
 /** Matches the block quote marker of one line. */
 const quoteLinePattern = /^([ \t]*)((?:>[ \t]?)+)/;
-
-/** Matches a code fence opener or closer with its indentation. */
-const fenceLinePattern = /^ {0,3}(`{3,}|~{3,})(.*)$/;
-
-/** A fenced block that is open at the start of a line. */
-type OpenFence =
-  | { readonly kind: 'code'; readonly marker: string }
-  | { readonly kind: 'math'; readonly length: number };
-
-/** The fenced block that one line opens, or null. */
-function fenceOpenedBy(text: string): OpenFence | null {
-  const match = fenceLinePattern.exec(text);
-  if (match !== null) {
-    const marker = match[1] ?? '';
-    // A backtick fence takes no backtick in its info string, so `` ```a` ``
-    // is text and opens nothing.
-    if (!(marker.startsWith('`') && (match[2] ?? '').includes('`')))
-      return { kind: 'code', marker };
-  }
-  const math = openingDisplayMathFence(text);
-  if (math !== null)
-    return { kind: 'math', length: math.markTo - math.markFrom };
-  return null;
-}
-
-/** Whether one line closes the fenced block that is open above it. */
-function closesFence(open: OpenFence, text: string): boolean {
-  if (open.kind === 'math')
-    return closingDisplayMathFence(text, open.length) >= 0;
-  const match = fenceLinePattern.exec(text);
-  if (match === null) return false;
-  const marker = match[1] ?? '';
-  return (
-    marker[0] === open.marker[0] &&
-    marker.length >= open.marker.length &&
-    (match[2] ?? '').trim() === ''
-  );
-}
-
-/**
- * The fenced code block or the display math block that is open at the start
- * of the given line, or null.
- *
- * The scan starts at the first line, because a fence is only defined by the
- * lines above it. Twenty thousand lines cost one pass of small string tests,
- * which is well inside one key press. A code fence inside display math is
- * formula text and a `$$` line inside code is code, so one walk reads both.
- */
-function openFenceAt(state: EditorState, lineNumber: number): OpenFence | null {
-  let open: OpenFence | null = null;
-  for (let number = 1; number < lineNumber; number += 1) {
-    const text = state.doc.line(number).text;
-    if (open === null) open = fenceOpenedBy(text);
-    else if (closesFence(open, text)) open = null;
-  }
-  return open;
-}
-
-/** Reports whether the given line sits inside an open fenced code block. */
-export function insideCodeFence(
-  state: EditorState,
-  lineNumber: number,
-): boolean {
-  return openFenceAt(state, lineNumber)?.kind === 'code';
-}
-
-/**
- * Reports whether the given line sits inside a fenced code block or a
- * display math block, where a list marker or a quote mark is content.
- */
-export function insideFencedBlock(
-  state: EditorState,
-  lineNumber: number,
-): boolean {
-  return openFenceAt(state, lineNumber) !== null;
-}
 
 /** Reports whether the cursor sits on a list item line. */
 export function inListItem(state: EditorState): boolean {
@@ -707,10 +632,7 @@ function emptyItemSpec(
   const holder = holdingItem(state, lineNumber, quote, parsed.indent);
   if (holder !== null) {
     const insert = `${quote}${holder.indent}${nextItemMarker(holder)}`;
-    return {
-      changes: { from: line.from, to: line.to, insert },
-      selection: { anchor: line.from + insert.length },
-    };
+    return writeMarkerSpec(line.from, line.to, insert);
   }
   return leaveBlockSpec(state, lineNumber, quote);
 }
@@ -751,20 +673,14 @@ export function continueBlockSpec(state: EditorState): TransactionSpec | null {
     if (body.slice(parsed.prefixLength).trim() === '')
       return emptyItemSpec(state, line.number, quote, parsed);
     const insert = `\n${quote}${parsed.indent}${nextItemMarker(parsed)}`;
-    return {
-      changes: { from: range.head, insert },
-      selection: { anchor: range.head + insert.length },
-    };
+    return writeMarkerSpec(range.head, range.head, insert);
   }
 
   if (quote !== '') {
     if (body.trim() === '')
       return leaveBlockSpec(state, line.number, outerQuote(quote));
     const insert = `\n${quote}`;
-    return {
-      changes: { from: range.head, insert },
-      selection: { anchor: range.head + insert.length },
-    };
+    return writeMarkerSpec(range.head, range.head, insert);
   }
   return null;
 }
@@ -809,98 +725,6 @@ export function lineBreakSpec(state: EditorState): TransactionSpec | null {
       range: EditorSelection.cursor(range.from + insert.length),
     };
   });
-}
-
-/** The header cells of a new table, until the person names them. */
-export const tableHeaderPlaceholders = ['Column 1', 'Column 2'] as const;
-
-/** The text of one table cell: one line, with its pipes escaped. */
-function tableCellText(text: string): string {
-  return text.replaceAll(/\s+/g, ' ').trim().replaceAll('|', '\\|');
-}
-
-/**
- * Inserts the smallest useful GFM table: a header row, the delimiter row and
- * one empty body row of two columns.
- *
- * `writeTable` of `table-grid.ts` writes it, the writer every table command
- * uses, so a new table and an edited one have one shape. The table stands on
- * lines of its own with a blank line on each side, because a line of text
- * next to a table row joins the table. A table at the end of the note gets a
- * blank line and an empty line after it, so the caret has a line to leave the
- * grid for. Selected text becomes the first header cell. The first
- * placeholder header cell is then selected, so the next key names the column.
- *
- * The command acts on the main selection. Inside a fenced code block and
- * inside a table it declines, because the table would be code or a broken
- * row there.
- */
-export function tableSpec(state: EditorState): TransactionSpec | null {
-  const range = state.selection.main;
-  const startLine = state.doc.lineAt(range.from);
-  const endLine = state.doc.lineAt(range.to);
-  if (insideFencedBlock(state, startLine.number)) return null;
-  if (tableAt(state, range.from) !== null || tableAt(state, range.to) !== null)
-    return null;
-  const selected = tableCellText(state.doc.sliceString(range.from, range.to));
-  const written = writeTable({
-    lead: '',
-    alignments: [null, null],
-    header:
-      selected === ''
-        ? tableHeaderPlaceholders
-        : [selected, tableHeaderPlaceholders[1]],
-    body: [['', '']],
-  });
-
-  const textBefore = state.doc.sliceString(startLine.from, range.from);
-  const textAfter = state.doc.sliceString(range.to, endLine.to);
-  // The white space between the table and the text beside it goes, so no
-  // line keeps a trailing space and no row starts with an indent.
-  const from = startLine.from + textBefore.trimEnd().length;
-  const to = endLine.to - textAfter.trimStart().length;
-  const lineAbove =
-    startLine.number > 1 ? state.doc.line(startLine.number - 1).text : '';
-  const lastLine = endLine.number === state.doc.lines;
-  const lineBelow = lastLine ? '' : state.doc.line(endLine.number + 1).text;
-  const before =
-    textBefore.trim() !== '' ? '\n\n' : lineAbove.trim() !== '' ? '\n' : '';
-  const after =
-    textAfter.trim() !== '' || lastLine
-      ? '\n\n'
-      : lineBelow.trim() !== ''
-        ? '\n'
-        : '';
-
-  const cell = written.cell({ row: 0, column: selected === '' ? 0 : 1 });
-  const start = from + before.length;
-  return {
-    changes: { from, to, insert: `${before}${written.text}${after}` },
-    selection: EditorSelection.range(start + cell.from, start + cell.to),
-  };
-}
-
-/**
- * Opens a line under a table that ends the note, for Arrow Down.
- *
- * The caret stays in the cells of a table, so a table at the end of the note
- * left no line to move to. A blank line ends the table in GFM, so the new
- * line comes after one. Anywhere else the command declines and the arrow
- * moves the caret as it always does.
- */
-export function leaveTableBelowSpec(
-  state: EditorState,
-): TransactionSpec | null {
-  const range = state.selection.main;
-  if (!range.empty) return null;
-  const table = tableAt(state, range.head);
-  if (table === null || table.to !== state.doc.length) return null;
-  if (state.doc.lineAt(range.head).number !== state.doc.lineAt(table.to).number)
-    return null;
-  return {
-    changes: { from: table.to, insert: '\n\n' },
-    selection: EditorSelection.cursor(table.to + 2),
-  };
 }
 
 /** Turns a spec producing function into a CodeMirror command. */
@@ -1069,6 +893,9 @@ export const tableCellAbove = tableCommand(cellAboveEdit);
 
 /** Opens a line under a table that ends the note. */
 export const leaveTableBelow = dispatching(leaveTableBelowSpec);
+
+/** Leaves the table from its empty last row. */
+export const leaveTable = dispatching(leaveTableSpec);
 
 /** Runs the first command that applies. */
 function either(first: Command, second: Command): Command {
@@ -1532,7 +1359,10 @@ export const formattingKeymap: readonly KeyBinding[] = [
     run: either(nextTableCell, indentListItem),
     shift: either(previousTableCell, outdentListItem),
   },
-  { key: 'Enter', run: either(tableCellBelow, enterBlock) },
+  {
+    key: 'Enter',
+    run: either(leaveTable, either(tableCellBelow, enterBlock)),
+  },
   { key: 'Shift-Enter', run: either(tableCellAbove, insertLineBreak) },
   { key: 'ArrowDown', run: leaveTableBelow },
 ];
@@ -1598,6 +1428,7 @@ export const shortcuts: readonly EditorShortcut[] = [
     keys: 'Enter',
     description: 'Move to the cell below in a table, or add a row',
   },
+  { keys: 'Enter', description: 'Leave a table from its empty last row' },
   { keys: 'Cmd or Ctrl + Enter', description: 'Toggle the task box' },
   { keys: 'Alt + Enter', description: 'Open the link at the cursor' },
 ];
