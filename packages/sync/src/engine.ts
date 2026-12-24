@@ -31,6 +31,7 @@
  * domain outcomes.
  */
 import { base64, bytesOfBase64 } from './bytes.ts';
+import { documentWorkOf } from './document-work.ts';
 import {
   commitChangeset,
   getAccount,
@@ -879,20 +880,6 @@ function createOperations(
                 taskRecord: change,
                 cursor: at,
               };
-            const document =
-              change.kind === 'document'
-                ? {
-                    kind: 'document' as const,
-                    bytes: bytesOfBase64(change.document),
-                    epoch: change.epoch,
-                  }
-                : change.update === null || change.epoch === null
-                  ? null
-                  : {
-                      kind: 'update' as const,
-                      bytes: bytesOfBase64(change.update),
-                      epoch: change.epoch,
-                    };
             return {
               file: {
                 fileId: change.fileId,
@@ -904,7 +891,7 @@ function createOperations(
                     : ('note' as const),
                 deleted: change.deleted,
                 digest: change.digest,
-                document,
+                document: documentWorkOf(change),
                 text: null,
               },
               purgedFileId: null,

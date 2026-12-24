@@ -181,10 +181,14 @@ function snapshotOnDemand(ctx: LocalStoreContext): SnapshotSlice {
 }
 
 function deletedWordsOnDemand(ctx: LocalStoreContext): DeletedWords {
+  const load = async () =>
+    (await import('./deleted-words.ts')).createDeletedWords(ctx);
   return {
     async setDeletedHere(...args) {
-      const { createDeletedWords } = await import('./deleted-words.ts');
-      return createDeletedWords(ctx).setDeletedHere(...args);
+      return (await load()).setDeletedHere(...args);
+    },
+    async unlistedNotes(...args) {
+      return (await load()).unlistedNotes(...args);
     },
   };
 }
