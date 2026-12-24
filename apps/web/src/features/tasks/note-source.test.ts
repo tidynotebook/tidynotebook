@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTask, type Task, type TaskDue } from '@tidynotebook/core';
-import { noteTaskRows, sourceNote } from './note-source.ts';
+import { sourceNote } from './note-source.ts';
+import { noteTaskRows } from './note-task-rows.ts';
 
 function task(
   id: string,

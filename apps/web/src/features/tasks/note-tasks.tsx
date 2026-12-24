@@ -13,8 +13,8 @@ import { useFiles } from '../../shell/files-context.ts';
 import { useNow } from '../../shell/now.ts';
 import { useDailyNotes } from '../daily-notes/daily-notes-context.ts';
 import { dayLabel } from './date-labels.ts';
-import { noteTaskRows } from './note-source.ts';
 import { NoteTaskList } from './note-task-list.tsx';
+import { noteTaskRows } from './note-task-rows.ts';
 import { useMakeNoteTasks } from './use-make-note-tasks.ts';
 import { useTasks } from './use-tasks.ts';
 
