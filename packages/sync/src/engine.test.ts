@@ -24,7 +24,6 @@ import { createLeaseKeeper } from './lease-keeper.ts';
 import { acquireWorkerLease, releaseWorkerLease } from './lease.ts';
 import {
   backoffDelay,
-  downloadLimitCode,
   pushQueue,
   SyncFailedError,
   type CommitResult,
@@ -34,6 +33,7 @@ import {
   type SyncContext,
   type SyncNotice,
 } from './queue.ts';
+import { downloadLimitCode } from './failure-codes.ts';
 import {
   applyBatches,
   nextReadSize,
