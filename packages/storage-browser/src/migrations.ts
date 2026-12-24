@@ -366,6 +366,7 @@ export function validateDocument(value: unknown): DocumentRow {
     // A row from before this field knows no acknowledged work.
     acknowledgedVector: addedBytes(row, 'acknowledgedVector', 'document'),
     unversioned: row['unversioned'] === true,
+    discarded: row['discarded'] === true,
   };
 }
 

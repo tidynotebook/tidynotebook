@@ -203,6 +203,11 @@ export type DocumentRow = {
    * not say that the document differs from the head. A version clears it.
    */
   readonly unversioned?: boolean | undefined;
+  /**
+   * Whether all of that work is what a Discard left. The person gave up its
+   * save, so only an open of the note sends it. A new key ends this.
+   */
+  readonly discarded?: boolean | undefined;
 };
 
 /**

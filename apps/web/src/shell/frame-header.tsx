@@ -149,6 +149,7 @@ export function FrameHeader({
         openSettings={frame.openSettings}
         openShortcuts={frame.shortcuts.request}
         signOut={frame.signOut.start}
+        isSigningOut={frame.signOut.busy}
       />
     </Inline>
   );

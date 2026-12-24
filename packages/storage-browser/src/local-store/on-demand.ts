@@ -56,6 +56,9 @@ function versionsOnDemand(ctx: LocalStoreContext): VersionsSlice {
     async readRevisionText(...args) {
       return (await load()).readRevisionText(...args);
     },
+    async waitingWords(...args) {
+      return (await load()).waitingWords(...args);
+    },
     async readNoteDocument(...args) {
       return (await load()).readNoteDocument(...args);
     },

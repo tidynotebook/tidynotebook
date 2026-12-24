@@ -410,6 +410,17 @@ export type LocalCachedNote = {
   readonly unversioned: boolean;
 };
 
+/** A live note whose document holds words that no version holds. */
+export type WaitingWords = {
+  readonly fileId: string;
+  /**
+   * Whether the next start of the app sends them. Words that a Discard left
+   * wait for an open of the note, and so does a note that another device moved
+   * to Trash.
+   */
+  readonly sendsAtStart: boolean;
+};
+
 /**
  * Immutable content, addressed by its digest inside one partition.
  *
@@ -1248,6 +1259,16 @@ export type LocalStore = {
   ): Promise<LocalCachedNote | null>;
 
   /**
+   * The notes with words that no version holds, as after a crash, or the note
+   * `fileId` alone.
+   */
+  waitingWords(
+    accountId: string,
+    workspaceId: string,
+    fileId?: string,
+  ): Promise<readonly WaitingWords[]>;
+
+  /**
    * The live document of one note, as this device holds it.
    *
    * The open editor binds to this document, so the text a person edits and
@@ -1319,7 +1340,8 @@ export type LocalStore = {
    * note writes its start work here, and an editor whose append failed writes
    * its whole document here before a checkpoint. Work of another generation
    * than the stored document is refused as `stale`, as `appendNoteWork` refuses
-   * it.
+   * it. `isOwn` states that the person typed the work, so it waits as an
+   * append does until a version holds it.
    */
   mergeNoteWork(
     accountId: string,
@@ -1327,6 +1349,7 @@ export type LocalStore = {
     fileId: string,
     epoch: number,
     update: Uint8Array,
+    isOwn?: boolean,
   ): Promise<NoteDocument>;
 
   /**
