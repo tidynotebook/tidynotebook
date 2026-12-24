@@ -275,7 +275,7 @@ function PaletteDialog({
   };
   const run = (row: Row | undefined): void => {
     if (row === undefined) return;
-    if (row.kind === 'task') {
+    if (row.kind === 'task' || row.kind === 'page') {
       closeThen(() => void navigate(row.to));
       return;
     }
