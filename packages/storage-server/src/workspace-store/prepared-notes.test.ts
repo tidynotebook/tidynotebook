@@ -131,7 +131,8 @@ async function stateOf({ workspaceId }: Place): Promise<unknown> {
             array(select l.source_path || ' ' || l.target_path from note_links l
                    where l.workspace_id = f.workspace_id and l.source_file_id = f.id
                    order by 1) as links,
-            array(select t.key || ' ' || t.name from note_tags t
+            array(select tag.key || ' ' || tag.name
+                    from note_tags t, unnest(t.keys, t.names) as tag(key, name)
                    where t.workspace_id = f.workspace_id and t.file_id = f.id
                      and t.revision_id = f.head_revision_id
                    order by 1) as tags

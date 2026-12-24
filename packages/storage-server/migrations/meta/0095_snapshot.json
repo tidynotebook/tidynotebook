@@ -1,5 +1,5 @@
 {
-  "id": "0c9b1a32-ada9-4dee-a26d-cc0e4a2ccfe9",
+  "id": "90734b02-27be-41a4-89f8-1a89b1285289",
   "prevId": "95e970b3-8fea-4c8f-90d1-c34db473a483",
   "version": "7",
   "dialect": "postgresql",
@@ -7641,42 +7641,20 @@
           "primaryKey": false,
           "notNull": true
         },
-        "key": {
-          "name": "key",
-          "type": "text",
+        "keys": {
+          "name": "keys",
+          "type": "text[]",
           "primaryKey": false,
           "notNull": true
         },
-        "name": {
-          "name": "name",
-          "type": "text",
+        "names": {
+          "name": "names",
+          "type": "text[]",
           "primaryKey": false,
           "notNull": true
         }
       },
-      "indexes": {
-        "note_tags_key_idx": {
-          "name": "note_tags_key_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "note_tags_workspace_id_workspaces_id_fk": {
           "name": "note_tags_workspace_id_workspaces_id_fk",
@@ -7698,9 +7676,9 @@
         }
       },
       "compositePrimaryKeys": {
-        "note_tags_workspace_id_file_id_key_pk": {
-          "name": "note_tags_workspace_id_file_id_key_pk",
-          "columns": ["workspace_id", "file_id", "key"]
+        "note_tags_workspace_id_file_id_pk": {
+          "name": "note_tags_workspace_id_file_id_pk",
+          "columns": ["workspace_id", "file_id"]
         }
       },
       "uniqueConstraints": {},

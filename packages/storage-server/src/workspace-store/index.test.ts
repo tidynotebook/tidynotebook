@@ -238,6 +238,42 @@ void test('the tags follow each save and the trash', async () => {
   assert.deepEqual(await notesOf(''), []);
 });
 
+void test('a tag has the spelling of the page Tags on each level', async () => {
+  // The same notes and names as in `packages/sync/src/tag-list.test.ts`.
+  const { actor, workspaceId } = await owner();
+  const notes = [
+    '#Area/Topic #Area/Topic #Area/Other',
+    '#area/topic',
+    '#area/new',
+    '#Zeta/Low',
+    '#zeta/low',
+    '#Émile',
+    '#émile',
+  ];
+  for (const [index, text] of notes.entries())
+    await writeNote(store, actor, workspaceId, `${String(index)}.md`, text);
+  const tags = await store.transact(actor, workspaceId, (tx) => tx.tags(20));
+  assert.deepEqual(
+    tags.map(({ name, notes }) => `${name} ${String(notes)}`),
+    [
+      'area 3',
+      'area/new 1',
+      'area/Other 1',
+      'area/Topic 2',
+      'Zeta 2',
+      'Zeta/Low 2',
+      'Émile 2',
+    ],
+  );
+  const later = await store.transact(actor, workspaceId, (tx) =>
+    tx.tags(1, 'area/other'),
+  );
+  assert.deepEqual(
+    later.map(({ name }) => name),
+    ['area/Topic'],
+  );
+});
+
 void test('the tags of a save that an older server made do not count', async () => {
   const { actor, workspaceId } = await owner();
   const note = await writeNote(store, actor, workspaceId, 'a.md', '#old');

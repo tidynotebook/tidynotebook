@@ -20,7 +20,7 @@ BEGIN
          AND NOT EXISTS (
            SELECT 1 FROM public.note_tags t
             WHERE t.workspace_id = p_workspace_id AND t.file_id > p_after
-              AND t.file_id = f.id AND t.key = '' AND t.revision_id = f.head_revision_id
+              AND t.file_id = f.id AND t.revision_id = f.head_revision_id
          )
        ORDER BY f.id
        LIMIT least(greatest(p_limit, 1), 100)

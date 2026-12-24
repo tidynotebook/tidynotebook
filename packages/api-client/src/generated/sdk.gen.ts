@@ -2461,7 +2461,7 @@ export const listTags = <ThrowOnError extends boolean = false>(options: Options<
 /**
  * List the live notes that have one tag.
  *
- * Lists the accepted live notes that have a tag or a tag below it, in the order of their paths. The tag area finds the notes with area/topic too. The case of a letter makes no difference. A tag that no note has gives an empty list. The index keeps at most 1,000 tags of one note. To read more than one page, pass nextCursor as cursor.
+ * Lists the accepted live notes that have a tag or a tag below it, in the order of their paths. The tag area finds the notes with area/topic too. The case of a letter makes no difference. A tag that no note has gives an empty list. The index keeps at most 200 tags of one note. To read more than one page, pass nextCursor as cursor.
  */
 export const listTaggedNotes = <ThrowOnError extends boolean = false>(options: Options<ListTaggedNotesData, ThrowOnError>): RequestResult<ListTaggedNotesResponses, ListTaggedNotesErrors, ThrowOnError> => (options.client ?? client).get<ListTaggedNotesResponses, ListTaggedNotesErrors, ThrowOnError>({
     security: [{

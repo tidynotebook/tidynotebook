@@ -20,7 +20,7 @@ import {
 import { portableLinkSources } from '../key-lookup-queries.ts';
 import { parseSearchableNote, rewriteMovedReferences } from '../note-parser.ts';
 import { noteTitle, searchTextRule } from '../search-text.ts';
-import { tagRows } from '../note-tags.ts';
+import { tagRow } from '../note-tags.ts';
 import { noteTags } from '../note-tags-schema.ts';
 import { files, noteDocuments, noteLinks, searchIndex } from '../schema.ts';
 import {
@@ -65,14 +65,14 @@ async function storedRewrite(
 }
 
 /**
- * The most links or tags of one insert. They go as arrays, because one
+ * The most links of one insert. They go as arrays, because one
  * statement takes at most 65,535 parameters. The parts keep each statement
  * below the statement timeout.
  */
 const rowsPerInsert = 10_000;
 
-/** The most text of one insert of search rows, for the same reason. */
-const searchTextPerInsert = 512 * 1024;
+/** The most text of one insert of search or tag rows, for the same reason. */
+const textPerInsert = 512 * 1024;
 
 /** Replaces search, link and tag rows for every accepted head in one write. */
 export async function updateAcceptedIndexes(
@@ -100,17 +100,20 @@ export async function updateAcceptedIndexes(
         inArray(noteLinks.sourceFileId, fileIds),
       ),
     );
-  await db
-    .delete(noteTags)
-    .where(
-      and(
-        eq(noteTags.workspaceId, workspaceId),
-        inArray(noteTags.fileId, fileIds),
-      ),
-    );
   const searchable = [...acceptedHeads.values()].filter(
     (tip) => !tip.deleted && tip.content.kind === 'markdown',
   );
+  const live = new Set(searchable.map(({ fileId }) => fileId));
+  const untagged = fileIds.filter((fileId) => !live.has(fileId));
+  if (untagged.length > 0)
+    await db
+      .delete(noteTags)
+      .where(
+        and(
+          eq(noteTags.workspaceId, workspaceId),
+          inArray(noteTags.fileId, untagged),
+        ),
+      );
   if (searchable.length === 0) return;
   // One parse of each note gives its links, tags and readable text. The parse
   // runs under the limits of the one grammar, so a note that the renderer
@@ -140,7 +143,7 @@ export async function updateAcceptedIndexes(
     });
   }
   const sized = linked.map((note) => ({ ...note, size: note.body.length }));
-  for (const part of batchesOf(sized, searchTextPerInsert))
+  for (const part of batchesOf(sized, textPerInsert))
     await db.insert(searchIndex).values(
       part.map(({ tip, body }) => ({
         workspaceId,
@@ -152,7 +155,7 @@ export async function updateAcceptedIndexes(
         textRule: searchTextRule,
       })),
     );
-  await insertTags(client, workspaceId, linked);
+  await writeTags(client, workspaceId, linked);
   const links = linked.flatMap(({ tip, targets }) =>
     [...targets].map((targetPath) => ({ tip, targetPath })),
   );
@@ -175,7 +178,8 @@ export async function updateAcceptedIndexes(
   }
 }
 
-async function insertTags(
+/** Writes one row for each note, so a move costs the same with many tags. */
+async function writeTags(
   client: pg.PoolClient,
   workspaceId: string,
   notes: readonly {
@@ -183,25 +187,21 @@ async function insertTags(
     readonly tags: readonly Tag[];
   }[],
 ): Promise<void> {
-  const rows = notes.flatMap(({ tip, tags }) =>
-    tagRows(tags).map((tag) => ({ tip, tag })),
-  );
-  for (let from = 0; from < rows.length; from += rowsPerInsert) {
-    const part = rows.slice(from, from + rowsPerInsert);
+  const sized = notes.map(({ tip, tags }) => {
+    const row = JSON.stringify(tagRow(tip.fileId, tip.id, tags));
+    return { row, size: row.length };
+  });
+  for (const part of batchesOf(sized, textPerInsert))
     await client.query(
-      `insert into note_tags (workspace_id, file_id, revision_id, key, name)
-       select $1, tag.file_id, tag.revision_id, tag.key, tag.name
-       from unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[])
-         as tag(file_id, revision_id, key, name)`,
-      [
-        workspaceId,
-        part.map(({ tip }) => tip.fileId),
-        part.map(({ tip }) => tip.id),
-        part.map(({ tag }) => tag.key),
-        part.map(({ tag }) => tag.name),
-      ],
+      `insert into note_tags (workspace_id, file_id, revision_id, keys, names)
+       select $1, note.file_id, note.revision_id, note.keys, note.names
+       from json_to_recordset($2)
+         as note(file_id uuid, revision_id uuid, keys text[], names text[])
+       on conflict (workspace_id, file_id) do update
+       set revision_id = excluded.revision_id,
+           keys = excluded.keys, names = excluded.names`,
+      [workspaceId, `[${part.map(({ row }) => row).join()}]`],
     );
-  }
 }
 
 function preparedRewrite(

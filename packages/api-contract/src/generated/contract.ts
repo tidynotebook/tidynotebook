@@ -3498,7 +3498,7 @@ export const sharedDefinitions: JsonSchema = {
       "type": "integer",
       "readOnly": true,
       "minimum": 0,
-      "description": "How many live notes of the workspace are not in this answer yet, because the server still reads their tags. Send the request again later. 0 means that the answer is complete."
+      "description": "How many live notes of the workspace this answer leaves out, because the server did not read their tags yet. These are notes that a server of an earlier release saved. A request for the tags starts this work, and it goes on after the answer, so send the request again later. Only 0 means that the answer covers all notes. Wait for 0 before you rely on a tag or a note that is not in the answer."
     },
     "Shared227": {
       "type": "string",

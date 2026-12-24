@@ -106,7 +106,7 @@ const rules: Readonly<Record<string, Access>> = {
   note_client_bindings: content('read insert'),
   note_documents: content('read insert update delete'),
   note_links: content('read insert delete'),
-  note_tags: content('read insert delete'),
+  note_tags: content('read insert update delete'),
   notification_attempts: closed,
   notification_channels: personal('read insert update delete'),
   notification_deliveries: closed,

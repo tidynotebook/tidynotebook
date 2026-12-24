@@ -22,7 +22,7 @@ import {
 } from '@tidynotebook/core';
 import { MarkdownLimitError, type Tag } from '@tidynotebook/markdown';
 import { readNoteTags } from './note-parser.ts';
-import { tagRows } from './note-tags.ts';
+import { tagRow, type TagRow } from './note-tags.ts';
 import { WorkspaceUnavailableError } from './workspace-store/errors.ts';
 
 export type TagFillLimits = {
@@ -91,10 +91,9 @@ export function createTagFill(
     );
     const end = notes.at(-1);
     if (end === undefined) return null;
-    const rows: { readonly fileId: string; readonly tag: Tag }[] = [];
-    for (const { fileId, text } of notes) {
-      for (const tag of tagRows(await tagsOf(text))) rows.push({ fileId, tag });
-    }
+    const rows: TagRow[] = [];
+    for (const { fileId, revisionId, text } of notes)
+      rows.push(tagRow(fileId, revisionId, await tagsOf(text)));
     // The identity ends with the statement, as with a transaction. One
     // statement keeps the rows of the notes locked for the shortest time.
     await write((client) =>
@@ -102,17 +101,9 @@ export function createTagFill(
         `with actor as materialized (
            select set_config('notesapp.account_id', $1, true) as account
          )
-         select public.notesapp_fill_note_tags($2, $3, $4, $5, $6, $7)
+         select public.notesapp_fill_note_tags($2, $3)
          from actor where actor.account <> ''`,
-        [
-          actor.accountId,
-          workspaceId,
-          notes.map(({ fileId }) => fileId),
-          notes.map(({ revisionId }) => revisionId),
-          rows.map(({ fileId }) => fileId),
-          rows.map(({ tag }) => tag.key),
-          rows.map(({ tag }) => tag.name),
-        ],
+        [actor.accountId, workspaceId, JSON.stringify(rows)],
       ),
     );
     return end.fileId;

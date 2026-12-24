@@ -66,6 +66,13 @@ curl --fail-with-body -H "$AUTH" --get \
   --data-urlencode "tag=recipe" "$WORKSPACE/tags/notes"
 ```
 
+Look at `notesToRead` in the answer. It is the number of notes that the answer
+leaves out, because the server did not read their tags yet. This is normal
+after an update of the server. Your request starts this work, so send it again
+after some seconds. Only `0` means that the answer covers all notes.
+
+The lists know at most 200 tags of one note. The note itself keeps all.
+
 If you get **401**, the key is wrong or too old. If you get **403**, your role in
 the workspace does not permit this.
 

@@ -153,6 +153,45 @@ await test('the search rows of long notes go in several inserts', async () => {
   assert.ok(inserts.flat().every((body, index) => body === bodies[index]));
 });
 
+await test('a move writes one row of tags for each note, in bounded parts', async () => {
+  const client = connection();
+  const writes: { file_id: string; keys: string[] }[][] = [];
+  const deletes: string[] = [];
+  Object.assign(client, {
+    query: (
+      input: string | { readonly text: string },
+      values: unknown[] = [],
+    ) => {
+      const text = textOf(input);
+      if (text.startsWith('insert into note_tags'))
+        writes.push(JSON.parse(String(values[1])));
+      if (text.startsWith('delete from "note_tags"')) deletes.push(text);
+      return Promise.resolve({ rows: [] });
+    },
+  });
+  const tags = Array.from({ length: 200 }, (_, index) => {
+    const name = `tag${String(index)}`;
+    return { name, key: name };
+  });
+  await updateAcceptedIndexes(
+    drizzle({ client }),
+    client,
+    workspaceId,
+    new Map(revisions.map((revision) => [revision.fileId, revision])),
+    {
+      rewrite: () => null,
+      indexed: () => ({ body: '', targets: new Set(), tags }),
+    },
+  );
+  const rows = writes.flat();
+  assert.deepEqual(
+    rows.map((row) => [row.file_id, row.keys.length]),
+    revisions.map(({ fileId }) => [fileId, 200]),
+  );
+  assert.ok(writes.length > 1);
+  assert.deepEqual(deletes, []);
+});
+
 const service = createDocumentService();
 const plan = '00000000-0000-4000-8000-00000000000a';
 const other = '00000000-0000-4000-8000-00000000000b';

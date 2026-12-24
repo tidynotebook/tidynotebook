@@ -8514,7 +8514,7 @@
       "get": {
         "operationId": "listTaggedNotes",
         "summary": "List the live notes that have one tag.",
-        "description": "Lists the accepted live notes that have a tag or a tag below it, in the order of their paths. The tag area finds the notes with area/topic too. The case of a letter makes no difference. A tag that no note has gives an empty list. The index keeps at most 1,000 tags of one note. To read more than one page, pass nextCursor as cursor.",
+        "description": "Lists the accepted live notes that have a tag or a tag below it, in the order of their paths. The tag area finds the notes with area/topic too. The case of a letter makes no difference. A tag that no note has gives an empty list. The index keeps at most 200 tags of one note. To read more than one page, pass nextCursor as cursor.",
         "tags": [
           "files"
         ],
@@ -22277,7 +22277,7 @@
             "type": "integer",
             "readOnly": true,
             "minimum": 0,
-            "description": "How many live notes of the workspace are not in this answer yet, because the server still reads their tags. Send the request again later. 0 means that the answer is complete."
+            "description": "How many live notes of the workspace this answer leaves out, because the server did not read their tags yet. These are notes that a server of an earlier release saved. A request for the tags starts this work, and it goes on after the answer, so send the request again later. Only 0 means that the answer covers all notes. Wait for 0 before you rely on a tag or a note that is not in the answer."
           }
         }
       },
@@ -22348,7 +22348,7 @@
             "type": "integer",
             "readOnly": true,
             "minimum": 0,
-            "description": "How many live notes of the workspace are not in this answer yet, because the server still reads their tags. Send the request again later. 0 means that the answer is complete."
+            "description": "How many live notes of the workspace this answer leaves out, because the server did not read their tags yet. These are notes that a server of an earlier release saved. A request for the tags starts this work, and it goes on after the answer, so send the request again later. Only 0 means that the answer covers all notes. Wait for 0 before you rely on a tag or a note that is not in the answer."
           }
         }
       },

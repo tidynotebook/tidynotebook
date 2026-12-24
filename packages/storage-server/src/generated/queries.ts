@@ -184,8 +184,8 @@ export type Queries = {
     values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
     row: {  };
   };
-  "insert into note_tags (workspace_id, file_id, revision_id, key, name)\n       select $1, tag.file_id, tag.revision_id, tag.key, tag.name\n       from unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[])\n         as tag(file_id, revision_id, key, name)": {
-    values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
+  "insert into note_tags (workspace_id, file_id, revision_id, keys, names)\n       select $1, note.file_id, note.revision_id, note.keys, note.names\n       from json_to_recordset($2)\n         as note(file_id uuid, revision_id uuid, keys text[], names text[])\n       on conflict (workspace_id, file_id) do update\n       set revision_id = excluded.revision_id,\n           keys = excluded.keys, names = excluded.names": {
+    values: readonly [string | null, unknown];
     row: {  };
   };
   "insert into notification_channels\n        (account_id,id,kind,name,public_config,sealed_config,enabled,show_task_name,disabled_reason)\n        values ($1,$2,$3,$4,$5,$6,$7,$8,$9)": {
@@ -1264,8 +1264,8 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: {  };
   };
-  "with actor as materialized (\n           select set_config('notesapp.account_id', $1, true) as account\n         )\n         select public.notesapp_fill_note_tags($2, $3, $4, $5, $6, $7)\n         from actor where actor.account <> ''": {
-    values: readonly [string | null, string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
+  "with actor as materialized (\n           select set_config('notesapp.account_id', $1, true) as account\n         )\n         select public.notesapp_fill_note_tags($2, $3)\n         from actor where actor.account <> ''": {
+    values: readonly [string | null, string | null, unknown];
     row: { notesapp_fill_note_tags: string | null; };
   };
   "with closed as (\n         update public.archive_import_uploads set closed = true, parts = null, previous_parts = '[]', generation = null\n           where workspace_id = $1 and account_id = $2 and import_id = $3\n             and (not $5 or committed_files = 0) returning session_id\n       ), queued as (\n         insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, session_id, due_at)\n         select $1, $2, $4, action, case when action = 'session' then session_id end,\n           clock_timestamp() + interval '1 hour' from closed, unnest(array['session','marker','object']) as action\n         on conflict do nothing\n       )\n       select exists (select 1 from closed) as closed": {

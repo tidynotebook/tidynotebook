@@ -2,14 +2,13 @@ CREATE TABLE "note_tags" (
 	"workspace_id" uuid NOT NULL,
 	"file_id" uuid NOT NULL,
 	"revision_id" uuid NOT NULL,
-	"key" text NOT NULL,
-	"name" text NOT NULL,
-	CONSTRAINT "note_tags_workspace_id_file_id_key_pk" PRIMARY KEY("workspace_id","file_id","key")
+	"keys" text[] NOT NULL,
+	"names" text[] NOT NULL,
+	CONSTRAINT "note_tags_workspace_id_file_id_pk" PRIMARY KEY("workspace_id","file_id")
 );
 --> statement-breakpoint
 ALTER TABLE "note_tags" ADD CONSTRAINT "note_tags_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "note_tags" ADD CONSTRAINT "note_tags_file_fk" FOREIGN KEY ("workspace_id","file_id") REFERENCES "public"."files"("workspace_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "note_tags_key_idx" ON "note_tags" USING btree ("workspace_id","key");
+ALTER TABLE "note_tags" ADD CONSTRAINT "note_tags_file_fk" FOREIGN KEY ("workspace_id","file_id") REFERENCES "public"."files"("workspace_id","id") ON DELETE cascade ON UPDATE no action;
 --> statement-breakpoint
 -- The same rules as `note_links`: each member reads the rows, and a member who
 -- can change a note writes them.
@@ -35,7 +34,7 @@ CREATE POLICY workspace_write ON public.note_tags
 	USING (public.notesapp_member_role(workspace_id) IN ('owner', 'admin', 'editor'))
 	WITH CHECK (public.notesapp_member_role(workspace_id) IN ('owner', 'admin', 'editor'));
 --> statement-breakpoint
-GRANT SELECT, INSERT, DELETE ON public.note_tags TO notesapp_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.note_tags TO notesapp_app;
 --> statement-breakpoint
 CREATE TRIGGER note_tags_locked_guard
 	BEFORE INSERT OR UPDATE OR DELETE ON public.note_tags
@@ -121,41 +120,36 @@ END $function$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_erase_workspace_step(uuid, integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.notesapp_fill_note_tags(p_workspace_id uuid, p_file_ids uuid[], p_revision_ids uuid[], p_tag_file_ids uuid[], p_keys text[], p_names text[])
+CREATE OR REPLACE FUNCTION public.notesapp_fill_note_tags(p_workspace_id uuid, p_notes json)
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
-DECLARE
-  held uuid[];
 BEGIN
   IF NOT public.notesapp_is_member(p_workspace_id) THEN
     RETURN;
   END IF;
-  SELECT array_agg(head.id) INTO held
+  INSERT INTO public.note_tags (workspace_id, file_id, revision_id, keys, names)
+  SELECT p_workspace_id, held.file_id, held.revision_id, held.keys, held.names
     FROM (
-      SELECT f.id
-        FROM unnest(p_file_ids, p_revision_ids) AS note(file_id, revision_id)
+      SELECT note.*
+        FROM json_to_recordset(p_notes)
+             AS note(file_id uuid, revision_id uuid, keys text[], names text[])
         JOIN public.files f
           ON f.workspace_id = p_workspace_id AND f.id = note.file_id
          AND f.head_revision_id = note.revision_id AND NOT f.deleted
        FOR NO KEY UPDATE OF f SKIP LOCKED
-    ) head;
-  DELETE FROM public.note_tags t
-   WHERE t.workspace_id = p_workspace_id AND t.file_id = ANY(held);
-  INSERT INTO public.note_tags (workspace_id, file_id, revision_id, key, name)
-  SELECT p_workspace_id, f.id, f.head_revision_id, tag.key, tag.name
-    FROM unnest(p_tag_file_ids, p_keys, p_names) AS tag(file_id, key, name)
-    JOIN public.files f
-      ON f.workspace_id = p_workspace_id AND f.id = tag.file_id
-   WHERE f.id = ANY(held);
+    ) held
+  ON CONFLICT (workspace_id, file_id) DO UPDATE
+     SET revision_id = excluded.revision_id,
+         keys = excluded.keys, names = excluded.names;
 END
 $function$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION public.notesapp_fill_note_tags(uuid, uuid[], uuid[], uuid[], text[], text[]) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+REVOKE ALL ON FUNCTION public.notesapp_fill_note_tags(uuid, json) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION public.notesapp_fill_note_tags(uuid, uuid[], uuid[], uuid[], text[], text[]) TO notesapp_app;
+GRANT EXECUTE ON FUNCTION public.notesapp_fill_note_tags(uuid, json) TO notesapp_app;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_notes_to_read(p_workspace_id uuid)
  RETURNS integer
@@ -171,7 +165,7 @@ AS $function$
      AND NOT EXISTS (
        SELECT 1 FROM public.note_tags t
         WHERE t.workspace_id = f.workspace_id AND t.file_id = f.id
-          AND t.key = '' AND t.revision_id = f.head_revision_id
+          AND t.revision_id = f.head_revision_id
      );
 $function$;
 --> statement-breakpoint
@@ -195,7 +189,7 @@ BEGIN
       JOIN public.files f
         ON f.workspace_id = t.workspace_id AND f.id = t.file_id
        AND f.head_revision_id = t.revision_id AND NOT f.deleted
-     WHERE t.workspace_id = p_workspace_id AND t.key = p_key AND t.key <> ''
+     WHERE t.workspace_id = p_workspace_id AND p_key = ANY (t.keys)
        AND (p_after_path IS NULL OR (f.path, f.id) > (p_after_path, p_after_file_id))
      ORDER BY f.path, f.id
      LIMIT least(greatest(p_limit, 1), 1000);
@@ -217,21 +211,48 @@ BEGIN
     RETURN;
   END IF;
   RETURN QUERY
-    SELECT spelling.key,
-           (array_agg(spelling.name ORDER BY spelling.uses DESC, spelling.name))[1],
-           sum(spelling.uses)::integer
-      FROM (
-        SELECT t.key, t.name, count(*) AS uses
-          FROM public.note_tags t
-          JOIN public.files f
-            ON f.workspace_id = t.workspace_id AND f.id = t.file_id
-           AND f.head_revision_id = t.revision_id AND NOT f.deleted
-         WHERE t.workspace_id = p_workspace_id AND t.key > p_after
-         GROUP BY t.key, t.name
-      ) spelling
-     GROUP BY spelling.key
-     ORDER BY spelling.key
-     LIMIT least(greatest(p_limit, 1), 1000);
+    WITH spelled AS (
+      SELECT tag.key, tag.name, count(*) AS uses
+        FROM public.note_tags t
+        JOIN public.files f
+          ON f.workspace_id = t.workspace_id AND f.id = t.file_id
+         AND f.head_revision_id = t.revision_id AND NOT f.deleted
+       CROSS JOIN LATERAL unnest(t.keys, t.names) AS tag(key, name)
+       WHERE t.workspace_id = p_workspace_id
+       GROUP BY tag.key, tag.name
+    ), counted AS (
+      SELECT level.key, level.word, sum(level.uses) AS uses
+        FROM (
+          SELECT spelled.key, spelled.uses,
+                 split_part(spelled.name, '/', -1) AS word
+            FROM spelled
+        ) level
+       GROUP BY level.key, level.word
+    ), usual AS (
+      SELECT counted.key,
+             (array_agg(counted.word ORDER BY counted.uses DESC, counted.word COLLATE "C"))[1] AS word,
+             sum(counted.uses)::integer AS notes
+        FROM counted
+       GROUP BY counted.key
+    ), page AS (
+      SELECT usual.key, usual.notes
+        FROM usual
+       WHERE usual.key COLLATE "C" > p_after
+       ORDER BY usual.key COLLATE "C"
+       LIMIT least(greatest(p_limit, 1), 1000)
+    ), levels AS (
+      SELECT page.key, page.notes, depth,
+             array_to_string(parts[1:depth], '/') AS above
+        FROM page
+       CROSS JOIN LATERAL string_to_array(page.key, '/') AS parts
+       CROSS JOIN LATERAL generate_series(1, cardinality(parts)) AS depth
+    )
+    SELECT levels.key, string_agg(usual.word, '/' ORDER BY levels.depth),
+           levels.notes
+      FROM levels
+      JOIN usual ON usual.key = levels.above
+     GROUP BY levels.key, levels.notes
+     ORDER BY levels.key COLLATE "C";
 END
 $function$;
 --> statement-breakpoint
@@ -259,7 +280,7 @@ BEGIN
          AND NOT EXISTS (
            SELECT 1 FROM public.note_tags t
             WHERE t.workspace_id = p_workspace_id AND t.file_id > p_after
-              AND t.file_id = f.id AND t.key = '' AND t.revision_id = f.head_revision_id
+              AND t.file_id = f.id AND t.revision_id = f.head_revision_id
          )
        ORDER BY f.id
        LIMIT least(greatest(p_limit, 1), 100)

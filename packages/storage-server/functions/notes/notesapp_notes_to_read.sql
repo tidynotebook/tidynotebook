@@ -14,7 +14,7 @@ AS $function$
      AND NOT EXISTS (
        SELECT 1 FROM public.note_tags t
         WHERE t.workspace_id = f.workspace_id AND t.file_id = f.id
-          AND t.key = '' AND t.revision_id = f.head_revision_id
+          AND t.revision_id = f.head_revision_id
      );
 $function$;
 GRANT EXECUTE ON FUNCTION public.notesapp_notes_to_read(uuid) TO notesapp_app;

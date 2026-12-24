@@ -14,8 +14,13 @@ function limitOf(request: FastifyRequest): number | undefined {
   return typeof limit === 'number' ? limit : undefined;
 }
 
+// The lists have different prefixes, so the cursor of one is wrong for another.
+export const tagListPrefix = (workspaceId: string) => `${workspaceId}.tags.`;
+export const taggedNotePrefix = (workspaceId: string, key: string) =>
+  `${workspaceId}.notes.${encodeURIComponent(key)}.`;
+
 /** The key after which a page of tags starts. PostgreSQL refuses a null byte. */
-function readTagCursor(prefix: string, cursor: string): string {
+export function readTagCursor(prefix: string, cursor: string): string {
   let key = '';
   try {
     if (cursor.startsWith(prefix))
@@ -39,7 +44,7 @@ export function createTagHandlers(store: TagStore): HandlerMap {
       const { actor } = requireActor(request);
       const workspaceId = readText(request.params, 'workspaceId');
       const cursor = readOptionalText(request.query, 'cursor');
-      const prefix = `${workspaceId}.`;
+      const prefix = tagListPrefix(workspaceId);
       const { tags, next, notesToRead } = unwrapDomain(
         await listTags(store, actor, workspaceId, {
           limit: limitOf(request),
@@ -62,7 +67,7 @@ export function createTagHandlers(store: TagStore): HandlerMap {
       const workspaceId = readText(request.params, 'workspaceId');
       const key = tagKey(readText(request.query, 'tag').replace(/^#/, ''));
       const cursor = readOptionalText(request.query, 'cursor');
-      const prefix = `${workspaceId}.${encodeURIComponent(key)}.`;
+      const prefix = taggedNotePrefix(workspaceId, key);
       const { notes, next, notesToRead } = unwrapDomain(
         await listTaggedNotes(store, actor, workspaceId, key, {
           limit: limitOf(request),
