@@ -43,7 +43,10 @@ export function SidePanel({
             onClose={side.close}
           />
         )}
-        <div ref={side.setTarget} className="flex-1 overflow-y-auto overscroll-contain" />
+        <div
+          ref={side.setTarget}
+          className="flex-1 overflow-y-auto overscroll-contain"
+        />
       </aside>
       {/* A dialog keeps this container inert while a separator mounts. */}
       <div className="contents">

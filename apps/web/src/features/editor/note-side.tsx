@@ -51,10 +51,7 @@ export function NoteSide({
             onToggle={setOutlineOpen}
           />
         </div>
-        <Inset
-          as="div"
-          className="max-h-2/5 shrink-0 overflow-y-auto"
-        >
+        <Inset as="div" className="max-h-2/5 shrink-0 overflow-y-auto">
           <CollapsibleSection
             id="notes-tasks"
             title="Tasks"
@@ -70,10 +67,7 @@ export function NoteSide({
             </Suspense>
           </CollapsibleSection>
         </Inset>
-        <Inset
-          as="div"
-          className="max-h-1/3 shrink-0 overflow-y-auto"
-        >
+        <Inset as="div" className="max-h-1/3 shrink-0 overflow-y-auto">
           <CollapsibleSection
             id="notes-backlinks"
             title="Links to this note"
