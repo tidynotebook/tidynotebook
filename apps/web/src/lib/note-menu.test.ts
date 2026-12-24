@@ -24,6 +24,7 @@ await test('the menu groups its rows by what they act on', () => {
     everyRow.map(({ id, group }) => [id, group]),
     [
       ['history', 'view'],
+      ['favourite', 'view'],
       ['rename', 'edit'],
       ['move', 'edit'],
       ['duplicate', 'edit'],
@@ -46,6 +47,7 @@ await test('a row with no dialog behind it is absent', () => {
   // Every other row still stands.
   assert.deepEqual(ids, [
     'history',
+    'favourite',
     'rename',
     'duplicate',
     'attach-image',
@@ -95,6 +97,7 @@ await test('a note row of the tree offers the note menu with Open and Copy link'
     [
       'open',
       'history',
+      'favourite',
       'rename',
       'move',
       'duplicate',
@@ -115,4 +118,13 @@ await test('a row the two menus share reads the same words in both', () => {
     const header = everyRow.find((entry) => entry.id === row.id);
     if (header !== undefined) assert.deepEqual(header, row);
   }
+});
+
+await test('the row of a favourite states what it does now', () => {
+  const label = (favourite: boolean): string | undefined =>
+    noteMenuRows({ canMove: true, canPublish: true, favourite }).find(
+      (row) => row.id === 'favourite',
+    )?.label;
+  assert.equal(label(false), 'Add to favourites');
+  assert.equal(label(true), 'Remove from favourites');
 });

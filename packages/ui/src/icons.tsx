@@ -842,6 +842,15 @@ export function TemplateIcon(props: IconProps): ReactNode {
   );
 }
 
+/** A star: a favourite of the person. */
+export function StarIcon(props: IconProps): ReactNode {
+  return (
+    <IconFrame {...props}>
+      <path d="M12 3l2.75 5.8 6.25.85-4.55 4.4 1.1 6.3L12 17.3l-5.55 3.05 1.1-6.3L3 9.65l6.25-.85L12 3z" />
+    </IconFrame>
+  );
+}
+
 /** A check mark icon. */
 export function CheckIcon(props: IconProps): ReactNode {
   return (

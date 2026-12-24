@@ -107,7 +107,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/notices/gateway.ts",
       "match": "function `createNoticeGateway`",
-      "size": 447
+      "size": 443
     },
     {
       "rule": "max-lines-per-function",
@@ -227,7 +227,7 @@
       "rule": "complexity",
       "file": "apps/server/src/routes/handlers.ts",
       "match": "function `createHandlers`",
-      "size": 43
+      "size": 39
     },
     {
       "rule": "max-lines-per-function",
@@ -799,13 +799,13 @@
       "rule": "complexity",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 47
+      "size": 45
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 383
+      "size": 242
     },
     {
       "rule": "max-lines-per-function",
@@ -871,7 +871,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 877
+      "size": 876
     },
     {
       "rule": "complexity",
@@ -1231,7 +1231,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/ui/src/field-popover.tsx",
       "match": "function `FieldPopover`",
-      "size": 174
+      "size": 166
     },
     {
       "rule": "complexity",

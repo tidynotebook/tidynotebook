@@ -163,6 +163,13 @@ const rules: Readonly<Record<string, Access>> = {
   used_challenges: closed,
   workspace_cursors: readByMembers,
   workspace_erasures: closed,
+  // Favourites belong to one member. A viewer has favourites too.
+  workspace_favorites: {
+    owner: 'read insert update',
+    admin: 'insert',
+    editor: 'insert',
+    viewer: 'insert',
+  },
   workspace_invitations: closed,
   workspace_usage: readByMembers,
   workspace_welcome_notes: { owner: 'read update' },
