@@ -460,6 +460,40 @@ await test('part retry exhaustion resumes at the failed part on the same upload'
   assert.deepEqual(secondParts, ['b', 'b', 'b', 'b', 'b']);
 });
 
+await test('a stop between the parts removes the upload and gives an abort', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  const workspaceId = '10000000-0000-4000-8000-000000000000';
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const stopper = new AbortController();
+  const requests: string[] = [];
+  const progress: number[] = [];
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    const action = request.url.split('/').at(-1);
+    requests.push(`${request.method} ${action}`);
+    if (action === 'imports') return Response.json({ importId, partBytes: 1 });
+    if (request.method === 'DELETE') return Response.json({ removed: true });
+    if (action === '2') {
+      stopper.abort();
+      throw stopper.signal.reason;
+    }
+    return Response.json({ partNumber: Number(action), size: 1 });
+  });
+  await assert.rejects(
+    importAll(workspaceId, new Blob(['abc']), {
+      signal: stopper.signal,
+      onProgress: (sent) => progress.push(sent),
+    }),
+    { name: 'AbortError' },
+  );
+  assert.deepEqual(requests, [
+    'POST imports',
+    'PUT 1',
+    'PUT 2',
+    `DELETE ${importId}`,
+  ]);
+  assert.deepEqual(progress, [0, 1]);
+});
+
 await test('a terminal part refusal deletes the failed upload', async (t) => {
   configureClient('https://notes.invalid', undefined);
   const workspaceId = '10000000-0000-4000-8000-000000000000';
