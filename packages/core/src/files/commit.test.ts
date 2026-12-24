@@ -85,6 +85,8 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
     foldersWithoutNote: () => Promise.resolve([]),
     saveTemplateSettings: () => Promise.resolve(),
     backlinks: () => Promise.resolve([]),
+    tags: () => Promise.resolve([]),
+    taggedNotes: () => Promise.resolve([]),
     isAcceptedRevision: () => Promise.resolve(false),
     role: () => Promise.resolve(state.roles.get(actor.accountId) ?? null),
     archiveImports: () => {

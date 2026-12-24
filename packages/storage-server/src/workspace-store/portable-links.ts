@@ -15,10 +15,12 @@ import {
 import {
   MarkdownLimitError,
   type ReferenceRewrite,
+  type Tag,
 } from '@tidynotebook/markdown';
 import { portableLinkSources } from '../key-lookup-queries.ts';
 import { parseSearchableNote, rewriteMovedReferences } from '../note-parser.ts';
 import { noteTitle, searchTextRule } from '../search-text.ts';
+import { noteTags } from '../note-tags-schema.ts';
 import { files, noteDocuments, noteLinks, searchIndex } from '../schema.ts';
 import {
   batchesOf,
@@ -62,16 +64,16 @@ async function storedRewrite(
 }
 
 /**
- * The most links of one insert. Links go as arrays, because one statement
- * takes at most 65,535 parameters. The parts keep each statement below the
- * statement timeout.
+ * The most links or tags of one insert. They go as arrays, because one
+ * statement takes at most 65,535 parameters. The parts keep each statement
+ * below the statement timeout.
  */
-const linksPerInsert = 10_000;
+const rowsPerInsert = 10_000;
 
 /** The most text of one insert of search rows, for the same reason. */
 const searchTextPerInsert = 512 * 1024;
 
-/** Replaces search and link rows for every accepted head in one write. */
+/** Replaces search, link and tag rows for every accepted head in one write. */
 export async function updateAcceptedIndexes(
   db: NodePgDatabase,
   client: pg.PoolClient,
@@ -97,11 +99,19 @@ export async function updateAcceptedIndexes(
         inArray(noteLinks.sourceFileId, fileIds),
       ),
     );
+  await db
+    .delete(noteTags)
+    .where(
+      and(
+        eq(noteTags.workspaceId, workspaceId),
+        inArray(noteTags.fileId, fileIds),
+      ),
+    );
   const searchable = [...acceptedHeads.values()].filter(
     (tip) => !tip.deleted && tip.content.kind === 'markdown',
   );
   if (searchable.length === 0) return;
-  // One parse of each note gives its links and its readable text. The parse
+  // One parse of each note gives its links, tags and readable text. The parse
   // runs under the limits of the one grammar, so a note that the renderer
   // refuses fails here, before any row is written, and no second parse
   // repeats the check (issue 207).
@@ -109,6 +119,7 @@ export async function updateAcceptedIndexes(
     readonly tip: StoredRevisionInput;
     readonly body: string;
     readonly targets: ReadonlySet<string>;
+    readonly tags: readonly Tag[];
   }[] = [];
   for (const tip of searchable) {
     // A turn between two notes lets the server answer other requests.
@@ -120,7 +131,12 @@ export async function updateAcceptedIndexes(
     }
     const text = tip.content.kind === 'markdown' ? tip.content.text : '';
     const indexed = await parseSearchableNote(text, tip.path);
-    linked.push({ tip, body: indexed.body, targets: targetsOf(indexed.links) });
+    linked.push({
+      tip,
+      body: indexed.body,
+      targets: targetsOf(indexed.links),
+      tags: indexed.tags,
+    });
   }
   const sized = linked.map((note) => ({ ...note, size: note.body.length }));
   for (const part of batchesOf(sized, searchTextPerInsert))
@@ -133,13 +149,15 @@ export async function updateAcceptedIndexes(
         title: noteTitle(tip.path),
         body,
         textRule: searchTextRule,
+        tagsRevisionId: tip.id,
       })),
     );
+  await insertTags(client, workspaceId, linked);
   const links = linked.flatMap(({ tip, targets }) =>
     [...targets].map((targetPath) => ({ tip, targetPath })),
   );
-  for (let from = 0; from < links.length; from += linksPerInsert) {
-    const part = links.slice(from, from + linksPerInsert);
+  for (let from = 0; from < links.length; from += rowsPerInsert) {
+    const part = links.slice(from, from + rowsPerInsert);
     await client.query(
       `insert into note_links
          (workspace_id, source_file_id, source_revision_id, source_path, target_path)
@@ -152,6 +170,35 @@ export async function updateAcceptedIndexes(
         part.map(({ tip }) => tip.id),
         part.map(({ tip }) => tip.path),
         part.map(({ targetPath }) => targetPath),
+      ],
+    );
+  }
+}
+
+async function insertTags(
+  client: pg.PoolClient,
+  workspaceId: string,
+  notes: readonly {
+    readonly tip: StoredRevisionInput;
+    readonly tags: readonly Tag[];
+  }[],
+): Promise<void> {
+  const rows = notes.flatMap(({ tip, tags }) =>
+    tags.map((tag) => ({ tip, tag })),
+  );
+  for (let from = 0; from < rows.length; from += rowsPerInsert) {
+    const part = rows.slice(from, from + rowsPerInsert);
+    await client.query(
+      `insert into note_tags (workspace_id, file_id, revision_id, key, name)
+       select $1, tag.file_id, tag.revision_id, tag.key, tag.name
+       from unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[])
+         as tag(file_id, revision_id, key, name)`,
+      [
+        workspaceId,
+        part.map(({ tip }) => tip.fileId),
+        part.map(({ tip }) => tip.id),
+        part.map(({ tag }) => tag.key),
+        part.map(({ tag }) => tag.name),
       ],
     );
   }

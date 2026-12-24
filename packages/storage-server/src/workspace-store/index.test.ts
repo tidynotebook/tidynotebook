@@ -202,6 +202,55 @@ void test('a note with more links than one statement takes keeps all of them', a
     );
 });
 
+void test('the tags follow each save and the trash', async () => {
+  const { actor, workspaceId } = await owner();
+  const tags = () =>
+    store.transact(actor, workspaceId, (tx) => tx.tags(10));
+  const notesOf = async (key: string) =>
+    (
+      await store.transact(actor, workspaceId, (tx) => tx.taggedNotes(key, 10))
+    ).map(({ path }) => path);
+  const one = await writeNote(store, actor, workspaceId, 'b.md', '#Area/One');
+  const two = await writeNote(store, actor, workspaceId, 'a.md', '#area #Area');
+  await writeNote(store, actor, workspaceId, 'c.md', '#Area');
+  assert.deepEqual(await tags(), [
+    { key: 'area', name: 'Area', notes: 3 },
+    { key: 'area/one', name: 'Area/One', notes: 1 },
+  ]);
+  assert.deepEqual(await notesOf('area'), ['a.md', 'b.md', 'c.md']);
+  assert.deepEqual(
+    (
+      await store.transact(actor, workspaceId, (tx) =>
+        tx.taggedNotes('area', 10, { path: 'a.md', fileId: two.fileId }),
+      )
+    ).map(({ path }) => path),
+    ['b.md', 'c.md'],
+  );
+
+  valueOf(
+    await changeNote(store, actor, workspaceId, two, {
+      text: 'No tag',
+      path: 'd.md',
+    }),
+  );
+  valueOf(await changeNote(store, actor, workspaceId, one, 'delete'));
+  assert.deepEqual(await notesOf('area'), ['c.md']);
+  assert.deepEqual(await notesOf('area/one'), []);
+});
+
+void test('the tags of a save that an older server made do not count', async () => {
+  const { actor, workspaceId } = await owner();
+  const note = await writeNote(store, actor, workspaceId, 'a.md', '#old');
+  await database.admin.query(
+    'update note_tags set revision_id = gen_random_uuid() where file_id = $1',
+    [note.fileId],
+  );
+  assert.deepEqual(
+    await store.transact(actor, workspaceId, (tx) => tx.tags(10)),
+    [],
+  );
+});
+
 void test('a save above the storage limit writes nothing', async () => {
   const { accountId, actor, workspaceId } = await owner();
   await database.admin.query(

@@ -126,6 +126,8 @@ function fakeStore(code: DomainErrorCode | null, state: Partial<State> = {}) {
     revision: unused,
     search: unused,
     backlinks: unused,
+    tags: unused,
+    taggedNotes: unused,
     isAcceptedRevision: unused,
     onFilesDeleted: unused,
     listHistory: unused,

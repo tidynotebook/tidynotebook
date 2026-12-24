@@ -1,0 +1,49 @@
+get:
+  operationId: listTags
+  summary: List the tags of the live notes in a workspace.
+  description: >-
+    Lists each tag of the accepted live notes with the number of notes that
+    have it. A note with the tag area/topic also counts for area, so each
+    level of a tag is a tag of the list. The case of a letter makes no
+    difference between two tags. To read more than one page, pass nextCursor
+    as cursor.
+  tags:
+    - files
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+    - $ref: '../components/parameters/WorkspaceId.yaml'
+    - name: limit
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: Largest number of tags to return. The default is 500.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+    - name: cursor
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: The opaque cursor from the previous page of this workspace.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 4096
+  responses:
+    '200':
+      $ref: '../components/responses/TagList.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      $ref: '../components/responses/NotFound.yaml'
+    '423':
+      $ref: '../components/responses/AccountLocked.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'

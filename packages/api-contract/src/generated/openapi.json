@@ -8440,6 +8440,160 @@
         }
       }
     },
+    "/api/workspaces/{workspaceId}/tags": {
+      "get": {
+        "operationId": "listTags",
+        "summary": "List the tags of the live notes in a workspace.",
+        "description": "Lists each tag of the accepted live notes with the number of notes that have it. A note with the tag area/topic also counts for area, so each level of a tag is a tag of the list. The case of a letter makes no difference between two tags. To read more than one page, pass nextCursor as cursor.",
+        "tags": [
+          "files"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "Largest number of tags to return. The default is 500.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "The opaque cursor from the previous page of this workspace.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TagList"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tags/notes": {
+      "get": {
+        "operationId": "listTaggedNotes",
+        "summary": "List the live notes that have one tag.",
+        "description": "Lists the accepted live notes that have a tag or a tag below it, in the order of their paths. The tag area finds the notes with area/topic too. The case of a letter makes no difference. A tag that no note has gives an empty list. The index keeps at most 1,000 tags of one note. To read more than one page, pass nextCursor as cursor.",
+        "tags": [
+          "files"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": true,
+            "style": "form",
+            "explode": true,
+            "description": "The tag to find, with or without its number sign.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "^[^\\u0000]+$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "Largest number of notes to return. The default is 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "The opaque cursor from the previous page for this tag.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TaggedNoteList"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/workspaces/{workspaceId}/tasks": {
       "get": {
         "operationId": "listTasks",
@@ -12170,6 +12324,26 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/BacklinkList"
+            }
+          }
+        }
+      },
+      "TagList": {
+        "description": "The tags of the live notes of a workspace.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TagList"
+            }
+          }
+        }
+      },
+      "TaggedNoteList": {
+        "description": "The live notes that have one tag.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TaggedNoteList"
             }
           }
         }
@@ -22029,6 +22203,119 @@
             ],
             "readOnly": true,
             "description": "The state vector of the document at this revision, so a reader can ask for exactly the work that it lacks. Null for an attachment."
+          }
+        }
+      },
+      "TagCount": {
+        "type": "object",
+        "description": "One tag and how many live notes have it or a tag below it.",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "notes"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "readOnly": true,
+            "description": "The spelling that most of these notes use, with no number sign."
+          },
+          "notes": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 1
+          }
+        }
+      },
+      "TagList": {
+        "type": "object",
+        "description": "The tags of the live notes in the order of their keys.",
+        "additionalProperties": false,
+        "required": [
+          "tags",
+          "nextCursor"
+        ],
+        "properties": {
+          "tags": {
+            "type": "array",
+            "readOnly": true,
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/components/schemas/TagCount"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "readOnly": true,
+            "maxLength": 4096,
+            "description": "The position for the next page, or null at the end of the list."
+          }
+        }
+      },
+      "TaggedNote": {
+        "type": "object",
+        "description": "One live note that has the requested tag or a tag below it.",
+        "additionalProperties": false,
+        "required": [
+          "fileId",
+          "path",
+          "revisionId"
+        ],
+        "properties": {
+          "fileId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ],
+            "readOnly": true
+          },
+          "path": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FilePath"
+              }
+            ],
+            "readOnly": true
+          },
+          "revisionId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ],
+            "readOnly": true
+          }
+        }
+      },
+      "TaggedNoteList": {
+        "type": "object",
+        "description": "The live notes of one tag in the order of their paths.",
+        "additionalProperties": false,
+        "required": [
+          "notes",
+          "nextCursor"
+        ],
+        "properties": {
+          "notes": {
+            "type": "array",
+            "readOnly": true,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/TaggedNote"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "readOnly": true,
+            "maxLength": 4096,
+            "description": "The position for the next page, or null at the end of the list."
           }
         }
       },

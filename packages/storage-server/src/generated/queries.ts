@@ -184,6 +184,10 @@ export type Queries = {
     values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
     row: {  };
   };
+  "insert into note_tags (workspace_id, file_id, revision_id, key, name)\n       select $1, tag.file_id, tag.revision_id, tag.key, tag.name\n       from unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[])\n         as tag(file_id, revision_id, key, name)": {
+    values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
+    row: {  };
+  };
   "insert into notification_channels\n        (account_id,id,kind,name,public_config,sealed_config,enabled,show_task_name,disabled_reason)\n        values ($1,$2,$3,$4,$5,$6,$7,$8,$9)": {
     values: readonly [string | null, string | null, string | null, string | null, unknown, string | null, boolean | null, boolean | null, string | null];
     row: {  };
@@ -336,7 +340,7 @@ export type Queries = {
     values: readonly [];
     row: { "?column?": number | null; };
   };
-  "select 1 from information_schema.columns\n     where table_schema = 'public' and table_name = 'search_index'\n       and column_name = 'text_rule'": {
+  "select 1 from information_schema.columns\n     where table_schema = 'public' and table_name = 'search_index'\n       and column_name = 'tags_revision_id'": {
     values: readonly [];
     row: { "?column?": number | null; };
   };
@@ -504,13 +508,17 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: { head: string | null; epoch: number; role: string; writable: boolean; color_slot: number; };
   };
-  "select f.workspace_id, f.id as file_id,\n              f.head_revision_id as revision_id, f.path\n       from files f\n       left join search_index s\n         on s.workspace_id = f.workspace_id and s.file_id = f.id\n       where f.kind = 'note' and not f.deleted\n         and f.head_revision_id is not null\n         and (f.workspace_id, f.id) > ($2::uuid, $3::uuid)\n         and (s.file_id is null or s.text_rule < $1\n              or s.revision_id <> f.head_revision_id)\n       order by f.workspace_id, f.id\n       limit $4 /* not null: workspace_id, file_id, revision_id, path */": {
-    values: readonly [number | null, string | null, string | null, string | number | bigint | null];
-    row: { workspace_id: string; file_id: string; revision_id: string; path: string; };
+  "select f.id as \"fileId\", f.path, t.revision_id as \"revisionId\"\n         from note_tags t\n         join files f\n           on f.workspace_id = t.workspace_id and f.id = t.file_id\n          and f.head_revision_id = t.revision_id and not f.deleted\n         where t.workspace_id = $1 and t.key = $2\n           and ($3::text is null or (f.path, f.id) > ($3::text, $4::uuid))\n         order by f.path, f.id\n         limit $5 /* not null: fileId, path, revisionId */": {
+    values: readonly [string | null, string | null, string | null, string | null, string | number | bigint | null];
+    row: { fileId: string; path: string; revisionId: string; };
   };
-  "select f.workspace_id, f.id as file_id,\n            f.head_revision_id as revision_id, f.path\n     from files f\n     where f.workspace_id = $1 and f.id = $2\n       and not f.deleted and f.head_revision_id is not null\n     /* not null: workspace_id, file_id, revision_id, path */": {
+  "select f.workspace_id, f.id as file_id,\n              f.head_revision_id as revision_id, f.path,\n              coalesce(s.text_rule >= $1\n                       and s.revision_id = f.head_revision_id, false) as has_text\n       from files f\n       left join search_index s\n         on s.workspace_id = f.workspace_id and s.file_id = f.id\n       where f.kind = 'note' and not f.deleted\n         and f.head_revision_id is not null\n         and (f.workspace_id, f.id) > ($2::uuid, $3::uuid)\n         and (s.file_id is null or s.text_rule < $1\n              or s.revision_id <> f.head_revision_id\n              or s.tags_revision_id is distinct from f.head_revision_id)\n       order by f.workspace_id, f.id\n       limit $4\n       /* not null: workspace_id, file_id, revision_id, path, has_text */": {
+    values: readonly [number | null, string | null, string | null, string | number | bigint | null];
+    row: { workspace_id: string; file_id: string; revision_id: string; path: string; has_text: boolean; };
+  };
+  "select f.workspace_id, f.id as file_id,\n            f.head_revision_id as revision_id, f.path, false as has_text\n     from files f\n     where f.workspace_id = $1 and f.id = $2\n       and not f.deleted and f.head_revision_id is not null\n     /* not null: workspace_id, file_id, revision_id, path, has_text */": {
     values: readonly [string | null, string | null];
-    row: { workspace_id: string; file_id: string; revision_id: string; path: string; };
+    row: { workspace_id: string; file_id: string; revision_id: string; path: string; has_text: boolean; };
   };
   "select feature, reason, disabled_at as at from notesapp_disabled_features() /* not null: feature, reason, at */": {
     values: readonly [];
@@ -1148,6 +1156,10 @@ export type Queries = {
     values: readonly [string | null, string | null, number | null, number | null, number | null, string | number | bigint | null];
     row: { state: string | null; other_disk_bytes: string | null; };
   };
+  "select t.key, mode() within group (order by t.name) as name,\n                count(*)::int as notes\n         from note_tags t\n         join files f\n           on f.workspace_id = t.workspace_id and f.id = t.file_id\n          and f.head_revision_id = t.revision_id and not f.deleted\n         where t.workspace_id = $1 and t.key > $2\n         group by t.key\n         order by t.key\n         limit $3 /* not null: key, name, notes */": {
+    values: readonly [string | null, string | null, string | number | bigint | null];
+    row: { key: string; name: string; notes: number; };
+  };
   "select terms_version, privacy_version, accepted_at\n             from account_consents where account_id = $1 for update": {
     values: readonly [string | null];
     row: { terms_version: string; privacy_version: string; accepted_at: Date; };
@@ -1248,9 +1260,13 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, string | null, boolean | null];
     row: { closed: boolean | null; };
   };
-  "with head as (\n         select f.workspace_id, f.id from files f\n         where f.workspace_id = $1 and f.id = $2\n           and f.head_revision_id = $3 and not f.deleted\n         for share\n       ), gone as (\n         delete from search_index s using head\n         where s.workspace_id = head.workspace_id and s.file_id = head.id\n       )\n       select 1 from head": {
+  "with head as (\n         select f.workspace_id, f.id from files f\n         where f.workspace_id = $1 and f.id = $2\n           and f.head_revision_id = $3 and not f.deleted\n         for share\n       ), gone as (\n         delete from search_index s using head\n         where s.workspace_id = head.workspace_id and s.file_id = head.id\n       ), untagged as (\n         delete from note_tags t using head\n         where t.workspace_id = head.workspace_id and t.file_id = head.id\n       )\n       select 1 from head": {
     values: readonly [string | null, string | null, string | null];
     row: { "?column?": number | null; };
+  };
+  "with head as (\n       select f.workspace_id, f.id, f.head_revision_id from files f\n       where f.workspace_id = $1 and f.id = $2\n         and f.head_revision_id = $3 and not f.deleted\n       for share\n     ), gone as (\n       delete from note_tags t using head\n       where t.workspace_id = head.workspace_id and t.file_id = head.id\n         and t.key <> all($4::text[])\n     ), kept as (\n       insert into note_tags (workspace_id, file_id, revision_id, key, name)\n       select head.workspace_id, head.id, head.head_revision_id,\n              tag.key, tag.name\n       from head cross join unnest($4::text[], $5::text[]) as tag(key, name)\n       on conflict (workspace_id, file_id, key) do update\n         set revision_id = excluded.revision_id, name = excluded.name\n     )\n     update search_index s set tags_revision_id = head.head_revision_id\n     from head\n     where s.workspace_id = head.workspace_id and s.file_id = head.id": {
+    values: readonly [string | null, string | null, string | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
+    row: {  };
   };
   "with history as (\n       select revision, command,\n         sum(case command when 'complete' then 1 when 'reopen' then -1 else 0 end)\n           over (order by revision desc) as remaining\n       from task_events where workspace_id=$1 and task_id=$2\n         and (command in ('complete','reopen') or (command='edit' and changed_fields ? 'due'))\n     ) select coalesce(max(revision) filter (where command='edit'),0) >\n              coalesce(max(revision) filter (where command='complete' and remaining>0),0) as edited\n       from history": {
     values: readonly [string | null, string | null];

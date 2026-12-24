@@ -134,6 +134,7 @@ await test('the search rows of long notes go in several inserts', async () => {
       indexed: (_digest, path) => ({
         body: bodies[notes.findIndex((note) => note.path === path)] ?? '',
         targets: new Set(),
+        tags: [],
       }),
     },
   );

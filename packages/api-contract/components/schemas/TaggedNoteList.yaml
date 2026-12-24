@@ -1,0 +1,18 @@
+type: object
+description: The live notes of one tag in the order of their paths.
+additionalProperties: false
+required:
+  - notes
+  - nextCursor
+properties:
+  notes:
+    type: array
+    readOnly: true
+    maxItems: 100
+    items:
+      $ref: './TaggedNote.yaml'
+  nextCursor:
+    type: [string, 'null']
+    readOnly: true
+    maxLength: 4096
+    description: The position for the next page, or null at the end of the list.

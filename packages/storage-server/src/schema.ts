@@ -1056,6 +1056,10 @@ export const searchIndex = pgTable(
     // made again by `src/search-index-migration.ts`, so a change of the rule
     // reaches every note and not only the notes that a person saves again.
     textRule: integer('text_rule').notNull().default(0),
+    // The revision that the rows of `note_tags` were read from. A server of an
+    // earlier release writes no tag and leaves this empty, so the next start
+    // reads the tags of the note.
+    tagsRevisionId: uuid('tags_revision_id'),
     // The weighted vector of the title and the body, stored when the row is
     // written. A search matches, ranks and tests the title on it, so no
     // query parses the text of every match again (issue 207). The one text
@@ -1130,9 +1134,7 @@ export const portableMarkdownMigrationReport = pgTable(
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     sourcePath: text('source_path').notNull(),
     reference: text('reference').notNull(),
-    reportedAt: timestamp('reported_at', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
+    reportedAt: instant('reported_at').notNull().defaultNow(),
   },
   (table) => [
     primaryKey({

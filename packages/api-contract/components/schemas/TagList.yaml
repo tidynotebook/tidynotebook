@@ -1,0 +1,18 @@
+type: object
+description: The tags of the live notes in the order of their keys.
+additionalProperties: false
+required:
+  - tags
+  - nextCursor
+properties:
+  tags:
+    type: array
+    readOnly: true
+    maxItems: 500
+    items:
+      $ref: './TagCount.yaml'
+  nextCursor:
+    type: [string, 'null']
+    readOnly: true
+    maxLength: 4096
+    description: The position for the next page, or null at the end of the list.

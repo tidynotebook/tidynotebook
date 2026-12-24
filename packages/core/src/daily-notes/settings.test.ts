@@ -94,6 +94,8 @@ function fakeStore(files: readonly FileRecord[]): WorkspaceStore & {
     revision: unused,
     search: unused,
     backlinks: unused,
+    tags: unused,
+    taggedNotes: unused,
     isAcceptedRevision: unused,
     accept: unused,
     onFilesDeleted: unused,

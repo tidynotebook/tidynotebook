@@ -30,6 +30,7 @@ import type { TemplateSettings } from '../templates/model.ts';
 import type { StoredFavorites } from '../favorites/model.ts';
 import type { SearchHit } from '../search/service.ts';
 import type { Backlink, BacklinkBoundary } from './backlinks.ts';
+import type { TagCount, TaggedNote, TaggedNoteBoundary } from './tags.ts';
 import type { TextSlot } from './task-boxes.ts';
 
 /**
@@ -418,6 +419,14 @@ export type WorkspaceTransaction = {
     limit: number,
     after?: BacklinkBoundary,
   ): Promise<readonly Backlink[]>;
+  /** The tags of the live notes in the order of their keys, after a key. */
+  tags(limit: number, after?: string): Promise<readonly TagCount[]>;
+  /** The live notes that have the tag of this key or a tag below it. */
+  taggedNotes(
+    key: string,
+    limit: number,
+    after?: TaggedNoteBoundary,
+  ): Promise<readonly TaggedNote[]>;
   /** True when the revision is in the current accepted history of the file. */
   isAcceptedRevision(fileId: string, revisionId: string): Promise<boolean>;
   /**

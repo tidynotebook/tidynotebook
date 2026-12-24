@@ -82,6 +82,8 @@ function fakeStore(
     foldersWithoutNote: () => Promise.resolve([]),
     saveTemplateSettings: () => Promise.resolve(),
     backlinks: () => Promise.resolve([]),
+    tags: () => Promise.resolve([]),
+    taggedNotes: () => Promise.resolve([]),
     isAcceptedRevision: () => Promise.resolve(false),
     documents: () => Promise.resolve(new Map()),
     role: () => Promise.resolve(roles.get(actor.accountId) ?? null),

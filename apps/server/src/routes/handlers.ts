@@ -70,6 +70,7 @@ import type { ArchiveJobs } from './archive-jobs.ts';
 import { createBacklinkHandlers } from './backlinks.ts';
 import { createDailyNoteHandlers } from './daily-notes.ts';
 import { createFavoriteHandlers } from './favorites.ts';
+import { createTagHandlers } from './tags.ts';
 import { createTemplateHandlers } from './templates.ts';
 import { secretDigest } from '../auth/publication-secrets.ts';
 import { createPublicationHandlers } from './publications.ts';
@@ -375,12 +376,10 @@ export function createHandlers(
     ),
     ...createTaskHandlers(dependencies.content ?? missingWorkspaceStore()),
     ...createChangeSummaryHandlers(content),
-    ...createSyncHandlers(
-      dependencies.content ?? missingWorkspaceStore(),
-      dependencies.noticeProtocols ?? ((): readonly string[] => []),
-    ),
+    ...createSyncHandlers(content, dependencies.noticeProtocols ?? (() => [])),
     ...createSearchHandlers(content),
     ...createBacklinkHandlers(content),
+    ...createTagHandlers(content),
     ...createDailyNoteHandlers(content),
     ...createTemplateHandlers(content),
     ...createFavoriteHandlers(content),
