@@ -57,6 +57,17 @@ export function sessionFacts(session: AccountSession, now: number): string[] {
   return facts;
 }
 
+/**
+ * What the end of the other sessions does. A connected app keeps its access,
+ * and a server that lets no app connect has no page for them.
+ */
+export function endOtherSessionsText(appsConnect: boolean): string {
+  const devices = 'Every other device must sign in again.';
+  return appsConnect
+    ? `${devices} Connected apps stay connected. To disconnect one, open API keys and apps.`
+    : devices;
+}
+
 /** The notice after the other sessions end, with a whole phrase for a count. */
 export function otherSessionsEndedText(revoked: number): string {
   if (revoked === 0) return 'No other device was signed in.';

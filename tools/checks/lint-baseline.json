@@ -23,7 +23,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/auth/better-auth.ts",
       "match": "File",
-      "size": 958
+      "size": 868
     },
     {
       "rule": "max-lines-per-function",
@@ -379,7 +379,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "File",
-      "size": 1403
+      "size": 1386
     },
     {
       "rule": "max-lines-per-function",
@@ -391,7 +391,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SessionsSettings`",
-      "size": 189
+      "size": 171
     },
     {
       "rule": "max-lines-per-function",
