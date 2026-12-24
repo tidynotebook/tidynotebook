@@ -46,6 +46,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - A tab whose connection closes while it opens a note now goes back to live editing in a few seconds. Before, it could show **Reconnecting** until you loaded the page again. ([PR 1183](https://github.com/tidynotebook/tidynotebook/pull/1183))
 - An app tab now syncs while another tab of the same browser shows a page with no notes, such as the page that connects an AI app or an invitation. Before, the app tab could show **Still syncing** and keep its changes on the device until the other tab closed.
 - After you sign in with a second account, an app tab now syncs while another tab still shows a page with no notes from the first account. Before, the changes of the second account stayed on the device until the other tab closed.
+- After a tab closes or crashes, another tab of the same browser now sends the waiting changes in about 3 to 13 seconds. Before, this could take up to 40 seconds. In a browser that has no Web Locks, the time stays as it was.
 
 ### Operator changes
 
