@@ -3,10 +3,13 @@ import {
   floatingTimeAt,
   generateUUID,
   loadTaskParser,
+  resolveTaskTime,
   type Role,
   type Task,
+  type TaskDue,
   type TaskMember,
   type TaskParseContext,
+  type TaskPart,
 } from '@tidynotebook/core';
 import type { CreateTaskInput } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
@@ -46,14 +49,24 @@ export type MadeNoteTasks = {
 };
 
 const titleLimit = 500;
+const descriptionLimit = 10_000;
+/** A message names this much of a task. */
+const namedLength = 80;
 
-/** The fields of the task of one line. Its dates become the deadline. */
-export function noteTaskFields(
-  text: string,
-  parser: Parser,
-  context: TaskParseContext,
-  accountId: string,
-): Pick<
+/** The start of a text. It never ends with half of a character. */
+function start(text: string, limit: number): string {
+  const half = /[\uD800-\uDBFF]/.test(text.charAt(limit - 1));
+  return text.slice(0, half ? limit - 1 : limit);
+}
+
+/** Whether words stand after a part, so that its removal changes them. */
+function wordsFollowPart(text: string, parts: readonly TaskPart[]): boolean {
+  return parts.some(({ end }, index) =>
+    /[\p{L}\p{N}]/u.test(text.slice(end, parts[index + 1]?.start)),
+  );
+}
+
+type LineFields = Pick<
   CreateTaskInput,
   | 'title'
   | 'description'
@@ -62,17 +75,18 @@ export function noteTaskFields(
   | 'priority'
   | 'assigneeId'
   | 'occurrenceId'
-> {
-  const words = text.replace(/\s+/g, ' ').trim();
-  const parsed = parser.parseTaskInput(words, context);
-  // A line of dates alone, such as "Friday", is the name of the task.
-  const { parts } = parsed.title.trim() ? parsed : { parts: [] };
-  const title = parsed.title.trim() || words;
-  const long = title.length > titleLimit;
+>;
+
+/** What the parts of a line say about its task. */
+function partFields(
+  parts: readonly TaskPart[],
+  context: TaskParseContext,
+  accountId: string,
+) {
   let date: string | undefined;
   let time: string | undefined;
-  let repeat: CreateTaskInput['repeat'] = null;
-  let priority: CreateTaskInput['priority'] = 4;
+  let repeat: LineFields['repeat'] = null;
+  let priority: LineFields['priority'] = 4;
   let assigneeId = accountId;
   for (const part of parts)
     switch (part.kind) {
@@ -102,19 +116,91 @@ export function noteTaskFields(
     (time === undefined
       ? undefined
       : floatingTimeAt(context.instant, zone).date);
+  const due: TaskDue | null =
+    date === undefined
+      ? null
+      : { date, ...(time === undefined ? {} : { time }) };
+  return { due, repeat, priority, assigneeId, zone };
+}
+
+function isPast(due: TaskDue | null, instant: number, zone: string): boolean {
+  if (!due) return false;
+  const at = due.time ? resolveTaskTime(due.date, due.time, zone) : null;
+  return at === null
+    ? due.date < floatingTimeAt(instant, zone).date
+    : at < instant;
+}
+
+/** The fields of the task of one line. Its dates become the deadline. */
+export function noteTaskFields(
+  text: string,
+  parser: Parser,
+  context: TaskParseContext,
+  accountId: string,
+): LineFields {
+  // The database refuses half of a character and the null character.
+  const words = text
+    .toWellFormed()
+    .replaceAll('\0', ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  let parsed = parser.parseTaskInput(words, context);
+  let read = partFields(parsed.parts, context, accountId);
+  // A note tells about past days. They stay words and are no deadline.
+  const past: TaskPart[] = [];
+  while (isPast(read.due, context.instant, read.zone)) {
+    past.push(
+      ...parsed.parts.filter(
+        ({ kind }) => kind !== 'priority' && kind !== 'assignee',
+      ),
+    );
+    parsed = parser.parseTaskInput(words, { ...context, literal: past });
+    read = partFields(parsed.parts, context, accountId);
+  }
+  // A line of dates alone, such as "Friday", is the name of the task.
+  const named = parsed.title.trim() !== '';
+  if (!named) read = partFields([], context, accountId);
+  const title = named ? parsed.title.trim() : words;
+  const long = title.length > titleLimit;
+  const { due, repeat, priority, assigneeId } = read;
   return {
-    title: long ? title.slice(0, titleLimit - 1).trimEnd() + '…' : title,
-    // The description keeps the words that the name has no space for.
-    description: long ? words.slice(0, 10_000) : '',
-    due:
-      date === undefined
-        ? null
-        : { date, ...(time === undefined ? {} : { time }) },
+    title: long ? start(title, titleLimit - 1).trimEnd() + '…' : title,
+    // The description keeps the words that the name lost.
+    description:
+      long || (named && wordsFollowPart(words, parsed.parts))
+        ? start(words, descriptionLimit)
+        : '',
+    due,
     repeat,
     priority,
     assigneeId,
     occurrenceId: generateUUID(),
   };
+}
+
+/**
+ * What makes two tasks of a note the same: the name, the deadline and the
+ * repeat rule. The deadline of a repeating task moves on, so its rule gives
+ * the first day.
+ */
+export function noteTaskKey({
+  title,
+  due,
+  repeat,
+}: {
+  readonly title: string;
+  readonly due?: Task['due'] | undefined;
+  readonly repeat?: Task['repeat'] | undefined;
+}): string {
+  const pattern = Object.entries(repeat?.pattern ?? {}).sort(([a], [b]) =>
+    a.localeCompare(b),
+  );
+  return JSON.stringify([
+    title,
+    repeat?.anchor ?? due?.date,
+    due?.time,
+    repeat && [repeat.interval, repeat.until, pattern],
+  ]);
 }
 
 /** What a person reads after the lines became tasks. */
@@ -127,10 +213,15 @@ export function madeMessage(
     return existing === 1
       ? 'This line is a task already.'
       : 'These lines are tasks already.';
+  const { title } = first;
+  const name =
+    title.length > namedLength
+      ? start(title, namedLength).trimEnd() + '…'
+      : title;
   const added =
     made.length > 1
       ? `Added ${String(made.length)} tasks.`
-      : `Added "${first.title}".${first.deadline && ` Deadline: ${first.deadline}.`}`;
+      : `Added "${name}".${first.deadline && ` Deadline: ${first.deadline}.`}`;
   if (existing === 0) return added;
   return existing === 1
     ? `${added} 1 line is a task already.`
@@ -185,7 +276,7 @@ export async function makeNoteTasks(
           !task.trashedAt &&
           sourceNote(task)?.fileId === fileId,
       )
-      .map((task) => [task.title, pathOf(task)]),
+      .map((task) => [noteTaskKey(task), pathOf(task)]),
   );
   const context: TaskParseContext = {
     instant,
@@ -203,7 +294,8 @@ export async function makeNoteTasks(
   };
   for (const { text, fragment } of lines) {
     const fields = noteTaskFields(text, parser, context, accountId);
-    const same = known.get(fields.title);
+    const key = noteTaskKey(fields);
+    const same = known.get(key);
     if (same !== undefined) {
       existing += 1;
       path ??= same;
@@ -222,7 +314,7 @@ export async function makeNoteTasks(
       },
     });
     const added = pathOf({ id, due: fields.due ?? null });
-    known.set(fields.title, added);
+    known.set(key, added);
     if (made.length === 0) path = added;
     made.push({
       id,

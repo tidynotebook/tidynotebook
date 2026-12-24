@@ -52,3 +52,22 @@ await test('selected lines give their open check boxes, or else their items', ()
   ]);
   assert.deepEqual(linesOf('One\n\nTwo\n', 'One', 'Two'), ['One', 'Two']);
 });
+
+await test('a completed check box between the items hides none of them', () => {
+  assert.deepEqual(linesOf('- One\n- [x] Two\n- Three\n', '- One', 'Three'), [
+    'One',
+    'Three',
+  ]);
+});
+
+await test('a table row gives the words of its cells, and the header nothing', () => {
+  const doc =
+    'Plan\n\n| What | When |\n| --- | --- |\n| Call **Bo** | Friday |\n| Pay \\| rent | |\n';
+  assert.deepEqual(linesOf(doc, 'Call'), ['Call Bo Friday']);
+  assert.deepEqual(linesOf(doc, 'What'), []);
+  assert.deepEqual(linesOf(doc, 'What', 'rent'), [
+    'Call Bo Friday',
+    'Pay | rent',
+  ]);
+  assert.deepEqual(linesOf(doc, 'Friday', 'Friday'), ['Friday']);
+});

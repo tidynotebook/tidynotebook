@@ -1,3 +1,4 @@
+import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import { contentText } from './heading-text.ts';
 
@@ -5,7 +6,33 @@ import { contentText } from './heading-text.ts';
 const lineMarks =
   /^[\s>]*(?:(?<list>[-+*]|\d{1,9}[.)])\s+(?:\[(?<box>[ xX])\]\s+)?)?/;
 
-type Line = { from: number; text: string; rank: 0 | 1 | 2; done: boolean };
+type Range = { readonly from: number; readonly to: number };
+
+/**
+ * The parts of a line with its words: the cells of a table row, or the line
+ * itself. The header of a table names its columns, so it has no words.
+ */
+function wordRanges(state: EditorState, line: Range): readonly Range[] {
+  const cells: Range[] = [];
+  let table = false;
+  syntaxTree(state).iterate({
+    from: line.from,
+    to: line.to,
+    enter: ({ name, from, to }) => {
+      if (name === 'TableHeader') {
+        table = true;
+        return false;
+      }
+      if (name === 'TableRow') table = true;
+      if (name !== 'TableCell') return true;
+      cells.push({ from, to });
+      return false;
+    },
+  });
+  return table ? cells : [line];
+}
+
+type Line = { from: number; text: string; rank: 0 | 1 | 2 };
 
 /**
  * The text of the lines at the cursor or in the selection, without the marks
@@ -29,22 +56,22 @@ export function taskLines(
     const marks = lineMarks.exec(line.text);
     const start = line.from + (marks?.[0].length ?? 0);
     const selected = from < to && first.number === end.number;
-    const text = contentText(
-      state,
-      selected ? Math.max(start, from) : start,
-      selected ? Math.max(start, to) : line.to,
-    );
+    const low = selected ? Math.max(start, from) : start;
+    const high = selected ? Math.max(start, to) : line.to;
+    const text = wordRanges(state, line)
+      .filter((range) => range.from < high && range.to > low)
+      .map((range) =>
+        contentText(state, Math.max(range.from, low), Math.min(range.to, high)),
+      )
+      .join(' ')
+      .replaceAll('\\|', '|');
     if (!/[\p{L}\p{N}]/u.test(text)) continue;
     const { list, box } = marks?.groups ?? {};
-    lines.push({
-      from: line.from,
-      text,
-      rank: box ? 2 : list ? 1 : 0,
-      done: box?.toLowerCase() === 'x',
-    });
+    if (box?.toLowerCase() === 'x') continue;
+    lines.push({ from: line.from, text, rank: box ? 2 : list ? 1 : 0 });
   }
   const rank = Math.max(...lines.map((line) => line.rank));
   return lines
-    .filter((line) => line.rank === rank && !line.done)
+    .filter((line) => line.rank === rank)
     .map(({ from, text }) => ({ from, text }));
 }

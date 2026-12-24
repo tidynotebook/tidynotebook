@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadTaskParser } from '@tidynotebook/core';
-import { madeMessage, noteTaskFields } from './make-note-tasks.ts';
+import { madeMessage, noteTaskFields, noteTaskKey } from './make-note-tasks.ts';
 
 const parser = await loadTaskParser();
 const fields = (text: string) => {
@@ -69,12 +69,81 @@ await test('no word of a line is lost', () => {
   assert.equal(long.description, text);
 });
 
+await test('a long name never ends with half of a character', () => {
+  const lone =
+    /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+  for (const space of [498, 499, 500]) {
+    const { title, description } = fields('a'.repeat(space) + '😀 and more');
+    assert.equal(title.length <= 500, true);
+    assert.doesNotMatch(title, lone);
+    assert.equal(description?.endsWith('😀 and more'), true);
+  }
+  for (const space of [9998, 9999])
+    assert.doesNotMatch(
+      fields('a'.repeat(space) + '😀 and more').description ?? '',
+      lone,
+    );
+  assert.equal(fields('Call \uD83D Bo\0').title, 'Call \uFFFD Bo');
+});
+
+await test('the description keeps the line when words follow a date', () => {
+  const concert = 'Buy tickets for the Friday concert';
+  assert.deepEqual(fields(concert), {
+    ...plain,
+    title: 'Buy tickets for the concert',
+    description: concert,
+    due: { date: '2026-12-04' },
+  });
+  const meet = 'Meet at 21:30 or 22:00';
+  assert.equal(fields(meet).due?.time, '21:30');
+  assert.equal(fields(meet).description, meet);
+  assert.equal(fields('Call Bo tomorrow 2pm p1.').description, '');
+});
+
+await test('a day or a time in the past is no deadline and stays in the name', () => {
+  for (const text of [
+    'Decided on 3 June 2025 to stop',
+    'Meeting yesterday with Bo',
+    'Standup today at 09:15 with Bo',
+    'Meet at 10:30 or 11:00',
+  ])
+    assert.deepEqual(fields(text), { ...plain, title: text }, text);
+  assert.deepEqual(fields('Decided on 3 June 2025 p1'), {
+    ...plain,
+    title: 'Decided on 3 June 2025',
+    priority: 1,
+  });
+});
+
+await test('a line is the same task with the same name, deadline and rule', () => {
+  const key = (text: string) => noteTaskKey(fields(text));
+  assert.equal(key('Call Bo on Monday'), key('Call Bo monday'));
+  assert.notEqual(key('Call Bo on Monday'), key('Call Bo on Thursday'));
+  assert.notEqual(key('Call Bo tomorrow'), key('Call Bo tomorrow 9am'));
+  assert.notEqual(key('Call Bo every week'), key('Call Bo every 2 weeks'));
+  const weekly = fields('Call Bo every week');
+  assert.ok(weekly.repeat);
+  const { anchor, interval, pattern } = weekly.repeat;
+  assert.equal(
+    noteTaskKey({
+      title: weekly.title,
+      due: { date: '2026-12-07' },
+      repeat: { interval, pattern, anchor },
+    }),
+    key('Call Bo every week'),
+  );
+});
+
 await test('the message says what was added and what was there', () => {
   const one = { title: 'Call Bo', deadline: 'Tomorrow' };
   assert.equal(madeMessage([one], 0), 'Added "Call Bo". Deadline: Tomorrow.');
   assert.equal(
     madeMessage([{ ...one, deadline: '' }], 1),
     'Added "Call Bo". 1 line is a task already.',
+  );
+  assert.equal(
+    madeMessage([{ title: 'a'.repeat(300), deadline: '' }], 0),
+    `Added "${'a'.repeat(80)}…".`,
   );
   assert.equal(
     madeMessage([one, one], 2),

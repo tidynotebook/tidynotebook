@@ -46,7 +46,7 @@ export function useMakeTask(
         fragment:
           links.findLast(({ heading }) => heading.from <= from)?.fragment ?? '',
       }));
-      void make(withHeading).then(setNotice);
+      void make(withHeading).then((made) => made && setNotice(made));
     }
   }, [viewRef, make]);
 

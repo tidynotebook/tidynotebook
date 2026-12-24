@@ -11,12 +11,20 @@ const failed: MadeNoteTasks = {
   undo: null,
 };
 
-/** Makes tasks from lines of one note. The function keeps its identity. */
+/** The notes with a save in progress, for the key and the field of a note. */
+const saving = new Set<string>();
+
+/**
+ * Makes tasks from lines of one note. The function keeps its identity. It
+ * answers `null` and does nothing while the last lines of the note are saved.
+ */
 export function useMakeNoteTasks(
   store: LocalStore,
   workspaceId: string,
   fileId: string,
-): (lines: readonly NoteLine[]) => Promise<MadeNoteTasks & { ok: boolean }> {
+): (
+  lines: readonly NoteLine[],
+) => Promise<(MadeNoteTasks & { ok: boolean }) | null> {
   const { account } = useSession();
   const role = useWorkspaceRole(workspaceId);
   const directory = useTaskDirectory();
@@ -24,6 +32,8 @@ export function useMakeNoteTasks(
     if (!account || !role || role === 'viewer') return { ...failed, ok: false };
     const { accountId } = account;
     const timeZone = account.preferences.tasks?.timeZone ?? 'UTC';
+    if (saving.has(fileId)) return null;
+    saving.add(fileId);
     try {
       const { makeNoteTasks } = await import('./make-note-tasks.ts');
       const made = await makeNoteTasks(lines, {
@@ -39,6 +49,8 @@ export function useMakeNoteTasks(
       return { ...made, ok: true };
     } catch {
       return { ...failed, ok: false };
+    } finally {
+      saving.delete(fileId);
     }
   }
   const latest = useRef(make);

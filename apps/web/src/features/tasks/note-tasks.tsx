@@ -12,10 +12,12 @@ import { Button, Stack, TextField, focusOutline } from '@tidynotebook/ui';
 import { useFiles } from '../../shell/files-context.ts';
 import { useNow } from '../../shell/now.ts';
 import { useDailyNotes } from '../daily-notes/daily-notes-context.ts';
+import { TaskCompletionToast } from './completion-toast.tsx';
 import { dayLabel } from './date-labels.ts';
 import { NoteTaskList } from './note-task-list.tsx';
 import { noteTaskRows } from './note-task-rows.ts';
 import { useMakeNoteTasks } from './use-make-note-tasks.ts';
+import { useNoteCompletion } from './use-note-completion.ts';
 import { useTasks } from './use-tasks.ts';
 
 /** The list of the day stays short beside the note. */
@@ -38,6 +40,9 @@ export function NoteTasks({
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
   const [showCompleted, setShowCompleted] = useState(false);
   const [message, setMessage] = useState('');
+  const completion = useNoteCompletion(store, workspaceId, view, () =>
+    setMessage('The task change could not be saved on this device.'),
+  );
   const { account, role } = view;
   if (!account || !role) return null;
   const readOnly = role === 'viewer';
@@ -48,22 +53,19 @@ export function NoteTasks({
       ? dailyNoteDate(path, settings.settings)
       : null;
   const day = date && formatCalendarDate(date);
-  const rows = noteTaskRows(view.tasks, { fileId, day, today, kept });
+  const rows = noteTaskRows(completion.tasks, { fileId, day, today, kept });
   const list = (tasks: readonly Task[], fromNote: boolean) => (
     <NoteTaskList
       tasks={tasks}
       fromNote={fromNote}
       view={view}
       now={now}
-      store={store}
       workspaceId={workspaceId}
+      completion={completion}
       changing={(id) => {
         setMessage('');
         setKept((ids) => new Set(ids).add(id));
       }}
-      failed={() =>
-        setMessage('The task change could not be saved on this device.')
-      }
     />
   );
 
@@ -77,6 +79,7 @@ export function NoteTasks({
   return (
     <Stack gap={2}>
       {readOnly ? (
+        !view.loading &&
         fromNote.length + rows.ofDay.length + rows.completed.length === 0 && (
           <p className="text-secondary text-muted">This note has no tasks.</p>
         )
@@ -84,6 +87,7 @@ export function NoteTasks({
         <AddNoteTask
           add={async (text) => {
             const made = await make([{ text, fragment: '' }]);
+            if (!made) return false;
             setMessage(made.message);
             return made.ok;
           }}
@@ -136,6 +140,7 @@ export function NoteTasks({
       <p role="status" className="text-secondary text-muted empty:hidden">
         {message}
       </p>
+      <TaskCompletionToast feedback={completion.feedback} />
     </Stack>
   );
 }

@@ -1,11 +1,10 @@
 import { Link } from 'react-router';
-import { generateUUID, type Task } from '@tidynotebook/core';
-import type { LocalStore } from '@tidynotebook/sync';
+import type { Task } from '@tidynotebook/core';
 import { Inline, Stack, focusOutline, rowClassName } from '@tidynotebook/ui';
 import { taskDeadlineList } from './lists.ts';
-import { createTaskCommands } from './task-commands.ts';
 import { TaskCheck, TaskFacts } from './task-facts.tsx';
 import { taskPath } from './task-path.ts';
+import type { NoteCompletion } from './use-note-completion.ts';
 import type { useTasks } from './use-tasks.ts';
 
 /** Tasks beside a note, which a person can complete and reopen there. */
@@ -14,53 +13,19 @@ export function NoteTaskList({
   fromNote,
   view,
   now,
-  store,
   workspaceId,
+  completion,
   changing,
-  failed,
 }: {
   readonly tasks: readonly Task[];
   /** The tasks come from the open note, so the rows do not name it. */
   readonly fromNote: boolean;
   readonly view: ReturnType<typeof useTasks>;
   readonly now: number;
-  readonly store: LocalStore;
   readonly workspaceId: string;
+  readonly completion: NoteCompletion;
   readonly changing: (taskId: string) => void;
-  readonly failed: () => void;
 }) {
-  const { account, role } = view;
-  if (!account || !role) return null;
-  const commands = createTaskCommands({
-    deviceId: store.deviceId,
-    roles: new Map([[workspaceId, role]]),
-    zoneOf: view.zoneOf,
-    enqueue: (target, command) =>
-      store.tasks.enqueue(account.accountId, target, command),
-  });
-  const completionOf = (task: Task) =>
-    task.state === 'completed'
-      ? view.completions
-          .filter((item) => item.taskId === task.id)
-          .sort((a, b) => b.completedAt.localeCompare(a.completedAt))[0]
-      : undefined;
-
-  async function change(task: Task) {
-    const completion = completionOf(task);
-    changing(task.id);
-    try {
-      if (completion) await commands.reopen(task, completion.id);
-      else
-        await commands.complete(
-          task,
-          generateUUID(),
-          commands.ids().mutationId,
-        );
-    } catch {
-      failed();
-    }
-  }
-
   return (
     <ul className="list-none">
       {tasks.map((task) => {
@@ -74,8 +39,15 @@ export function NoteTaskList({
               <TaskCheck
                 task={task}
                 completed={done}
-                disabled={role === 'viewer' || (done && !completionOf(task))}
-                change={() => void change(task)}
+                checking={completion.checking(task)}
+                disabled={
+                  view.role === 'viewer' ||
+                  (done && !completion.completionOf(task))
+                }
+                change={() => {
+                  changing(task.id);
+                  void completion.change(task);
+                }}
               />
               <Stack gap={0.5} className="min-w-0 flex-1">
                 <Link
