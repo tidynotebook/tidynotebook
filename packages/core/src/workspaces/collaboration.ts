@@ -171,6 +171,14 @@ export type CollaborationStore = {
     actor: Actor | null,
     workspaceId: string | null,
     run: (tx: CollaborationTransaction) => Promise<T>,
+    options?: {
+      /**
+       * False for a transaction that does not wait for the writes of its
+       * workspace. Another write can then commit between two of its
+       * statements, so each statement must be correct on its own.
+       */
+      readonly workspaceLock?: false;
+    },
   ): Promise<T>;
 };
 
