@@ -202,6 +202,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
   let losses = 0;
   let repaired = 0;
   const isLost = (): boolean => losses > repaired;
+  const countLoss = (): void => void (losses += 1);
   let taken: Uint8Array | null = null;
   let cancelFrame: (() => void) | null = null;
   let versioned: number | null = null;
@@ -234,7 +235,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
         // A version would freeze a document without this work. The next
         // version writes the whole document first, which merges in every
         // missing change.
-        losses += 1;
+        countLoss();
       },
     );
     appends = Promise.all([appends, written]).then(() => undefined);
@@ -339,6 +340,9 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
           // version claims them.
           claimed = repair.sequence;
         } catch (failure: unknown) {
+          // The read took the work that waited, and another version can have
+          // repaired the loss that this one read.
+          countLoss();
           ports.draftOwed();
           return { kind: 'failed', failure };
         }
@@ -368,11 +372,9 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
     lost: isLost,
     takenMark: () => taken,
     readStored: (stored, mark) => {
-      if (mark !== null && !ports.holds(stored, mark)) losses += 1;
+      if (mark !== null && !ports.holds(stored, mark)) countLoss();
     },
-    storeLacksWork: () => {
-      losses += 1;
-    },
+    storeLacksWork: countLoss,
     settled: () => Promise.allSettled([appends, ...drafts]),
     stop,
   };
