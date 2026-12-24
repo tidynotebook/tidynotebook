@@ -17,6 +17,8 @@ export type OpenedNote = {
 /** The opened notes by file, the last opened first. */
 export type OpenedNotes = ReadonlyMap<string, OpenedNote>;
 
+const prefix = 'notesapp.opened-notes:';
+
 const mostNotes = 200;
 
 /** A return to a note in this time is the same open. */
@@ -95,16 +97,34 @@ export function recordOpenedNote(
   );
 }
 
-/** Forgets the opened notes of one account, or of every account for `null`. */
-export function forgetOpenedNotes(
-  accountId: string | null,
-  storage: Pick<Storage, 'length' | 'key' | 'removeItem'> = localStorage,
+type RecordStorage = Pick<Storage, 'length' | 'key' | 'removeItem'>;
+
+function forget(
+  storage: RecordStorage,
+  goes: (accountId: string) => boolean,
 ): void {
-  const start =
-    accountId === null ? 'notesapp.opened-notes:' : keyOf(accountId, '');
   const keys = Array.from({ length: storage.length }, (_, at) =>
     storage.key(at),
   );
-  for (const key of keys)
-    if (key?.startsWith(start) === true) storage.removeItem(key);
+  for (const key of keys) {
+    if (key === null || !key.startsWith(prefix)) continue;
+    if (goes(key.slice(prefix.length).split(':')[0] ?? ''))
+      storage.removeItem(key);
+  }
+}
+
+/** Forgets the opened notes of one account. */
+export function forgetOpenedNotes(
+  accountId: string,
+  storage: RecordStorage = window.localStorage,
+): void {
+  forget(storage, (owner) => owner === accountId);
+}
+
+/** Forgets the opened notes of each account but the signed in one, `null` for none. */
+export function forgetIdleOpenedNotes(
+  signedIn: string | null,
+  storage: RecordStorage = window.localStorage,
+): void {
+  forget(storage, (owner) => owner !== signedIn);
 }
