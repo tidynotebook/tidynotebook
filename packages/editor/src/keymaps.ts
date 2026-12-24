@@ -62,7 +62,7 @@ import {
 } from './table-insert.ts';
 import { closeFenceSpec } from './fence-close.ts';
 import { parseListLine, type ListLine } from './list-line.ts';
-import { writtenMarkerAt } from './typed-markers.ts';
+import { writeMarkerSpec } from './typed-markers.ts';
 import {
   inMovableListItem,
   moveListItemDownSpec,
@@ -632,11 +632,7 @@ function emptyItemSpec(
   const holder = holdingItem(state, lineNumber, quote, parsed.indent);
   if (holder !== null) {
     const insert = `${quote}${holder.indent}${nextItemMarker(holder)}`;
-    return {
-      changes: { from: line.from, to: line.to, insert },
-      selection: { anchor: line.from + insert.length },
-      effects: writtenMarkerAt(line.from + insert.length),
-    };
+    return writeMarkerSpec(line.from, line.to, insert);
   }
   return leaveBlockSpec(state, lineNumber, quote);
 }
@@ -677,22 +673,14 @@ export function continueBlockSpec(state: EditorState): TransactionSpec | null {
     if (body.slice(parsed.prefixLength).trim() === '')
       return emptyItemSpec(state, line.number, quote, parsed);
     const insert = `\n${quote}${parsed.indent}${nextItemMarker(parsed)}`;
-    return {
-      changes: { from: range.head, insert },
-      selection: { anchor: range.head + insert.length },
-      effects: writtenMarkerAt(range.head + insert.length),
-    };
+    return writeMarkerSpec(range.head, range.head, insert);
   }
 
   if (quote !== '') {
     if (body.trim() === '')
       return leaveBlockSpec(state, line.number, outerQuote(quote));
     const insert = `\n${quote}`;
-    return {
-      changes: { from: range.head, insert },
-      selection: { anchor: range.head + insert.length },
-      effects: writtenMarkerAt(range.head + insert.length),
-    };
+    return writeMarkerSpec(range.head, range.head, insert);
   }
   return null;
 }

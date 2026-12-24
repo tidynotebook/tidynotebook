@@ -239,10 +239,7 @@ await test('one undo gives back the mark that a person typed', () => {
 });
 
 await test('Enter on an empty nested item writes a mark that can repeat', () => {
-  assert.equal(
-    shown(keyed(entered('- one\n  - ‸'), '- two')),
-    '- one\n- two‸',
-  );
+  assert.equal(shown(keyed(entered('- one\n  - ‸'), '- two')), '- one\n- two‸');
 });
 
 await test('a draft stays while a person selects or undoes in it', () => {

@@ -43,9 +43,18 @@ const setWrittenMarker = StateEffect.define<WrittenMarker>({
   }),
 });
 
-/** States that Enter wrote the marker which ends at this position. */
-export function writtenMarkerAt(end: number): StateEffect<unknown> {
-  return setWrittenMarker.of({ end, boxOnly: false });
+/** Writes text that ends with a marker, and puts the caret after it. */
+export function writeMarkerSpec(
+  from: number,
+  to: number,
+  insert: string,
+): TransactionSpec {
+  const end = from + insert.length;
+  return {
+    changes: { from, to, insert },
+    selection: { anchor: end },
+    effects: setWrittenMarker.of({ end, boxOnly: false }),
+  };
 }
 
 /** Whether a transaction only types text at the caret. */
