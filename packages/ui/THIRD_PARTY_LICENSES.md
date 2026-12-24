@@ -7,8 +7,9 @@ Every borrowed theme in `src/themes/` copies colour values from the published
 palette of an upstream project. The copyright and the license of those values
 belong to the upstream author. This file names the project, the license, and
 the address of each palette, and it records which values Tidy Notebook derives.
-Default and Ink are the two exceptions: they are families of this application,
-so they carry no upstream author and their values are original.
+Default, High contrast and Ink are the three exceptions: they are families of
+this application, so they carry no upstream author and their values are
+original.
 
 ## Geist and Geist Mono
 
@@ -85,6 +86,14 @@ theme that fails a rule cannot ship.
   along its lightness: both meet every contrast rule in `src/theme.ts` as
   published, and the hover that is derived from each one keeps the label of the
   fill above 4.5 to 1.
+
+## High contrast
+
+- Family of this application, for a person who needs more than the minimum. No
+  upstream palette.
+- License: AGPL-3.0-only ([this repository](https://github.com/tidynotebook/tidynotebook))
+- Original: every value of both variants. `src/theme.test.ts` holds each text
+  and each code colour to 7 to 1.
 
 ## Ink
 

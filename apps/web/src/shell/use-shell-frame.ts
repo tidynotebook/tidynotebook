@@ -73,7 +73,11 @@ function useViewReport() {
 }
 
 /** The folders of the tree, and the one that receives a new item. */
-function useFolderTree(workspaceId: string, openNotePath: string | null) {
+function useFolderTree(
+  accountId: string | null,
+  workspaceId: string,
+  openNotePath: string | null,
+) {
   const { notes, emptyFolders, loading } = useFiles();
   // Every folder the tree can show: the ones the note paths imply and the
   // ones that hold no note yet.
@@ -91,7 +95,7 @@ function useFolderTree(workspaceId: string, openNotePath: string | null) {
     folders: known,
     loading,
   });
-  return { ...useOpenFolders(workspaceId), known, selected, select };
+  return { ...useOpenFolders(accountId, workspaceId), known, selected, select };
 }
 
 /** The state of the application frame, which its views share. */
@@ -147,7 +151,7 @@ export function useShellFrame(workspaceId: string) {
     [fileId, files.notes],
   );
   useOpenedNoteRecord(accountId, workspaceId, page === 'note' ? fileId : null);
-  const folders = useFolderTree(workspaceId, openNotePath);
+  const folders = useFolderTree(accountId, workspaceId, openNotePath);
   const revealOwner = useMemo(
     () => ({
       accountId,

@@ -31,6 +31,8 @@ export type TaskPreferencesChange =
       readonly listSorts?: TaskListSorts;
     };
 
+const reminderMinutes = [0, 10, 30, 60] as const;
+
 function validZone(zone: string): boolean {
   if (/^[+-]/.test(zone)) return false;
   try {
@@ -39,6 +41,44 @@ function validZone(zone: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Narrows a kept value member by member, so an unknown member takes its
+ * default and the others keep their value.
+ */
+export function taskPreferencesOf(value: unknown) {
+  const members = new Map<string, unknown>(
+    value !== null && typeof value === 'object' ? Object.entries(value) : [],
+  );
+  const flag = (
+    key: 'timeZoneAutomatic' | 'showTaskName' | 'allWorkspaces',
+  ) => {
+    const member = members.get(key);
+    return typeof member === 'boolean' ? member : defaultTaskPreferences[key];
+  };
+  const zone = members.get('timeZone');
+  const minutes = members.get('automaticReminderMinutes');
+  const listSorts = members.get('listSorts');
+  const version = members.get('version');
+  return {
+    timeZone: typeof zone === 'string' && validZone(zone) ? zone : null,
+    timeZoneAutomatic: flag('timeZoneAutomatic'),
+    automaticReminderMinutes:
+      minutes === null
+        ? null
+        : (reminderMinutes.find((choice) => choice === minutes) ??
+          defaultTaskPreferences.automaticReminderMinutes),
+    showTaskName: flag('showTaskName'),
+    allWorkspaces: flag('allWorkspaces'),
+    listSorts: isTaskListSorts(listSorts)
+      ? listSorts
+      : defaultTaskPreferences.listSorts,
+    version:
+      typeof version === 'number' && Number.isSafeInteger(version)
+        ? version
+        : defaultTaskPreferences.version,
+  } satisfies TaskPreferences;
 }
 
 export function changedTaskPreferences(
@@ -63,7 +103,7 @@ export function changedTaskPreferences(
   if (
     minutes !== undefined &&
     minutes !== null &&
-    ![0, 10, 30, 60].includes(minutes)
+    !reminderMinutes.some((choice) => choice === minutes)
   )
     return null;
   if (change.listSorts !== undefined && !isTaskListSorts(change.listSorts))

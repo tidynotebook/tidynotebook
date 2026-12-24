@@ -112,7 +112,7 @@ export function createTaskChanges(ports: TaskChangePorts, inTurn: InTurn) {
 
   const undoOf = (
     saved: readonly SavedEdit[],
-    label: string,
+    label: ChangeUndo['label'],
     task?: Task,
   ): ChangeUndo => ({
     label,
@@ -218,7 +218,7 @@ export function createTaskChanges(ports: TaskChangePorts, inTurn: InTurn) {
       }
       closed();
       show(`Moved to Trash: "${task.title}"`, {
-        label: `Restore ${task.title}`,
+        label: `Undo the move of ${task.title} to Trash`,
         task,
         run: () =>
           inTurn(async () => {

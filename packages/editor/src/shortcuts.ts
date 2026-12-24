@@ -68,8 +68,11 @@ export const shortcuts: readonly EditorShortcut[] = [
     keys: 'Shift + Tab or Cmd or Ctrl + [',
     description: 'Outdent the list item',
   },
-  { keys: 'Alt + Up arrow', description: 'Move the list item up' },
-  { keys: 'Alt + Down arrow', description: 'Move the list item down' },
+  { keys: 'Alt + Up arrow', description: 'Move the item, block or section up' },
+  {
+    keys: 'Alt + Down arrow',
+    description: 'Move the item, block or section down',
+  },
   { keys: 'Shift + Enter', description: 'Start a new line in the same item' },
   {
     keys: 'Home',

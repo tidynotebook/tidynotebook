@@ -4,6 +4,7 @@ import {
   contentRowOffsets,
   contentRowWindow,
   scrollTopWithAnchor,
+  usualHeight,
 } from './content-row-window.ts';
 
 await test('content rows reserve the measured height of each name', () => {
@@ -43,4 +44,9 @@ await test('anchoring keeps the next click target in place when the open note fi
   assert.equal(scrollTopWithAnchor(view), 60);
   assert.equal(scrollTopWithAnchor({ ...view, rowTop: 59 }), null);
   assert.equal(scrollTopWithAnchor({ ...view, rowBottom: 917 }), null);
+});
+
+await test('a wrapped name does not set the height of the other rows', () => {
+  assert.equal(usualHeight([68, 24, 24, 0, 24, 46]), 24);
+  assert.equal(usualHeight([0]), null);
 });
