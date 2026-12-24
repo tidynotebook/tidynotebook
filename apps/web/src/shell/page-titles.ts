@@ -3,6 +3,7 @@ import { accountsTitle } from '../lib/accounts.ts';
 import type { PageTitles } from '../lib/breadcrumb.ts';
 import { attentionTitle } from '../lib/save-status-words.ts';
 import { settingsTitle } from '../lib/settings-address.ts';
+import { tagsTitle } from '../lib/tags-title.ts';
 import { notFoundTitle } from './not-found-title.ts';
 
 /** The name of the screen that lists every note of the workspace. */
@@ -17,6 +18,7 @@ export const allNotesTitle = 'All notes';
 export const pageTitles: PageTitles = {
   tasks: 'Tasks',
   notes: allNotesTitle,
+  tags: tagsTitle,
   trash: 'Trash',
   published: publishedLinksTitle,
   accounts: accountsTitle,

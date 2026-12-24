@@ -265,6 +265,7 @@ export {
   Heading1Icon,
   Heading2Icon,
   Heading3Icon,
+  HashIcon,
   HistoryIcon,
   InfoIcon,
   ItalicIcon,

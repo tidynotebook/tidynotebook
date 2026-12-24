@@ -19,7 +19,11 @@ import { toString } from 'mdast-util-to-string';
 import { visit } from 'unist-util-visit';
 import { parseMarkdown } from './parse.ts';
 import { classifyUrl, isIdentifier } from './policy.ts';
-import { readableTextOf, type ReadableTextOptions } from './plain-text.ts';
+import {
+  headingsOf,
+  readableTextOf,
+  type ReadableTextOptions,
+} from './plain-text.ts';
 import { tagsOf, type NoteTag } from './tags.ts';
 
 /** A half-open offset range into the parsed source string. */
@@ -112,6 +116,23 @@ export function indexNote(
   const tree = parseMarkdown(source);
   return {
     links: linksOf(tree, source, sourcePath),
+    tags: tagsOf(tree, source),
+    text: readableTextOf(tree, options),
+  };
+}
+
+/** The headings, the tags and the readable text of one note, from one parse. */
+export function searchableNote(
+  source: string,
+  options: ReadableTextOptions = {},
+): {
+  readonly headings: readonly string[];
+  readonly tags: readonly NoteTag[];
+  readonly text: string;
+} {
+  const tree = parseMarkdown(source);
+  return {
+    headings: headingsOf(tree),
     tags: tagsOf(tree, source),
     text: readableTextOf(tree, options),
   };

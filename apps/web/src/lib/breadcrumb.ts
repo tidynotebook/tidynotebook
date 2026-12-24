@@ -24,6 +24,7 @@
 export const framePages = [
   'tasks',
   'notes',
+  'tags',
   'note',
   'history',
   'review',
@@ -103,6 +104,7 @@ export function leafOf(
 export const pageParents: Readonly<Record<FramePage, FramePage | null>> = {
   tasks: null,
   notes: null,
+  tags: null,
   note: 'notes',
   history: 'note',
   review: 'note',
