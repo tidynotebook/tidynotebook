@@ -17564,7 +17564,8 @@ export const operations: readonly OperationEntry[] = [
                           "string",
                           "null"
                         ],
-                        "description": "The name that the app claims, or null when it gave no name."
+                        "maxLength": 256,
+                        "description": "The name that the app claims. Only the account that connected the app gets it, and only while the app has access. Null for each other reader, and when the app gave no name."
                       }
                     }
                   }

@@ -124,11 +124,14 @@ permanently, invite people, or change your settings. See
 ## See what an agent changed
 
 Open the note, select **Note actions**, and then select **Version history**.
-Each version that an agent made shows **through** and the name of the agent.
-Select a version to see the change, or select **Restore** to go back to an older
-version. The name stays in the history after you disconnect the agent.
+Each version that an agent made for you shows **through** and the name that the
+agent gives itself. Select a version to see the change, or select **Restore** to
+go back to an older version.
 
-An older version, from before Tidy Notebook kept these names, shows no name.
+Only you see the name. Other members of the workspace see **through a connected
+app**. After you disconnect the agent, you see that text too.
+
+A version from before Tidy Notebook kept this mark shows nothing.
 
 ## Disconnect an agent
 

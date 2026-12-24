@@ -1105,7 +1105,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/history-repository.ts",
       "match": "function `historyRepository`",
-      "size": 319
+      "size": 318
     },
     {
       "rule": "max-lines-per-function",

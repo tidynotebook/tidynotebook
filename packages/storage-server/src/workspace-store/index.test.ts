@@ -76,48 +76,58 @@ void test('a retry of a save answers the first save, and writes nothing', async 
   );
 });
 
-void test('history names the connected app of a save, also after its access ends', async () => {
+void test('history names the app of a save only to its owner, until its access ends', async () => {
   const person = await owner();
   const { actor, workspaceId } = person;
+  const member = await signUp(database, 'reader');
+  await addMember(database, workspaceId, member, 'editor');
   const appGrantId = randomUUID();
-  const user = `(select auth_user_id from account_identities where account_id = $1)`;
   await database.admin.query(
     `insert into auth_oauth_client (id, client_id, name, redirect_uris, scopes, created_at)
      values (gen_random_uuid(), 'app-with-name', 'Paper Boat', '{}', '{notes:write}', now())`,
   );
   await database.admin.query(
     `insert into auth_oauth_consent (id, client_id, user_id, scopes, created_at, updated_at)
-     select $2, 'app-with-name', ${user}, '{notes:read,notes:write}', now(), now()`,
+     select $2, 'app-with-name', auth_user_id, '{notes:read,notes:write}', now(), now()
+     from account_identities where account_id = $1`,
     [person.accountId, appGrantId],
   );
   const app = { ...actor, appGrantId };
   const note = await writeNote(store, app, workspaceId, 'app.md', 'One');
+  const marks = async (reader: Actor) =>
+    valueOf(
+      await listHistory(store, reader, workspaceId, note.fileId),
+    ).revisions.map(({ text, app: writer }) => [text, writer]);
+  assert.deepEqual(await marks(actor), [['One', { name: 'Paper Boat' }]]);
+  assert.deepEqual(await marks(actorOf(member, workspaceId, 'editor')), [
+    ['One', { name: null }],
+  ]);
+
   await database.admin.query('delete from auth_oauth_consent where id = $1', [
     appGrantId,
   ]);
+  const { rows } = await database.admin.query(
+    'select count(*)::integer as count from app_sources',
+  );
+  assert.deepEqual(rows, [{ count: 0 }]);
   const later = valueOf(
     await changeNote(store, app, workspaceId, note, { text: 'Two' }),
   );
+  const head = later.revisions[0]?.revisionId ?? '';
   valueOf(
     await changeNote(
       store,
       actor,
       workspaceId,
-      { ...note, head: later.revisions[0]?.revisionId ?? '' },
+      { ...note, head },
       { text: 'Three' },
     ),
   );
-  const history = valueOf(
-    await listHistory(store, actor, workspaceId, note.fileId),
-  );
-  assert.deepEqual(
-    history.revisions.map(({ text, app: writer }) => [text, writer]),
-    [
-      ['Three', undefined],
-      ['Two', { name: null }],
-      ['One', { name: 'Paper Boat' }],
-    ],
-  );
+  assert.deepEqual(await marks(actor), [
+    ['Three', undefined],
+    ['Two', { name: null }],
+    ['One', { name: null }],
+  ]);
 });
 
 void test('a save keeps one live note on each path', async () => {

@@ -8,24 +8,34 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { accounts, changesets } from './schema.ts';
+import { changesets, oauthConsent } from './schema.ts';
 
 /**
- * The connected app that made a changeset for an account.
+ * The random ID that stands for one grant in `app_changes`.
  *
- * The name is a copy, because it must stay readable after the person revokes
- * the app and its consent is gone.
+ * It is the only link from a change to a grant. It goes away with the grant,
+ * so the end of a grant removes one row, whatever number of changes it made.
+ */
+export const appSources = pgTable('app_sources', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  grantId: text('grant_id')
+    .notNull()
+    .unique()
+    .references(() => oauthConsent.id, { onDelete: 'cascade' }),
+});
+
+/**
+ * The changesets that a connected app made.
+ *
+ * `source_id` has no foreign key, because it stays without a meaning after the
+ * grant ends. No column holds the app, its name or the account.
  */
 export const appChanges = pgTable(
   'app_changes',
   {
     workspaceId: uuid('workspace_id').notNull(),
     changesetId: uuid('changeset_id').notNull(),
-    accountId: uuid('account_id')
-      .notNull()
-      .references(() => accounts.id),
-    grantId: text('grant_id').notNull(),
-    appName: text('app_name'),
+    sourceId: uuid('source_id'),
     at: timestamp('at', { withTimezone: true })
       .notNull()
       .default(sql`clock_timestamp()`),
@@ -37,8 +47,8 @@ export const appChanges = pgTable(
       columns: [table.workspaceId, table.changesetId],
       foreignColumns: [changesets.workspaceId, changesets.id],
     }).onDelete('cascade'),
-    index('app_changes_account_idx').on(
-      table.accountId,
+    index('app_changes_source_idx').on(
+      table.sourceId,
       table.at,
       table.changesetId,
     ),

@@ -3,10 +3,31 @@ import type { ConnectedApp } from '@tidynotebook/api-client';
 import { oauthAreas, oauthClientIdentity } from '@tidynotebook/core';
 import { relativeTime } from './relative-time.ts';
 
-export function connectedAppName(
-  app: Pick<ConnectedApp, 'clientName'>,
-): string {
+export function connectedAppName(app: ConnectedApp): string {
   return app.clientName?.trim() || 'Unnamed app';
+}
+
+const maxShownName = 40;
+
+/** The words for a version that an app made. Only its owner gets a name. */
+export function connectedAppMark(name: string | null): {
+  readonly text: string;
+  readonly hint: string;
+} {
+  const points = Array.from(name?.trim() ?? '');
+  if (points.length === 0)
+    return {
+      text: 'through a connected app',
+      hint: 'A connected app made this version',
+    };
+  const shown =
+    points.length > maxShownName
+      ? `${points.slice(0, maxShownName).join('').trimEnd()}...`
+      : points.join('');
+  return {
+    text: `through ${shown}`,
+    hint: `An app that calls itself ${shown} made this version`,
+  };
 }
 
 export function connectedAppIdentity(app: ConnectedApp): string {

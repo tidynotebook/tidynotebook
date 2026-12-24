@@ -415,12 +415,11 @@ async function insertChangeset(
     cursor,
   });
   if (actor.appGrantId !== undefined)
-    await client.query(
-      `insert into app_changes (workspace_id, changeset_id, account_id, grant_id, app_name)
-       select $1, $2, $3, $4,
-              (select client_name from notesapp_account_connected_apps() where grant_id = $4)`,
-      [workspaceId, id, actor.accountId, actor.appGrantId],
-    );
+    await client.query('select notesapp_mark_app_change($1, $2, $3)', [
+      workspaceId,
+      id,
+      actor.appGrantId,
+    ]);
   return id;
 }
 

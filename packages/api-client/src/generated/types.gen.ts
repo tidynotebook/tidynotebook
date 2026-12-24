@@ -1578,7 +1578,7 @@ export type HistoryRevisionItem = {
      */
     app?: {
         /**
-         * The name that the app claims, or null when it gave no name.
+         * The name that the app claims. Only the account that connected the app gets it, and only while the app has access. Null for each other reader, and when the app gave no name.
          */
         name: string | null;
     };

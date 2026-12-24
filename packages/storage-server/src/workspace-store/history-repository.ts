@@ -49,6 +49,21 @@ function contributorOf(person: {
   };
 }
 
+/** The revisions that a connected app made, with the name that the reader may see. */
+async function revisionApps(
+  { client, workspaceId }: RepositoryContext,
+  revisionIds: readonly string[],
+): Promise<ReadonlyMap<string, Pick<HistoryRevision, 'app'>>> {
+  if (revisionIds.length === 0) return new Map();
+  const { rows } = await client.query(
+    'select * from notesapp_revision_apps($1, $2) /* not null: revision_id */',
+    [workspaceId, revisionIds],
+  );
+  return new Map(
+    rows.map((row) => [row.revision_id, { app: { name: row.app_name } }]),
+  );
+}
+
 /** Builds the history slice of the port over one open transaction. */
 export function historyRepository(
   context: RepositoryContext,
@@ -302,8 +317,6 @@ export function historyRepository(
         size: string;
         markdown: string | null;
         objectId: string | null;
-        byApp: boolean;
-        appName: string | null;
       }>({
         text: historyVersions,
         values: [workspaceId, fileId, cursor, limit + 1],
@@ -334,6 +347,8 @@ export function historyRepository(
         contributorRows,
         (row) => row.revision_id,
       );
+
+      const apps = await revisionApps(context, revIds);
 
       const parentsByChild = new Map<string, string[]>();
       if (revIds.length > 0) {
@@ -371,7 +386,7 @@ export function historyRepository(
           contributors: (contributorsByRevision.get(row.id) ?? []).map(
             contributorOf,
           ),
-          ...(row.byApp ? { app: { name: row.appName } } : {}),
+          ...apps.get(row.id),
           clientTime: row.clientTime.toISOString(),
           serverTime: row.serverTime.toISOString(),
           message: row.message,

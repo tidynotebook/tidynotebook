@@ -27,7 +27,8 @@ message shows only when something waits:
 
    Select a version in the list. **Changes** shows what is different from the
    note now. **Preview** shows the complete older text. When a connected app
-   made a version for a person, the list shows the name of the app.
+   made a version, the list shows that. See
+   [what an agent changed](mcp.md#see-what-an-agent-changed).
 
 3. **Restore it**
 

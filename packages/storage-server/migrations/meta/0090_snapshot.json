@@ -1,5 +1,5 @@
 {
-  "id": "af37eac1-2433-4ef3-a5c4-ba0ebc2ae185",
+  "id": "c14ea7e4-49ab-4f98-8f57-4f9359ecb1d5",
   "prevId": "8fcde12d-59cd-4e86-a91b-3d9ad667bfc5",
   "version": "7",
   "dialect": "postgresql",
@@ -7590,21 +7590,9 @@
           "primaryKey": false,
           "notNull": true
         },
-        "account_id": {
-          "name": "account_id",
+        "source_id": {
+          "name": "source_id",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "grant_id": {
-          "name": "grant_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "app_name": {
-          "name": "app_name",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -7617,11 +7605,11 @@
         }
       },
       "indexes": {
-        "app_changes_account_idx": {
-          "name": "app_changes_account_idx",
+        "app_changes_source_idx": {
+          "name": "app_changes_source_idx",
           "columns": [
             {
-              "expression": "account_id",
+              "expression": "source_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -7646,15 +7634,6 @@
         }
       },
       "foreignKeys": {
-        "app_changes_account_id_accounts_id_fk": {
-          "name": "app_changes_account_id_accounts_id_fk",
-          "tableFrom": "app_changes",
-          "tableTo": "accounts",
-          "columnsFrom": ["account_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "app_changes_changeset_fk": {
           "name": "app_changes_changeset_fk",
           "tableFrom": "app_changes",
@@ -7672,6 +7651,48 @@
         }
       },
       "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.app_sources": {
+      "name": "app_sources",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "grant_id": {
+          "name": "grant_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "app_sources_grant_id_auth_oauth_consent_id_fk": {
+          "name": "app_sources_grant_id_auth_oauth_consent_id_fk",
+          "tableFrom": "app_sources",
+          "tableTo": "auth_oauth_consent",
+          "columnsFrom": ["grant_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "app_sources_grant_id_unique": {
+          "name": "app_sources_grant_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["grant_id"]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

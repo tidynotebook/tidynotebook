@@ -2,7 +2,7 @@ import { Inline, PresenceAvatar } from '@tidynotebook/ui';
 import type { HistoryRevisionItem } from '@tidynotebook/api-client';
 import { workspacePresenceColor } from '@tidynotebook/core';
 import type { ReactNode } from 'react';
-import { connectedAppName } from '../../lib/connected-apps.ts';
+import { connectedAppMark } from '../../lib/connected-apps.ts';
 import { initialOf } from '../../lib/initial.ts';
 
 /** The people of a version, and the connected app that wrote it for them. */
@@ -77,15 +77,12 @@ function RevisionContributors({
 }
 
 function RevisionApp({ name }: { readonly name: string | null }): ReactNode {
-  const app = connectedAppName({ clientName: name });
+  const mark = connectedAppMark(name);
   return (
     <>
       <span aria-hidden="true">·</span>
-      <span
-        className="truncate"
-        data-tooltip={`The connected app ${app} made this version`}
-      >
-        through {app}
+      <span className="truncate" data-tooltip={mark.hint}>
+        {mark.text}
       </span>
     </>
   );
