@@ -6,11 +6,13 @@ import {
 } from '../features/folders/folders.tsx';
 import { PublishDialog } from '../features/publishing/publish-dialog-entry.tsx';
 import {
+  favouriteOf,
   treeActionAllowed,
   treeMenu,
   type TreeAction,
 } from '../lib/tree-actions.ts';
 import { actionIcon } from './action-icons.tsx';
+import { useFavourites } from './favourites-context.ts';
 import type { NoteTreeModel } from './use-note-tree.ts';
 
 /** Loads the screen of an action while the pointer rests on its row. */
@@ -29,8 +31,13 @@ export function TreeMenu({
   readonly tree: NoteTreeModel;
 }): ReactNode {
   const { menu, access } = tree;
+  const { holds } = useFavourites();
   if (menu === null) return null;
-  const { label, rows, pinned } = treeMenu(tree.targetsOf(menu.keys));
+  const targets = tree.targetsOf(menu.keys);
+  const { label, rows, pinned } = treeMenu(
+    targets,
+    holds(targets.map(favouriteOf)),
+  );
   return (
     <AnchoredMenu
       label={label}

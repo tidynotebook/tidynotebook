@@ -27,6 +27,7 @@ import type {
 } from './model.ts';
 import type { DailyNoteSettings } from '../daily-notes/model.ts';
 import type { TemplateSettings } from '../templates/model.ts';
+import type { StoredFavorites } from '../favorites/model.ts';
 import type { SearchHit } from '../search/service.ts';
 import type { Backlink, BacklinkBoundary } from './backlinks.ts';
 import type { TextSlot } from './task-boxes.ts';
@@ -396,6 +397,12 @@ export type WorkspaceTransaction = {
   templateSettings(): Promise<TemplateSettings | null>;
   /** Replaces the template settings of the actor of this transaction. */
   saveTemplateSettings(settings: TemplateSettings): Promise<void>;
+  /** The favourites of the actor of this transaction, in their order. */
+  favorites(): Promise<StoredFavorites>;
+  /** Replaces the favourites of the actor of this transaction. */
+  saveFavorites(stored: StoredFavorites): Promise<void>;
+  /** The folders among these that hold no live note. */
+  foldersWithoutNote(paths: readonly string[]): Promise<readonly string[]>;
   /** One revision of this workspace, or `null` when it holds no such one. */
   revision(revisionId: string): Promise<RevisionRecord | null>;
 

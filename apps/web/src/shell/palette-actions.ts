@@ -13,7 +13,11 @@ import { publishedLinksTitle } from '../features/publishing/published-links-titl
 import { accountsTitle } from '../lib/accounts.ts';
 import { trashPageGlyph } from '../lib/delete-label.ts';
 import type { MemberSettingsState } from '../lib/member-settings.ts';
-import { moveNoteToTrashPaletteLabel, noteTrashRow } from '../lib/note-menu.ts';
+import {
+  favouriteLabel,
+  moveNoteToTrashPaletteLabel,
+  noteTrashRow,
+} from '../lib/note-menu.ts';
 import {
   formatPaletteActions,
   type ActionIconName,
@@ -37,6 +41,7 @@ export type PaletteCommands = {
   readonly newNote: (folder: string) => void;
   readonly newFolder: (parent: string) => void;
   readonly openToday: () => void;
+  readonly toggleFavourite: (fileId: string) => void;
   readonly toggleSidePanel: () => void;
   readonly toggleSidebar: () => void;
   readonly cycleTheme: () => void;
@@ -58,6 +63,8 @@ export type PaletteFrame = {
   readonly sidePanel: boolean;
   readonly themeIcon: ActionIconName;
   readonly note: NoteScreenActions | null;
+  /** The open note is a favourite of the person. */
+  readonly favourite: boolean;
   readonly otherWorkspaces: readonly Workspace[];
   readonly templates: MemberSettingsState<TemplateSettings>;
   readonly notes: TemplateNoteList;
@@ -118,7 +125,7 @@ function offered(
 
 function noteActions(
   note: NoteScreenActions,
-  { workspaceId, templates, notes, commands }: PaletteFrame,
+  { workspaceId, favourite, templates, notes, commands }: PaletteFrame,
 ): readonly PaletteAction[] {
   return [
     {
@@ -128,6 +135,13 @@ function noteActions(
       icon: 'history',
       run: () =>
         commands.current.go(`/w/${workspaceId}/notes/${note.fileId}/history`),
+    },
+    {
+      id: 'favourite-note',
+      label: favouriteLabel(favourite),
+      keywords: 'favorite star pin bookmark sidebar top',
+      icon: 'favourite',
+      run: () => commands.current.toggleFavourite(note.fileId),
     },
     note.headingLinkAction,
     ...offered(note.makeTask, {
