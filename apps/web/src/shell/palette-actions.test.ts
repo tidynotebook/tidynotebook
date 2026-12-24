@@ -93,7 +93,7 @@ await test('a note gives only the actions that it offers', () => {
   const none = idsOf({});
   assert.deepEqual(
     idsOf({ note }).filter((id) => !none.includes(id)),
-    ['history', 'heading-link', 'print-note'],
+    ['history', 'favourite-note', 'heading-link', 'print-note'],
   );
   assert.equal(
     idsOf({ note: { ...note, publish: () => {} } }).includes('publish-note'),
