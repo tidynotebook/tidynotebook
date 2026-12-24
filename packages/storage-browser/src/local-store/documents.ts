@@ -226,7 +226,15 @@ export const canHoldUnversionedWork = (
 ): boolean =>
   row.unversioned === undefined || holdsUnversionedWork(row, updates);
 
-/** The notes of one partition whose document holds such work. */
+/**
+ * Whether an earlier release wrote this document with no mark, and it holds
+ * words that the server is not known to hold.
+ */
+const holdsUnknownWork = (row: DocumentRow): boolean =>
+  row.unversioned === undefined &&
+  !stateVectorCovers(coverageAfter(row, []), documentStateVector(row.bytes));
+
+/** The notes of one partition whose document holds or can hold such work. */
 export async function notesWithUnversionedWork(
   tables: Tables,
   serverOrigin: string,
@@ -247,7 +255,8 @@ export async function notesWithUnversionedWork(
     .each((stored) => {
       const row = validateDocument(stored);
       const own = updates.filter((update) => update.fileId === row.fileId);
-      if (holdsUnversionedWork(row, own)) fileIds.push(row.fileId);
+      if (holdsUnversionedWork(row, own) || holdsUnknownWork(row))
+        fileIds.push(row.fileId);
     });
   return fileIds;
 }
