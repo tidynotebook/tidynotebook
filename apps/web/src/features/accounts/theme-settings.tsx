@@ -402,10 +402,9 @@ export function ThemeSettings(): ReactNode {
       </Stack>
       <input
         ref={fileInput}
-        className="sr-only"
+        className="hidden"
         type="file"
         accept=".json,application/json"
-        aria-label="Choose a theme file"
         onChange={(event): void => {
           const file = event.target.files?.[0];
           event.target.value = '';

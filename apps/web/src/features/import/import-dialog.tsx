@@ -285,7 +285,6 @@ function ChooseStep({
         className="hidden"
         type="file"
         multiple
-        aria-label="Files to import"
         onChange={(event) => {
           chosen(event.target.files);
           event.target.value = '';
@@ -296,7 +295,6 @@ function ChooseStep({
         className="hidden"
         type="file"
         webkitdirectory=""
-        aria-label="Folder to import"
         onChange={(event) => {
           chosen(event.target.files);
           event.target.value = '';

@@ -505,6 +505,11 @@ await test('a block quote draws a left bar and never a box', () => {
   }
 });
 
+await test('a quote keeps a bar when forced colors remove its background', () => {
+  const forced = rule('@media (forced-colors: active)');
+  assert.deepEqual(forced['.cm-np-quote'], { borderInlineStart: '2px solid' });
+});
+
 await test('each quote level adds one bar from the theme palette', () => {
   for (let level = 1; level <= 4; level += 1) {
     const quote = rule(`.cm-np-quote-${String(level)}`);
