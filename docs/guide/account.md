@@ -78,8 +78,9 @@ administrator first. See [Accounts and invitations](accounts.md).
 ## If your account is locked
 
 You can still export the notes of the workspaces that you own, open billing or
-delete the account. You cannot open or export the workspaces of other people. On
-your own server, ask the administrator to unlock it.
+delete the account. You cannot open or export the workspaces of other people, and
+you get no reminders from them. On your own server, ask the administrator to
+unlock it.
 
 If the page says that you must contact support, a payment does not unlock the
 account.
