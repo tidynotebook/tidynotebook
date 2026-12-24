@@ -213,6 +213,7 @@ export {
 export { DialogHeaderActionsContext } from './dialog-layout-context.ts';
 export type { MenuAlign, MenuAnchor } from './menu.tsx';
 export type { MenuItem } from './menu-row.tsx';
+export { isComposingKey } from './composition.ts';
 export type { MenuSearch } from './menu-search.ts';
 export { overlaySpace, readOverlayColumn } from './overlay-position.ts';
 export type { ScreenArea, VisualViewportBox } from './visible-area.ts';

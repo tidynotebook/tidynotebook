@@ -94,3 +94,17 @@ export function recordOpenedNote(
     ),
   );
 }
+
+/** Forgets the opened notes of one account, or of every account for `null`. */
+export function forgetOpenedNotes(
+  accountId: string | null,
+  storage: Pick<Storage, 'length' | 'key' | 'removeItem'> = localStorage,
+): void {
+  const start =
+    accountId === null ? 'notesapp.opened-notes:' : keyOf(accountId, '');
+  const keys = Array.from({ length: storage.length }, (_, at) =>
+    storage.key(at),
+  );
+  for (const key of keys)
+    if (key?.startsWith(start) === true) storage.removeItem(key);
+}

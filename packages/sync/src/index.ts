@@ -156,6 +156,7 @@ export type { LocalBacklink } from './local-backlinks.ts';
 export { localBacklinks } from './local-backlinks.ts';
 export type { LocalSearchFile, NoteIndex } from './note-index.ts';
 export { createNoteIndex } from './note-index.ts';
+export { typingErrors } from './typing-errors.ts';
 export type { TagNotes } from './tag-list.ts';
 export { tagList } from './tag-list.ts';
 

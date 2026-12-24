@@ -56,6 +56,10 @@ const loadShortcutsDialog = createModuleLoad(
 
 const noWorkspaces: readonly Workspace[] = [];
 
+/** The role is not known while the list of workspaces loads. */
+const mayMake = (workspace: Workspace | null): boolean =>
+  workspace !== null && workspace.role !== 'viewer';
+
 export type ShellFrameModel = ReturnType<typeof useShellFrame>;
 
 /** Reports the page or the Settings section that the address opens. */
@@ -187,19 +191,19 @@ export function useShellFrame(workspaceId: string) {
     cycleTheme: () => theme.setChoice(nextThemeChoice(theme.choice)),
     openShortcuts: shortcuts.request,
     openSettings: () => openSettings(),
+    moveNote: (note) => openDialog({ kind: 'move', items: [note] }),
   };
+  const readOnly = openWorkspace?.role === 'viewer';
   useFrameKeys({
     loadPalette: () => void loadCommandPalette(),
     openPalette: palette.request,
-    toggleSidePanel: () => {
-      if (side.available) side.toggle();
-    },
+    newNote: () => mayMake(openWorkspace) && newNote.create(folders.selected),
+    toggleSidePanel: () => side.available && side.toggle(),
     toggleSidebar: sidebar.toggle,
     openSettings: () => openSettings(),
     openShortcuts: shortcuts.request,
   });
 
-  const readOnly = openWorkspace?.role === 'viewer';
   useStartAction(store === null ? undefined : openWorkspace?.role, {
     'new-note': () => openDialog({ kind: 'start-note' }),
     today: commands.openToday,
