@@ -17,7 +17,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/auth/actor.ts",
       "match": "function `createIdentityAdapter`",
-      "size": 183
+      "size": 179
     },
     {
       "rule": "max-lines",
@@ -925,7 +925,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/keymaps.ts",
       "match": "File",
-      "size": 1007
+      "size": 996
     },
     {
       "rule": "max-lines-per-function",

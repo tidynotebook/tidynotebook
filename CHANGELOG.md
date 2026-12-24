@@ -10,7 +10,6 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Added
 
 - The guide has steps to connect Google Antigravity and Gemini on the web to your notes and to-dos. The plugin package now has the files that Antigravity reads. Before, Antigravity installed the package without its connection to Tidy Notebook. ([PR 1190](https://github.com/tidynotebook/tidynotebook/pull/1190))
-- The `/` menu in a note now has all that you can insert. New are an image, a code block, note boxes, a formula, a diagram, a divider, a footnote, a link to a note, and the date and time. Type a name to find more, such as `/python` for a block of Python code, `/h4` for a small heading, or the name of a template. Your last three choices stand at the top. In a table cell, the menu offers what fits in a cell. ([PR 0000](https://github.com/tidynotebook/tidynotebook/pull/0000))
 
 ### Changed
 
@@ -73,8 +72,6 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Words that you typed directly before a crash of the browser now go to the server when you next open the app with a connection, for 20 notes at most at each start. Before, they stayed on this device until you opened the same note again. This needs a current browser. ([PR 1210](https://github.com/tidynotebook/tidynotebook/pull/1210))
 - **Sign out** now also sends the words that you typed last, and it asks you what to do when some of them are not on the server after 2 seconds. When your device did not store the last words, for example because it is full, the app tells you this before it signs out, in the window where you sign out. Before, it could sign out and not tell you in these cases. ([PR 1210](https://github.com/tidynotebook/tidynotebook/pull/1210))
 - When another person or device deletes a note for good and your device has text of it that was not sent, that text is now in **Needs attention** until you save it as a new note or discard it. Before, it was removed without a message. When you delete the note for good yourself on this device, nothing of it stays there. ([PR 1211](https://github.com/tidynotebook/tidynotebook/pull/1211))
-- Markdown that you type by hand now stays as you type it. A table with `|` marks stays text until you leave it, and then shows as a table. Before, the cursor jumped into the first row in the middle of the second line. A list mark, a quote mark or a closing code fence that you type after the app wrote the same mark no longer doubles it. A closing brace in a code block goes back to its indentation. ([PR 1217](https://github.com/tidynotebook/tidynotebook/pull/1217))
-- **Enter** in an empty last row now leaves a table, as it ends a list. Before, it added a row each time. ([PR 1217](https://github.com/tidynotebook/tidynotebook/pull/1217))
 - A move of many long notes now writes its search index in small parts, so it does not end with an error because one step takes too long. ([PR 1218](https://github.com/tidynotebook/tidynotebook/pull/1218))
 
 ### Operator changes
