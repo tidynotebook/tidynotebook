@@ -1,5 +1,6 @@
 import { createContext } from 'react';
 import type { Freshness } from '../lib/freshness.ts';
+import type { HeldInput } from '../lib/input-hold.ts';
 import type { SyncState } from '../lib/sync-state.ts';
 import type { SyncSession } from '../pwa/sync-session.ts';
 import type { TabNotices } from '../pwa/notices.ts';
@@ -14,6 +15,8 @@ export type SyncValue = {
   readonly requestSync: () => void;
   /** Whether the notes on the screen are the notes of the server. */
   readonly freshness: Freshness;
+  /** Whether the notes wait for the server before they take input. */
+  readonly inputHold: HeldInput;
 };
 
 export const SyncSessionContext = createContext<SyncSession | null>(null);
@@ -34,3 +37,9 @@ export const SyncRequestContext = createContext<() => void>(() => {});
  * stop or start being current, and not on every change of sync.
  */
 export const FreshnessContext = createContext<Freshness | null>(null);
+
+/**
+ * The hold of the input. The value never changes, and a note hears the hold
+ * itself, so only the open note renders when its input opens.
+ */
+export const InputHoldContext = createContext<HeldInput | null>(null);
