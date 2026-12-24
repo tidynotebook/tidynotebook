@@ -25,10 +25,10 @@ export function noteRowClassName(): string {
   return `${pageRowClassName()} overflow-hidden flex-1`;
 }
 export function noteSideRegionClassName(): string {
-  return 'flex h-full overflow-hidden flex-col';
+  return 'flex h-note-side overflow-hidden flex-col';
 }
 export function noteOutlineScrollClassName(): string {
-  return 'overflow-hidden overflow-y-auto overscroll-contain';
+  return 'overflow-hidden overflow-y-auto';
 }
 export function noteNameFieldClassName(): string {
   return `absolute inset-0 w-full min-w-0 max-w-full truncate rounded-md border border-transparent focus:border-edge-line bg-transparent ${noteNameFieldText} text-strong ${transitionSurface} hover:bg-hover ${focusOutline}`;
