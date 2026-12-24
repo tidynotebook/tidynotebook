@@ -823,7 +823,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/files.tsx",
       "match": "function `FilesProvider`",
-      "size": 183
+      "size": 182
     },
     {
       "rule": "max-lines-per-function",
@@ -967,7 +967,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/files.ts",
       "match": "function `createFilesSlice`",
-      "size": 360
+      "size": 351
     },
     {
       "rule": "complexity",

@@ -8,6 +8,8 @@
  * an installation without a DSN loads nothing more.
  */
 
+import { whenIdle } from './when-idle.ts';
+
 /** The errors that the buffer keeps before the reporter loads. */
 const bufferLimit = 5;
 
@@ -73,7 +75,5 @@ export function scheduleErrorReports(signedIn: Promise<boolean>): void {
       })
       .catch(dropErrorBuffer);
   };
-  if (typeof requestIdleCallback === 'function')
-    requestIdleCallback(load, { timeout: 10_000 });
-  else setTimeout(load, 3_000);
+  whenIdle(load);
 }
