@@ -3,11 +3,11 @@
  *
  * The footer tells a person whether their work is on the server. Typing
  * makes short pending periods all the time, and a line that followed each
- * of them flipped on every keystroke. The editor uploads a version only once
- * a person pauses, so the wait counts from the latest edit: "Waiting to
- * upload" appears when work has waited `syncWaitGraceMs` after it, or
- * `syncWaitCapMs` in all. A lost connection shows at once, and a real
- * problem shows at once with its own line and dot.
+ * of them flipped on every keystroke. The editor uploads a version once a
+ * person pauses, and from time to time while they type, so the wait counts
+ * from the latest edit: "Waiting to upload" appears when work has waited
+ * `syncWaitGraceMs` after it, or `syncWaitCapMs` in all. A lost connection
+ * shows at once, and a real problem shows at once with its own line and dot.
  *
  * This decides only what the footer shows. Save, sync, the sign-out warning
  * and the unload guard read the pending facts themselves, at once.
@@ -19,8 +19,8 @@ import { syncDot, type SyncDot, type SyncState } from './sync-state.ts';
 export const syncWaitGraceMs = 4000;
 
 /**
- * How long work may wait for the server in all, so a person who types
- * without a pause for a long time is not told that everything is saved.
+ * How long work may wait for the server in all, so a person whose words do
+ * not arrive during a long time of typing is not told that all is saved.
  */
 export const syncWaitCapMs = 30_000;
 
@@ -86,8 +86,10 @@ export function calmSyncView(
  *
  * A wait starts when work starts to wait and ends when the server has it.
  * Each new edit inside a wait starts the grace period again, and the cap
- * counts from the start of the wait. Once the footer says that work waits,
- * it keeps saying so until the server has the work.
+ * counts from the start of the wait. An upload that the server took during
+ * the typing leaves only later edits, so their wait starts then. Once the
+ * footer says that work waits, it keeps saying so until the server has the
+ * work.
  */
 export function calmSyncTracker(
   initial: CalmSyncFacts,
@@ -134,6 +136,8 @@ export function calmSyncTracker(
   return {
     view: () => shown,
     update: (next) => {
+      const isTaken =
+        facts.state.kind === 'sending' && next.state.kind === 'in-step';
       facts = next;
       const now = Date.now();
       if (!syncWorkPending(next)) {
@@ -141,6 +145,10 @@ export function calmSyncTracker(
         lastEdit = null;
         waitedLong = false;
       } else {
+        if (isTaken) {
+          started = now;
+          waitedLong = false;
+        }
         started ??= now;
         if (next.editing || lastEdit === null) lastEdit = now;
       }

@@ -159,7 +159,7 @@ export function createNoteSession<Token>({
     timers,
     readOnly: () => latest().readOnly,
     notesInUse: () => latest().notesInUse(),
-    headingPath: () => {
+    headingPath: (owed) => {
       const { notesInUse, fileId, dailyLayout, openedSequence } = latest();
       return heading.next({
         path: name.path.current,
@@ -169,8 +169,9 @@ export function createNoteSession<Token>({
         dailyLayout,
         typing: name.typing(),
         edited:
+          owed ||
           note.sequence.current !==
-          (work.versionedSequence() ?? openedSequence),
+            (work.versionedSequence() ?? openedSequence),
       });
     },
     queued: (entry) => latest().onQueued(entry),

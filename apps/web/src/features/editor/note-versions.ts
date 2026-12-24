@@ -3,8 +3,9 @@
  *
  * A draft is recovery data of this device. It follows a pause in typing. A
  * version follows a longer pause, a blur, a hidden tab, or Ctrl + S, and it
- * goes to the server. `note-work.ts` writes both, and this module decides when
- * each one runs and what its result changes in the open note.
+ * goes to the server. Typing with no pause gets a version from time to time.
+ * `note-work.ts` writes both, and this module decides when each one runs and
+ * what its result changes in the open note.
  *
  * A note that reached Trash gets no version. The deletion is an action of the
  * store on the whole file (`note-trash.ts`), so this editor never writes a
@@ -47,6 +48,20 @@ const draftMaxWaitMs = 1000;
  */
 const versionPauseMs = 2500;
 
+/**
+ * The longest time a change waits for its version while the typing goes on, so
+ * a lost device or a closed laptop costs the server only the last seconds. It
+ * is several pauses long, so a person who pauses gets no more versions, and
+ * the history of one who does not has six for each minute at most.
+ */
+const versionMaxWaitMs = 10_000;
+
+/**
+ * What asks for a version. During typing the first heading can be half
+ * written, so that version leaves the name of the note alone.
+ */
+type VersionMoment = 'pause' | 'typing';
+
 /** The clock of the page, injected so a test controls time. */
 export type NoteTimers<Token> = {
   readonly now: () => number;
@@ -63,8 +78,11 @@ export type NoteVersionsPorts<Token> = {
   readonly timers: NoteTimers<Token>;
   readonly readOnly: () => boolean;
   readonly notesInUse: () => readonly NamedNote[];
-  /** The path that the first heading gives at this version, or `null`. */
-  readonly headingPath: () => string | null;
+  /**
+   * The path that the first heading gives at this version, or `null`. `owed`
+   * says that an earlier version holds changes whose heading was not read.
+   */
+  readonly headingPath: (owed: boolean) => string | null;
   /** Hears each version that this editor put in the queue. */
   readonly queued: (entry: QueueEntry | null) => void;
   /** Asks for a read of the store, with a join of its document or without. */
@@ -109,15 +127,22 @@ export function createNoteVersions<Token>({
   readStore,
 }: NoteVersionsPorts<Token>): NoteVersions {
   let pause: Token | null = null;
+  let longest: Token | null = null;
+  // A version during typing did not read the heading, so the next pause does.
+  let headingOwed = false;
   let running: Promise<boolean> | null = null;
   // A boundary that arrives while a checkpoint runs, such as a second toggle
   // of a task box, gets one more checkpoint when the running one ends. The
   // running one froze the document before that change.
-  let again = false;
+  let again: VersionMoment | null = null;
+
+  const cancelLongest = (): void => {
+    if (longest !== null) timers.cancel(longest);
+    longest = null;
+  };
 
   const cancelPause = (): void => {
-    if (pause === null) return;
-    timers.cancel(pause);
+    if (pause !== null) timers.cancel(pause);
     pause = null;
   };
 
@@ -186,20 +211,27 @@ export function createNoteVersions<Token>({
     return false;
   };
 
-  const checkpoint = (): Promise<boolean> => {
+  const createVersion = (moment: VersionMoment): Promise<boolean> => {
+    cancelLongest();
     if (
       note.deleted ||
       readOnly() ||
       work.frozen() ||
-      noteWasReplaced(note, source()) ||
-      work.versionedSequence() === note.sequence.current
+      noteWasReplaced(note, source())
     )
       return Promise.resolve(false);
-    const heading = headingPath();
-    if (heading !== null) {
-      name.rename(heading);
-      note.sequence.current += 1;
+    const isHeld = (): boolean =>
+      work.versionedSequence() === note.sequence.current;
+    if (moment === 'typing') headingOwed ||= !isHeld();
+    else if (headingOwed || !isHeld()) {
+      const heading = headingPath(headingOwed);
+      headingOwed = false;
+      if (heading !== null) {
+        name.rename(heading);
+        note.sequence.current += 1;
+      }
     }
+    if (isHeld()) return Promise.resolve(false);
     // The name was checked when the person kept it. Another note can take the
     // same name later, from another tab or device, and the server would refuse
     // the save, so the reason stands on the note instead.
@@ -213,7 +245,7 @@ export function createNoteVersions<Token>({
       return Promise.resolve(false);
     }
     if (running !== null) {
-      again = true;
+      if (again !== 'pause') again = moment;
       return running;
     }
     // The checkpoint keeps the work in its own transaction, so the draft write
@@ -225,17 +257,21 @@ export function createNoteVersions<Token>({
     running = run;
     void run.finally(() => {
       if (running === run) running = null;
-      if (again) {
-        again = false;
-        void checkpoint();
+      if (again !== null) {
+        const next = again;
+        again = null;
+        void createVersion(next);
       }
     });
     return run;
   };
 
+  const checkpoint = (): Promise<boolean> => createVersion('pause');
+
   const cancel = (): void => {
     drafts.cancel();
     cancelPause();
+    cancelLongest();
   };
 
   const touch = (): void => {
@@ -245,6 +281,10 @@ export function createNoteVersions<Token>({
       pause = null;
       void checkpoint();
     }, versionPauseMs);
+    longest ??= timers.defer(() => {
+      longest = null;
+      void createVersion('typing');
+    }, versionMaxWaitMs);
   };
 
   return {

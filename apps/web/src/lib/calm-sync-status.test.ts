@@ -102,6 +102,23 @@ await test('typing without a pause shows the wait at the cap', (t) => {
   tracker.dispose();
 });
 
+await test('uploads during typing without a pause show no wait', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const tick = (ms: number): void => t.mock.timers.tick(ms);
+  const { tracker, seen } = track(synced);
+  for (let upload = 0; upload < 6; upload += 1) {
+    typeFor(tracker, tick, 10_080);
+    tracker.update({ ...onDevice, state: { kind: 'sending' } });
+    tick(300);
+    tracker.update(onDevice);
+  }
+  assert.deepEqual(seen, []);
+  // The uploads end, so the words wait too long.
+  typeFor(tracker, tick, syncWaitCapMs + 240);
+  assert.deepEqual(seen, [{ line: waitingLine, dot: 'pending' }]);
+  tracker.dispose();
+});
+
 await test('a lost connection shows at once', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   const { tracker, seen } = track(synced);
