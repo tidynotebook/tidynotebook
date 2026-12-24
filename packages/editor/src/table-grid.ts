@@ -1665,7 +1665,7 @@ function tableLayout(widths: readonly number[]): TableLayout {
         .slice(0, -1)
         .map((width) => {
           total += width;
-          return `linear-gradient(to right, transparent ${String(total - 1)}px, var(--notes-border-line) ${String(total - 1)}px, var(--notes-border-line) ${String(total)}px, transparent ${String(total)}px)`;
+          return `linear-gradient(to right, transparent ${String(total - 1)}px, var(--notes-border-subtle) ${String(total - 1)}px, var(--notes-border-subtle) ${String(total)}px, transparent ${String(total)}px)`;
         })
         .join(', ') || 'none',
   };
