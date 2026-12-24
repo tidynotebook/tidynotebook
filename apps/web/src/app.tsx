@@ -32,7 +32,7 @@ import {
 } from './app/workspace-context.ts';
 import {
   type EarlyWorkspaces,
-  readWorkspaceList,
+  askWorkspaceList,
 } from './app/workspace-list.ts';
 import { useWorkspaceLoader } from './app/workspace-loader.ts';
 import { StoreContext } from './app/store-context.ts';
@@ -172,15 +172,13 @@ export function AppProviders({
   );
   useIdleAccountReset(
     storeValue.store,
-    session.status === 'signed-in' && session.error === null
-      ? (session.account?.accountId ?? null)
-      : null,
+    session.confirmed ? (session.account?.accountId ?? null) : null,
   );
 
   const refresh = useCallback((accountId?: string) => {
     earlyList.current = askEarly(
       accountId ?? keptAccountId(),
-      readWorkspaceList,
+      askWorkspaceList,
     );
     setGeneration((current) => current + 1);
   }, []);
@@ -204,6 +202,7 @@ export function AppProviders({
       status: session.status,
       account: session.account,
       error: session.error,
+      confirmed: session.confirmed,
       refresh,
       recheck: session.recheck,
       signOut: doSignOut,

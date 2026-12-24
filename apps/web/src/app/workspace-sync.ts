@@ -98,10 +98,9 @@ export function useWorkspaceSync(
   const hold = useInputHold(store, accountId, workspaceId, online, state);
   const savingWords = useWaitingWords(store, accountId, workspaceId);
   const syncSession = useSyncSession();
-  const { recheck: recheckAccount, error: accountProblem } =
-    useContext(SessionContext);
+  const { recheck: recheckAccount, confirmed } = useContext(SessionContext);
   const accountConfirmed = useRef(false);
-  accountConfirmed.current = accountProblem === null;
+  accountConfirmed.current = confirmed;
   const wake = useRef<() => void>(() => {});
 
   useEffect(() => {

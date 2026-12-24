@@ -39,10 +39,13 @@ import { createReminderDisplays } from './reminder-displays.ts';
 import {
   forEachBounded,
   isCacheableAsset,
+  isServerFailure,
   notificationAddress,
+  opensShell,
   preloadedResponse,
   servedByWorker,
 } from './routing.ts';
+import { settlesWithin, startWaitMs } from '../lib/start-wait.ts';
 
 /**
  * What this worker uses of its own registration.
@@ -273,31 +276,57 @@ async function servePinned(request: Request): Promise<Response | undefined> {
   }
 }
 
+/** The page shell of this build, or `undefined` when the device holds none. */
+async function cachedShell(): Promise<Response | undefined> {
+  try {
+    const cache = await self.caches.open(appCacheName);
+    return await cache.match('/index.html');
+  } catch {
+    return undefined;
+  }
+}
+
+/** The document of a navigation, from the network. */
+async function fetchDocument(event: FetchEvent): Promise<Response> {
+  // The browser started this request while it started the worker, so the
+  // answer is often already on its way. A browser with no preload, and a
+  // preload that the registration refused, both answer nothing here and
+  // the worker asks for the document itself.
+  return (
+    preloadedResponse(await event.preloadResponse) ??
+    (await fetch(event.request))
+  );
+}
+
+/**
+ * Serves a navigation from the network, and from the cached shell when the
+ * network fails. An address of the application also takes the shell when the
+ * server fails or does not answer in time.
+ */
+async function serveNavigation(event: FetchEvent): Promise<Response> {
+  const network = fetchDocument(event);
+  // The browser reports a preload that nobody waits for as an error.
+  event.waitUntil(network.catch(() => undefined));
+  const isShell = opensShell(event.request, self.location.origin);
+  if (isShell && !(await settlesWithin(network, startWaitMs))) {
+    const shell = await cachedShell();
+    if (shell !== undefined) return shell;
+  }
+  try {
+    const answer = await network;
+    if (!isShell || !isServerFailure(answer.status)) return answer;
+    return (await cachedShell()) ?? answer;
+  } catch {
+    // A network error and not a thrown error. The page then reports a lost
+    // connection, the way it does for a request this worker never saw.
+    return (await cachedShell()) ?? Response.error();
+  }
+}
+
 /** Serves one fetch without ever storing a private response. */
 async function handleFetch(event: FetchEvent): Promise<Response> {
   const request = event.request;
-  if (request.mode === 'navigate') {
-    try {
-      // The browser started this request while it started the worker, so the
-      // answer is often already on its way. A browser with no preload, and a
-      // preload that the registration refused, both answer nothing here and
-      // the worker asks for the document itself.
-      const preloaded = preloadedResponse(await event.preloadResponse);
-      if (preloaded !== null) return preloaded;
-      return await fetch(request);
-    } catch {
-      try {
-        const cache = await self.caches.open(appCacheName);
-        const shell = await cache.match('/index.html');
-        if (shell !== undefined) return shell;
-      } catch {
-        // Storage is unavailable, so there is no cached shell to serve.
-      }
-      // A network error and not a thrown error. The page then reports a lost
-      // connection, the way it does for a request this worker never saw.
-      return Response.error();
-    }
-  }
+  if (request.mode === 'navigate') return serveNavigation(event);
   if (isCacheableAsset(request, self.location.origin)) {
     try {
       return await serveAsset(request);

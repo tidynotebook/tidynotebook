@@ -86,6 +86,7 @@ await test('a note that starts again does not keep the access that it lost befor
     status: 'signed-in',
     account,
     error: null,
+    confirmed: true,
     refresh: () => {},
     recheck: () => {},
     signOut: () => Promise.resolve(),

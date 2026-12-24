@@ -16,11 +16,16 @@ import {
   workspaceChoiceKey,
   workspaceListKey,
 } from '../lib/workspace-choice.ts';
+import { settlesWithin, startWaitMs } from '../lib/start-wait.ts';
 import { problemMessage } from './problem-message.ts';
 import { readStored, writeStored } from './stored-value.ts';
 import type { SessionStatus } from './session-context.ts';
 import type { WorkspaceState, WorkspaceValue } from './workspace-context.ts';
-import { type EarlyWorkspaces, readWorkspaceList } from './workspace-list.ts';
+import {
+  type EarlyWorkspaces,
+  type WorkspaceRead,
+  askWorkspaceList,
+} from './workspace-list.ts';
 
 type WorkspaceSnapshot = {
   readonly accountId: string | null;
@@ -70,6 +75,28 @@ function settleWorkspaceList(
 }
 
 /**
+ * Opens the list of this device when the first answer of the server is late.
+ * The answer still settles the list when it arrives.
+ */
+function openWhenLate(
+  read: WorkspaceRead,
+  accountId: string,
+  update: (change: (current: WorkspaceSnapshot) => WorkspaceSnapshot) => void,
+): void {
+  const left = read.askedAt + startWaitMs - performance.now();
+  void settlesWithin(read.result, Math.max(0, left)).then((inTime) => {
+    if (inTime) return;
+    const kept = parseCachedWorkspaces(readStored(workspaceListKey(accountId)));
+    if (kept.length === 0) return;
+    update((current) =>
+      current.accountId === accountId && current.state.status !== 'ready'
+        ? settleWorkspaceList(current, accountId, kept, null, 'fallback')
+        : current,
+    );
+  });
+}
+
+/**
  * Loads the workspaces of the signed-in account and the one to open.
  *
  * `chooseWorkspace` decides which one that is: the choice of this device, then
@@ -109,7 +136,7 @@ export function useWorkspaceLoader(
     readonly mutation: typeof mutation.current;
     readonly generation: number;
     readonly retryGeneration: number;
-    readonly result: ReturnType<typeof readWorkspaceList>;
+    readonly asked: WorkspaceRead;
     published: boolean;
   } | null>(null);
   const state: WorkspaceState =
@@ -151,8 +178,7 @@ export function useWorkspaceLoader(
         mutation: requestedMutation,
         generation,
         retryGeneration,
-        result:
-          earlyFor(earlyList.current, activeAccount) ?? readWorkspaceList(),
+        asked: earlyFor(earlyList.current, activeAccount) ?? askWorkspaceList(),
         published: false,
       };
       earlyList.current = null;
@@ -181,7 +207,7 @@ export function useWorkspaceLoader(
     async function load(
       request: NonNullable<typeof listRead.current>,
     ): Promise<void> {
-      const result = await request.result;
+      const result = await request.asked.result;
       if (cancelled) return;
       if (mutation.current !== requestedMutation) {
         // An adopt or forget completed after this read started. Ask again
@@ -283,6 +309,7 @@ export function useWorkspaceLoader(
           rememberAccess(available);
       }
     }
+    openWhenLate(read.asked, activeAccount, setSnapshot);
     void load(read);
     return () => {
       cancelled = true;

@@ -11,6 +11,7 @@ import {
 } from '@tidynotebook/api-client';
 import { waitsForConsent } from '../lib/legal.ts';
 import { createAccountRecheck } from '../lib/locked.ts';
+import { settlesWithin, startWaitMs } from '../lib/start-wait.ts';
 import { createTrialRecheck } from '../lib/trial.ts';
 import { problemMessage } from './problem-message.ts';
 import { cachedAccount, rememberAccount } from './kept-account.ts';
@@ -39,6 +40,37 @@ export function useProductAnalytics(
   }, [accountId, allows, period]);
 }
 
+/** Reads the account again when its trial ends. */
+function useTrialEnd(account: Account | null, recheck: () => void): void {
+  const [trialRecheck] = useState(() => createTrialRecheck(recheck));
+  useEffect(() => {
+    if (
+      account?.controls.trialState !== 'active' ||
+      account.controls.trialEndsAt === null
+    )
+      return;
+    const end = Date.parse(account.controls.trialEndsAt);
+    let timer: number | undefined;
+    const check = (): void => {
+      window.clearTimeout(timer);
+      const now = Date.now();
+      if (now >= end)
+        timer = window.setTimeout(check, trialRecheck(performance.now()));
+      else
+        timer = window.setTimeout(
+          check,
+          Math.min(2147483647, end - Date.now()),
+        );
+    };
+    check();
+    window.addEventListener('focus', check);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', check);
+    };
+  }, [account, trialRecheck]);
+}
+
 /** How long one read of the account again can take. */
 const accountReadLimitMs = 5000;
 
@@ -50,6 +82,7 @@ export function useSessionLoader(
   readonly status: SessionStatus;
   readonly account: Account | null;
   readonly error: string | null;
+  readonly confirmed: boolean;
   readonly adoptPreferences: (preferences: Preferences) => void;
   readonly adoptProfileName: (name: string) => void;
   readonly recheck: () => void;
@@ -60,18 +93,32 @@ export function useSessionLoader(
   const [status, setStatus] = useState<SessionStatus>('loading');
   const [account, setAccount] = useState<Account | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
   // The session epoch. A load of the session and a sign-out move it on, and a
   // read of the account again that started in an earlier one is dropped.
   const epoch = useRef(0);
+  // Counts the answers of a recheck, which are newer than the first read.
+  const rechecked = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
     epoch.current += 1;
+    const recheckedBefore = rechecked.current;
     async function load(): Promise<void> {
       setStatus('loading');
       setError(null);
-      const result = await (generation === 0 ? initialAccount : getAccount());
-      if (cancelled) return;
+      setConfirmed(false);
+      const read = generation === 0 ? initialAccount : getAccount();
+      if (generation === 0 && !(await settlesWithin(read, startWaitMs))) {
+        const kept = await cachedAccount();
+        if (cancelled) return;
+        if (kept !== null) {
+          setAccount(kept);
+          setStatus('signed-in');
+        }
+      }
+      const result = await read;
+      if (cancelled || rechecked.current !== recheckedBefore) return;
       if (result.error !== undefined || result.data === undefined) {
         const responseStatus = result.response?.status ?? 0;
         if (responseStatus === 401) {
@@ -99,6 +146,7 @@ export function useSessionLoader(
       rememberAccount(result.data);
       setAccount(result.data);
       setStatus('signed-in');
+      setConfirmed(true);
     }
     void load();
     return () => {
@@ -136,12 +184,15 @@ export function useSessionLoader(
       limit: () => AbortSignal.timeout(accountReadLimitMs),
       epoch: () => epoch.current,
       adopt: (read) => {
+        rechecked.current += 1;
         rememberAccount(read);
         setAccount(read);
         setStatus('signed-in');
         setError(null);
+        setConfirmed(true);
       },
       signOut: () => {
+        rechecked.current += 1;
         rememberAccount(null);
         setAccount(null);
         setStatus('signed-out');
@@ -160,33 +211,7 @@ export function useSessionLoader(
     return () => window.removeEventListener('focus', recheck);
   }, [rechecksOnFocus, recheck]);
 
-  const [trialRecheck] = useState(() => createTrialRecheck(recheck));
-  useEffect(() => {
-    if (
-      account?.controls.trialState !== 'active' ||
-      account.controls.trialEndsAt === null
-    )
-      return;
-    const end = Date.parse(account.controls.trialEndsAt);
-    let timer: number | undefined;
-    const check = (): void => {
-      window.clearTimeout(timer);
-      const now = Date.now();
-      if (now >= end)
-        timer = window.setTimeout(check, trialRecheck(performance.now()));
-      else
-        timer = window.setTimeout(
-          check,
-          Math.min(2147483647, end - Date.now()),
-        );
-    };
-    check();
-    window.addEventListener('focus', check);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('focus', check);
-    };
-  }, [account, trialRecheck]);
+  useTrialEnd(account, recheck);
 
   const invalidate = useCallback((): void => {
     epoch.current += 1;
@@ -196,6 +221,7 @@ export function useSessionLoader(
     status,
     account,
     error,
+    confirmed,
     adoptPreferences,
     adoptProfileName,
     recheck,

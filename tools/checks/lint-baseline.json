@@ -281,7 +281,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app.tsx",
       "match": "function `AppProviders`",
-      "size": 155
+      "size": 154
     },
     {
       "rule": "complexity",
@@ -305,7 +305,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app/workspace-sync.ts",
       "match": "function `useWorkspaceSync`",
-      "size": 175
+      "size": 174
     },
     {
       "rule": "max-lines-per-function",
