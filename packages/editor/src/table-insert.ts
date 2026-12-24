@@ -1,13 +1,15 @@
 /**
  * The commands that make a table and that leave one with the keyboard.
  */
+import { syntaxTree } from '@codemirror/language';
 import {
   EditorSelection,
   type EditorState,
   type Line,
   type TransactionSpec,
 } from '@codemirror/state';
-import { insideLiteral } from './literal-context.ts';
+import type { SyntaxNode } from '@lezer/common';
+import { mathBlockNode } from './math-syntax.ts';
 import { tableAt, writeTable } from './table-grid.ts';
 
 /** The header cells of a new table, until the person names them. */
@@ -16,6 +18,25 @@ export const tableHeaderPlaceholders = ['Column 1', 'Column 2'] as const;
 /** The text of one table cell: one line, with its pipes escaped. */
 function tableCellText(text: string): string {
   return text.replaceAll(/\s+/g, ' ').trim().replaceAll('|', '\\|');
+}
+
+/**
+ * Whether the line that starts at `pos` stands in a fenced code block or in
+ * display math. A block with no closing line runs to the end of the note.
+ */
+function startsInCodeOrMath(state: EditorState, pos: number): boolean {
+  for (
+    let node: SyntaxNode | null = syntaxTree(state).resolveInner(pos, -1);
+    node !== null;
+    node = node.parent
+  )
+    if (
+      (node.name === 'FencedCode' || node.name === mathBlockNode) &&
+      node.from < pos &&
+      node.to >= pos
+    )
+      return true;
+  return false;
 }
 
 /**
@@ -38,7 +59,7 @@ export function tableSpec(state: EditorState): TransactionSpec | null {
   const range = state.selection.main;
   const startLine = state.doc.lineAt(range.from);
   const endLine = state.doc.lineAt(range.to);
-  if (insideLiteral(state, range.from)) return null;
+  if (startsInCodeOrMath(state, startLine.from)) return null;
   if (tableAt(state, range.from) !== null || tableAt(state, range.to) !== null)
     return null;
   const selected = tableCellText(state.doc.sliceString(range.from, range.to));

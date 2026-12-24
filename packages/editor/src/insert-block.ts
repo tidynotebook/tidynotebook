@@ -163,7 +163,7 @@ export const insertCommands: readonly SlashCommand[] = [
   {
     id: 'inline-formula',
     label: 'Inline formula',
-    keywords: 'math equation latex katex line',
+    keywords: 'math equation latex katex',
     hint: null,
     group: 'Insert',
     quiet: true,

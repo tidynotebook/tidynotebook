@@ -77,7 +77,6 @@ await test('a block stays in the list item or the quote of the caret', () => {
 
 await test('a block is not written inside a code block', () => {
   assert.equal(insertBlockSpec(stateOf('```\n‸\n```'), code), null);
-  assert.equal(tableSpec(stateOf('```\n‸\n```')), null);
 });
 
 await test('a block goes after a code block of a list', () => {
@@ -86,7 +85,18 @@ await test('a block goes after a code block of a list', () => {
     applied(`${list}‸`, (state) => insertBlockSpec(state, code)),
     `${list}\`\`\`\n‸\n\`\`\`\n`,
   );
-  assert.notEqual(tableSpec(stateOf(`${list}‸`)), null);
+});
+
+await test('a table is written everywhere but in code and math blocks', () => {
+  for (const text of ['```\n‸\n```', 'a\n\n```\nb\n‸', 'a\n\n$$\nx\n‸'])
+    assert.equal(tableSpec(stateOf(text)), null, text);
+  for (const text of [
+    'See [a l‸ink](https://a.example)',
+    'Some `co‸de` here',
+    '- a\n\n  ```\n  b\n  ```\n\n‸',
+    '```\na\n```\n‸',
+  ])
+    assert.notEqual(tableSpec(stateOf(text)), null, text);
 });
 
 await test('a divider keeps the empty item of the caret', () => {
