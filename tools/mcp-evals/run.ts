@@ -24,6 +24,9 @@ Gives a set of real tasks to a model that has the MCP tools of this worktree and
 nothing else. It then compares the notes, the tasks and the links in the
 application with the correct end of each task.
 
+To count the calls and the tokens of fixed jobs without a model, run
+"pnpm eval:mcp:replay".
+
 The run uses "pnpm dev" of this worktree, and starts it when it does not run.
 Each task gets a new account, which the run removes. The model comes from the
 login of the "claude" command, without its settings, hooks, memory, built-in

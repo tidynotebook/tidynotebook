@@ -26,6 +26,7 @@ import { dailyNoteOperations, dailyTargetSchema } from './daily-note.ts';
 import { toolMutationId } from './mutation-id.ts';
 import {
   accepted,
+  exactMatch,
   maxWriteTextUnits,
   openDailyNote,
   writeContract,
@@ -123,16 +124,12 @@ async function readHead(input: Record<string, unknown>, call: ContractCall) {
   return { file, head, epoch, bytes, source };
 }
 function exactOffset(source: string, anchor: string): number {
-  const at = source.indexOf(anchor);
-  if (at < 0)
-    throw new NoteStateFailure(
-      'The anchor is not in the note. Read the note again and choose text from the note.',
-    );
-  if (source.indexOf(anchor, at + 1) >= 0)
-    throw new NoteStateFailure(
-      'The anchor occurs more than once. Read the note again and choose text that occurs once.',
-    );
-  return at;
+  try {
+    return exactMatch(source, anchor, 'anchor');
+  } catch (error) {
+    if (error instanceof ToolFailure) throw new NoteStateFailure(error.message);
+    throw error;
+  }
 }
 function appendRanges(
   input: Record<string, unknown>,
