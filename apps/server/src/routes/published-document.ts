@@ -327,10 +327,8 @@ export const noteBodyClasses = [
   '[&_.notes-code-number]:text-syntax-number [&_.notes-code-tag]:text-syntax-tag [&_.notes-code-attribute]:text-syntax-attribute',
   '[&_.notes-code-punctuation]:text-syntax-punctuation [&_.notes-code-invalid]:text-danger',
   // The inline HTML, as `inlineHtmlRules` of the editor draws it. A key is a
-  // hint with the divider edge, and a mark is the tone surface of the accent
-  // with the strong text on it.
+  // hint with the divider edge. `noteProseClassName` draws a mark.
   '[&_kbd]:rounded-sm [&_kbd]:border [&_kbd]:border-edge-line [&_kbd]:bg-surface [&_kbd]:px-1 [&_kbd]:font-mono [&_kbd]:text-note-mono',
-  '[&_mark]:rounded-sm [&_mark]:bg-accent-surface [&_mark]:px-0.5 [&_mark]:text-strong',
   // A subscript and a superscript take the script step and the keyword
   // offset of the editor, so neither moves its line, and small text the
   // small step.

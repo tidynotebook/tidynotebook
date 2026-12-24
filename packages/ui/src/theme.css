@@ -551,6 +551,7 @@
     var(--color-accent) 65%,
     var(--task-match-contrast-base, #000)
   );
+  --color-mark-surface: var(--notes-mark-surface, #2c3849);
   --color-success: var(
     --notes-row-text-success,
     var(--notes-success-text, #59b871)
@@ -676,6 +677,8 @@
 @custom-variant content-h5 (& h5);
 @custom-variant content-h6 (& h6);
 @custom-variant content-emphasis (& :is(strong, b));
+@custom-variant content-mark (& mark);
+@custom-variant content-mark-link (& mark a);
 @custom-variant content-th (& th);
 @custom-variant content-ul (& ul);
 @custom-variant content-task-list-item (& .task-list-item);

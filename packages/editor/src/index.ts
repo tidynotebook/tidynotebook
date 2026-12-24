@@ -43,7 +43,6 @@ export { codeCommands, insertCommands } from './insert-block.ts';
 export { noteLinkText } from './completion.ts';
 export { openFindAndReplace, setNoteLinkSource } from './extensions.ts';
 export type {
-  EditorShortcut,
   FormatAction,
   FormatActionId,
   FormatScope,
@@ -55,7 +54,6 @@ export {
   formatActions,
   runFormatAction,
   runTableAction,
-  shortcuts,
 } from './keymaps.ts';
 export type {
   ScreenRect,
@@ -151,3 +149,5 @@ export {
   mergeDocumentUpdates,
   updateActors,
 } from '@tidynotebook/note-document';
+export type { EditorShortcut } from './shortcuts.ts';
+export { shortcuts } from './shortcuts.ts';
