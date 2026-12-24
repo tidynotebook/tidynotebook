@@ -52,6 +52,7 @@ await test('the account contract names every browser session operation', () => {
     'openAccountPortal',
     'openSyncNotices',
     'revokeOtherSessions',
+    'listConnectedAppChanges',
     'listNotificationChannels',
     'createNotificationChannel',
     'updateNotificationChannel',
