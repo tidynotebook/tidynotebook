@@ -201,6 +201,7 @@ export async function prepareImport(
           // A file that the archive or the disk cannot give stays out alone.
           if (error instanceof ZipRefusedError || error instanceof DOMException)
             return 'damaged';
+          if (error instanceof MarkdownLimitError) return 'limits';
           throw error;
         });
       if (typeof result === 'string')

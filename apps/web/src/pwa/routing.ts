@@ -79,6 +79,30 @@ export function servedByWorker(
 }
 
 /**
+ * Whether the server always answers a navigation with the page shell.
+ *
+ * Only then can the cached shell take the place of a slow answer or of a
+ * failure. Any other address can do work on the server or name a file, for
+ * example the return from Google sign-in, so its own answer must arrive.
+ */
+export function opensShell(request: RoutedRequest, origin: string): boolean {
+  if (request.method !== 'GET' || request.mode !== 'navigate') return false;
+  const url = new URL(request.url);
+  return (
+    url.origin === origin &&
+    (url.pathname === '/' || url.pathname.startsWith('/w/'))
+  );
+}
+
+/**
+ * Whether the server, or a proxy before it, could not answer. A network that
+ * asks for a sign-in of its own answers 511, and its page must open.
+ */
+export function isServerFailure(status: number): boolean {
+  return status >= 500 && status !== 511;
+}
+
+/**
  * The answer that navigation preload already started, or `null`.
  *
  * A controlled navigation waits for the worker to start before its request

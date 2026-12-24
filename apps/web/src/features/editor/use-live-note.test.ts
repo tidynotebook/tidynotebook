@@ -91,6 +91,7 @@ function openLiveNote() {
     status: 'signed-in',
     account,
     error: null,
+    confirmed: true,
     refresh: () => {},
     recheck: () => {},
     signOut: () => Promise.resolve(),

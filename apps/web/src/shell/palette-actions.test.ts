@@ -71,6 +71,7 @@ const idsOf = (change: Partial<PaletteFrame>) =>
 
 await test('a viewer gets no action that writes', () => {
   assert.deepEqual(idsOf({ readOnly: true }), [
+    'filter-notes',
     'toggle-sidebar',
     'toggle-theme',
     'shortcuts',

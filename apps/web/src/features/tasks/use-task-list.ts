@@ -9,12 +9,12 @@ import { taskDestination } from './lists.ts';
 import { createTaskCommands } from './task-commands.ts';
 import { latestCompletions, tabStopRow } from './task-list-rows.ts';
 import { useAddTask } from './use-add-task.ts';
-import { useChangeNotice } from './use-change-notice.ts';
 import { useRowActions } from './use-row-actions.ts';
 import { useRowEditor } from './use-row-editor.ts';
 import { useTaskChanges } from './use-task-changes.ts';
 import { useTaskCompletion } from './use-task-completion.ts';
 import { useTaskListData, type TaskListInput } from './use-task-list-data.ts';
+import { useTaskPicks } from './use-task-picks.ts';
 import { useTaskSelection } from './use-task-selection.ts';
 
 export type TaskListModel = ReturnType<typeof useTaskList>;
@@ -31,23 +31,28 @@ function useNewest(tasks: ReadonlyMap<string, Task>) {
   return newest;
 }
 
+/** Why the list or a change of it failed, as the page states it. */
+function useFailure(unread: boolean) {
+  const [failure, setFailure] = useState('');
+  return {
+    failure:
+      failure ||
+      (unread ? 'The tasks could not be read from this device.' : ''),
+    fail: (message = 'The task change could not be saved on this device.') =>
+      setFailure(message),
+  };
+}
+
 /** The state of one task list page, which its views share. */
 export function useTaskList(input: TaskListInput) {
-  const { workspaceId, list, feedback, view } = input;
+  const { workspaceId, list, feedback, change, view } = input;
   const data = useTaskListData(input);
   const { accountId, scope, known, groups, rows } = data;
   const { selected } = data.open;
   const completedList = list.id === 'completed';
   const readOnly = !view.role || view.role === 'viewer';
-  // The page shows one toast at a time.
-  const change = useChangeNotice(() => {
-    if (feedback.notice) feedback.dismiss(feedback.notice);
-  });
-  const [failure, setFailure] = useState('');
+  const { failure, fail } = useFailure(view.failed);
   const [linkMessage, reportLink] = useState('');
-  const fail = (
-    message = 'The task change could not be saved on this device.',
-  ) => setFailure(message);
   const addButton = useRef<HTMLButtonElement>(null);
   const add = useAddTask(!completedList, addButton);
 
@@ -104,8 +109,10 @@ export function useTaskList(input: TaskListInput) {
     show: change.show,
     fail,
   });
+  const picks = useTaskPicks(editor.groups, commands.readOnly);
   const actions = useRowActions({
     commands,
+    picks,
     selection,
     selected,
     complete(...completed) {
@@ -127,9 +134,7 @@ export function useTaskList(input: TaskListInput) {
     readOnly,
     change,
     changes,
-    failure:
-      failure ||
-      (view.failed ? 'The tasks could not be read from this device.' : ''),
+    failure,
     linkMessage,
     reportLink,
     addButton,
@@ -147,6 +152,7 @@ export function useTaskList(input: TaskListInput) {
     loading: completedList ? view.reading : view.loading,
     commands,
     selection,
+    picks,
     completionContext: completion.context,
     editor,
     actions,

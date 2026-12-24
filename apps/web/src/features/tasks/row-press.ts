@@ -18,6 +18,23 @@ export function rowPressOpens<T extends PressTarget>(
   return target.closest(ownControl) === null;
 }
 
+/**
+ * What a click on a row picks: the row with Ctrl or Cmd, and each row up to
+ * it with Shift. While rows are picked, a click with no key adds a row or
+ * takes it out, so a finger can pick rows too. With no picked rows, a click on
+ * a row that nobody can pick keeps its other work.
+ */
+export function rowClickPicks(
+  keys: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean },
+  picking: boolean,
+  editable: boolean,
+): 'range' | 'add' | 'toggle' | null {
+  if (!picking && !editable) return null;
+  if (keys.shiftKey) return 'range';
+  if (keys.ctrlKey || keys.metaKey) return 'add';
+  return picking ? 'toggle' : null;
+}
+
 /** The longest time between two taps that still makes a double tap. */
 export const doubleTapMs = 500;
 
