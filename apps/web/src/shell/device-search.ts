@@ -474,6 +474,8 @@ async function pageIndexOf(state: Held): Promise<NoteIndex | null> {
     state.source.read(),
   ]);
   if (held !== state) return null;
+  state.notes.clear();
+  for (const file of files) state.notes.set(file.fileId, file.revisionId);
   state.pageIndex ??= createNoteIndex();
   state.pageIndex.replace(files);
   return state.pageIndex;
