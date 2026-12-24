@@ -21,7 +21,7 @@ import {
   MarkdownLimitError,
   portableRelativePath,
 } from '@tidynotebook/markdown';
-import type { Tool } from '@modelcontextprotocol/server';
+import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
 import { createDocumentService } from '@tidynotebook/storage-server';
 import { toolMutationId } from './mutation-id.ts';
 import { closestLines, hintList, linesWith } from './note-hints.ts';
@@ -154,6 +154,10 @@ function unchanged(
   };
 }
 
+export function refusal(text: string): CallToolResult {
+  return { isError: true, content: [{ type: 'text', text }] };
+}
+
 export function writeTool(
   definition: Tool,
   operations: readonly OperationId[],
@@ -202,20 +206,13 @@ export function writeTool(
           throw new Error('The tool answer is not valid.');
         return result(body);
       } catch (error) {
-        return {
-          isError: true,
-          content: [
-            {
-              type: 'text',
-              text:
-                error instanceof ToolFailure
-                  ? error.message
-                  : scope === 'tasks:write'
-                    ? 'The server cannot change the task. Try again later.'
-                    : 'The server cannot change the note. Try again later.',
-            },
-          ],
-        };
+        return refusal(
+          error instanceof ToolFailure
+            ? error.message
+            : scope === 'tasks:write'
+              ? 'The server cannot change the task. Try again later.'
+              : 'The server cannot change the note. Try again later.',
+        );
       }
     },
   };

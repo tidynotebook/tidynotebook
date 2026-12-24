@@ -64,14 +64,8 @@
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/mcp/incremental-tools.ts",
-      "match": "async function",
-      "size": 152
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/server/src/mcp/incremental-tools.ts",
       "match": "function `incrementalTool`",
-      "size": 220
+      "size": 185
     },
     {
       "rule": "max-lines-per-function",

@@ -200,18 +200,131 @@ function patchRanges(
 }
 /** What makes a second call a retry of the first one. */
 function callIdentity(edit: Record<string, unknown>): Record<string, unknown> {
-  const { version, ...change } = edit;
-  const { workspaceId, fileId, requestId } = change;
-  if (requestId === undefined) return edit;
-  // A model that gives both often makes up the request ID and uses it for more
-  // than one change, so the text of the change counts too.
-  if (version !== undefined) return change;
+  const { workspaceId, fileId, requestId, version } = edit;
+  if (requestId === undefined || version !== undefined) return edit;
   return {
     workspaceId,
     ...(fileId === undefined ? { daily: true } : { fileId }),
     requestId,
   };
 }
+
+/**
+ * The revision ID of a change with a request ID. It does not name the version,
+ * so a retry finds the change when only one of the two calls has a version.
+ */
+function changeRevision(
+  grantId: string,
+  name: string,
+  edit: Record<string, unknown>,
+): string | null {
+  const { version: _version, ...change } = edit;
+  return change.requestId === undefined || change.fileId === undefined
+    ? null
+    : toolMutationId(grantId, `${name}:revision`, change);
+}
+
+/**
+ * Whether the change of a revision ID is new, saved before, or repeated on
+ * purpose by an app that knows a version from after that change.
+ */
+async function changeState(
+  call: ContractCall,
+  workspaceId: string,
+  revisionId: string,
+  version: unknown,
+): Promise<'new' | 'saved' | 'repeated'> {
+  const read = async (id: string) => {
+    const answer = await call('getRevision', {
+      params: { workspaceId, revisionId: id },
+      query: { content: 'text' },
+    });
+    return answer.status === 404
+      ? null
+      : writeContract(async () => answer, 'getRevision', {});
+  };
+  const saved = await read(revisionId);
+  if (saved === null) return 'new';
+  if (typeof version !== 'string') return 'saved';
+  if (version === revisionId) return 'repeated';
+  const known = await read(version);
+  return known !== null &&
+    Date.parse(text(known, 'serverTime')) >
+      Date.parse(text(saved, 'serverTime'))
+    ? 'repeated'
+    : 'saved';
+}
+
+/** Finds the save of an earlier attempt of the same change. */
+async function earlierChange(
+  call: ContractCall,
+  grantId: string,
+  name: string,
+  edit: Record<string, unknown>,
+  mutationId: string,
+) {
+  const workspaceId = text(edit, 'workspaceId');
+  const probe = await incrementalProbe(name, edit);
+  const changeId = changeRevision(grantId, name, edit);
+  let revisionId = changeId ?? randomUUID();
+  return {
+    revisionId: () => revisionId,
+    async isSaved() {
+      const receipt = await writeContract(call, 'getMutationReceipt', {
+        params: { workspaceId, mutationId },
+        query: { digest: probe },
+      });
+      if (
+        !['absent', 'other_request', 'accepted'].includes(
+          text(receipt, 'status'),
+        )
+      )
+        throw new Error('The receipt state is missing.');
+      if (receipt.status !== 'absent') return true;
+      if (changeId === null) return false;
+      const state = await changeState(
+        call,
+        workspaceId,
+        changeId,
+        edit.version,
+      );
+      if (state === 'repeated') revisionId = randomUUID();
+      return state === 'saved';
+    },
+  };
+}
+
+type SavedNote = ReturnType<typeof accepted> & { readonly headMoved: boolean };
+
+async function withSavedText(
+  saved: SavedNote,
+  returnText: unknown,
+  call: ContractCall,
+) {
+  if (returnText === undefined) return saved;
+  try {
+    const savedText = await readNotePage(
+      {
+        ...record(returnText),
+        workspaceId: saved.workspaceId,
+        fileId: saved.fileId,
+        version: saved.version,
+      },
+      call,
+      (page) => fits({ ...saved, savedText: page }),
+    );
+    return { ...saved, savedText };
+  } catch (error) {
+    return {
+      ...saved,
+      savedTextError:
+        error instanceof ToolFailure
+          ? error.message
+          : 'The change is saved. Use read_note with the returned version to read it.',
+    };
+  }
+}
+
 function incrementalTool(
   name: string,
   description: string,
@@ -280,7 +393,7 @@ function incrementalTool(
       let fileId = typeof input.fileId === 'string' ? input.fileId : undefined;
       const { returnText, ...edit } = input;
       const mutationId = toolMutationId(grantId, name, callIdentity(edit));
-      const probe = await incrementalProbe(name, edit);
+      const change = await earlierChange(call, grantId, name, edit, mutationId);
       const earlier = {
         workspaceId,
         ...(fileId === undefined ? {} : { fileId }),
@@ -288,46 +401,7 @@ function incrementalTool(
         earlierAttempt: true,
         message: earlierMessage,
       };
-      async function wasAccepted() {
-        const receipt = await writeContract(call, 'getMutationReceipt', {
-          params: { workspaceId, mutationId },
-          query: { digest: probe },
-        });
-        if (
-          !['absent', 'other_request', 'accepted'].includes(
-            text(receipt, 'status'),
-          )
-        )
-          throw new Error('The receipt state is missing.');
-        return receipt.status !== 'absent';
-      }
-      async function withSavedText(
-        saved: ReturnType<typeof accepted> & { headMoved: boolean },
-      ) {
-        if (returnText === undefined) return saved;
-        try {
-          const savedText = await readNotePage(
-            {
-              ...record(returnText),
-              workspaceId,
-              fileId: saved.fileId,
-              version: saved.version,
-            },
-            call,
-            (page) => fits({ ...saved, savedText: page }),
-          );
-          return { ...saved, savedText };
-        } catch (error) {
-          return {
-            ...saved,
-            savedTextError:
-              error instanceof ToolFailure
-                ? error.message
-                : 'The change is saved. Use read_note with the returned version to read it.',
-          };
-        }
-      }
-      if (await wasAccepted()) return earlier;
+      if (await change.isSaved()) return earlier;
       try {
         if (input.daily !== undefined) {
           const daily = await openDailyNote(call, workspaceId, input.daily, {
@@ -344,7 +418,11 @@ function incrementalTool(
             },
           });
           if (daily.changed)
-            return withSavedText({ ...daily, headMoved: false });
+            return withSavedText(
+              { ...daily, headMoved: false },
+              returnText,
+              call,
+            );
           fileId = daily.fileId;
         }
         if (fileId === undefined)
@@ -369,7 +447,7 @@ function incrementalTool(
               expectedHeads: { [fileId]: version },
               revisions: [
                 {
-                  revisionId: randomUUID(),
+                  revisionId: change.revisionId(),
                   fileId,
                   parents: [version],
                   path: text(head.file, 'path'),
@@ -416,11 +494,11 @@ function incrementalTool(
                 version !== input.version) ||
               (Array.isArray(body.superseded) && body.superseded.length > 0),
           };
-          return withSavedText(saved);
+          return withSavedText(saved, returnText, call);
         }
         throw new Error('The bounded edit did not end.');
       } catch (error) {
-        if (error instanceof NoteStateFailure && (await wasAccepted()))
+        if (error instanceof NoteStateFailure && (await change.isSaved()))
           return earlier;
         throw error;
       }
