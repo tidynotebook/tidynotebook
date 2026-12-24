@@ -407,7 +407,7 @@ await test('a restart keeps the count of the tries that failed', async (t) => {
   const failed = { count: 2, at: '2026-12-25T00:00:00.000Z' };
   await store.noteFailedTry(accountId, entry.input.mutationId, failed);
   await store.tasks.noteFailedTry(accountId, workspaceId, task, failed);
-  store.close();
+  await store.close();
   const again = await openLocalStore('https://notes.example.test', {
     indexedDB,
     IDBKeyRange,

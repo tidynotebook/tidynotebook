@@ -46,7 +46,9 @@ import {
 } from './failed-tries.ts';
 import type { ProtocolFit } from './protocol.ts';
 import {
+  batchBody,
   divideQueue,
+  sentRun,
   takeBatchable,
   type DividedQueue,
 } from './queue-order.ts';

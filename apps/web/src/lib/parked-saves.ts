@@ -18,6 +18,9 @@ import { displayNoteName } from './note-name.ts';
 /** The suffix a recovered copy of a note carries. */
 export const recoveredSuffix = ' (recovered)';
 
+const failedSentence =
+  'The server could not process this save after several tries.';
+
 /** One sentence for each refusal code this release knows. */
 const codeSentences: Readonly<Record<string, string>> = {
   path_conflict: 'Another note already uses that name.',
@@ -39,7 +42,9 @@ const codeSentences: Readonly<Record<string, string>> = {
     'This workspace is out of storage. Free space or ask the owner to change plans, then retry.',
   snapshot_required: 'This device must download the workspace again first.',
   unsupported_version: 'This device is too old for the server.',
-  internal_error: 'The server could not process this save after several tries.',
+  internal_error: failedSentence,
+  storage_unavailable: failedSentence,
+  unexpected_response: failedSentence,
   not_found: 'The server has no note to save this text into.',
   forbidden: 'The server does not allow a save of this note.',
   unrenderable_note:
