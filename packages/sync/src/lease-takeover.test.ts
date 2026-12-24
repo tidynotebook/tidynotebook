@@ -25,6 +25,9 @@ class Browser {
   store = new FakeStore();
   hasLocks = true;
   readonly locks = new Set<string>();
+  /** What the browser answers when a page asks whether another is open. */
+  isOpen = (owner: string): Promise<boolean> =>
+    Promise.resolve(this.locks.has(owner));
   readonly timers: { at: number; run: () => void; page: Page | null }[] = [];
 
   constructor() {
@@ -43,9 +46,7 @@ class Browser {
         this.timers.push(timer);
         return () => this.drop(timer);
       },
-      isOpen: this.hasLocks
-        ? (owner) => Promise.resolve(this.locks.has(owner))
-        : undefined,
+      isOpen: this.hasLocks ? (owner) => this.isOpen(owner) : undefined,
     });
     keeper.start();
     return { keeper, page };
@@ -86,6 +87,38 @@ class Browser {
 
 async function settle(): Promise<void> {
   for (let turn = 0; turn < 30; turn += 1) await Promise.resolve();
+}
+
+/** An answer that never comes. */
+const silence = (): Promise<never> => new Promise(() => {});
+
+/** An answer that comes when the test gives it. */
+function later<T>(): { answer: Promise<T>; give: (value: T) => void } {
+  let give: (value: T) => void = () => undefined;
+  const answer = new Promise<T>((resolve) => {
+    give = resolve;
+  });
+  return { answer, give };
+}
+
+/** What `ask` answered, or `undefined` while it has no answer. */
+function answerOf<T>(ask: Promise<T>): { value: T | undefined } {
+  const state: { value: T | undefined } = { value: undefined };
+  void ask.then((value) => {
+    state.value = value;
+  });
+  return state;
+}
+
+/** Counts the tries to take the lease from now on. */
+function countTakes(store: FakeStore): { count: number } {
+  const { acquireLease } = store;
+  const takes = { count: 0 };
+  store.acquireLease = (...input) => {
+    takes.count += 1;
+    return acquireLease.apply(store, input);
+  };
+  return takes;
 }
 
 /** A browser whose first tab holds the lease and whose second tab waits. */
@@ -248,6 +281,7 @@ await test('a page that stops its lease sends nothing more', async () => {
   assert.equal(await keeper.gate.hold(), false);
   await stopped;
   assert.equal(browser.store.lease, null);
+  assert.equal(keeper.held(), false);
 });
 
 await test('without locks, the lease of a page that ended lasts until its end time', async () => {
@@ -326,4 +360,308 @@ await test('a clock that jumps back does not keep the lease of a page that ended
   second.keeper.look();
   await browser.advance(goneOwnerWaitMs + 500);
   assert.equal(await second.keeper.gate.hold(), true);
+});
+
+for (const [name, answer] of [
+  ['fails', () => Promise.reject(new Error('denied'))],
+  ['never answers', silence],
+] as const) {
+  await test(`a browser whose lock query ${name} does not stop the sending`, async () => {
+    const browser = new Browser();
+    browser.isOpen = answer;
+    const first = browser.open('first');
+    await browser.advance(2_000);
+    assert.equal(await first.keeper.gate.hold(), true);
+    assert.equal(browser.store.lease?.provable, false);
+    await browser.advance(ttlMs * 4);
+    assert.equal(await first.keeper.gate.hold(), true);
+    const second = browser.open('second');
+    await browser.advance(ttlMs * 2);
+    assert.equal(await second.keeper.gate.hold(), false);
+    browser.end(first.page);
+    await browser.advance(ttlMs + checkMs + 2_000);
+    assert.equal(await second.keeper.gate.hold(), true);
+  });
+
+  await test(`a query about another tab that ${name} takes no lease`, async () => {
+    const { browser, first, second } = await twoTabs();
+    const { isOpen } = browser;
+    browser.isOpen = answer;
+    browser.end(first.page);
+    second.keeper.look();
+    const takes = countTakes(browser.store);
+    await browser.advance(goneOwnerWaitMs + 3_000);
+    assert.equal(second.keeper.held(), false);
+    // The page counts as open, so the next check comes at the normal time.
+    assert.equal(takes.count, 1);
+    // The next query works, so the page that ended is found then.
+    browser.isOpen = isOpen;
+    await browser.advance(checkMs + goneOwnerWaitMs);
+    assert.equal(await second.keeper.gate.hold(), true);
+  });
+}
+
+await test('one lease read with no answer delays the send and does not stop it', async () => {
+  const browser = new Browser();
+  const { keeper } = browser.open('first');
+  await browser.advance(0);
+  const { store } = browser;
+  const { readLeaseState } = store;
+  store.readLeaseState = silence;
+  const hold = answerOf(keeper.gate.hold());
+  await browser.advance(4_999);
+  assert.equal(hold.value, undefined);
+  store.readLeaseState = readLeaseState;
+  await browser.advance(1);
+  assert.equal(hold.value, true);
+});
+
+for (const [name, answer] of [
+  ['fails', () => Promise.reject(new Error('The store is closed.'))],
+  ['never answers', silence],
+] as const)
+  await test(`a store whose lease read ${name} gives no right to send`, async () => {
+    const browser = new Browser();
+    const { keeper } = browser.open('first');
+    await browser.advance(0);
+    const changes: boolean[] = [];
+    keeper.onChange((held) => changes.push(held));
+    const { store } = browser;
+    const { readLeaseState } = store;
+    store.readLeaseState = answer;
+    const hold = answerOf(keeper.gate.hold());
+    await browser.advance(10_000);
+    assert.equal(hold.value, false);
+    store.readLeaseState = readLeaseState;
+    await browser.advance(1_000);
+    // The engine rests after a refusal, so the keeper must tell it.
+    assert.deepEqual(changes.slice(0, 1), [false]);
+    assert.equal(changes.at(-1), true);
+    assert.equal(await keeper.gate.hold(), true);
+  });
+
+await test('a late answer of an old check gives no right to send', async () => {
+  const { browser, first, second } = await twoTabs();
+  const { store } = browser;
+  const { acquireLease } = store;
+  const old = later<boolean>();
+  store.acquireLease = (ownerId, expiresAt, options) =>
+    ownerId === 'first'
+      ? old.answer
+      : acquireLease.call(store, ownerId, expiresAt, options);
+  await browser.advance(checkMs + 5_000);
+  assert.equal(first.keeper.held(), false);
+  store.acquireLease = acquireLease;
+  store.lease = {
+    ownerId: 'second',
+    expiresAt: store.nowMs + ttlMs,
+    provable: true,
+  };
+  await browser.advance(1_000);
+  old.give(true);
+  await browser.advance(0);
+  assert.equal(first.keeper.held(), false);
+  assert.equal(await first.keeper.gate.hold(), false);
+  await browser.advance(ttlMs);
+  assert.deepEqual([first.keeper.held(), second.keeper.held()], [false, true]);
+});
+
+await test('a pause during a check costs the tab one second', async () => {
+  const browser = new Browser();
+  const { keeper, page } = browser.open('first');
+  await browser.advance(0);
+  const { store } = browser;
+  const { acquireLease } = store;
+  const slow = later<boolean>();
+  store.acquireLease = () => slow.answer;
+  await browser.advance(checkMs);
+  page.paused = true;
+  store.acquireLease = acquireLease;
+  await browser.advance(8_000);
+  // The end of the limit runs before the answer that was ready.
+  page.paused = false;
+  await browser.advance(0);
+  slow.give(true);
+  await browser.advance(999);
+  assert.equal(keeper.held(), false);
+  await browser.advance(1);
+  assert.equal(keeper.held(), true);
+  assert.equal(await keeper.gate.hold(), true);
+});
+
+await test('a pause during a lease read does not stop the send', async () => {
+  const { browser, first, second } = await twoTabs();
+  const { store } = browser;
+  const { readLeaseState } = store;
+  const slow = later<typeof store.lease>();
+  const old = store.lease;
+  store.readLeaseState = () => slow.answer;
+  const hold = answerOf(first.keeper.gate.hold());
+  await browser.advance(0);
+  first.page.paused = true;
+  store.readLeaseState = readLeaseState;
+  await browser.advance(8_000);
+  first.page.paused = false;
+  await browser.advance(0);
+  slow.give(old);
+  await browser.advance(0);
+  assert.equal(hold.value, true);
+  assert.equal(second.keeper.held(), false);
+});
+
+await test('a pause during a lease read that lasts too long sends nothing', async () => {
+  const { browser, first, second } = await twoTabs();
+  const { store } = browser;
+  const { readLeaseState } = store;
+  const slow = later<typeof store.lease>();
+  const old = store.lease;
+  store.readLeaseState = () => slow.answer;
+  const hold = answerOf(first.keeper.gate.hold());
+  await browser.advance(0);
+  first.page.paused = true;
+  store.readLeaseState = readLeaseState;
+  await browser.advance(ttlMs + checkMs);
+  assert.equal(second.keeper.held(), true);
+  // The answer is from before the pause, and it names this tab.
+  slow.give(old);
+  first.page.paused = false;
+  await browser.advance(0);
+  assert.equal(hold.value, false);
+  assert.equal(await second.keeper.gate.hold(), true);
+});
+
+await test('a listener that throws does not stop the renewal or the other listeners', async () => {
+  const browser = new Browser();
+  const { keeper } = browser.open('first');
+  await browser.advance(0);
+  const heard: boolean[] = [];
+  const stopThrowing = keeper.onChange(() => {
+    throw new Error('The listener failed.');
+  });
+  keeper.onChange((held) => heard.push(held));
+  const { store } = browser;
+  const { acquireLease } = store;
+  store.acquireLease = () => Promise.reject(new Error('The store is closed.'));
+  await assert.rejects(browser.advance(checkMs), /The listener failed/);
+  store.acquireLease = acquireLease;
+  stopThrowing();
+  await browser.advance(ttlMs);
+  assert.deepEqual(heard, [false, true]);
+  assert.equal(await keeper.gate.hold(), true);
+});
+
+await test('a stop does not wait for a check that never answers', async () => {
+  const browser = new Browser();
+  const { keeper } = browser.open('first');
+  await browser.advance(0);
+  const { store } = browser;
+  const { acquireLease } = store;
+  store.acquireLease = silence;
+  await browser.advance(checkMs);
+  store.acquireLease = acquireLease;
+  const stopped = answerOf(keeper.stop().then(() => 'stopped'));
+  assert.equal(await keeper.gate.hold(), false);
+  await browser.advance(5_000);
+  assert.equal(stopped.value, 'stopped');
+  assert.equal(store.lease, null);
+  assert.equal(browser.timers.length, 0);
+  keeper.start();
+  await browser.advance(0);
+  assert.equal(await keeper.gate.hold(), true);
+});
+
+await test('a lease that the last check takes during a stop is given back', async () => {
+  const browser = new Browser();
+  const { store } = browser;
+  const { acquireLease } = store;
+  const slow = later<undefined>();
+  store.acquireLease = async (ownerId, expiresAt, options) => {
+    await slow.answer;
+    return acquireLease.call(store, ownerId, expiresAt, options);
+  };
+  const { keeper } = browser.open('first');
+  await browser.advance(0);
+  const stopped = answerOf(keeper.stop().then(() => 'stopped'));
+  slow.give(undefined);
+  await browser.advance(0);
+  assert.equal(stopped.value, 'stopped');
+  assert.equal(store.lease, null);
+  assert.equal(keeper.held(), false);
+});
+
+await test('a tab that took the lease of a page that ended renews it at the normal pace', async () => {
+  const { browser, first, second } = await twoTabs();
+  browser.end(first.page);
+  second.keeper.look();
+  await browser.advance(goneOwnerWaitMs + 500);
+  assert.equal(second.keeper.held(), true);
+  const takes = countTakes(browser.store);
+  await browser.advance(ttlMs);
+  assert.equal(takes.count, 3);
+});
+
+await test('a tab that finds the lease free after a page ended renews it at the normal pace', async () => {
+  const { browser, first, second } = await twoTabs();
+  browser.end(first.page);
+  second.keeper.look();
+  await browser.advance(500);
+  browser.store.lease = null;
+  await browser.advance(goneOwnerWaitMs);
+  assert.equal(second.keeper.held(), true);
+  const takes = countTakes(browser.store);
+  await browser.advance(ttlMs);
+  assert.equal(takes.count, 3);
+});
+
+for (const [name, answer] of [
+  ['takes no lease', () => Promise.resolve(false)],
+  ['gets no answer', silence],
+] as const)
+  await test(`a listener that stops the tab when a check ${name} leaves no timer`, async () => {
+    const browser = new Browser();
+    const { keeper } = browser.open('first');
+    await browser.advance(0);
+    keeper.onChange(() => void keeper.stop());
+    browser.store.acquireLease = answer;
+    await browser.advance(checkMs + 5_000);
+    assert.equal(keeper.held(), false);
+    assert.equal(browser.timers.length, 0);
+  });
+
+await test('a tab that stops before its first check takes no lease', async () => {
+  const browser = new Browser();
+  const { keeper } = browser.open('first');
+  const takes = countTakes(browser.store);
+  await keeper.stop();
+  await browser.advance(ttlMs);
+  assert.equal(takes.count, 0);
+});
+
+await test('a release that never answers does not stop the next start', async () => {
+  const browser = new Browser();
+  const { keeper } = browser.open('first');
+  await browser.advance(0);
+  browser.store.releaseLease = silence;
+  void keeper.stop();
+  keeper.start();
+  const hold = answerOf(keeper.gate.hold());
+  await browser.advance(5_000);
+  assert.equal(hold.value, true);
+});
+
+await test('a page must be gone at two checks that follow each other', async () => {
+  const { browser, first, second } = await twoTabs();
+  browser.end(first.page);
+  second.keeper.look();
+  await browser.advance(400);
+  const { store } = browser;
+  const { acquireLease } = store;
+  store.acquireLease = silence;
+  await browser.advance(goneOwnerWaitMs);
+  store.acquireLease = acquireLease;
+  // The check between them got no answer, so the wait starts again.
+  await browser.advance(5_000 + 1_000);
+  assert.equal(second.keeper.held(), false);
+  await browser.advance(goneOwnerWaitMs);
+  assert.equal(second.keeper.held(), true);
 });

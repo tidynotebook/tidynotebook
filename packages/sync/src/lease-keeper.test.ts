@@ -87,6 +87,7 @@ await test('the keeper takes the lease and renews it with no traffic', async () 
     ttlMs: 3_000,
     clock: () => clock.now,
     schedule: clock.schedule,
+    isOpen: undefined,
   });
   const changes: boolean[] = [];
   keeper.onChange((held) => changes.push(held));
@@ -111,6 +112,7 @@ await test('a gate release keeps the lease for every other engine', async () => 
     ttlMs: 3_000,
     clock: () => clock.now,
     schedule: clock.schedule,
+    isOpen: undefined,
   });
   keeper.start();
   await clock.advance(0);
@@ -129,6 +131,7 @@ await test('a second tab waits and takes over when the first stops', async () =>
     ttlMs: 3_000,
     clock: () => clock.now,
     schedule: clock.schedule,
+    isOpen: undefined,
   };
   const first = createLeaseKeeper(row.store, { ...options, ownerId: 'tab-a' });
   const second = createLeaseKeeper(row.store, { ...options, ownerId: 'tab-b' });
@@ -155,6 +158,7 @@ await test('a frozen first tab loses the lease after its life', async () => {
     ttlMs: 3_000,
     clock: () => clock.now,
     schedule: clock.schedule,
+    isOpen: undefined,
   });
   keeper.start();
   await clock.advance(2_000);
@@ -172,6 +176,7 @@ await test('a store that cannot answer stops the sending until it answers', asyn
     ttlMs: 3_000,
     clock: () => clock.now,
     schedule: clock.schedule,
+    isOpen: undefined,
   });
   const changes: boolean[] = [];
   keeper.onChange((held) => changes.push(held));
@@ -207,6 +212,7 @@ await test('the gate waits for the first check of a tab that just started', asyn
     ttlMs: 3_000,
     clock: () => clock.now,
     schedule: clock.schedule,
+    isOpen: undefined,
   });
   keeper.start();
   // An engine asks before the store answered. No other tab holds the lease,
@@ -235,6 +241,7 @@ await test('a start during a stop takes the lease after the release', async () =
     ttlMs: 30_000,
     clock: () => clock.now,
     schedule: clock.schedule,
+    isOpen: undefined,
   });
   keeper.start();
   await settle();

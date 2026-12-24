@@ -19,6 +19,8 @@ import {
   type RemoteChange,
 } from './local-port.ts';
 import { FakeStore } from '../test-data/fake-store.ts';
+import { startPass } from './engine-pass.ts';
+import { createLeaseKeeper } from './lease-keeper.ts';
 import { acquireWorkerLease, releaseWorkerLease } from './lease.ts';
 import {
   backoffDelay,
@@ -2698,6 +2700,89 @@ await test('an engine on a lease gate never takes or gives back the lease', asyn
   assert.ok(holds >= 1);
   assert.equal(releases, 1);
   assert.equal(store.lease, null, 'the engine wrote no lease row');
+});
+
+await test('an engine sends again as soon as the keeper has its lease back', async () => {
+  const store = new FakeStore();
+  store.cursors.set(`${accountId}/${workspaceId}`, '20');
+  const reads: string[] = [];
+  const sentAt: number[] = [];
+  const start = store.nowMs;
+  let timers: { at: number; run: () => void }[] = [];
+  const keeper = createLeaseKeeper(store, {
+    ownerId: 'owner-again',
+    ttlMs: 30_000,
+    clock: () => store.nowMs,
+    schedule: (ms, run) => {
+      const timer = { at: store.nowMs + ms, run };
+      timers.push(timer);
+      return () => {
+        timers = timers.filter((other) => other !== timer);
+      };
+    },
+    isOpen: undefined,
+  });
+  const notices: SyncNotice[] = [];
+  const engine = createSyncEngine(store, accountId, workspaceId, {
+    ownerId: 'owner-again',
+    operations: stubOperations({
+      changes: membershipFeed(20, reads),
+      commit: (input) => {
+        sentAt.push(store.nowMs - start);
+        return Promise.resolve({
+          ok: true as const,
+          value: accepted(input.mutationId, ['rev-a'], '21'),
+        });
+      },
+    }),
+    interval: () => 300_000,
+    sleep: endlessSleep,
+    lease: keeper.gate,
+    announce: (notice) => {
+      notices.push(notice);
+    },
+  });
+  const stopHearing = keeper.onChange(() => engine.requestSync());
+  keeper.start();
+  const controller = new AbortController();
+  const running = engine.run(controller.signal);
+  await waitFor(() => reads.length === 1);
+  const { readLeaseState } = store;
+  store.readLeaseState = () => new Promise(() => {});
+  store.enqueue(queuedEntry('file-a', 'rev-a', '# A\n', null, 'mutation-1'));
+  engine.requestSync();
+  while (sentAt.length === 0 && store.nowMs - start < 60_000) {
+    await new Promise((resolve) => setImmediate(resolve));
+    store.nowMs += 100;
+    if (notices.some(({ kind }) => kind === 'lease-lost'))
+      store.readLeaseState = readLeaseState;
+    for (const { at, run } of timers.filter(
+      ({ at: due }) => due <= store.nowMs,
+    )) {
+      timers = timers.filter((other) => other.at !== at || other.run !== run);
+      run();
+    }
+  }
+  // Two reads with a limit of 5 s, and the next check one second after them.
+  assert.ok(sentAt[0] !== undefined && sentAt[0] <= 11_500, String(sentAt[0]));
+  controller.abort();
+  engine.stop();
+  stopHearing();
+  await running;
+  await keeper.stop();
+});
+
+await test('a pass ends with its run', () => {
+  const run = new AbortController();
+  const lease = {
+    hold: () => Promise.resolve(true),
+    release: () => Promise.resolve(),
+  };
+  const pass = startPass(run.signal, lease, stubOperations({}));
+  assert.equal(pass.signal.aborted, false);
+  run.abort();
+  assert.equal(pass.signal.aborted, true);
+  assert.equal(pass.isLeaseLost(), false);
 });
 
 await test('an engine whose gate is closed sends and reads nothing', async () => {

@@ -13,6 +13,9 @@
  * a short wait. A page that the browser only paused stays open, so its lease
  * lasts until its end time, and the page sends nothing after that time.
  *
+ * What the browser states about pages is only a help. When it fails or is
+ * late, the page counts as open, and the lease moves at its end time.
+ *
  * The timer is injected, so a test drives the clock and the ticks itself.
  */
 import type { LeaseGate } from './engine.ts';
@@ -38,6 +41,25 @@ export const goneOwnerWaitMs = 2_000;
 
 /** How long a tab that said goodbye gets to give its lease back. */
 const goodbyeWaitMs = 250;
+
+/** How long the browser gets to state whether a page is open. */
+const openPageLimitMs = 1_000;
+
+/** How long one read of the store and one complete check of the lease get. */
+const checkLimitMs = 5_000;
+
+/**
+ * How soon a check that got no answer runs again. A page that wakes after a
+ * pause can hear the end of its limit before an answer that was ready.
+ */
+const noAnswerWaitMs = 1_000;
+
+/** The result of one check of the lease. */
+type Check = {
+  readonly taken: boolean;
+  /** The lease of a page that is gone, which the next check can take. */
+  readonly gone: LeaseState | null;
+};
 
 /** The lease of one tab, kept alive while the tab runs. */
 export type LeaseKeeper = {
@@ -65,10 +87,10 @@ export function createLeaseKeeper(
     readonly clock?: () => number;
     readonly schedule?: Schedule;
     /**
-     * Whether the page of one owner is open, or absent where the browser
+     * Whether the page of one owner is open, or `undefined` where the browser
      * cannot tell.
      */
-    readonly isOpen?: ((ownerId: string) => Promise<boolean>) | undefined;
+    readonly isOpen: ((ownerId: string) => Promise<boolean>) | undefined;
   },
 ): LeaseKeeper {
   const { ownerId, isOpen } = options;
@@ -84,7 +106,8 @@ export function createLeaseKeeper(
   let abandoned: LeaseState | null = null;
   let running = false;
   let cancel: (() => void) | null = null;
-  let ticking: Promise<void> = Promise.resolve();
+  /** The check that runs now. A caller that comes meanwhile waits for it. */
+  let ticking: Promise<void> | null = null;
   let stopping: Promise<void> = Promise.resolve();
   // The first check of a start. Until it ends, `held` only states that the
   // tab did not ask yet, and not that another tab holds the lease.
@@ -93,15 +116,36 @@ export function createLeaseKeeper(
   const set = (next: boolean): void => {
     if (next === held) return;
     held = next;
-    for (const listener of [...listeners]) listener(held);
+    for (const listener of [...listeners])
+      try {
+        listener(held);
+      } catch (error: unknown) {
+        // The page reports it, and the lease goes on.
+        schedule(0, () => {
+          throw error;
+        });
+      }
   };
+
+  /** The answer of `work`, or `fallback` when it fails or is late. */
+  const within = <T>(ms: number, work: Promise<T>, fallback: T): Promise<T> =>
+    new Promise((resolve) => {
+      const stopTimer = schedule(ms, () => resolve(fallback));
+      const end = (answer: T): void => {
+        stopTimer();
+        resolve(answer);
+      };
+      work.then(end, () => end(fallback));
+    });
 
   /** The lease of another owner whose page ended, or `null`. */
   const leaseOfGonePage = async (): Promise<LeaseState | null> => {
     if (isOpen === undefined) return null;
     const lease = await local.readLeaseState();
     if (lease === null || !lease.provable) return null;
-    return (await isOpen(lease.ownerId)) ? null : lease;
+    return (await within(openPageLimitMs, isOpen(lease.ownerId), true))
+      ? null
+      : lease;
   };
 
   const take = (from?: LeaseState): Promise<boolean> =>
@@ -115,48 +159,56 @@ export function createLeaseKeeper(
    * tell: a clock that jumped forward and back puts it in the future again.
    */
   const isStillOwner = async (): Promise<boolean> => {
-    try {
-      const lease = await local.readLeaseState();
-      return lease?.ownerId === ownerId && lease.expiresAt > clock();
-    } catch {
-      return false;
-    }
+    const lease = await within(checkLimitMs, local.readLeaseState(), null);
+    return lease?.ownerId === ownerId && lease.expiresAt > clock();
   };
 
-  /** Takes the lease, also from a page that was gone at the last check too. */
-  const takeOrLook = async (): Promise<boolean> => {
-    const before = abandoned;
-    abandoned = null;
-    provable ||= (await isOpen?.(ownerId)) ?? false;
-    if (await take()) return true;
+  /**
+   * Takes the lease, also from a page that was gone at the last check too.
+   *
+   * It answers what it found and decides nothing, because its answer can come
+   * after a newer check decided.
+   */
+  const check = async (before: LeaseState | null): Promise<Check> => {
+    if (isOpen !== undefined)
+      provable ||= await within(openPageLimitMs, isOpen(ownerId), false);
+    if (await take()) return { taken: true, gone: null };
     const gone = await leaseOfGonePage();
-    if (gone === null) return false;
-    if (gone.ownerId === before?.ownerId && gone.expiresAt === before.expiresAt)
-      return take(gone);
-    abandoned = gone;
-    return false;
+    if (
+      gone !== null &&
+      gone.ownerId === before?.ownerId &&
+      gone.expiresAt === before.expiresAt
+    )
+      return { taken: await take(gone), gone: null };
+    return { taken: false, gone };
   };
 
-  const tick = async (): Promise<void> => {
-    if (!running) return;
-    let taken = false;
-    try {
-      taken = await takeOrLook();
-    } catch {
-      // A store that cannot answer holds no proof of the lease, so the tab
-      // stops sending until the next tick proves it again.
-      taken = false;
-    }
-    if (!running) return;
-    set(taken);
-    tickAfter(abandoned === null ? everyMs : goneOwnerWaitMs);
+  /** Stops the sending without a proof of the lease, and asks again soon. */
+  const doubt = (): void => {
+    abandoned = null;
+    tickAfter(noAnswerWaitMs);
+    set(false);
+  };
+
+  const tick = (): Promise<void> => {
+    if (!running) return Promise.resolve();
+    ticking ??= within(checkLimitMs, check(abandoned), null).then((found) => {
+      ticking = null;
+      if (!running) return;
+      if (found === null) {
+        doubt();
+        return;
+      }
+      abandoned = found.gone;
+      tickAfter(found.gone === null ? everyMs : goneOwnerWaitMs);
+      set(found.taken);
+    });
+    return ticking;
   };
 
   const tickAfter = (ms: number): void => {
     cancel?.();
-    cancel = schedule(ms, () => {
-      ticking = ticking.then(tick);
-    });
+    cancel = schedule(ms, () => void tick());
   };
 
   return {
@@ -164,8 +216,7 @@ export function createLeaseKeeper(
       if (running) return;
       running = true;
       // A release that still runs would remove the lease of this start.
-      ticking = stopping.catch(() => {}).then(tick);
-      checked = ticking;
+      checked = stopping.then(tick);
     },
     held: () => held,
     gate: {
@@ -174,11 +225,12 @@ export function createLeaseKeeper(
       // reads that another tab sends when no other tab is open.
       hold: async () => {
         await checked;
-        if (running && held) {
-          ticking = ticking.then(async () => {
-            if (!(await isStillOwner())) await tick();
-          });
-          await ticking;
+        if (!held) return false;
+        if (!(await isStillOwner())) {
+          await tick();
+          // That check can have begun before the browser paused this page. The
+          // engine rests after a refusal, and only a change of `held` wakes it.
+          if (!(await isStillOwner()) && running && held) doubt();
         }
         return running && held;
       },
@@ -199,14 +251,16 @@ export function createLeaseKeeper(
       cancel?.();
       cancel = null;
       const last = ticking;
-      stopping = stopping
-        .catch(() => {})
-        .then(async () => {
-          await last;
-          const had = held;
-          set(false);
-          if (had) await releaseWorkerLease(local, ownerId);
-        });
+      stopping = stopping.then(async () => {
+        await last;
+        set(false);
+        // The last check can have taken the lease after this stop began.
+        await within(
+          checkLimitMs,
+          releaseWorkerLease(local, ownerId),
+          undefined,
+        );
+      });
       return stopping;
     },
   };

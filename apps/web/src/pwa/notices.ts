@@ -63,7 +63,7 @@ export type TabNoticeDependencies = {
   /** The owner of the lease, which every engine of the tab shares. */
   readonly tabId: string;
   /** Whether the page of one tab is open, where the browser can tell. */
-  readonly isOpen?: ((tabId: string) => Promise<boolean>) | undefined;
+  readonly isOpen: ((tabId: string) => Promise<boolean>) | undefined;
   readonly channel: (name: string) => TabChannel;
   readonly loadStream: () => Promise<CreateTabNoticeStream>;
   readonly streamLoadFailed: () => void;
