@@ -28,6 +28,7 @@
  */
 import { Facet, type Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
+import { tableContextAt } from './table-context.ts';
 import { editingTransaction } from './commands.ts';
 import {
   glyph,
@@ -43,7 +44,6 @@ import {
   moveColumnEdit,
   moveRowEdit,
   tableAt,
-  tableContextAt,
   tableEditSpec,
   type TableEdit,
 } from './table-grid.ts';

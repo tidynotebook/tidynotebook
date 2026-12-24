@@ -18,9 +18,9 @@ import {
   type EditorState,
   type Extension,
 } from '@codemirror/state';
+import { insideCodeFence } from './fenced-block.ts';
 import { withNoteLinks } from './completion.ts';
 import { insideLiteral } from './literal-context.ts';
-import { insideCodeFence } from './keymaps.ts';
 
 /** Elements that never hold content. */
 const voidTags = new Set([

@@ -2,6 +2,7 @@
 import { Buffer } from 'node:buffer';
 import { compileSchema, type OperationId } from '@tidynotebook/api-contract';
 import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
+import { inputProblem } from './input-problem.ts';
 import type {
   ContractAnswer,
   ContractCall,
@@ -199,6 +200,23 @@ export function readContractAnswer(answer: ContractAnswer) {
   return record(answer.body);
 }
 
+export function refusedInput(
+  schema: Tool['inputSchema'],
+  input: unknown,
+  advice?: string,
+): string {
+  const problem = inputProblem(schema, input);
+  return [
+    'The tool input is not valid.',
+    ...(problem === '' ? [] : [problem]),
+    ...(advice === undefined
+      ? problem === ''
+        ? ['Check the input and try again.']
+        : []
+      : [advice]),
+  ].join(' ');
+}
+
 /** Schemas are checked here because low-level SDK handlers do not check them. */
 export function readTool(
   definition: Tool & { outputSchema: NonNullable<Tool['outputSchema']> },
@@ -237,10 +255,13 @@ export function readTool(
       try {
         if (!validateInput(input))
           throw new ToolFailure(
-            typeof invalidInput === 'string'
-              ? `The tool input is not valid. ${invalidInput}`
-              : (invalidInput?.(input) ??
-                  'The tool input is not valid. Check the input and try again.'),
+            refusedInput(
+              definition.inputSchema,
+              input,
+              typeof invalidInput === 'function'
+                ? invalidInput(input)
+                : invalidInput,
+            ),
           );
         const body = await run(input, context.call);
         if (!validateOutput(body))

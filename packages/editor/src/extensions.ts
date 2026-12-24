@@ -18,6 +18,7 @@ import {
   completionKeymap,
 } from '@codemirror/autocomplete';
 import { pasteURLAsLink } from '@codemirror/lang-markdown';
+import { indentOnInput } from '@codemirror/language';
 import { search } from '@codemirror/search';
 import { EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView, keymap, tooltips } from '@codemirror/view';
@@ -48,6 +49,7 @@ import { markdownPaste } from './paste.ts';
 import { listControls } from './list-controls.ts';
 import { listMarkerCaret } from './list-marker.ts';
 import { typedFenceOpeners } from './fence-close.ts';
+import { typedMarkers } from './typed-markers.ts';
 import { tableControls } from './table-controls.ts';
 import { codeControls } from './code-controls.ts';
 import { slashMenuCompletion } from './slash-menu.ts';
@@ -119,6 +121,10 @@ export function editorCommands(): Extension {
     // The fence openers that the person typed, so Enter closes a fence typed
     // above text and leaves a fence of code alone.
     typedFenceOpeners,
+    // A marker that Enter wrote takes the same marker typed by hand.
+    typedMarkers(),
+    // A closing brace goes back to the indentation of its block.
+    indentOnInput(),
     // A table carries a handle for each row and column, which opens its menu
     // and drags it to a new place.
     tableControls(),
