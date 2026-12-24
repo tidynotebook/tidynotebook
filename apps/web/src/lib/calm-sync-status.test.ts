@@ -69,6 +69,21 @@ await test('rapid typing changes nothing within the grace period', (t) => {
   tracker.dispose();
 });
 
+await test('the grace period counts from the end of a burst that one draft holds', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const tick = (ms: number): void => t.mock.timers.tick(ms);
+  const { tracker, seen } = track(synced);
+  // The draft of a burst follows its first key by one second.
+  tracker.update(keystroke);
+  tick(1000);
+  tracker.update(onDevice);
+  tick(syncWaitGraceMs - 1);
+  assert.deepEqual(seen, []);
+  tick(1);
+  assert.deepEqual(seen, [{ line: waitingLine, dot: 'pending' }]);
+  tracker.dispose();
+});
+
 await test('a long wait for the server shows Waiting to upload', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   const tick = (ms: number): void => t.mock.timers.tick(ms);
@@ -98,6 +113,23 @@ await test('typing without a pause shows the wait at the cap', (t) => {
   typeFor(tracker, tick, syncWaitCapMs - 240);
   assert.deepEqual(seen, []);
   typeFor(tracker, tick, 480);
+  assert.deepEqual(seen, [{ line: waitingLine, dot: 'pending' }]);
+  tracker.dispose();
+});
+
+await test('uploads during typing without a pause show no wait', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const tick = (ms: number): void => t.mock.timers.tick(ms);
+  const { tracker, seen } = track(synced);
+  for (let upload = 0; upload < 6; upload += 1) {
+    typeFor(tracker, tick, 10_080);
+    tracker.update({ ...onDevice, state: { kind: 'sending' } });
+    tick(300);
+    tracker.update(onDevice);
+  }
+  assert.deepEqual(seen, []);
+  // The uploads end, so the words wait too long.
+  typeFor(tracker, tick, syncWaitCapMs + 240);
   assert.deepEqual(seen, [{ line: waitingLine, dot: 'pending' }]);
   tracker.dispose();
 });

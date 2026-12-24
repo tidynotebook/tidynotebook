@@ -4,7 +4,7 @@ import type { DisplayChange } from './display-settings.ts';
 import { createUnsentDisplay } from './unsent-display.ts';
 
 /** A device whose requests answer when the test says so. */
-function device() {
+function device(afterChanges = (run: () => void): void => run()) {
   const sent: DisplayChange[] = [];
   const answers: ((arrived: boolean) => void)[] = [];
   const page: {
@@ -24,6 +24,7 @@ function device() {
         sent.push(change);
         return new Promise((resolve) => answers.push(resolve));
       },
+      afterChanges,
       onReturn(listener) {
         page.returns.push(listener);
         return () => {
@@ -43,10 +44,10 @@ await test('the changes between two requests go together', async () => {
   const unsent = start();
   unsent.add('a', { textSize: 17 });
   unsent.add('a', { textSize: 18 });
-  unsent.add('a', { lineWidth: 'wide' });
+  unsent.add('a', { accent: 'blue' });
   assert.deepEqual(sent, [{ textSize: 17 }]);
   await answer(true);
-  assert.deepEqual(sent[1], { textSize: 18, lineWidth: 'wide' });
+  assert.deepEqual(sent[1], { textSize: 18, accent: 'blue' });
   await answer(true);
   assert.equal(sent.length, 2);
   assert.equal(page.kept, '{}');
@@ -73,12 +74,13 @@ await test('a change that failed goes when the page returns', async () => {
   const unsent = start();
   unsent.add('a', { textSize: 18 });
   await answer(false);
-  assert.equal(unsent.failed('a'), true);
+  assert.equal(unsent.failed('a', ['textSize']), true);
+  assert.equal(unsent.failed('a', ['accent']), false);
   assert.equal(page.returns.length, 1);
   page.returns[0]?.();
   assert.deepEqual(sent[1], { textSize: 18 });
   await answer(true);
-  assert.equal(unsent.failed('a'), false);
+  assert.equal(unsent.failed('a', ['textSize']), false);
   assert.equal(page.returns.length, 0);
 });
 
@@ -100,4 +102,24 @@ await test('a kept value that is no choice is not sent', () => {
   page.kept = 'no json';
   start().resend();
   assert.equal(sent.length, 1);
+});
+
+await test('a drag through many values sends one request', async () => {
+  const runs: (() => void)[] = [];
+  const { sent, page, start, answer } = device((run) => runs.push(run));
+  const settle = (): void => runs.at(-1)?.();
+  const unsent = start();
+  for (const accent of ['#111111', '#222222', '#333333'])
+    unsent.add('a', { accent });
+  assert.equal(sent.length, 0);
+  assert.equal(page.kept, '{"a":{"accent":"#333333"}}');
+  settle();
+  assert.deepEqual(sent, [{ accent: '#333333' }]);
+  unsent.add('a', { accent: '#444444' });
+  await answer(true);
+  assert.equal(sent.length, 1);
+  settle();
+  assert.deepEqual(sent[1], { accent: '#444444' });
+  await answer(true);
+  assert.equal(page.kept, '{}');
 });

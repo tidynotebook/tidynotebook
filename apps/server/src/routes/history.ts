@@ -22,6 +22,7 @@ import {
   replayMark,
   header,
   parseTag,
+  readCheckpointMessage,
   readOptionalText,
   readText,
   revisionTag,
@@ -96,7 +97,7 @@ export function createHistoryHandlers(store: WorkspaceStore): HandlerMap {
       const targetRevisionId = readText(body, 'targetRevisionId');
       const revisionId = readText(body, 'revisionId');
       const path = readOptionalText(body, 'path') ?? undefined;
-      const message = readOptionalText(body, 'message') ?? undefined;
+      const message = readCheckpointMessage(body) ?? undefined;
 
       // Check header or body for expectedHead
       let expectedHead = readOptionalText(body, 'expectedHead');

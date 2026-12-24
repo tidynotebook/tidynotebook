@@ -32,6 +32,7 @@ import { EditorView } from '@codemirror/view';
 import { menuSurfaceStyle } from '@tidynotebook/ui';
 import { linkStyle } from './link-theme.ts';
 import { tableCellRules } from './table-cell-style.ts';
+import { forcedQuoteStyle, quoteBarStep, quoteStyle } from './quote-theme.ts';
 
 /**
  * Every custom property the adapter reads from the built stylesheet.
@@ -150,49 +151,6 @@ function headingRules(): Record<string, Record<string, string>> {
     };
   });
   return rules;
-}
-
-/** The width of one quote bar. */
-const quoteBarWidth = 'calc(var(--spacing) * 0.5)';
-
-/** The distance from one quote bar to the next, and to the quoted text. */
-const quoteBarStep = 4;
-
-/**
- * The bars and the text inset of one block quote level.
- *
- * A block quote reads like the GitHub style: a solid bar on the left, the
- * text clear of that bar, and a quieter text color. It is not a box. There
- * is no fill, no radius, and no edge on the other three sides.
- *
- * CodeMirror gives each quoted line its own element, so a bar is a
- * background stripe of that line and the stripes of neighbour lines join
- * into one continuous bar. One flat line element cannot hold a nested
- * element, so a quote inside a quote adds one more stripe one step further
- * in, and the reader counts one bar for each level. Each stripe is a solid
- * background layer in the divider color of the palette, which is the color of
- * every rule of the product; the layer list, the layer size, and the layer
- * position are the only way to put a stripe at an offset without a second
- * element.
- */
-function quoteLevel(level: number): Record<string, string> {
-  const layers: string[] = [];
-  const positions: string[] = [];
-  for (let index = 0; index < level; index += 1) {
-    // The bar reads one colour name, so an alert repaints every bar of its
-    // quote by setting that name and nothing else.
-    layers.push(
-      'linear-gradient(var(--cm-np-quote-bar, var(--notes-border-line)), var(--cm-np-quote-bar, var(--notes-border-line)))',
-    );
-    positions.push(`calc(var(--spacing) * ${String(index * quoteBarStep)}) 0`);
-  }
-  return {
-    backgroundImage: layers.join(', '),
-    backgroundPosition: positions.join(', '),
-    backgroundSize: `${quoteBarWidth} 100%`,
-    backgroundRepeat: 'no-repeat',
-    paddingInlineStart: `calc(var(--spacing) * ${String(level * quoteBarStep)})`,
-  };
 }
 
 /**
@@ -593,41 +551,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       paddingInline: 'calc(var(--spacing) * 3)',
     },
 
-    // A quoted line keeps the quieter text color of the palette. The bars
-    // come from the level rules below, which follow this rule, so a deeper
-    // level replaces the layers of the level above it.
-    //
-    // A bar is a background layer, so it must reach both edges of the line
-    // box, which is where a background paints by default. A quote therefore
-    // keeps one continuous bar whether the caret is on it or not.
-    '.cm-np-quote': {
-      color: 'var(--notes-text-muted)',
-    },
-    '.cm-np-quote-1': quoteLevel(1),
-    '.cm-np-quote-2': quoteLevel(2),
-    '.cm-np-quote-3': quoteLevel(3),
-    '.cm-np-quote-4': quoteLevel(4),
-
-    // An alert is a block quote that states a tone (`alerts.ts` of
-    // `@tidynotebook/markdown`). It is content and not a quotation, so it takes
-    // the ink of the note back, and its bar and its title take the one colour of
-    // the tone.
-    //
-    // The palette names three tones, an accent, a success and a danger, so the
-    // five alerts of GitHub map onto those three and the title word states
-    // which one a person is reading.
-    '.cm-np-alert': { color: 'var(--notes-text)' },
-    '.cm-np-alert-note': { '--cm-np-quote-bar': 'var(--notes-accent-text)' },
-    '.cm-np-alert-important': {
-      '--cm-np-quote-bar': 'var(--notes-accent-text)',
-    },
-    '.cm-np-alert-tip': { '--cm-np-quote-bar': 'var(--notes-success-text)' },
-    '.cm-np-alert-warning': { '--cm-np-quote-bar': 'var(--notes-danger-text)' },
-    '.cm-np-alert-caution': { '--cm-np-quote-bar': 'var(--notes-danger-text)' },
-    '.cm-np-alert-title': {
-      color: 'var(--cm-np-quote-bar)',
-      fontWeight: 'var(--font-weight-note-heading)',
-    },
+    ...quoteStyle,
 
     // A list marker is notation and not an action, so it reads in the quiet
     // text color of the palette and never in the accent. The accent marks a
@@ -742,6 +666,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     },
     '.cm-np-task:checked + .cm-np-task-mark': { display: 'block' },
     '@media (forced-colors: active)': {
+      '.cm-np-quote': forcedQuoteStyle,
       '.cm-np-task': { appearance: 'auto' },
       '.cm-np-task:checked + .cm-np-task-mark': { display: 'none' },
     },

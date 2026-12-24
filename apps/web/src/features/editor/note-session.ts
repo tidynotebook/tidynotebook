@@ -159,7 +159,7 @@ export function createNoteSession<Token>({
     timers,
     readOnly: () => latest().readOnly,
     notesInUse: () => latest().notesInUse(),
-    headingPath: () => {
+    headingPath: (owed) => {
       const { notesInUse, fileId, dailyLayout, openedSequence } = latest();
       return heading.next({
         path: name.path.current,
@@ -169,8 +169,9 @@ export function createNoteSession<Token>({
         dailyLayout,
         typing: name.typing(),
         edited:
+          owed ||
           note.sequence.current !==
-          (work.versionedSequence() ?? openedSequence),
+            (work.versionedSequence() ?? openedSequence),
       });
     },
     queued: (entry) => latest().onQueued(entry),
@@ -254,7 +255,7 @@ export function createNoteSession<Token>({
       readText = read;
       documentWork.schedule(read);
       if (remoteChangeWritesDraft(note.sequence.current))
-        void versions.saveDraft();
+        versions.saveReceived();
     },
     /**
      * Keeps the typed name. Answers whether the note has the name that the

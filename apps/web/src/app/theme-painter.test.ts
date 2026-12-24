@@ -52,3 +52,17 @@ await test('a choice paints its appearance and its family', () => {
     'light',
   );
 });
+
+await test('the accent of this device stays over the theme that it was kept for', () => {
+  page.localStorage.setItem(
+    'notesapp.display',
+    '{"accents":{"github-light":{"--notes-focus":"#123456"}}}',
+  );
+  const paint = createThemePainter(defaultThemeFamilyId);
+  const focus = () =>
+    page.document.documentElement.style.getPropertyValue('--notes-focus');
+  paint({ themes: [], familyId: 'github', appearance: 'light' });
+  assert.equal(focus(), '#123456');
+  paint({ themes: [], familyId: 'github', appearance: 'dark' });
+  assert.notEqual(focus(), '#123456');
+});
