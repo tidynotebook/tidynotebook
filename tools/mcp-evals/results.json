@@ -4,10 +4,11 @@
   "tools": {
     "list_workspaces": "1852f6a0278a376f",
     "list_notes": "ed4bd8d78d25d412",
-    "read_note": "f56c2dbfec731575",
+    "read_note": "9a82912c373635a8",
     "search_notes": "b59741ccb16e129c",
     "list_backlinks": "73bd5bba54dc2cc7",
     "list_note_history": "7900a310c0ff5251",
+    "read_notes": "59a96194cab9e133",
     "create_note": "8c5da08f2b1e2a53",
     "edit_note": "efa6e3f27ccc190d",
     "move_note": "640913dbe5b7fa02",
@@ -16,7 +17,7 @@
     "append_to_note": "b6063d55ab0878bc",
     "patch_note": "82541e69748b6982",
     "list_tasks": "e62183c5ef74be2e",
-    "create_task": "aa52d9ec16486b9d",
+    "create_task": "047fc84410cbea9b",
     "update_task": "ca8eb742a59f4b62",
     "complete_task": "54bb4c921a7d4fdc",
     "delete_task": "71d10e510f516783",
@@ -35,6 +36,10 @@
     },
     "read-long-note": {
       "digest": "bedce9950ec828e7",
+      "passed": 3
+    },
+    "read-several-notes": {
+      "digest": "cb954f8c20fc7b69",
       "passed": 3
     },
     "read-history": {
@@ -174,5 +179,5 @@
       "passed": 3
     }
   },
-  "seal": "21b3ccb376e86327"
+  "seal": "06dc203cf05e70a5"
 }
