@@ -5,11 +5,20 @@ import { prepareImport } from './prepare.ts';
 import type { SourceFile } from './sources.ts';
 import { readZip, readZipEntry } from './zip-reader.ts';
 
-function source(path: string, content: string | Uint8Array = 'x'): SourceFile {
+function source(
+  path: string,
+  content: string | Uint8Array = 'x',
+  origin = 0,
+): SourceFile {
   const bytes = new Uint8Array(
     typeof content === 'string' ? new TextEncoder().encode(content) : content,
   );
-  return { path, size: bytes.length, read: () => Promise.resolve(bytes) };
+  return {
+    path,
+    origin,
+    size: bytes.length,
+    read: () => Promise.resolve(bytes),
+  };
 }
 
 const keepBoth = {
@@ -41,6 +50,7 @@ async function imported(
     planImport(sources, held, choices),
     new AbortController().signal,
     () => undefined,
+    () => Promise.resolve(true),
   );
   const texts: Record<string, string> = {};
   for (const entry of await readZip(archive))
@@ -156,17 +166,80 @@ await test('an image with the wrong ending gets the right one', async () => {
 
 await test('a damaged image stays out alone', async () => {
   const plan = planImport(
-    [source('a.md'), source('p.png', 'no image')],
+    [source('a.md'), source('p.png', 'no image'), source('q.png', png)],
     [],
     keepBoth,
   );
+  // The header of the second image is correct, but nothing can draw it.
   const result = await prepareImport(
     plan,
     new AbortController().signal,
     () => undefined,
+    () => Promise.resolve(false),
   );
   assert.equal(result.notes, 1);
-  assert.deepEqual(result.left, [{ path: 'p.png', reason: 'damaged' }]);
+  assert.deepEqual(result.left, [
+    { path: 'p.png', reason: 'damaged' },
+    { path: 'q.png', reason: 'damaged' },
+  ]);
+});
+
+await test('a link to a file outside of the import stays as written', async () => {
+  const text = '[b](b.md) [[c]] ![q](../q.png) [web](https://example.com/b.md)';
+  const texts = await imported([source('v/a.md', text)], [], {
+    ...keepBoth,
+    folder: 'New',
+    newFolder: true,
+  });
+  assert.deepEqual(texts, { 'New/a.md': text });
+});
+
+await test('a link opens the note that stayed out for its name', async () => {
+  const texts = await imported(
+    [source('a.md', '[b](b.md)'), source('b.md')],
+    ['In/B.md'],
+    { folder: 'In', newFolder: false, sameName: 'skip' },
+  );
+  assert.deepEqual(texts, { 'In/a.md': '[b](B.md)' });
+});
+
+await test('two archives with equal paths keep their own links', async () => {
+  const texts = await imported([
+    source('a.md', 'one [b](b.md)', 1),
+    source('b.md', 'b of one', 1),
+    source('a.md', 'two [b](b.md) [[b]]', 2),
+    source('b.md', 'b of two', 2),
+  ]);
+  assert.deepEqual(texts, {
+    'a.md': 'one [b](b.md)',
+    'b.md': 'b of one',
+    'a 2.md': 'two [b](b%202.md) [b](b%202.md)',
+    'b 2.md': 'b of two',
+  });
+});
+
+await test('the first of two files with one path keeps the links', async () => {
+  const texts = await imported([
+    source('a.md', '[b](b.md)'),
+    source('b.md', 'first'),
+    source('b.md', 'second'),
+  ]);
+  assert.equal(texts['a.md'], '[b](b.md)');
+  assert.equal(texts['b.md'], 'first');
+  assert.equal(texts['b 2.md'], 'second');
+});
+
+await test('the plan stays fast with many equal names and with long names', () => {
+  const started = performance.now();
+  const equal = Array.from({ length: 8000 }, () => source('a.md'));
+  assert.equal(paths(equal).at(-1), 'a 8000.md');
+  assert.equal(storableFolder('x'.repeat(16_000)), null);
+  assert.equal(storableFolder('é'.repeat(300)), 'é'.repeat(100));
+  assert.ok(performance.now() - started < 1000);
+});
+
+await test('a folder with the name of a tool is no place for notes', () => {
+  assert.equal(storableFolder('.git'), null);
 });
 
 await test('text of an older editor becomes UTF-8', async () => {

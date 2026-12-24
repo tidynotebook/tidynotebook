@@ -38,6 +38,7 @@ import { createInflateRaw } from 'node:zlib';
 import {
   archiveBytesAllowed,
   archiveEntriesAllowed,
+  archiveExpansionAllowed,
   archiveNamesAllowed,
   maxArchiveBytes,
   maxArchiveEntries,
@@ -127,16 +128,6 @@ export const maxNameBytes =
 
 /** How many bytes of the directory, or of one entry, one read takes. */
 const directoryChunkBytes = 1024 * 1024;
-
-/**
- * How many times its own size the files of an archive may hold together.
- *
- * Text deflates to a fraction of its size, and an archive that expands much
- * further than text does is a bomb. A small archive may hold up to
- * `minimumExpansionBytes` whatever its ratio.
- */
-export const maxExpansionRatio = 100;
-const minimumExpansionBytes = 64 * 1024 * 1024;
 
 /**
  * The most compressed bytes that deflate writes for `size` bytes.
@@ -341,10 +332,6 @@ export async function readArchiveDirectory(
   if (directoryOffset > source.size)
     throw unreadable('The directory of the zip archive is not valid.');
   const take = sequentialReader(source, directoryOffset);
-  const expansionBound = Math.max(
-    minimumExpansionBytes,
-    maxExpansionRatio * source.size,
-  );
   let expanded = 0;
   const entries: ArchiveEntry[] = [];
   const paths = new Set<string>();
@@ -386,8 +373,7 @@ export async function readArchiveDirectory(
         'A file of the zip archive states sizes that do not fit.',
       );
     expanded += size;
-    if (!archiveBytesAllowed(expanded) || expanded > expansionBound)
-      throw tooLarge();
+    if (!archiveExpansionAllowed(expanded, source.size)) throw tooLarge();
     paths.add(path);
     keptNames += nameLength;
     entries.push({ path, method, compressedSize, size, offset, dataOffset: 0 });

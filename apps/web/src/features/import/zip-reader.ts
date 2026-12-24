@@ -7,7 +7,12 @@
  * more bytes than it states stops at once. A name is only a text here: the
  * plan of the import decides where a file goes, and nothing writes to a disk.
  */
-import { archiveBytesAllowed, archiveEntriesAllowed } from '@tidynotebook/core';
+import {
+  archiveBytesAllowed,
+  archiveEntriesAllowed,
+  archiveExpansionAllowed,
+} from '@tidynotebook/core';
+import { crc32 } from './crc32.ts';
 
 export type ZipEntry = {
   readonly path: string;
@@ -33,8 +38,6 @@ const centralSignature = 0x02014b50;
 const localSignature = 0x04034b50;
 const endBytes = 22;
 const maxCommentBytes = 0xffff;
-const maxExpansionRatio = 200;
-const minimumExpansionBytes = 100 * 1024 * 1024;
 
 const damaged = 'This ZIP file is damaged. Make it again, then import it.';
 const tooLarge =
@@ -87,23 +90,12 @@ function decodeName(bytes: Uint8Array): string {
   return name.replaceAll('\\', '/');
 }
 
-/** Whether a file starts as a ZIP archive does. */
-export async function isZip(file: Blob): Promise<boolean> {
-  if (file.size < endBytes) return false;
-  const signature = (await viewOf(file, 0, 4)).getUint32(0, true);
-  return signature === localSignature || signature === endSignature;
-}
-
 /** The files of an archive, checked, without the folders. */
 export async function readZip(file: Blob): Promise<readonly ZipEntry[]> {
   check(archiveBytesAllowed(file.size), tooLarge);
   const { count, start, length } = await directoryOf(file);
   check(archiveEntriesAllowed(count), tooLarge);
   const directory = await viewOf(file, start, length);
-  const allowed = Math.max(
-    minimumExpansionBytes,
-    maxExpansionRatio * file.size,
-  );
   let expanded = 0;
   let at = 0;
   let before = 0;
@@ -144,7 +136,7 @@ export async function readZip(file: Blob): Promise<readonly ZipEntry[]> {
     );
     check(method !== 0 || packedSize === size);
     expanded += size;
-    check(archiveBytesAllowed(expanded) && expanded <= allowed, tooLarge);
+    check(archiveExpansionAllowed(expanded, file.size), tooLarge);
     found.push({ path, size, crc, method, offset, packedSize });
   }
   const entries: ZipEntry[] = [];
@@ -168,18 +160,19 @@ export async function readZip(file: Blob): Promise<readonly ZipEntry[]> {
   return entries;
 }
 
-/**
- * The first bytes of an entry, at most `limit` of them and never more than the
- * entry states.
- */
+/** The content of an entry, or a refusal when it is not what the entry states. */
 export async function readZipEntry(
   entry: ZipEntry,
-  limit = entry.size,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const wanted = Math.min(limit, entry.size);
+  const bytes = await expanded(entry);
+  check(bytes.length === entry.size && crc32(bytes) === entry.crc);
+  return bytes;
+}
+
+async function expanded(entry: ZipEntry): Promise<Uint8Array<ArrayBuffer>> {
   if (entry.method === 0)
-    return new Uint8Array(await entry.packed.slice(0, wanted).arrayBuffer());
-  const bytes = new Uint8Array(wanted);
+    return new Uint8Array(await entry.packed.arrayBuffer());
+  const bytes = new Uint8Array(entry.size);
   const reader = entry.packed
     .stream()
     .pipeThrough(new DecompressionStream('deflate-raw'))
@@ -188,11 +181,10 @@ export async function readZipEntry(
   try {
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) break;
-      if (wanted === entry.size) check(filled + value.length <= wanted);
-      bytes.set(value.subarray(0, wanted - filled), filled);
-      filled += Math.min(value.length, wanted - filled);
-      if (filled === wanted && wanted < entry.size) break;
+      if (done) return bytes.subarray(0, filled);
+      check(filled + value.length <= entry.size);
+      bytes.set(value, filled);
+      filled += value.length;
     }
   } catch (error) {
     throw error instanceof ZipRefusedError
@@ -201,6 +193,4 @@ export async function readZipEntry(
   } finally {
     void reader.cancel().catch(() => undefined);
   }
-  check(filled === wanted);
-  return bytes;
 }

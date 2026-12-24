@@ -2,7 +2,6 @@
 import { maxArchiveEntries } from '@tidynotebook/core';
 import { toolEntry } from '@tidynotebook/markdown';
 import {
-  isZip,
   readZip,
   readZipEntry,
   type ZipEntry,
@@ -22,6 +21,13 @@ export type ImportInput = {
 export type SourceFile = {
   readonly path: string;
   readonly size: number;
+  /**
+   * The archive that holds the file, or 0 for a file of the disk. A link opens
+   * a file of its own origin.
+   */
+  readonly origin: number;
+  /** Whether this is a ZIP file that did not open. */
+  readonly refused?: true;
   readonly read: () => Promise<Uint8Array<ArrayBuffer>>;
   /** The entry of an archive, whose packed bytes can go on unchanged. */
   readonly entry?: ZipEntry;
@@ -37,6 +43,7 @@ function ofFile(file: File, path: string): SourceFile {
   return {
     path,
     size: file.size,
+    origin: 0,
     read: async () => new Uint8Array(await file.arrayBuffer()),
   };
 }
@@ -87,19 +94,31 @@ export async function readSource(input: ImportInput): Promise<ImportSource> {
   const files: SourceFile[] = [];
   for (const folder of input.folders ?? [])
     files.push(...(await filesOfFolder(folder)));
+  let origin = 0;
   for (const file of input.files) {
+    // A ZIP file inside a chosen folder is a file of that folder.
     if (
-      file.name.toLowerCase().endsWith('.zip') &&
-      (input.files.length === 1 || (await isZip(file)))
-    )
+      file.webkitRelativePath !== '' ||
+      !file.name.toLowerCase().endsWith('.zip')
+    ) {
+      files.push(ofFile(file, file.webkitRelativePath || file.name));
+      continue;
+    }
+    origin += 1;
+    try {
       for (const entry of await readZip(file))
         files.push({
           path: entry.path,
           size: entry.size,
+          origin,
           read: () => readZipEntry(entry),
           entry,
         });
-    else files.push(ofFile(file, file.webkitRelativePath || file.name));
+    } catch (error) {
+      const alone = input.files.length === 1 && files.length === 0;
+      if (alone || !(error instanceof ZipRefusedError)) throw error;
+      files.push({ ...ofFile(file, file.name), refused: true });
+    }
   }
   if (files.length > maxArchiveEntries) throw new ZipRefusedError(tooManyFiles);
   const first =

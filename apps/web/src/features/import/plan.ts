@@ -5,7 +5,11 @@
  * workspace has, and the choices of the person. The preview shows it and
  * `prepare.ts` follows it.
  */
-import { attachmentMediaTypeOf, normalizePath } from '@tidynotebook/core';
+import {
+  attachmentMediaTypeOf,
+  maxPathBytes,
+  normalizePath,
+} from '@tidynotebook/core';
 import {
   attachmentsFolder,
   markdownLimits,
@@ -27,7 +31,8 @@ export type LeftReason =
   | 'exists'
   | 'damaged'
   | 'pixels'
-  | 'limits';
+  | 'limits'
+  | 'zip';
 
 export type LeftFile = { readonly path: string; readonly reason: LeftReason };
 
@@ -53,8 +58,12 @@ export type ImportPlan = {
   readonly left: readonly LeftFile[];
   /** The notes and pictures whose name the workspace has already. */
   readonly sameNames: number;
-  /** Each path of the source that has another path in the workspace. */
-  readonly moved: ReadonlyMap<string, string>;
+  /**
+   * The path in the workspace of each file that a link can open, from its path
+   * in the source, for each origin. The files that stay out because their name
+   * exists are here too.
+   */
+  readonly links: ReadonlyMap<number, ReadonlyMap<string, string>>;
   /** Each name in use after the import, in lower case. */
   readonly taken: ReadonlySet<string>;
   readonly bytes: number;
@@ -65,11 +74,15 @@ const manifestPath = '.tidynotebook/manifest.json';
 const textEnding = /\.(?:md|markdown|txt)$/i;
 const maxSegmentBytes = 200;
 
+/** No path of an archive that the server reads is longer. */
+const maxPathLength = 3 * maxPathBytes;
+
 function shortened(name: string): string {
-  let short = name;
-  while (new TextEncoder().encode(short).length > maxSegmentBytes)
-    short = Array.from(short).slice(0, -1).join('');
-  return short;
+  const { read } = new TextEncoder().encodeInto(
+    name,
+    new Uint8Array(maxSegmentBytes),
+  );
+  return name.slice(0, read).trimEnd();
 }
 
 /** A path that the workspace can store, or `null` when none is near it. */
@@ -77,6 +90,7 @@ export function storablePath(
   path: string,
   kind: 'note' | 'attachment',
 ): string | null {
+  if (path.length > maxPathLength) return null;
   const segments = path.split('/').filter((name) => name !== '');
   if (segments.some((name) => name === '.' || name === '..')) return null;
   const last = segments.length - 1;
@@ -94,7 +108,8 @@ export function storablePath(
     })
     .join('/');
   const stored = normalizePath(clean, kind);
-  return stored.ok ? stored.value : null;
+  // The server takes a name such as `.git` as the settings of a tool.
+  return stored.ok && !toolEntry(stored.value) ? stored.value : null;
 }
 
 /** The folder that a person typed, or `null` when no name is near it. */
@@ -105,14 +120,23 @@ export function storableFolder(name: string): string | null {
     : note.slice(0, note.lastIndexOf('/'));
 }
 
-/** The path when it is free, or one with a number before its extension. */
-export function freePath(path: string, taken: ReadonlySet<string>): string {
-  if (!taken.has(path.toLowerCase())) return path;
-  const dot = path.lastIndexOf('.');
-  for (let number = 2; ; number += 1) {
-    const next = `${path.slice(0, dot)} ${String(number)}${path.slice(dot)}`;
-    if (!taken.has(next.toLowerCase())) return next;
-  }
+/**
+ * Gives each path when it is free, or one with a number before its extension,
+ * and adds it to the names in use.
+ */
+export function namesFrom(taken: Set<string>): (path: string) => string {
+  const numbers = new Map<string, number>();
+  return (path) => {
+    const key = path.toLowerCase();
+    const dot = path.lastIndexOf('.');
+    let free = path;
+    let number = numbers.get(key) ?? 2;
+    for (; taken.has(free.toLowerCase()); number += 1)
+      free = `${path.slice(0, dot)} ${String(number)}${path.slice(dot)}`;
+    numbers.set(key, number);
+    taken.add(free.toLowerCase());
+    return free;
+  };
 }
 
 /** The one folder that holds each file, with its slash, or an empty text. */
@@ -137,6 +161,7 @@ function wantedOf(
 ): Wanted | LeftFile | null {
   const from = source.path.normalize('NFC');
   const left = (reason: LeftReason): LeftFile => ({ path: from, reason });
+  if (source.refused === true) return left('zip');
   if (from === manifestPath) return null;
   if (from === tasksPath) return left('tasks');
   if (toolEntry(from)) return left('settings');
@@ -172,8 +197,9 @@ export function planImport(
   heldPaths: readonly string[],
   { folder, newFolder, sameName }: ImportChoices,
 ): ImportPlan {
-  const held = new Set(heldPaths.map((path) => path.toLowerCase()));
-  const taken = new Set(held);
+  const held = new Map(heldPaths.map((path) => [path.toLowerCase(), path]));
+  const taken = new Set(held.keys());
+  const freeName = namesFrom(taken);
   const left: LeftFile[] = [];
   const wanted: Wanted[] = [];
   const top = newFolder ? topFolder(sources).normalize('NFC') : '';
@@ -184,7 +210,7 @@ export function planImport(
     else wanted.push(next);
   }
   const files: PlannedFile[] = [];
-  const moved = new Map<string, string>();
+  const links = new Map<number, Map<string, string>>();
   let sameNames = 0;
   let bytes = 0;
   // A picture that is in `attachments/` already keeps its name before one that
@@ -192,19 +218,22 @@ export function planImport(
   const inPlace = ({ from, wanted: path }: Wanted) => (from === path ? 0 : 1);
   for (const file of wanted.sort((a, b) => inPlace(a) - inPlace(b))) {
     const { wanted: path, ...planned } = file;
-    const exists = held.has(path.toLowerCase());
-    if (exists) sameNames += 1;
-    const skipped = exists && sameName === 'skip';
-    const to = skipped ? path : freePath(path, taken);
-    taken.add(to.toLowerCase());
-    if (to !== file.from) moved.set(file.from, to);
+    const existing = held.get(path.toLowerCase());
+    if (existing !== undefined) sameNames += 1;
+    const skipped = existing !== undefined && sameName === 'skip';
+    const to = skipped ? existing : freeName(path);
+    const { origin } = file.source;
+    const ofOrigin = links.get(origin) ?? new Map<string, string>();
+    links.set(origin, ofOrigin);
+    // Two files of one path: a link opens the first one.
+    if (!ofOrigin.has(file.from)) ofOrigin.set(file.from, to);
     if (skipped) left.push({ path: file.from, reason: 'exists' });
     else {
       files.push({ ...planned, to });
       bytes += file.source.size;
     }
   }
-  return { files, left, sameNames, moved, taken, bytes };
+  return { files, left, sameNames, links, taken, bytes };
 }
 
 const reasonWords: Readonly<Record<LeftReason, string>> = {
@@ -216,6 +245,7 @@ const reasonWords: Readonly<Record<LeftReason, string>> = {
   exists: 'names that the workspace has already',
   damaged: 'damaged files',
   pixels: 'images with more than 40 million pixels',
+  zip: 'ZIP files that did not open, because they are damaged, have a password or are too large',
   limits: 'notes with a structure that is too deep',
 };
 

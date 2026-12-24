@@ -5,7 +5,7 @@
  * written. A person can close it while the import runs: a message at the foot
  * of the window gives the end of the import.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Button,
   Checkbox,
@@ -124,11 +124,17 @@ function PreviewStep({
   const { source, held, problem } = preview;
   const { sameName } = choices;
   const folder = folderOf(choices);
-  const plan = planImport(source.files, held, {
-    folder: folder ?? choices.target,
-    newFolder: choices.inNewFolder,
-    sameName,
-  });
+  const target = folder ?? choices.target;
+  const { inNewFolder } = choices;
+  const plan = useMemo(
+    () =>
+      planImport(source.files, held, {
+        folder: target,
+        newFolder: inNewFolder,
+        sameName,
+      }),
+    [source, held, target, inNewFolder, sameName],
+  );
   const notes = plan.files.filter((file) => file.kind === 'note').length;
   const pictures = plan.files.length - notes;
   const nothing = plan.files.length === 0;

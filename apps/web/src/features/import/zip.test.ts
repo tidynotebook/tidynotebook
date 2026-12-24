@@ -26,7 +26,9 @@ async function altered(
 }
 
 await test('an archive gives back each file that it holds', async () => {
-  const long = 'a line of a note\n'.repeat(400);
+  const long = Array.from({ length: 400 }, (_, line) => `line ${line}\n`).join(
+    '',
+  );
   const file = await archive({ 'Work/Über.md': long, 'short.md': 'x' });
   assert.ok(file.size < long.length);
   const entries = await readZip(file);
@@ -77,4 +79,18 @@ await test('an archive with a password is refused with its cause', async () => {
 
 await test('a file that is not an archive is refused', async () => {
   await assert.rejects(readZip(new Blob(['x'.repeat(100)])), /not a ZIP file/);
+});
+
+await test('an entry whose content changed is refused', async () => {
+  const file = await altered(await archive({ 'a.md': 'words' }), (view) =>
+    view.setUint8(30 + 'a.md'.length, 0x57),
+  );
+  const [entry] = await readZip(file);
+  assert.ok(entry);
+  await assert.rejects(readZipEntry(entry), ZipRefusedError);
+});
+
+await test('a text that repeats itself stays inside the bound of the server', async () => {
+  const packed = await packBytes('a.md', bytesOf('a'.repeat(1_000_000)), true);
+  assert.equal(packed.method, 0);
 });

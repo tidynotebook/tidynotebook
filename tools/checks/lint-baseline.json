@@ -269,7 +269,7 @@
       "rule": "complexity",
       "file": "apps/server/src/routes/unzip.ts",
       "match": "async function `readArchiveDirectory`",
-      "size": 30
+      "size": 29
     },
     {
       "rule": "max-lines-per-function",
@@ -877,7 +877,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 877
+      "size": 870
     },
     {
       "rule": "complexity",

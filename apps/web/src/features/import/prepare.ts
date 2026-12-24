@@ -1,12 +1,17 @@
 /** Builds the archive of a planned import on this device. */
 import {
+  archiveBytesAllowed,
+  archiveEntriesAllowed,
+  archiveExpansionAllowed,
+  archiveNamesAllowed,
   attachmentExtensions,
   attachmentMediaTypeOf,
 } from '@tidynotebook/core';
 import {
   convertWikiLinks,
+  mapRelativeReferences,
   markdownLimits,
-  rewriteRelativeReferences,
+  portableRelativePath,
   utf8Bytes,
   wikiLinkResolver,
   withinParseLimits,
@@ -15,14 +20,19 @@ import {
 import { decodeText } from '../../lib/decode-text.ts';
 import { maxPicturePixels, pictureFacts } from './picture-facts.ts';
 import {
-  freePath,
+  namesFrom,
   type ImportPlan,
   type LeftFile,
   type LeftReason,
   type PlannedFile,
 } from './plan.ts';
 import { ZipRefusedError } from './zip-reader.ts';
-import { packBytes, writeZip, type PackedFile } from './zip-writer.ts';
+import {
+  packBytes,
+  packedWell,
+  writeZip,
+  type PackedFile,
+} from './zip-writer.ts';
 
 export type PreparedImport = {
   readonly archive: Blob;
@@ -33,24 +43,72 @@ export type PreparedImport = {
 
 const mayLink = /\[\[|\]\(\s*<?(?!https?:|#)|\]:|<(?:a|img)\s/i;
 
-/** The text of a note with its links at the paths of the workspace. */
+/**
+ * The text of a note with its links at the paths of the workspace.
+ *
+ * `links` has each file that a link of the note can open. A link to anything
+ * else stays as the person wrote it, because no path is known for it.
+ */
 export function linkedText(
   text: string,
-  path: string,
-  moved: ReadonlyMap<string, string>,
+  { from, to }: Pick<PlannedFile, 'from' | 'to'>,
+  links: ReadonlyMap<string, string>,
   resolve: WikiResolver,
 ): string {
   if (!mayLink.test(text)) return text;
   try {
-    const linked = rewriteRelativeReferences(
-      convertWikiLinks(text, path, resolve).text,
-      path,
-      moved,
+    const linked = mapRelativeReferences(
+      convertWikiLinks(text, from, resolve).text,
+      from,
+      (path, fragment) => {
+        const target = links.get(path);
+        if (target === undefined) return null;
+        const next = portableRelativePath(to, target);
+        return next === portableRelativePath(from, path)
+          ? null
+          : `${next}${fragment}`;
+      },
     ).text;
     return utf8Bytes(linked) <= markdownLimits.maxInputBytes ? linked : text;
   } catch {
     return text;
   }
+}
+
+/**
+ * Whether the browser can draw a picture. The server refuses a whole import
+ * for one picture that it cannot read.
+ */
+async function drawable(bytes: Uint8Array<ArrayBuffer>, type: string) {
+  try {
+    const drawn = await createImageBitmap(new Blob([bytes], { type }), {
+      resizeWidth: 1,
+      resizeHeight: 1,
+    });
+    drawn.close();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const tooLarge =
+  'These files are too large for one import. Import one folder at a time.';
+
+/** Whether an archive is inside the bounds of the server. */
+function serverTakes(archive: Blob, files: readonly PackedFile[]): boolean {
+  let bytes = 0;
+  let names = 0;
+  for (const { path, size } of files) {
+    bytes += size;
+    names += utf8Bytes(path);
+  }
+  return (
+    archiveEntriesAllowed(files.length) &&
+    archiveBytesAllowed(archive.size) &&
+    archiveExpansionAllowed(bytes, archive.size) &&
+    archiveNamesAllowed(names)
+  );
 }
 
 function withExtensionOf(path: string, type: string): string {
@@ -64,11 +122,14 @@ export async function prepareImport(
   plan: ImportPlan,
   signal: AbortSignal,
   onProgress: (done: number, total: number) => void,
+  draws: typeof drawable = drawable,
 ): Promise<PreparedImport> {
   const left: LeftFile[] = [...plan.left];
   const packed: PackedFile[] = [];
-  const moved = new Map(plan.moved);
-  const names = new Set(plan.taken);
+  const links = new Map(
+    [...plan.links].map(([origin, paths]) => [origin, new Map(paths)]),
+  );
+  const freeName = namesFrom(new Set(plan.taken));
   let done = 0;
   let pause = performance.now();
 
@@ -109,33 +170,44 @@ export async function prepareImport(
     const facts = pictureFacts(bytes);
     if (facts === null) return 'damaged';
     if (facts.pixels > maxPicturePixels) return 'pixels';
+    if (!(await draws(bytes, facts.type))) return 'damaged';
     let path = file.to;
     if (attachmentMediaTypeOf(path) !== facts.type) {
-      path = freePath(withExtensionOf(path, facts.type), names);
-      names.add(path.toLowerCase());
-      moved.set(file.from, path);
+      path = freeName(withExtensionOf(path, facts.type));
+      const paths = links.get(file.source.origin);
+      if (paths?.get(file.from) === file.to) paths.set(file.from, path);
     }
     const { entry } = file.source;
-    return entry === undefined
-      ? packBytes(path, bytes, false)
-      : { ...entry, path };
+    return entry !== undefined && packedWell(entry.size, entry.packed)
+      ? { ...entry, path }
+      : packBytes(path, bytes, false);
   });
 
-  const resolve = wikiLinkResolver([
-    ...plan.files.map((file) => file.from),
-    ...plan.left.flatMap(({ path, reason }) =>
-      reason === 'exists' ? [path] : [],
-    ),
-  ]);
+  const resolvers = new Map(
+    [...links].map(([origin, paths]) => [
+      origin,
+      wikiLinkResolver([...paths.keys()]),
+    ]),
+  );
   const notes = await each('note', async (file, bytes) => {
     const { text, exact } = decodeText(bytes);
     if (utf8Bytes(text) > markdownLimits.maxInputBytes) return 'size';
     if (!withinParseLimits(text)) return 'limits';
-    const next = linkedText(text, file.from, moved, resolve);
-    const { entry } = file.source;
-    return entry !== undefined && exact && next === text
+    const { entry, origin } = file.source;
+    const next = linkedText(
+      text,
+      file,
+      links.get(origin) ?? new Map(),
+      resolvers.get(origin) ?? (() => null),
+    );
+    return entry !== undefined &&
+      exact &&
+      next === text &&
+      packedWell(entry.size, entry.packed)
       ? { ...entry, path: file.to }
       : packBytes(file.to, new TextEncoder().encode(next), true);
   });
-  return { archive: writeZip(packed), notes, pictures, left };
+  const archive = writeZip(packed);
+  if (!serverTakes(archive, packed)) throw new Error(tooLarge);
+  return { archive, notes, pictures, left };
 }

@@ -1,4 +1,5 @@
 /** Writes the ZIP archive that the import sends to the server. */
+import { maxExpansionRatio } from '@tidynotebook/core';
 import { crc32 } from './crc32.ts';
 
 /** The content of one file, packed as a ZIP archive holds it. */
@@ -11,6 +12,14 @@ export type PackedFile = {
 };
 
 const minimumDeflateBytes = 512;
+
+/**
+ * Whether the server takes these packed bytes. It refuses an archive that
+ * expands too far, so a text that repeats itself goes up as it is.
+ */
+export function packedWell(size: number, packed: Blob): boolean {
+  return packed.size <= size && size <= maxExpansionRatio * packed.size;
+}
 
 /** Packs new content. Text gets smaller, so a small connection sends less. */
 export async function packBytes(
@@ -25,7 +34,7 @@ export async function packBytes(
   const packed = await new Response(
     stored.stream().pipeThrough(new CompressionStream('deflate-raw')),
   ).blob();
-  return packed.size < bytes.length
+  return packedWell(bytes.length, packed)
     ? { ...facts, method: 8, packed }
     : { ...facts, method: 0, packed: stored };
 }

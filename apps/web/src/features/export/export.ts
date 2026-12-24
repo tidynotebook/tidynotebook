@@ -95,6 +95,8 @@ const importRefusals: Readonly<Record<string, string>> = {
   archive_invalid: `${productName} cannot read these files. Import them again.`,
   unsupported_media_type:
     'An import can have only Markdown files and images. Leave out the other files and import again.',
+  invalid_content:
+    'The server cannot read one of these files. An image can be damaged. Import fewer files at a time to find it.',
   storage_full:
     'The server has no room for these files now. Try again later, or ask the administrator for more room.',
   storage_unavailable:

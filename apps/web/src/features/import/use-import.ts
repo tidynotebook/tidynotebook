@@ -1,26 +1,10 @@
 /** The steps of one import, from the choice of the files to the report. */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { listFiles } from '@tidynotebook/api-client';
-import { archiveBytesAllowed } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
 import { useRequestSync } from '../../app/sync.ts';
-import { fileListPageSize, loadNoteList } from '../../lib/file-load.ts';
-import {
-  importResultSentence,
-  type ImportResult,
-} from '../../lib/import-result.ts';
-import {
-  cancelImport,
-  importAll,
-  ImportCancellationPendingError,
-  ResumableImportError,
-  resumeImport,
-  transferFailureMessage,
-} from '../export/export.ts';
-import { planImport, type ImportChoices, type LeftFile } from './plan.ts';
-import { prepareImport } from './prepare.ts';
+import type { ImportChoices, LeftFile } from './plan.ts';
+import { pathsInUse, runImport } from './run-import.ts';
 import { readSource, type ImportInput, type ImportSource } from './sources.ts';
-import { ZipRefusedError } from './zip-reader.ts';
 
 export type ImportPreview = {
   readonly step: 'preview';
@@ -56,51 +40,8 @@ export type ImportState =
 
 const nothing: ImportState = { step: 'choose', problem: '' };
 
-const tooLarge =
-  'These files are too large for one import. Import one folder at a time.';
-
-/**
- * Each path in use: the notes and the images on the server, and the names that
- * wait on this device.
- */
-async function pathsInUse(
-  store: LocalStore | null,
-  accountId: string | null,
-  workspaceId: string,
-): Promise<readonly string[]> {
-  const waiting =
-    store === null || accountId === null
-      ? []
-      : await store.listHeldPaths(accountId, workspaceId);
-  const { files } = await loadNoteList<{ readonly path: string }>(
-    async (cursor) => {
-      const { data } = await listFiles({
-        path: { workspaceId },
-        query: {
-          ...(cursor === null ? {} : { cursor }),
-          limit: fileListPageSize,
-          sort: 'path',
-        },
-      });
-      if (data === undefined)
-        throw new Error(
-          'The names in this workspace did not load. Check the connection, then try again.',
-        );
-      return data;
-    },
-  );
-  return [...waiting, ...files].map((file) => file.path);
-}
-
-function resultSentence(result: ImportResult, here: boolean): string {
-  const sentence = importResultSentence(result);
-  return here
-    ? sentence
-    : `${sentence} They are in the workspace where you started the import.`;
-}
-
 function readingProblem(error: unknown): string {
-  return error instanceof ZipRefusedError || error instanceof Error
+  return error instanceof Error
     ? error.message
     : 'The files did not open. Try again.';
 }
@@ -158,90 +99,15 @@ export function useImport(
     if (busy.current) return;
     const stopper = new AbortController();
     controller.current = stopper;
-    let left: readonly LeftFile[] = [];
-    const running = (
-      phase: 'prepare' | 'send' | 'store' | 'stop',
-      done = 0,
-      total = 0,
-    ) => show({ step: 'running', phase, done, total });
-
-    /** A preview belongs to one workspace, and a person can change to another. */
-    const back = () =>
-      show(
-        openWorkspace.current === workspaceId
-          ? { ...preview, problem: '' }
-          : nothing,
-      );
-
-    async function finish(
-      work: () => Promise<ImportResult | void>,
-    ): Promise<void> {
-      try {
-        const result = await work();
-        if (result === undefined) back();
-        else {
-          requestSync();
-          const here = openWorkspace.current === workspaceId;
-          show({ step: 'done', sentence: resultSentence(result, here), left });
-        }
-      } catch (error) {
-        const problem = transferFailureMessage(error);
-        if (error instanceof ImportCancellationPendingError) {
-          const run = () => {
-            running('stop');
-            void finish(error.retryCancellation);
-          };
-          show({ step: 'failed', problem, retry: 'cancel', run, cancel: run });
-        } else if (error instanceof ResumableImportError) {
-          show({
-            step: 'failed',
-            problem,
-            retry: 'import',
-            run: () => {
-              running('store');
-              void finish(
-                error.retry ??
-                  (() => resumeImport(workspaceId, error.importId)),
-              );
-            },
-            cancel: () => {
-              running('stop');
-              void finish(() => cancelImport(workspaceId, error.importId));
-            },
-          });
-        } else if (stopper.signal.aborted) back();
-        else {
-          requestSync();
-          const held = await pathsInUse(store, accountId, workspaceId).catch(
-            () => preview.held,
-          );
-          show(
-            openWorkspace.current === workspaceId
-              ? { ...preview, held, problem }
-              : { step: 'choose', problem },
-          );
-        }
-      }
-    }
-
-    running('prepare');
-    void finish(async () => {
-      const held = await pathsInUse(store, accountId, workspaceId);
-      const plan = planImport(preview.source.files, held, choices);
-      if (!archiveBytesAllowed(plan.bytes)) throw new Error(tooLarge);
-      const prepared = await prepareImport(plan, stopper.signal, (done) =>
-        running('prepare', done, plan.files.length),
-      );
-      left = prepared.left;
-      if (prepared.notes + prepared.pictures === 0)
-        throw new Error('None of these files can come in.');
-      stopper.signal.throwIfAborted();
-      const { archive } = prepared;
-      return importAll(workspaceId, archive, {
-        signal: stopper.signal,
-        onProgress: (sent) =>
-          running(sent === archive.size ? 'store' : 'send', sent, archive.size),
-      });
+    void runImport({
+      preview,
+      choices,
+      workspaceId,
+      signal: stopper.signal,
+      readNames: () => pathsInUse(store, accountId, workspaceId),
+      isOpen: () => openWorkspace.current === workspaceId,
+      requestSync,
+      show,
     });
   }
 
