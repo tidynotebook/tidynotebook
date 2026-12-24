@@ -63,6 +63,12 @@ const longText = 200_000;
 /** The most notes that a query parses before their turn. */
 export const maxParsesPerQuery = 64;
 
+/** What the device knows of the use of its notes, and the zone of its days. */
+export type NoteUse = {
+  readonly signals: ReadonlyMap<string, NoteSignals>;
+  readonly zone: string | null;
+};
+
 export type NoteIndex = {
   /** Adds one note or replaces it. Its text waits for `readNext`. */
   readonly put: (file: LocalSearchFile) => void;
@@ -77,7 +83,11 @@ export type NoteIndex = {
   /** True when nothing waits. An earlier answer can lack a note. */
   readonly complete: () => boolean;
   /** Takes what the device knows of the use of the notes. */
-  readonly use: (signals: ReadonlyMap<string, NoteSignals>) => void;
+  readonly use: (
+    signals: ReadonlyMap<string, NoteSignals>,
+    /** The time zone of a day such as `today`, `null` for the device. */
+    zone?: string | null,
+  ) => void;
   /** How many notes this index parsed. */
   readonly parses: () => number;
   /**
@@ -186,10 +196,9 @@ const sizeOf = (notes: number, bodies: number, words: number) => ({
 function searchEntries(
   query: string,
   limit: number,
-  source: {
+  source: NoteUse & {
     readonly lists: TermLists;
     readonly entries: readonly (Entry | undefined)[];
-    readonly signals: ReadonlyMap<string, NoteSignals>;
     readonly now: number;
     /** The size of the index after `readFor`. */
     readonly size: () => ReturnType<typeof sizeOf>;
@@ -201,7 +210,7 @@ function searchEntries(
   },
 ): readonly SearchHit[] {
   const { lists, entries, signals, now } = source;
-  const { text, filters } = readFilters(query, now);
+  const { text, filters } = readFilters(query, now, source.zone);
   const parts = queryParts(text);
   if (parts.length === 0 && filters.length === 0) return [];
   const changedAt = ({ fileId }: Entry): number | null =>
@@ -241,7 +250,7 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
   let parses = 0;
   let bodies = 0;
   let bodyWords = 0;
-  let signals: ReadonlyMap<string, NoteSignals> = new Map();
+  let known: NoteUse = { signals: new Map(), zone: null };
 
   const remove = (fileId: string): void => {
     const place = places.get(fileId);
@@ -374,15 +383,15 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
     },
     complete: () =>
       leaving.length === 0 && waiting.size === 0 && waitingLong.size === 0,
-    use: (known) => {
-      signals = known;
+    use: (signals, zone = null) => {
+      known = { signals, zone };
     },
     parses: () => parses,
     search: (query, limit = defaultSearchLimit) =>
       searchEntries(query, limit, {
         lists,
         entries,
-        signals,
+        ...known,
         now: now(),
         size: () => sizeOf(places.size, bodies, bodyWords),
         readFor: waiting.size === 0 ? () => {} : readFor,

@@ -4,6 +4,7 @@ import {
   emptyFilterHint,
   filterChoices,
   needsDevice,
+  openFilterHint,
 } from './palette-filters.ts';
 import { rankNotes, type PaletteNote } from './palette-items.ts';
 
@@ -55,6 +56,64 @@ await test('a value that is complete says so and offers the ones like it', () =>
   assert.deepEqual(labels('is:'), ['todo', 'done']);
   assert.equal(offer('has:task ')?.exact, undefined);
   assert.equal(offer('budget'), null);
+});
+
+await test('a tag with another accent is still a value to take', () => {
+  const accents = ['café', 'straße', 'øl'].map((name) => ({
+    name,
+    key: name,
+    fileIds: ['a'],
+  }));
+  for (const [typed, name] of [
+    ['cafe', 'café'],
+    ['strasse', 'straße'],
+    ['ol', 'øl'],
+  ]) {
+    const offered = filterChoices(`tag:${typed ?? ''}`, notes, accents, now);
+    assert.equal(offered?.exact, false);
+    assert.deepEqual(
+      offered.choices.map(({ query }) => query),
+      [`tag:${name ?? ''} `],
+    );
+  }
+  const whole = filterChoices('tag:Café', notes, accents, now);
+  assert.deepEqual(whole, { exact: true, choices: [] });
+});
+
+await test('a folder with a twin at a lower level takes a slash', () => {
+  const twins = ['Projects/A.md', 'Archive/Projects/B.md', 'Home/C.md'].map(
+    (path): PaletteNote => ({ fileId: path, path, updatedAt: '2026-12-01' }),
+  );
+  const offered = (query: string) => filterChoices(query, twins, [], now);
+  assert.deepEqual(
+    offered('in:')?.choices.map(({ label }) => label),
+    ['/Projects', 'Archive', 'Archive/Projects', 'Home'],
+  );
+  assert.equal(offered('in:Projects')?.exact, true);
+  assert.equal(offered('in:Projects')?.choices[0]?.query, 'in:/Projects ');
+  assert.equal(offered('in:/projects')?.choices[0]?.label, 'Archive/Projects');
+  const found = (query: string) =>
+    rankNotes(query, twins, [], 10).map(({ path }) => path);
+  assert.deepEqual(found('in:/Projects'), ['Projects/A.md']);
+  assert.equal(found('in:Projects').length, 2);
+});
+
+await test('a folder with a quote in its name is no choice', () => {
+  const quoted = ['A "b"/1.md', 'A “b”/2.md', 'A «b»/3.md'].map(
+    (path): PaletteNote => ({ fileId: path, path, updatedAt: '2026-12-01' }),
+  );
+  assert.deepEqual(filterChoices('in:', quoted, [], now)?.choices, []);
+});
+
+await test('a filter that cannot be read says so, also between words', () => {
+  const hint = (query: string) => openFilterHint(query, offer(query));
+  assert.equal(hint('budget is:open'), 'Type is:todo or is:done.');
+  assert.equal(hint('is:open budget'), 'Type is:todo or is:done.');
+  assert.equal(hint('is:open in:Wor'), 'Type is:todo or is:done.');
+  assert.match(hint('budget after:tomorrow') ?? '', /^Type a day/);
+  assert.match(hint('budget after:2026-02-30') ?? '', /^Type a day/);
+  for (const query of ['budget', 'budget is:', 'is:to', 'after:20', 'tag:none'])
+    assert.equal(hint(query), null, query);
 });
 
 await test('a folder filter reads the path and takes the words of the query', () => {

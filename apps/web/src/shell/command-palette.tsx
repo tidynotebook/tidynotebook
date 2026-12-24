@@ -60,10 +60,16 @@ import { countBucket } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
 
 import { paletteActions, type PaletteFrame } from './palette-actions.ts';
-import { PaletteField, PaletteStatus, StepState } from './palette-parts.tsx';
+import {
+  ListMessage,
+  PaletteField,
+  PaletteStatus,
+  StepState,
+} from './palette-parts.tsx';
 import { PaletteRow, type Row } from './palette-row.tsx';
 import { pickAnnouncement, type PaletteNote } from '../lib/palette-items.ts';
 
+import { emptyMessage, searchStatus } from '../lib/palette-messages.ts';
 import { track } from '../lib/product-analytics.ts';
 import { noteStepAnnouncement, usePaletteNote } from './use-palette-note.ts';
 import { groupLabel, markOf } from './use-palette-rows.ts';
@@ -132,45 +138,10 @@ export function CommandPalette({
   );
 }
 
-/** What an empty list of results says. */
-function emptyResults(
-  typed: boolean,
-  rows: readonly Row[],
-  filterHint: string | null,
-): string {
-  if (filterHint !== null && rows.length === 0) return filterHint;
-  if (!typed)
-    return rows.length === 0 ? 'No notes or actions are available.' : '';
-  return rows.some((row) => row.kind !== 'action')
-    ? ''
-    : 'No notes or tasks match.';
-}
-
 /** What Enter does with a row. */
 function verbOf(row: Row | undefined): string {
   if (row?.kind === 'filter') return 'Complete';
   return row?.kind === 'action' ? 'Run' : 'Open';
-}
-
-/** What the palette says about its search, under the list. */
-function searchStatus({
-  typed,
-  searching,
-  offline,
-  deviceOnly,
-  tasksFailed,
-}: {
-  readonly typed: boolean;
-  readonly searching: boolean;
-  readonly offline: boolean;
-  readonly deviceOnly: boolean;
-  readonly tasksFailed: boolean;
-}): string {
-  if (searching) return 'Searching...';
-  if (!typed) return '';
-  if (offline) return 'Offline. Results from this device.';
-  if (deviceOnly) return 'Results from this device.';
-  return tasksFailed ? 'Tasks could not be read from this device.' : '';
 }
 
 /** Reports one search when the palette closes, and never the query itself. */
@@ -266,7 +237,7 @@ function PaletteDialog({
     setQuery,
   });
   const inStep = step !== null || note.step !== null;
-  const { rows, build, content, filterHint } = usePaletteList({
+  const { rows, build, content, filterHint, message } = usePaletteList({
     query: listQuery,
     inStep,
     store,
@@ -376,8 +347,10 @@ function PaletteDialog({
     !inStep &&
     (content.pending ||
       (typed && tasks.role !== null && tasks.loading && !tasks.failed));
-  const emptyMessage =
-    inStep || searching ? '' : emptyResults(typed, rows, filterHint);
+  const listEnd =
+    inStep || searching
+      ? ''
+      : emptyMessage({ typed, rows, filterHint, message });
   const announcement =
     step === null || stepAction === null || stepChoices === null
       ? noteStepAnnouncement(note.step, rows.length)
@@ -423,9 +396,8 @@ function PaletteDialog({
         {stepChoices?.status === 'ready' && stepChoices.notice !== null ? (
           <CommandMessage>{stepChoices.notice}</CommandMessage>
         ) : null}
-        {note.message === '' ? null : (
-          <CommandMessage role="status">{note.message}</CommandMessage>
-        )}
+        <ListMessage text={note.message} />
+        <ListMessage text={message} />
         <CommandList
           ref={listRef}
           id="command-palette-list"
@@ -455,9 +427,7 @@ function PaletteDialog({
             );
           })}
         </CommandList>
-        {emptyMessage === '' ? null : (
-          <CommandMessage role="status">{emptyMessage}</CommandMessage>
-        )}
+        <ListMessage text={listEnd} />
         {note.step !== null && rows.length === 0 ? (
           <CommandMessage>{note.step.noMatch}</CommandMessage>
         ) : null}

@@ -59,11 +59,39 @@ await test('words and filters must both hold', () => {
   assert.deepEqual(found('oven tag:'), found('oven'));
 });
 
-await test('a minus takes a whole word out, in the text and in the path', () => {
-  assert.deepEqual(found('has:link -draft'), ['Ideas']);
-  assert.deepEqual(found('in:work -draft'), ['Notes']);
-  assert.deepEqual(found('oven -garden'), ['Kitchen', 'Notes']);
+await test('a minus takes whole words in quotes out, in the text and in the path', () => {
+  assert.deepEqual(found('has:link -"draft"'), ['Ideas']);
+  assert.deepEqual(found('in:work -"draft"'), ['Notes']);
+  assert.deepEqual(found('oven -"garden"'), ['Kitchen', 'Notes']);
   assert.deepEqual(found('oven -"of the"'), ['Kitchen', 'Notes']);
+});
+
+await test('a command with a minus finds the note that holds it', () => {
+  const notes = createNoteIndex(() => now);
+  const file = { revisionId: 'r' };
+  notes.put({ ...file, fileId: 'a', path: 'a.md', text: 'Run `rm -rf build`' });
+  notes.put({ ...file, fileId: 'b', path: 'b.md', text: '`git push --force`' });
+  notes.put({ ...file, fileId: 'c', path: 'c.md', text: 'It was -5 outside' });
+  notes.put({ ...file, fileId: 'd', path: 'd.md', text: 'Other words' });
+  while (notes.readNext());
+  const paths = (query: string) => notes.search(query).map(({ path }) => path);
+  assert.deepEqual(paths('rm -rf'), ['a.md']);
+  assert.deepEqual(paths('git push --force'), ['b.md']);
+  assert.deepEqual(paths('--force'), ['b.md']);
+  assert.deepEqual(paths('-5'), ['c.md']);
+});
+
+await test('the dates and the zone can come after the notes', () => {
+  const instant = Date.parse('2026-12-24T21:30:00Z');
+  const notes = createNoteIndex(() => instant);
+  notes.put({ fileId: 'a', path: 'a.md', revisionId: 'r', text: 'Words' });
+  assert.equal(notes.search('after:today').length, 0);
+  const changedAt = Date.parse('2026-12-24T12:00:00Z');
+  const signals = new Map([['a', { changedAt, openedAt: null, opens: 0 }]]);
+  notes.use(signals, 'UTC');
+  assert.equal(notes.search('after:today').length, 1);
+  notes.use(signals, 'Asia/Kolkata');
+  assert.equal(notes.search('after:today').length, 0);
 });
 
 await test('a note without a date is neither before nor after a day', () => {

@@ -799,13 +799,13 @@
       "rule": "complexity",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 42
+      "size": 40
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 242
+      "size": 241
     },
     {
       "rule": "max-lines-per-function",

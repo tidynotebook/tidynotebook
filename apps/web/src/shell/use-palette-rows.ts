@@ -166,7 +166,7 @@ export function usePaletteRows({
       const typing = filterChoices(text, notes, tags);
       const filterRows = (typing?.choices ?? []).map((choice): Row => ({
         kind: 'filter',
-        id: `palette-filter-${choice.query}`,
+        id: `palette-filter-${encodeURIComponent(choice.label)}`,
         choice,
       }));
       const noteRows = rankNotes(text, notes, found, noteLimit, signals).map(

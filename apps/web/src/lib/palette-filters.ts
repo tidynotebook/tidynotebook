@@ -8,10 +8,12 @@ import {
   filterBeingTyped,
   filterValues,
   foldText,
+  holdsQuote,
   readFilters,
   type FilterName,
   type NoteFilter,
 } from '@tidynotebook/core';
+import { tagKey } from '@tidynotebook/markdown';
 import type { TagNotes } from '@tidynotebook/sync';
 import type { PaletteNote, PalettePick } from './palette-items.ts';
 
@@ -49,11 +51,22 @@ function foldersOf(notes: readonly PaletteNote[]): readonly Value[] {
       const folder = path.slice(0, at);
       counts.set(folder, (counts.get(folder) ?? 0) + 1);
     }
+  // `in:Projects` also finds `Archive/Projects`, so a folder with such a twin
+  // takes a slash before its name.
+  const twins = new Set(
+    [...counts.keys()].flatMap((folder) => {
+      const names = foldText(folder).split('/');
+      return names.slice(1).map((_, at) => names.slice(at + 1).join('/'));
+    }),
+  );
   const folders = [...counts]
     // A quote ends a value, so no filter can name such a folder.
-    .filter(([folder]) => !folder.includes('"'))
+    .filter(([folder]) => !holdsQuote(folder))
     .sort(([, left], [, right]) => right - left)
-    .map(([value, count]) => ({ value, detail: noteCount(count) }));
+    .map(([folder, count]) => ({
+      value: twins.has(foldText(folder)) ? `/${folder}` : folder,
+      detail: noteCount(count),
+    }));
   folderLists.set(notes, folders);
   return folders;
 }
@@ -97,6 +110,7 @@ function valuesOf(
   if (name === 'in') return foldersOf(notes);
   if (name === 'tag')
     return tags
+      .filter((tag) => !holdsQuote(tag.name))
       .map((tag) => ({ value: tag.name, count: tag.fileIds.length }))
       .sort((left, right) => right.count - left.count)
       .map(({ value, count }) => ({ value, detail: noteCount(count) }));
@@ -123,9 +137,19 @@ const hints: Readonly<Record<FilterName, string>> = {
   after: dayHint,
 };
 
+const withoutSlash = (folder: string): string => folder.replace(/^\/+/, '');
+
+/** Whether the typed value is this value already, as the filter reads it. */
+function isTyped(name: FilterName, value: string, typed: string): boolean {
+  if (name === 'tag') return tagKey(value) === tagKey(typed);
+  return name === 'in'
+    ? withoutSlash(foldText(value)) === withoutSlash(foldText(typed))
+    : value === typed.toLowerCase();
+}
+
 /** How well a value answers what a person typed, the lowest first. */
 function placeOf(value: string, typed: string): number | null {
-  const folded = foldText(value);
+  const folded = withoutSlash(foldText(value));
   if (folded === typed) return 0;
   const last = folded.slice(folded.lastIndexOf('/') + 1);
   if (last.startsWith(typed)) return 1;
@@ -143,18 +167,23 @@ export function filterChoices(
   const typing = filterBeingTyped(query);
   if (typing === null) return null;
   const { name, not, from } = typing;
-  const typed = foldText(typing.value).replace(/^#/, '');
+  const typed = typing.value.replace(/^#/, '');
   const matching = valuesOf(name, notes, tags, now)
     .flatMap((entry) => {
-      const place = placeOf(entry.value, typed);
-      return place === null ? [] : [{ ...entry, place }];
+      const place = placeOf(entry.value, withoutSlash(foldText(typed)));
+      if (place === null) return [];
+      return [{ ...entry, place, same: isTyped(name, entry.value, typed) }];
     })
     .sort((left, right) => left.place - right.place);
   const before = query.slice(0, from) + (not ? '-' : '') + `${name}:`;
   return {
-    exact: matching[0]?.place === 0,
+    exact: matching.some(({ same }) => same),
     choices: matching
-      .filter(({ place }) => place > 0)
+      // The slash of a folder with a twin is still to take.
+      .filter(
+        ({ value, same }) =>
+          !same || (value.startsWith('/') && !typed.startsWith('/')),
+      )
       .slice(0, choiceLimit)
       .map(({ value, detail }) => ({
         name,
@@ -163,6 +192,24 @@ export function filterChoices(
         query: before + (/\s/.test(value) ? `"${value}" ` : `${value} `),
       })),
   };
+}
+
+/**
+ * What is wrong with a filter that a person typed and that does not count, or
+ * `null`. A filter that has choices is not complete yet, and not wrong.
+ */
+export function openFilterHint(
+  query: string,
+  choices: FilterChoices | null,
+): string | null {
+  const typing =
+    choices === null || choices.choices.length === 0
+      ? null
+      : filterBeingTyped(query);
+  const wrong = readFilters(query.slice(0, typing?.from)).open.findLast(
+    ({ value }) => value !== '',
+  );
+  return wrong === undefined ? null : hints[wrong.name];
 }
 
 /** What a list with no row says about the filters, or `null` for none. */
@@ -203,7 +250,7 @@ export const filterPick: PalettePick = {
       },
       { id: 'after:', label: 'Notes changed since a day', detail: 'after:' },
       { id: 'before:', label: 'Notes changed before a day', detail: 'before:' },
-      { id: '-', label: 'Notes without a word', detail: '-word' },
+      { id: '-"', label: 'Notes without a word', detail: '-"word"' },
     ],
   }),
   empty: { title: 'No filters', description: '', action: null },

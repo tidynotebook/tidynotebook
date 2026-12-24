@@ -2,6 +2,7 @@ import type { NoteSignals, SearchHit } from '@tidynotebook/core';
 import type {
   LocalChange,
   LocalSearchFile,
+  NoteUse,
   TagNotes,
 } from '@tidynotebook/sync';
 
@@ -26,6 +27,8 @@ export type DeviceSearchQuery = {
 export type DeviceSearchUse = {
   readonly type: 'use';
   readonly signals: readonly (readonly [string, NoteSignals])[];
+  /** The time zone of the account, or `null` for the zone of the device. */
+  readonly zone: string | null;
 };
 
 /** Asks for the tags of the notes that the worker holds. */
@@ -64,6 +67,15 @@ export type DeviceSearchWarmed = { readonly type: 'warmed' };
 
 export type DeviceSearchOutput =
   DeviceSearchReply | DeviceTagsReply | DeviceSearchFailed | DeviceSearchWarmed;
+
+/** Whether a filter such as `after:today` can answer otherwise after a change. */
+export function datesDiffer(before: NoteUse, after: NoteUse): boolean {
+  if (before.zone !== after.zone) return true;
+  if (before.signals.size !== after.signals.size) return true;
+  for (const [fileId, { changedAt }] of after.signals)
+    if (before.signals.get(fileId)?.changedAt !== changedAt) return true;
+  return false;
+}
 
 /**
  * What one committed change of the device makes stale in the worker.

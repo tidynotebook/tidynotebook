@@ -31,6 +31,7 @@ export {
   filterBeingTyped,
   filterNames,
   filterValues,
+  holdsQuote,
   inFolder,
   readFilters,
 } from './filters.ts';

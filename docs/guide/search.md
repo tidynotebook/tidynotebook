@@ -59,19 +59,25 @@ Press <kbd>Enter</kbd> to take one.
 | `has:link`, `has:image`, `has:tag` | with a link, an image or a tag                          |
 | `after:2026-05`                    | changed on or after the start of May 2026               |
 | `before:2026`                      | last changed before 2026                                |
-| `-draft`                           | without the word `draft`                                |
+| `-"draft"`                         | without the word `draft`                                |
 
 - Put quotes around a name with a space: `in:"Meeting notes"`.
-- Put a minus before a filter to turn it around: `-in:Archive`.
+- Put a minus before a filter to turn it around: `-in:Archive`. Before words, the
+  minus needs quotes: `-"to do"`. In other places a minus is text, so you can
+  search for `rm -rf` or `--force`.
+- `in:Projects` finds each folder with that name. Put a slash before the name for
+  the one at the top only: `in:/Projects`.
 - For a date, type a year, a month, a day such as `2026-05-09`, `today`,
-  `yesterday`, or a number of days such as `7d`.
+  `yesterday`, or a number of days such as `7d`. A day starts in the time zone of
+  your account.
 - Use more than one filter: `budget in:Work is:todo after:30d`. A note must
   agree with all of them.
 
 A filter without words lists the notes that you changed last first. To see all
 the filters, search for `filter` and select **Filter notes**.
 
-Filters look at the notes on your device. Only `in:` also asks the server.
+Filters look at the notes on your device. Only `in:` also asks the server. Search
+tells you when some notes are not on your device yet.
 
 ## Get better results
 

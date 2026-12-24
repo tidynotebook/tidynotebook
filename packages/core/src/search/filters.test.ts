@@ -34,16 +34,21 @@ await test('a phrase and a word with a colon stay text', () => {
     'c++ -',
     'well-known',
     '--',
+    'rm -rf',
+    'git push --force',
+    '-5',
+    'plan -draft',
+    'tar -x:f',
   ])
     assert.deepEqual(read(query), { text: query, filters: [], open: [] });
 });
 
-await test('a minus leaves out a word, a phrase or a filter', () => {
-  assert.deepEqual(read('plan -Draft -"to do" -tag:old -in:Archive'), {
+await test('a minus leaves out words in quotes or a filter', () => {
+  assert.deepEqual(read('plan -"Draft" -"to do" -tag:old -in:Archive'), {
     text: 'plan',
     filters: [
-      { kind: 'text', text: 'draft', phrase: false, not: true },
-      { kind: 'text', text: 'to do', phrase: true, not: true },
+      { kind: 'text', text: 'draft', not: true },
+      { kind: 'text', text: 'to do', not: true },
       { kind: 'tag', name: 'old', not: true },
       { kind: 'in', folder: 'archive', not: true },
     ],
@@ -63,6 +68,31 @@ await test('a date is a year, a month, a day or a distance from today', () => {
   assert.deepEqual(start('after:today'), [at(2026, 12, 25), Infinity]);
   assert.deepEqual(start('after:yesterday'), [at(2026, 12, 24), Infinity]);
   assert.deepEqual(start('after:7d'), [at(2026, 12, 18), Infinity]);
+});
+
+await test('the first quote after a minus leaves nothing out', () => {
+  assert.deepEqual(read('plan -"'), { text: 'plan', filters: [], open: [] });
+});
+
+await test('a day starts in the time zone of the account', () => {
+  const instant = Date.parse('2026-12-24T21:30:00Z');
+  const start = (query: string, zone: string) => {
+    const [filter] = readFilters(query, instant, zone).filters;
+    assert.equal(filter?.kind, 'changed');
+    return new Date(
+      filter.kind === 'changed' ? filter.from : Number.NaN,
+    ).toISOString();
+  };
+  assert.equal(
+    start('after:today', 'Asia/Kolkata'),
+    '2026-12-24T18:30:00.000Z',
+  );
+  assert.equal(start('after:today', 'UTC'), '2026-12-24T00:00:00.000Z');
+  assert.equal(start('after:1d', 'Asia/Kolkata'), '2026-12-23T18:30:00.000Z');
+  assert.equal(
+    start('after:2026-07', 'Europe/Paris'),
+    '2026-06-30T22:00:00.000Z',
+  );
 });
 
 await test('a filter with no complete value does not count', () => {
@@ -106,4 +136,14 @@ await test('a folder is a whole name at any level, with the folders below it', (
   assert.equal(inFolder('work/projects/a.md', 'work/projects'), true);
   assert.equal(inFolder('work/projects/a.md', 'project'), false);
   assert.equal(inFolder('projects.md', 'projects.md'), false);
+});
+
+await test('a slash before a folder means the top level', () => {
+  assert.deepEqual(read('in:/Projects/').filters, [
+    { kind: 'in', folder: '/projects', not: false },
+  ]);
+  assert.equal(inFolder('projects/plans/a.md', '/projects'), true);
+  assert.equal(inFolder('archive/projects/a.md', '/projects'), false);
+  assert.equal(inFolder('archive/projects/a.md', '/archive/projects'), true);
+  assert.deepEqual(read('in:/').filters, []);
 });

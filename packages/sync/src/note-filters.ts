@@ -26,8 +26,8 @@ export const noContents: NoteContents = {
 
 const wordCharacter = /[\p{L}\p{N}\p{M}]/u;
 
-/** Whether a text holds a word that is no part of a longer word. */
-function holdsWord(text: string, word: string): boolean {
+/** Whether a text holds words that are no part of a longer word. */
+function holdsWords(text: string, word: string): boolean {
   if (wordsOf(word).some(({ unspaced }) => unspaced))
     return text.includes(word);
   for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1))
@@ -51,11 +51,9 @@ function testOf(filter: NoteFilter): Test {
         ? null
         : changedAt >= filter.from && changedAt < filter.to;
   if (filter.kind === 'text') {
-    const holds = filter.phrase
-      ? (text: string) => text.includes(filter.text)
-      : (text: string) => holdsWord(text, filter.text);
     return ({ foldedPath, body }) =>
-      holds(foldedPath) || (body === null ? null : holds(body.folded));
+      holdsWords(foldedPath, filter.text) ||
+      (body === null ? null : holdsWords(body.folded, filter.text));
   }
   if (filter.kind === 'tag') {
     const wanted = tagKey(filter.name);
